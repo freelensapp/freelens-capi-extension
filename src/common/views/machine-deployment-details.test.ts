@@ -192,7 +192,7 @@ type Expected = readonly [state: string, name: string, strategy: string, sets: s
 const ONE = "max surge 1, max unavailable 0";
 const ON_DELETION = "A Machine is replaced only once it is deleted.";
 const NO_BOUND = "No bound";
-const AT_MOST_ONE = "at most 1 remediations at once";
+const AT_MOST_ONE = "at most 1 remediation at once";
 const FIFTH = "at most 20% remediations at once, of the desired Machines";
 
 const EXPECTED: readonly Expected[] = [
@@ -1060,7 +1060,7 @@ describe("Remediation (The details, 8; fact 8)", () => {
     }).remediation.bound;
 
   it("holds the bound as a number, as a percentage of the desired Machines, and none", () => {
-    expect(onPage(REMEDIATION).remediation.bound).toBe("at most 1 remediations at once");
+    expect(onPage(REMEDIATION).remediation.bound).toBe("at most 1 remediation at once");
     expect(bound(0)).toBe("at most 0 remediations at once");
     expect(onPage(PERCENTAGES).remediation.bound).toBe("at most 20% remediations at once, of the desired Machines");
     expect(onPage(HEALTHY).remediation.bound).toBe("No bound");

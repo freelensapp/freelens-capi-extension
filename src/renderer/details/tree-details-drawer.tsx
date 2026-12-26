@@ -15,13 +15,14 @@
 // The details of the root are those of a Cluster (SPEC-0004), from the read of the tree, with no row Tree; those of any
 // other node, read or not, are those of `object-details.tsx`, which shows of the node of a Machine the sections that
 // every view of a Machine shares, with the read of the tree (SPEC-0008, P1), and of the nodes of a MachinePool, of a
-// KubeadmControlPlane and of a ClusterClass those that every view of their kind shares (SPEC-0010, P1; SPEC-0011, P5;
-// SPEC-0012, P7). A value that names no node says so, as written; a node that the tree does not hold says that no such
-// object is in the tree of the Cluster, or that it is no longer, for one that was there, or that the tree does not read
-// its kind in the namespace that the address names, or that the object is not read where the tree could not read its
-// kind, with why and the notice of the kind, and shows the spinner while its kind loads in the namespace where the tree
-// reads it (P12, P19, P23). The drawer stays open when the Cluster goes after the page showed its tree, and says that
-// its node is gone with it, until the user closes it; the page shows none for a Cluster that it never found (P23).
+// MachineDeployment, of a MachineSet, of a KubeadmControlPlane and of a ClusterClass those that every view of their
+// kind shares (SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5; SPEC-0012, P7). A value that names no node says so, as
+// written; a node that the tree does not hold says that no such object is in the tree of the Cluster, or that it is no
+// longer, for one that was there, or that the tree does not read its kind in the namespace that the address names, or
+// that the object is not read where the tree could not read its kind, with why and the notice of the kind, and shows
+// the spinner while its kind loads in the namespace where the tree reads it (P12, P19, P23). The drawer stays open when
+// the Cluster goes after the page showed its tree, and says that its node is gone with it, until the user closes it;
+// the page shows none for a Cluster that it never found (P23).
 //
 // The host gives the focus nowhere when the drawer closes (H11): the page gives it back to the element of the tree
 // once the row of the node is in view. A click outside closes the drawer from a listener on the window, after the press
@@ -164,12 +165,13 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       // (decided by the maintainer on 2026-12-08). Those of a MachinePool take the same, the infrastructure pools among
       // the kinds; the mark and the issues of its KubeadmConfig are those of its node (SPEC-0010, P1, P11). Those of a
       // KubeadmControlPlane take them too, the template of its infrastructure machines among the kinds (SPEC-0011, P5),
-      // and so do those of a MachineDeployment, its two templates among them (SPEC-0009, P7).
-      const { machine, machinePool, machineDeployment, controlPlane } = content.details;
+      // and so do those of a MachineDeployment and of a MachineSet, their two templates among them (SPEC-0009, P7).
+      const { machine, machinePool, machineDeployment, machineSet, controlPlane } = content.details;
       const shared =
         machine === undefined &&
         machinePool === undefined &&
         machineDeployment === undefined &&
+        machineSet === undefined &&
         controlPlane === undefined
           ? undefined
           : { index: source.index(), objects: source.objects().tree?.providers };
@@ -183,6 +185,7 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
           machine={machine === undefined ? undefined : shared}
           machinePool={machinePool === undefined ? undefined : shared}
           machineDeployment={machineDeployment === undefined ? undefined : shared}
+          machineSet={machineSet === undefined ? undefined : shared}
           controlPlane={controlPlane === undefined ? undefined : shared}
         />
       );

@@ -184,6 +184,7 @@ export type SubjectTarget =
   | { readonly form: "machine"; readonly namespace: string; readonly name: string; readonly node: string }
   | { readonly form: "machine-pool"; readonly namespace: string; readonly name: string }
   | { readonly form: "machine-set"; readonly namespace: string; readonly name: string }
+  | { readonly form: "machine-deployment"; readonly namespace: string; readonly name: string }
   // A control plane, which opens its details on the page of the control planes (SPEC-0011, P7, P11).
   | {
       readonly form: "control-plane";

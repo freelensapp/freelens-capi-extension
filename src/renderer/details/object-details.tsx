@@ -16,10 +16,13 @@
 // that every view of a Machine shares, those of `machine-details.tsx`, with the links of the tree; its metadata and its
 // place stay those of the node (SPEC-0008, P1; SPEC-0005, P17). The node of a MachinePool shows those that every view of
 // a MachinePool shares the same way, those of `machine-pool-details.tsx`, the row Topology, which is the pool's own,
-// after the rows of its place (SPEC-0010, P1). The node of a KubeadmControlPlane does the same with those of
-// `control-plane-details.tsx`, the rows Topology and Made from after the rows of its place (SPEC-0011, P5); that of a
-// control plane of another provider shows the facts of its kind. The node of a ClusterClass shows those that every view
-// of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the tree alone (SPEC-0012, P7).
+// after the rows of its place (SPEC-0010, P1). The nodes of a MachineDeployment and of a MachineSet do the same with
+// those of `machine-deployment-details.tsx` and of `machine-set-details.tsx`, the rows Topology and Selector, and the
+// Revision of a MachineSet, after the rows of their place (SPEC-0009, P7). The node of a KubeadmControlPlane does the
+// same with those of `control-plane-details.tsx`, the rows Topology and Made from after the rows of its place
+// (SPEC-0011, P5); that of a control plane of another provider shows the facts of its kind. The node of a ClusterClass
+// shows those that every view of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the
+// tree alone (SPEC-0012, P7).
 
 import { Renderer } from "@freelensapp/extensions";
 import { versionOf } from "../../common/views/objects";
@@ -43,6 +46,7 @@ import { ObjectEvents } from "./events-section";
 import { NodeMachineDeploymentSections } from "./machine-deployment-details";
 import { NodeMachineSections } from "./machine-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
+import { NodeMachineSetSections } from "./machine-set-details";
 import { NodeStatusView } from "./node-status";
 
 import type { Fact, NodeDetails } from "../../common/views/node-details";
@@ -249,6 +253,8 @@ export interface ObjectDetailsProps {
   readonly machinePool?: TreeMachineContext;
   // The same, for the shared sections of a MachineDeployment (SPEC-0009, P7).
   readonly machineDeployment?: TreeMachineContext;
+  // The same, for the shared sections of a MachineSet (SPEC-0009, P7).
+  readonly machineSet?: TreeMachineContext;
   // The same, for the shared sections of a KubeadmControlPlane (SPEC-0011, P5).
   readonly controlPlane?: TreeMachineContext;
   // What the names in a message open.
@@ -272,6 +278,7 @@ export function ObjectDetails({
   machine,
   machinePool,
   machineDeployment,
+  machineSet,
   controlPlane,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
@@ -283,6 +290,8 @@ export function ObjectDetails({
   // The node of a MachineDeployment, the same way.
   const ofDeployment =
     details.machineDeployment !== undefined && machineDeployment !== undefined ? details.machineDeployment : undefined;
+  // The node of a MachineSet, the same way.
+  const ofSet = details.machineSet !== undefined && machineSet !== undefined ? details.machineSet : undefined;
   // The node of a KubeadmControlPlane, the same way.
   const ofControlPlane =
     details.controlPlane !== undefined && controlPlane !== undefined ? details.controlPlane : undefined;
@@ -329,6 +338,16 @@ export function ObjectDetails({
             key={details.node.id}
             machineDeployment={ofDeployment}
             context={machineDeployment}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofSet !== undefined && machineSet !== undefined ? (
+          // Those that every view of a MachineSet shares, the same way (SPEC-0009, P7).
+          <NodeMachineSetSections
+            key={details.node.id}
+            machineSet={ofSet}
+            context={machineSet}
             links={links}
             openNode={openNode}
             providers={providers}

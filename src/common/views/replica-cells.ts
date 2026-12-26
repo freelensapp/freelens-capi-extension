@@ -176,10 +176,15 @@ export function replicasSetByTopology(
 // Who sets the replicas of a MachineSet (SPEC-0009, P8): its MachineDeployment, while one controls it, by the owner
 // reference alone, whether the view read that MachineDeployment or not, and then with no bounds, since the MachineSet
 // carries the annotations of its MachineDeployment as a copy (fact 5); while none controls it, no answer, and the
-// bounds that its own annotations give.
-export function replicasSetByOwner(object: KubeObjectData, controlled: boolean): ReplicasSetBy {
+// bounds that its own annotations give. `why` is what the tooltip says, in the details alone, of a MachineDeployment
+// that the view did not read, whose name is then text.
+export function replicasSetByOwner(
+  object: KubeObjectData,
+  controlled: boolean,
+  why: readonly string[] = [],
+): ReplicasSetBy {
   return controlled
-    ? setByAnswers(undefined, [{ text: REPLICA_WORDS.setByOwner, tooltip: [], target: "controller" }])
+    ? setByAnswers(undefined, [{ text: REPLICA_WORDS.setByOwner, tooltip: why, target: "controller" }])
     : setByOf(object, undefined);
 }
 

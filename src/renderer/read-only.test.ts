@@ -427,33 +427,42 @@ const MACHINE_POOL_READS: readonly ModulePart[] = [
 ];
 
 // The rule of the KubeadmConfigTemplates for the pages of the MachineDeployments and of the MachineSets, and for the
-// details and the read of one MachineDeployment (SPEC-0009, P12, P13, "Safety"): the list of the kind returns, in
-// clear, the content of the files that the spec of each holds, so the tree alone lists it. Each page, what it takes of
-// `replica-list.tsx` and of `kind-list.tsx`, its drawer with the frame that it takes and the shell of the kinds whose
-// details are not there yet, the view of one MachineDeployment and the functions of its sections, with the count of its
-// Machines, the model of its kind, the parts of `page-stores.ts` that name its kinds and make their stores, and those
-// of the read of one MachineDeployment (`MACHINE_DEPLOYMENT_VIEW_KINDS`, and the references by which it reads what its
-// object names, `#machineDeploymentProviders`) name no KubeadmConfigTemplate for a list, by its model, its store, its
-// key among the kinds of a view or its plural, its definition by its name among them, and no KubeadmConfig, and take
-// the references of an object through `providerTemplateReferencesOf`, which leaves the KubeadmConfigTemplate out, never
-// through the functions that `EVERY_POOL_REFERENCE` finds, which name it. The stores themselves are proved by
-// behaviour: `reads/page-stores.test.ts`, `reads/cluster-namespace-read.test.tsx` and the test of each page give an
-// object that names a KubeadmConfigTemplate and expect no store of the kind.
+// details and the read of one object of each (SPEC-0009, P12, P13, "Safety"): the list of the kind returns, in clear, the
+// content of the files that the spec of each holds, so the tree alone lists it. Each page, what it takes of
+// `replica-list.tsx` and of `kind-list.tsx`, its drawer with the frame that it takes, the view of one object and the
+// functions of its sections, with those that the two kinds share and the count of its Machines, the model of its kind,
+// the parts of `page-stores.ts` that name its kinds and make their stores, and those of the read of one object
+// (`MACHINE_DEPLOYMENT_VIEW_KINDS`, `MACHINE_SET_VIEW_KINDS`, and the references by which it reads what its object names,
+// `#templateOwnerProviders`) name no KubeadmConfigTemplate for a list, by its model, its store, its key among the kinds
+// of a view or its plural, its definition by its name among them, and no KubeadmConfig, and take the references of an
+// object through `providerTemplateReferencesOf`, which leaves the KubeadmConfigTemplate out, never through the functions
+// that `EVERY_POOL_REFERENCE` finds, which name it. The stores themselves are proved by behaviour:
+// `reads/page-stores.test.ts`, `reads/cluster-namespace-read.test.tsx` and the test of each page give an object that
+// names a KubeadmConfigTemplate and expect no store of the kind.
 const KUBEADM_TEMPLATE_LIST =
   /\bKubeadmConfig(?:Template)?(?:Store)?\b|\bkubeadmConfig(?:Template)?s\b|["'`]kubeadmconfig(?:template)?s(?:["'`]|\.)/;
 const PROVIDER_TEMPLATE_REFERENCES = /\bproviderTemplateReferencesOf\s*\(/;
 
-// What the two pages take alike.
-const REPLICA_LIST_READS: readonly ModulePart[] = [
+// What the two pages, their details and the reads of these take alike.
+const REPLICA_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "replica-list.tsx"), references: false },
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
-  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "replica-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "replica-details.tsx"), references: false },
+  { module: join("common", "views", "replica-details.ts"), references: false },
+  { module: join("common", "views", "machine-counts.ts"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "function providerKinds(",
     to: "\n}\n",
     references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "  #templateOwnerProviders(",
+    to: "\n  }\n",
+    references: true,
   },
 ];
 
@@ -462,7 +471,6 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
   { module: join("renderer", "details", "machine-deployment-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "machine-deployment-details.tsx"), references: false },
   { module: join("common", "views", "machine-deployment-details.ts"), references: false },
-  { module: join("common", "views", "machine-counts.ts"), references: false },
   {
     module: join("renderer", "api", "machine-deployment", "machine-deployment-v1beta2.ts"),
     references: false,
@@ -479,18 +487,14 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
     to: "\n};\n",
     references: false,
   },
-  {
-    module: join("renderer", "reads", "cluster-namespace-read.ts"),
-    from: "  #machineDeploymentProviders(",
-    to: "\n  }\n",
-    references: true,
-  },
-  ...REPLICA_LIST_READS,
+  ...REPLICA_READS,
 ];
 
 const MACHINE_SET_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "machine-sets-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "details", "machine-set-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "machine-set-details.tsx"), references: false },
+  { module: join("common", "views", "machine-set-details.ts"), references: false },
   { module: join("renderer", "api", "machine-set", "machine-set-v1beta2.ts"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
@@ -498,7 +502,13 @@ const MACHINE_SET_READS: readonly ModulePart[] = [
     to: "\n}\n",
     references: true,
   },
-  ...REPLICA_LIST_READS,
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const MACHINE_SET_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
+  ...REPLICA_READS,
 ];
 
 // The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:

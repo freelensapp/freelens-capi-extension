@@ -498,11 +498,40 @@ export const MACHINE_DEPLOYMENT_DETAIL_WORDS = {
   templateChange:
     "A change of the version, of the bootstrap, of the infrastructure reference or of the failure domain rolls the Machines out. A change of the Machine names or of the deletion order reaches the MachineSets alone, and one of any other row reaches the Machines in place.",
   noBound: "No bound",
-  bound: (count: string) => `at most ${count} remediations at once`,
+  bound: (count: string) => (count === "1" ? "at most 1 remediation at once" : `at most ${count} remediations at once`),
   boundOfDesired: (percentage: string) => `at most ${percentage} remediations at once, of the desired Machines`,
   currentRemediates: "Only the current MachineSet remediates.",
   noneRemediates: "No MachineSet is the current one, and so none remediates.",
   noneRemediatesPaused: "No MachineSet is the current one, and so none remediates until the rollouts resume.",
+} as const;
+
+// The words of the details of a MachineSet (SPEC-0009, "Words", "The details"; DESIGN.md, "Words"): what its counters
+// count (fact 4); what follows from its pause (fact 9); what a change of its template does, by who writes it (fact 5);
+// and which remediation its label gives it, with whose bound (fact 8). Its owner and its revision have the words of the
+// list (`MACHINE_SET_WORDS`), and the rows that it shares with a MachineDeployment those of
+// `MACHINE_DEPLOYMENT_DETAIL_WORDS`.
+export const MACHINE_SET_DETAIL_WORDS = {
+  countsDesired: "The Machines that this MachineSet is asked.",
+  countsCurrent: "The Machines that it controls, those that are deleting among them.",
+  noStatus: "This MachineSet has no status yet.",
+  nothingReconciled: "Nothing of this MachineSet is reconciled meanwhile.",
+  machinesCounted: "The Machines that this MachineSet controls, by their owner references.",
+  // Before the name of the MachineDeployment, a link when the view read it, and after it.
+  templateWrittenBy: "Its MachineDeployment",
+  writesTemplate: "writes this template.",
+  templateChange:
+    "A change of the labels, of the annotations, of Min ready, of the readiness gates, of the limits of the deletion or of the taints reaches its Machines in place. A change of the deletion order holds from its next scale down, and one of any other row for the Machines that it creates after it.",
+  boundOfDeployment: (percentage: string) =>
+    `at most ${percentage} remediations at once, of the desired Machines of its MachineDeployment`,
+  currentRemediates: (deployment: string) =>
+    `It is the current MachineSet of the MachineDeployment ${deployment}, and so it remediates.`,
+  oldRemediatesNone: (deployment: string) =>
+    `It is not the current MachineSet of the MachineDeployment ${deployment}, and so it remediates none.`,
+  labelNamesNone: (deployment: string) =>
+    `Its label cluster.x-k8s.io/deployment-name names the MachineDeployment ${deployment}, which is not in its namespace: it remediates with no bound.`,
+  labelEmpty:
+    "Its label cluster.x-k8s.io/deployment-name names no MachineDeployment: its controller stops there, and remediates none.",
+  standAloneRemediates: "It is stand-alone: it remediates with no bound.",
 } as const;
 
 // The words of the details of a MachinePool (SPEC-0010, "The details", "Words"; DESIGN.md, "Words"): what the project

@@ -848,6 +848,56 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  // The word that the fifth pull request of SPEC-0009 brings (P10): the MachineDeployment that the details of a MachineSet
+  // name, in its Place, its metadata, its Template and its messages.
+  it("hold on the MachineDeployment that a button named, at its details on the page of the MachineDeployments, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0009, P10, P11)", () => {
+    const text = "freelens-capi-rolling-out-md-0-t96dp";
+    const address = `freelens-capi-rolling-out/${text}`;
+    const button = { tag: "button" as const, text, opens: `machine-deployment:${address}` };
+    const deployment: Opened = {
+      page: "machine-deployments",
+      params: { details: address, kubeDetails: "" },
+      title: `MachineDeployment: ${text}`,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string, filter = "none") =>
+      `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter ${filter}, not the MachineDeployment ${address}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine-deployment", target: address });
+    expect(openedProblems(WHERE, button, deployment)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is no filter.
+    expect(openedProblems(WHERE, button, { ...deployment, params: { details: address, cluster: "" } })).toEqual([]);
+    // Another MachineDeployment, of another name or of the same name in another namespace, which the title does not tell.
+    expect(
+      openedProblems(WHERE, button, { ...deployment, params: { details: "a/b" }, title: "MachineDeployment: b" }),
+    ).toEqual([problem("machine-deployments", "MachineDeployment: b", "a/b")]);
+    expect(openedProblems(WHERE, button, { ...deployment, params: { details: `a/${text}` } })).toEqual([
+      problem("machine-deployments", `MachineDeployment: ${text}`, `a/${text}`),
+    ]);
+    // Its node in the tree, which a reference from a view of one Cluster opens, and the page of the MachineSets.
+    expect(openedProblems(WHERE, button, { ...deployment, page: "cluster-tree" })).toEqual([
+      problem("cluster-tree", `MachineDeployment: ${text}`, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...deployment, page: "machine-sets" })).toEqual([
+      problem("machine-sets", `MachineDeployment: ${text}`, address),
+    ]);
+    // The value in another parameter, with no details open, and a filter beside the details.
+    expect(openedProblems(WHERE, button, { ...deployment, params: { cluster: address }, title: "" })).toEqual([
+      problem("machine-deployments", "", "none", address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...deployment, params: { details: address, cluster: "a/b" } })).toEqual([
+      problem("machine-deployments", `MachineDeployment: ${text}`, address, "a/b"),
+    ]);
+    // The details that are open, with the title of another kind of that name.
+    expect(openedProblems(WHERE, button, { ...deployment, title: `MachineSet: ${text}` })).toEqual([
+      problem("machine-deployments", `MachineSet: ${text}`, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...deployment, states: ["capi-details-not-found"] })).toEqual([
+      `${WHERE}: the reference "${text}" opened the state capi-details-not-found`,
+    ]);
+  });
+
   it("hold on the page of the MachinePools with the filter by the Cluster that a button named, and fail on another Cluster, on another page, on another parameter and on details over the list (SPEC-0010, The page and its sidebar entry)", () => {
     const cluster = "freelens-capi-machine-pools/freelens-capi-machine-pools";
     const button = { tag: "button" as const, text: "1 MachinePool", opens: `machine-pools:${cluster}` };

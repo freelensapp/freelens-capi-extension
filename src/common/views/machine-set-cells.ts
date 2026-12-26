@@ -31,7 +31,7 @@ import type { MachineSetOwner, MachineSetRow } from "./context";
 import type { ReplicaClusterCell, ReplicaHealthCell, ReplicasCell, ReplicaVersionCell } from "./replica-cells";
 
 // The label that names the MachineDeployment of a MachineSet (api/core/v1beta2/machine_types.go:44).
-const DEPLOYMENT_NAME_LABEL = "cluster.x-k8s.io/deployment-name";
+export const DEPLOYMENT_NAME_LABEL = "cluster.x-k8s.io/deployment-name";
 
 // The Cluster of a MachineSet, whose sort gives the list its default order (P6): the Cluster, the MachineDeployment,
 // Stand-alone last, the revision, the highest first, then the name, so that the MachineSets of one MachineDeployment
@@ -83,7 +83,8 @@ function unreadOwnerWords(set: MachineSetObject, owner: UnreadOwner): string {
   return referenceWords("MachineDeployment", "MachineDeployments", owner.state, owner.name, namespaceOf(set) ?? "");
 }
 
-function ownerCell(set: MachineSetObject, owner: MachineSetOwner): OwnerCell {
+// The list of the MachineSets and the row MachineDeployment of the section Place of the details take it (P4, P11).
+export function ownerCell(set: MachineSetObject, owner: MachineSetOwner): OwnerCell {
   if (owner.state === "stand-alone") {
     const label = labelOf(set, DEPLOYMENT_NAME_LABEL);
 

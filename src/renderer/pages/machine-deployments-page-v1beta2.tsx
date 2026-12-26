@@ -18,35 +18,26 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useState } from "react";
 import { machineDeploymentRowOf } from "../../common/views/context";
 import { rowCells } from "../../common/views/machine-deployment-cells";
 import { MACHINE_DEPLOYMENT_WORDS } from "../../common/views/words";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachineDeploymentDetailsDrawer } from "../details/machine-deployment-details-drawer";
-import { publishPageSource } from "../reads/cluster-source";
 import { machineDeploymentPageKinds, machineDeploymentsKind } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
-import { noticeKindsOf, objectsOf, providerObjectsOf } from "./clusters-page-v1beta2";
+import { objectsOf } from "./clusters-page-v1beta2";
 import { head as columnHead, MessageLines } from "./kind-list";
 import styles from "./machine-deployments-page.module.scss";
-import { ReplicaPage } from "./replica-list";
+import { ReplicaPage, ReplicaPageSource, replicaDetailsOf } from "./replica-list";
 
-import type { ClusterObject, KubeObjectData, MachineDeploymentObject } from "../../common/status/index";
-import type {
-  ContextIndex,
-  ContextObjects,
-  KindObjects,
-  MachineDeploymentRow,
-  ProviderKindObjects,
-} from "../../common/views/context";
+import type { MachineDeploymentObject } from "../../common/status/index";
+import type { ContextObjects, KindObjects, MachineDeploymentRow } from "../../common/views/context";
 import type { MachineDeploymentRowCells } from "../../common/views/machine-deployment-cells";
-import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
+import type { ReadsState } from "../../common/views/read-state";
 import type { MachineDeploymentSource } from "../details/machine-deployment-details";
-import type { DefinitionReads } from "../reads/definitions";
 import type { MachineDeploymentPageKinds } from "../reads/page-stores";
 import type { KindListModel } from "./kind-list";
-import type { ReadsDetailsProps, ReplicaListSpec, ReplicaPageProps } from "./replica-list";
+import type { ReplicaListSpec, ReplicaPageProps } from "./replica-list";
 
 const {
   Component: { WithTooltip },
@@ -104,75 +95,22 @@ function contextObjectsOf(
   };
 }
 
-// The reads of the page, as the details of the extension and the panel of a MachineDeployment in the details of the host
-// take them (SPEC-0009, P13; SPEC-0004, P31): the MachineDeployments and the kinds of template of a provider that they
-// name, with what every source gives. A view tells whose reads a mounted page publishes by its members: the
-// MachineDeployments of this page are its `machineDeployments`, by which a view of one Cluster leaves these reads alone,
-// and it has none of the members of the other pages, the `machines` of that of the Machines, the `machinePools` of that
-// of the MachinePools and the `clusterClasses` of that of the ClusterClasses.
-export class MachineDeploymentPageSource implements MachineDeploymentSource {
-  readonly #model: KindListModel<MachineDeployment>;
-
+// The reads of the page (`ReplicaPageSource`), with the MachineDeployments as its `machineDeployments`, by which a view of
+// one MachineDeployment knows them, and by which a view of one Cluster leaves them alone: it has none of the members of
+// the other pages, the `machineSets` of that of the MachineSets, the `machines` of that of the Machines, the
+// `machinePools` of that of the MachinePools and the `clusterClasses` of that of the ClusterClasses.
+export class MachineDeploymentPageSource
+  extends ReplicaPageSource<MachineDeployment, MachineDeploymentPageKinds>
+  implements MachineDeploymentSource
+{
   constructor(model: KindListModel<MachineDeployment>) {
-    this.#model = model;
-  }
-
-  get reads(): ReadsState {
-    return this.#model.reads.state;
-  }
-
-  get definitions(): DefinitionReads {
-    return this.#model.definitions;
-  }
-
-  // What the page reads beside its rows, as the render of the list computes it, from every MachineDeployment that the
-  // page read, whatever the filter by Cluster shows of them.
-  #kinds(): MachineDeploymentPageKinds {
-    const { items, store, definitions } = this.#model;
-
-    return machineDeploymentPageKinds(items as unknown as readonly KubeObjectData[], store, definitions);
-  }
-
-  clusters(): KindObjects<ClusterObject> {
-    return objectsOf(this.#kinds().clusters);
+    super(model, MACHINE_DEPLOYMENTS);
   }
 
   machineDeployments(): KindObjects<MachineDeploymentObject> {
-    const { key, store } = this.#model;
-
-    return { key, items: store.items as unknown as readonly MachineDeploymentObject[] };
-  }
-
-  providerObjects(): ReadonlyMap<string, ProviderKindObjects> {
-    return providerObjectsOf(this.#kinds().templates);
-  }
-
-  objects(): ContextObjects {
-    return contextObjectsOf(this.reads, this.#kinds(), this.machineDeployments());
-  }
-
-  // The indexes that the list builds, once for each change of what they read, and not again for the details.
-  index(): ContextIndex {
-    return this.#model.indexOf(this.objects());
-  }
-
-  kinds(): (KindDescriptor & { readonly key: string })[] {
-    const { key, store } = this.#model;
-
-    return [{ ...machineDeploymentsKind(store), key }, ...noticeKindsOf(this.#kinds(), store)];
+    return this.rows();
   }
 }
-
-// The details over the list, the view of one MachineDeployment over the reads of the page, which the page publishes
-// while it is mounted (SPEC-0009, P13; SPEC-0004, P16, P31): the list mounts this component with itself, whether the
-// details are open or closed.
-const Details = observer(({ model, ...props }: ReadsDetailsProps<MachineDeployment>) => {
-  const [source] = useState(() => new MachineDeploymentPageSource(model));
-
-  useEffect(() => publishPageSource(source), [source]);
-
-  return <MachineDeploymentDetailsDrawer {...props} page={source} />;
-});
 
 // The up-to-date Machines of the desired (SPEC-0009, P2), and in the tooltip what the status model returns of those
 // that are not: an activity under its own word, with the lines of the message that it carries, the message of the
@@ -227,7 +165,7 @@ const MACHINE_DEPLOYMENTS: ReplicaListSpec<
   rowOf: (index, deployment, now, memo) =>
     machineDeploymentRowOf(index, deployment as unknown as MachineDeploymentObject, now, memo),
   cellsOf: rowCells,
-  details: { from: "reads", Drawer: Details },
+  details: replicaDetailsOf((model) => new MachineDeploymentPageSource(model), MachineDeploymentDetailsDrawer),
 };
 
 export type MachineDeploymentsPageProps = ReplicaPageProps;

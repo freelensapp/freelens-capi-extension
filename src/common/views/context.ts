@@ -1247,14 +1247,13 @@ export type MachineSetOwner =
   | { readonly state: "given"; readonly name: string; readonly object: MachineDeploymentObject }
   | { readonly state: Exclude<InputState, "given"> | "not-served" | "not-found"; readonly name: string };
 
-function machineSetOwnerOf(index: ContextIndex, set: MachineSetObject, namespace: string): MachineSetOwner {
-  const controller = ownersOf(set).find(
-    (owner) => owner.controller && owner.group === "cluster.x-k8s.io" && owner.kind === "MachineDeployment",
-  );
-
-  if (controller === undefined) return { state: "stand-alone" };
-
-  const { name } = controller;
+// A MachineDeployment of a namespace by its name, as the view read it: the object, or how it is not given. The name comes
+// from the owner reference of a MachineSet, or, for its remediation, from its label (SPEC-0009, "The details").
+export function machineDeploymentNamed(
+  index: ContextIndex,
+  namespace: string,
+  name: string,
+): Exclude<MachineSetOwner, { readonly state: "stand-alone" }> {
   const { reads, machineDeployments } = index.objects;
   const state = inputStateOf(reads, machineDeployments.key, namespace);
 
@@ -1263,6 +1262,17 @@ function machineSetOwnerOf(index: ContextIndex, set: MachineSetObject, namespace
   const object = index.deployments.get(scoped(namespace, name));
 
   return object === undefined ? { state: "not-found", name } : { state, name, object };
+}
+
+// The rows of the page take it, and the details of the node of a MachineSet in the tree (SPEC-0009, P7).
+export function machineSetOwnerOf(index: ContextIndex, set: MachineSetObject, namespace: string): MachineSetOwner {
+  const controller = ownersOf(set).find(
+    (owner) => owner.controller && owner.group === "cluster.x-k8s.io" && owner.kind === "MachineDeployment",
+  );
+
+  return controller === undefined
+    ? { state: "stand-alone" }
+    : machineDeploymentNamed(index, namespace, controller.name);
 }
 
 // A MachineSet of the list with what the model computes for it (SPEC-0009, "What the view reads", "The lists";
