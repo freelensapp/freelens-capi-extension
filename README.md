@@ -15,9 +15,9 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" has six children,
+In the sidebar of a cluster, the entry "Cluster API" has seven children,
 "Management Cluster", "Workload Clusters", "Machines", "Machine Deployments",
-"Machine Pools" and "Control Planes".
+"Machine Pools", "Control Planes" and "Cluster Classes".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -62,6 +62,18 @@ through it; the search keeps the rows that match and those above them; and the
 refresh in the header reads the whole tree again. A node that cannot be read
 says why, with the permission it takes.
 
+"Cluster Classes" lists the ClusterClasses of the namespaces that the namespace
+filter selects, live. Each row shows how many Clusters use the class, the kinds
+of the templates of its infrastructure and of its control plane, how many
+classes of workers it defines, and its state in the three columns of the other
+lists. The count is of the Clusters of the namespaces that the filter selects:
+its tooltip says where they were counted, how many are of each health and the
+first of their names, and a click on it opens "Workload Clusters" with the
+Clusters of that class alone, under a chip in the header that takes the filter
+away. A count that could not be made says so, never 0. The page reads neither
+the variables nor the patches of a class: a name of one shows only where a
+message of a condition of the class holds it.
+
 ## Requirements
 
 - Freelens >= 2.2.0
@@ -79,6 +91,7 @@ says why, with the permission it takes.
 | v1beta2     | `Machine`           | Namespaced | The Machines of the workload clusters: a page with their list and details           |
 | v1beta2     | `MachineDeployment` | Namespaced | The MachineDeployments of the workload clusters: a page with their list and details |
 | v1beta2     | `MachinePool`       | Namespaced | The MachinePools of the workload clusters: a page with their list and details       |
+| v1beta2     | `ClusterClass`      | Namespaced | The classes of the workload clusters: a page with their list and details            |
 
 ### controlplane.cluster.x-k8s.io
 
@@ -117,15 +130,15 @@ and `watch` on its resources in those namespaces, or over the whole cluster:
 Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
 page of the MachineDeployments, the page of the MachinePools, the details of a
-MachinePool and the page of the control planes, also reads, over the whole
-cluster and whatever namespaces the filter selects, what tells whether the
-controller of each provider runs: the Deployments that carry the label
-`cluster.x-k8s.io/provider`, of which it reads the label and the availability
-alone, and the objects of the Cluster API Operator; and the overview, for the
-versions, the types and the namespaces of the providers, the `Provider` objects
-of `clusterctl`, the inventory that `clusterctl` writes as it installs them,
-which no other view reads. It reads them once for all the views of a cluster,
-and keeps of a Deployment its name, its namespace, its `uid`, its
+MachinePool, the page of the control planes and the page of the ClusterClasses,
+also reads, over the whole cluster and whatever namespaces the filter selects,
+what tells whether the controller of each provider runs: the Deployments that
+carry the label `cluster.x-k8s.io/provider`, of which it reads the label and the
+availability alone, and the objects of the Cluster API Operator; and the
+overview, for the versions, the types and the namespaces of the providers, the
+`Provider` objects of `clusterctl`, the inventory that `clusterctl` writes as it
+installs them, which no other view reads. It reads them once for all the views
+of a cluster, and keeps of a Deployment its name, its namespace, its `uid`, its
 `resourceVersion`, its `selfLink`, its labels, and of its status its `Available`
 condition and the counts of its replicas. Each needs `list` and `watch` over the
 whole cluster:
@@ -296,6 +309,28 @@ that configuration, and no view reads or shows one. The page lists no
 KubeadmControlPlaneTemplate and no KubeadmConfig, also when a Cluster names one
 of them as its control plane.
 
+The page of the ClusterClasses reads these, in the namespaces that the namespace
+filter selects, or over the whole cluster when it selects every namespace or
+more of them than a page watches one by one (below), each needing `get`, `list`
+and `watch` there:
+
+| Read                                                             | Group              | Resources        |
+| ---------------------------------------------------------------- | ------------------ | ---------------- |
+| The ClusterClasses, the rows of the page                         | `cluster.x-k8s.io` | `clusterclasses` |
+| The Clusters that use each class, for their count, by its health | `cluster.x-k8s.io` | `clusters`       |
+
+The page counts the Clusters of the namespaces selected alone, and says where it
+counted them, since a Cluster of another namespace can use a class too. Of the
+health of a Cluster it reads what the Cluster itself holds and its class, and
+not its MachinePools, which the tooltip of the count says. Without the Clusters,
+the list keeps every row, and the count of each reads "Not counted", with the
+message of the cluster and the permission; a load that failed for one namespace
+counts none of its namespaces, and the count of the others then reads as "at
+least 2". The page reads none of the templates that its classes name, whose
+kinds and names a class holds itself. The list of the ClusterClasses returns
+each class whole, the values of its variables and its patches included: the page
+reads none of those.
+
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
 TenantControlPlane that the Kamaji control plane provider makes for it: the
@@ -325,9 +360,9 @@ the Kamaji extension that saves its kubeconfig: those are theirs, and this
 extension offers neither.
 
 The details that the extension opens for an object, a Cluster, a Machine, a
-MachineDeployment, a MachinePool, a control plane of any provider or a node of
-the tree, end with the events about it. While they are open, the extension
-reads:
+MachineDeployment, a MachinePool, a control plane of any provider, a
+ClusterClass or a node of the tree, end with the events about it. While they are
+open, the extension reads:
 
 | Read                                               | Group          | Resources |
 | -------------------------------------------------- | -------------- | --------- |

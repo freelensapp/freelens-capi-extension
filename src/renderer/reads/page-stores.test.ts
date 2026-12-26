@@ -26,6 +26,8 @@ import {
 import { resolveReference } from "../../common/views/references";
 import { DefinitionReads } from "./definitions";
 import {
+  clusterClassesKind,
+  clusterClassPageKinds,
   controlPlanePageKinds,
   machineDeploymentPageKinds,
   machineDeploymentsKind,
@@ -935,4 +937,45 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       expect(asked.mock.calls).toEqual([["controlplane.cluster.x-k8s.io", "KamajiControlPlane"]]);
     },
   );
+});
+
+describe("the kinds of the list of the ClusterClasses (SPEC-0012, What the view reads, The reads, P4, P8, P13)", () => {
+  it("are the Clusters alone, counted by class, and no template, with a store of the kubeadm templates there to be read", () => {
+    host.registerApi(TREE_APIS.kubeadmConfigTemplates, new FakeStore(TREE_APIS.kubeadmConfigTemplates));
+    host.registerApi(TREE_APIS.devMachineTemplates, new FakeStore(TREE_APIS.devMachineTemplates));
+
+    const kinds = clusterClassPageKinds(stores.clusterClasses as unknown as PageStore);
+
+    expect(kinds.readKinds).toEqual([kinds.clusters]);
+    expect(kinds.clusters).toMatchObject({
+      kind: "Cluster",
+      noun: "Clusters",
+      feeds: "class-clusters",
+      group: "cluster.x-k8s.io",
+      resource: "clusters",
+    });
+    expect(kinds.clusters.store).toBe(stores.clusters);
+    expect(kinds.stores).toEqual([stores.clusterClasses, stores.clusters]);
+  });
+
+  it("give the Clusters no store on a cluster that serves none, and keep the kind, so that the page says it", () => {
+    host.reset();
+    stores = serve(["clusterClasses"]);
+
+    const kinds = clusterClassPageKinds(stores.clusterClasses as unknown as PageStore);
+
+    expect(kinds.clusters).toMatchObject({ kind: "Cluster", store: undefined, feeds: "class-clusters" });
+    expect(kinds.stores).toEqual([stores.clusterClasses]);
+  });
+
+  it("describe the rows by the ClusterClasses of cluster.x-k8s.io", () => {
+    expect(clusterClassesKind(stores.clusterClasses as unknown as PageStore)).toEqual({
+      store: stores.clusterClasses,
+      kind: "ClusterClass",
+      noun: "ClusterClasses",
+      feeds: "rows",
+      group: "cluster.x-k8s.io",
+      resource: "clusterclasses",
+    });
+  });
 });

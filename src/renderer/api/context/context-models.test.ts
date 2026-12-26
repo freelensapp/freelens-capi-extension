@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { providerRows } from "../../../common/views/overview-providers";
+import { ClusterClass } from "../cluster-class/cluster-class-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
@@ -8,7 +9,6 @@ import * as contextModels from "./context-models";
 import {
   AddonProvider,
   BootstrapProvider,
-  ClusterClass,
   ClusterctlProvider,
   ClusterResourceSet,
   ClusterResourceSetBinding,
@@ -30,7 +30,6 @@ import {
 } from "./context-models";
 
 import type {
-  ClusterClassObject,
   ClusterResourceSetBindingObject,
   ClusterResourceSetObject,
   IPAddressClaimObject,
@@ -127,7 +126,7 @@ describe("the models of the context (P1)", () => {
     },
   );
 
-  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine, the MachineDeployment, the MachinePool and the KubeadmControlPlane each from its own module (SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011)", () => {
+  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass each from its own module (SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012)", () => {
     expect(CONTEXT_MODELS.map((model) => model.kind)).toEqual([
       "Machine",
       "MachineSet",
@@ -146,23 +145,23 @@ describe("the models of the context (P1)", () => {
     ]);
   });
 
-  it("hold the Machine, the MachineDeployment, the MachinePool and the KubeadmControlPlane of the modules of their views, and export a model of none of the four (SPEC-0008; SPEC-0009, SPEC-0010, SPEC-0011, Changes to the approved specs)", () => {
+  it("hold the Machine, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass of the modules of their views, and export a model of none of the five (SPEC-0008; SPEC-0009, SPEC-0010, SPEC-0011, Changes to the approved specs; SPEC-0012, The model of a ClusterClass)", () => {
     expect(CONTEXT_MODELS[0]).toBe(Machine);
     expect(CONTEXT_MODELS[2]).toBe(MachineDeployment);
     expect(CONTEXT_MODELS[3]).toBe(MachinePool);
     expect(CONTEXT_MODELS[4]).toBe(KubeadmControlPlane);
+    expect(CONTEXT_MODELS[6]).toBe(ClusterClass);
     expect(
       Object.keys(contextModels).filter((name) =>
-        /^(?:Machine(?:Deployment|Pool)?|KubeadmControlPlane)(?:Api|Store)?$/.test(name),
+        /^(?:Machine(?:Deployment|Pool)?|KubeadmControlPlane|ClusterClass)(?:Api|Store)?$/.test(name),
       ),
     ).toEqual([]);
   });
 
-  it("fit the input of the rule of each in SPEC-0003, those of the Machine, the MachineDeployment, the MachinePool and the KubeadmControlPlane checked with their own models", () => {
+  it("fit the input of the rule of each in SPEC-0003, those of the Machine, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass checked with their own models", () => {
     const inputs = [
       (object: MachineSet): MachineSetObject => object,
       (object: MachineHealthCheck): MachineHealthCheckObject => object,
-      (object: ClusterClass): ClusterClassObject => object,
       (object: CoreProvider): OperatorProviderObject => object,
       (object: BootstrapProvider): OperatorProviderObject => object,
       (object: ControlPlaneProvider): OperatorProviderObject => object,
@@ -172,7 +171,7 @@ describe("the models of the context (P1)", () => {
       (object: RuntimeExtensionProvider): OperatorProviderObject => object,
     ];
 
-    expect(inputs).toHaveLength(10);
+    expect(inputs).toHaveLength(9);
   });
 });
 
@@ -315,15 +314,6 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     > = true;
 
     expect(reference).toBe(true);
-  });
-
-  it("type neither the variables nor the patches of a ClusterClass, whose names one function of the views reads (SPEC-0005, the note on their names)", () => {
-    // @ts-expect-error: the variables of a class, whose schemas a value follows, are not typed
-    const variables: ClusterClass["spec"]["variables"] = undefined;
-    // @ts-expect-error: nor are its patches, which write values into its templates
-    const patches: ClusterClass["spec"]["patches"] = undefined;
-
-    expect([variables, patches]).toEqual([undefined, undefined]);
   });
 });
 

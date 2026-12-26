@@ -16,7 +16,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { NOT_APPLICABLE } from "../../common/views/tree-cells";
-import { MarkView, ReadOnce } from "../components/marks";
+import { MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import {
   ActivityMarks,
@@ -202,6 +202,7 @@ export function NodeStatusView({
               {cause.detail === undefined ? "" : `, ${cause.detail}`}
               <Since since={cause.since} lasting />
               <ReadOnce at={cause.cause === "Controller not available" ? providers.readOnce : undefined} />
+              <TopologiesHeld held={cause.topologiesHeld} />
             </div>
           ))}
           {reads.map((view) => (

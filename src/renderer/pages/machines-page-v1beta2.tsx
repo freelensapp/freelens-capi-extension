@@ -143,8 +143,6 @@ const CLASSES = {
   page: styles.page,
   title: styles.title,
   state: styles.state,
-  chip: styles.chip,
-  chipText: styles.chipText,
   tooltip: styles.tooltip,
   nameButton: styles.nameButton,
   link: styles.link,
@@ -519,7 +517,6 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
             cluster={filter.state === "cluster" ? filter.name : filter.value}
             onRemove={removeFilter(cluster)}
             testId="capi-machines-cluster-chip"
-            classes={CLASSES}
           />
         )}
         {ownerFilter.state === "closed" ? null : (
@@ -527,7 +524,6 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
             {...ownerChipWords(ownerFilter)}
             onRemove={removeFilter(owner)}
             testId="capi-machines-owner-chip"
-            classes={CLASSES}
           />
         )}
       </>

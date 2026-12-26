@@ -707,6 +707,22 @@ describe("the table of the tree (P9, P13, P16)", () => {
     expect(rowElements().map((row) => row.id)).toEqual(rowIds().map(rowDomId));
   });
 
+  it("says in the tooltip of the Condition of the class, whose generation is not observed, that the topology of its Clusters is not reconciled until the class is (SPEC-0003, P8)", async () => {
+    const objects = structuredClone(fixtureSet("healthy")) as unknown as Writable[];
+    const clusterClass = objects.find((object) => object.kind === "ClusterClass") as Writable;
+
+    clusterClass.metadata.generation = 2;
+    serveTree(objects.map(hostObject));
+    render(pageOf(paramsOf()));
+    await settle();
+
+    const row = rowOf("cluster.x-k8s.io/ClusterClass/quick-start");
+
+    expect(within(row).getByTestId("capi-tree-condition-tooltip").textContent).toContain(
+      "Stale: Older generation, generation 2, observed 1. The topology of its Clusters is not reconciled until the class is.",
+    );
+  });
+
   it("puts the attributes of a tree item on each row in the DOM, the header a row of columnheader cells, every cell of a row a gridcell", async () => {
     await opened(DEV_CLUSTER);
 

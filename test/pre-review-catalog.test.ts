@@ -586,7 +586,7 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, the page of the MachinePools, its entry and the panel of the MachinePools, until the third pull request of SPEC-0010, and the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, alone, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
+  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, the page of the MachinePools, its entry and the panel of the MachinePools, until the third pull request of SPEC-0010, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses and its entry, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
@@ -596,6 +596,8 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2",
       "clusterPages control-planes",
       "clusterPageMenus control-planes under cluster-api",
+      "clusterPages cluster-classes",
+      "clusterPageMenus cluster-classes under cluster-api",
     ]);
     expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
     expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
@@ -611,6 +613,10 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     expect(PENDING_VIEWS["clusterPages control-planes"]).toMatch(/the ninth pull request of SPEC-0011/);
     expect(PENDING_VIEWS["clusterPageMenus control-planes under cluster-api"]).toMatch(
       /the ninth pull request of SPEC-0011/,
+    );
+    expect(PENDING_VIEWS["clusterPages cluster-classes"]).toMatch(/the fifth pull request of SPEC-0012/);
+    expect(PENDING_VIEWS["clusterPageMenus cluster-classes under cluster-api"]).toMatch(
+      /the fifth pull request of SPEC-0012/,
     );
 
     const clustersOf = (view: string) =>

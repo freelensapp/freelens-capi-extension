@@ -4,6 +4,7 @@ import { Cluster } from "./cluster-v1beta2";
 
 import type { ClusterObject } from "../../../common/status/index";
 import type {
+  ClusterAvailabilityGate,
   Condition,
   ContractVersionedObjectReference,
   MachineHealthCheckRemediationTemplateReference,
@@ -18,7 +19,6 @@ import type {
 } from "../types";
 import type {
   APIEndpoint,
-  ClusterAvailabilityGate,
   ClusterClassRef,
   ClusterControlPlaneStatus,
   ClusterDeprecatedStatus,

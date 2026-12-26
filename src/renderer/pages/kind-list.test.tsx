@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
@@ -8,7 +8,7 @@ import { host } from "../../../test/freelens-extensions";
 import { serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
-import { KindListModel, useKindListReads } from "./kind-list";
+import { ClusterChip, KindChip, KindListModel, useKindListReads } from "./kind-list";
 
 import type { ApiName } from "../../../test/host-stores";
 import type { PageStore } from "../reads/page-stores";
@@ -16,7 +16,8 @@ import type { PageStore } from "../reads/page-stores";
 // What a page of a list does with its reads while it is mounted, the part that no case of the pages holds: it follows
 // the namespace filter of the host, forgets what a store that leaves its layout loaded, and evaluates its rows again at
 // the time that a result of the status model names. The read of the providers and that of the definitions, which the
-// same hook starts, and what the lists draw alike, are cases of the pages.
+// same hook starts, and what the lists draw alike, are cases of the pages, but the chip of a filter, which is here too
+// for the two kinds that it names (SPEC-0008, P2; SPEC-0012, P4).
 
 type Needs = Parameters<typeof useKindListReads>[1];
 
@@ -105,5 +106,37 @@ describe("the reads of the page of a list", () => {
       vi.advanceTimersByTime(3_600_000);
     });
     expect(renders).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the chip of a filter by an object of one kind (SPEC-0008, P2; SPEC-0012, P4)", () => {
+  const chip = () => screen.getByTestId("a-chip") as HTMLButtonElement;
+
+  it("names the kind and the object in its words, and what it removes in its label", () => {
+    const { unmount } = render(<ClusterChip cluster="quick" onRemove={vi.fn()} testId="a-chip" />);
+
+    expect(chip().type).toBe("button");
+    expect(chip().textContent).toBe("Cluster quick");
+    expect(chip().getAttribute("aria-label")).toBe("Remove the filter by Cluster quick");
+
+    unmount();
+    render(<KindChip kind="ClusterClass" name="quick-start" onRemove={vi.fn()} testId="a-chip" />);
+
+    expect(chip().type).toBe("button");
+    expect(chip().textContent).toBe("ClusterClass quick-start");
+    expect(chip().getAttribute("aria-label")).toBe("Remove the filter by ClusterClass quick-start");
+  });
+
+  it("tells the page on a click, once, whether it held the focus", () => {
+    const onRemove = vi.fn();
+
+    render(<KindChip kind="ClusterClass" name="quick-start" onRemove={onRemove} testId="a-chip" />);
+
+    fireEvent.click(chip());
+    expect(onRemove.mock.calls).toEqual([[false]]);
+
+    chip().focus();
+    fireEvent.click(chip());
+    expect(onRemove.mock.calls).toEqual([[false], [true]]);
   });
 });

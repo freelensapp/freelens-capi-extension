@@ -394,6 +394,9 @@ export interface FreshnessCause {
   readonly cause: string;
   readonly detail: string | undefined;
   readonly since: Time | undefined;
+  // For Older generation and Paused of a ClusterClass whose generation is not observed: the topology of its Clusters is
+  // not reconciled until the class is, which the views say after the cause (SPEC-0003, P8).
+  readonly topologiesHeld?: true;
   // For Controller not available from a read of the providers that is not followed, the time of that read,
   // which the views say as "read once at", with the date component of the host (SPEC-0006, P20).
   readonly readOnce?: number;
@@ -404,12 +407,18 @@ const HEALTH_ORDER = ["Unhealthy", "Degraded", "Unknown", "Healthy"] as const;
 function causeOf(mark: FreshnessMark, readOnce: number | undefined): FreshnessCause {
   switch (mark.cause) {
     case "Paused":
-      return { cause: mark.cause, detail: undefined, since: timeOf(mark.since) };
+      return {
+        cause: mark.cause,
+        detail: undefined,
+        since: timeOf(mark.since),
+        ...(mark.topologiesHeld ? { topologiesHeld: true } : {}),
+      };
     case "Older generation":
       return {
         cause: mark.cause,
         detail: `generation ${mark.generation}, observed ${mark.observedGeneration}`,
         since: undefined,
+        ...(mark.topologiesHeld ? { topologiesHeld: true } : {}),
       };
     // The provider and the reason that the mark carries (SPEC-0006, P10, P20).
     case "Controller not available":
@@ -555,6 +564,14 @@ export function searchWords(cells: {
   ];
 }
 
+// The reason of a condition as written, or none for a condition that is not there or that has an empty one.
+function reasonOf(conditions: ConditionsResult, type: string): string | undefined {
+  const written =
+    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
+
+  return written?.reason === "" ? undefined : written?.reason;
+}
+
 // The cells of one row of the list, from the result of the model for its Cluster.
 export interface RowCells {
   readonly controlPlane: CountersCell;
@@ -564,6 +581,9 @@ export interface RowCells {
   readonly activity: ActivityCell;
   readonly health: HealthCell;
   readonly status: StatusCell;
+  // The reason of `TopologyReconciled`, as written, which the search of the page of the Clusters matches, and no column
+  // shows (SPEC-0012, P4). It is apart from `search`, which the overview takes too.
+  readonly topologyReason: string | undefined;
   readonly search: readonly string[];
   // An input of the model is not loaded yet: the marks of state show the spinner (SPEC-0004, P19).
   readonly pending: boolean;
@@ -591,6 +611,7 @@ export function rowCells(row: {
     activity,
     health,
     status: statusCell(row.conditions),
+    topologyReason: reasonOf(row.conditions, "TopologyReconciled"),
     search: row.pending
       ? searchWords({ health: undefined, activity: undefined, version, clusterClass })
       : searchWords({ health, activity, version, clusterClass }),

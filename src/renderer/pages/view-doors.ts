@@ -41,5 +41,8 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
       void extension.navigate(page, { cluster: detailsAddressOf(namespace, cluster) }),
     // The page of the Machines with the filter by their owner (SPEC-0009, P10; SPEC-0010, P3, P9).
     openOwnedMachines: (owner) => void extension.navigate(MACHINES_PAGE, { owner: ownerAddressOf(owner) }),
+    // The page of the Clusters with the filter by a ClusterClass (SPEC-0012, P4).
+    openClustersOfClass: (namespace, name) =>
+      void extension.navigate(CLUSTERS_PAGE, { class: detailsAddressOf(namespace, name) }),
   };
 }

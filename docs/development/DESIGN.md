@@ -140,6 +140,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   by that measure, and the health "Degraded" at 1024 px too, their room coming
   from the name, from the Cluster and from the Kind, and are still to be looked
   at in the app (SPEC-0011, "Notes and deviations", the widths of the list).
+  The list of the ClusterClasses, of ten columns too, takes its widths from
+  that of the MachineDeployments by the same method, and a measure of its own
+  in the app changed none (SPEC-0012, "Notes and deviations").
   Each cell is one line: the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the
@@ -165,8 +168,11 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     MachinePools are of unknown health, when one is (SPEC-0003, the rule of
     Cluster); the tooltip of the cell names each cause of stale and when it
     began (SPEC-0004, P12), and, in the list of the control planes, the types
-    of the issues of the health, as written (SPEC-0011, P9). N/A for an object
-    with no health.
+    of the issues of the health, as written (SPEC-0011, P9), and, for a
+    ClusterClass whose generation is not observed, Older generation or Paused,
+    "The topology of its Clusters is not reconciled until the class is.", as
+    the row Freshness of its details and the row Class of the Topology section
+    of a Cluster do (SPEC-0003, P8). N/A for an object with no health.
   - Status: the headline of the message of the condition that sums the object
     up, its reason when the message is empty, and N/A when the object has no
     such condition (SPEC-0004, P11). The headline is the first line of the
@@ -314,12 +320,14 @@ variable (SPEC-0006, P4, P16).
   could not read, as a control plane whose version it takes from that object
   (SPEC-0028, P11), an object that is deleting, to which the model gives no
   health, with the stage of its deletion in its details (SPEC-0005, "Notes and
-  deviations"). In the list of the MachineDeployments the tooltip of that N/A
-  holds the first line of the message of `Deleting`, or, with no message, "No
-  health: the MachineDeployment is deleting" (SPEC-0009, "The lists"). A
-  MachinePool that is deleting is the exception, since the
-  project writes no stage for a pool: in its list, the cells Condition and
-  Status read N/A with "No health: the MachinePool is deleting", and on its
+  deviations"), a class that names no template of an infrastructure or of a
+  control plane (SPEC-0012, "The list"). In the list of the MachineDeployments
+  the tooltip of that N/A holds the first line of the message of `Deleting`, or,
+  with no message, "No health: the MachineDeployment is deleting" (SPEC-0009,
+  "The lists"); in the list of the ClusterClasses it says "No health: the
+  ClusterClass is deleting". A MachinePool that is deleting is the exception,
+  since the project writes no stage for a pool: in its list, the cells Condition
+  and Status read N/A with "No health: the MachinePool is deleting", and on its
   node in the tree with "No health: it is deleting.", neither with a word of
   a stage (SPEC-0010, P17).
 - The role of an object of a provider is said in the words of the closed set of
@@ -481,6 +489,45 @@ variable (SPEC-0006, P4, P16).
   `spec.paused` is true, which no column shows and no mark says: the model
   reads Rollout paused only while the Machines differ from the spec, and the
   next change of such a MachineDeployment does not roll out (SPEC-0009, P6).
+- The column Clusters of the list of the ClusterClasses shows how many of the
+  Clusters that the page read use the class, a button labelled "Open the <n>
+  Clusters of the ClusterClass <name>", or "Open the 1 Cluster of the
+  ClusterClass <name>", which opens the page of the Clusters with the filter by
+  that class. Its tooltip gives, a line each, the count by health, worst first,
+  in words with no tone, as "1 Degraded, 2 Healthy (1 stale)"; the names of the
+  first three Clusters, by name, then "and <n> more", one of another namespace
+  than the class with its namespace; where they were counted, "counted in every
+  namespace" only where the filter selects every namespace and the read covered
+  the whole cluster, and otherwise, also past the budget of the watches of the
+  page (SPEC-0004, P19), the namespaces of the filter that were read, the first
+  three by name, as "counted in the namespaces <a>, <b>, <c> and <n> more", or
+  "counted in the namespace <a> alone"; and, since the status model notes it,
+  "Their health leaves out their MachinePools, which this page does not read."
+  None is 0, as text, with "No Cluster of the namespaces read uses this class".
+  A count that could not be made is "Not counted", with why and the permission,
+  never 0; one made while a namespace is held back is "at least <n>", in a
+  button labelled "Open the Clusters of the ClusterClass <name>, at least <n>",
+  and "Not counted" where it found none; and the spinner of the host stands in
+  its place while the Clusters load (SPEC-0012, P4, "Notes and deviations").
+- The columns Infrastructure and Control plane of that list show the kind of the
+  template that the class names, with its name and its version in the tooltip,
+  or "inline" for a template that the class holds itself, and, for the control
+  plane, the template of its Machines when the class names one. Its column
+  Workers counts the classes of workers by kind, as "2 MachineDeployment
+  classes, 1 MachinePool class", a kind with none left out, with their names in
+  the tooltip, and shows 0 for a class that defines none. Its Status shows the
+  first line of the message of `VariablesReady`, or, with none, that of the
+  first issue of the health that has one, or, with none, the reason of
+  `VariablesReady` (SPEC-0012, "The list", P6).
+- The search of the list of the ClusterClasses matches, beside the fields of the
+  host and the words of its columns of state, the kinds and the names of the
+  templates that a class names, the names of its classes of workers and the
+  names of the Clusters that use it, which stands for a filter by Cluster. It
+  reads no variable and no patch: a name of one matches only where the Status
+  shows a message that holds it (SPEC-0012, P5). The search of the
+  page of the Clusters matches the reason of `TopologyReconciled` of each
+  Cluster too, as `ReconcileFailed`, which no column shows and which the list of
+  the overview does not match (SPEC-0012, P4).
 - The section Place of the details of a kind with replicas says in its row
   "Topology" whether a topology owns the object: "<name>, managed by the
   topology of its Cluster", with the name that its label holds, N/A and why
@@ -808,6 +855,25 @@ variable (SPEC-0006, P4, P16).
   the KubeadmControlPlane; and "The address names no control plane that the view
   read: no <Kind> <name> in the namespace <namespace>, which it read.", for an
   object that is not there.
+- The list of the ClusterClasses with no row says "No ClusterClasses in the
+  selected namespaces", followed, with no search, by "Cluster API takes
+  ClusterClasses only while its feature gate ClusterTopology is on.", which
+  names no default, since the default differs between the releases (SPEC-0012,
+  P2). The list of the Clusters under the filter by class says "No Clusters of
+  the ClusterClass <name> in the selected namespaces"; for a class of a
+  namespace that the filter does not select, "The namespace <namespace> of the
+  ClusterClass <name> is not selected in the namespace filter, so the page has
+  not read the Clusters of that namespace."; for one that is held back, that its
+  Clusters could not be read, and are held back until a load of them ends well;
+  and, for a value that is not `<namespace>/<name>`, that the address names no
+  ClusterClass, with the value as written. The words on the namespace stand in
+  the place of the rows when the page has none, and as a notice over the list
+  when it has some, since a Cluster can name a class of another namespace; the
+  words of a namespace held back only while no Cluster of it is a row, since the
+  store keeps those that it had, and the notice of the read says the failure
+  over the list. The filter shows as the chip of the list of
+  the Machines, "ClusterClass <name>", a button labelled "Remove the filter by
+  ClusterClass <name>" (SPEC-0012, P4, "The states that are not the happy one").
 - A yes or no is phrased so that Yes is the healthy answer, as "Initialized:
   Yes", and reads Unknown, never No, when the project has not said
   (SPEC-0004, P27; kit, `docs/design.md`, "Status"). A field that the project
@@ -867,12 +933,13 @@ variable (SPEC-0006, P4, P16).
   project calls the cluster that the page shows the management cluster
   (SPEC-0006, P1). The details keep the kind, as the host writes it: "Cluster:
   <name>". A kind of two words has them apart in the title of its page, in
-  Title Case, "Machine Deployments" and "Machine Pools", and whole in its
-  details, "MachineDeployment: <name>" and "MachinePool: <name>" (SPEC-0009,
-  "The pages and their sidebar entries"; SPEC-0010, P10). The page of the
-  control planes, whose rows are of several kinds, has the role for its title,
-  "Control Planes", and its details the kind of their object,
-  "KubeadmControlPlane: <name>" (SPEC-0011, P6).
+  Title Case, "Machine Deployments", "Machine Pools" and "Cluster Classes", and
+  whole in its details, "MachineDeployment: <name>", "MachinePool: <name>" and
+  "ClusterClass: <name>" (SPEC-0009, "The pages and their sidebar entries";
+  SPEC-0010, P10; SPEC-0012, P3). The page of the control planes, whose rows
+  are of several kinds, has the role for its title, "Control Planes", and its
+  details the kind of their object, "KubeadmControlPlane: <name>" (SPEC-0011,
+  P6).
 - A notice says what was looked for, what could not be read, the message of
   the answer as the cluster wrote it, and the permission it takes.
 
@@ -891,12 +958,12 @@ variable (SPEC-0006, P4, P16).
   MachineDeployments, "Machine Deployments", is the fourth, with 40 (SPEC-0009,
   "The pages and their sidebar entries"), and the page of the MachinePools,
   "Machine Pools", has 60: the fifth child until the page of the MachineSets of
-  SPEC-0009 takes 50, and the sixth then (SPEC-0010, P10); and the page of the
-  control planes, "Control Planes", has 70, the child after it (SPEC-0011, P6).
-  The target of the
-  root entry stays the page of the
-  Clusters, which no user sees: a click on an entry with children only expands
-  or collapses it, and it is active while one of its children is, whatever its
+  SPEC-0009 takes 50, and the sixth then (SPEC-0010, P10). The page of the
+  control planes, "Control Planes", has 70, the child after it (SPEC-0011, P6),
+  and the page of the ClusterClasses, "Cluster Classes", has 80, the last
+  (SPEC-0012, P3). The target of the root entry stays the page of the Clusters,
+  which no user sees: a click on an entry with children only expands or
+  collapses it, and it is active while one of its children is, whatever its
   target (SPEC-0006, P1).
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
@@ -912,20 +979,22 @@ variable (SPEC-0006, P4, P16).
   the layout itself, and the words that the columns show (SPEC-0004, P14). The
   id of a list is a qualified literal, as `clusterApiClustersTable`,
   `clusterApiMachinesTable`, `clusterApiMachineDeploymentsTable`,
-  `clusterApiMachinePoolsTable` and `clusterApiControlPlanesTable`, since the
-  host keeps the sort of every list by its id in one place that every extension
-  shares (SPEC-0004, P5). A list sorts at first by the column that its spec
-  names, the Machines by their Cluster, whose order is the Cluster, the Role,
-  then the name, so that the Machines of one Cluster read together, its control
-  plane first (SPEC-0008, P3), and the MachineDeployments, the MachinePools and
-  the control planes by their Cluster, then the name (SPEC-0009, P6; SPEC-0010,
-  P13; SPEC-0011, P9); a sort that the user changed stays, by the id of the
-  list. One page lists objects of several kinds, the control planes of every
-  provider: the KubeadmControlPlanes, by their kind, and the control planes of
-  the other providers that the Clusters name, since only the reference of a
-  Cluster tells the kind of one, at run time. The store of its list is that of
-  the Clusters, and its rows are objects of the dependent stores (SPEC-0011, P1;
-  "Departures from the kit").
+  `clusterApiMachinePoolsTable`, `clusterApiControlPlanesTable` and
+  `clusterApiClusterClassesTable`, since the host keeps the sort of every list
+  by its id in one place that every extension shares (SPEC-0004, P5). A list
+  sorts at first by the column that its spec names, the Machines by their
+  Cluster, whose order is the Cluster, the Role, then the name, so that the
+  Machines of one Cluster read together, its control plane first (SPEC-0008,
+  P3), the MachineDeployments, the MachinePools and the control planes by their
+  Cluster, then the name (SPEC-0009, P6; SPEC-0010, P13; SPEC-0011, P9), and
+  the ClusterClasses, which belong to no Cluster, by their name, then the
+  namespace (SPEC-0012, P5); a sort that the user changed stays, by the id of
+  the list. One page lists objects of several kinds, the control planes of
+  every provider: the KubeadmControlPlanes, by their kind, and the control
+  planes of the other providers that the Clusters name, since only the
+  reference of a Cluster tells the kind of one, at run time. The store of its
+  list is that of the Clusters, and its rows are objects of the dependent
+  stores (SPEC-0011, P1; "Departures from the kit").
 - **The tree of a Cluster.** A page of its own, `cluster-tree`, with no entry
   in the sidebar, titled "Cluster Tree" with the name of the Cluster and its
   namespace as text, since the namespace badge would set a filter that the tree
@@ -1015,19 +1084,27 @@ variable (SPEC-0006, P4, P16).
   maintainer decided on 2026-11-26, and those inside the tree select it
   (SPEC-0010, P14; SPEC-0005, P5). The parameter `details` of the page of the
   control planes, `control-planes`, names the kind too,
-  `<group>/<Kind>/<namespace>/<name>`, since the rows of the page are of several
-  kinds, and two of them in one namespace can share a name (SPEC-0011, P7). Its
-  details are, until the third pull request of SPEC-0011 gives them their
-  sections, the metadata of the host, the owners as text and the Status section
-  of the row, and those of a control plane in a namespace that the page does not
-  read say that its namespace is not selected, until the sixth reads it. From
-  the details of a Machine, the control plane that owns it opens at its node in
-  the tree until the fourth moves it to the page; from the details of a Cluster,
-  its control plane keeps opening where it does (SPEC-0011, P11, "Pull
-  requests"). A value that names no object has a state of its own, and reads
-  nothing; whether a value of the right form names a control plane of another
-  provider, the page says once the Clusters of its namespace are read, since
-  they alone tell it.
+  `<group>/<Kind>/<namespace>/<name>`, since the rows of the page are of
+  several kinds, and two of them in one namespace can share a name (SPEC-0011,
+  P7). Its details are, until the third pull request of SPEC-0011 gives them
+  their sections, the metadata of the host, the owners as text, the Status
+  section of the row and the events, and those of a control plane in a
+  namespace that the page does not read say that its namespace is not selected,
+  until the sixth reads it. From the details of a Machine, the control plane
+  that owns it opens at its node in the tree until the fourth moves it to the
+  page; from the details of a Cluster, its control plane keeps opening where it
+  does (SPEC-0011, P11, "Pull requests"). The ClusterClasses have the page of
+  their kind, `cluster-classes`, and its parameter `details`; its details are,
+  until the third pull request of SPEC-0012 gives them their sections, the
+  metadata of the host, the owners as text, the Status section of the row and
+  the events, and those of a class in a namespace that the page does not read
+  say that its namespace is not selected; the ClusterClass of a row of the page
+  of the Clusters is text until then, and the reference to a class from the
+  details of a Cluster keeps opening its node in the tree (SPEC-0012, P7, P9).
+  A value that names no object has a state of its own, and reads nothing;
+  whether a value of the right form names a control plane of another provider,
+  the page says once the Clusters of its namespace are read, since they alone
+  tell it.
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -1048,6 +1125,15 @@ variable (SPEC-0006, P4, P16).
   MachinePools of one Cluster, with the same chip, and the details of a Cluster
   open it from the row "List" of the workers (SPEC-0010, "The page and its
   sidebar entry").
+- **The Clusters of a ClusterClass.** The page of the Clusters takes a second
+  parameter, `class`, `<namespace>/<name>` of a ClusterClass, and then lists the
+  Clusters that name that class alone, counted in its header, by the rules of
+  the filter by Cluster of the page of the Machines: its chip, the history, the
+  focus after its removal, no store of the layout changed. A Cluster is of a
+  class by its own reference, whose namespace is that of the Cluster when it
+  names none, whether or not the page read the class. The count of the Clusters
+  in the list of the ClusterClasses opens the page with it. The overview, which
+  has a list of the Clusters too, does not take it (SPEC-0012, P4).
 - **The Machines of one owner.** The page of the Machines takes a third
   parameter, `owner`, `<group>/<Kind>/<namespace>/<name>`, and then lists the
   Machines that this object controls, by their owner references and never by a

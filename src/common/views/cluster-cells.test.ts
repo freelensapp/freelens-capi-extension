@@ -515,6 +515,41 @@ describe("the search (P14)", () => {
 });
 
 // The cells of the Kamaji Clusters (SPEC-0028, P9 to P11), from the sets of SPEC-0028, written from them.
+describe("the reason of TopologyReconciled, a word of the search of the page of the Clusters alone (SPEC-0012, P4)", () => {
+  // The Cluster of topology-failed with that condition changed by a function of it.
+  const changed = (change: (condition: { type: string; reason?: string }) => { type: string; reason?: string }[]) =>
+    rowCells(
+      rowOf("topology-failed", CAPTURE, (cluster) => {
+        const copy = structuredClone(cluster) as unknown as {
+          status: { conditions: { type: string; reason?: string }[] };
+        };
+
+        copy.status.conditions = copy.status.conditions.flatMap((condition) =>
+          condition.type === "TopologyReconciled" ? change(condition) : [condition],
+        );
+        return copy as unknown as ClusterObject;
+      }),
+    );
+
+  it("is as the Cluster writes it, whether its topology is reconciled or not", () => {
+    expect(rowCells(rowOf("topology-failed")).topologyReason).toBe("ReconcileFailed");
+    expect(rowCells(rowOf("healthy")).topologyReason).toBe("ReconcileSucceeded");
+    expect(rowCells(rowOf("topology-states")).topologyReason).toBe("ClusterUpgrading");
+    expect(changed((condition) => [{ ...condition, reason: "AReasonOfTheCase" }]).topologyReason).toBe(
+      "AReasonOfTheCase",
+    );
+  });
+
+  it("is none for a Cluster that does not write the condition, or that writes it with an empty reason", () => {
+    expect(changed(() => []).topologyReason).toBeUndefined();
+    expect(changed((condition) => [{ ...condition, reason: "" }]).topologyReason).toBeUndefined();
+  });
+
+  it("is not among the words of the row, which the overview searches too", () => {
+    expect(rowCells(rowOf("topology-failed")).search).not.toContain("ReconcileFailed");
+  });
+});
+
 describe("the counters of a control plane, in the unit of what it counts (SPEC-0028, P10)", () => {
   it.each([
     [

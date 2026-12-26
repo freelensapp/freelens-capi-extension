@@ -85,7 +85,16 @@ import {
   toggledInSearch,
   withReveals,
 } from "../../common/views/tree-rows";
-import { Instant, MarkLine, MarkNote, MarkSpinner, MarksCell, MarkView, ReadOnce } from "../components/marks";
+import {
+  Instant,
+  MarkLine,
+  MarkNote,
+  MarkSpinner,
+  MarksCell,
+  MarkView,
+  ReadOnce,
+  TopologiesHeld,
+} from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { TextButton } from "../details/cluster-details-v1beta2";
 import { hostDetailsOpen } from "../details/host-details";
@@ -256,6 +265,7 @@ function ConditionCellView({ condition }: { condition: ConditionView }) {
               )}
               {/* The time of a read of the providers that is not followed (SPEC-0006, P20). */}
               <ReadOnce at={cause.cause === "Controller not available" ? readOnceAt(providersObjects()) : undefined} />
+              <TopologiesHeld held={cause.topologiesHeld} />
             </div>
           ))
         : null}

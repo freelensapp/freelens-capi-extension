@@ -140,8 +140,6 @@ const CLASSES = {
   page: styles.page,
   title: styles.title,
   state: styles.state,
-  chip: styles.chip,
-  chipText: styles.chipText,
   nameButton: styles.nameButton,
   link: styles.link,
 };
@@ -505,7 +503,6 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
         cluster={filter.state === "cluster" ? filter.name : filter.value}
         onRemove={removeFilter}
         testId={`${PAGE_TEST_ID}-cluster-chip`}
-        classes={CLASSES}
       />
     );
   // The name of a MachinePool in the list, which gets the focus back when its details close (SPEC-0004, P15).
