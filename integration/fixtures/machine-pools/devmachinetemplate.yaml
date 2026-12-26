@@ -4,11 +4,11 @@ metadata:
   annotations:
     cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
     cluster.x-k8s.io/cloned-from-name: quick-start-control-plane
-  creationTimestamp: "2025-12-31T23:58:37Z"
+  creationTimestamp: "2025-12-31T23:57:58Z"
   labels:
     cluster.x-k8s.io/cluster-name: freelens-capi-machine-pools
     topology.cluster.x-k8s.io/owned: ""
-  name: freelens-capi-machine-pools-z92dz
+  name: freelens-capi-machine-pools-swslf
   namespace: freelens-capi-machine-pools
   ownerReferences:
   - apiVersion: cluster.x-k8s.io/v1beta2
@@ -31,7 +31,7 @@ status:
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: DevMachineTemplate
 metadata:
-  creationTimestamp: "2025-12-31T23:58:36Z"
+  creationTimestamp: "2025-12-31T23:57:57Z"
   name: quick-start-control-plane
   namespace: freelens-capi-machine-pools
   ownerReferences:
@@ -54,7 +54,7 @@ status:
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: DevMachineTemplate
 metadata:
-  creationTimestamp: "2025-12-31T23:58:36Z"
+  creationTimestamp: "2025-12-31T23:57:57Z"
   name: quick-start-default-worker-machinetemplate
   namespace: freelens-capi-machine-pools
   ownerReferences:

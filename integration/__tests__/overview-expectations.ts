@@ -78,13 +78,13 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
   "kamaji-version-refused": NONE,
   "machine-pool-without-machines": {
     capture: [
-      "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-pool-without-machines-xcx9m",
+      "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines | Provisioning Progressing | since -115s | progress | KubeadmControlPlane freelens-capi-pool-without-machines-ft5nz",
     ],
     past: [],
   },
   "machine-pools": {
     capture: [
-      "freelens-capi-machine-pools/freelens-capi-machine-pools | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-machine-pools-xcx9m",
+      "freelens-capi-machine-pools/freelens-capi-machine-pools | Provisioning Progressing | since -115s | progress | KubeadmControlPlane freelens-capi-machine-pools-ft5nz",
     ],
     past: [],
   },

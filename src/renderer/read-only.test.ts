@@ -710,7 +710,7 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["const kubeconfigSecrets = 0;"],
     ['const words = "never their Secrets";'],
     ["// What is no node (P8): the tree reads no Secret, ConfigMap, MachineDrainRule, Node, remediation request,"],
-    ['paths = [v1beta1 ? "status.ready" : "status.initialization.dataSecretCreated"];'],
+    ['return [v1beta1 ? "status.ready" : "status.initialization.dataSecretCreated"];'],
   ])("finds none in %s", (line) => {
     expect(SECRETS.test(line)).toBe(false);
   });

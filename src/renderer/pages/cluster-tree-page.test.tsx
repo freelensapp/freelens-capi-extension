@@ -1438,8 +1438,8 @@ describe("the details of a node (P15, P17)", () => {
   });
 
   it("of a MachinePool show the sections of its own page after those of its node, its Machines as text, its KubeadmConfig with its mark, each object that they name its node, and no fact of their own (SPEC-0010, P1, P9, P11)", async () => {
-    const pool = `cluster.x-k8s.io/MachinePool/${POOLS}-mp-0-s48vb`;
-    const config = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-wl6nx`;
+    const pool = `cluster.x-k8s.io/MachinePool/${POOLS}-mp-0-th24z`;
+    const config = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-p8zd8`;
 
     serveTree(objectsOfStates(["machine-pools"]));
 

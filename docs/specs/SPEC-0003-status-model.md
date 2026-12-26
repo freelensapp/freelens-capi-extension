@@ -2714,3 +2714,38 @@ second, and reads `src/common/parsers/` too.
   SPEC-0013 ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope"). No
   rule of the model changes with this note: what that release asks of one, its
   reasons and its messages included, comes with the pull request that brings it.
+- Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+  under the delegation for M2, amending P17 for an infrastructure machine pool,
+  which it takes as provisioned when either of its two fields is true: the model
+  reads the fields as the contract of `v1.15.1` does. At `v1beta2`, and when no
+  contract is known, `status.initialization.provisioned` decides when it is set,
+  `false` included, and `status.ready` only when it is not; at `v1beta1`
+  `status.ready` decides alone
+  (cluster-api-v1.15.1:internal/contract/infrastructure_machinepool.go:46-57,
+  80-92). The first of them that is met with a value of the wrong type, or under
+  a parent of the wrong type, is noted as unreadable, as that code fails on it.
+  - At `v1beta2` the answer of the model changes for one pair of values,
+    `status.initialization.provisioned` `false` with `status.ready` `true`: the
+    controller of `v1.14.4`, which reads `status.ready` alone
+    (controllers/external/util.go:271-278), takes that pool as provisioned, and
+    the one of `v1.15.1` does not. The two controllers also differ on
+    `status.initialization.provisioned` `true` with `status.ready` `false` or not
+    set, which only `v1.15.1` takes as provisioned; there P17 already answered as
+    `v1.15.1` does. At `v1beta1` a pool with
+    `status.initialization.provisioned` `true` alone is no longer provisioned,
+    as neither release takes it.
+  - Why `v1.15.1` is followed: no rule answers as both releases do for those
+    pairs, it is the release that the extension follows, and its contract says
+    which of the two fields decides. No provider is known to write the pair whose
+    answer changes; the sources of the providers were not searched for one.
+  - The rule is in one place, `src/common/status/contract.ts`, which the model
+    reads for Provisioning and the details of a node of the tree for the fact
+    "Ready by its contract" (SPEC-0005, P17). That fact names the field that
+    answered, and both fields of a pool only at `v1beta2`, when neither is set.
+  - The unit cases hold the pool as each release writes it: `status.ready` `true`
+    alone from the development provider of `v1.14.4`, and
+    `status.initialization.provisioned` `true` alone from that of `v1.15.1`.
+  - The rows of `machine-pools` and of `machine-pool-without-machines` in the
+    table "The fixtures of SPEC-0002 give these results" do not change with the
+    set captured again at `v1.15.1`. That release adds the condition
+    `MachinesUpToDate` to a MachinePool that has Machines, `True` in the set.

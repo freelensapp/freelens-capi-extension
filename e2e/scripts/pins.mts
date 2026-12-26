@@ -147,7 +147,7 @@ export function kubernetesMinor(version: string): number {
 }
 
 // The order of two releases, `v1.2.3`: negative when the first comes before the second.
-function compareReleases(first: string, second: string): number {
+export function compareReleases(first: string, second: string): number {
   const [a, b] = [first, second].map((version) => version.slice(1).split(".").map(Number));
 
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];

@@ -710,3 +710,43 @@ fixtures, and the jobs of CI of the two tiers.
   deviations"). The required check keeps its name, "integration tests", which
   names no release, and the cluster, the pins, the fixtures and the captures do
   not change.
+- Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+  under the delegation for M2:
+  - The pins name `v1.15.1`, and `managementKubernetes` declares `v1.34` to
+    `v1.38`, the minor versions that the release supports for a management
+    cluster (cluster-api-v1.15.1:docs/book/src/reference/versions.md:276-289,
+    where `v1.32` and `v1.33` are for workload clusters only), amending the
+    entry above that has `v1.33` to `v1.37`; the rule of Renovate allows the
+    same range. The kind clusters and the workload clusters stay at `v1.37.0`.
+  - For the decision of the maintainer of 2026-12-25 above, on the release that
+    each set names: the scripts still write the versions of the pins in the
+    README of a capture, since those are the versions that write the set at that
+    moment. `readmeVersions` and `fixtureRelease` of `e2e/scripts/states.mts`,
+    and `kamajiReadmeVersions` of `e2e/scripts/kamaji.mts`, read them back, and
+    `test/environment.test.ts` compares the README of each captured set with the
+    text that the scripts write for the versions that it names, the Kubernetes
+    of the workload cluster included, since that pin can move by itself. The
+    test accepts the release of the pins or an earlier one, sets no lower bound,
+    and holds the list of the sets by release: `v1.15.1` for `machine-pools` and
+    `machine-pool-without-machines`, `v1.14.4` for every other.
+  - `machine-pools` was captured again on the real project at `v1.15.1`, with new
+    names, and the tests name the new ones. What that release writes otherwise in
+    it: `status.initialization.provisioned` in place of `status.ready` in the
+    DevMachinePool; the condition `MachinesUpToDate` on the MachinePool; and, from
+    the ClusterClass of its quick start, `unhealthyExpressions` in place of the
+    two lists of unhealthy conditions in the MachineHealthCheck and in the
+    ClusterClass.
+  - `machine-pool-without-machines` was written again from that capture by the
+    method that its README gives, and its README names the release. Its
+    MachinePool has no `MachinesUpToDate`, which the controller removes from a
+    pool that has no Machines
+    (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-119).
+  - The development provider of `v1.15.1` no longer has its six Docker kinds,
+    `DockerCluster`, `DockerMachine`, `DockerMachinePool` and their templates.
+    They leave the kinds that the scripts read, since one kind that the cluster
+    does not serve makes the whole read fail, and `DockerMachineTemplate` leaves
+    those whose capacity a capture replaces, amending "Tests" above, where the
+    cleaning names it, and the entry on what the machine of the capture tells of
+    itself. The entry on the objects with no status, and the README of
+    `no-status`, no longer need to except them: the words of that README change,
+    and its objects do not.

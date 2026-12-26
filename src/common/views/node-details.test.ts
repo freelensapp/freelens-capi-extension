@@ -536,10 +536,10 @@ describe("the Status section of a MachineDeployment, from its row (SPEC-0009, Th
 // and the first of them that this module makes, Status (SPEC-0010, P1, P2, P4, P15).
 describe("the node of a MachinePool (SPEC-0010, P1)", () => {
   const STATE = "machine-pools";
-  const NAME = "freelens-capi-machine-pools-mp-0-s48vb";
+  const NAME = "freelens-capi-machine-pools-mp-0-th24z";
   const POOL = `cluster.x-k8s.io/MachinePool/${NAME}`;
-  const CONFIG = "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-machine-pools-mp-0-wl6nx";
-  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io/DevMachinePool/freelens-capi-machine-pools-mp-0-6cl2n";
+  const CONFIG = "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-machine-pools-mp-0-p8zd8";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io/DevMachinePool/freelens-capi-machine-pools-mp-0-j85p6";
   const poolOf = (details: NodeDetails): MachinePoolOfNode => {
     if (details.machinePool === undefined) throw new Error("The node has no MachinePool");
     return details.machinePool;
@@ -645,7 +645,7 @@ describe("the node of a MachinePool (SPEC-0010, P1)", () => {
     expect(section.restsOn).toEqual({ text: "0 of 1 Machines available", tooltip: [] });
     expect(section.summary).toBeUndefined();
     expect(section.issues).toMatchObject([
-      { form: "machine", name: "worker-c6khcq", condition: { type: "Ready", status: "False" } },
+      { form: "machine", name: "worker-bpnyd0", condition: { type: "Ready", status: "False" } },
     ]);
     expect(section.phase).toEqual({
       written: "ScalingUp",
@@ -1063,6 +1063,36 @@ describe("the facts of each kind (P17)", () => {
     });
     expect(factOf(details, "Provider ID")).toMatchObject({ form: "text" });
   });
+
+  it.each<[string, Record<string, unknown>, string, string]>([
+    ["as v1.15.1 writes it", {}, "Yes", "status.initialization.provisioned"],
+    ["as v1.14.4 writes it", { initialization: undefined, ready: true }, "Yes", "status.ready"],
+    [
+      "with the pair that the two releases answer otherwise",
+      { initialization: { provisioned: false }, ready: true },
+      "No",
+      "status.initialization.provisioned",
+    ],
+    ["with neither field", { initialization: {} }, "No", "status.initialization.provisioned or status.ready"],
+    ["with a parent of the wrong type", { initialization: "pending", ready: true }, "Unknown", "status.initialization"],
+  ])(
+    "of an infrastructure machine pool %s: ready by the first of its fields that is set, which the fact names (SPEC-0003, P17)",
+    (_words, status, answer, field) => {
+      const objects = setOf("machine-pools");
+      const pool = named(objects, "DevMachinePool");
+
+      Object.assign(pool.status, status);
+      expect(
+        factOf(
+          detailsOf(
+            viewOf(objects, TREE_CLUSTERS["machine-pools"]),
+            `infrastructure.cluster.x-k8s.io/DevMachinePool/${pool.metadata.name}`,
+          ),
+          "Ready by its contract",
+        ),
+      ).toMatchObject({ answer: { answer }, field });
+    },
+  );
 
   it("of an object of a provider: the link to the details of the host by its self link, and none for an object of Cluster API", () => {
     const objects = setOf("healthy");

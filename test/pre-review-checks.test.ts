@@ -619,8 +619,8 @@ describe("what a reference opened (P10; F17)", () => {
   // The three words that SPEC-0010 brings to the grammar of SPEC-0009, P10: each a page, the parameter of the word at
   // its value, and no other parameter of that page.
   it("hold on the MachinePool that a button named, at its details on the page of the MachinePools, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0010, P14)", () => {
-    const address = "freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-s48vb";
-    const text = "freelens-capi-machine-pools-mp-0-s48vb";
+    const address = "freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-th24z";
+    const text = "freelens-capi-machine-pools-mp-0-th24z";
     const button = { tag: "button" as const, text, opens: `machine-pool:${address}` };
     const pool: Opened = {
       page: "machine-pools",
@@ -699,7 +699,7 @@ describe("what a reference opened (P10; F17)", () => {
   });
 
   it("hold on the page of the Machines with the filter by the owner that a button named, and fail on another owner, on another page, on another parameter, on the filter by a Cluster beside it and on details over the list (SPEC-0009, P10; SPEC-0010, P3, P9)", () => {
-    const owner = "cluster.x-k8s.io/MachinePool/freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-s48vb";
+    const owner = "cluster.x-k8s.io/MachinePool/freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-th24z";
     const button = { tag: "button" as const, text: "1 Machine: 1 Unhealthy", opens: `owner:${owner}` };
     const page: Opened = { page: "machines", params: { owner, kubeDetails: "" }, title: "", states: [], notFound: 0 };
     const problem = (opened: string, of: string, filter = "none", details = "none") =>

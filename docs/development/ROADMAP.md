@@ -13,8 +13,8 @@ This file is the single source of truth for scope and progress. Update it in
 every pull request that starts, completes or re-scopes a feature. Nothing
 moves out of the agreed scope without a decision recorded here.
 
-The extension is built for Freelens 2.2.0. It follows Cluster API `v1.14.4`,
-reviewed in [SPEC-0001](../specs/SPEC-0001-reconnaissance.md).
+The extension is built for Freelens 2.2.0. It follows Cluster API `v1.15.1`;
+[SPEC-0001](../specs/SPEC-0001-reconnaissance.md) reviewed `v1.14.4`.
 
 ## Releases
 

@@ -51,12 +51,6 @@ export const FIXTURE_RESOURCES = [
   "devmachinetemplates.v1beta2.infrastructure.cluster.x-k8s.io",
   "devmachinepools.v1beta2.infrastructure.cluster.x-k8s.io",
   "devmachinepooltemplates.v1beta2.infrastructure.cluster.x-k8s.io",
-  "dockerclusters.v1beta2.infrastructure.cluster.x-k8s.io",
-  "dockerclustertemplates.v1beta2.infrastructure.cluster.x-k8s.io",
-  "dockermachines.v1beta2.infrastructure.cluster.x-k8s.io",
-  "dockermachinetemplates.v1beta2.infrastructure.cluster.x-k8s.io",
-  "dockermachinepools.v1beta2.infrastructure.cluster.x-k8s.io",
-  "dockermachinepooltemplates.v1beta2.infrastructure.cluster.x-k8s.io",
   // The inventory of clusterctl, which has only this version and no status.
   "providers.v1alpha3.clusterctl.cluster.x-k8s.io",
 ] as const;
@@ -367,17 +361,14 @@ export function normalizeGeneration(object: KubeObject): void {
 export const HOST_KERNEL = "6.12.0-test-environment";
 export const HOST_BOOT_ID = "00000000-0000-4000-8000-000000000000";
 
-// The controllers of DevMachineTemplates and of DockerMachineTemplates write into `status.capacity` the
-// processors and the memory of the Docker host, which for the real project of the test environment is the
-// machine of the capture (test/infrastructure/docker/internal/controllers/devmachinetemplate_controller.go:65-88).
+// The controller of DevMachineTemplates writes into `status.capacity` the processors and the memory of the Docker host,
+// which for the real project of the test environment is the machine of the capture
+// (test/infrastructure/docker/internal/controllers/devmachinetemplate_controller.go:65-88).
 // A fixture writes these values in their place, the same for every template.
 export const HOST_CAPACITY: Readonly<Record<string, string>> = { cpu: "4", memory: "8Gi" };
 
 // The kinds whose status holds the capacity of the Docker host.
-const HOST_CAPACITY_KINDS = new Set([
-  "infrastructure.cluster.x-k8s.io/DevMachineTemplate",
-  "infrastructure.cluster.x-k8s.io/DockerMachineTemplate",
-]);
+const HOST_CAPACITY_KINDS = new Set(["infrastructure.cluster.x-k8s.io/DevMachineTemplate"]);
 
 // Whether an object is of a kind whose status holds the capacity of the Docker host.
 export function holdsHostCapacity(object: KubeObject): boolean {

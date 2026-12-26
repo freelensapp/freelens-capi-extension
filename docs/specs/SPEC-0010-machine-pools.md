@@ -526,12 +526,12 @@ A sketch of the details of the pool of the set `machine-pools`, whose provider
 keeps Machines, with the names of that fixture and with the messages left out:
 
 ```text
-MachinePool: freelens-capi-machine-pools-mp-0-s48vb               [copy] [x]
+MachinePool: freelens-capi-machine-pools-mp-0-th24z               [copy] [x]
   (the metadata of the host)
 Status
   Health          [Unhealthy] on 0 of 1 Machines available
   Activities      Provisioning 1m18s, Unknown
-  Issues          Machine worker-c6khcq: Ready False ...
+  Issues          Machine worker-bpnyd0: Ready False ...
   ReplicasReady   False, WaitingForReplicasReady                    deprecated
   Phase           ScalingUp
 Place
@@ -544,16 +544,16 @@ Replicas
   Available       0 Machines
   Up to date      1 Machine
 Nodes             1
-                  freelens-capi-machine-pools-worker-c6khcq           [copy]
+                  freelens-capi-machine-pools-worker-bpnyd0           [copy]
 Machines          [1 Machine: 1 Unhealthy]          (the Machines, filtered)
                   kept by its provider as DevMachine
 Versions
   Wanted          v1.37.0
   Reported        v1.37.0: 1 Machine
-Bootstrap         KubeadmConfig freelens-capi-machine-pools-mp-0-wl6nx (the tree)
-                  data Secret freelens-capi-machine-pools-mp-0-wl6nx, not read
+Bootstrap         KubeadmConfig freelens-capi-machine-pools-mp-0-p8zd8 (the tree)
+                  data Secret freelens-capi-machine-pools-mp-0-p8zd8, not read
                   Data Secret created: Yes
-Infrastructure    DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n
+Infrastructure    DevMachinePool freelens-capi-machine-pools-mp-0-j85p6
                   Provisioned: Yes                                  (the host)
 Template
   Node deletion   limit 10s

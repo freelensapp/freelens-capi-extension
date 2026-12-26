@@ -27,6 +27,7 @@ import { compareKubernetesVersions, parseKubernetesVersion } from "../parsers/ku
 import { parseTime } from "../parsers/time";
 import { CLUSTER_RULE, isSet } from "./cluster";
 import { conditionOf, readConditions, TOPOLOGY_REASONS, upgradeSettled } from "./conditions";
+import { readContractReady, readyFieldsOf } from "./contract";
 import {
   fieldOf,
   isFields,
@@ -1083,60 +1084,30 @@ function readControlPlaneUpgrade(reading: Reading): void {
 // a KubeadmConfig and the bootstrap config of a provider, with the threshold of their Machine; an infrastructure
 // machine, with that of its Machine; an infrastructure cluster, a control plane of a provider and an infrastructure
 // machine pool, with that of one Machine (internal/contract/bootstrap.go:36-46; controlplane.go:182-192;
-// infrastructure_cluster.go:58-68; infrastructure_machine.go:46-56). An infrastructure machine pool is provisioned
-// when either of its two fields says so, as the contract and the MachinePool controller of this release each read
-// one of them.
+// infrastructure_cluster.go:58-68; infrastructure_machine.go:46-56). `readyFieldsOf` says which field that is: the
+// first that is set decides, and only an infrastructure machine pool has a second one to read when it is not.
 function readContractProvisioning(reading: Reading): void {
   const { rule, context } = reading.input;
   const role = rule.role;
-  let paths: readonly (readonly string[])[];
 
-  if (role === undefined) {
-    paths = [["initialization", "dataSecretCreated"]];
-  } else if (role === "infrastructure-machine-pool") {
-    paths = [["initialization", "provisioned"], ["ready"]];
-  } else {
-    if (context.contract === undefined) {
-      reading.notes.push({ code: "input-not-given", input: "contract" });
-      reading.unknown = true;
-      return;
-    }
-
-    const v1beta1 = context.contract === "v1beta1";
-
-    if (role === "control-plane") paths = [v1beta1 ? ["initialized"] : ["initialization", "controlPlaneInitialized"]];
-    else if (role === "bootstrap-config") paths = [v1beta1 ? ["ready"] : ["initialization", "dataSecretCreated"]];
-    else paths = [v1beta1 ? ["ready"] : ["initialization", "provisioned"]];
+  // The field of a KubeadmConfig is the same whatever the contract. The fields of a pool are read without one as those
+  // of `v1beta2`: they take in the only one of `v1beta1`.
+  if (role !== undefined && role !== "infrastructure-machine-pool" && context.contract === undefined) {
+    reading.notes.push({ code: "input-not-given", input: "contract" });
+    reading.unknown = true;
+    return;
   }
 
-  let ready = false;
+  // Each level is read on its own, so that a parent of the wrong type, such as `status.initialization`, is noted as
+  // such, and never taken for a field that is not set.
+  const ready = readContractReady({ status: reading.status }, readyFieldsOf(role, context.contract ?? "v1beta2"));
 
-  for (const path of paths) {
-    // Each level is read on its own, so that a parent of the wrong type, such as `status.initialization`, is noted as
-    // such, and never taken for a field that is not set.
-    let parent: Fields | undefined = reading.status;
-    let unreadable: string | undefined;
-
-    for (const [index, key] of path.slice(0, -1).entries()) {
-      const next = readFields(fieldOf(parent, key));
-
-      if (next === UNREADABLE) {
-        unreadable = ["status", ...path.slice(0, index + 1)].join(".");
-        break;
-      }
-      parent = next;
-    }
-
-    const flag = unreadable === undefined ? readFlag(fieldOf(parent, path[path.length - 1])) : UNREADABLE;
-
-    if (flag === UNREADABLE) {
-      reading.notes.push({ code: "field-unreadable", field: unreadable ?? ["status", ...path].join(".") });
-      reading.unknown = true;
-      return;
-    }
-    ready ||= flag === true;
+  if (ready.answer === "unreadable") {
+    reading.notes.push({ code: "field-unreadable", field: ready.field });
+    reading.unknown = true;
+    return;
   }
-  if (ready) return;
+  if (ready.answer === "ready") return;
 
   const machineScoped = role === undefined || role === "bootstrap-config" || role === "infrastructure-machine";
 

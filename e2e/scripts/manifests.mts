@@ -577,9 +577,8 @@ export function machineSetWithoutNode(cluster: string, namespace: string, versio
 }
 
 // One object of each kind of the fixtures, those that have a status and those that have none, two of
-// DevMachineTemplate and of KubeadmConfig, and none of the Docker kinds of the development provider, which no
-// template of the release uses, as a user writes it: no controller has reconciled one of them, so none has a
-// status yet. They make one Cluster without a topology, whose parts name each other, and its ClusterClass, with
+// DevMachineTemplate and of KubeadmConfig, as a user writes it: no controller has reconciled one of them, so none has
+// a status yet. They make one Cluster without a topology, whose parts name each other, and its ClusterClass, with
 // a fictitious pool of addresses, and a claim of an address of that Cluster, which names it in `spec.clusterName`, as
 // a user writes a claim of a Cluster (SPEC-0005, P21).
 export function objectsWithoutStatus(

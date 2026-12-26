@@ -1,27 +1,19 @@
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: ClusterClass
 metadata:
-  creationTimestamp: "2025-12-31T23:58:36Z"
+  creationTimestamp: "2025-12-31T23:57:56Z"
   name: quick-start
   namespace: freelens-capi-machine-pools
 spec:
   controlPlane:
     healthCheck:
       checks:
-        unhealthyMachineConditions:
-        - status: Unknown
-          timeoutSeconds: 300
-          type: NodeReady
-        - status: "False"
-          timeoutSeconds: 300
-          type: NodeReady
-        unhealthyNodeConditions:
-        - status: Unknown
-          timeoutSeconds: 300
-          type: Ready
-        - status: "False"
-          timeoutSeconds: 300
-          type: Ready
+        unhealthyExpressions:
+        - expression: node.has_condition_since("Ready", "Unknown", "5m") || node.has_condition_since("Ready", "False", "5m")
+          message: Node is unhealthy
+        - expression: |-
+            machine.has_condition_since("NodeReady", "Unknown", "5m") || machine.has_condition_since("NodeReady", "False", "5m")
+          message: Machine is unhealthy
     machineInfrastructure:
       templateRef:
         apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
@@ -261,19 +253,19 @@ spec:
           name: quick-start-default-worker-machinepooltemplate
 status:
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:37Z"
+  - lastTransitionTime: "2025-12-31T23:57:58Z"
     message: ""
     observedGeneration: 1
     reason: RefVersionsUpToDate
     status: "True"
     type: RefVersionsUpToDate
-  - lastTransitionTime: "2025-12-31T23:58:37Z"
+  - lastTransitionTime: "2025-12-31T23:57:58Z"
     message: ""
     observedGeneration: 1
     reason: VariablesReady
     status: "True"
     type: VariablesReady
-  - lastTransitionTime: "2025-12-31T23:58:36Z"
+  - lastTransitionTime: "2025-12-31T23:57:56Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -282,10 +274,10 @@ status:
   deprecated:
     v1beta1:
       conditions:
-      - lastTransitionTime: "2025-12-31T23:58:37Z"
+      - lastTransitionTime: "2025-12-31T23:57:58Z"
         status: "True"
         type: RefVersionsUpToDate
-      - lastTransitionTime: "2025-12-31T23:58:37Z"
+      - lastTransitionTime: "2025-12-31T23:57:58Z"
         status: "True"
         type: VariablesReconciled
   observedGeneration: 1

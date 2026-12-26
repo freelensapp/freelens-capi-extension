@@ -85,8 +85,8 @@ const WITHOUT = "freelens-capi-pool-without-machines";
 const NO_STATUS = "freelens-capi-no-status";
 // The pools of machine-pools and of machine-pool-without-machines, in the default order of P13: the Cluster, then the
 // name.
-const WITH_MACHINES = "freelens-capi-machine-pools-mp-0-s48vb";
-const WITHOUT_MACHINES = "freelens-capi-pool-without-machines-mp-0-s48vb";
+const WITH_MACHINES = "freelens-capi-machine-pools-mp-0-th24z";
+const WITHOUT_MACHINES = "freelens-capi-pool-without-machines-mp-0-th24z";
 const ORDER = [WITH_MACHINES, WITHOUT_MACHINES];
 const FIRST = `${POOLS}/${WITH_MACHINES}`;
 const FILTER = `${POOLS}/${POOLS}`;
@@ -452,8 +452,8 @@ describe("the list layout of the page (SPEC-0010, The list; SPEC-0004, P5, P19)"
         "Unknown",
         "set by the topology of its Cluster",
         "Ready Nodes: 0 of 1",
-        "freelens-capi-pool-without-machines-worker-c6khcq",
-        "docker:////freelens-capi-pool-without-machines-worker-c6khcq",
+        "freelens-capi-pool-without-machines-worker-bpnyd0",
+        "docker:////freelens-capi-pool-without-machines-worker-bpnyd0",
       ]),
     );
     // The same texts at the next call, joined once for a version of the pool.
@@ -496,7 +496,7 @@ describe("the rows of the list (SPEC-0010, The list, P4, P5, P13)", () => {
     );
     expect(within(row).getByTestId("capi-machine-pool-nodes").textContent).toBe("1");
     expect(within(row).getByTestId("capi-machine-pool-nodes-tooltip").textContent).toBe(
-      "freelens-capi-machine-pools-worker-c6khcq",
+      "freelens-capi-machine-pools-worker-bpnyd0",
     );
     expect(within(row).getByTestId("capi-machine-pool-version").textContent).toBe("v1.37.0");
     expect(within(row).getByTestId("capi-machine-pool-version-tooltip").textContent).toBe(

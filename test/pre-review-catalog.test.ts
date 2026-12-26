@@ -842,11 +842,11 @@ describe("the node of a kind that the details of an entry of the demo open (P12)
       "freelens-capi-healthy-d2lgq",
     ]);
     expect(picked("machine-pools")).toEqual([
-      "freelens-capi-machine-pools-xcx9m-m5lvm",
-      "freelens-capi-machine-pools-xcx9m-m5lvm",
-      "freelens-capi-machine-pools-xcx9m-m5lvm",
-      "freelens-capi-machine-pools-z92dz",
-      "freelens-capi-machine-pools-xcx9m",
+      "freelens-capi-machine-pools-ft5nz-q58rs",
+      "freelens-capi-machine-pools-ft5nz-q58rs",
+      "freelens-capi-machine-pools-ft5nz-q58rs",
+      "freelens-capi-machine-pools-swslf",
+      "freelens-capi-machine-pools-ft5nz",
     ]);
   });
 

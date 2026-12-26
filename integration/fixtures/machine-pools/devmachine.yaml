@@ -3,25 +3,25 @@ kind: DevMachine
 metadata:
   annotations:
     cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
-    cluster.x-k8s.io/cloned-from-name: freelens-capi-machine-pools-z92dz
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-machine-pools-swslf
     devmachine.infrastructure.cluster.x-k8s.io/weight: "100"
-  creationTimestamp: "2025-12-31T23:58:43Z"
+  creationTimestamp: "2025-12-31T23:58:05Z"
   finalizers:
   - dockermachine.infrastructure.cluster.x-k8s.io
   generation: 2
   labels:
     cluster.x-k8s.io/cluster-name: freelens-capi-machine-pools
     cluster.x-k8s.io/control-plane: ""
-    cluster.x-k8s.io/control-plane-name: freelens-capi-machine-pools-xcx9m
+    cluster.x-k8s.io/control-plane-name: freelens-capi-machine-pools-ft5nz
     topology.cluster.x-k8s.io/owned: ""
-  name: freelens-capi-machine-pools-xcx9m-m5lvm
+  name: freelens-capi-machine-pools-ft5nz-q58rs
   namespace: freelens-capi-machine-pools
   ownerReferences:
   - apiVersion: cluster.x-k8s.io/v1beta2
     blockOwnerDeletion: true
     controller: true
     kind: Machine
-    name: freelens-capi-machine-pools-xcx9m-m5lvm
+    name: freelens-capi-machine-pools-ft5nz-q58rs
 spec:
   backend:
     docker:
@@ -29,122 +29,122 @@ spec:
       extraMounts:
       - containerPath: /var/run/docker.sock
         hostPath: /var/run/docker.sock
-  providerID: docker:////freelens-capi-machine-pools-xcx9m-m5lvm
+  providerID: docker:////freelens-capi-machine-pools-ft5nz-q58rs
 status:
   addresses:
-  - address: freelens-capi-machine-pools-xcx9m-m5lvm
+  - address: freelens-capi-machine-pools-ft5nz-q58rs
     type: Hostname
-  - address: 172.19.0.12
+  - address: 172.19.0.13
     type: InternalIP
-  - address: 172.19.0.12
+  - address: 172.19.0.13
     type: ExternalIP
   conditions:
-  - lastTransitionTime: "2025-12-31T23:59:09Z"
+  - lastTransitionTime: "2025-12-31T23:58:45Z"
     message: ""
     observedGeneration: 2
     reason: Ready
     status: "True"
     type: Ready
-  - lastTransitionTime: "2025-12-31T23:59:09Z"
+  - lastTransitionTime: "2025-12-31T23:58:45Z"
     message: ""
     observedGeneration: 2
     reason: Completed
     status: "True"
     type: BootstrapCompleted
-  - lastTransitionTime: "2025-12-31T23:58:51Z"
+  - lastTransitionTime: "2025-12-31T23:58:19Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: CGroupsReady
-  - lastTransitionTime: "2025-12-31T23:58:50Z"
+  - lastTransitionTime: "2025-12-31T23:58:12Z"
     message: ""
     observedGeneration: 1
     reason: Provisioned
     status: "True"
     type: ContainerProvisioned
-  - lastTransitionTime: "2025-12-31T23:58:51Z"
+  - lastTransitionTime: "2025-12-31T23:58:19Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: PreLoadedImagesReady
-  - lastTransitionTime: "2025-12-31T23:58:47Z"
+  - lastTransitionTime: "2025-12-31T23:58:09Z"
     message: ""
     observedGeneration: 2
     reason: NotPaused
     status: "False"
     type: Paused
-  failureDomain: fd1
+  failureDomain: fd4
   initialization:
     provisioned: true
 ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: DevMachine
 metadata:
-  creationTimestamp: "2025-12-31T23:59:47Z"
+  creationTimestamp: "2025-12-31T23:59:45Z"
   finalizers:
   - dockermachine.infrastructure.cluster.x-k8s.io
   generation: 2
   labels:
     cluster.x-k8s.io/cluster-name: freelens-capi-machine-pools
-    cluster.x-k8s.io/pool-name: freelens-capi-machine-pools-mp-0-s48vb
-  name: worker-c6khcq
+    cluster.x-k8s.io/pool-name: freelens-capi-machine-pools-mp-0-th24z
+  name: worker-bpnyd0
   namespace: freelens-capi-machine-pools
   ownerReferences:
   - apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
     kind: DevMachinePool
-    name: freelens-capi-machine-pools-mp-0-6cl2n
+    name: freelens-capi-machine-pools-mp-0-j85p6
   - apiVersion: cluster.x-k8s.io/v1beta2
     blockOwnerDeletion: true
     controller: true
     kind: Machine
-    name: worker-c6khcq
+    name: worker-bpnyd0
 spec:
   backend:
     docker:
       customImage: kindest/node:v1.37.0
-  providerID: docker:////freelens-capi-machine-pools-worker-c6khcq
+  providerID: docker:////freelens-capi-machine-pools-worker-bpnyd0
 status:
   addresses:
-  - address: freelens-capi-machine-pools-worker-c6khcq
+  - address: freelens-capi-machine-pools-worker-bpnyd0
     type: Hostname
-  - address: 172.19.0.17
+  - address: 172.19.0.14
     type: InternalIP
-  - address: 172.19.0.17
+  - address: 172.19.0.14
     type: ExternalIP
   conditions:
-  - lastTransitionTime: "2025-12-31T23:59:55Z"
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
     message: ""
     observedGeneration: 2
     reason: Ready
     status: "True"
     type: Ready
-  - lastTransitionTime: "2025-12-31T23:59:55Z"
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
     message: ""
     observedGeneration: 2
     reason: Completed
     status: "True"
     type: BootstrapCompleted
-  - lastTransitionTime: "2025-12-31T23:59:53Z"
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: CGroupsReady
-  - lastTransitionTime: "2025-12-31T23:59:52Z"
+  - lastTransitionTime: "2025-12-31T23:59:50Z"
     message: ""
     observedGeneration: 1
     reason: Provisioned
     status: "True"
     type: ContainerProvisioned
-  - lastTransitionTime: "2025-12-31T23:59:53Z"
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: PreLoadedImagesReady
-  - lastTransitionTime: "2025-12-31T23:59:51Z"
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
     message: ""
     observedGeneration: 2
     reason: NotPaused

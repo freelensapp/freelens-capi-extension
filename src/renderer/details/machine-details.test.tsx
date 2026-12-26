@@ -1326,7 +1326,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
 
   it("open the details of the MachinePool that owns a Machine on the page of its kind, from the metadata and from the section Place, on the page and in the panel, and its node in the tree (SPEC-0010, P14)", async () => {
     const pools = "freelens-capi-machine-pools";
-    const pool = `${pools}-mp-0-s48vb`;
+    const pool = `${pools}-mp-0-th24z`;
     const poolNode = `cluster.x-k8s.io/MachinePool/${pool}`;
     const view = stateView("machine-pools");
     const source = sourceOf(view);
@@ -1399,7 +1399,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       ownersOf(object).some((owner) => owner.kind === "KubeadmControlPlane"),
     );
     const worker = machineWhere(view, (object) => ownersOf(object).some((owner) => owner.kind === "MachinePool"));
-    const node = `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${pools}-xcx9m`;
+    const node = `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${pools}-ft5nz`;
     const pageHost = viewHostOfMocks();
     const page = render(
       <MachineView source={sourceOf(view)} namespace={pools} name={controlPlane} host={pageHost} metadata={true} />,
@@ -1429,7 +1429,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
 
     render(<MachineView source={held} namespace={pools} name={worker} host={pageHost} metadata={true} />);
     for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
-      expect(screen.getByTestId(testId).textContent, testId).toContain(`MachinePool ${pools}-mp-0-s48vb`);
+      expect(screen.getByTestId(testId).textContent, testId).toContain(`MachinePool ${pools}-mp-0-th24z`);
       expect(within(screen.getByTestId(testId)).queryByRole("button"), testId).toBeNull();
     }
     expect(screen.getByTestId("capi-machine-place-owner-unread").textContent).toMatch(/^Not read\./);

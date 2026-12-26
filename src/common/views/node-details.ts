@@ -30,7 +30,7 @@
 // from `variableNamesOf`, never their values (P20).
 
 import { parseTime } from "../parsers/time";
-import { conditionsOf } from "../status/index";
+import { conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
 import { activityCell, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
 import {
@@ -743,37 +743,21 @@ function text(name: string, value: string | undefined): Fact[] {
 // three words of SPEC-0004, P27: Yes once true; No while it is unset on an object that has a status, since the
 // provider writes it only as true; Unknown while the object has no status, or for a value of the wrong type.
 function readyFact(node: ObjectNode): Fact[] {
-  const role = node.role;
-  const v1beta1 = node.resolution?.contract === "v1beta1";
-  let paths: readonly string[];
+  // An object with no role is of Cluster API itself, a KubeadmConfig among them, and a template has no such field.
+  if (node.role === undefined || node.role === "template") return [];
 
-  switch (role) {
-    case undefined:
-    case "template":
-      return [];
-    case "control-plane":
-      paths = [v1beta1 ? "status.initialized" : "status.initialization.controlPlaneInitialized"];
-      break;
-    case "bootstrap-config":
-      paths = [v1beta1 ? "status.ready" : "status.initialization.dataSecretCreated"];
-      break;
-    case "infrastructure-machine-pool":
-      paths = ["status.initialization.provisioned", "status.ready"];
-      break;
-    default:
-      paths = [v1beta1 ? "status.ready" : "status.initialization.provisioned"];
+  const { answer, field } = readContractReady(
+    node.object,
+    readyFieldsOf(node.role, node.resolution?.contract ?? "v1beta2"),
+  );
+  let words: Answer;
+
+  if (fieldsOf(node.object.status) === undefined || answer === "unreadable") {
+    words = { answer: "Unknown", reason: undefined, written: false };
+  } else {
+    words = answer === "ready" ? { answer: "Yes", since: undefined } : { answer: "No", reason: undefined };
   }
-
-  const values = paths.map((path) => fieldAt(node.object, path));
-  const answer: Answer =
-    fieldsOf(node.object.status) === undefined ||
-    values.some((value) => value !== undefined && typeof value !== "boolean")
-      ? { answer: "Unknown", reason: undefined, written: false }
-      : values.some((value) => value === true)
-        ? { answer: "Yes", since: undefined }
-        : { answer: "No", reason: undefined };
-
-  return [{ name: "Ready by its contract", form: "answer", answer, field: paths.join(" or ") }];
+  return [{ name: "Ready by its contract", form: "answer", answer: words, field }];
 }
 
 function selfLinkOf(object: KubeObjectData): string | undefined {

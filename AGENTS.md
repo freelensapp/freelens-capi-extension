@@ -2720,6 +2720,7 @@ console.
 - Import order (enforced by biome organizeImports): built-in modules → `@freelensapp/**` → packages → relative paths
 - React 19; JSX compiles to `react/jsx-runtime` imports, which the build maps to the host's React
 - **No emoji** in Markdown files (`.md`), comments, or any source code
+- The comments and the specs cite the sources of Cluster API by path and line: such a citation with no prefix is at `v1.14.4`, the release that the reconnaissance reviewed, whatever release the pins name, and one at another release has it as its prefix, as `cluster-api-v1.15.1:<path>:<line>`
 
 ## Security
 

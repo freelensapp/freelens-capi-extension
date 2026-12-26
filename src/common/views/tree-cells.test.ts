@@ -351,7 +351,7 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
   });
 
   it("a MachinePool with Machines: its available Machines of its replicas", () => {
-    const cells = cellsOf(stateView("machine-pools"), "MachinePool freelens-capi-machine-pools-mp-0-s48vb");
+    const cells = cellsOf(stateView("machine-pools"), "MachinePool freelens-capi-machine-pools-mp-0-th24z");
 
     expect(statusText(cells)).toBe("0 of 1 Machines available");
   });
@@ -765,7 +765,7 @@ describe("the role of an object of a provider (P9)", () => {
       ["infrastructure-cluster", "infrastructure-machine", "infrastructure-machine-pool", "template"].sort(),
     );
     expect(
-      cellsOf(pools, "DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool)").name.role,
+      cellsOf(pools, "DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool)").name.role,
     ).toBe("infrastructure machine pool");
   });
 

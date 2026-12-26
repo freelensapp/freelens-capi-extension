@@ -62,9 +62,9 @@ const WITH_MACHINES = "machine-pools";
 const WITHOUT_MACHINES = "machine-pool-without-machines";
 const NO_STATUS = "no-status";
 const POOLS = "freelens-capi-machine-pools";
-const POOL = `${POOLS}-mp-0-s48vb`;
-const CONFIG_NODE = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-wl6nx`;
-const INFRASTRUCTURE = `${POOLS}-mp-0-6cl2n`;
+const POOL = `${POOLS}-mp-0-th24z`;
+const CONFIG_NODE = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-p8zd8`;
+const INFRASTRUCTURE = `${POOLS}-mp-0-j85p6`;
 const INFRASTRUCTURE_KIND = "infrastructure.cluster.x-k8s.io/DevMachinePool";
 const FORBIDDEN = { refused: true, message: 'forbidden: User "reader" cannot list the resource' };
 
@@ -317,12 +317,12 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
     expect(tooltip("capi-machine-pool-counter-ready-value")).toBe(
       "The Machines of this MachinePool whose Ready is True.",
     );
-    expect(rows("nodes")).toEqual(["Count: 1", `Names: ${POOLS}-worker-c6khcqcopy`]);
+    expect(rows("nodes")).toEqual(["Count: 1", `Names: ${POOLS}-worker-bpnyd0copy`]);
     expect(rows("machines")).toEqual(["Count: 1 Machine: 1 Unhealthykept by its provider as DevMachine"]);
     expect(rows("versions")).toEqual(["Wanted: v1.37.0", "Reported: v1.37.0: 1 Machine"]);
     expect(rows("bootstrap")).toEqual([
-      `Object: KubeadmConfig ${POOLS}-mp-0-wl6nx`,
-      `Data Secret: ${POOLS}-mp-0-wl6nx, not read: this extension never reads a Secret`,
+      `Object: KubeadmConfig ${POOLS}-mp-0-p8zd8`,
+      `Data Secret: ${POOLS}-mp-0-p8zd8, not read: this extension never reads a Secret`,
       "Data Secret created: Yes",
     ]);
     expect(rows("infrastructure")).toEqual([
@@ -335,7 +335,10 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
       `Labels: cluster.x-k8s.io/cluster-name=${POOLS}topology.cluster.x-k8s.io/owned=topology.cluster.x-k8s.io/pool-name=mp-0`,
     ]);
     expect(rows("providerIds")).toEqual(["Count: 1 provider ID, 1 Node referenceShow the provider IDs"]);
-    expect(rows("conditions")).toEqual(["Paused: At restFalse, NotPaused since 2025-12-31T23:58:38Z"]);
+    expect(rows("conditions")).toEqual([
+      "MachinesUpToDate: OkTrue, UpToDate since 2025-12-31T23:58:03Z",
+      "Paused: At restFalse, NotPaused since 2025-12-31T23:57:59Z",
+    ]);
     expect(Common.logger.error).not.toHaveBeenCalled();
   });
 
@@ -902,19 +905,19 @@ describe("the lists of names (SPEC-0010, P8; Keyboard and focus)", () => {
     const name = screen.getByTestId("capi-machine-pool-node-names-copy");
     const id = screen.getByTestId("capi-machine-pool-provider-ids-copy");
 
-    expect(name.getAttribute("aria-label")).toBe(`Copy the name of the Node ${POOLS}-worker-c6khcq`);
-    expect(id.getAttribute("aria-label")).toBe(`Copy the provider ID docker:////${POOLS}-worker-c6khcq`);
+    expect(name.getAttribute("aria-label")).toBe(`Copy the name of the Node ${POOLS}-worker-bpnyd0`);
+    expect(id.getAttribute("aria-label")).toBe(`Copy the provider ID docker:////${POOLS}-worker-bpnyd0`);
 
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     fireEvent.click(name);
     fireEvent.click(id);
     await act(async () => undefined);
-    expect(writeText.mock.calls).toEqual([[`${POOLS}-worker-c6khcq`], [`docker:////${POOLS}-worker-c6khcq`]]);
+    expect(writeText.mock.calls).toEqual([[`${POOLS}-worker-bpnyd0`], [`docker:////${POOLS}-worker-bpnyd0`]]);
     expect(name.textContent).toBe("copied");
 
     vi.stubGlobal("navigator", {});
     fireEvent.click(id);
-    expect(window.getSelection()?.toString()).toBe(`docker:////${POOLS}-worker-c6khcq`);
+    expect(window.getSelection()?.toString()).toBe(`docker:////${POOLS}-worker-bpnyd0`);
     expect(Common.logger.error).not.toHaveBeenCalled();
   });
 });

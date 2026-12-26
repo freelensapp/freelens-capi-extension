@@ -325,7 +325,7 @@ describe("each activity from each of its sources", () => {
 
       expect(
         activityOf(machinePools.cluster, "Provisioning", { machinePools: [pool], parts: { machineDeployments: [] } }),
-      ).toMatchObject({ since: since("2025-12-31T23:59:47Z"), source: { kind: "MachinePool" } });
+      ).toMatchObject({ since: since("2025-12-31T23:59:45Z"), source: { kind: "MachinePool" } });
     });
 
     it("is Blocked for a paused Cluster through a part (P33)", () => {
@@ -377,7 +377,7 @@ describe("each activity from each of its sources", () => {
 
       expect(activityOf(machinePools.cluster, "Provisioning", parts([pool]))).toMatchObject({
         state: "Progressing",
-        since: since("2025-12-31T23:59:47Z"),
+        since: since("2025-12-31T23:59:45Z"),
         source: { kind: "MachinePool" },
       });
       expect(activityOf(machinePools.cluster, "Provisioning", parts([]))).toMatchObject({
@@ -409,7 +409,7 @@ describe("each activity from each of its sources", () => {
         machinePools.machinePool,
         [machinePools.poolMachine],
         { cluster: machinePools.cluster },
-        "2025-12-31T23:59:47Z",
+        "2025-12-31T23:59:45Z",
       ],
     ])(
       "holds for %s while one of its Machines is, since that Machine was created",
@@ -499,17 +499,35 @@ describe("each activity from each of its sources", () => {
         expect(namesOf(withStatus(object as KubeObjectData, ready), as(role, "v1beta1"))).not.toContain("Provisioning");
       });
 
-      it("reads an infrastructure machine pool as provisioned when either of its two fields says so", () => {
-        const context = as("infrastructure-machine-pool");
+      describe("of an infrastructure machine pool, by the first of its two fields that is set", () => {
+        // The DevMachinePool of machine-pools as v1.15.1 wrote it, with `status.initialization.provisioned` and no
+        // `status.ready`, and as v1.14.4 wrote it, the other way round.
+        const pool = (status: Record<string, unknown>) => withStatus(machinePools.devMachinePool, status);
+        const provisioning = (status: Record<string, unknown>, contract?: "v1beta1" | "v1beta2") =>
+          namesOf(pool(status), as("infrastructure-machine-pool", contract)).includes("Provisioning");
 
-        expect(namesOf(machinePools.devMachinePool, context)).not.toContain("Provisioning");
-        expect(namesOf(withStatus(machinePools.devMachinePool, { ready: false }), context)).toContain("Provisioning");
-        expect(
-          namesOf(
-            withStatus(machinePools.devMachinePool, { ready: false, initialization: { provisioned: true } }),
-            context,
-          ),
-        ).not.toContain("Provisioning");
+        it("is provisioned as either release writes it", () => {
+          expect(machinePools.devMachinePool.status).toMatchObject({ initialization: { provisioned: true } });
+          expect(machinePools.devMachinePool.status).not.toHaveProperty("ready");
+          expect(provisioning({})).toBe(false);
+          expect(provisioning({ initialization: undefined, ready: true })).toBe(false);
+        });
+
+        it.each<[string, boolean, Record<string, unknown>]>([
+          // The one pair that the two releases answer otherwise: v1.14.4 reads `ready` alone, and v1.15.1 the first.
+          ["provisioned false and ready true", true, { initialization: { provisioned: false }, ready: true }],
+          ["provisioned true and ready false", false, { initialization: { provisioned: true }, ready: false }],
+          ["neither set", true, { initialization: {} }],
+          ["ready false alone", true, { initialization: {}, ready: false }],
+        ])("with %s: Provisioning is %s", (_words, expected, status) => {
+          expect(provisioning(status)).toBe(expected);
+          expect(provisioning(status, "v1beta2")).toBe(expected);
+        });
+
+        it("reads ready alone at the contract v1beta1", () => {
+          expect(provisioning({ initialization: { provisioned: true } }, "v1beta1")).toBe(true);
+          expect(provisioning({ initialization: { provisioned: false }, ready: true }, "v1beta1")).toBe(false);
+        });
       });
 
       it("leaves the source unread, and notes it, when the view gave no contract", () => {

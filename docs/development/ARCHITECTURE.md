@@ -11,7 +11,7 @@ facts behind each decision are in
 The management cluster that the user has open in Freelens, and nothing
 else:
 
-- the kinds that Cluster API `v1.14.4` installs, at `v1beta2` only, through
+- the kinds that Cluster API `v1.15.1` installs, at `v1beta2` only, through
   the stores of the host, watched, in the namespaces that the filter of the
   host selects;
 - for every view, as the maintainer decided on 2026-11-30, through one read of

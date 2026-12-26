@@ -359,8 +359,8 @@ describe("the references that the tree follows (SPEC-0005, P6, P7, P8)", () => {
 
   it("are the infrastructure machine pool and the bootstrap config of a MachinePool, which name no template", () => {
     expect(summary(templateReferencesOf(named(pools, "MachinePool")))).toEqual([
-      "spec.template.spec.infrastructureRef infrastructure-machine-pool infrastructure.cluster.x-k8s.io/DevMachinePool/freelens-capi-machine-pools-mp-0-6cl2n",
-      "spec.template.spec.bootstrap.configRef bootstrap-config bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-machine-pools-mp-0-wl6nx",
+      "spec.template.spec.infrastructureRef infrastructure-machine-pool infrastructure.cluster.x-k8s.io/DevMachinePool/freelens-capi-machine-pools-mp-0-j85p6",
+      "spec.template.spec.bootstrap.configRef bootstrap-config bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-machine-pools-mp-0-p8zd8",
     ]);
   });
 
@@ -663,7 +663,7 @@ describe("the references of a MachinePool whose objects its page and its details
         {
           apiGroup: "infrastructure.cluster.x-k8s.io",
           kind: "DevMachinePool",
-          name: "freelens-capi-machine-pools-mp-0-6cl2n",
+          name: "freelens-capi-machine-pools-mp-0-j85p6",
         },
         "spec.template.spec.infrastructureRef",
         "infrastructure-machine-pool",

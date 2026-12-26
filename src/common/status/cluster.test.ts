@@ -44,7 +44,7 @@ function issueTypesOf(health: Health): string[] {
 }
 
 // The result of statusOf for a MachinePool, as the view gives it in `machinePools`.
-function poolStatus(health: Health["health"], name = "freelens-capi-machine-pools-mp-0-s48vb"): ObjectStatus {
+function poolStatus(health: Health["health"], name = "freelens-capi-machine-pools-mp-0-th24z"): ObjectStatus {
   const status = statusOf(machinePools.machinePool, contextOf({ machines: [machinePools.poolMachine] }));
 
   return {
@@ -159,7 +159,7 @@ describe("the MachinePools of a Cluster (H1)", () => {
     // The Cluster of healthy, whose `Available` leaves out a MachinePool of the given health.
     expect(healthOf(healthy.cluster, { machinePools: [poolStatus(health)] })).toMatchObject({
       health: "Degraded",
-      issues: [{ form: "machine-pool", name: "freelens-capi-machine-pools-mp-0-s48vb", health }],
+      issues: [{ form: "machine-pool", name: "freelens-capi-machine-pools-mp-0-th24z", health }],
     });
   });
 

@@ -296,7 +296,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `control-plane-single`          | `freelens-capi-control-plane-single`        | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine, marked by a health check, which the control plane cannot remediate       |
 | `control-plane-external-etcd`   | `freelens-capi-control-plane-external-etcd` | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine that names an external etcd, with no gate of etcd on its Machine          |
 | `remediation`                   | `freelens-capi-remediation`                 | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred                |
-| `no-status`                     | `freelens-capi-no-status`                   | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster   |
+| `no-status`                     | `freelens-capi-no-status`                   | One or two objects of each kind of the fixtures, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster        |
 | `rollout-states`                | `freelens-capi-rollout-states`              | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages          |
 | `topology-states`               | `freelens-capi-topology-states`             | Written by hand (SPEC-0012, P15): five ClusterClasses, each in a state of its own, and a topology of the first at one step of an upgrade of two         |
 | `topology-failed`               | `freelens-capi-topology-failed`             | Written by hand (SPEC-0012, P15): a topology that is not reconciled, since its ClusterClass names a template that is not there                          |
@@ -352,12 +352,22 @@ the README of each set repeats:
   those that kind makes for each container, and are kept, and so is the
   architecture, which names only a family of processors. The development
   provider writes the processors and the memory of the machine into
-  `status.capacity` of every DevMachineTemplate, and of every
-  DockerMachineTemplate, which a fixture replaces with `cpu: "4"` and
-  `memory: 8Gi`, `HOST_CAPACITY` of `e2e/scripts/fixtures.mts`, the same for
-  every template.
+  `status.capacity` of every DevMachineTemplate, which a fixture replaces with
+  `cpu: "4"` and `memory: 8Gi`, `HOST_CAPACITY` of `e2e/scripts/fixtures.mts`,
+  the same for every template.
 - Nothing else is renamed: the names are those of the workload clusters of the
   captures, and the addresses those of the network of Docker that ran them.
+
+The README of each set names the release of Cluster API that wrote it, or, for
+a set written by hand, the one that it was written from, and keeps it when the
+pins move (SPEC-0002, "Notes and deviations"). `machine-pools` and
+`machine-pool-without-machines` are at `v1.15.1`, and every other set is at
+`v1.14.4`, as proof that the extension still reads what that release wrote.
+`test/environment.test.ts` takes the versions of a captured set from its README,
+and the rest of that text is still the one that the scripts write; it accepts
+the release of the pins or an earlier one, refuses a later one, and holds the
+list of the sets by release, so that a set captured at another release changes
+that list on purpose.
 
 ### Capturing them again
 
@@ -377,6 +387,10 @@ object, and files that read back as the objects, writes them with the modes of
 a checkout, and leaves the set of a capture that fails as it was. A new capture
 is a new moment of the real project, with new names: review the diff of the
 sets before committing it.
+
+A move of the pins to another release of Cluster API captures again only the
+sets that the new definitions refuse, which `pnpm e2e:fixtures:check` reports,
+and no other: every new capture gives new names to objects that the tests name.
 
 A workload cluster is healthy, for `healthy` and for the states that start from
 it, when its Cluster reports `Available` `True`, every Machine has a Node,
@@ -422,7 +436,8 @@ by their revisions, never by their creation.
 Cluster, without the Machines of the pool and what they own, and gives the
 MachinePool and its infrastructure pool the status that R2.66 to R2.69 say a
 provider that keeps no Machines leaves them. A new capture of `machine-pools`
-does not change it.
+does not change it: it is written again from the new capture when the
+definitions of a new release refuse it, as those of `v1.15.1` did.
 
 `machine-states` is written by hand too (SPEC-0008, P9). It holds, in one
 Cluster of five Machines, four states of a Machine that the scripts cannot
@@ -1804,7 +1819,7 @@ versions of Kubernetes are pinned in the pins alone, each one within what the
 release of Cluster API supports in the table of versions of its book
 (`docs/book/src/reference/versions.md` at the tag): the three kind clusters,
 which stand for management clusters, take the version of
-`managementKubernetes`, from `v1.33` to `v1.37` for `v1.14.4`, and the workload
+`managementKubernetes`, from `v1.34` to `v1.38` for `v1.15.1`, and the workload
 clusters the versions of the pins for them, which the release supports for
 workload clusters. The kind cluster of the integration tests is the cluster of
 the definitions, so it takes its version from the pins too. The scripts refuse

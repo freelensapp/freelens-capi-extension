@@ -19,7 +19,7 @@ import type { OwnerAddress, SetOwnerFilter } from "./owner-address";
 // the list with no row.
 
 const NAMESPACE = "freelens-capi-machine-pools";
-const POOL = "freelens-capi-machine-pools-mp-0-s48vb";
+const POOL = "freelens-capi-machine-pools-mp-0-th24z";
 const OWNER: OwnerAddress = { group: "cluster.x-k8s.io", kind: "MachinePool", namespace: NAMESPACE, name: POOL };
 const ADDRESS = `cluster.x-k8s.io/MachinePool/${NAMESPACE}/${POOL}`;
 
@@ -102,7 +102,7 @@ describe("the objects that an owner controls (SPEC-0010, P3)", () => {
   it("are the Machines that the context of the model finds for the owner, so that a count and the rows agree", () => {
     const set = fixtureSet("machine-pools");
     // A second pool in the namespace of the first, with a Machine of its own.
-    const copies = structuredClone(set.filter(({ metadata }) => [POOL, "worker-c6khcq"].includes(metadata.name)));
+    const copies = structuredClone(set.filter(({ metadata }) => [POOL, "worker-bpnyd0"].includes(metadata.name)));
 
     for (const { metadata } of copies) {
       metadata.name = metadata.name === POOL ? "another-pool" : "another-worker";

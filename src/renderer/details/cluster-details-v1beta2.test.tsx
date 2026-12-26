@@ -266,7 +266,7 @@ describe("the status (SPEC-0004, The details, 1)", () => {
     viewOf(sourceOf(objects), clusterOf(objects));
 
     expect(valueOf(screen.getByTestId("capi-details-tone"))).toMatch(
-      /^In the tone of progress, set by Provisioning of KubeadmControlPlane freelens-capi-pool-without-machines-xcx9m: a warning after 10m, at /,
+      /^In the tone of progress, set by Provisioning of KubeadmControlPlane freelens-capi-pool-without-machines-ft5nz: a warning after 10m, at /,
     );
   });
 
@@ -440,7 +440,7 @@ describe("the status (SPEC-0004, The details, 1)", () => {
 
     expect(screen.getAllByTestId("capi-details-issue").map((issue) => issue.textContent)).toEqual([
       "ControlPlaneMachinesReady: False, NotReady",
-      "MachinePool freelens-capi-machine-pools-mp-0-s48vb: Unhealthy",
+      "MachinePool freelens-capi-machine-pools-mp-0-th24z: Unhealthy",
     ]);
     expect(valueOf(screen.getByTestId("capi-details-notes"))).toBe(
       "The availability of the controller of cluster-api is not known.",
@@ -790,7 +790,7 @@ describe("the workers (SPEC-0004, The details, 3; P17)", () => {
     viewOf(sourceOf(objects), clusterOf(objects));
 
     expect(screen.getByTestId("capi-details-pool-remark").textContent).toBe(
-      "MachinePool freelens-capi-pool-without-machines-mp-0-s48vb has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
+      "MachinePool freelens-capi-pool-without-machines-mp-0-th24z has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
     );
   });
 });

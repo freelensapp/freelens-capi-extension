@@ -146,11 +146,11 @@
       ]
     },
     {
-      "description": "The Kubernetes of the kind clusters of the test environment, kindest/node in e2e/environment/pins.json, stays within the versions that Cluster API v1.14.4 supports for a management cluster, v1.33 to v1.37: the table of the core provider in docs/book/src/reference/versions.md at the tag, https://github.com/kubernetes-sigs/cluster-api/blob/v1.14.4/docs/book/src/reference/versions.md#core-provider-cluster-api-controller (commit 4356c154f4a76b8939748ef7ebc2d0793ffe47e8), where v1.31 and v1.32 are for workload clusters only. The range changes with Cluster API, here and in managementKubernetes.supported of the pins, which the scripts check the version against.",
+      "description": "The Kubernetes of the kind clusters of the test environment, kindest/node in e2e/environment/pins.json, stays within the versions that Cluster API v1.15.1 supports for a management cluster, v1.34 to v1.38: the table of the core provider in docs/book/src/reference/versions.md at the tag, https://github.com/kubernetes-sigs/cluster-api/blob/v1.15.1/docs/book/src/reference/versions.md#core-provider-cluster-api-controller (commit 4356c154f4a76b8939748ef7ebc2d0793ffe47e8), where v1.31 and v1.32 are for workload clusters only. The range changes with Cluster API, here and in managementKubernetes.supported of the pins, which the scripts check the version against.",
       "matchManagers": ["custom.regex"],
       "matchFileNames": ["e2e/environment/pins.json"],
       "matchDepNames": ["kindest/node"],
-      "allowedVersions": "/^v?1\\.3[3-7]\\.[0-9]+$/"
+      "allowedVersions": "/^v?1\\.3[4-8]\\.[0-9]+$/"
     }
   ],
   "customDatasources": {

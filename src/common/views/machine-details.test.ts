@@ -1472,10 +1472,10 @@ describe("the Place section (SPEC-0008, The details 3; fact 3)", () => {
       name: KUBEADM_CONTROL_PLANE,
       node: `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${KUBEADM_CONTROL_PLANE}`,
     });
-    expect(detailsOf(["machine-pools"], "worker-c6khcq").place.owner).toMatchObject({
+    expect(detailsOf(["machine-pools"], "worker-bpnyd0").place.owner).toMatchObject({
       state: "found",
       kind: "MachinePool",
-      name: "freelens-capi-machine-pools-mp-0-s48vb",
+      name: "freelens-capi-machine-pools-mp-0-th24z",
     });
   });
 

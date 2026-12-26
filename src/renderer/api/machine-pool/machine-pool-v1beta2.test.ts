@@ -364,9 +364,9 @@ describe("the types of a MachinePool", () => {
 
     // A node reference with the four fields that the controller writes.
     expect(pool.status?.nodeRefs).toEqual([
-      { apiVersion: "v1", kind: "Node", name: "freelens-capi-machine-pools-worker-c6khcq", uid: expect.any(String) },
+      { apiVersion: "v1", kind: "Node", name: "freelens-capi-machine-pools-worker-bpnyd0", uid: expect.any(String) },
     ]);
-    expect(pool.spec.providerIDList).toEqual(["docker:////freelens-capi-machine-pools-worker-c6khcq"]);
+    expect(pool.spec.providerIDList).toEqual(["docker:////freelens-capi-machine-pools-worker-bpnyd0"]);
     expect(pool.spec.failureDomains).toBeUndefined();
 
     expect(pool.status?.versions).toEqual([{ replicas: 1, version: "v1.37.0" }]);
@@ -383,7 +383,7 @@ describe("the types of a MachinePool", () => {
       pool.status?.upToDateReplicas,
     ]).toEqual([1, 0, 0, 1]);
     expect(pool.status?.observedGeneration).toBe(1);
-    expect(pool.status?.conditions?.map((item) => item.type)).toEqual(["Paused"]);
+    expect(pool.status?.conditions?.map((item) => item.type)).toEqual(["MachinesUpToDate", "Paused"]);
     expect(bare.status).toBeUndefined();
   });
 

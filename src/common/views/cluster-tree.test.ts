@@ -406,12 +406,12 @@ describe("the objects of a Machine and of a MachineSet (P7)", () => {
 
   it("an infrastructure machine of a pool whose Machine does not exist yet sits under its infrastructure machine pool", () => {
     const objects = setOf("machine-pools").filter(
-      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-c6khcq"),
+      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-bpnyd0"),
     );
     const tree = treeOf(objects, "freelens-capi-machine-pools");
 
-    expect(parentOf(tree, "infrastructure.cluster.x-k8s.io/DevMachine/worker-c6khcq")).toBe(
-      "DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool)",
+    expect(parentOf(tree, "infrastructure.cluster.x-k8s.io/DevMachine/worker-bpnyd0")).toBe(
+      "DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool)",
     );
   });
 
@@ -587,7 +587,7 @@ ${TAIL}
     // is gone: the DevMachinePool, of a later row of P7 than the DevMachine, goes first and holds it.
     const objects = setOf("machine-pools");
     const pool = structuredClone(named(objects, "DevMachinePool"));
-    const machine = structuredClone(named(objects, "DevMachine", "worker-c6khcq"));
+    const machine = structuredClone(named(objects, "DevMachine", "worker-bpnyd0"));
 
     pool.metadata.name = "freelens-capi-machine-pools-mp-0-old";
     pool.metadata.ownerReferences = [
@@ -1607,7 +1607,7 @@ describe("a node that cannot be read (P12)", () => {
     // On machine-pools, the MachinePool names another DevMachinePool, the Machine of the pool is gone, and the
     // DevMachinePools are refused: the DevMachine that the older pool owns sits under the row of that pool.
     const objects = setOf("machine-pools").filter(
-      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-c6khcq"),
+      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-bpnyd0"),
     );
 
     named(objects, "MachinePool").spec.template.spec.infrastructureRef.name = "freelens-capi-machine-pools-mp-0-new";
@@ -1617,8 +1617,8 @@ describe("a node that cannot be read (P12)", () => {
     });
 
     expect(under(treeOutline(tree), "DevMachinePool objects [not read]")).toEqual([
-      "DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool) [not read]",
-      "  DevMachine worker-c6khcq (infrastructure machine)",
+      "DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool) [not read]",
+      "  DevMachine worker-bpnyd0 (infrastructure machine)",
     ]);
   });
 

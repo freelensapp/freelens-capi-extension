@@ -157,7 +157,7 @@ and writes nothing; what each part shows is in
    ```sh
    state=~/.local/state/freelens-capi-extension
    CLUSTERCTL_DISABLE_VERSIONCHECK=true \
-     "$state"/downloads/cluster-api/v1.14.4/clusterctl-linux-amd64 describe cluster freelens-capi-md \
+     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 describe cluster freelens-capi-md \
      --kubeconfig "$state"/freelens-capi-management/kubeconfig
    ```
 
@@ -287,7 +287,7 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    ```sh
    state=~/.local/state/freelens-capi-extension
    CLUSTERCTL_DISABLE_VERSIONCHECK=true \
-     "$state"/downloads/cluster-api/v1.14.4/clusterctl-linux-amd64 describe cluster freelens-capi-md \
+     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 describe cluster freelens-capi-md \
      --show-machinesets --show-templates --show-resourcesets --echo --grouping=false \
      --kubeconfig "$state"/freelens-capi-management/kubeconfig
    ```

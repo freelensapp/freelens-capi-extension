@@ -346,39 +346,39 @@ Cluster freelens-capi-kamaji-version-refused
 `,
   "machine-pool-without-machines": `
 Cluster freelens-capi-pool-without-machines
-  DevCluster freelens-capi-pool-without-machines-gpth7 (infrastructure cluster)
-  KubeadmControlPlane freelens-capi-pool-without-machines-xcx9m
-    Machine freelens-capi-pool-without-machines-xcx9m-m5lvm
-      DevMachine freelens-capi-pool-without-machines-xcx9m-m5lvm (infrastructure machine)
-      KubeadmConfig freelens-capi-pool-without-machines-xcx9m-m5lvm
+  DevCluster freelens-capi-pool-without-machines-vx8j6 (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-pool-without-machines-ft5nz
+    Machine freelens-capi-pool-without-machines-ft5nz-q58rs
+      DevMachine freelens-capi-pool-without-machines-ft5nz-q58rs (infrastructure machine)
+      KubeadmConfig freelens-capi-pool-without-machines-ft5nz-q58rs
     Templates
-      DevMachineTemplate freelens-capi-pool-without-machines-z92dz (template)
+      DevMachineTemplate freelens-capi-pool-without-machines-swslf (template)
   Workers
-    MachinePool freelens-capi-pool-without-machines-mp-0-s48vb
-      DevMachinePool freelens-capi-pool-without-machines-mp-0-6cl2n (infrastructure machine pool)
-      KubeadmConfig freelens-capi-pool-without-machines-mp-0-wl6nx
+    MachinePool freelens-capi-pool-without-machines-mp-0-th24z
+      DevMachinePool freelens-capi-pool-without-machines-mp-0-j85p6 (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-without-machines-mp-0-p8zd8
   ClusterClass quick-start
   Health checks
-    MachineHealthCheck freelens-capi-pool-without-machines-xcx9m
+    MachineHealthCheck freelens-capi-pool-without-machines-ft5nz
 `,
   "machine-pools": `
 Cluster freelens-capi-machine-pools
-  DevCluster freelens-capi-machine-pools-gpth7 (infrastructure cluster)
-  KubeadmControlPlane freelens-capi-machine-pools-xcx9m
-    Machine freelens-capi-machine-pools-xcx9m-m5lvm
-      DevMachine freelens-capi-machine-pools-xcx9m-m5lvm (infrastructure machine)
-      KubeadmConfig freelens-capi-machine-pools-xcx9m-m5lvm
+  DevCluster freelens-capi-machine-pools-vx8j6 (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-machine-pools-ft5nz
+    Machine freelens-capi-machine-pools-ft5nz-q58rs
+      DevMachine freelens-capi-machine-pools-ft5nz-q58rs (infrastructure machine)
+      KubeadmConfig freelens-capi-machine-pools-ft5nz-q58rs
     Templates
-      DevMachineTemplate freelens-capi-machine-pools-z92dz (template)
+      DevMachineTemplate freelens-capi-machine-pools-swslf (template)
   Workers
-    MachinePool freelens-capi-machine-pools-mp-0-s48vb
-      DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool)
-      KubeadmConfig freelens-capi-machine-pools-mp-0-wl6nx
-      Machine worker-c6khcq
-        DevMachine worker-c6khcq (infrastructure machine)
+    MachinePool freelens-capi-machine-pools-mp-0-th24z
+      DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool)
+      KubeadmConfig freelens-capi-machine-pools-mp-0-p8zd8
+      Machine worker-bpnyd0
+        DevMachine worker-bpnyd0 (infrastructure machine)
   ClusterClass quick-start
   Health checks
-    MachineHealthCheck freelens-capi-machine-pools-xcx9m
+    MachineHealthCheck freelens-capi-machine-pools-ft5nz
 `,
   "machine-without-node": `
 Cluster freelens-capi-without-node
@@ -1480,7 +1480,7 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
   "machine-pools": [
     { text: "Cluster freelens-capi-machine-pools", health: "Degraded", tones: IN_FLIGHT, activities: ["Provisioning"] },
     {
-      text: "MachinePool freelens-capi-machine-pools-mp-0-s48vb",
+      text: "MachinePool freelens-capi-machine-pools-mp-0-th24z",
       health: "Unhealthy",
       tones: IN_FLIGHT,
       activities: ["Provisioning", "Unknown"],
@@ -1701,7 +1701,7 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
   ],
   "machine-pool-without-machines": [
     {
-      text: "MachinePool freelens-capi-pool-without-machines-mp-0-s48vb",
+      text: "MachinePool freelens-capi-pool-without-machines-mp-0-th24z",
       health: "Unknown",
       tones: VAGUE,
       activities: ["Unknown"],

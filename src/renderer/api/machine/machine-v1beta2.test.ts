@@ -127,7 +127,8 @@ const condition = fields<Condition>({
   message: { required: true, value: "string" },
 });
 
-// The eleven fields of `nodeInfo`, ten required (crd:1377-1441; SPEC-0008, fact 4).
+// The eleven fields of `nodeInfo`, ten required (crd:1377-1441; SPEC-0008, fact 4), and `runningInUserNamespace` of
+// v1.15 (cluster-api-v1.15.1:core/config/crd/bases/cluster.x-k8s.io_machines.yaml:1437-1439).
 const nodeInfo = fields<NodeSystemInfo>({
   architecture: { required: true, value: "string" },
   bootID: { required: true, value: "string" },
@@ -138,11 +139,13 @@ const nodeInfo = fields<NodeSystemInfo>({
   machineID: { required: true, value: "string" },
   operatingSystem: { required: true, value: "string" },
   osImage: { required: true, value: "string" },
+  runningInUserNamespace: { required: false, value: "boolean" },
   swap: { required: false, value: fields<NodeSwapStatus>({ capacity: { required: false, value: "number" } }) },
   systemUUID: { required: true, value: "string" },
 });
 
-// The status (api/core/v1beta2/machine_types.go:556-755; api/core/v1beta2/common_types.go:308-335).
+// The status (api/core/v1beta2/machine_types.go:556-755; api/core/v1beta2/common_types.go:308-335), and its `version` of
+// v1.15 (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:604-609).
 const status = fields<MachineStatus>({
   conditions: { required: false, value: listOf(condition) },
   initialization: {
@@ -154,6 +157,7 @@ const status = fields<MachineStatus>({
   },
   nodeRef: { required: false, value: fields<MachineNodeReference>({ name: { required: true, value: "string" } }) },
   nodeInfo: { required: false, value: nodeInfo },
+  version: { required: false, value: "string" },
   lastUpdated: { required: false, value: "string" },
   addresses: {
     required: false,
