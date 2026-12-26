@@ -116,7 +116,22 @@ function healthyAt(version: string, name: string, role: ExpectedMachine["role"])
 // the two that wait for the remediation of their owner Remediating too, whether they have an owner or not. After an
 // apply each that is not available and not deleting reads Provisioning, within its threshold from the apply (D3); at
 // the capture only the two that never had a Node do, past it, as `atCapture` says of the four others.
+//
+// On `bootstrap-content`, the set of SPEC-0014: the control plane Machine Healthy and Idle, and the two workers whose
+// KubeadmConfig has no bootstrap data, that of the MachineDeployment and the one that the Cluster owns itself, with no
+// Node, Unhealthy and Provisioning. The second has no `UpToDate`, which changes no cell.
 export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine[]>> = {
+  "bootstrap-content": [
+    healthy("freelens-capi-bootstrap-content-control-plane-n4k7d", "Control plane"),
+    ...["freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt", "freelens-capi-bootstrap-content-worker-1"].map(
+      (name): ExpectedMachine => ({
+        ...healthy(name, "Worker"),
+        node: { text: "N/A", gone: false },
+        condition: "Unhealthy",
+        activities: ["Provisioning"],
+      }),
+    ),
+  ],
   "control-plane-external-etcd": [healthy("freelens-capi-control-plane-external-etcd-v6d2s-b8q4n", "Control plane")],
   "ip-addresses": [healthy("freelens-capi-ip-addresses-control-plane-q7m4t", "Control plane")],
   "control-plane-remediating": [
@@ -409,6 +424,14 @@ const joining = (done: string) =>
   `InfrastructureReady: BootstrapCompleted: Running boostrap command [ /bin/sh -c echo started > /run/cluster-api/capd.bootstrap.started && kubeadm join --ignore-preflight-errors=SystemVerification,Swap,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables --config /run/kubeadm/kubeadm-join-config.yaml  && echo success > /run/cluster-api/bootstrap-success.complete ] (${done})`;
 
 export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "bootstrap-content": {
+    "freelens-capi-bootstrap-content-control-plane-n4k7d": READY,
+    // The error of the bootstrap provider, which names the path of a file: whole with its mark until SPEC-0014, P12,
+    // which cuts it after "Failed to prepare spec.files". The line above it, `DataSecretAvailable:`, has no words.
+    "freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt": String.raw`BootstrapConfigReady: Failed to prepare spec.files: failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\n": template: /etc/never-shown-md-file-path`,
+    "freelens-capi-bootstrap-content-worker-1":
+      "BootstrapConfigReady: DataSecretAvailable: Waiting for Cluster control plane to be initialized",
+  },
   "control-plane-external-etcd": {
     "freelens-capi-control-plane-external-etcd-v6d2s-b8q4n": READY,
   },
@@ -524,9 +547,12 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
   },
 };
 
-// The Machines of every set that holds some, 100 of 36 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 103 of 37 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
+  "freelens-capi-bootstrap-content/freelens-capi-bootstrap-content-control-plane-n4k7d",
+  "freelens-capi-bootstrap-content/freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt",
+  "freelens-capi-bootstrap-content/freelens-capi-bootstrap-content-worker-1",
   "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
   "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating-r8m2q-c4w7d",
   "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating-r8m2q-f2n9s",

@@ -289,6 +289,7 @@ export function readStatus(status: ObjectStatus, origin: number): StatusReading 
     ),
     notes: status.notes.map((note) => {
       if (note.code === "input-not-given") return `${note.code}: ${note.input}`;
+      if (note.code === "deprecated-reason") return `${note.code}: ${note.type} ${note.reason}`;
       if (note.code === "never-available") return `${note.code}: ${note.missing.join(", ")}`;
       return note.code;
     }),

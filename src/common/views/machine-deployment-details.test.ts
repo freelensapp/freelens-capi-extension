@@ -196,6 +196,7 @@ const AT_MOST_ONE = "at most 1 remediations at once";
 const FIFTH = "at most 20% remediations at once, of the desired Machines";
 
 const EXPECTED: readonly Expected[] = [
+  ["bootstrap-content", "md-0", `${ONE}, past 2`, "1 Current | 0/1 | v1.37.0 | 1 Machine: 1 Unhealthy", NO_BOUND],
   ["deleting", "md-0-8dcql", `${ONE}, past 3`, "1 Current | 0/2 | v1.37.0 | 1 Machine: 1 with no health", NO_BOUND],
   ["healthy", "md-0-m9x7h", `${ONE}, past 3`, "1 Current | 2/2 | v1.37.0 | 2 Machines: 2 Healthy", NO_BOUND],
   ["kamaji-healthy", "md-0", `${ONE}, past 2`, "1 Current | 1/1 | v1.36.4 | 1 Machine: 1 Healthy", NO_BOUND],

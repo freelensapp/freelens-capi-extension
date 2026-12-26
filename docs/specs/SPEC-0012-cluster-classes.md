@@ -3239,8 +3239,8 @@ under the delegation for M2:
   tests and of the apply of the fixtures, 35 sets where there were 29, for which
   the short scope has 180 seconds.
 - The Clusters that need a look are 23 with these sets, 24 since that of
-  SPEC-0010, P12 and 25 since that of SPEC-0013, P14,
-  more than the twenty rows of the list of the overview, so the
+  SPEC-0010, P12, 25 since that of SPEC-0013, P14 and 26 since that of
+  SPEC-0014, more than the twenty rows of the list of the overview, so the
   case of its session that reads the lines of the cells, their marks and the
   order scrolls the list and reads every row, as SPEC-0011, "Notes and
   deviations" asks of the set that brings one more

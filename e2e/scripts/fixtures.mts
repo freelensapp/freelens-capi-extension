@@ -270,9 +270,19 @@ function at(value: unknown, path: readonly string[]): unknown {
   return path.reduce<unknown>((item, key) => (isRecord(item) ? item[key] : undefined), value);
 }
 
-// Removes a field, and returns its path when it was there.
+// The start of the marked texts of `topology-states` and of `bootstrap-content`, sets written by hand, each in the
+// place of a text that no view may show: a check looks for it where nothing of it may be (SPEC-0012, P15; SPEC-0014,
+// "Safety", 3). Those of `health-check-states` start with `never-shown` alone (SPEC-0013, P14). No capture holds one.
+export const MARK = "never-shown-";
+
+// Removes a field, and returns its path when it was there. A text that starts with a mark is no secret, and stays, so
+// that a set can hold a marked text in the very fields that A3 forbids showing.
 function leaveOut(parent: unknown, field: string, path: string): string[] {
   if (!isRecord(parent) || !(field in parent)) return [];
+
+  const value = parent[field];
+
+  if (typeof value === "string" && value.startsWith(MARK)) return [];
   delete parent[field];
   return [path];
 }
@@ -280,8 +290,8 @@ function leaveOut(parent: unknown, field: string, path: string): string[] {
 // Leaves out of a kubeadm configuration what SPEC-0001 A3 forbids showing, the fields of R3.36 that hold a
 // secret in the object itself: the content of a file, a password, the bootstrap tokens of the initialization,
 // which each carry their token, the token of a discovery, and the credentials of a discovery by a kubeconfig
-// file. Each of them is optional in the schema, an entry of bootstrapTokens apart, which goes whole. Returns
-// the paths it left out, from `where`.
+// file. Each of them is optional in the schema, an entry of bootstrapTokens apart, which goes whole. A marked
+// text stays (`leaveOut`). Returns the paths it left out, from `where`.
 function leaveOutOfKubeadmConfiguration(configuration: unknown, where: string): string[] {
   if (!isRecord(configuration)) return [];
 
@@ -439,9 +449,9 @@ const LAST_APPLIED = "kubectl.kubernetes.io/last-applied-configuration";
 // A captured object, as a fixture holds it: without what the API server adds (its identifier, its version,
 // its managed fields, the identifier of each owner, the grace period of a deletion, the finalizer of the
 // scripts), with its generation as normalizeGeneration says, without what the machine of the capture told its
-// Nodes, without the fields that SPEC-0001 A3 forbids showing, and with every time moved by `seconds`, from
-// the moment of the capture to CAPTURE_TIME. A Secret is refused. Returns the object and the paths of what it
-// left out of A3.
+// Nodes, without the fields that SPEC-0001 A3 forbids showing, but for a marked text (`MARK`), and with every
+// time moved by `seconds`, from the moment of the capture to CAPTURE_TIME. A Secret is refused. Returns the
+// object and the paths of what it left out of A3.
 export function cleanObject(captured: KubeObject, seconds: number): { object: KubeObject; leftOut: string[] } {
   ensure(captured.kind !== "Secret", `${objectKey(captured)} is a Secret, which no fixture holds`);
 

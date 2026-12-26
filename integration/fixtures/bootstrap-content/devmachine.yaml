@@ -1,0 +1,204 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-bootstrap-content-control-plane
+    devmachine.infrastructure.cluster.x-k8s.io/weight: "100"
+  creationTimestamp: "2025-12-31T23:58:47Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-bootstrap-content-control-plane
+  name: freelens-capi-bootstrap-content-control-plane-n4k7d
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-bootstrap-content-control-plane-n4k7d
+spec:
+  backend:
+    docker: {}
+  providerID: docker:////freelens-capi-bootstrap-content-control-plane-n4k7d
+status:
+  addresses:
+  - address: freelens-capi-bootstrap-content-control-plane-n4k7d
+    type: Hostname
+  - address: 172.19.0.19
+    type: InternalIP
+  - address: 172.19.0.19
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:14Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:14Z"
+    message: ""
+    observedGeneration: 2
+    reason: Completed
+    status: "True"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:58:57Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:58:57Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:58:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  initialization:
+    provisioned: true
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-bootstrap-content-md-0
+  creationTimestamp: "2025-12-31T23:59:02Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+    cluster.x-k8s.io/deployment-name: freelens-capi-bootstrap-content-md-0
+    cluster.x-k8s.io/set-name: freelens-capi-bootstrap-content-md-0-x6v2r
+    machine-template-hash: 2968153704-x6v2r
+  name: freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt
+spec:
+  backend:
+    docker: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: |-
+      * CGroupsReady: WaitingForContainer
+      * ContainerProvisioned: WaitingForBootstrapData
+      * PreLoadedImagesReady: WaitingForContainer
+      * BootstrapCompleted: WaitingForContainer
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForContainer
+    status: "False"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForContainer
+    status: "False"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForBootstrapData
+    status: "False"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForContainer
+    status: "False"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:59:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  creationTimestamp: "2025-12-31T23:58:50Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+  name: freelens-capi-bootstrap-content-worker-1
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-bootstrap-content-worker-1
+spec:
+  backend:
+    docker: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: |-
+      * CGroupsReady: WaitingForContainer
+      * ContainerProvisioned: WaitingForBootstrapData
+      * PreLoadedImagesReady: WaitingForContainer
+      * BootstrapCompleted: WaitingForContainer
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForContainer
+    status: "False"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForContainer
+    status: "False"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForBootstrapData
+    status: "False"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForContainer
+    status: "False"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:58:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused

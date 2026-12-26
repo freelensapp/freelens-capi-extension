@@ -250,6 +250,25 @@ describe("the result", () => {
     }
   });
 
+  it("keeps whether a binding reaches its Cluster, and reads what is no boolean as not said (SPEC-0014, P6)", () => {
+    // The ClusterResourceSet of healthy with an entry for it that holds no resource, Degraded where it is reached.
+    const binding = {
+      ...healthy.binding,
+      spec: { ...healthy.binding.spec, bindings: [{ clusterResourceSetName: "cni-kindnet" }] },
+    };
+    const healthWith = (reached: unknown) =>
+      statusOf(healthy.clusterResourceSet, contextOf({ bindings: [{ binding, reached: reached as never }] })).health;
+
+    expect(healthWith(false)).toMatchObject({ health: "Healthy", restsOn: { clusters: [{ reached: false }] } });
+    expect(healthWith(true)).toMatchObject({ health: "Degraded", restsOn: { clusters: [{ reached: true }] } });
+    for (const reached of [null, 0, "false", undefined]) {
+      expect(healthWith(reached)).toMatchObject({
+        health: "Degraded",
+        restsOn: { clusters: [{ reached: undefined }] },
+      });
+    }
+  });
+
   it("reads a role or a contract outside its closed set as not given", () => {
     // The DevCluster of healthy, which the view reads only by the role it gives.
     for (const role of [null, "infrastructure-clustr", 5]) {

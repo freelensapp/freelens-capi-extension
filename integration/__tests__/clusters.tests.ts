@@ -262,6 +262,15 @@ const EXPECTED: ExpectedRow[] = [
     poolsUnknown: 0,
   },
   { state: "no-status", health: "Unknown", tones: ["vague"], activities: ["Unknown"], stale: false, poolsUnknown: 1 },
+  // The set of SPEC-0014: its workers have no bootstrap data, and its MachinePool, which has no Machine, no health.
+  {
+    state: "bootstrap-content",
+    health: "Unhealthy",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning"],
+    stale: false,
+    poolsUnknown: 1,
+  },
   // The set of SPEC-0008, P9, by the rows of `src/common/status/fixtures.test.ts`: one worker available of the two
   // asked, and the Provisioning of the Machine whose Node is gone, which holds within the 30 minutes of its Cluster from
   // the apply.

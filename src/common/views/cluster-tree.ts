@@ -18,8 +18,9 @@
 //   the field by which it names it.
 // - An IPAddressClaim of the Cluster sits under its controller when the tree holds it, and its IPAddress under it.
 // - The ClusterClass of the Cluster, read in the namespace that its reference names; Add-ons, with the
-//   ClusterResourceSets that select the Cluster or that its binding names, each with the resources that it applied to
-//   this Cluster as the binding records them, and the binding; Health checks, with the MachineHealthChecks.
+//   ClusterResourceSets that select the Cluster or that its binding names, as `reachOf` (`add-on-reach.ts`) says it,
+//   each with the resources that it applied to this Cluster as the binding records them, and the binding; Health
+//   checks, with the MachineHealthChecks.
 // - An object of the Cluster that no rule above places, labelled with its name or naming it in `spec.clusterName`,
 //   sits under its controller, else the first of its owners, that the tree holds, the Cluster apart; under the row of
 //   an owner of a kind that cannot be read, made from its owner reference; or under Other objects, with its reason,
@@ -41,10 +42,10 @@
 // (`evaluateTree`), and the indexes and the tree are built once for each change of what they read (`TreeBuilds`).
 
 import { CONTROL_PLANE_LABEL, claimAddress } from "../status/index";
+import { bindingInputsOf, reachOf } from "./add-on-reach";
 import { PAUSED_ANNOTATION, UNREAD_WORDS } from "./cluster-details";
 import { clusterViewOf, holdsOf } from "./cluster-view";
 import { clusterContextOf, contextKeyOf, contextVersions, indexContext, inputStateOf } from "./context";
-import { selectorSelects } from "./label-selector";
 import { fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { namespaceRead } from "./read-state";
 import {
@@ -61,7 +62,6 @@ import { addressOf } from "./tree-address";
 
 import type { ContractVersion } from "../parsers/contract-label";
 import type {
-  BindingInput,
   ClusterObject,
   ClusterResourceSetBindingObject,
   KubeObjectData,
@@ -1670,19 +1670,17 @@ class Placer {
     const bound = listOf(fieldsOf(binding?.spec)?.bindings).flatMap((entry) => {
       const name = textOf(fieldsOf(entry)?.clusterResourceSetName);
 
-      return name === undefined ? [] : [{ name, resources: listOf(fieldsOf(entry)?.resources) }];
+      return name === undefined ? [] : [name];
     });
-    const deleting = textOf(fieldsOf(this.#cluster.metadata)?.deletionTimestamp) !== undefined;
-    const labels = fieldsOf(this.#cluster.metadata)?.labels;
 
     for (const set of sets?.items ?? []) {
       if (namespaceOf(set) !== this.#namespace) continue;
 
       const name = nameOf(set) ?? "";
-      const selected = !deleting && selectorSelects(fieldsOf(set.spec)?.clusterSelector, labels);
-      const named = bound.find((entry) => entry.name === name);
+      // SPEC-0014, P5: reached now, or named by the binding.
+      const { reached, entry: named } = reachOf(set, this.#cluster, binding);
 
-      if (!selected && named === undefined) continue;
+      if (!reached && named === undefined) continue;
 
       const addOns = this.#virtual(this.#root, "add-ons", [ROOT_ORDER.addOns, 0, "", ""]);
       const entry = this.#index.byAddress.get(
@@ -1695,7 +1693,7 @@ class Placer {
               entry,
               addOns,
               ROW.clusterResourceSet,
-              selected ? { by: "selector" } : { by: "binding" },
+              reached ? { by: "selector" } : { by: "binding" },
               undefined,
             );
 
@@ -1703,7 +1701,7 @@ class Placer {
       for (const resource of listOf(fieldsOf(set.spec)?.resources)) {
         const kind = textOf(fieldsOf(resource)?.kind) ?? "";
         const resourceName = textOf(fieldsOf(resource)?.name) ?? "";
-        const recorded = named?.resources
+        const recorded = listOf(named?.resources)
           .map((each) => fieldsOf(each))
           .find((each) => textOf(each?.kind) === kind && textOf(each?.name) === resourceName);
         const state: EntryNode["state"] =
@@ -1761,7 +1759,7 @@ class Placer {
     // A ClusterResourceSet that the binding names and that the tree did not read, its kind refused, failed or still
     // loading, or the object gone, is a row made from that name, which says why: the binding places it always (P7,
     // P12). The row holds no entry, since its resources are those of its `spec.resources`, which the tree did not read.
-    for (const { name } of bound) {
+    for (const name of bound) {
       if (this.#drafts.has(addressOf("addons.cluster.x-k8s.io", "ClusterResourceSet", name))) continue;
       this.#placeReference(
         { apiGroup: "addons.cluster.x-k8s.io", kind: "ClusterResourceSet", name },
@@ -1935,6 +1933,7 @@ export function evaluateTree(
   const setsState = inputStateOf(index.objects.reads, index.objects.machineSets.key, namespace);
   const bindingsKind = index.kinds.get(kindId("addons.cluster.x-k8s.io", "ClusterResourceSetBinding"));
   const bindingsState = inputStateOf(index.objects.reads, bindingsKind?.key, namespace);
+  const clustersRead = inputStateOf(index.objects.reads, index.clusters.key, namespace) === "given";
   const machinesGiven = machinesState === "given" || machinesState === "not-served";
 
   statuses.set(tree.root.id, {
@@ -1994,29 +1993,21 @@ export function evaluateTree(
     }
     return { pending: false };
   };
-  const bindingsOf = (): readonly BindingInput[] | undefined => {
-    if (bindingsState !== "given") return undefined;
-
-    const clusters = index.clusters.items.filter((item) => namespaceOf(item) === namespace);
-
-    return (bindingsKind?.items ?? [])
-      .filter((binding) => namespaceOf(binding) === namespace)
-      .map((binding) => {
-        const owner = clusters.find((item) => nameOf(item) === textOf(fieldsOf(binding.spec)?.clusterName));
-
-        return {
-          binding: binding as ClusterResourceSetBindingObject,
-          ...(owner === undefined ? {} : { cluster: owner }),
-        };
-      });
-  };
 
   for (const node of tree.nodes.values()) {
     if (node.form !== "object" || node === tree.root) continue;
 
     const shared = node.kind === "ClusterClass" || node.kind === "ClusterResourceSet";
     const { machines, pending } = machinesOf(node);
-    const bindings = node.kind === "ClusterResourceSet" ? bindingsOf() : undefined;
+    const bindings =
+      node.kind === "ClusterResourceSet" && bindingsState === "given"
+        ? bindingInputsOf(
+            node.object,
+            (bindingsKind?.items ?? []) as readonly ClusterResourceSetBindingObject[],
+            index.clusters.items,
+            clustersRead,
+          )
+        : undefined;
     const resolution = node.resolution;
     const context: StatusContext = {
       ...base,

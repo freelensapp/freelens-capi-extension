@@ -1,0 +1,422 @@
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    machine.cluster.x-k8s.io/certificates-expiry: "2026-12-31T23:59:02Z"
+  creationTimestamp: "2025-12-31T23:58:47Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-bootstrap-content-control-plane
+  name: freelens-capi-bootstrap-content-control-plane-n4k7d
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-bootstrap-content-control-plane-n4k7d
+spec:
+  bootCommands:
+  - echo never-shown-cp-boot-command
+  clusterConfiguration:
+    apiServer:
+      certSANs:
+      - never-shown-cp-cert-san.example.com
+      extraArgs:
+      - name: never-shown-cp-api-server-arg
+        value: never-shown-cp-api-server-value
+    controlPlaneEndpoint: 172.19.0.18:6443
+    etcd:
+      local:
+        dataDir: /var/lib/never-shown-cp-etcd-directory
+  diskSetup:
+    filesystems:
+    - device: /dev/never-shown-cp-filesystem-device
+      extraOpts:
+      - never-shown-cp-filesystem-option
+      filesystem: never-shown-cp-filesystem-type
+      label: never-shown-cp-filesystem-label
+      overwrite: false
+      partition: never-shown-cp-filesystem-partition
+      replaceFS: never-shown-cp-filesystem-replaced
+    partitions:
+    - device: /dev/never-shown-cp-partition-device
+      layout: true
+      overwrite: false
+      tableType: gpt
+  files:
+  - content: never-shown-cp-file-content
+    owner: never-shown-cp-file-owner
+    path: /etc/never-shown-cp-file-path
+    permissions: "0640"
+  - contentFrom:
+      secret:
+        key: never-shown-cp-file-key
+        name: never-shown-cp-file-secret
+    path: /etc/never-shown-cp-secret-file-path
+  format: cloud-config
+  initConfiguration:
+    nodeRegistration:
+      criSocket: unix:///run/never-shown-cp-init-socket.sock
+      kubeletExtraArgs:
+      - name: never-shown-cp-init-kubelet-arg
+        value: never-shown-cp-init-kubelet-value
+  mounts:
+  - - never-shown-cp-mount-device
+    - /var/never-shown-cp-mount-point
+  ntp:
+    enabled: true
+    servers:
+    - never-shown-cp-ntp-server.example.com
+  postKubeadmCommands:
+  - echo never-shown-cp-post-command
+  preKubeadmCommands:
+  - echo never-shown-cp-pre-command
+  - echo never-shown-cp-second-pre-command
+  users:
+  - gecos: never-shown-cp-user-gecos
+    groups: never-shown-cp-user-groups
+    homeDir: /home/never-shown-cp-user-home
+    inactive: false
+    lockPassword: false
+    name: never-shown-cp-user-name
+    passwd: never-shown-cp-user-password
+    primaryGroup: never-shown-cp-user-primary-group
+    shell: /bin/never-shown-cp-user-shell
+    sshAuthorizedKeys:
+    - never-shown-cp-user-ssh-key
+    sudo: never-shown-cp-user-sudo
+  - name: never-shown-cp-second-user-name
+    passwdFrom:
+      secret:
+        key: never-shown-cp-password-key
+        name: never-shown-cp-password-secret
+  verbosity: 4
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-bootstrap-content-control-plane-n4k7d
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:51Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:51Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:51Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: bootstrap-content-worker
+  creationTimestamp: "2025-12-31T23:59:02Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+    cluster.x-k8s.io/deployment-name: freelens-capi-bootstrap-content-md-0
+    cluster.x-k8s.io/set-name: freelens-capi-bootstrap-content-md-0-x6v2r
+    machine-template-hash: 2968153704-x6v2r
+  name: freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt
+spec:
+  files:
+  - content: never-shown-md-file-content {{ template "never-shown-md-template-name" }}
+    contentFormat: Template
+    owner: never-shown-md-file-owner
+    path: |
+      /etc/never-shown-md-file-path
+    permissions: never-shown-perm
+  format: ignition
+  ignition:
+    containerLinuxConfig:
+      additionalConfig: "# never-shown-md-additional-config"
+      strict: true
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: never-shown-md-endpoint.example.com:6443
+        caCertHashes:
+        - sha256:never-shown-md-ca-hash
+        token: never-shown-md-token
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: never-shown-md-kubelet-arg
+        value: never-shown-md-kubelet-value
+  preKubeadmCommands:
+  - echo never-shown-md-pre-command
+  users:
+  - lockPassword: true
+    name: never-shown-md-user-name
+    sshAuthorizedKeys:
+    - never-shown-md-user-ssh-key
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: |-
+      * DataSecretAvailable:
+        * Failed to prepare spec.files: failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\n": template: /etc/never-shown-md-file-path
+        * :1:40: executing "/etc/never-shown-md-file-path\n" at <{{template "never-shown-md-template-name"}}>: template "never-shown-md-template-name" not defined
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: |-
+      Failed to prepare spec.files: failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\n": template: /etc/never-shown-md-file-path
+      :1:40: executing "/etc/never-shown-md-file-path\n" at <{{template "never-shown-md-template-name"}}>: template "never-shown-md-template-name" not defined
+    observedGeneration: 1
+    reason: NotAvailable
+    status: "False"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        message: |-
+          failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\n": template: /etc/never-shown-md-file-path
+          :1:40: executing "/etc/never-shown-md-file-path\n" at <{{template "never-shown-md-template-name"}}>: template "never-shown-md-template-name" not defined
+        reason: DataSecretGenerationFailed
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        message: |-
+          failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\n": template: /etc/never-shown-md-file-path
+          :1:40: executing "/etc/never-shown-md-file-path\n" at <{{template "never-shown-md-template-name"}}>: template "never-shown-md-template-name" not defined
+        reason: DataSecretGenerationFailed
+        severity: Warning
+        status: "False"
+        type: DataSecretAvailable
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:58:41Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+  name: freelens-capi-bootstrap-content-mp-0
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachinePool
+    name: freelens-capi-bootstrap-content-mp-0
+spec:
+  diskSetup:
+    partitions:
+    - device: /dev/never-shown-pool-partition-device
+      diskLayout:
+      - partitionType: Linux
+        percentage: 40
+      - percentage: 60
+      tableType: mbr
+  files:
+  - append: true
+    contentFormat: Raw
+    contentFrom:
+      secret:
+        key: never-shown-pool-file-key
+        name: never-shown-pool-file-secret
+    encoding: gzip+base64
+    path: /etc/never-shown-pool-file-path
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: never-shown-pool-endpoint.example.com:6443
+        caCertHashes:
+        - sha256:never-shown-pool-ca-hash
+        token: never-shown-pool-token
+    nodeRegistration:
+      ignorePreflightErrors:
+      - never-shown-pool-preflight-error
+  users:
+  - name: never-shown-pool-user-name
+    passwdFrom:
+      secret:
+        key: never-shown-pool-password-key
+        name: never-shown-pool-password-secret
+  verbosity: 2
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: |-
+      * DataSecretAvailable: Failed to prepare spec.files: failed to resolve file source: secret not found: freelens-capi-bootstrap-content/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: |-
+      Failed to prepare spec.files: failed to resolve file source: secret not found: freelens-capi-bootstrap-content/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found
+    observedGeneration: 1
+    reason: NotAvailable
+    status: "False"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        message: |-
+          failed to resolve file source: secret not found: freelens-capi-bootstrap-content/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found
+        reason: DataSecretGenerationFailed
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        message: |-
+          failed to resolve file source: secret not found: freelens-capi-bootstrap-content/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found
+        reason: DataSecretGenerationFailed
+        severity: Warning
+        status: "False"
+        type: DataSecretAvailable
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:58:50Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+  name: freelens-capi-bootstrap-content-worker-1
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-bootstrap-content-worker-1
+spec:
+  joinConfiguration:
+    caCertPath: /etc/never-shown-worker-ca-path
+    nodeRegistration:
+      name: never-shown-worker-node-name
+  mounts:
+  - - never-shown-worker-mount-device
+    - /var/never-shown-worker-mount-point
+  - - never-shown-worker-second-mount-device
+    - /var/never-shown-worker-second-mount-point
+  ntp:
+    enabled: false
+    servers:
+    - never-shown-worker-ntp-server.example.com
+  postKubeadmCommands:
+  - echo never-shown-worker-post-command
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: |-
+      * DataSecretAvailable: Waiting for Cluster control plane to be initialized
+      * CertificatesAvailable: Please check controller logs for errors
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: Please check controller logs for errors
+    observedGeneration: 1
+    reason: InternalError
+    status: Unknown
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:52Z"
+    message: Waiting for Cluster control plane to be initialized
+    observedGeneration: 1
+    reason: NotAvailable
+    status: "False"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        message: "for certificate: ca: missing crt data"
+        reason: CertificatesCorrupted
+        severity: Error
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:19Z"
+        message: "for certificate: ca: missing crt data"
+        reason: CertificatesCorrupted
+        severity: Error
+        status: "False"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:52Z"
+        reason: WaitingForControlPlaneAvailable
+        severity: Info
+        status: "False"
+        type: DataSecretAvailable
+  observedGeneration: 1

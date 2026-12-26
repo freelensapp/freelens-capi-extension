@@ -73,7 +73,7 @@ function healthyClass(name: string): ExpectedClusterClass {
   };
 }
 
-// A class of `topology-states` that no Cluster uses, with one class of workers.
+// A class that no Cluster uses, with one class of workers: four of `topology-states`, and that of `bootstrap-content`.
 function unusedClass(name: string, health: Pick<ExpectedClusterClass, "condition" | "stale" | "status">) {
   return {
     name,
@@ -90,6 +90,8 @@ export const QUICK_START = "quick-start";
 
 /** The rows of the classes of each state that holds one, by state. */
 export const EXPECTED_CLUSTER_CLASSES: Readonly<Record<string, readonly ExpectedClusterClass[]>> = {
+  // The Cluster of the set names no class (SPEC-0014).
+  "bootstrap-content": [unusedClass("bootstrap-content", { condition: "Healthy", status: "VariablesReady" })],
   "control-plane-external-etcd": [healthyClass("freelens-capi-control-plane-external-etcd")],
   "control-plane-remediating": [healthyClass("freelens-capi-control-plane-remediating")],
   "control-plane-single": [healthyClass("freelens-capi-control-plane-single")],
@@ -159,6 +161,7 @@ export const EXPECTED_CLUSTER_CLASSES: Readonly<Record<string, readonly Expected
 
 /** Every class of the fixtures, each `<namespace>/<name>`, in the default order of the list, by name then namespace (P5). */
 export const CLUSTER_CLASSES_ORDER: readonly string[] = [
+  "freelens-capi-bootstrap-content/bootstrap-content",
   "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd",
   "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating",
   "freelens-capi-control-plane-single/freelens-capi-control-plane-single",
@@ -455,6 +458,7 @@ export const EXPECTED_TOPOLOGIES: Readonly<Record<string, ReadTopology>> = {
 
 // The classes whose workers have no class of MachinePools.
 const WITHOUT_MACHINE_POOLS: readonly string[] = [
+  "freelens-capi-bootstrap-content/bootstrap-content",
   "freelens-capi-no-status/freelens-capi-no-status",
   `${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.callFailed}`,
   `${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.conflict}`,
@@ -470,7 +474,7 @@ export const EXPECTED_SEARCHES: readonly { readonly text: string; readonly class
     classes: [`${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.full}`],
   },
   { text: "Degraded", classes: [`${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.oldReference}`] },
-  // The kind of a template of the workers, which every class names but these five, so that a list not filtered, or not
+  // The kind of a template of the workers, which every class names but these six, so that a list not filtered, or not
   // yet, is another one; then the name of a template, which the row shows in no cell.
   {
     text: "DevMachinePoolTemplate",

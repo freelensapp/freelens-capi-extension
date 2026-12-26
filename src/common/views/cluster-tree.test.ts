@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ADD_ON_CLUSTERS, ADD_ON_NAMESPACE, addOnObjects } from "../../../integration/__tests__/add-on-objects";
 import { EXPECTED_TREES, outlineRows, TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSetWithClass, STATES } from "../../../test/fixture-sets";
 import { resolved, treeKeyOf, treeOutline, treeSourceOf } from "../../../test/tree-sources";
@@ -1946,6 +1947,76 @@ describe("the reads of the kind of an address whose node the tree does not hold 
   });
 });
 
+describe("a ClusterResourceSet in the trees of the Clusters of its namespace (SPEC-0014, P5, P6)", () => {
+  const STALE = "addons.cluster.x-k8s.io/ClusterResourceSet/stale";
+
+  // The tree of a Cluster of the objects `add-on-states`, with the health of `stale` in it.
+  function addOnTree(objects: readonly KubeObjectData[], name: string, options: TreeSourceOptions = {}) {
+    const source = treeSourceOf(objects, { cluster: { namespace: ADD_ON_NAMESPACE, name }, ...options });
+    const index = indexTree(source.clusters, source.objects);
+    const outcome = buildTree(index, ADD_ON_NAMESPACE, name);
+
+    if (outcome.state !== "found") throw new Error(`No tree of ${name}: ${outcome.state}`);
+
+    const status = evaluateTree(outcome.tree, index, CAPTURE, new StatusMemo()).get(STALE)?.status;
+
+    return { tree: outcome.tree, health: status?.health.health };
+  }
+
+  it("is Healthy in every tree while a Cluster that it no longer selects is short of a resource", () => {
+    const left = addOnTree(addOnObjects(), ADD_ON_CLUSTERS.c);
+
+    expect(under(treeOutline(left.tree), "Add-ons")).toEqual([
+      "ClusterResourceSet stale",
+      "  ConfigMap network-manifests [in no binding]",
+      `ClusterResourceSetBinding ${ADD_ON_CLUSTERS.c}`,
+    ]);
+    expect(nodeOf<ObjectNode>(left.tree, STALE).placement).toEqual({ by: "binding" });
+    expect(left.health).toBe("Healthy");
+
+    const selected = addOnTree(addOnObjects(), ADD_ON_CLUSTERS.a);
+
+    expect(nodeOf<ObjectNode>(selected.tree, STALE).placement).toEqual({ by: "selector" });
+    expect(selected.health).toBe("Healthy");
+  });
+
+  it("is Degraded once it selects that Cluster too, in every tree", () => {
+    const objects = addOnObjects();
+    const set = objects.find((object) => object.kind === "ClusterResourceSet" && object.metadata.name === "stale");
+    const other = objects.find((object) => object.kind === "Cluster" && object.metadata.name === ADD_ON_CLUSTERS.c);
+    const { matchLabels } = set?.spec?.clusterSelector as { matchLabels: Record<string, string> };
+
+    if (other === undefined) throw new Error("No Cluster that stale left");
+    other.metadata.labels = { ...other.metadata.labels, ...matchLabels };
+
+    const { tree, health } = addOnTree(objects, ADD_ON_CLUSTERS.c);
+
+    expect(nodeOf<ObjectNode>(tree, STALE).placement).toEqual({ by: "selector" });
+    expect(health).toBe("Degraded");
+    expect(addOnTree(objects, ADD_ON_CLUSTERS.a).health).toBe("Degraded");
+  });
+
+  it("is Healthy when the Cluster of the binding that is short is gone", () => {
+    const objects = addOnObjects().filter(
+      (object) => object.kind !== "Cluster" || object.metadata.name !== ADD_ON_CLUSTERS.c,
+    );
+
+    expect(addOnTree(objects, ADD_ON_CLUSTERS.a).health).toBe("Healthy");
+  });
+
+  // A load of the Clusters that failed keeps the rows that the store held, so the tree of a Cluster is still there, and
+  // a Cluster that those rows lack may exist: the model is told nothing of its reach (SPEC-0014, P6, point 2).
+  it("is Degraded when the Cluster of the binding that is short is not among the rows kept by a read that failed", () => {
+    const objects = addOnObjects().filter(
+      (object) => object.kind !== "Cluster" || object.metadata.name !== ADD_ON_CLUSTERS.c,
+    );
+    const failure: ReadFailure = { refused: false, message: "the server is currently unable to handle the request" };
+    const held = { failures: { "cluster.x-k8s.io/Cluster": [failure] } };
+
+    expect(addOnTree(objects, ADD_ON_CLUSTERS.a, held).health).toBe("Degraded");
+  });
+});
+
 describe("the status of each node (P16; SPEC-0003, What it takes and returns)", () => {
   const objects = setOf("healthy");
   const source = treeSourceOf(objects);
@@ -2005,7 +2076,13 @@ describe("the status of each node (P16; SPEC-0003, What it takes and returns)", 
       "addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet",
       () => ({
         healthChecks: checks,
-        bindings: [{ binding: named(objects, "ClusterResourceSetBinding") as never, cluster: cluster as never }],
+        bindings: [
+          {
+            binding: named(objects, "ClusterResourceSetBinding") as never,
+            cluster: cluster as never,
+            reached: true,
+          },
+        ],
       }),
     ],
     [

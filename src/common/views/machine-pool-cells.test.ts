@@ -34,8 +34,9 @@ import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 
 // The cases of SPEC-0010, "Tests", "Unit", `machine-pool-cells.test.ts`: the cells of the list (P4, P5, P13, P16, P17,
 // "The list") from the MachinePools of the fixtures of SPEC-0002, `machine-pools`, whose provider keeps Machines,
-// `machine-pool-without-machines`, whose provider keeps none, `no-status`, and the eight of `machine-pool-states` (P12),
-// with what the status model gives them, and from objects made here for the states that no fixture holds.
+// `machine-pool-without-machines`, whose provider keeps none, `no-status`, `bootstrap-content`, whose pool has no
+// Machine yet (SPEC-0014), and the eight of `machine-pool-states` (P12), with what the status model gives them, and
+// from objects made here for the states that no fixture holds.
 
 const KINDS = ["Cluster", "Machine", "MachinePool", "MachineHealthCheck"];
 
@@ -96,11 +97,13 @@ function rowOf(state: string, options: IndexOptions = {}): MachinePoolRow {
   return row;
 }
 
-// The set whose provider keeps Machines for its pool, the one whose provider keeps none, and the one with no status.
+// The set whose provider keeps Machines for its pool, the one whose provider keeps none, the one with no status, and
+// the one whose pool has no bootstrap data and so no Machine yet (SPEC-0014).
 const WITH_MACHINES = "machine-pools";
 const WITHOUT_MACHINES = "machine-pool-without-machines";
 const NO_STATUS = "no-status";
-const ALL = [WITH_MACHINES, WITHOUT_MACHINES, NO_STATUS];
+const BOOTSTRAP_CONTENT = "bootstrap-content";
+const ALL = [WITH_MACHINES, WITHOUT_MACHINES, NO_STATUS, BOOTSTRAP_CONTENT];
 
 // The eight pools of the set of P12, by what each is: the row of one, and its infrastructure pool as the page read it.
 const { state: POOL_STATES, pools: STATE_POOLS } = MACHINE_POOL_STATES;
@@ -1069,10 +1072,7 @@ describe("the Status cell (The list, Status; P4, P17)", () => {
 });
 
 describe("the sort orders (P13; SPEC-0004, P28)", () => {
-  const cells = () =>
-    rowsOf(ALL).map((row) =>
-      rowCells(row, row.pool.metadata.name === POOL_OF_WITH ? infrastructureOf(WITH_MACHINES) : infrastructure({})),
-    );
+  const cells = () => ALL.map((state) => rowCells(rowOf(state), infrastructureOf(state)));
   const sorted = <T>(key: (cell: ReturnType<typeof rowCells>) => T, compare: (one: T, other: T) => number) =>
     [...cells()].sort((one, other) => compare(key(one), key(other))).map((cell) => cell.cluster.text);
   const pairs = (one: readonly (string | number)[], other: readonly (string | number)[]) => {
@@ -1090,6 +1090,7 @@ describe("the sort orders (P13; SPEC-0004, P28)", () => {
     const laterCluster = clusterCell(rowOf(WITHOUT_MACHINES, renamed));
 
     expect(sorted((cell) => cell.cluster.sort, pairs)).toEqual([
+      "freelens-capi-bootstrap-content",
       "freelens-capi-machine-pools",
       "freelens-capi-no-status",
       "freelens-capi-pool-without-machines",
@@ -1102,6 +1103,7 @@ describe("the sort orders (P13; SPEC-0004, P28)", () => {
   it("sorts the Replicas by the available then the desired, and the Nodes with the pools with no status last", () => {
     expect(sorted((cell) => cell.replicas.sort, pairs)).toEqual([
       "freelens-capi-machine-pools",
+      "freelens-capi-bootstrap-content",
       "freelens-capi-pool-without-machines",
       "freelens-capi-no-status",
     ]);
@@ -1138,7 +1140,12 @@ describe("the sort orders (P13; SPEC-0004, P28)", () => {
         (cell) => cell.status.text,
         (one, other) => one.localeCompare(other),
       ),
-    ).toEqual(["freelens-capi-machine-pools", "freelens-capi-no-status", "freelens-capi-pool-without-machines"]);
+    ).toEqual([
+      "freelens-capi-machine-pools",
+      "freelens-capi-no-status",
+      "freelens-capi-bootstrap-content",
+      "freelens-capi-pool-without-machines",
+    ]);
   });
 });
 
@@ -1289,7 +1296,7 @@ describe("the search (P13)", () => {
 });
 
 describe("the cells of a row", () => {
-  // The pool of each of the three sets that hold one, and the eight of the set of P12.
+  // The pool of each of the four sets above, and the eight of the set of P12.
   const EACH = [
     ...ALL.map((state) => ({ row: rowOf(state), read: infrastructureOf(state) })),
     ...(Object.keys(STATE_POOLS) as StatePool[]).map((pool) => ({
@@ -1312,6 +1319,22 @@ describe("the cells of a row", () => {
       expect(cells.status).toEqual(statusCell(row, answer));
       expect(cells.pending).toBe(false);
     }
+  });
+
+  it("say of the pool of bootstrap-content, whose bootstrap data cannot be built, that it has no Machine yet, with the reason of its deprecated Ready and never the message (SPEC-0014)", () => {
+    const cells = rowCells(rowOf(BOOTSTRAP_CONTENT), infrastructureOf(BOOTSTRAP_CONTENT));
+    const none = MACHINE_POOL_WORDS.noMachinesYet("DevMachine");
+
+    expect(cells.replicas.text).toBe("0/1");
+    expect(cells.replicas.counters[1]).toEqual({ label: "Current", value: "N/A, not written yet" });
+    expect(cells.nodes.text).toBe("0");
+    expect(cells.activity.marks.map((mark) => mark.word)).toEqual(["Provisioning", "Unknown"]);
+    expect(cells.health.mark?.word).toBe("Unknown");
+    expect(cells.status).toMatchObject({
+      text: none,
+      tooltip: [none, "Ready (deprecated): False, DataSecretGenerationFailed"],
+    });
+    expect(JSON.stringify(cells)).not.toContain("never-shown-");
   });
 
   it("show no empty cell: each text of the sets holds a value or N/A", () => {

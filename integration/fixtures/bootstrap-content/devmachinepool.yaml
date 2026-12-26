@@ -1,0 +1,34 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:41Z"
+  finalizers:
+  - dockermachinepool.infrastructure.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-bootstrap-content
+  name: freelens-capi-bootstrap-content-mp-0
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachinePool
+    name: freelens-capi-bootstrap-content-mp-0
+spec:
+  backend:
+    docker: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: "* ReplicasReady: Condition not yet reported"
+    observedGeneration: 1
+    reason: ReadyUnknown
+    status: Unknown
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  infrastructureMachineKind: DevMachine

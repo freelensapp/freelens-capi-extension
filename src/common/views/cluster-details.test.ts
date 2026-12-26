@@ -137,6 +137,10 @@ describe("the notes of the model, in words (SPEC-0003, What it takes and returns
     // Shown in rows of their own, and next to the health.
     [{ code: "deprecated-failure", reason: "a", message: "b" }, undefined],
     [{ code: "machine-pools-unknown", count: 1 }, undefined],
+    [
+      { code: "deprecated-reason", type: "ResourcesApplied", reason: "ApplyFailed", time: { state: "absent" } },
+      undefined,
+    ],
   ])("say %j", (note, words) => {
     expect(noteWords(note)).toBe(words);
   });

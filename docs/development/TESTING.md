@@ -60,7 +60,9 @@ MachinePools", "The session of the ClusterClasses"). What the sessions of
 the tree read and decide, and the expectations that they read, are tested with
 no app by `test/tree-outline.test.ts`, `test/tree-checks.test.ts` and
 `test/tree-expectations.test.ts`, the large Cluster by
-`test/large-cluster.test.ts`, the second identity by
+`test/large-cluster.test.ts`, the Clusters and the ClusterResourceSets of
+`add-on-states` ("The fixtures") by `test/add-on-objects.test.ts`, the second
+identity by
 `test/restricted-access.test.ts`, and what the sessions of the real tier compare
 by `test/real-project-checks.test.ts`. What the session of the Machines decides
 of what it reads is tested by `test/machines-checks.test.ts`, and what it
@@ -359,6 +361,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `topology-pending`              | `freelens-capi-topology-pending`            | Written by hand (SPEC-0012, P15): a topology whose five MachineDeployments wait for their control plane to upgrade                                      |
 | `topology-shared-class`         | `freelens-capi-topology-shared-class`       | Written by hand (SPEC-0012, P15): a topology at rest whose ClusterClass is in the namespace of `topology-states`                                        |
 | `ip-addresses`                  | `freelens-capi-ip-addresses`                | Written by hand (SPEC-0015, P15): the claims and the addresses of an IPAM provider, with pools of two kinds of the test environment                     |
+| `bootstrap-content`             | `freelens-capi-bootstrap-content`           | Written by hand (SPEC-0014): the KubeadmConfigs of three Machines and of a MachinePool, each in a state of its own, with marked texts                   |
 
 The nine states of a Cluster with a KamajiControlPlane are states of the
 fixtures as these are, captured from the provider on a cluster of their own
@@ -396,8 +399,11 @@ the README of each set repeats:
   KubeadmControlPlane and their templates: the content of a file, a password,
   the bootstrap tokens of an initialization, the token of a discovery and the
   credentials of a discovery by a kubeconfig file. Each of them is optional in
-  the schema, an entry of the bootstrap tokens apart, which goes whole. The
-  Secrets and the ConfigMaps of a namespace are not read.
+  the schema, an entry of the bootstrap tokens apart, which goes whole. One
+  value stays: the content of a file, a password or the token of a discovery
+  that starts with `never-shown-`, the marked texts of `bootstrap-content`,
+  below, which no capture holds. A value that holds the mark further on goes as
+  any other. The Secrets and the ConfigMaps of a namespace are not read.
 - What the machine that ran the capture tells of itself is not kept. Every
   Node of the development provider is a container of that machine, so the
   version of the kernel and the identifier of the boot in the `nodeInfo` of
@@ -683,6 +689,35 @@ first tier, where every object is created at the apply, a session within the 25
 minutes of the times of the fixtures reads it in the tone of progress on every
 other claim of the Cluster that waits.
 
+`bootstrap-content` is written by hand too (SPEC-0014, "The fixtures"), from the
+shape of `without-topology`. It holds one Cluster with a control plane Machine,
+a worker of a MachineDeployment, a worker that no MachineSet owns and a
+MachinePool, and four KubeadmConfigs: that of the control plane, whose bootstrap
+data is ready; that of the first worker, whose data could not be built, with a
+message of two lines that its Machine repeats; that of the second worker, still
+waiting, with the certificates of the Cluster corrupted in its deprecated
+conditions; and that of the MachinePool, with the failure that the pool mirrors.
+A KubeadmConfigTemplate in the format `ignition` is named by the
+MachineDeployment and by a ClusterClass that no Cluster names. The free texts of
+the kubeadm configurations, and of the messages that repeat one, hold marks that
+start with `never-shown-`, each with the name of its place, which no view may
+show once the last pull request of SPEC-0014 is in (SPEC-0014, "Safety"). A file
+that takes its content from a Secret, and a user that takes a password from one,
+name it and nothing more, and the set holds no Secret. Its statuses are those
+that `v1.15.1` writes. Its README names the lines of the sources that write each
+status, and says which of its times and states a real project would not hold
+together. `test/fixture-coherence.ts` checks this set as it does the six of a
+managed topology, with the worker Machine that its Cluster owns itself among the
+counters of the Cluster.
+
+The objects `add-on-states` are no set, since they are three Clusters in one
+namespace and a set holds one: `integration/__tests__/add-on-objects.ts` makes
+them, thirteen ClusterResourceSets, each in a state of its own, and the bindings
+of the three Clusters. The unit tests read them, `test/add-on-objects.test.ts`
+among them, and no session applies them yet: that of the page of the
+ClusterResourceSets will, in `freelens-capi-add-on-states`, with its second pull
+request (SPEC-0014, "Pull requests").
+
 ### On the first tier
 
 `pnpm e2e:fixtures:up <state>...`, or `all`, applies the sets to the cluster of
@@ -876,19 +911,20 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 100 Machines of the 36 sets that hold some, the rows of seventeen
-of these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
+order of the 103 Machines of the 37 sets that hold some, the rows of eighteen of
+these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
 `machine-states`, `control-plane-remediating`, `control-plane-single`,
 `control-plane-external-etcd`, `rollout-states`, `health-check-states`, the six
-of a managed topology and `ip-addresses`, and, of the details, the tone of the
-time left of the certificates, the state of each stage of a deletion and the
-lines of the Pods that hold a drain; the Cluster and the Role of every row it
-compares with the Machines that it reads back from the cluster through the
-scripts, every other cell of every row, 100 of 36 sets, the Status among them,
-with what the model and the cells give the objects read back, in one
-`kubectl get` of the kinds of the rows (`modelRows` of `machines-checks.ts`),
-and the sections that the details of a Machine show with those that the file of
-the Machine gives it by the rules of SPEC-0008, "The details".
+of a managed topology, `ip-addresses` and `bootstrap-content`, and, of the
+details, the tone of the time left of the certificates, the state of each stage
+of a deletion and the lines of the Pods that hold a drain; the Cluster and the
+Role of every row it compares with the Machines that it reads back from the
+cluster through the scripts, every other cell of every row, 103 of 37 sets, the
+Status among them, with what the model and the cells give the objects read back,
+in one `kubectl get` of the kinds of the rows (`modelRows` of
+`machines-checks.ts`), and the sections that the details of a Machine show with
+those that the file of the Machine gives it by the rules of SPEC-0008, "The
+details".
 
 It is no part of `pnpm test:integration`. It runs through
 `vitest.integration-machines.config.ts`, with `pnpm test:integration:machines`,
@@ -944,12 +980,12 @@ in the details of the host on the fixtures of every state (SPEC-0010, "Tests",
 "In Freelens, on the definitions and the fixtures"; `AGENTS.md`, "Workflows",
 says what each of its cases checks). It expects what
 `integration/__tests__/machine-pool-expectations.ts` writes by hand: the default
-order of the twelve MachinePools of the five sets that hold some,
+order of the thirteen MachinePools of the six sets that hold some,
 `machine-pools`, `machine-pool-without-machines`, `machine-pool-states`,
-`no-status` and `topology-states`, their rows, and what the details say of each
-pool that it opens. It compares the rows also with what the model and the cells
-give the objects that it reads back from the cluster through the scripts
-(`modelPoolRows` of `machine-pools-checks.ts`).
+`no-status`, `topology-states` and `bootstrap-content`, their rows, and what the
+details say of each pool that it opens. It compares the rows also with what the
+model and the cells give the objects that it reads back from the cluster through
+the scripts (`modelPoolRows` of `machine-pools-checks.ts`).
 
 It is no part of `pnpm test:integration`. It runs through
 `vitest.integration-machine-pools.config.ts`, with
@@ -2718,9 +2754,9 @@ it, and it follows these rules:
   read follows the filter and reads again at each mount of a view. Case 4, whose
   identity reads every kind of the page over the whole cluster and may not watch
   every resource of the core group, also chooses the namespaces of every state
-  one by one, 38 for ten kinds, more watches than the budget of a page: it
+  one by one, 39 for ten kinds, more watches than the budget of a page: it
   checks that no watch of the frame waits with no answer, that five kinds are
-  watched in each of those namespaces, 190 watches, and that a notice names the
+  watched in each of those namespaces, 195 watches, and that a notice names the
   other five, read once; then it chooses the last 20, 200 watches, with no such
   notice (SPEC-0004, P19, P34, "Notes and deviations"). These numbers are
   counted from the fixtures, the kinds of the page and the budget: they are

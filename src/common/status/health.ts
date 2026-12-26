@@ -25,7 +25,9 @@
 import { conditionOf, weighConditions } from "./conditions";
 import { fieldOf, readFields, readText, UNREADABLE } from "./fields";
 
+import type { ParsedTime } from "../parsers/time";
 import type { ConditionsResult, WeightedCondition } from "./conditions";
+import type { DeprecatedReason, DeprecatedReasonType } from "./deprecated-reason";
 import type { Fields } from "./fields";
 import type { KubeObjectData, ProviderRole, StatusContext } from "./types";
 
@@ -65,11 +67,24 @@ export type HealthBasis =
 // What a ClusterResourceSet applied to one Cluster, from the entry of the binding of that Cluster (P12).
 export interface AppliedToCluster {
   readonly cluster: string | undefined;
-  readonly resources: readonly {
-    readonly kind: string;
-    readonly name: string;
-    readonly state: "applied" | "not applied" | "missing";
-  }[];
+  // Whether the ClusterResourceSet reaches that Cluster now, as the view says it; undefined when it does not say
+  // (SPEC-0014, P6).
+  readonly reached: boolean | undefined;
+  // The resources of `spec.resources`, in their order, then those that only the entry names, in its own.
+  readonly resources: readonly RecordedResource[];
+}
+
+// What the entry of a binding records for one resource, in the five cases of SPEC-0014, P5: applied; not applied, with
+// a hash, when the apply failed, or with none, when its content could not be read; no entry; and an entry for a
+// resource that the ClusterResourceSet no longer names, whatever it records.
+export type RecordedState = "applied" | "not applied" | "content not read" | "missing" | "no longer named";
+
+export interface RecordedResource {
+  readonly kind: string;
+  readonly name: string;
+  readonly state: RecordedState;
+  // Its `lastAppliedTime`, that of the last try; absent with no entry.
+  readonly time: ParsedTime;
 }
 
 // An issue of health: what point 3 counts.
@@ -106,6 +121,14 @@ export type Note =
   // The failure reason and message of the deprecated status, never an input of health, which the views show with
   // a "deprecated" label (P6).
   | { readonly code: "deprecated-failure"; readonly reason: string | undefined; readonly message: string | undefined }
+  // The reason and the time of a deprecated condition that is `False`, never its message, which is the text of an error
+  // and can repeat what was applied: evidence that changes no health and no tone (SPEC-0014, P6).
+  | {
+      readonly code: "deprecated-reason";
+      readonly type: DeprecatedReasonType;
+      readonly reason: DeprecatedReason;
+      readonly time: ParsedTime;
+    }
   // A Cluster that the project never reports available, for the references it lacks (P7).
   | {
       readonly code: "never-available";
@@ -368,8 +391,8 @@ export function deprecatedFailureOf(rule: KindRule, object: KubeObjectData): Not
     : [{ code: "deprecated-failure", ...failure }];
 }
 
-// The deprecated `v1beta1` `Ready` of an object, which the views show with its label (P10).
-export function deprecatedReadyOf(object: KubeObjectData): WeightedCondition | undefined {
+// The conditions under `status.deprecated.v1beta1`, none when they are not there or cannot be read.
+export function deprecatedConditionsOf(object: KubeObjectData): readonly WeightedCondition[] {
   const v1beta1 = readFields(fieldOf(readFields(fieldOf(readFields(object.status), "deprecated")), "v1beta1"));
   const conditions = weighConditions(fieldOf(v1beta1, "conditions"), undefined, {
     kind: undefined,
@@ -377,5 +400,10 @@ export function deprecatedReadyOf(object: KubeObjectData): WeightedCondition | u
     upgradeSettled: false,
   });
 
-  return conditions === undefined || conditions === UNREADABLE ? undefined : conditionOf(conditions, "Ready");
+  return conditions === undefined || conditions === UNREADABLE ? [] : conditions;
+}
+
+// The deprecated `v1beta1` `Ready` of an object, which the views show with its label (P10).
+export function deprecatedReadyOf(object: KubeObjectData): WeightedCondition | undefined {
+  return conditionOf(deprecatedConditionsOf(object), "Ready");
 }
