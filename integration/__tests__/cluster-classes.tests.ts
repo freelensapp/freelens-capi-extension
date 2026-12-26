@@ -45,7 +45,8 @@
 // showed the page of the ClusterClasses, no request reads a Secret, none asks for a kind of Cluster API at `v1beta1` and
 // none, of any verb, for the definition of a template by its name; none asks for the KubeadmControlPlaneTemplates or for
 // the KubeadmConfigTemplates while the frame shows the page of the ClusterClasses or the details of the host of a class,
-// in windows that open before the frame navigates to them, the tree, which reads both, left out; and no text of the
+// in windows that open before the frame navigates to them, the tree, which lists the KubeadmConfigTemplates, and the
+// details of a KubeadmControlPlaneTemplate, which get theirs (SPEC-0011, P15), left out; and no text of the
 // extension that cases 1, 3, 6, 7, 8 and 10 read, the two lists among them, holds a marked text of the fixtures, those
 // that the schemas, the patches and the values of the variables carry and that no view shows. Its planted runs, each a
 // branch of that case, which fails on its own assertion, so that a run with none registers no planted case:

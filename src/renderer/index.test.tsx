@@ -905,7 +905,7 @@ describe("the registrations of the renderer", () => {
     ]);
   });
 
-  it("give the panel of the ClusterClasses the object of the host and the ways to the page of the Clusters, with the filter by the class or at the details of a Cluster, and to the page of the ClusterClasses, each with the one parameter that it sets (SPEC-0012, P4, P9, P14)", () => {
+  it("give the panel of the ClusterClasses the object of the host and the ways to the page of the Clusters, with the filter by the class or at the details of a Cluster, to the page of the ClusterClasses, and to a KubeadmControlPlaneTemplate on the page of the control planes, each with the one parameter that it sets (SPEC-0012, P4, P8, P9, P14)", () => {
     const { Details } = extension().kubeObjectDetailItems[4].components;
     const namespace = "freelens-capi-healthy";
     const object = { getNs: () => namespace, getName: () => "quick-start" } as unknown as Renderer.K8sApi.KubeObject;
@@ -920,10 +920,22 @@ describe("the registrations of the renderer", () => {
     given.openClustersOfClass(namespace, "quick-start");
     given.openCluster(namespace, namespace);
     given.openClusterClass(namespace, "quick-start");
+    given.openControlPlane({
+      group: "controlplane.cluster.x-k8s.io",
+      kind: "KubeadmControlPlaneTemplate",
+      namespace,
+      name: "quick-start-control-plane",
+    });
     expect(host.navigateExtension.mock.calls).toEqual([
       [CLUSTERS_PAGE, { class: `${namespace}/quick-start` }],
       [CLUSTERS_PAGE, { details: `${namespace}/${namespace}` }],
       [CLUSTER_CLASSES_PAGE, { details: `${namespace}/quick-start` }],
+      [
+        CONTROL_PLANES_PAGE,
+        {
+          details: `controlplane.cluster.x-k8s.io/KubeadmControlPlaneTemplate/${namespace}/quick-start-control-plane`,
+        },
+      ],
     ]);
   });
 

@@ -272,9 +272,10 @@ src/
   renderer/api/                  # The models: Cluster at v1beta2 (cluster/), Machine at v1beta2 (machine/),
                                  #   MachineDeployment at v1beta2 (machine-deployment/), MachineSet at v1beta2
                                  #   (machine-set/), MachinePool at v1beta2 (machine-pool/), KubeadmControlPlane at
-                                 #   v1beta2 (kubeadm-control-plane/), ClusterClass at v1beta2 (cluster-class/),
-                                 #   IPAddressClaim and IPAddress at v1beta2 (ip-address-claim/, ip-address/), the
-                                 #   kinds that the view of Clusters reads as the context of the status model and those
+                                 #   v1beta2 (kubeadm-control-plane/), with its KubeadmControlPlaneTemplate beside it,
+                                 #   ClusterClass at v1beta2 (cluster-class/), IPAddressClaim and IPAddress at v1beta2
+                                 #   (ip-address-claim/, ip-address/), the kinds that the view of Clusters reads as the
+                                 #   context of the status model and those
                                  #   that the tree of a Cluster adds, and the Deployments of the providers and the
                                  #   `Provider` of `clusterctl` that the read of the providers reads (context/), and
                                  #   their shared types, the spec of a Machine and the template of the Machines of a
@@ -319,8 +320,12 @@ src/
                                  #   are not there yet, the MachineSets (SPEC-0009) and the IPAddressClaims (SPEC-0015),
                                  #   from the row of their list (kind-details-drawer.tsx), the drawer of a control plane
                                  #   of any provider (SPEC-0011), from the row of its list too, with those sections for a
-                                 #   KubeadmControlPlane (control-plane-details-drawer.tsx), and the drawer of a provider,
-                                 #   which is no object (provider-details-drawer.tsx; SPEC-0016); how the drawers close and
+                                 #   KubeadmControlPlane (control-plane-details-drawer.tsx), and in the same drawer the
+                                 #   details of a KubeadmControlPlaneTemplate, from their own read
+                                 #   (control-plane-template-details-drawer.tsx, control-plane-template-details.tsx),
+                                 #   with the button that opens them from a control plane and from a class
+                                 #   (template-door.tsx; SPEC-0011, P13), and the drawer of a provider, which is no
+                                 #   object (provider-details-drawer.tsx; SPEC-0016); how the drawers close and
                                  #   give the focus back, in one module (drawer-focus.ts); and the events of the object
                                  #   of a drawer, its last section and the line of its newest Warning
                                  #   (events-section.tsx; SPEC-0017, P1, P4)
@@ -339,7 +344,9 @@ src/
                                  #   the kinds of both lists of the Clusters, the page of the
                                  #   Clusters and the overview, and of the lists of the Machines, of the
                                  #   MachineDeployments, of the MachineSets, of the MachinePools, of the control planes,
-                                 #   of the ClusterClasses and of the IP addresses, in page-stores.ts; and the read of
+                                 #   of the ClusterClasses and of the IP addresses, in page-stores.ts; the read of one
+                                 #   KubeadmControlPlaneTemplate by its name, one `get` with no store
+                                 #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of
                                  #   the events of one object (events-read.ts; SPEC-0017, P2)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
@@ -380,10 +387,13 @@ src/
                                  #   which are also the lookup of its Machines for its other sections, in
                                  #   control-plane-members.ts and what their table gives up as it narrows in
                                  #   member-columns.ts (P10), its rollout and its remediation in
-                                 #   control-plane-rollout.ts (P12), those of a ClusterClass, with the reading of a
-                                 #   template that it names or holds, in cluster-class-details.ts (SPEC-0012, P7, P8,
-                                 #   P16), the certificates of a control plane Machine in certificates.ts (SPEC-0008,
-                                 #   P5), the section Topology of a Cluster with the stages of its upgrade in
+                                 #   control-plane-rollout.ts (P12), those of a KubeadmControlPlaneTemplate in
+                                 #   control-plane-template-details.ts (P13), those of a ClusterClass, with the reading
+                                 #   of a template that it names or holds, in cluster-class-details.ts (SPEC-0012, P7,
+                                 #   P8, P16), the certificates of a control plane Machine in certificates.ts
+                                 #   (SPEC-0008, P5), who wrote an object that holds a kubeadm configuration in
+                                 #   managed-fields.ts (SPEC-0011, P4), the section Topology of a Cluster with the
+                                 #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
                                  #   MachineDeployment, a KubeadmControlPlane and a ClusterClass share in
                                  #   reference-sections.ts, the rows of every kind with replicas in replica-sections.ts
@@ -541,6 +551,10 @@ models of the two kinds");
 exporting a class named `KubeadmControlPlane`, with the whole types of its
 status and of its spec but one field, `kubeadmConfigSpec`, the kubeadm
 configuration, which no model types and no view reads (SPEC-0011, P3, P4);
+`src/renderer/api/kubeadm-control-plane/kubeadm-control-plane-template-v1beta2.ts`,
+exporting a class named `KubeadmControlPlaneTemplate`, with the types of its
+spec but for that same field, and with no `KubeApi` and no `KubeObjectStore`
+beside it, since nothing may build a store of the kind (SPEC-0011, P13, P15);
 `src/renderer/api/cluster-class/cluster-class-v1beta2.ts`, exporting a class
 named `ClusterClass`, with the types of its spec and of its status but for what
 the variables and the patches alone reach ("Adding an API", step 1), whose
@@ -801,8 +815,27 @@ alone lists, or of a KubeadmControlPlaneTemplate, which no page lists
 of the kinds of Cluster API it follows the reference to a KubeadmControlPlane
 alone. The cases of its reads prove it, and `src/renderer/read-only.test.ts`
 checks the KubeadmConfigs in the module of the page, in that of its drawer, in
-those of the sections of a KubeadmControlPlane and in `controlPlanePageKinds`.
-It holds the read of the providers. A load of the
+those of the sections of a KubeadmControlPlane and of its template, and in
+`controlPlanePageKinds`.
+
+The details of a KubeadmControlPlaneTemplate, which open on this page by its
+address, are the one view that reads the kind, and they read the one template:
+`ControlPlaneTemplateRead` of `src/renderer/reads/control-plane-template-read.ts`
+sends one `get` of its name, through the API that the host registered for the
+kind, each time they open, and keeps the answer while they are open. The answer
+holds the kubeadm configuration in clear, so the maintainer decided the read in
+that shape and no wider: never list or watch the kind, never build or ask for a
+store of it, and never print, log or serialize the object that was read, nor a
+message of the host that quotes it, which the read cuts.
+`src/renderer/read-only.test.ts` holds it: the module of the read alone imports
+the class of the model and calls the API, once and by `get`, and no module names
+a store, an API class or the plural of the kind, but the model and the words of
+the permission (SPEC-0011, P13, P15, "Safety"). A view that names a template, a
+control plane or a ClusterClass, takes `CONTROL_PLANE_TEMPLATE` of
+`src/common/views/references.ts` for its group and its kind, and draws a button
+that reads nothing.
+
+The page of the control planes holds the read of the providers. A load of the
 Clusters that fails in one namespace holds them back for the status and for the
 Cluster of a row in every namespace of that load, as on every page, while the
 rows, the kinds of the other providers and the details take the Clusters of the
@@ -1039,14 +1072,14 @@ command palette. A model the extension only reads or decorates, with no page of
 its own, such as the models of the context, stays out of the field: registered,
 it would leave the tree with nothing in its place. The kinds of the control
 planes of the other providers, which are known only at run time, stay in the
-tree too, and so does the KubeadmControlPlaneTemplate, which has no page
-(SPEC-0011, P6), and the IPAddress, whose objects show in the list of the claims
-and in its notice (SPEC-0015, "Scope"). So do the `Provider` of `clusterctl` and
-the seven kinds of the operator: the page of the providers lists providers, not
-the objects of a kind, and registers none of them (SPEC-0016, P12). The host
-rejects an entry it cannot read (no `kind`, no `crd` or `apiBase`, a core-group
-resource) with an error in the log, and the resource stays in the tree (contract
-C6 of `api.md`).
+tree too, and so does the KubeadmControlPlaneTemplate, which has a model and
+details but no page and no list (SPEC-0011, P6, P13), and the IPAddress, whose
+objects show in the list of the claims and in its notice (SPEC-0015, "Scope").
+So do the `Provider` of `clusterctl` and the seven kinds of the operator: the
+page of the providers lists providers, not the objects of a kind, and registers
+none of them (SPEC-0016, P12). The host rejects an entry it cannot read (no
+`kind`, no `crd` or `apiBase`, a core-group resource) with an error in the log,
+and the resource stays in the tree (contract C6 of `api.md`).
 
 The page is an `observer`. `getStore()` reads the host's API registry, which
 is observable, and the host registers a CRD's APIs only after the cluster
@@ -1097,9 +1130,8 @@ A new kind, or a new version of a kind, takes the same set of files as
      never reads: of a KubeadmConfig and of its template no field of the spec is
      typed, and of a KubeadmControlPlane every field is but `kubeadmConfigSpec`,
      the kubeadm configuration, left out whole, whatever the fields inside it;
-     the model of the KubeadmControlPlaneTemplate, which comes with the eighth
-     pull request of SPEC-0011, leaves out the same field (SPEC-0011, P3, P4;
-     SPEC-0004, "Safety"). No model
+     the model of the KubeadmControlPlaneTemplate leaves out the same field
+     (SPEC-0011, P3, P4; SPEC-0004, "Safety"). No model
      types a field that holds what a variable is set to, the model of a
      Cluster included: the variables of a topology and the overrides of its
      parts, and the variables and the patches of a ClusterClass. One module of
@@ -1298,12 +1330,18 @@ of SPEC-0009.
   The page of the control planes has its
   drawer in the same frame (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the
   object, as "KubeadmControlPlane: <name>", with words of its own for an object that it does not show, since a control
-  plane of another provider is found through its Cluster. It shows the sections of a KubeadmControlPlane after its
-  metadata, and, for a control plane of another provider, the same parts from the row of its page, until the seventh
-  pull request of SPEC-0011 gives it its sections (SPEC-0011, "Pull requests", 3, 7). That of a provider,
+  plane of another provider is found through its Cluster. For the address of a KubeadmControlPlaneTemplate it mounts
+  `ControlPlaneTemplateDrawerBody` of `src/renderer/details/control-plane-template-details-drawer.tsx`, which holds the
+  read of that one template and says its states, with the sections of
+  `src/renderer/details/control-plane-template-details.tsx` over `src/common/views/control-plane-template-details.ts`: a
+  field that the template does not set reads "not set", never what a control plane does, which its tooltip says
+  (SPEC-0011, P13). The drawer shows the sections of a KubeadmControlPlane after its metadata, and, for a control plane
+  of another provider, the same parts from the row of its page, until the seventh pull request of SPEC-0011 gives it its
+  sections (SPEC-0011, "Pull requests", 3, 7). That of a provider,
   `src/renderer/details/provider-details-drawer.tsx`, in the same frame too, is titled with the label of the provider
   and has neither metadata nor events, since a provider is no one object (SPEC-0016, "The details"). A Status section
-  drawn from the row of a page is one component, `RowStatusView` of the module of the shell, for the kinds of the
+  drawn from the row of a page is one component,
+  `RowStatusView` of the module of the shell, for the kinds of the
   shell, for a control plane of another provider and for each object of the operator in the drawer of its provider.
   The drawers share how they close and when they give the focus back, `useDrawerClose` and `focusBackLater` of
   `src/renderer/details/drawer-focus.ts`, so that a change of that rule is made once. The sections of a Machine are
@@ -1328,14 +1366,16 @@ of SPEC-0009.
   a topology owns it, its Machines counted by their health (`src/common/views/machine-counts.ts`) and its template, in
   `replica-sections.tsx`, over `src/common/views/replica-sections.ts`, which takes data and no object of a kind, and
   holds the words of the template that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing
-  (SPEC-0010, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` has passed, a field that a KubeadmControlPlane
-  and a MachineDeployment both have (SPEC-0011, P12; SPEC-0009, P9).
+  (SPEC-0010, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` has passed, a field that a
+  KubeadmControlPlane, its template and a MachineDeployment have (SPEC-0011, P12, P13; SPEC-0009, P9).
 - The sections of a KubeadmControlPlane follow it too (SPEC-0011, P5): `KubeadmControlPlaneSections` of
   `src/renderer/details/control-plane-details.tsx`, over `src/common/views/control-plane-details.ts`, for the drawer of
   its page, and `NodeControlPlaneSections` for the details of its node in the tree, in the place of the facts of the
   node, over the shared modules above. The row of its kubeadm configuration says "not shown" and reads nothing: no
   module names the field that holds it, which the check of Safety asserts (P4). The template that the row Made from
-  names is text in the tree, as it is no node of it, and on the page until the eighth pull request of SPEC-0011. Its
+  names is text in the tree, as it is no node of it, and on the page a button to its details, `TemplateButton` of
+  `src/renderer/details/template-door.tsx`, which the reference of a ClusterClass to its template draws too, when it is
+  a KubeadmControlPlaneTemplate and the view knows its namespace, that of the class of the Cluster (P13). Its
   sections Rollout, Remediation and Certificates (P12) are in `src/renderer/details/control-plane-rollout.tsx`, over
   `src/common/views/control-plane-rollout.ts`, which reads `spec.rollout`, `spec.remediation` and
   `status.lastRemediation` of the control plane. They take the Machines that it controls from the lookup of the Members,
@@ -1348,6 +1388,13 @@ of SPEC-0009.
   reasons come from `certificatesOf` of `src/common/views/certificates.ts` and are drawn by `CertificatesExpiry` of
   `src/renderer/details/certificates.tsx`, for the details of a Machine and for those of its control plane: write no
   second one, or a Machine reads differently in the two (SPEC-0008, P5).
+- The metadata of the host come from one module, `src/renderer/details/cluster-details-v1beta2.tsx`, the only one that
+  names the component of the host for them, `KubeObjectMeta`: a view takes `MetadataView` of
+  `src/renderer/details/reference-sections.tsx`, or `HostMeta` and `ManagedFieldsRow` of that module. The managed
+  fields of a KubeadmConfig, of a KubeadmControlPlane and of the template of each can hold values of the kubeadm
+  configuration in the names of their fields, so `ManagedFieldsRow` says who wrote such an object and never the
+  fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
+  holds every view to that one row (SPEC-0011, P4).
 - The Members of a KubeadmControlPlane (SPEC-0011, P10) are `MembersView` of
   `src/renderer/details/control-plane-members.tsx`, over `src/common/views/control-plane-members.ts`: the Machines that
   the control plane controls, by their owner references, each with the result of the status model and the cells of the
@@ -1390,8 +1437,10 @@ of SPEC-0009.
   that a drawer and a panel share takes the line where it shows the metadata of the host, in the drawer alone; the shell
   of the MachineSets, whose whole details are not there yet, `KindDetailsDrawer` of
   `src/renderer/details/kind-details-drawer.tsx`, takes it for them, and the drawer of a control plane, which is outside
-  that shell, takes its own (`src/renderer/details/control-plane-details-drawer.tsx`). The panels in the details of the
-  host do not use it, since the host draws the events of the object there itself (SPEC-0017, P7).
+  that shell, takes its own (`src/renderer/details/control-plane-details-drawer.tsx`), as do the details of a
+  KubeadmControlPlaneTemplate in that drawer, once they read it
+  (`src/renderer/details/control-plane-template-details-drawer.tsx`). The panels in the details of the host do not use
+  it, since the host draws the events of the object there itself (SPEC-0017, P7).
   - The rows, the states and every word of the section are computed in `src/common/views/events.ts`, over plain data,
     and the component decides nothing. The message of an event reaches a view through `shownMessage` of
     `src/common/status/shown-message.ts` alone, which keeps back those that can repeat the configuration of a control

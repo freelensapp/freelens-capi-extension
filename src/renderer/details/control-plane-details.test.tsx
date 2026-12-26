@@ -36,7 +36,8 @@ import type { ControlPlaneDrawerState, ShownControlPlane } from "./control-plane
 // in `events-section.test.tsx`. The data of the sections are the cases of `control-plane-details.test.ts`; the table of
 // the Members, the rows of the Rollout, of the Remediation and of the Certificates over made-up data those of
 // `control-plane-members.test.tsx` and of `control-plane-rollout.test.tsx`; the page around the drawer those of
-// `control-planes-page.test.tsx`.
+// `control-planes-page.test.tsx`. And, of the eighth pull request, the button of the row Made from, which opens the
+// template that the control plane was made from (P13).
 
 const GROUP = "controlplane.cluster.x-k8s.io";
 const KIND = "KubeadmControlPlane";
@@ -208,6 +209,19 @@ function doors(testId?: string): (string | null)[] {
   ).filter((opens) => !opens?.startsWith("machine:"));
 }
 
+// What the row Made from of a control plane opens on its page, from the annotations and from the class that its Cluster
+// names: nothing for one that no topology made.
+function madeFromDoors({ row: { object, cluster } }: View): string[] {
+  const annotations = object.metadata.annotations ?? {};
+  const { topology } = (cluster.state === "named" ? cluster.object.spec : {}) as Record<string, any>;
+
+  if (annotations[`${CLONED_FROM}-groupkind`] !== `KubeadmControlPlaneTemplate.${GROUP}`) return [];
+  if (topology?.classRef === undefined) return [];
+  return [
+    `control-plane:${GROUP}/KubeadmControlPlaneTemplate/${topology.classRef.namespace ?? object.metadata.namespace}/${annotations[`${CLONED_FROM}-name`]}`,
+  ];
+}
+
 // The names of the Machines of a set that its control plane controls, the oldest first.
 function machinesOf(state: string, plane: KubeObjectData): string[] {
   return ofKind<KubeObject>(fixtureSetWithClass(state), "Machine")
@@ -259,8 +273,9 @@ describe("the shared sections of a KubeadmControlPlane (SPEC-0011, P5, The detai
 
       const isOwner = (view.row.object.metadata.ownerReferences ?? []).some(({ kind }) => kind === "Cluster");
 
-      // The Cluster among the owners, that of the section Place, and the one whose topology sets the replicas.
-      expect(doors()).toEqual([...(isOwner ? [own] : []), own, ...(owned ? [own] : [])]);
+      // The Cluster among the owners, that of the section Place, the template that it was made from, in the namespace of
+      // the class (P13), and the Cluster whose topology sets the replicas.
+      expect(doors()).toEqual([...(isOwner ? [own] : []), own, ...madeFromDoors(view), ...(owned ? [own] : [])]);
       expect(
         within(screen.getByTestId("capi-control-plane-infrastructure-reference")).queryByRole("button"),
       ).toBeNull();
@@ -754,21 +769,66 @@ describe("Place (The details, 1 and 3; P2)", () => {
     expect(doors()).toEqual([]);
   });
 
-  it("says Made from as text in both places, with its group in the tooltip, and in the tree that it is no node of it", () => {
-    const view = viewOf("healthy");
-    const group = `A template of ${GROUP}.`;
+  const MADE_FROM = "capi-control-plane-place-made-from";
+  const OF_GROUP = `A template of ${GROUP}.`;
+  const NO_NODE = "The template is no node of this tree.";
 
-    for (const [name, place] of PLACES) {
-      const { unmount } = render(place(view));
-      const row = screen.getByTestId("capi-control-plane-place-made-from");
+  it("opens the template of Made from in its details on the page, with its group in the tooltip, and reads nothing for it (P5, P13)", () => {
+    render(drawerOf(viewOf("healthy")));
 
-      expect(within(row).queryByRole("button"), name).toBeNull();
-      expect(within(row).queryByRole("link"), name).toBeNull();
-      expect(tooltipOf("capi-control-plane-place-made-from"), name).toEqual(
-        place === drawerOf ? [group] : [group, "The template is no node of this tree."],
-      );
-      unmount();
-    }
+    const address = `${GROUP}/KubeadmControlPlaneTemplate/${HEALTHY}/quick-start-control-plane`;
+    const button = within(screen.getByTestId(MADE_FROM)).getByRole("button");
+
+    expect(rowsOf("capi-control-plane-section-place")[2]).toBe(
+      "Made from: KubeadmControlPlaneTemplate quick-start-control-plane",
+    );
+    expect(button.textContent).toBe("KubeadmControlPlaneTemplate quick-start-control-plane");
+    expect(button.getAttribute("aria-label")).toBe("Open KubeadmControlPlaneTemplate quick-start-control-plane");
+    expect(button.getAttribute("data-capi-opens")).toBe(`control-plane:${address}`);
+    expect(tooltipOf(MADE_FROM)).toEqual([OF_GROUP]);
+    expect(viewHost.openControlPlane).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+    const [group, kind, namespace, name] = address.split("/");
+    expect(viewHost.openControlPlane.mock.calls).toEqual([[{ group, kind, namespace, name }]]);
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
+  it("says Made from as text in the tree, that it is no node of it, and where it opens (P5)", () => {
+    const { unmount } = render(viewOf("healthy").tree());
+
+    expect(within(screen.getByTestId(MADE_FROM)).queryByRole("button")).toBeNull();
+    expect(within(screen.getByTestId(MADE_FROM)).queryByRole("link")).toBeNull();
+    expect(tooltipOf(MADE_FROM)).toEqual([
+      OF_GROUP,
+      NO_NODE,
+      'It opens from the details of the control plane on the page "Control Planes".',
+    ]);
+    unmount();
+
+    // A template of another kind, which no page opens.
+    const other = changingPlane((plane) =>
+      withMetadata(plane, {
+        annotations: { [`${CLONED_FROM}-groupkind`]: "SomeTemplate.example.test", [`${CLONED_FROM}-name`]: "some" },
+      }),
+    );
+
+    render(viewOf("healthy", other).tree());
+    expect(tooltipOf(MADE_FROM)).toEqual(["A template of example.test.", NO_NODE]);
+  });
+
+  it("says Made from as text on the page, with why, while the view does not know the Cluster or the class (P13)", () => {
+    const unknown = "The template is in the namespace of the class of its Cluster, which this view does not know.";
+    const noTopology = changingCluster((cluster) => withSpec(cluster, { topology: undefined }));
+    const { unmount } = render(drawerOf(viewOf("healthy", same, { pending: [CLUSTERS] })));
+
+    expect(within(screen.getByTestId(MADE_FROM)).queryByRole("button")).toBeNull();
+    expect(tooltipOf(MADE_FROM).slice(0, 2)).toEqual([OF_GROUP, unknown]);
+    unmount();
+
+    render(drawerOf(viewOf("healthy", noTopology)));
+    expect(within(screen.getByTestId(MADE_FROM)).queryByRole("button")).toBeNull();
+    expect(tooltipOf(MADE_FROM)).toEqual([OF_GROUP, "The Cluster of this control plane names no class."]);
   });
 
   it("gives a template with no group no tooltip on the page, and a control plane that names none no row", () => {
@@ -1163,33 +1223,50 @@ describe("Template (The details, 10)", () => {
 });
 
 describe("the kubeadm configuration, never shown (P4, Safety)", () => {
-  it.each(PLACES)("leaves no text of it in %s, nor of the annotation that copies it, tooltips included", (_, place) => {
-    const marked = ["marked-content-of-a-file", "marked-hash-of-a-password", "marked-command"];
-    const kubeadmConfigSpec = {
-      files: [{ path: "/etc/kubernetes/some-file", content: marked[0] }],
-      users: [{ name: "some-user", passwd: marked[1] }],
-      preKubeadmCommands: [marked[2]],
-    };
-    const view = viewOf(
-      "healthy",
-      changingPlane((plane) =>
-        withMetadata(withSpec(plane, { kubeadmConfigSpec }), {
-          annotations: {
-            ...plane.metadata.annotations,
-            "kubectl.kubernetes.io/last-applied-configuration": JSON.stringify({ spec: { kubeadmConfigSpec } }),
-          },
-        }),
-      ),
-    );
+  it.each(PLACES)(
+    "leaves no text of it in %s, nor of the annotation and the managed fields that copy it, tooltips included",
+    (_, place) => {
+      const marked = [
+        "marked-content-of-a-file",
+        "marked-hash-of-a-password",
+        "marked-command",
+        "marked-extra-argument",
+      ];
+      const kubeadmConfigSpec = {
+        files: [{ path: "/etc/kubernetes/some-file", content: marked[0] }],
+        users: [{ name: "some-user", passwd: marked[1] }],
+        preKubeadmCommands: [marked[2]],
+      };
+      const view = viewOf(
+        "healthy",
+        changingPlane((plane) =>
+          withMetadata(withSpec(plane, { kubeadmConfigSpec }), {
+            annotations: {
+              ...plane.metadata.annotations,
+              "kubectl.kubernetes.io/last-applied-configuration": JSON.stringify({ spec: { kubeadmConfigSpec } }),
+            },
+            // The API server names an extra argument by its name and its value in the managed fields.
+            managedFields: [
+              {
+                manager: "kubectl",
+                operation: "Apply",
+                fieldsV1: { "f:spec": { [`k:{"name":"a","value":"${marked[3]}"}`]: {} } },
+              },
+            ],
+          }),
+        ),
+      );
 
-    render(place(view));
+      render(place(view));
 
-    const shown = document.documentElement.outerHTML;
+      const shown = document.documentElement.outerHTML;
 
-    expect(JSON.stringify(view.row.object)).toContain(marked[0]);
-    expect(wordsOf("capi-control-plane-kubeadm-configuration")).toContain("not shown");
-    for (const text of marked) expect(shown).not.toContain(text);
-  });
+      for (const text of [marked[0], marked[3]]) expect(JSON.stringify(view.row.object)).toContain(text);
+      expect(wordsOf("capi-control-plane-kubeadm-configuration")).toContain("not shown");
+      for (const text of marked) expect(shown).not.toContain(text);
+      expect(screen.getByTestId("capi-details-managed-fields").textContent).toContain("kubectl: Apply");
+    },
+  );
 });
 
 describe("an error in one section (P5; SPEC-0004, P15)", () => {

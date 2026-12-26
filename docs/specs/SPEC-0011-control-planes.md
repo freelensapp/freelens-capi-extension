@@ -2771,6 +2771,13 @@ the third pull request of SPEC-0008 on `main` before all of them:
   the refusals, gains one function, for the 404 of the `get` of a template
   that is not there, with `isExpectedRefusal` not changed ("The states that
   are not the happy one").
+- SPEC-0007, R13 and P10: the state `capi-details-unread`, of a control plane or
+  of a KubeadmControlPlaneTemplate that could not be read, counts among the
+  states of an object that is not found or not read (`NOT_FOUND_STATES` of
+  `e2e/scripts/pre-review-checks.mts`), and what a button to a template opened
+  is the template itself or such a state, never the title alone, which shows
+  before the answer to the one `get` (P15). Decided while implementing the
+  eighth pull request, under the delegation for M2 ("Notes and deviations").
 - SPEC-0003: no rule changes. The view reads the health, the activity, the
   tone and the freshness of a control plane and of its members from the
   model alone. Its table "The fixtures of SPEC-0002 give these results" gains
@@ -3783,3 +3790,129 @@ Decided while implementing under the delegation for M2, on 2026-12-26:
   the walk of the pass were not run in Freelens before the pull request. Nor
   were the sections looked at there: how a long name of a member wraps in the
   column of the labels was not seen.
+
+The eighth pull request, the details of a KubeadmControlPlaneTemplate. It comes
+before the sixth and the seventh, of which it needs nothing. Decided while
+implementing under the delegation for M2, on 2026-12-26:
+
+- **No class of an API or of a store.** The model of the kind has neither,
+  unlike those of its neighbours: nothing could then build a store of it. The
+  read takes the API that the host registers for the kind, and of it the `get`
+  alone.
+- **The label of the threshold.** P13 puts the threshold of the certificates in
+  the Rollout and gives it no label. The row reads "Certificates threshold",
+  since "Threshold", the label of P12, stands in a section Certificates that a
+  template does not have.
+- **An answer with no object** is a read that failed, "The answer of the cluster
+  holds no object.", and not a template that is not found: the two sentences of
+  P7 are for an answer 404 alone, told by its code and never by its text.
+- **The message of a read that failed** ends where it begins to quote an object
+  as JSON. The client of the host puts the whole answer in the error of a GET of
+  one object that is answered with a list
+  (`packages/utility-features/kube-api/src/kube-api.ts:778-780` of Freelens
+  2.2.0), and the answer can hold the kubeadm configuration in clear (P4).
+- **A template that a Cluster names as its control plane** opens its own
+  details. The address of a template is told by its group and its kind before
+  the Clusters are looked at, so the sentence of the second pull request on a
+  kind of Cluster API that is no control plane stays for the others, as a
+  KubeadmConfig.
+- **The filter of namespaces** does not hold these details back: the template is
+  read by its name in the namespace of its address, whatever the filter selects.
+- **A cluster that does not serve the kubeadm control planes at `v1beta2`** has
+  the words of a KubeadmControlPlane there, with the kind of the address, and no
+  request leaves.
+- **Why Made from is text on the page** is one of two things. The template is in
+  the namespace of the class of the Cluster, which the view does not know while
+  it does not know the Cluster; or the Cluster names no class. The namespace of
+  the control plane is never taken in its place. A template of another kind, or
+  of another group, is text with its group alone.
+- **Made from in the tree** says where the template opens, in its tooltip, when
+  the page would open it: "It opens from the details of the control plane on the
+  page "Control Planes".". It is text there, as P5 asks.
+- **The limits of the deletion that are not set** have no row, as in the details
+  of a class: what holds then is decided by a control plane, and a template is
+  none.
+- **A setting of 0** is one that the template sets: Max retries, Retry period
+  and Min healthy period show it, and read "not set" only while the field is
+  missing.
+- **The owner that is a class** is one of the kind ClusterClass in the group
+  `cluster.x-k8s.io`, at any version. The label of its button is "Open
+  ClusterClass <name>".
+- **The focus.** Closing these details gives it to no row: a template is none of
+  the list.
+- **An answer that comes after the details closed** changes no view and is kept
+  nowhere. The `get` is not aborted: the API of the host gives the extension no
+  way to end one that is under way.
+- **The button of a template in one place.** The row Made from and the reference
+  of a class draw the same component, `TemplateButton` of
+  `src/renderer/details/template-door.tsx`, with the label "Open
+  KubeadmControlPlaneTemplate <name>". The reference of a class keeps its
+  `apiVersion` in the tooltip, as written.
+- **The check of Safety** tells the kind by the names of its store, of its API
+  and of its plural, and by the import of its model and what asks the host for
+  its API, which the module of the read alone may have. That the one `get`
+  leaves only while the details are open is for the unit cases of the read and
+  of the drawer, since the code does not tell it. In the module of the read no
+  code names a list, a watch, a subscription or a load, called after a dot or
+  not. A kind that another module would put together from pieces of text passes
+  the check.
+- **The notes of the settings that are set.** P13 gives a tooltip to a field that
+  is not set alone. Beside a type, the max surge keeps the note of P12, also
+  when it reads "max surge not set"; a retry period of 0, a min healthy period
+  that is set, Rollout after and Machine names keep theirs. The type, Max
+  retries, another retry period and a threshold that are set have none.
+- **The Status of a template that is deleting** shows the activity first, then
+  the words that the kind has no status.
+- **While the host has no API of the kind yet**, the details show the spinner,
+  and the one `get` leaves as the host registers it. Closed before that, they
+  send nothing.
+- **The words of a refusal and of a failure** share their sentence and their test
+  id, `capi-details-unread`. The permission is under a refusal alone.
+- **The fixtures.** `control-plane-remediating`, which came after P13 was
+  written, sets a strategy and a retry period on its template, so
+  `machine-states` is no longer the one set whose template sets a row. The unit
+  case over the sets compares each field with what the file holds, with no
+  list of sets that set one.
+- **Where the unit cases are.** The button of the reference of a class is drawn by
+  a component, so its cases are in
+  `src/renderer/details/cluster-class-details.test.tsx`, and not in the test of
+  the functions of the view that "Pull requests" names. Those of the details of
+  a template, its owner, the time of the read and the marked texts among them,
+  are in `src/renderer/details/control-plane-template-details.test.tsx` and
+  `control-plane-template-details-drawer.test.tsx`, and not in
+  `control-plane-details.test.tsx`; those of its one `get` are in
+  `src/renderer/reads/control-plane-template-read.test.ts`, and not in
+  `cluster-namespace-read.test.tsx`: the details and the read of a template have
+  modules of their own.
+- **The managed fields.** The metadata of the host open each entry of the managed
+  fields to the names of its fields
+  (`packages/core/src/renderer/components/kube-object-meta/kube-object-meta.tsx`
+  of Freelens 2.2.0), and the API server names an entry of a list by the keys of
+  that list. The extra arguments of kubeadm are keyed by their name and their
+  value (api/bootstrap/kubeadm/v1beta2/kubeadm_types.go:242-244, 411-413,
+  534-536), so those names hold free text of the kubeadm configuration, which P4
+  shows nowhere. The details of the four kinds that hold it, the KubeadmConfig
+  and its template in the tree and the KubeadmControlPlane and its template in
+  every view of the extension, show who wrote the object and never the fields,
+  and say so. It departs from SPEC-0004, P32 for these kinds, as SPEC-0005, P20
+  does for the annotations. One row draws the managed fields for every view,
+  which the check of Safety asserts: one module names the component of the host
+  that opens them, `KubeObjectMeta`, and asks it for them once. In the
+  definitions of Cluster API v1.14 and v1.15 no other kind has a list keyed by a
+  value. An object of another provider keeps the managed fields of the host.
+- **The walk of the pass** already meets the button of a class: it follows the
+  references of the class of `healthy`, in its details and in its panel in the
+  details of the host, and those of the class of the demo. The title of the
+  details of a template comes from their address, before the answer to their
+  `get`, so the walk waits until they show the template or say why not, and
+  fails when they do neither (`readsAsItOpens` of
+  `e2e/scripts/pre-review-checks.mts`). A template that could not be read fails
+  it as one that is not found does.
+- **What was looked at, and what was not run.** The details were looked at in
+  Freelens v2.2.0 on the definitions, dark and light, 1280 and 1024 px wide: a
+  template that sets its rollout and its remediation, one that sets neither, one
+  that is not found, and the row that opens a template in the details of a class
+  and in those of a control plane. The sessions in Freelens, whose cases of this
+  view come with the ninth pull request, were not run. An answer 404 is an error
+  of the console of Chromium, which a session that opens the address of a
+  template that is gone must expect, as "Tests" says.

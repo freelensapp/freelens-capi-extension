@@ -19,7 +19,8 @@
 // an error boundary of its own, keyed by the version of the class. What differs is what the caller gives: the Clusters
 // that it counted, those of the namespaces read or the one of the tree, the doors of that section, none in the tree,
 // and how a template is drawn (P8): from the page and from the panel, one of a provider that the view read is a link to
-// the details of the host, and in the tree one that the tree holds is a button to its node; any other is text, with
+// the details of the host, and a KubeadmControlPlaneTemplate a button to its details on the page of the control planes,
+// of which nothing is read here; in the tree one that the tree holds is a button to its node; any other is text, with
 // why.
 //
 // Of a variable and of a patch the sections show what `variable-names.ts` read, and nothing else (P1): their two tables
@@ -50,7 +51,7 @@ import { clusterClassStatusSection } from "../../common/views/node-details";
 import { metadataOf, textOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { countReadOf, readOnceAt } from "../../common/views/read-state";
-import { classTemplateRuleOf } from "../../common/views/references";
+import { CONTROL_PLANE_TEMPLATE, classTemplateRuleOf } from "../../common/views/references";
 import { templateRows } from "../../common/views/replica-sections";
 import { CLUSTER_CLASS_WORDS, REPLICA_WORDS, CLUSTER_CLASS_DETAIL_WORDS as WORDS } from "../../common/views/words";
 import { MarkView } from "../components/marks";
@@ -64,6 +65,7 @@ import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
 import { duration, MetadataView, TableBox, useClock } from "./reference-sections";
 import { TemplateRowsView, Words } from "./replica-sections";
+import { TemplateButton, templateDoorOf } from "./template-door";
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -120,7 +122,7 @@ type RenderTemplate = (template: ClassTemplate) => ReactNode;
 // What the sections of a class name, as the place that shows them opens it.
 export interface ClusterClassLinks {
   readonly messages: MessageLinks;
-  // How a template is drawn: a link, or text with why (P8).
+  // How a template is drawn: a link, a button, or text with why (P8).
   readonly renderTemplate: RenderTemplate;
   // The doors of the section Clusters; none in the tree, which has no button (P7).
   readonly openCluster?: (namespace: string, name: string) => void;
@@ -153,14 +155,22 @@ function Noted({ value: { text, tooltip }, testId }: { value: TextWithNote; test
   return <Words text={text} lines={tooltip} testId={testId} />;
 }
 
-// A template as text, with its version and why it opens nothing in the tooltip (P8): an inline one has no name.
-function TemplateText({ template, why = [] }: { template: ClassTemplate; why?: readonly string[] }) {
-  const { kind, apiVersion } = template;
+// The kind and the name of a template, in words; an inline one has no name.
+function templateWords(template: ClassTemplate): string {
+  return template.form === "reference" ? `${template.kind} ${template.name}` : `${template.kind}, inline`;
+}
 
+// The version of a template, as the class writes it, for the tooltip.
+function templateVersion({ apiVersion }: ClassTemplate): readonly string[] {
+  return apiVersion === undefined || apiVersion === "" ? [] : [apiVersion];
+}
+
+// A template as text, with its version and why it opens nothing in the tooltip (P8).
+function TemplateText({ template, why = [] }: { template: ClassTemplate; why?: readonly string[] }) {
   return (
     <Words
-      text={template.form === "reference" ? `${kind} ${template.name}` : `${kind}, inline`}
-      lines={[...(apiVersion === undefined || apiVersion === "" ? [] : [apiVersion]), ...why]}
+      text={templateWords(template)}
+      lines={[...templateVersion(template), ...why]}
       testId={`${TEST_IDS}-template-text`}
     />
   );
@@ -766,13 +776,36 @@ export interface ClusterClassViewProps {
 
 // A template as the page and the panel show it (P8): one of a provider that the view read links to the details of the
 // host, at the version that the class names, over the details of the extension, and says why where it was not read; a
-// kind of Cluster API is text and never opens the details of the host (SPEC-0001, A7).
-function HostTemplate({ template, ...rest }: Omit<ProviderTemplateProps, "template"> & { template: ClassTemplate }) {
+// kind of Cluster API never opens the details of the host (SPEC-0001, A7). Of these, a KubeadmControlPlaneTemplate is a
+// button to its details on the page of the control planes, in the namespace of the class, whatever version the class
+// names: this view reads nothing of it, before the click or after it, and those details say when it is not there. Any
+// other is text.
+function HostTemplate({
+  template,
+  openControlPlane,
+  ...rest
+}: Omit<ProviderTemplateProps, "template"> & {
+  template: ClassTemplate;
+  openControlPlane: ViewHost["openControlPlane"];
+}) {
   if (template.form === "inline") return <TemplateText template={template} />;
 
   const rule = classTemplateRuleOf(template.apiVersion, template.kind);
 
   if (rule === "provider") return <ProviderTemplate template={template} {...rest} />;
+  if (rule === "control-plane-template") {
+    const { name } = template;
+    const { group, kind } = CONTROL_PLANE_TEMPLATE;
+
+    return (
+      <TemplateButton
+        text={templateWords(template)}
+        name={name}
+        door={templateDoorOf(openControlPlane, { group, kind, namespace: rest.namespace, name })}
+        lines={templateVersion(template)}
+      />
+    );
+  }
   return <TemplateText template={template} why={rule === "bootstrap-template" ? [WORDS.noViewYet] : []} />;
 }
 
@@ -886,7 +919,13 @@ export const ClusterClassView = observer(({ source, namespace, name, host, metad
     // A name in a message of a class opens nothing: its templates open from their rows.
     messages: NO_LINKS,
     renderTemplate: (template) => (
-      <HostTemplate template={template} source={source} namespace={namespace} gone={clusterClass === undefined} />
+      <HostTemplate
+        template={template}
+        source={source}
+        namespace={namespace}
+        gone={clusterClass === undefined}
+        openControlPlane={host.openControlPlane}
+      />
     ),
     openCluster: host.openCluster,
     openClustersOfClass: () => host.openClustersOfClass(namespace, name),

@@ -991,6 +991,7 @@ const KubeObjectMeta = vi.fn(
       getName(): string;
       getNs(): string | undefined;
       getOwnerRefs(): { kind: string; name: string }[];
+      metadata?: { managedFields?: { manager?: string; fieldsV1?: unknown }[] };
     };
     hideFields?: string[];
   }) => {
@@ -1014,6 +1015,12 @@ const KubeObjectMeta = vi.fn(
               { key: owner.name, href: `?kube-details=${owner.kind}/${owner.name}` },
               owner.name,
             ),
+          ),
+      // The host opens each entry, on a click, to its `fieldsV1` as YAML; here each is open.
+      !shown.includes("managedFields")
+        ? null
+        : (props.object.metadata?.managedFields ?? []).map((entry, index) =>
+            React.createElement("pre", { key: index }, `${entry.manager} ${JSON.stringify(entry.fieldsV1)}`),
           ),
     );
   },

@@ -50,8 +50,8 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // Those of a MachineSet on the page of the MachineSets (SPEC-0009, P11).
     openMachineSet: (namespace, name) =>
       void extension.navigate(MACHINE_SETS_PAGE, { details: detailsAddressOf(namespace, name) }),
-    // The details of a control plane on the page of the control planes, whose parameter names the kind too (SPEC-0011,
-    // P7, P11).
+    // The details of a control plane, or of a KubeadmControlPlaneTemplate, on the page of the control planes, whose
+    // parameter names the kind too (SPEC-0011, P7, P11, P13; SPEC-0012, P8).
     openControlPlane: (controlPlane) =>
       void extension.navigate(CONTROL_PLANES_PAGE, { details: objectAddressOf(controlPlane) }),
     // The page of a kind with the filter by a Cluster, by the id of the page (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010,

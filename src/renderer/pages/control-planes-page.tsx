@@ -29,12 +29,14 @@
 // when the host registers the API of a kind that it reads (AGENTS.md, "Rules That Fail Silently").
 //
 // The page has one parameter, `details`, which holds `<group>/<Kind>/<namespace>/<name>` of the control plane whose
-// details are open, since two rows of a namespace can share a name (P7): the list sets it, from a click on a row or on
-// its name, which is a button that the keyboard reaches (SPEC-0004, P13), and closing the details clears it; the
-// details are a drawer over the list (SPEC-0004, P15), which reads the templates of the infrastructure machines that the
-// KubeadmControlPlanes name, through the same subscription; no cell of the list shows one. The parameter
-// `cluster` comes with the seventh, with its chip. The page publishes no reads: they would serve the panel in the
-// details of the host, which the sixth registers.
+// details are open, since two rows of a namespace can share a name (P7), or of a KubeadmControlPlaneTemplate, which
+// is no row, whose details read that one template by its name, with one `get` and no store of the page (P13, P15):
+// the list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (SPEC-0004,
+// P13), a button that names a template sets it too, and closing the details clears it; the details are a drawer over
+// the list (SPEC-0004, P15), which reads the templates of the infrastructure machines that the KubeadmControlPlanes
+// name, through the same subscription; no cell of the list shows one. The parameter `cluster` comes with the
+// seventh, with its chip. The page publishes no reads: they would serve the panel in the details of the host, which
+// the sixth registers.
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`: the head of a column, the four cases before the
 // list, the words of the Empty state, the customizer of the header, the model of the list and the effects of its reads,

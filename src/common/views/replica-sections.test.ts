@@ -446,4 +446,15 @@ describe("the rows of the template (SPEC-0010, P2)", () => {
       CLASS_KINDS.map((kind) => rowsOf(kind, templateFieldsOf(FULL)).find(({ id }) => id === "taints")?.note),
     ).toEqual([note, note, undefined]);
   });
+
+  it("of a KubeadmControlPlaneTemplate have no limit of the Node deletion while it is unset, and say what follows its taints, and nothing after readiness gates (SPEC-0011, P13)", () => {
+    const rows = rowsOf("KubeadmControlPlaneTemplate", templateFieldsOf(FULL));
+
+    expect(rowsOf("KubeadmControlPlaneTemplate", templateFieldsOf({}))).toEqual([]);
+    expect(rows.find(({ id }) => id === "node-deletion")?.values).toEqual([{ text: "limit 10s" }]);
+    expect(rows.find(({ id }) => id === "taints")?.note).toBe(
+      "Reach the Node only while the feature gate MachineTaintPropagation is on.",
+    );
+    expect(rows.find(({ id }) => id === "readiness-gates")?.note).toBeUndefined();
+  });
 });

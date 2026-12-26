@@ -27,6 +27,7 @@ import { madeFromOf } from "../../common/views/control-plane-details";
 import { machineDeploymentDetailsOf } from "../../common/views/machine-deployment-details";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
+import { MANAGED_FIELDS_NOT_SHOWN } from "../../common/views/managed-fields";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { tenantWords } from "../../common/views/tenant";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
@@ -635,6 +636,36 @@ describe("the details of a node (P17)", () => {
       screen.getAllByTestId("host-meta").some((meta) => (meta.dataset.fields ?? "").split(" ").includes("annotations")),
     ).toBe(true);
   });
+
+  it.each(["KubeadmConfig", "KubeadmConfigTemplate"])(
+    "say who wrote a %s, and not the managed fields, whose names can hold values of its kubeadm configuration (SPEC-0011, P4)",
+    (kind) => {
+      const view = stateView("healthy", (objects) => {
+        for (const object of objects) {
+          object.metadata.managedFields = [
+            {
+              manager: "kubectl",
+              operation: "Apply",
+              fieldsV1: { "f:spec": { 'k:{"name":"a","value":"marked-extra-argument"}': {} } },
+            },
+          ];
+        }
+      });
+      const id = [...view.tree.nodes.keys()].find((each) => each.startsWith(`bootstrap.cluster.x-k8s.io/${kind}/`));
+
+      rendered(detailsOf(view, id ?? `no ${kind}`));
+      expect(document.documentElement.outerHTML).not.toContain("marked-extra-argument");
+      expect(screen.getByTestId("capi-details-managed-fields").textContent).toBe(
+        `Managed Fieldskubectl: Apply${MANAGED_FIELDS_NOT_SHOWN}`,
+      );
+      cleanup();
+
+      // A Machine holds no kubeadm configuration: the host shows its managed fields.
+      rendered(detailsOf(view, MACHINE));
+      expect(screen.queryByTestId("capi-details-managed-fields")).toBeNull();
+      expect(document.documentElement.outerHTML).toContain("marked-extra-argument");
+    },
+  );
 
   it("say the pause of a node, the phase with its remark, and why a node that cannot be read is not", () => {
     const paused = stateView("healthy", (objects) => {

@@ -35,6 +35,7 @@ import {
   partProblems,
   pngSize,
   rawDigitProblems,
+  readsAsItOpens,
   rowCountProblems,
   rowsOfHeader,
   savedProblems,
@@ -968,6 +969,75 @@ describe("what a reference opened (P10; F17)", () => {
     expect(openedProblems(WHERE, button, { ...shown, states: ["capi-details-not-found"] })).toEqual([
       `${WHERE}: the reference "${text}" opened the state capi-details-not-found`,
     ]);
+  });
+
+  // The same word on the row Made from of a control plane and on the reference of a ClusterClass, whose button says the
+  // kind and the name (SPEC-0011, P7, P13; SPEC-0012, P8).
+  it("hold on the KubeadmControlPlaneTemplate that a button named, at its details on the page of the control planes, and fail on a control plane of its name, on other details, on another page and on details that did not read it (SPEC-0011, P7, P13, P15)", () => {
+    const [group, kind] = ["controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"];
+    const [namespace, name] = ["freelens-capi-healthy", "a-template"];
+    const address = `${group}/${kind}/${namespace}/${name}`;
+    const text = `${kind} ${name}`;
+    const button = { tag: "button" as const, text, opens: `control-plane:${address}` };
+    const shown: Opened = {
+      page: "control-planes",
+      params: { details: address },
+      title: `${kind}: ${name}`,
+      templateShown: true,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string) =>
+      `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter none, not the control plane ${address}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "control-plane", target: address });
+    expect(openedProblems(WHERE, button, shown)).toEqual([]);
+
+    // The title and the address of the template with nothing under them: its one `get`, which leaves as the details open,
+    // had no answer when the wait ended. A refusal, a failure and a template that is gone say their own state, which the
+    // walk reads among those of the list.
+    expect(openedProblems(WHERE, button, { ...shown, templateShown: false })).toEqual([
+      `${WHERE}: the reference "${text}" opened the details of ${address}, which never showed what they read`,
+    ]);
+    for (const state of ["capi-details-unread", "capi-details-not-found"]) {
+      expect(NOT_FOUND_STATES).toContain(state);
+      expect(openedProblems(WHERE, button, { ...shown, templateShown: false, states: [state] })).toEqual([
+        `${WHERE}: the reference "${text}" opened the state ${state}`,
+      ]);
+    }
+
+    // The details of a KubeadmControlPlane of the same name, by its title, and by its address too.
+    const plane = `KubeadmControlPlane: ${name}`;
+    const other = `${group}/KubeadmControlPlane/${namespace}/${name}`;
+
+    expect(openedProblems(WHERE, button, { ...shown, title: plane })).toEqual([
+      problem("control-planes", plane, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...shown, title: plane, params: { details: other } })).toEqual([
+      problem("control-planes", plane, other),
+    ]);
+    // The template of the same name in the namespace of the Cluster, where the class is in another.
+    const elsewhere = `${group}/${kind}/another/${name}`;
+
+    expect(openedProblems(WHERE, button, { ...shown, params: { details: elsewhere } })).toEqual([
+      problem("control-planes", shown.title, elsewhere),
+    ]);
+    // The page of the class that names it, still open.
+    expect(openedProblems(WHERE, button, { ...shown, page: "cluster-classes" })).toEqual([
+      problem("cluster-classes", shown.title, address),
+    ]);
+  });
+
+  it("wait for what the details read as they open for a KubeadmControlPlaneTemplate alone, by the kind of the address (SPEC-0011, P15)", () => {
+    const address = (kind: string, name = "a-name") =>
+      `controlplane.cluster.x-k8s.io/${kind}/freelens-capi-healthy/${name}`;
+
+    expect(readsAsItOpens(address("KubeadmControlPlaneTemplate"))).toBe(true);
+    for (const kind of ["KubeadmControlPlane", "KamajiControlPlane"]) {
+      expect(readsAsItOpens(address(kind))).toBe(false);
+      // A control plane whose name is that of the kind is no template.
+      expect(readsAsItOpens(address(kind, "KubeadmControlPlaneTemplate"))).toBe(false);
+    }
   });
 
   it("hold on the node of a KubeadmConfig that a button of the details of a Machine named, in the tree of its Cluster, and fail on the details of the host, kept open or opened, and on another node (SPEC-0008, Notes and deviations)", () => {

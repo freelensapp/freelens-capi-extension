@@ -13,6 +13,7 @@ import { at, withCondition, withMetadata } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, ipamObjectsOf, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
+import { statusOf } from "../status/index";
 import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
@@ -32,6 +33,7 @@ import { machineKindOf } from "./machine-pool-cells";
 import {
   clusterClassStatusSection,
   controlPlaneStatusSection,
+  controlPlaneTemplateActivities,
   ipAddressClaimStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
@@ -74,7 +76,8 @@ import type { ResolvedReference } from "./references";
 // owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
 // presence alone they say; and the names of the variables and of the patches of the class, with none of their values.
 // And those of a MachinePool, whose sections are those that every view of one shares (SPEC-0010, P1): what its node
-// gives them, and its Status section; and those of a KubeadmControlPlane, by the same rule (SPEC-0011, P5). A value that the fixtures do not hold is written by the case into a copy of a
+// gives them, and its Status section; and those of a KubeadmControlPlane, by the same rule (SPEC-0011, P5). Last, the
+// activities of a KubeadmControlPlaneTemplate, which is no node of the tree (SPEC-0011, P13). A value that the fixtures do not hold is written by the case into a copy of a
 // fixture, which the case says.
 
 interface Writable {
@@ -2206,5 +2209,41 @@ describe("the Status section of an object of the Cluster API Operator, from the 
     expect(section.restsOn.text).toBe("Ready, not written yet");
     expect(section.summary).toBeUndefined();
     expect(section.issues).toEqual([]);
+  });
+});
+
+// A kind with no status, of no Cluster, and in no tree: its activities alone are shown.
+describe("the activities of a KubeadmControlPlaneTemplate (SPEC-0011, P13; SPEC-0003, P16)", () => {
+  function activitiesOf(change: (template: Writable) => void = () => {}) {
+    const template = named(setOf("healthy"), "KubeadmControlPlaneTemplate", "quick-start-control-plane");
+
+    change(template);
+
+    const object = template as unknown as KubeObjectData;
+
+    return controlPlaneTemplateActivities(object, statusOf(object, { now: CAPTURE }));
+  }
+
+  it("are none for one that is not deleting, whatever pause its annotations ask", () => {
+    expect(activitiesOf()).toEqual([]);
+    expect(
+      activitiesOf((template) => {
+        template.metadata = { ...template.metadata, annotations: { "cluster.x-k8s.io/paused": "" } };
+      }),
+    ).toEqual([]);
+  });
+
+  it("are Deleting for one that is deleting, since its deletion timestamp, with no stage, no pause and no other source", () => {
+    const [activity, ...others] = activitiesOf((template) => {
+      template.metadata = { ...template.metadata, deletionTimestamp: at(-30) };
+    });
+
+    expect(others).toEqual([]);
+    expect(activity).toMatchObject({
+      name: "Deleting",
+      mark: { word: "Deleting" },
+      since: { state: "written", text: at(-30) },
+    });
+    expect([activity.stage, activity.pause, activity.source]).toEqual([undefined, undefined, undefined]);
   });
 });

@@ -4,6 +4,7 @@ import { parseDocuments } from "../../../e2e/scripts/yaml.mts";
 import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { POOL_DEFINITIONS } from "../../../test/view-sources";
 import {
+  CONTROL_PLANE_TEMPLATE,
   classReferenceOf,
   classTemplateRuleOf,
   clusterNamesOf,
@@ -16,6 +17,7 @@ import {
   followedReferencesOf,
   isClusterApiKind,
   isKubeadmControlPlane,
+  isKubeadmControlPlaneTemplate,
   isTemplateKind,
   machinePoolObjectReferencesOf,
   machineReferencesOf,
@@ -342,6 +344,24 @@ describe("the KubeadmControlPlane (SPEC-0011, P1)", () => {
     ["controlplane.cluster.x-k8s.io", "KamajiControlPlane"],
   ])("is not %s %s", (group, kind) => {
     expect(isKubeadmControlPlane(group, kind)).toBe(false);
+  });
+});
+
+describe("the KubeadmControlPlaneTemplate (SPEC-0011, P7, P13)", () => {
+  it("is the kind of that name in its group, the one that an address of its details names", () => {
+    const { group, kind } = CONTROL_PLANE_TEMPLATE;
+
+    expect([group, kind]).toEqual(["controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"]);
+    expect(isKubeadmControlPlaneTemplate(group, kind)).toBe(true);
+  });
+
+  it.each([
+    ["controlplane.example.com", "KubeadmControlPlaneTemplate"],
+    ["", "KubeadmControlPlaneTemplate"],
+    ["controlplane.cluster.x-k8s.io", "KubeadmControlPlane"],
+    ["controlplane.cluster.x-k8s.io", "KamajiControlPlaneTemplate"],
+  ])("is not %s %s", (group, kind) => {
+    expect(isKubeadmControlPlaneTemplate(group, kind)).toBe(false);
   });
 });
 

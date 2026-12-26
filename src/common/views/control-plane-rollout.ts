@@ -110,7 +110,7 @@ export interface ControlPlaneCertificates {
 }
 
 // A value as the object writes it: a number, or a text that is not empty; undefined while unset.
-function asWritten(value: unknown): string | undefined {
+export function asWritten(value: unknown): string | undefined {
   return typeof value === "number" ? String(value) : textOf(value) || undefined;
 }
 

@@ -429,6 +429,7 @@ export function largeSizeProblems(
 export const NOT_FOUND_STATES = [
   "capi-details-not-found",
   "capi-details-not-read",
+  "capi-details-unread",
   "capi-details-invalid",
   "capi-tree-not-found",
   "capi-tree-details-absent",
@@ -444,13 +445,15 @@ export type Reference =
   | { readonly tag: "button"; readonly text: string; readonly opens: string };
 
 // What the frame showed once the reference was followed: the parameters of its address, the title of the drawer of the
-// extension and that of the details of the host over it, with the words of those details, the title of the page of
-// the tree, the test ids of the states of an object that is not found that it shows, the row of the tree that is
-// active, and the GETs answered 404 meanwhile.
+// extension, with whether it shows a KubeadmControlPlaneTemplate that was read (`readsAsItOpens`), and that of the
+// details of the host over it, with the words of those details, the title of the page of the tree, the test ids of the
+// states of an object that is not found that it shows, the row of the tree that is active, and the GETs answered 404
+// meanwhile.
 export interface Opened {
   readonly page: string;
   readonly params: Readonly<Record<string, string>>;
   readonly title: string;
+  readonly templateShown?: boolean;
   readonly treeTitle?: string;
   readonly hostTitle?: string;
   readonly hostText?: string;
@@ -468,6 +471,13 @@ export function opensOf(value: string): { readonly what: string; readonly target
   const at = value.indexOf(":");
 
   return at === -1 ? { what: value, target: "" } : { what: value.slice(0, at), target: value.slice(at + 1) };
+}
+
+// Whether the address that a `control-plane` names, `<group>/<Kind>/<namespace>/<name>`, is that of a
+// KubeadmControlPlaneTemplate, the one kind whose details send a `get` of their object as they open, so that their title
+// shows before the answer (SPEC-0011, P15). The details of the other kinds take their object from stores.
+export function readsAsItOpens(target: string): boolean {
+  return target.split("/")[1] === "KubeadmControlPlaneTemplate";
 }
 
 // The pages that a button of the details of a Cluster opens with the filter by that Cluster, and what their lists hold
@@ -618,19 +628,25 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachineSet ${target}`,
             ];
-      // The details of that control plane, of any provider, over the list of the page of the control planes, whose value
-      // names the kind too, by their title, and no filter (SPEC-0011, P7, P11).
+      // The details of that control plane, of any provider, or of that KubeadmControlPlaneTemplate, over the list of the
+      // page of the control planes, whose value names the kind too, by their title, and no filter (SPEC-0011, P7, P11,
+      // P13). The title of a template comes before its read has ended, so its details show it too, or one of the states.
       case "control-plane": {
         const [, kind, , controlPlane] = target.split("/");
 
-        return opened.page === "control-planes" &&
-          opened.params.details === target &&
-          opened.title === `${kind}: ${controlPlane}` &&
-          (opened.params.cluster ?? "") === ""
-          ? []
-          : [
-              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the control plane ${target}`,
-            ];
+        if (
+          opened.page !== "control-planes" ||
+          opened.params.details !== target ||
+          opened.title !== `${kind}: ${controlPlane}` ||
+          (opened.params.cluster ?? "") !== ""
+        ) {
+          return [
+            `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the control plane ${target}`,
+          ];
+        }
+        return readsAsItOpens(target) && opened.templateShown !== true && opened.states.length === 0
+          ? [`${name} opened the details of ${target}, which never showed what they read`]
+          : [];
       }
       // The page of the Machines with the filter by that owner (SPEC-0010, P3, P9; SPEC-0011, P11).
       case "owner":

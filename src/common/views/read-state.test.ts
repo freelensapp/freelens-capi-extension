@@ -9,6 +9,7 @@ import {
   isListReady,
   isLoaded,
   isNotFollowed,
+  isNotFound,
   listNotices,
   listNoticesOfSources,
   listOutcome,
@@ -128,6 +129,44 @@ describe("a failure", () => {
 
   it("never reads the text: a message that says 403 is no refusal", () => {
     expect(failureOf(new Error("403 Forbidden")).refused).toBe(false);
+  });
+
+  // The error that the client of the host makes of an answer with another code than 403, which is no `Error`: its code is
+  // a getter (freelens:packages/utility-features/json-api/src/json-api.ts:227-265, at v2.2.0).
+  const parsed = (code: number) =>
+    Object.create({
+      get code() {
+        return code;
+      },
+    }) as unknown;
+
+  it.each<[string, unknown]>([
+    ["the parsed error of the host, by its getter", parsed(404)],
+    ["a Status", { kind: "Status", code: 404 }],
+    ["the cause of an error", new Error("Failed to load", { cause: { kind: "Status", code: 404 } })],
+    ["the cause of the cause of an error", new Error("a", { cause: new Error("b", { cause: parsed(404) }) })],
+  ])("says that the object is not there for a 404 in %s (SPEC-0011, P15)", (_name, error) => {
+    expect(isNotFound(error)).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ["a refusal", refusal("a")],
+    ["another code of the host", parsed(500)],
+    ["a text that says 404", new Error("404 page not found")],
+    ["a thrown string", "404"],
+    ["a code that is a text", { code: "404" }],
+    ["nothing", undefined],
+    ["null", null],
+  ])("does not say that the object is not there for %s: it reads the code alone (SPEC-0011, P15)", (_name, error) => {
+    expect(isNotFound(error)).toBe(false);
+  });
+
+  it("ends on a chain of causes that closes on itself", () => {
+    const one = new Error("one");
+    const other = new Error("other", { cause: one });
+
+    one.cause = other;
+    expect(isNotFound(one)).toBe(false);
   });
 });
 

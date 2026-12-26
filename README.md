@@ -129,9 +129,10 @@ permission it takes, and what rests on it reads Not known or N/A.
 
 ### controlplane.cluster.x-k8s.io
 
-| API Version | Kind                  | Scope      | Description                                                                                                                                                                        |
-| ----------- | --------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1beta2     | `KubeadmControlPlane` | Namespaced | The kubeadm control planes of the workload clusters: a page with their list and details, the members of each among them, which lists the control planes of the other providers too |
+| API Version | Kind                          | Scope      | Description                                                                                                                                                                        |
+| ----------- | ----------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1beta2     | `KubeadmControlPlane`         | Namespaced | The kubeadm control planes of the workload clusters: a page with their list and details, the members of each among them, which lists the control planes of the other providers too |
+| v1beta2     | `KubeadmControlPlaneTemplate` | Namespaced | The templates of those control planes, which the ClusterClasses name: their details, on the page of the control planes, with no list                                               |
 
 ### ipam.cluster.x-k8s.io
 
@@ -428,6 +429,25 @@ that configuration, and no view reads or shows one. The page lists no
 KubeadmControlPlaneTemplate and no KubeadmConfig, also when a Cluster names one
 of them as its control plane.
 
+The details of a KubeadmControlPlaneTemplate open on that page, from the
+KubeadmControlPlane that was made from it and from the ClusterClass that names
+it. Each time they open, and only then, the extension reads:
+
+| Read                                    | Group                           | Resources                      |
+| --------------------------------------- | ------------------------------- | ------------------------------ |
+| The one template whose details are open | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanetemplates` |
+
+with one request, by its name in its namespace, whatever namespaces the filter
+selects. It needs `get` there and nothing more: no view lists or watches the
+kind, and the permission may be limited to the names of the templates. The
+answer holds, in clear, the kubeadm configuration of that one template, which
+can hold the content of files, join tokens and the hashes of passwords: the
+extension types no field of it and never shows it, and a row of the details says
+so. The details do not follow the template: they say when it was read, and read
+it again when they open again. Without the permission they say that it could not
+be read, with the message of the cluster and the permission; every other view
+stays as it is, since none reads the template.
+
 The page of the ClusterClasses reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
 more of them than a page watches one by one (below). The details of a
@@ -457,12 +477,13 @@ itself, and the page says over its list which it could not read. In the details
 such a template is text, with why. Of a template the two read whether it is
 there, and what its link needs. Neither lists the KubeadmConfigTemplates or the
 KubeadmControlPlaneTemplates, whose lists return, in clear, the content of the
-files that the spec of each holds: the details show them as text. The details of
-a class that do not take the reads of the page, as those of a class in a
-namespace that the filter does not select, count the Clusters of the namespace
-of the class alone, and say so. The list of the ClusterClasses returns each
-class whole, the values of its variables and its patches included: the views
-read none of those.
+files that the spec of each holds: the details show a KubeadmConfigTemplate as
+text, and a KubeadmControlPlaneTemplate as a button that opens its details,
+above, and reads nothing of it. The details of a class that do not take the
+reads of the page, as those of a class in a namespace that the filter does not
+select, count the Clusters of the namespace of the class alone, and say so. The
+list of the ClusterClasses returns each class whole, the values of its variables
+and its patches included: the views read none of those.
 
 The page of the IP addresses reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
@@ -538,8 +559,9 @@ extension offers neither.
 
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
-a ClusterClass, an IPAddressClaim or a node of the tree, end with the events
-about it. While they are open, the extension reads:
+a KubeadmControlPlaneTemplate, a ClusterClass, an IPAddressClaim or a node of
+the tree, end with the events about it. While they are open, the extension
+reads:
 
 | Read                                               | Group          | Resources |
 | -------------------------------------------------- | -------------- | --------- |
@@ -638,19 +660,23 @@ expiry of their certificates at which it rolls them,
 `spec.rollout.before.certificatesExpiryDays`, and of its remediation the number
 of the retries, the retry period and the min healthy period, never its kubeadm
 configuration, and no field of the spec of a KubeadmConfig or of its template.
-Of the spec of a
+Of the spec of a KubeadmControlPlaneTemplate it reads the labels and the
+annotations of the control planes made from it and, of what the template gives
+them, the same fields but those that the kind does not have, the replicas, the
+version, the reference to the template of the infrastructure machines and the
+readiness gates, and never the kubeadm configuration. Of the spec of a
 KamajiControlPlane it reads its replicas and its version, whether it has a
-machine template, and the reference to the template of its Machines under it,
-as the tree reads it of any control plane, and whether it names a cluster of
-its own for its tenant, never the fields under that reference, which name a
-Secret. The list of `kubeadmconfigs` that the tree reads returns, in clear, the
-join tokens and the content of the files that the spec of each KubeadmConfig
-holds: the extension types none of those fields and shows none of them, and
-the tree is the one view that lists the kind, but for a Cluster whose own
-reference names a KubeadmConfig, which Cluster API never writes, whose kind is
-then read as the control plane or the infrastructure cluster that the Cluster
-names. Every view opens a KubeadmConfig at its node in the tree, never at the
-details of Freelens, which hold its edit, its delete and its whole content.
+machine template, and the reference to the template of its Machines under it, as
+the tree reads it of any control plane, and whether it names a cluster of its
+own for its tenant, never the fields under that reference, which name a Secret.
+The list of `kubeadmconfigs` that the tree reads returns, in clear, the join
+tokens and the content of the files that the spec of each KubeadmConfig holds:
+the extension types none of those fields and shows none of them, and the tree is
+the one view that lists the kind, but for a Cluster whose own reference names a
+KubeadmConfig, which Cluster API never writes, whose kind is then read as the
+control plane or the infrastructure cluster that the Cluster names. Every view
+opens a KubeadmConfig at its node in the tree, never at the details of Freelens,
+which hold its edit, its delete and its whole content.
 
 ## Install
 

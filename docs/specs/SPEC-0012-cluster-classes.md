@@ -3814,11 +3814,14 @@ milestone:
 - **How the session finds a class.** Most sets name their class `quick-start`,
   and the search reads names of templates that no cell shows, so the session
   searches the namespace of a class and takes the row by its address.
-- **The two kubeadm templates in the check of "Safety".** The tree reads them,
-  so the session looks for their requests only in the windows in which the frame
-  shows the page of the ClusterClasses or the details of the host of a class.
-  The Secrets, `v1beta1` and the definitions of the templates are looked for
-  from the moment at which the frame first showed the page.
+- **The two kubeadm templates in the check of "Safety".** The tree lists the
+  KubeadmConfigTemplates, and the details of a KubeadmControlPlaneTemplate,
+  which the button of a class opens on the page of the control planes, get the
+  one that they show (SPEC-0011, P15). So the session looks for the requests of
+  the two kinds only in the windows in which the frame shows the page of the
+  ClusterClasses or the details of the host of a class. The Secrets, `v1beta1`
+  and the definitions of the templates are looked for from the moment at which
+  the frame first showed the page.
 - **The steps of P16 between the floors.** The session reads the two tables at
   three widths more, between 725 px and the wider of the two floors, and checks
   the order of the steps by the width of the column that gives way first,

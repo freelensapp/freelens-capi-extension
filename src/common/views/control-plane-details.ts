@@ -22,7 +22,7 @@ import { nextChangeOf } from "./next-change";
 import { controlPlaneStatusSection } from "./node-details";
 import { annotationOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { clusterRefusal, referenceView } from "./reference-sections";
-import { controlPlaneTemplateOf } from "./references";
+import { classReferenceOf, controlPlaneTemplateOf, isKubeadmControlPlaneTemplate } from "./references";
 import { TOPOLOGY_OWNED } from "./replica-cells";
 import { counterRows, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
 import { controlPlaneNodeUnit, replicaCounters } from "./tree-cells";
@@ -34,6 +34,7 @@ import type { ContextIndex, ControlPlaneRow, MachineClusterInput, ProviderKindOb
 import type { ControlPlaneMembers, ControlPlaneMembersInput } from "./control-plane-members";
 import type { ControlPlaneCertificates, ControlPlaneRemediation, ControlPlaneRollout } from "./control-plane-rollout";
 import type { NodeStatusSection } from "./node-details";
+import type { OwnerAddress } from "./owner-address";
 import type { ClusterPlace, ObjectReference } from "./reference-sections";
 import type { ReplicasSetBy } from "./replica-cells";
 import type { CounterRow, TemplateFields, TopologyRow, VersionRows } from "./replica-sections";
@@ -60,6 +61,13 @@ export interface MadeFrom {
   readonly group: string | undefined;
 }
 
+// Where the details of that template are, for a KubeadmControlPlaneTemplate alone (P13): its address, with the namespace
+// of the class that the Cluster of the control plane names; or why the view does not know it, while it does not know that
+// Cluster or the class.
+export type MadeFromTemplate =
+  | { readonly state: "known"; readonly address: OwnerAddress }
+  | { readonly state: "unknown"; readonly why: readonly string[] };
+
 export interface ControlPlanePlace {
   // The Cluster by P2, the words of its cell in the list, and the lines under it, that other Clusters name the control
   // plane too among them.
@@ -69,6 +77,8 @@ export interface ControlPlanePlace {
   readonly topology: TopologyRow;
   // Undefined for a control plane that carries neither annotation: no row.
   readonly madeFrom: MadeFrom | undefined;
+  // Undefined for a template of another kind, which opens nothing.
+  readonly madeFromTemplate: MadeFromTemplate | undefined;
 }
 
 // Replicas ("The details", 4)
@@ -109,15 +119,44 @@ export interface ControlPlaneDetails {
 const CLONED_FROM_GROUP_KIND = "cluster.x-k8s.io/cloned-from-groupkind";
 const CLONED_FROM_NAME = "cluster.x-k8s.io/cloned-from-name";
 
-// The template that the annotations of a control plane name ("The details", 3; fact 3). The first holds the kind and the
-// group as one word, `<Kind>.<group>`, split at its first dot, since a kind has none and a group has some.
-export function madeFromOf(object: KubeObjectData): MadeFrom | undefined {
+// What the two annotations of a control plane say of the template that it was made from (fact 3). The first holds the
+// kind and the group as one word, `<Kind>.<group>`, split at its first dot, since a kind has none and a group has some.
+function clonedFrom(object: KubeObjectData): { group: string | undefined; kind: string; name: string } {
   const written = annotationOf(object, CLONED_FROM_GROUP_KIND) ?? "";
   const dot = written.indexOf(".");
-  const kind = dot === -1 ? written : written.slice(0, dot);
-  const text = [kind, annotationOf(object, CLONED_FROM_NAME) ?? ""].filter((word) => word !== "").join(" ");
 
-  return text === "" ? undefined : { text, group: dot === -1 ? undefined : written.slice(dot + 1) };
+  return {
+    group: dot === -1 ? undefined : written.slice(dot + 1),
+    kind: dot === -1 ? written : written.slice(0, dot),
+    name: annotationOf(object, CLONED_FROM_NAME) ?? "",
+  };
+}
+
+// The template that the annotations of a control plane name ("The details", 3).
+export function madeFromOf(object: KubeObjectData): MadeFrom | undefined {
+  const { group, kind, name } = clonedFrom(object);
+  const text = [kind, name].filter((word) => word !== "").join(" ");
+
+  return text === "" ? undefined : { text, group };
+}
+
+// Where the KubeadmControlPlaneTemplate that a control plane was made from opens (P13; SPEC-0001, R3.12, R3.13).
+// The annotations give no namespace: the template is in that of the class that the Cluster of the control plane names,
+// which the view knows only with that Cluster.
+export function madeFromTemplateOf(row: ControlPlaneRow): MadeFromTemplate | undefined {
+  const { group = "", kind, name } = clonedFrom(row.object);
+
+  if (!isKubeadmControlPlaneTemplate(group, kind) || name === "") return undefined;
+  if (row.cluster.state !== "named") {
+    return { state: "unknown", why: [CONTROL_PLANE_DETAIL_WORDS.madeFromNamespace, ...clusterCell(row).tooltip] };
+  }
+
+  const reference = classReferenceOf(row.cluster.object);
+
+  if (reference?.namespace === undefined) {
+    return { state: "unknown", why: [CONTROL_PLANE_DETAIL_WORDS.madeFromNoClass] };
+  }
+  return { state: "known", address: { group, kind, namespace: reference.namespace, name } };
 }
 
 // How the view read the Cluster of a control plane, in the terms of the Cluster of every other kind (P2).
@@ -146,6 +185,7 @@ function placeSection(index: ContextIndex, row: ControlPlaneRow): ControlPlanePl
         : undefined,
     topology: topologyRow(labelOf(object, TOPOLOGY_OWNED) !== undefined),
     madeFrom: madeFromOf(object),
+    madeFromTemplate: madeFromTemplateOf(row),
   };
 }
 

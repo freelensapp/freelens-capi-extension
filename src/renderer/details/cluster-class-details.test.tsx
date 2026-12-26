@@ -66,8 +66,8 @@ vi.mock("../../common/views/cluster-class-details", { spy: true });
 // The cases of SPEC-0012, "Tests", "Unit", `cluster-class-details.test.tsx`: the sections of the details of a class from
 // the classes of the fixtures and from copies of them for what no fixture holds, each left out when it has nothing to
 // show and inside its error boundary; the door of the count of its Clusters and those of the Clusters that the row
-// Topology names; the link of a template of a provider that the view read, and the text of every other with why (P8,
-// P13); the two tables, their columns, what gives way in them and the box that scrolls (P16); that nothing of a
+// Topology names; the link of a template of a provider that the view read, the button of a KubeadmControlPlaneTemplate,
+// for which the view asks nothing, and the text of every other with why (P8, P13); the two tables, their columns, what gives way in them and the box that scrolls (P16); that nothing of a
 // variable and of a patch but what P1 lists is in the page, in a tooltip or in an attribute; the sections equal between
 // the page, the panel, a view with stores of its own and the tree, but for what P7 says; whose reads a view takes (P14);
 // its states; and the events of the class after its sections, in the page and in the tree, never in the panel (SPEC-0017,
@@ -616,14 +616,94 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     expect(index.mock.calls).toHaveLength(renders);
   });
 
-  it("are text, never a link, for the two kinds of kubeadm, one with the words that it has no view yet, a line of its tooltip as the session reads it", async () => {
+  it("are a button to its details for a KubeadmControlPlaneTemplate, in the namespace of the class, on the page and in the panel (SPEC-0011, P7, P13)", async () => {
+    const [group, kind] = ["controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"];
+    const name = "topology-full-control-plane";
+
+    for (const place of ["page", "panel"]) {
+      const viewHost = viewHostOfMocks();
+      const withdraw = place === "panel" ? published(sourceWith()) : () => undefined;
+      const { unmount } = place === "panel" ? panel(viewHost) : page(undefined, undefined, viewHost);
+
+      await settle();
+
+      const row = screen.getByTestId(`${T}-control-plane-template`);
+      const button = within(row).getByRole("button");
+
+      // The text of the row, in the button and not beside it.
+      expect(wordsOf(row.querySelector(".value") as Element), place).toBe(`${kind} ${name}`);
+      expect(button.textContent, place).toBe(`${kind} ${name}`);
+      expect(button.getAttribute("aria-label"), place).toBe(`Open ${kind} ${name}`);
+      expect(targetsOf(row), place).toEqual([`control-plane:${group}/${kind}/${SPACE}/${name}`]);
+      expect(tooltipsOf(row), place).toBe(`${group}/v1beta2`);
+
+      fireEvent.click(button);
+      expect(viewHost.openControlPlane.mock.calls, place).toEqual([[{ group, kind, namespace: SPACE, name }]]);
+      expect(host.navigate, place).not.toHaveBeenCalled();
+      unmount();
+      withdraw();
+    }
+  });
+
+  it("say in the tooltip of that button the version that the class names, which its address leaves out", () => {
+    page((clusterClass) => {
+      clusterClass.spec.controlPlane.templateRef.apiVersion = "controlplane.cluster.x-k8s.io/v1beta1";
+    });
+
+    const row = screen.getByTestId(`${T}-control-plane-template`);
+
+    expect(tooltipsOf(row)).toBe("controlplane.cluster.x-k8s.io/v1beta1");
+    expect(targetsOf(row)).toEqual([
+      `control-plane:controlplane.cluster.x-k8s.io/KubeadmControlPlaneTemplate/${SPACE}/topology-full-control-plane`,
+    ]);
+  });
+
+  it("are text for a KubeadmControlPlaneTemplate written inline, which has no name to open", () => {
+    page((clusterClass) => {
+      const { controlPlane } = clusterClass.spec;
+
+      delete controlPlane.templateRef;
+      controlPlane.template = {
+        apiVersion: "controlplane.cluster.x-k8s.io/v1beta2",
+        kind: "KubeadmControlPlaneTemplate",
+      };
+    });
+
+    const row = screen.getByTestId(`${T}-control-plane-template`);
+
+    expect(wordsOf(row)).toContain("KubeadmControlPlaneTemplate, inline");
+    expect(targetsOf(row)).toEqual([]);
+  });
+
+  it("ask for nothing of the KubeadmControlPlaneTemplate, before the click or after it, with the stores of the view too (P8, P13)", async () => {
+    serveObjects();
+
+    const apiVersion = "controlplane.cluster.x-k8s.io/v1beta2";
+    const reads = { get: vi.fn(), list: vi.fn(), watch: vi.fn() };
+    const apiBase = `/apis/${apiVersion}/kubeadmcontrolplanetemplates`;
+
+    host.registerApi({
+      kind: "KubeadmControlPlaneTemplate",
+      apiVersionWithGroup: apiVersion,
+      apiBase,
+      apiResource: "kubeadmcontrolplanetemplates",
+      isNamespaced: true,
+      ...reads,
+    });
+    panel();
+    await settle();
+    fireEvent.click(within(screen.getByTestId(`${T}-control-plane-template`)).getByRole("button"));
+    await settle();
+
+    for (const read of Object.values(reads)) expect(read).not.toHaveBeenCalled();
+    expect(host.stores.has(apiBase)).toBe(false);
+  });
+
+  it("are text, never a link, for a KubeadmConfigTemplate, with the words that it has no view yet, a line of its tooltip as the session reads it", async () => {
     page();
 
-    const controlPlane = screen.getByTestId(`${T}-control-plane-template`);
     const bootstrap = screen.getAllByTestId(`${T}-worker-bootstrap`)[0];
 
-    expect(targetsOf(controlPlane)).toEqual([]);
-    expect(tooltipsOf(controlPlane)).toBe("controlplane.cluster.x-k8s.io/v1beta2");
     expect(targetsOf(bootstrap)).toEqual([]);
 
     const tooltip = within(bootstrap).getByTestId(`${T}-template-text-tooltip`);

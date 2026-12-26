@@ -4,10 +4,10 @@
  */
 
 // What the details of a kind with replicas share (SPEC-0010, P2): a MachinePool, a KubeadmControlPlane (SPEC-0011, "The
-// details"), a MachineDeployment (SPEC-0009, P7) and the parts of a ClusterClass, which take the rows of the template
-// alone (SPEC-0012, P10), now, and, as the fifth part of SPEC-0009 brings its details, a MachineSet (P7). Four groups of
-// rows, as pure functions of plain data, each placed by the details that call them, and drawn by
-// `src/renderer/details/replica-sections.tsx`:
+// details"), a MachineDeployment (SPEC-0009, P7) and, for the rows of the template alone, a KubeadmControlPlaneTemplate
+// (SPEC-0011, P13) and the parts of a ClusterClass (SPEC-0012, P10), now, and, as the fifth part of SPEC-0009 brings its
+// details, a MachineSet (P7). Four groups of rows, as pure functions of plain data, each placed by the details that call
+// them, and drawn by `src/renderer/details/replica-sections.tsx`:
 //
 // - the counters, each with the word of what it counts and its tooltip, which the caller gives;
 // - who sets the replicas, with the answers and the bounds that the caller gives;
@@ -19,7 +19,8 @@
 // counter reads, who sets the replicas and the versions reported, are those of the cells of the lists
 // (`replica-cells.ts`), so that an object reads alike in its list and in its details. The row Topology of the section
 // Place, which every kind with replicas has too (SPEC-0010, P1; SPEC-0009, P7), is here with them, and so is the instant
-// of the row Rollout after, which a KubeadmControlPlane and a MachineDeployment have (SPEC-0011, P12; SPEC-0009, P9).
+// of the row Rollout after, which a KubeadmControlPlane, its template and a MachineDeployment have (SPEC-0011, P12, P13;
+// SPEC-0009, P9).
 
 import { annotationsOf } from "./annotations";
 import { startOf } from "./certificates";
@@ -196,6 +197,8 @@ export type TemplateKind =
   | "MachineSet"
   | "MachinePool"
   | "KubeadmControlPlane"
+  // Its template (SPEC-0011, P13), whose unset fields decide nothing either.
+  | "KubeadmControlPlaneTemplate"
   // The parts of a class (SPEC-0012, P10): its control plane, a class of MachineDeployments and one of MachinePools. An
   // unset field of a class decides nothing, so every row of them hides while its field is unset.
   | "ControlPlaneClass"
@@ -282,6 +285,7 @@ const WORDS_BY_KIND: Readonly<
     taints: `${MACHINE_DETAIL_WORDS.taintsNote}.`,
     gates: CONTROL_PLANE_DETAIL_WORDS.gatesNote,
   },
+  KubeadmControlPlaneTemplate: { unsetNodeDeletion: undefined, taints: `${MACHINE_DETAIL_WORDS.taintsNote}.` },
   ControlPlaneClass: { unsetNodeDeletion: undefined, taints: `${MACHINE_DETAIL_WORDS.taintsNote}.` },
   MachineDeploymentClass: { unsetNodeDeletion: undefined, taints: `${MACHINE_DETAIL_WORDS.taintsNote}.` },
   MachinePoolClass: { unsetNodeDeletion: undefined, taints: undefined },
