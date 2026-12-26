@@ -550,6 +550,11 @@ Decided while drafting, under the delegation of the maintainer for M2:
 
 Not checked, and to check in the pull request named:
 
+- The section in a narrow window, where a long message wraps and nothing scrolls
+  sideways, and in a light and in a dark theme, which no unit test shows
+  (first). A static page with the markup of the section and the stylesheets of
+  the host, not the app, showed both so at drawers of 300 to 1000 px; under 725
+  px some heads of the columns end in an ellipsis, as the host cuts them.
 - The width of the tree with the new column at 1280 and 1024 px (second).
 - E12, which no pinned source shows. The session writes the counts and deletes
   an Event itself, so it proves how a folded event and one that went are shown,
@@ -557,3 +562,62 @@ Not checked, and to check in the pull request named:
 - The recorders of the Cluster API Operator and of the control plane provider of
   SPEC-0028: a search of the same three calls found none at their pins; other
   ways of writing an event were not searched.
+
+Decided while implementing the first pull request, on 2026-12-25, under the
+delegation for M2, and not by the maintainer:
+
+| Rule   | Decision                                                                                                                                  | Why, in one line                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| P1, P4 | One component, `ObjectEvents`, holds the sections of a drawer and draws the first line, those sections and `EventsSection`, in this order | The first line and the last section share one read, and a later drawer takes both with one line (AGENTS.md, "Renderer Components") |
+| P4     | The first line stands above the one that says that the object is not there any more                                                       | It is the first line of the drawer, as P4 says                                                                                     |
+| P4     | A message that holds an address shows as written, as text and never as a link                                                             | The row of SPEC-0014, P12 that cuts an address is of other messages, not of an event                                               |
+| P4     | An event of one of the two reasons, with no message, reads N/A                                                                            | Nothing is kept back there, and the words of P4 would say that something is                                                        |
+| P4     | A Warning with no reason reads "Newest warning: N/A", and a row with no reason has no link                                                | A missing value is N/A, and N/A is no name for a link                                                                              |
+| P4     | A reason breaks between the words of its name, and the source has a little more room than in the host                                     | `SuccessfulScale` and `machinedeployment-controller` broke inside a word in the app                                                |
+| P4, P6 | The words of the section live in `src/common/views/events.ts`                                                                             | They stand beside the rows and the states that they say, and a test reads them there                                               |
+| P6     | A later read that failed and left no row shows its words alone, never those of Empty                                                      | Whether an event is there is what the view does not know                                                                           |
+| P6     | No button reads the events again                                                                                                          | The store tries a watch again by itself, and opening the details again reads anew                                                  |
+| P6     | Not followed is said of a watch that the cluster answers with 403, and of no other answer                                                 | The store of the host ends a watch answered with 401 or 404, and tells no view; it tries again after any other                     |
+| P6     | The states come from the reducer of the reads and the adapter of the stores that every view has (SPEC-0004, P25)                          | A failure is read in one way; the value `events` of `KindFeeds` comes with the tree (P12)                                          |
+| P6     | The events of an object that is gone stay in the details of a Machine, of a MachineDeployment and of a MachinePool                        | Those are the drawers that keep their sections; the others say in their place that the object is not there                         |
+| P6     | A watch that the cluster refuses is ended in `eventsStoreOf`                                                                              | The read of the tree, which is to use it, takes the same rule with no code of its own                                              |
+| P5     | The error boundary of the section and of the first line resets on the version of every event                                              | A count and a newest event can stay the same while the event that failed changes                                                   |
+| Safety | The case names the group `events.k8s.io`, `EventStore` and `KubeEventData` too                                                            | A module could reach the Events of the host by each of them                                                                        |
+| Safety | A case checks that no field of a row holds a message of the two reasons                                                                   | The cut is proved on what a view gets, not on the call alone                                                                       |
+
+The drawers that this pull request finds, joined with the details of the
+MachinePools (SPEC-0010) and with the page of the MachineDeployments
+(SPEC-0009), decided the same way: the view of one MachinePool takes the section
+and the first line where it shows the metadata of the host, as the views of a
+Cluster and of a Machine do, so its panel has neither (P7); and the shell of the
+kinds whose whole details are not there yet
+(`src/renderer/details/kind-details-drawer.tsx`) takes them once for all of
+these kinds, the MachineDeployments today. A pull request that gives one of them
+a view of its own adds `ObjectEvents` there.
+
+The tests that compare the sections of a Machine or of a MachinePool in their
+three places leave the events out, which the panel has not (P7), and those that
+count the stores that a view builds leave out the store of the events, which is
+no store of the view (P2).
+
+The walk of SPEC-0007 follows one link of the section for each entry, and not
+every one, which the notes of that spec record.
+
+The details of a node of the tree (SPEC-0005, P17) take the section and the
+first line with this pull request too, as P1 says, which "Changes to the
+approved specs" does not name for SPEC-0005: its note comes with the second pull
+request, which changes its page.
+
+What the next two pull requests find ready:
+
+- the second, for the tree: `eventsStoreOf` of
+  `src/renderer/reads/events-read.ts`, given the selector `type=Warning` and
+  what to call when the cluster refuses the watch; `isAbout`, for P9, and
+  `EVENTS_PERMISSION`, for P12, of `src/common/views/events.ts`;
+- the third, for the restricted case: `selectedListsNotRefused` of
+  `integration/__tests__/expected-refusals.ts`, which finds the refused lists of
+  the events of one object and which no session calls since this pull request.
+
+SPEC-0014 to SPEC-0016, whose messages the same function cuts (SPEC-0014, P12),
+find `shownMessage` with the row of the events alone: each adds its own member of
+`MessageSource`.

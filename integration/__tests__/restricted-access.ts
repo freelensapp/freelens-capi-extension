@@ -10,13 +10,13 @@
 // name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 //
 // What an identity may read is said as an access: in `default` and in the namespaces of the fixtures, every kind that
-// the page of the Clusters, the tree of a Cluster and the page of the Machines (SPEC-0008) read but those that the
-// access refuses there, or every such kind over the whole cluster; the definitions, listed, or read by their names
-// alone; the kinds of the read of the providers, which every view makes over the whole cluster (SPEC-0006, P3, P20),
-// granted apart, over the whole cluster or in some namespaces, and by default nowhere but what the start page of the
-// host reads; and in every access, the namespaces over the whole cluster, as the frame of a cluster lists them, and
-// what the start page of the host reads in `default`, so that no other read of the session is refused. Every role
-// grants `get`, `list` and `watch` alone.
+// the page of the Clusters, the tree of a Cluster and the page of the Machines (SPEC-0008) read, and the events, which
+// the details of an object read in its namespace (SPEC-0017, P2), but those that the access refuses there, or every
+// such kind over the whole cluster; the definitions, listed, or read by their names alone; the kinds of the read of the
+// providers, which every view makes over the whole cluster (SPEC-0006, P3, P20), granted apart, over the whole cluster
+// or in some namespaces, and by default nowhere but what the start page of the host reads; and in every access, the
+// namespaces over the whole cluster, as the frame of a cluster lists them, and what the start page of the host reads in
+// `default`, so that no other read of the session is refused. Every role grants `get`, `list` and `watch` alone.
 
 import { IDENTITY_NAMESPACE } from "../../e2e/scripts/commands.mts";
 import { printedObjects } from "../../e2e/scripts/fixtures.mts";
@@ -127,13 +127,20 @@ export const PROVIDER_KINDS: readonly Kind[] = [
   KAMAJI_CONTROL_PLANE,
 ];
 
+// The events of the core group, which the details of an object list and watch in its namespace (SPEC-0017, P2), and
+// which the details of the host, open over a page, list too: those of each namespace of the filter, for their store,
+// and those of their object alone, by a field selector, in its namespace
+// (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161).
+export const EVENTS: Kind = { group: "", version: "v1", plural: "events" };
+
 // Every kind that an access grants or refuses.
-export const READ_KINDS: readonly Kind[] = [...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS];
+export const READ_KINDS: readonly Kind[] = [...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, EVENTS];
 
 // What the start page of the host reads in the namespace that the filter selects for a cluster opened for the first
 // time, `default`: the overview of the workloads, for a user who may not list the Nodes
 // (freelens:packages/core/src/renderer/components/workloads-overview/overview.tsx:71-80;
-// freelens:packages/core/src/renderer/frames/cluster-frame/start-url.injectable.ts:20-26).
+// freelens:packages/core/src/renderer/frames/cluster-frame/start-url.injectable.ts:20-26). The events are read in the
+// namespaces of the fixtures too, by the details of an object (`EVENTS`).
 export const START_PAGE_RULES = [
   { apiGroups: [""], resources: ["events", "pods"] },
   { apiGroups: ["apps"], resources: ["daemonsets", "deployments", "replicasets", "statefulsets"] },
@@ -581,9 +588,12 @@ export function wrongAnswers(permissions: readonly Permission[], printed: string
     );
 }
 
-// The path of the list of a kind, in a namespace or over the whole cluster with none.
+// The path of the list of a kind, in a namespace or over the whole cluster with none: under `/api` for the core group,
+// whose name is empty, and under `/apis` for every other.
 export function listPath(kind: Kind, namespace?: string): string {
-  return `/apis/${kind.group}/${kind.version}/${namespace === undefined ? "" : `namespaces/${namespace}/`}${kind.plural}`;
+  const version = kind.group === "" ? `/api/${kind.version}` : `/apis/${kind.group}/${kind.version}`;
+
+  return `${version}/${namespace === undefined ? "" : `namespaces/${namespace}/`}${kind.plural}`;
 }
 
 // The refusals that a page expects when it reads its kinds, every kind that an access grants or refuses unless they are

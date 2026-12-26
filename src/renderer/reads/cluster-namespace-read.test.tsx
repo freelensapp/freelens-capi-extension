@@ -99,9 +99,11 @@ function serveOwn(objects: readonly HostObject[], failures: Partial<Record<strin
 }
 
 // The stores that the view built since a count, but those of the read of the providers, which `start` holds and the
-// module of that read builds (SPEC-0006, P20).
+// module of that read builds (SPEC-0006, P20), and those of the events of the Cluster, which the details of the
+// extension read by themselves, whoever reads the namespace (SPEC-0017, P2): their cases are in `events-read.test.ts`
+// and in `events-section.test.tsx`.
 function builtSince(count: number): OwnStore[] {
-  return withoutProvidersRead(host.builtStores.slice(count)) as OwnStore[];
+  return (withoutProvidersRead(host.builtStores.slice(count)) as OwnStore[]).filter(({ api }) => api.kind !== "Event");
 }
 
 function view(element: React.ReactElement) {

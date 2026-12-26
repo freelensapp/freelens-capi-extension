@@ -33,6 +33,7 @@ import {
   TenantValue,
   TextButton,
 } from "./cluster-details-v1beta2";
+import { ObjectEvents } from "./events-section";
 import { NodeMachineSections } from "./machine-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeStatusView } from "./node-status";
@@ -251,7 +252,8 @@ function keyOf({ node, unread }: NodeDetails): string {
   return node.form === "object" ? versionOf(node.object) : `${node.id} ${unread?.words ?? "pending"}`;
 }
 
-// The sections of the details of a node, each inside an error boundary of its own.
+// The sections of the details of a node, each inside an error boundary of its own, and the events of its object when the
+// node is one (SPEC-0017, P1).
 export function ObjectDetails({
   details,
   links,
@@ -268,62 +270,64 @@ export function ObjectDetails({
 
   return (
     <div className={styles.details} data-testid="capi-node-details">
-      {details.metadata === undefined ? null : (
-        <Section resetKey={resetKey}>
-          <MetadataSection details={details} openNode={openNode} />
-        </Section>
-      )}
-      <Section resetKey={resetKey}>
-        <PlaceSection details={details} openNode={openNode} />
-      </Section>
-      {ofMachine !== undefined && machine !== undefined ? (
-        // The sections that every view of a Machine shares, each inside its own error boundary (SPEC-0008, P1), keyed
-        // by the node: what the sections hold of one Machine, the state of its copy control and of "More", never
-        // passes to the Machine whose node the same drawer shows next.
-        <NodeMachineSections
-          key={details.node.id}
-          machine={ofMachine}
-          context={machine}
-          links={links}
-          openNode={openNode}
-          providers={providers}
-        />
-      ) : ofPool !== undefined && machinePool !== undefined ? (
-        // Those that every view of a MachinePool shares, after the rows of the place of the node, keyed the same way
-        // (SPEC-0010, P1).
-        <NodeMachinePoolSections
-          key={details.node.id}
-          machinePool={ofPool}
-          context={machinePool}
-          links={links}
-          openNode={openNode}
-          providers={providers}
-        />
-      ) : (
-        <>
+      <ObjectEvents object={details.node.form === "object" ? details.node.object : undefined}>
+        {details.metadata === undefined ? null : (
           <Section resetKey={resetKey}>
-            {details.status === undefined ? (
-              details.node.form === "object" ? (
-                <Pending />
-              ) : (
-                <UnreadSection details={details} />
-              )
-            ) : (
-              <NodeStatusView status={details.status} links={links} providers={providers} />
-            )}
+            <MetadataSection details={details} openNode={openNode} />
           </Section>
-          {details.facts.length === 0 ? null : (
+        )}
+        <Section resetKey={resetKey}>
+          <PlaceSection details={details} openNode={openNode} />
+        </Section>
+        {ofMachine !== undefined && machine !== undefined ? (
+          // The sections that every view of a Machine shares, each inside its own error boundary (SPEC-0008, P1), keyed
+          // by the node: what the sections hold of one Machine, the state of its copy control and of "More", never
+          // passes to the Machine whose node the same drawer shows next.
+          <NodeMachineSections
+            key={details.node.id}
+            machine={ofMachine}
+            context={machine}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofPool !== undefined && machinePool !== undefined ? (
+          // Those that every view of a MachinePool shares, after the rows of the place of the node, keyed the same way
+          // (SPEC-0010, P1).
+          <NodeMachinePoolSections
+            key={details.node.id}
+            machinePool={ofPool}
+            context={machinePool}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : (
+          <>
             <Section resetKey={resetKey}>
-              <FactsSection details={details} openNode={openNode} />
+              {details.status === undefined ? (
+                details.node.form === "object" ? (
+                  <Pending />
+                ) : (
+                  <UnreadSection details={details} />
+                )
+              ) : (
+                <NodeStatusView status={details.status} links={links} providers={providers} />
+              )}
             </Section>
-          )}
-          {details.conditions === undefined || details.conditions.length === 0 ? null : (
-            <Section resetKey={resetKey}>
-              <ConditionsView conditions={details.conditions} links={links} />
-            </Section>
-          )}
-        </>
-      )}
+            {details.facts.length === 0 ? null : (
+              <Section resetKey={resetKey}>
+                <FactsSection details={details} openNode={openNode} />
+              </Section>
+            )}
+            {details.conditions === undefined || details.conditions.length === 0 ? null : (
+              <Section resetKey={resetKey}>
+                <ConditionsView conditions={details.conditions} links={links} />
+              </Section>
+            )}
+          </>
+        )}
+      </ObjectEvents>
     </div>
   );
 }

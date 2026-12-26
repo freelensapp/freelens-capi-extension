@@ -49,7 +49,8 @@ import type { ViewHost } from "./cluster-details-v1beta2";
 // links to the tree as the spec says, and the tree, which keeps its nodes. And those of SPEC-0009 (P5, P10) and of
 // SPEC-0010 for them ("The page and its sidebar entry", P14): the doors of the workers to the pages of the
 // MachineDeployments and of the MachinePools with the filter by the Cluster, after the link to the Machines, while a
-// reference to one pool keeps its node of the tree.
+// reference to one pool keeps its node of the tree. And those of SPEC-0017 for these details (P1, P7): the section
+// Events last, where the details have it; its cases are in `events-section.test.tsx`.
 
 const SECTIONS = [
   "metadata",
@@ -1824,6 +1825,8 @@ describe("the states of a view of one Cluster (P25)", () => {
     expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
       "No Cluster freelens-capi-healthy/gone is in the namespace freelens-capi-healthy, which was read.",
     );
+    // With no object there are no events to look for (SPEC-0017, P1).
+    expect(screen.queryByTestId("capi-details-section-events")).toBeNull();
   });
 
   // The host empties the namespace whose list failed: its store holds no Cluster of it.
@@ -1887,6 +1890,67 @@ describe("the states of a view of one Cluster (P25)", () => {
     ).toEqual([
       `The Clusters could not be read again, at ${new Date(CAPTURE + 60_000).toISOString()}${failure.message}`,
     ]);
+  });
+});
+
+describe("the events of a Cluster (SPEC-0017, P1, P4, P7)", () => {
+  // The view of the Cluster of healthy, with a Warning about it, by what the details show with it.
+  async function shown(metadata: boolean, inTree: boolean, options: SourceOptions = {}) {
+    const objects = objectsOfStates(["healthy"]);
+    const cluster = clusterOf(objects);
+
+    host.cluster.set("/api/v1/events", {
+      items: [
+        {
+          apiVersion: "v1",
+          kind: "Event",
+          metadata: { name: "refused", namespace: cluster.getNs(), uid: "uid-of-refused" },
+          involvedObject: { kind: "Cluster", name: cluster.getName(), uid: cluster.getId() },
+          type: "Warning",
+          reason: "TopologyReconcileFailed",
+          message: "refused",
+        },
+      ],
+      failures: [],
+    });
+    viewOf(sourceOf(objects, options), cluster, { metadata, inTree });
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+  }
+
+  it.each([
+    ["the details of the extension", false],
+    ["the details of the root of the tree", true],
+  ])("are the last section of %s, whose first line is that of the newest Warning", async (_name, inTree) => {
+    await shown(true, inTree);
+
+    const details = screen.getByTestId("capi-cluster-details-view");
+    const events = screen.getByTestId("capi-details-section-events");
+
+    expect(details.firstElementChild?.textContent).toBe("Newest warning: TopologyReconcileFailed");
+    expect(details.lastElementChild).toBe(events);
+    expect(events.previousElementSibling).toBe(screen.getByTestId("capi-details-section-conditions"));
+    expect(screen.getAllByTestId("capi-event-message").map((message) => message.textContent)).toEqual(["refused"]);
+  });
+
+  it("are not in the panel in the details of the host, neither the section nor the line, and it reads none", async () => {
+    const built = host.builtStores.length;
+
+    await shown(false, false);
+
+    expect(sections()).toContain("conditions");
+    expect(screen.queryByTestId("capi-details-section-events")).toBeNull();
+    expect(screen.queryByTestId("capi-events-newest-warning")).toBeNull();
+    expect(host.builtStores).toHaveLength(built);
+  });
+
+  it("are not there, nor read, while the Clusters of its namespace are not read, which the details say", async () => {
+    const built = host.builtStores.length;
+
+    await shown(true, false, { pending: ["clusters"] });
+
+    expect(screen.getByTestId("capi-details-loading")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-section-events")).toBeNull();
+    expect(host.builtStores).toHaveLength(built);
   });
 });
 

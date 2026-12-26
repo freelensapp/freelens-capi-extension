@@ -138,7 +138,9 @@ and writes nothing; what each part shows is in
    plane, each part, the ClusterClass and the names of the objects of Cluster
    API in the lines of a message open the tree of the Cluster at their object,
    with its details; the topology, the network and the conditions, each with
-   its weight. Escape, the close icon, or a click outside closes them.
+   its weight; and last the events about the Cluster, the newest first, with a
+   first line in the details that names the newest Warning when there is one.
+   Escape, the close icon, or a click outside closes them.
 <!-- pre-review: host-details demo-md -->
 <!-- pre-review: host-details demo-mp -->
 3. **The details of Freelens.** Freelens keeps its own list and details of the
@@ -146,7 +148,7 @@ and writes nothing; what each part shows is in
    "Custom Resources", "Definitions", or from the command palette. In its
    details of a Cluster, the panel of the extension follows the metadata of
    Freelens, before its own section of the resource and the events, with the
-   same content.
+   same content but for the events, which Freelens lists there itself.
 <!-- pre-review: none, clusterctl -->
 4. **The same Clusters from the tool of the project.** The clusterctl of the
    release is in the cache of the scripts, which checked it against its pin,
@@ -270,10 +272,10 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
 <!-- pre-review: node-details demo-mp -->
 3. **The details and the keys.** A click on a row, or Enter, opens the details
    of its object over the tree: where it sits and why, its status, its facts,
-   and, for a DevMachine, a link to the details of Freelens. Tab reaches the
-   tree; Down and Up, Right and Left, Home, End, Page Up and Page Down move
-   through it and expand or collapse; Escape closes the details, with the row
-   of their object in view.
+   for a DevMachine a link to the details of Freelens, and last the events about
+   it. Tab reaches the tree; Down and Up, Right and Left, Home, End, Page Up and
+   Page Down move through it and expand or collapse; Escape closes the details,
+   with the row of their object in view.
 <!-- pre-review: cluster-tree demo-md -->
 4. **The search and the refresh.** The search keeps the rows whose words hold
    the words searched, with those above them, and says how many nodes match;
@@ -339,9 +341,9 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    to its node in the tree of the Cluster, never the details of Freelens; the
    infrastructure machine, whose DevMachine is a link to the details of
    Freelens at the version of its contract, over those of the extension; the
-   readiness gates of the control plane Machine and the conditions. Escape,
-   the close icon, or a click outside closes them, with the focus back on the
-   name.
+   readiness gates of the control plane Machine and the conditions; and last
+   the events about the Machine, as in the details of a Cluster. Escape, the
+   close icon, or a click outside closes them, with the focus back on the name.
 <!-- pre-review: machines demo-md -->
 3. **The Machines of a Cluster.** In the details of `freelens-capi-md`, on the
    page of the Clusters, the row List of the control plane and that of the
@@ -354,7 +356,8 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    "Custom Resources", "Definitions", or from the command palette. In its
    details of a Machine, the panel of the extension follows the metadata of
    Freelens, before its own section of the resource and the events, with the
-   sections of the details of the extension.
+   sections of the details of the extension but for the events, which Freelens
+   lists there itself.
 <!-- pre-review: none, kubectl -->
 5. **The same Machines from kubectl.** With the kubeconfig of the demo:
 

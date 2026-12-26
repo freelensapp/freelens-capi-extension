@@ -2301,3 +2301,21 @@ in a light theme; the others ran after it ("The planted runs", above).
     template of a MachineDeployment and of a MachineSet takes too
     (SPEC-0010, P2). They named the default of `v1.14.4`, off, and at `v1.15` it
     is on.
+- Amended by SPEC-0017, in its first pull request, as its "Changes to the
+  approved specs" says:
+  - for "The details", those of a Machine that the extension opens, over the
+    list of the page and at its node in the tree, end with the section Events,
+    after the conditions, and start with a line that names the newest Warning,
+    when the events of the Machine hold one (SPEC-0017, P1, P4). The panel in
+    the details of the host has neither (SPEC-0017, P7). The sections that P1
+    names stay one content in the three places, and the events are not one of
+    them;
+  - for a Machine that is not there any more, the line of the newest Warning
+    stands above the one that says so, and the section stays live, since the
+    events outlive their object (SPEC-0017, P6). For P7, the read of the events
+    is no part of the stores of the view: one list and one watch of its own, in
+    the namespace of the Machine and by its `uid`, while its details are open
+    (SPEC-0017, P2);
+  - for the restricted identity of "Tests", which may now read the events in the
+    namespaces of the fixtures, case 19 expects no list of the events refused
+    (SPEC-0004, "Notes and deviations").

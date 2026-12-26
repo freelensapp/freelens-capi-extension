@@ -8,13 +8,14 @@
 // - the details of the extension, which a row of the page opens: the `Drawer` of the host that the page renders over
 //   its list, with the metadata of the host first, the owners as text and the namespace as the namespace badge (P32);
 // - the panel in the details of the host, registered with `kubeObjectDetailItems` at priority 250, after the metadata
-//   of the host, without them (P16).
+//   of the host, without them, and without the events, which the host lists there itself (P16; SPEC-0017, P7).
 //
-// Both show the same content, each section hidden when it has nothing to show and inside an error boundary of its
-// own: the row Tree, Status, Control plane, Workers, Infrastructure, Topology, Network and Conditions. Every mark of
-// state comes from the status model (SPEC-0003), through the pure functions of `src/common/views/cluster-details.ts`.
-// The same content is the details of the root of the tree of a Cluster, with no row Tree, since the tree is under them
-// (SPEC-0005, P3, P17).
+// Both show the same content, each section hidden when it has nothing to show and inside an error boundary of its own:
+// the row Tree, Status, Control plane, Workers, Infrastructure, Topology, Network and Conditions. Around them the
+// details of the extension, and not the panel, have the line of the newest Warning and the section Events (SPEC-0017,
+// P1). Every mark of state comes from the status model (SPEC-0003), through the pure functions of
+// `src/common/views/cluster-details.ts`. The same content is the details of the root of the tree of a Cluster, with no
+// row Tree, since the tree is under them (SPEC-0005, P3, P17).
 //
 // A view of one Cluster takes its Cluster and its context from the stores of the page when the page reads the
 // namespace of the Cluster, and otherwise reads both through stores of its own (P31). It shows its Cluster from those
@@ -56,11 +57,13 @@ import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
+import { Breakable } from "../components/breakable";
 import { Duration, Instant, MarkNote, MarkView, ReadOnce } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
+import { ObjectEvents } from "./events-section";
 
 import type { ComponentProps, ReactNode } from "react";
 
@@ -1304,24 +1307,6 @@ function NetworkView({ section }: { section: NetworkSection }) {
   );
 }
 
-// A name with a chance to break between its words, as `ControlPlaneMachinesUpToDate` before each capital that follows
-// a lowercase letter or a digit, or after a `.`, `-`, `_` or `/`, so that a long one wraps in the column of the labels
-// (the stylesheet says why); the text stays the name as written.
-function Breakable({ text }: { text: string }) {
-  const words = text.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[./_-])/);
-
-  return (
-    <>
-      {words.map((word, index) => (
-        <React.Fragment key={`${index}-${word}`}>
-          {index === 0 ? null : <wbr />}
-          {word}
-        </React.Fragment>
-      ))}
-    </>
-  );
-}
-
 // Each condition in the order that the controllers keep, with its weight as a mark, a negative one at rest never in
 // the tone of an issue (SPEC-0001, H3).
 export function ConditionsView({ conditions, links }: { conditions: readonly ConditionView[]; links: MessageLinks }) {
@@ -1482,7 +1467,8 @@ export interface ClusterViewProps {
   readonly namespace: string;
   readonly name: string;
   readonly host: ViewHost;
-  // The metadata of the host, which the details of the extension show and the panel leaves to the host (P16, P32).
+  // The metadata of the host, which the details of the extension show and the panel leaves to the host (P16, P32); and
+  // with them the events of the Cluster, for the same reason (SPEC-0017, P7).
   readonly metadata: boolean;
   // The details of the root of the tree of the Cluster, which leave out the row Tree, since the tree is under them
   // (SPEC-0005, P3, P17).
@@ -1619,7 +1605,13 @@ export const ClusterView = observer((props: ClusterViewProps) => {
     <div className={styles.details} data-testid="capi-cluster-details-view">
       {view.state === "found" ? (
         <ErrorBoundary resetKey={versionOf(view.cluster)}>
-          <ClusterContent {...props} cluster={view.cluster} />
+          {props.metadata ? (
+            <ObjectEvents object={view.cluster}>
+              <ClusterContent {...props} cluster={view.cluster} />
+            </ObjectEvents>
+          ) : (
+            <ClusterContent {...props} cluster={view.cluster} />
+          )}
         </ErrorBoundary>
       ) : (
         <ViewState namespace={namespace} name={name} view={view} />
@@ -1662,12 +1654,13 @@ export const SourcedClusterView = observer((props: Omit<ClusterViewProps, "sourc
 
 export interface ClusterPanelProps extends Renderer.Component.KubeObjectDetailsProps<Cluster>, ViewHost {}
 
-// The panel in the details of the host (P16): the same content, after the metadata of the host, without them. It
-// reads the namespace and the name of the object that the host hands it, and shows the Cluster from its reads. Its row
-// Tree and its references to the objects of Cluster API open the page of the tree with the navigation of the
-// extension, which builds the address of the page from its parameters alone, so the details of the host close as the
-// tree opens (SPEC-0005, P3); its references to the Machines and its doors to the pages of the kinds open those pages
-// the same way (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
+// The panel in the details of the host (P16): the same content, after the metadata of the host, without them and
+// without the events (SPEC-0017, P7). It reads the namespace and the name of the object that the host hands it, and
+// shows the Cluster from its reads. Its row Tree and its references to the objects of Cluster API open the page of the
+// tree with the navigation of the extension, which builds the address of the page from its parameters alone, so the
+// details of the host close as the tree opens (SPEC-0005, P3); its references to the Machines and its doors to the
+// pages of the kinds open those pages the same way (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its sidebar
+// entry").
 export const ClusterPanel = observer(({ object, ...props }: ClusterPanelProps) => (
   <SourcedClusterView
     namespace={object.getNs() ?? ""}

@@ -1,7 +1,7 @@
 // The second identity of the restricted session (SPEC-0004, P23), with no cluster: the kinds that it is granted, those
-// of the page of the Clusters and of the tree of a Cluster (SPEC-0005, P19), what each access lets it read, the objects
-// of RBAC that grant an access, the reviews that ask the cluster about it, the refusals that a step expects, and its
-// kubeconfig.
+// of the page of the Clusters and of the tree of a Cluster (SPEC-0005, P19) and the events (SPEC-0017, P2), what each
+// access lets it read, the objects of RBAC that grant an access, the reviews that ask the cluster about it, the
+// refusals that a step expects, and its kubeconfig.
 
 import { describe, expect, it } from "vitest";
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
@@ -17,6 +17,7 @@ import {
   CONTROL_PLANE_DEFINITION,
   DEFINITIONS_PATH,
   DEPLOYMENTS,
+  EVENTS,
   extraObjects,
   grantedWhole,
   IDENTITY,
@@ -30,6 +31,7 @@ import {
   KAMAJI_CONTROL_PLANE_DEFINITION,
   keyOf,
   kubeconfigOf,
+  listPath,
   MACHINE_DEFINITION,
   MACHINE_OWNER_KINDS,
   MACHINE_TEMPLATE_DEFINITION,
@@ -159,7 +161,7 @@ describe("the identity of the restricted session (P23)", () => {
         kindOfModel,
       ),
     );
-    expect(READ_KINDS).toEqual([...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS]);
+    expect(READ_KINDS).toEqual([...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, EVENTS]);
     expect(PROVIDER_KINDS[0]).toEqual(INFRASTRUCTURE);
     expect(NAMESPACES[0]).toBe("default");
     expect(NAMESPACES).toContain(HEALTHY);
@@ -195,6 +197,35 @@ describe("the identity of the restricted session (P23)", () => {
     }
     // Each kind once, under its group.
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
+  });
+
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, for the details of an object, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P14)", () => {
+    expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
+    for (const access of ACCESSES) {
+      const objects = accessObjects(access);
+      const roles = new Map(objectsOfKind(objects, "ClusterRole").map((role) => [role.metadata.name, role.rules]));
+      // The namespaces where a binding grants the three verbs on the events, one over the whole cluster as `every`.
+      const granted = (bindings: string) =>
+        objectsOfKind(objects, bindings)
+          .filter((binding) =>
+            (roles.get(binding.roleRef.name) as Manifest[]).some(
+              (rule) =>
+                rule.apiGroups.includes("") &&
+                rule.resources.includes("events") &&
+                ["get", "list", "watch"].every((verb) => rule.verbs.includes(verb)),
+            ),
+          )
+          .map((binding) => binding.metadata.namespace ?? "every");
+      const everywhere = access.scope === "cluster";
+
+      expect(granted("ClusterRoleBinding")).toEqual(everywhere ? ["every"] : []);
+      if (!everywhere) expect([...new Set(granted("RoleBinding"))].sort()).toEqual([...NAMESPACES].sort());
+      for (const namespace of NAMESPACES) expect(allows(access, EVENTS, namespace), namespace).toBe(true);
+      expect(allows(access, EVENTS, undefined)).toBe(everywhere);
+      // The namespace of the Deployments of the session of the controllers, which the access over the whole cluster
+      // alone reaches: the events that the details of the host list there are the refusal of case 15.
+      expect(allows(access, EVENTS, CONTROLLERS_NAMESPACE)).toBe(everywhere);
+    }
   });
 
   it("is granted nothing of kamaji.clastix.io in any access: the session installs no Kamaji extension, so no view asks for a TenantControlPlane (SPEC-0028, P16, Tests)", () => {
@@ -429,9 +460,12 @@ describe("the identity of the restricted session (P23)", () => {
       `/apis/cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/machines`,
       `/apis/cluster.x-k8s.io/v1beta2/namespaces/${PAUSED}/machines`,
     ]);
-    expect(refusedLists(CLUSTERS_IN_PAUSED, "every")).toEqual(
-      READ_KINDS.map((each) => `/apis/${each.group}/${each.version}/${each.plural}`),
-    );
+    expect(refusedLists(CLUSTERS_IN_PAUSED, "every")).toEqual([
+      ...[...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS].map(
+        (each) => `/apis/${each.group}/${each.version}/${each.plural}`,
+      ),
+      "/api/v1/events",
+    ]);
     expect(refusedLists(OVER_THE_CLUSTER, "every")).toEqual([]);
     expect(refusedDefinitions(CLUSTERS_IN_PAUSED)).toEqual([]);
     expect(refusedDefinitions(BY_NAME)).toEqual([
@@ -441,6 +475,13 @@ describe("the identity of the restricted session (P23)", () => {
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_TEMPLATE_DEFINITION}`,
     ]);
+  });
+
+  it("names the list of a kind of the core group under /api, and that of any other group under /apis, in a namespace and over the whole cluster (SPEC-0017, P2)", () => {
+    expect(listPath(EVENTS, HEALTHY)).toBe(`/api/v1/namespaces/${HEALTHY}/events`);
+    expect(listPath(EVENTS)).toBe("/api/v1/events");
+    expect(listPath(kind("machines"), HEALTHY)).toBe(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/machines`);
+    expect(listPath(DEPLOYMENTS)).toBe("/apis/apps/v1/deployments");
   });
 
   // The cases of the page of the Clusters leave out the refusals of what that page reads alone, so that the page of the
@@ -460,10 +501,11 @@ describe("the identity of the restricted session (P23)", () => {
     for (const each of [
       ...TREE_KINDS,
       ...PROVIDER_KINDS.filter((provider) => provider !== INFRASTRUCTURE && provider !== KAMAJI_CONTROL_PLANE),
+      // The events, which the details over the page read in a namespace whose events the identity may read, so that a
+      // refusal of theirs is none of the page (SPEC-0017, P2).
+      EVENTS,
     ]) {
-      expect(refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS)).not.toContain(
-        `/apis/${each.group}/${each.version}/${each.plural}`,
-      );
+      expect(refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS)).not.toContain(listPath(each));
     }
     expect(refusedDefinitions(BY_NAME, CLUSTERS_PAGE_DEFINITIONS)).toEqual([
       "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",

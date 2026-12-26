@@ -3,7 +3,7 @@
 // that it holds on and a case that it fails on. The readers are tried by the planted runs ("Seen failing").
 
 import { describe, expect, it } from "vitest";
-import { CLUSTERS_COLUMN_IDS, CLUSTERS_COLUMNS } from "../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, CLUSTERS_COLUMN_IDS, CLUSTERS_COLUMNS } from "../e2e/scripts/pre-review-catalog.mts";
 import {
   CLUSTERS_TABLE,
   colorProblems,
@@ -46,12 +46,14 @@ import {
   underOf,
   widthProblems,
 } from "../e2e/scripts/pre-review-checks.mts";
-import { enterDetails } from "../integration/__tests__/pre-review-walk";
+import { enterDetails, followedReferences, keyboardControlsOf } from "../integration/__tests__/pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "../integration/__tests__/tree-checks";
 
 import type { Locator } from "playwright";
 
+import type { Entry, Place } from "../e2e/scripts/pre-review-catalog.mts";
 import type { FocusControl, MarkColors, MarkContrast, Opened } from "../e2e/scripts/pre-review-checks.mts";
+import type { ReadReference } from "../integration/__tests__/pre-review-walk";
 
 const WHERE = "clusters every-state";
 
@@ -837,6 +839,37 @@ describe("what a reference opened (P10; F17)", () => {
   });
 });
 
+describe("the references that the walk follows in details with events (P10; SPEC-0017, P4)", () => {
+  const link = (text: string, ofEvents: boolean): ReadReference => ({
+    tag: "a",
+    text,
+    href: `/?kube-details=${encodeURIComponent(`/api/v1/namespaces/a/events/${text}`)}`,
+    ofEvents,
+  });
+  const button: ReadReference = { tag: "button", text: "freelens-capi-md", opens: "cluster:default/freelens-capi-md" };
+
+  it("are every reference of the details in their order, and of the links of the section of the events the first alone, that of the newest", () => {
+    const [infrastructure, newest] = [link("DevCluster b", false), link("ControlPlaneUnhealthy", true)];
+
+    expect(
+      followedReferences([
+        button,
+        infrastructure,
+        newest,
+        link("SuccessfulCreate", true),
+        link("SuccessfulCreate", true),
+      ]),
+    ).toEqual([button, infrastructure, newest]);
+  });
+
+  it("are every reference of details with no event, two of the same text and address among them", () => {
+    const twice = [link("DevCluster b", false), button, link("DevCluster b", false), button];
+
+    expect(followedReferences(twice)).toEqual(twice);
+    expect(followedReferences([])).toEqual([]);
+  });
+});
+
 describe("the colors, in the forms of F5 (P10)", () => {
   const mark: MarkColors = {
     where: "the row freelens-capi-healthy",
@@ -1034,6 +1067,34 @@ describe("the keyboard (P11)", () => {
         expected: "the tree",
       }),
     ).toEqual([`${WHERE}: after Escape the focus is on the body, not on the tree`]);
+  });
+});
+
+describe("the controls that the keyboard path judges in a place (P11)", () => {
+  const controlsOf = (place: Place) =>
+    keyboardControlsOf(CATALOG.find((entry) => entry.place === place) as Entry)
+      .split(", ")
+      .sort();
+  const EVENTS = ['[data-testid="capi-events-more"]', '[data-testid="capi-events-newest-warning"]'];
+
+  it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
+    expect(controlsOf("cluster-details")).toEqual([...EVENTS, "button[data-capi-opens]"]);
+    expect(controlsOf("node-details")).toEqual([...EVENTS, "button[data-capi-opens]"]);
+    expect(controlsOf("machine-details")).toEqual([
+      ...EVENTS,
+      '[data-testid="capi-machine-copy-provider-id"]',
+      '[data-testid="capi-machine-more"]',
+      "button[data-capi-opens]",
+    ]);
+  });
+
+  it("hold no button of the events on the pages of the lists and of the tree", () => {
+    for (const place of ["clusters", "cluster-tree", "machines"] as const) {
+      expect(
+        controlsOf(place).filter((control) => EVENTS.includes(control)),
+        place,
+      ).toEqual([]);
+    }
   });
 });
 

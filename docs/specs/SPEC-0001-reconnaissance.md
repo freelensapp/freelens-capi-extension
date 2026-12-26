@@ -2985,7 +2985,7 @@ column:
 | Providers installed by the operator | `operator.cluster.x-k8s.io`                                    | `coreproviders`, `bootstrapproviders`, `controlplaneproviders`, `infrastructureproviders`, `addonproviders`, `ipamproviders`, `runtimeextensionproviders` | Namespaced                                                                                                     | `cluster-api-operator:config/crd/bases/operator.cluster.x-k8s.io_coreproviders.yaml:9-17`                                               |
 | Provider objects                    | each provider group, such as `infrastructure.cluster.x-k8s.io` | the plural of each provider kind                                                                                                                          | Namespaced, in the namespace of the Cluster, or of its ClusterClass for the templates of the class (inference) | `core/config/rbac/role.yaml:54-68`; `cmd/clusterctl/client/tree/discovery.go:93`; `api/core/v1beta2/cluster_types.go:606-607,1711-1717` |
 | Version of a provider kind (R6.5)   | `apiextensions.k8s.io`                                         | `customresourcedefinitions`, `get` only, by name                                                                                                          | Cluster                                                                                                        | `internal/contract/version.go:170-181`                                                                                                  |
-| Events of the objects               | core group                                                     | `events`, `list` and `watch`                                                                                                                              | Namespaced                                                                                                     | `core/reconcilers/cluster/cluster_controller.go:502`                                                                                    |
+| Events of the objects               | core group                                                     | `events`, `get`, `list` and `watch`                                                                                                                       | Namespaced                                                                                                     | `core/reconcilers/cluster/cluster_controller.go:126`; the other seven recorders, and what each writes: SPEC-0017, E7 to E9              |
 | The kubeconfig actions              | core group                                                     | `secrets`, `get` only, limited to `<cluster>-kubeconfig`                                                                                                  | Namespaced                                                                                                     | `util/secret/secret.go:37-54`                                                                                                           |
 
 **R6.5** The version of a provider kind needs `get` on
@@ -3993,9 +3993,10 @@ healthy and rolling out, or unhealthy and provisioning.
     list whose answer is no list, or is cut off, or is larger than 256 MiB now
     fails: a store of the host reports that as any other read that failed, and
     the one `KubeApi.list` that the extension calls itself, for one definition,
-    has a limit of its own and handles its rejection. The store of the events,
-    which now holds every event, is used nowhere, and neither is `unitsToBytes`,
-    which now reads the decimal suffixes too: the extension parses no quantity;
+    has a limit of its own and handles its rejection. The event store of the
+    host, which now holds every event, is used nowhere, and neither is
+    `unitsToBytes`, which now reads the decimal suffixes too: the extension
+    parses no quantity;
   - three additions of 2.2.0 are left for later pull requests, since the move
     can do without them. `customResourceColumns` renders or hides the printer
     columns that the host shows for a kind, in its own list as in its details
@@ -4010,3 +4011,10 @@ healthy and rolling out, or unhealthy and provisioning.
     (freelens:packages/core/src/renderer/components/table/table-cell.tsx:100-117
     at `v2.2.0`): a user sees the same with either, and the sessions find those
     titles by the test ids that the lists set.
+- Amended by SPEC-0017, in its first pull request, as its "Changes to the
+  approved specs" says, for the row of the events in R6.4: the views need `get`
+  on them too, beside `list` and `watch`, for the link of an event, which opens
+  the details of the host for it (SPEC-0017, P4, P14); and its source is the
+  recorder of the controller of the Clusters, with the seven others and what
+  each writes in SPEC-0017, E7 to E9, in the place of the one call that it
+  cited.

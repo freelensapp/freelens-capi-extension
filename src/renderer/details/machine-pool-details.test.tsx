@@ -49,7 +49,8 @@ import type { MachinePoolLinks, MachinePoolSource } from "./machine-pool-details
 // panel, text in the tree (P9); the shared sections of P1 equal between the page, a view with stores of its own, the
 // panel and the tree for the same pool, the row Topology among them, and the targets of their links different; and the
 // states of a view of one MachinePool. What the sections hold is the case of `machine-pool-details.test.ts`; these cases
-// render it.
+// render it. And those of SPEC-0017 for these details (P1, P4, P7): the section Events last, where the details have it;
+// its cases are in `events-section.test.tsx`.
 
 // The function of the details of a MachinePool, as its view imports it, which a case makes give what throws.
 vi.mock("../../common/views/machine-pool-details", async (importOriginal) => {
@@ -277,6 +278,7 @@ const SECTIONS = {
   template: "capi-machine-pool-section-template",
   providerIds: "capi-machine-pool-section-provider-ids",
   conditions: "capi-details-section-conditions",
+  events: "capi-details-section-events",
 } as const;
 
 function sectionIds(root: Element = document.body): (string | null)[] {
@@ -438,8 +440,11 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
         providers={{ lines: [], readOnce: undefined }}
       />,
     );
+    // Nor the events, which the details that hold the sections draw after them (SPEC-0017, P1).
     expect(sectionIds()).toEqual(
-      Object.values(SECTIONS).filter((id) => id !== SECTIONS.metadata && id !== SECTIONS.place),
+      Object.values(SECTIONS).filter(
+        (id) => id !== SECTIONS.metadata && id !== SECTIONS.place && id !== SECTIONS.events,
+      ),
     );
   });
 
@@ -1222,7 +1227,7 @@ function sharedWords(root: Element, leftOut: readonly string[] = []): Record<str
   return Object.fromEntries([
     ["topology", copy.querySelector('[data-testid="capi-machine-pool-place-topology"]')?.textContent ?? ""],
     ...Object.values(SECTIONS)
-      .filter((id) => id !== SECTIONS.metadata && id !== SECTIONS.place)
+      .filter((id) => id !== SECTIONS.metadata && id !== SECTIONS.place && id !== SECTIONS.events)
       .flatMap((id) => {
         const section = copy.querySelector(`[data-testid="${id}"]`);
 
@@ -1726,4 +1731,61 @@ describe("the states of a view of one MachinePool (SPEC-0010, The states that ar
       expect(vi.getTimerCount()).toBe(0);
     },
   );
+});
+
+describe("the events of a MachinePool (SPEC-0017, P1, P4, P7)", () => {
+  // An event about the pool of `machine-pools`, in its namespace.
+  const refused = (view: View) => ({
+    apiVersion: "v1",
+    kind: "Event",
+    metadata: { name: "refused", namespace: POOLS, uid: "uid-of-refused" },
+    involvedObject: {
+      kind: "MachinePool",
+      name: POOL,
+      uid: view.held.find((object) => object.kind === "MachinePool")?.metadata?.uid,
+    },
+    type: "Warning",
+    reason: "Refused",
+    message: "refused",
+  });
+
+  it.each([
+    ["of the extension", page],
+    ["of its node in the tree", (view: View) => inTree(view)],
+  ])(
+    "are the last section of the details %s, after the conditions, whose first line is that of the newest Warning",
+    async (_where, rendered) => {
+      const view = viewOf(WITH_MACHINES);
+
+      host.cluster.set("/api/v1/events", { items: [refused(view)], failures: [] });
+
+      const { container } = rendered(view);
+
+      await settle();
+
+      const root = container.firstElementChild;
+
+      expect(sectionIds(container).slice(-2)).toEqual([SECTIONS.conditions, SECTIONS.events]);
+      expect(root?.lastElementChild).toBe(screen.getByTestId(SECTIONS.events));
+      expect(root?.firstElementChild?.textContent).toBe("Newest warning: Refused");
+      expect(screen.getAllByTestId("capi-event-message").map((message) => message.textContent)).toEqual(["refused"]);
+    },
+  );
+
+  it("are not in the panel in the details of the host, neither the section nor the line, and it reads none", async () => {
+    const view = viewOf(WITH_MACHINES);
+
+    published(sourceOf(view));
+
+    const built = host.builtStores.length;
+
+    host.cluster.set("/api/v1/events", { items: [refused(view)], failures: [] });
+    panelOf(view, viewHostOfMocks());
+    await settle();
+
+    expect(sectionIds()).toContain(SECTIONS.conditions);
+    expect(screen.queryByTestId(SECTIONS.events)).toBeNull();
+    expect(screen.queryByTestId("capi-events-newest-warning")).toBeNull();
+    expect(host.builtStores).toHaveLength(built);
+  });
 });

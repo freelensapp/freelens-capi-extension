@@ -2767,3 +2767,16 @@ for the review of the milestone: fact 11 left the two reasons that `v1.15` adds
 to `RollingOut` to the maintenance of the status model, which read them as
 Unknown. SPEC-0003 now holds them ("Notes and deviations" there), and fact 11
 says so. No rule of this spec changes.
+
+Amended by SPEC-0017, in its first pull request, as its "Changes to the approved
+specs" says: the details of a MachineDeployment that its page opens end with the
+section Events, after the sections of the kind, and start with a line that names
+the newest Warning, when the events of the MachineDeployment hold one. Both stay
+for one that is not there any more, the line above the one that says so and the
+section still live, since the events outlive their object (SPEC-0017, P1, P4,
+P6). The shell of the kinds whose whole details are not there yet
+(`src/renderer/details/kind-details-drawer.tsx`) draws them, so the MachineSets
+have them too if they open their details in it; the pull request that gives a
+kind a view of its own keeps `ObjectEvents` of
+`src/renderer/details/events-section.tsx` around its sections, and leaves it out
+of the panel in the details of the host (SPEC-0017, P7).

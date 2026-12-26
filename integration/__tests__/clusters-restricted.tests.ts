@@ -90,10 +90,10 @@
 // The session writes only to the cluster of the definitions, through the scripts of the test environment, which check
 // the target before every request. A refusal that a case expects is left out of the errors when it arrives, by its
 // status and its address, the frame that sent it and the page that frame shows; any other refusal, and any other error,
-// fails the session; each case that leaves out refusals of its own checks that they arrived, but cases 10 and 14, whose
-// refusals are those of the read of the providers, left out for the whole session, and the list of the namespaces,
-// which a frame need not send again. Its end, also when a case failed, deletes the files, every object of RBAC, the
-// ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
+// fails the session; each case that leaves out refusals of its own checks that they arrived, but cases 10, 12, 13 and
+// 14, whose refusals are those of the read of the providers, left out for the whole session, and the list of the
+// namespaces, which a frame need not send again. Its end, also when a case failed, deletes the files, every object of
+// RBAC, the ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
 
 import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -110,7 +110,7 @@ import {
   staleCauseOf,
   statusProblems,
 } from "./controllers-deployments";
-import { refusalsNotSeen, selectedListsNotRefused } from "./expected-refusals";
+import { refusalsNotSeen } from "./expected-refusals";
 import {
   appReady,
   catalogLists,
@@ -158,6 +158,7 @@ import {
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
   DEFINITIONS_PATH,
+  EVENTS,
   extraObjects,
   grantedWhole,
   IDENTITY,
@@ -318,7 +319,7 @@ const CORE_CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavai
 const CLUSTER_SELF_LINK = (namespace: string, name: string) =>
   `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`;
 // The path of the events of a namespace, which the details of the host list.
-const eventsPath = (namespace: string) => `/api/v1/namespaces/${namespace}/events`;
+const eventsPath = (namespace: string) => listPath(EVENTS, namespace);
 
 function kindOf(plural: string): Kind {
   const kind = READ_KINDS.find((each) => each.plural === plural);
@@ -666,27 +667,12 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     expect(refusalsNotSeen(paths, opened().session.refusalsLeftOut().slice(leftOutBefore))).toEqual([]);
   }
 
-  // Waits until every list of the events that the details of the host of an object of healthy sent as they opened over a
-  // page has been refused and left out, before the frame leaves that page, on which alone a case expects the refusals:
-  // that of each namespace of the filter, by its path, and that of the object alone, by a field selector, at the path of
-  // healthy, as many times as the frame sent it, twice in Freelens dev (`selectedListsNotRefused`).
-  async function untilEventsRefused(
-    paths: readonly string[],
-    recorder: { requests(): SentRequest[] },
-    leftOutBefore: number,
-  ) {
-    const own = eventsPath(HEALTHY);
-
+  // Waits until the lists of the events at these paths, which the details of the host sent as they opened over a page,
+  // for the namespaces of the filter whose events the identity may not read, have been refused and left out, before the
+  // frame leaves that page, on which alone a case expects the refusals.
+  async function untilEventsRefused(paths: readonly string[], leftOutBefore: number) {
     await expect
-      .poll(() => {
-        const leftOut = opened().session.refusalsLeftOut().slice(leftOutBefore);
-        const sent = recorder.requests().map((request) => request.url);
-
-        return [
-          ...refusalsNotSeen([...paths, { path: own, fieldSelector: true }], leftOut),
-          ...selectedListsNotRefused(own, sent, leftOut),
-        ];
-      }, viewTimeout)
+      .poll(() => refusalsNotSeen(paths, opened().session.refusalsLeftOut().slice(leftOutBefore)), viewTimeout)
       .toEqual([]);
   }
 
@@ -2340,17 +2326,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     "case 12: the read of the providers refused, with the Deployments of SPEC-0006, P21 standing, leaves every view whole, with no mark, no notice over the list or the tree, and the line of the refusal in the details (SPEC-0006, P20)",
     async () => {
       const { session, frame } = opened();
-      const leftOutBefore = session.refusalsLeftOut().length;
-      // The details of the host over the page show the events of their object, which they list twice as they open
-      // (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-detail-items/implementations/kube-event-detail-item.injectable.ts:12-22;
-      // freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106): those of each namespace of
-      // the filter, for the store of the events (freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:176),
-      // and those of the object alone, by a field selector, in its namespace (kube-event-details.tsx:157-161; the three
-      // files at v2.2.0). The identity may list the events of `default` alone, for the start page of the host: the case
-      // expects the lists of the two namespaces, and that of the Cluster of healthy, refused, on the page.
-      const events = [HEALTHY, PAUSED].map(eventsPath);
-      const stop = expectRefusals(events);
-      const recorder = recordRequests(session.window);
 
       try {
         await makeControllers();
@@ -2383,8 +2358,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           `?kube-details=${encodeURIComponent(CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER))}`,
         );
         await expectRefusalLine(frame.locator(":root"), messages);
-        // The lists of the events end before the frame leaves the page.
-        await untilEventsRefused(events, recorder, leftOutBefore);
 
         // The tree, every node, with no mark of a controller and no notice for the refusal.
         const { tree, rows } = await treeOfHealthy(EXPECTED_TREES.healthy);
@@ -2446,8 +2419,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await leaveTree();
         expect(await session.newErrors()).toEqual([]);
       } finally {
-        stop();
-        recorder.stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },
@@ -2458,12 +2429,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     "case 13: the read of the providers granted over the whole cluster, which the host does not follow, keeps its mark with its time under the notice for the controllers, until a view reads it anew (SPEC-0006, P20; H22)",
     async () => {
       const { session, frame } = opened();
-      const leftOutBefore = session.refusalsLeftOut().length;
-      // The details of the host over the page list the events of the namespace of the filter, and those of their object
-      // alone, as they open, which the identity may list in `default` alone, as in case 12.
-      const events = [eventsPath(HEALTHY)];
-      const stop = expectRefusals(events);
-      const recorder = recordRequests(session.window);
 
       try {
         await makeControllers();
@@ -2496,8 +2461,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           `?kube-details=${encodeURIComponent(CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER))}`,
         );
         await expectReadOnce(frame.locator(":root"));
-        // The lists of the events end before the frame leaves the page.
-        await untilEventsRefused(events, recorder, leftOutBefore);
 
         // The overview: the part of the providers read once, at its time, over the whole cluster, and not followed,
         // with Not available in the row cluster-api; and the notice for the controllers over its parts, as over the list
@@ -2567,17 +2530,14 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         // The read refused again, in a frame loaded again, so that the notice of a read that is not followed, which
         // stays until a view reads anew, does not reach the next case. The filter goes to `default` alone first, as
         // `startStep` leaves it: the frame starts on the address of the page, which the host takes to its start page,
-        // whose overview of the workloads reads its kinds and the events in the namespaces of the filter, which the
-        // identity may read in `default` alone (`START_PAGE_RULES` of `restricted-access.ts`). `settle` would wait
-        // for that notice to go.
+        // whose overview of the workloads reads its kinds in the namespaces of the filter, which the identity may read
+        // in `default` alone (`START_PAGE_RULES` of `restricted-access.ts`). `settle` would wait for that notice to go.
         await selectNamespaces(frame, ["default"]);
         await again.locator(".NoItems").waitFor(viewTimeout);
         await grant(PROVIDERS_REFUSED);
         await reloadClusterFrame(session, frame);
         expect(await session.newErrors()).toEqual([]);
       } finally {
-        stop();
-        recorder.stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },
@@ -2589,15 +2549,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
-      // The kinds of the page in the namespace of the Deployments, which no access grants, and the events of the two
-      // namespaces of the filter, with those of the object alone, which the details of the host list as they open, as in
-      // case 12.
-      const events = [HEALTHY, CONTROLLERS_NAMESPACE].map(eventsPath);
+      // The kinds of the page in the namespace of the Deployments, which this access does not grant, and the events
+      // there, which the details of the host list as they open, since that namespace is in the filter
+      // (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106;
+      // freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:176). The identity may read those of
+      // healthy, which the details of the host and those of the extension list (SPEC-0017, P2).
+      const events = [eventsPath(CONTROLLERS_NAMESPACE)];
       const stop = expectRefusals([
         ...refusedLists(PROVIDERS_IN_TWO, [CONTROLLERS_NAMESPACE], CLUSTERS_PAGE_KINDS),
         ...events,
       ]);
-      const recorder = recordRequests(session.window);
 
       try {
         await makeControllers();
@@ -2631,8 +2592,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await expect
           .poll(async () => (await frame.getByTestId("capi-details-stale").allTextContents()).join("\n"), viewTimeout)
           .toContain(CORE_CAUSE);
-        // The lists of the events end before the frame leaves the page.
-        await untilEventsRefused(events, recorder, leftOutBefore);
+        // The refused list of the events ends before the frame leaves the page.
+        await untilEventsRefused(events, leftOutBefore);
 
         // The tree: the node of the Cluster with the mark, from the second load of the read that the tree takes.
         const tree = await openTree(frame, HEALTHY, HEALTHY_CLUSTER);
@@ -2692,7 +2653,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
-        recorder.stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },
@@ -2707,12 +2667,6 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       const expected = EXPECTED_MACHINES.healthy ?? [];
       const name = expected.find((machine) => machine.role === "Control plane")?.name ?? "";
       const access = planted(MACHINES_ACCESSES.providersRefused);
-      // The details of the host over the page list the events of the namespace of the filter, and those of their object
-      // alone, as they open, which the identity may list in `default` alone, as in case 12: the case expects those lists
-      // refused, on the page of the Machines.
-      const events = [eventsPath(HEALTHY)];
-      const stop = expectRefusals(events, { page: MACHINES_ADDRESS });
-      const recorder = recordRequests(session.window);
 
       try {
         await makeControllers();
@@ -2780,17 +2734,13 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           "The availability of the controller of cluster-api is not known.",
         );
         await shot("machines-panel-providers-refused");
-        // The lists of the events end before the frame leaves the details of the host, which their close icon closes,
-        // found by what it is, in their title.
-        await untilEventsRefused(events, recorder, leftOutBefore);
+        // The details of the host close by their close icon, found by what it is, in their title.
         await hostDetails.locator('.drawer-title [data-icon-name="close"]').click();
         await hostDetails.waitFor({ state: "detached", ...viewTimeout });
         await settleMachines(page);
         expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
         expect(await session.newErrors()).toEqual([]);
       } finally {
-        stop();
-        recorder.stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },

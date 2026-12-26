@@ -408,6 +408,12 @@ function referencesOn(state: string): readonly Rule[] {
   return (REFERENCE_STATES as readonly string[]).includes(state) ? ["references"] : [];
 }
 
+// The section of the events of an object, the last of the details that the extension opens over a page or over the
+// tree, drawn also when the cluster keeps none about the object (SPEC-0017, P1, P6). The panel in the details of the
+// host has none, since the host draws the events there itself (P7), and neither have the details of a node with no
+// object.
+const EVENTS_SECTION: Part = { testId: "capi-details-section-events" };
+
 // The details of the Cluster of a state, over the page of the Clusters, the namespace of the state alone in the filter.
 function clusterDetails(state: string): Entry {
   return {
@@ -421,6 +427,7 @@ function clusterDetails(state: string): Entry {
     parts: [
       { text: `Cluster: ${clusterAddressOf(state).split("/")[1]}` },
       { role: "button", name: "Open the tree of this Cluster" },
+      EVENTS_SECTION,
     ],
     rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
     window: true,
@@ -526,11 +533,11 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
 // in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
 // `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
-// metadata (`src/renderer/details/object-details.tsx`).
+// metadata (`src/renderer/details/object-details.tsx`); and both end with its events (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
   return kind === "Cluster"
-    ? [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }]
-    : [{ testId: "capi-node-section-metadata" }];
+    ? [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION]
+    : [{ testId: "capi-node-section-metadata" }, EVENTS_SECTION];
 }
 
 // The details of a node of the tree of a state: the first node of a kind in the order of the tree, or the first node
@@ -848,8 +855,8 @@ function machineDetailsRules(state: string): readonly Rule[] {
 }
 
 // The details of a Machine that the walk opens, over the page of the Machines, the namespace of its state alone in the
-// filter: the title of the drawer, the Status and the Place, and the section that the Machine is opened for, each found
-// once (SPEC-0008, "The details").
+// filter: the title of the drawer, the Status and the Place, the section that the Machine is opened for, and the events
+// (SPEC-0017, P1), each found once (SPEC-0008, "The details").
 function machineDetails(state: string, which: string, section?: string): Entry {
   const address = machineAddressOf(state, which);
 
@@ -866,6 +873,7 @@ function machineDetails(state: string, which: string, section?: string): Entry {
       { testId: "capi-details-section-status" },
       { testId: "capi-machine-section-place" },
       ...(section === undefined ? [] : [{ testId: `capi-machine-section-${section}` }]),
+      EVENTS_SECTION,
     ],
     rules: machineDetailsRules(state),
     window: true,
@@ -1173,7 +1181,11 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       way: { page: "clusters", details: address },
       namespaces: "of-state",
       steps: [],
-      parts: [{ text: `Cluster: ${address.split("/")[1]}` }, { role: "button", name: "Open the tree of this Cluster" }],
+      parts: [
+        { text: `Cluster: ${address.split("/")[1]}` },
+        { role: "button", name: "Open the tree of this Cluster" },
+        EVENTS_SECTION,
+      ],
       rules: [
         "references",
         "nested-links",
@@ -1315,8 +1327,9 @@ const MD = DEMO_CLUSTERS["demo-md"] ?? "";
 const MP = DEMO_CLUSTERS["demo-mp"] ?? "";
 
 // The details of a Machine of the demo, by its Cluster and its role (`machineOf`), over the page of the Machines in the
-// namespace of the demo, or in the panel of the host: the Status and the Place found once, the title of the drawer
-// holding a name that differs from one demo cluster to the next.
+// namespace of the demo, or in the panel of the host: the Status and the Place found once, with the events over the
+// page alone (SPEC-0017, P1, P7), the title of the drawer holding a name that differs from one demo cluster to the
+// next.
 function demoMachine(
   place: "machine-details" | "host-details",
   state: string,
@@ -1331,7 +1344,11 @@ function demoMachine(
     way: place === "machine-details" ? { page: "machines" } : { hostList: "machines.cluster.x-k8s.io" },
     namespaces: "demo",
     steps: [{ machineOf: { cluster: state === "demo-mp" ? MP : MD, role } }],
-    parts: [{ testId: "capi-details-section-status" }, { testId: "capi-machine-section-place" }],
+    parts: [
+      { testId: "capi-details-section-status" },
+      { testId: "capi-machine-section-place" },
+      ...(place === "machine-details" ? [EVENTS_SECTION] : []),
+    ],
     rules: ["references", "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast", ...rules],
     shots: [{ part, widths: BASE_WIDTH }],
     judgment: [WORDS],

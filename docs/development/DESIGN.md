@@ -221,6 +221,11 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   its conditions, each with its weight (SPEC-0005, P17). A Machine and a
   MachinePool show the sections of the details of their own page in the place
   of those facts, one content in every place (SPEC-0008, P1; SPEC-0010, P1).
+  Every drawer of the extension that shows one object ends, after its
+  conditions, with the section Events, the events about that object, and, when
+  they hold a Warning, starts with a line that names the newest one. A node of
+  the tree that is no object, or whose object was not read, was not found or
+  still loads, has neither (SPEC-0017, P1, P4).
 - The phase is never a column. The details show it as the project writes it,
   with the remark that the project tells no software to decide on it where
   the type of the phase says so, as for a Cluster, a Machine and a
@@ -291,7 +296,8 @@ variable (SPEC-0006, P4, P16).
 - The words of the project are shown as it writes them, never humanized or
   reworded: kinds, names, condition types, reasons, messages, phases and the
   items of an annotation. A message keeps its lines, nested as the parser of
-  SPEC-0003 gives them (SPEC-0003, P27).
+  SPEC-0003 gives them (SPEC-0003, P27). The messages of the events of two
+  reasons are the exception: they are not shown ("What the details never show").
 - A missing value is N/A, with a tooltip that says why when the reason is
   known: not written yet, no managed topology, not set by the topology, a kind
   that keeps no replicas, a kind that has no status, an object that the view
@@ -705,6 +711,30 @@ variable (SPEC-0006, P4, P16).
 - The word "stale" belongs to the marks of freshness of SPEC-0003. A read
   that failed says that it could not read again, when and why (SPEC-0004,
   P25).
+- The events of an object show in the columns Reason, Message, Source, Count and
+  Last seen, the newest first. The type of an event is said before its reason
+  when it is set and is not `Normal`, as "Warning": text, with no badge and no
+  tone, since a badge with no tone reads as Unknown, and a Warning is no state
+  of the object, which the status model alone gives. The reason is the link to
+  that event, in the details of the host. Under a message, "Sub-object:
+  <fieldPath>" names the part of the object that the event is about, when it
+  names one. A value that is missing reads N/A, with "Not set by its writer" in
+  its tooltip. The 20 newest rows are drawn; past them a button, "Show all <n>
+  events", draws the rest, then reads "Show the newest 20", says whether it is
+  open and keeps the focus, as "More" does. The line that names the newest
+  Warning is a button, "Newest warning: <reason>, <age>", with no age for an
+  event with no time, which brings the section into view and gives its title the
+  focus (SPEC-0017, P4).
+- The section Events says "Reading the events" while it reads them. With none,
+  it says, for a kind that Cluster API writes events about, "No events. The
+  cluster keeps an event for a limited time, one hour unless its administrator
+  set another, so an object that has not changed lately usually has none.", and
+  for any other kind "No events. Cluster API writes none about this kind;
+  another controller may.". A first read that failed or was refused reads "The
+  events could not be read", a later one that failed "The events could not be
+  read again, at <time>", and a list that is not followed "Read at <time>, not
+  followed". The permission reads "Reading them takes list and watch on events of
+  the core group, in that namespace or over the whole cluster." (SPEC-0017, P6).
 - The numbers of an overview count objects in groups, whose words start with
   the word of the counts of a tree for the same objects, then, after a comma,
   the tone of their mark where it sets them apart (SPEC-0006, P4): Healthy;
@@ -830,7 +860,8 @@ variable (SPEC-0006, P4, P16).
   approved specs"; SPEC-0005, P5). The details of a Machine are one content in
   the three places where they open, over the list of its page, in the panel in
   the details of the host and in the details of its node in the tree, which
-  keeps its own metadata and its own section Place; the links differ alone.
+  keeps its own metadata and its own section Place; the links differ, and the
+  events, which the panel leaves to the host ("The details of the host").
   From the first two, the Cluster opens its details, an owner that is a
   MachinePool its own on their page (SPEC-0010, P14), any other owner and a
   KubeadmConfig the tree of the Cluster at their node, a bootstrap object of
@@ -908,7 +939,9 @@ variable (SPEC-0006, P4, P16).
 - **The details of the host.** The same content is the panel of the extension in
   the details of the host, at priority 250, so its order is 50: after the
   metadata of the host, without them, and before the custom resource section of
-  the host and its events (SPEC-0004, P16). It shows its object from the stores
+  the host and its events (SPEC-0004, P16). It has neither the section Events
+  nor the line of the newest Warning, since that section of the host shows the
+  events of the same object (SPEC-0017, P7). It shows its object from the stores
   that the view reads, beside the objects that its model takes, and not the one
   that the host hands it, which from Freelens 2.2.0 on follows its object by a
   watch of its own, and no other object (SPEC-0004, P16, P31, "Notes and
@@ -1208,6 +1241,7 @@ watch that the server refuses, a page cannot say, and SPEC-0004 lists it.
 | Failed                        | In the place of the rows, when every namespace of a load failed, not all refused: that the kind could not be read, with the reason of each answer; after a refresh that failed with no row listed, that it could not be read again at its time, and why, which stands over the list, as Partial, while rows are listed; in a view of one Cluster, a refresh that failed is said as one, never as Failed or Restricted, which say the first load (SPEC-0005, P23)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Stale                         | What the host shows: the mark of a cluster that it cannot reach, with the rows that the store keeps meanwhile, and the mark of the failures of its loads and of the reloads of its watches; the rows that the store keeps after a reload of its watch that failed, under the words of a refresh that failed, as Partial or Failed say, a kind of the context being held back meanwhile; no copy of what was read (SPEC-0004, P26, "Notes and deviations"). A page with no list layout, as the tree, has no such mark, which the host draws in the header of its list layout alone (SPEC-0005, P19)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Not followed                  | Above the layout, with rows or without, as an event of the past with its time: that the host read the list once over the whole cluster and does not follow it, why, and which selection is read and watched namespace by namespace (SPEC-0004, P34); or, past the budget of the watches of the page, which kinds it read once, by their nouns, or that it read the list once, with the other kinds in a line, where its rows are among them, that more kinds in more namespaces than one page may watch are selected, and how many namespaces to select to have every kind followed (SPEC-0004, P19, "Notes and deviations"); or, over a list that is followed, which kinds the host read once over the whole cluster and does not follow, by their nouns, and why (SPEC-0004, P34, "Notes and deviations"); for the read of the controllers of the providers, over a list and over a tree, that the controllers were read once, over the whole cluster or past the share of that read in the watches, at that time, and are not followed, in one notice with that of the list where the list was read once over the whole cluster too, the marks kept and the time of the read in their tooltip (SPEC-0006, P20)                                                                                                                                                                                                                         |
+| The events of an object       | In their section of the details and nowhere else, so that every other part stays: the spinner until their list answers; that there is none, and why, only after a read with no failure; a refusal as a refusal, with the message of the cluster and the permission, and any other failure with its reason, neither ever in the words of no event; after a later read that failed, the rows that the section had, under its time and its reason; and, when the cluster refuses their watch, which the host tells no view and the read of the events sees itself, what the list gave, under its time, with the words that it is not followed, the message and the permission. Where the details keep their sections for an object that is gone, this one stays live, since the events outlive their object (SPEC-0017, P6, P14)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Not found                     | In the details whose address names an object that is not in its namespace, once the page or the view itself has read it, or whose namespace cannot be read: which of the two, and, for the second, the permission it takes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | An address with no object     | In the details, that the value of the parameter `details` is neither `<namespace>/<name>` nor, for a kind that has no namespace, `<name>` alone, as written; in the tree, that `cluster` names no Cluster, or `details` no node, as written (SPEC-0005, P2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | An object that cannot be read | In a tree, its row made from the reference that names it, or from the owner reference of an object that it owns: its kind and its name as text; "Not read", or "Not found" for an object that its namespace, which was read, does not hold, in its cells of Activity and Condition, never N/A; and in its cell Status the reason, in the words of SPEC-0004, with "Not read." and the message of each answer and the permission it takes in the tooltip; its details say the same. An object whose owner cannot be read sits under the row of that owner, made from its owner reference, which sits where an object read names the owner, as a control plane under the Cluster, and else under the node of its kind. A kind that cannot be read, a kind of a provider whose definition cannot be read included, is a node of its own under the root, named by the noun of the kind, which says the same, and, in its cell Status after the reason, for a kind whose objects name the kinds of the providers, the Machines, the MachineDeployments, the MachineSets, the MachinePools and the control planes, that the objects that only that kind names are not read either, and, for a kind of a provider whose definition cannot be read, that its objects are not shown, the whole text in its tooltip; an entry of a binding that cannot be read says "Not read", never that it is in no binding (SPEC-0004, P18; SPEC-0005, P7, P12) |
@@ -1475,6 +1509,19 @@ SPEC-0001, A3 and whatever a user writes there. One function of
 and no other module of a view reads them, which the check of Safety asserts
 (SPEC-0005, P20).
 
+The section Events never shows the message of an event whose reason is
+`FailedInitialization` or `FailedScaleUp`, whoever wrote it: with these reasons
+the controller of the KubeadmControlPlanes can repeat the refusal of a
+KubeadmConfig that it makes, and in it a whole entry of `files` or of `users`,
+the content of a file or the password hash of a user, among the fields that
+SPEC-0001, A3 never shows (SPEC-0001, R3.36; SPEC-0017, E10). In its place the
+cell reads "Not shown: it can repeat the kubeadm configuration of the control
+plane. The details of the host show it." Every other message is shown whole, as
+the maintainer decided on 2026-12-25, in that section alone, never in a tooltip
+or in a log. One function holds the cut, `shownMessage` of
+`src/common/status/shown-message.ts`, which `src/common/views/events.ts` calls
+where it reads the message of an event (SPEC-0014, P12; SPEC-0017, P4).
+
 ## Time and duration
 
 - An instant is the date component of the host, in the time zone that the
@@ -1494,6 +1541,11 @@ and no other module of a view reads them, which the check of Safety asserts
 - A time that the parser of SPEC-0003 reads as Absent hides its row; one that
   it reads as Unavailable shows N/A, whose tooltip says that the project
   wrote a time that is not valid (SPEC-0003, P30).
+- The time at which an event was last seen is the last time of its series, else
+  its last time, its first time or its own time, the first of them that is set,
+  as the host reads it. The section Events shows the duration since then, with
+  the instant in the tooltip; an event with no time, or with one that is not
+  valid, keeps its row, reads N/A and sorts last (SPEC-0017, P3, P4).
 - A threshold reads as a duration in the same form, as "a warning after
   10m".
 
