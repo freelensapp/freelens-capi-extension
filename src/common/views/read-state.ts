@@ -160,7 +160,10 @@ export type KindFeeds =
   // The KubeadmControlPlanes of that page, each of which is a row, whether a Cluster names it or not (SPEC-0011, P1).
   | "kubeadm-control-planes"
   // The control planes of the other providers, which are the rows of that page that a Cluster names (SPEC-0011, P1).
-  | "provider-control-planes";
+  | "provider-control-planes"
+  // The Clusters that use the ClusterClasses of their page, counted by class (SPEC-0012, P4): no model of a class takes
+  // one.
+  | "class-clusters";
 
 interface RunningLoad {
   readonly id: number;
@@ -551,6 +554,66 @@ export function listOutcome(state: ReadsState, clusters: string): ListOutcome {
   return { state: "failed", failures };
 }
 
+// How a kind was read that a view counts, for a count that never takes a failed read for zero (SPEC-0006, P4; SPEC-0012,
+// P4): the panels of the overview, and the Clusters of a ClusterClass.
+export interface CountRead {
+  // Loading until its first load ends; not counted when every namespace of the filter is held back after a read that
+  // failed (SPEC-0004, P25); in part when some are, or when some namespaces of its last load failed.
+  readonly state: "loading" | "not-served" | "not-counted" | "in-part" | "read";
+  // Whether the count is of every namespace of the cluster: the last load read them over the whole cluster, by
+  // `isLoadingAll` of the context of the frame, the filter still selects each of them, and none is held back or still to
+  // load. Never from the filter selecting every namespace, which for a user with a list of accessible namespaces are
+  // those alone (SPEC-0012, P4; SPEC-0004, P34); and never from a load that read the whole cluster in the place of the
+  // namespaces of the filter, past the budget of the watches of the page, which counts those alone (SPEC-0004, P19).
+  readonly everyNamespace: boolean;
+  // The namespaces of the filter, sorted: those read, those held back, and those still to load.
+  readonly namespaces: readonly string[];
+  readonly held: readonly string[];
+  readonly waiting: readonly string[];
+  // The answers of a load that failed, or, for a kind that its last load read, those of the refresh that failed after
+  // it, which its notice gives too.
+  readonly failures: readonly ReadFailure[];
+}
+
+// The key is that of the reads of the kind, undefined for a kind that the cluster does not serve.
+export function countReadOf(state: ReadsState, kind: string | undefined): CountRead {
+  const none = { everyNamespace: false, namespaces: [], held: [], waiting: [], failures: [] };
+
+  if (kind === undefined) return { state: "not-served", ...none };
+
+  const outcome = listOutcome(state, kind);
+
+  if (outcome.state === "loading") return { state: "loading", ...none };
+
+  const { last, refreshHold } = kindOf(state, kind);
+  const selected = [...(state.filter?.namespaces ?? [])].sort();
+  const states = new Map(selected.map((namespace) => [namespace, namespaceRead(state, kind, namespace).state]));
+  const those = (wanted: NamespaceRead["state"]) => selected.filter((namespace) => states.get(namespace) === wanted);
+  // The page holds a kind back in every namespace of a load that failed, since the store names no namespace in a
+  // failure (SPEC-0004, P25): what a view counts is what the namespaces that are not held back gave.
+  const [namespaces, held, waiting] = [those("read"), those("held"), those("pending")];
+
+  return {
+    state:
+      selected.length > 0 && held.length === selected.length
+        ? "not-counted"
+        : held.length > 0 || outcome.state === "partial"
+          ? "in-part"
+          : "read",
+    everyNamespace:
+      last !== undefined &&
+      last.overWholeCluster &&
+      last.widened !== true &&
+      held.length === 0 &&
+      waiting.length === 0 &&
+      last.namespaces.every((namespace) => states.get(namespace) === "read"),
+    namespaces,
+    held,
+    waiting,
+    failures: outcome.state === "read" ? (refreshHold?.failures ?? []) : outcome.failures,
+  };
+}
+
 // The place of the time of a notice in its title, where the page puts the date component of the host.
 export const TIME = "{time}";
 
@@ -567,11 +630,15 @@ export interface Notice {
   readonly at: number | undefined;
 }
 
-function permissionOf(descriptor: KindDescriptor): string {
+function permissionOf(descriptor: Pick<KindDescriptor, "resource" | "group">): string {
   return `get, list and watch on ${descriptor.resource} of ${descriptor.group}`;
 }
 
-function refusalLine(descriptor: KindDescriptor, failures: readonly ReadFailure[]): string[] {
+// The permission that a refused read takes, or no line when none of its failures is a refusal.
+export function refusalLine(
+  descriptor: Pick<KindDescriptor, "resource" | "group">,
+  failures: readonly ReadFailure[],
+): string[] {
   return failures.some((failure) => failure.refused)
     ? [`Reading them takes ${permissionOf(descriptor)}, in those namespaces or over the whole cluster.`]
     : [];
@@ -601,6 +668,7 @@ const FEEDS_WORDS: Record<
     | "control-plane-clusters"
     | "kubeadm-control-planes"
     | "provider-control-planes"
+    | "class-clusters"
   >,
   string
 > = {
@@ -666,6 +734,10 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "kubeadm-control-planes":
     case "provider-control-planes":
       return "The list holds none of those that could not be read.";
+    // SPEC-0012, "The states that are not the happy one", Restricted: the Clusters cell, and the names among the words of
+    // the search (P4, P5).
+    case "class-clusters":
+      return `Until they can be read, the Clusters of those namespaces that use the ${noun} are not counted, and the search does not find a ClusterClass by them.`;
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }

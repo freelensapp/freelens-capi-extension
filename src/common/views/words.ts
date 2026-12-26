@@ -243,6 +243,26 @@ export const MACHINE_POOL_WORDS = {
   featureGate: "MachinePools need the feature gate MachinePool of Cluster API, which is on by default.",
 } as const;
 
+// The words of the view of the ClusterClasses (SPEC-0012, "Words", "The list"; DESIGN.md, "Words"): why a template and a
+// class of workers is missing; the inline template of v1.15; a class that no Cluster read uses, and the Clusters that
+// were not counted, with why (P4); what the health of the Clusters of a class leaves out on this page ("What the view
+// reads"); the tooltip of the Condition of a class that is deleting; and the sentence of the Empty state on the feature
+// gate, which names no default, so that it holds where the gate is off unless set and where it is on (P2, fact 1).
+export const CLUSTER_CLASS_WORDS = {
+  noInfrastructure: "the class names no infrastructure template",
+  noControlPlane: "the class names no control plane template",
+  noWorkers: "the class defines no class of workers",
+  inline: "inline",
+  noCluster: "No Cluster of the namespaces read uses this class",
+  notCounted: "Not counted",
+  clustersNotServed: "This cluster serves no Clusters at cluster.x-k8s.io/v1beta2.",
+  healthWithoutPools: "Their health leaves out their MachinePools, which this page does not read.",
+  deleting: "No health: the ClusterClass is deleting",
+  // What the mark of a class whose generation is not observed says of its Clusters (SPEC-0003, P8).
+  topologiesHeld: "The topology of its Clusters is not reconciled until the class is.",
+  featureGate: "Cluster API takes ClusterClasses only while its feature gate ClusterTopology is on.",
+} as const;
+
 // The words of the details that the kinds with replicas share (SPEC-0010, P1, P2, "Words"; DESIGN.md, "Words"): the row
 // Topology of the section Place, and why it holds no name; a version wanted that no field sets; and the rows of the
 // template of the Machines, with the words of an unset limit of the Node deletion, by the kind that takes them, and of

@@ -1837,7 +1837,7 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
     },
   );
 
-  it("marks a class whose generation its controller has not observed as stale, with why, beside its health", () => {
+  it("marks a class whose generation its controller has not observed as stale, with why and that the topology of its Clusters waits for it, beside its health (SPEC-0003, P8)", () => {
     const objects = objectsWithClass("topology-failed");
 
     viewOf(sourceOf(objects), clusterOf(objects));
@@ -1846,7 +1846,7 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
 
     expect(within(row).getByTestId("capi-details-topology-class-health").getAttribute("data-word")).toBe("Healthy");
     expect(within(row).getByTestId("capi-details-topology-class-stale").textContent).toBe(
-      "stale Older generation, generation 2, observed 1",
+      "stale Older generation, generation 2, observed 1. The topology of its Clusters is not reconciled until the class is.",
     );
     // The marks are no control: the row keeps the one button of the class.
     expect(within(row).getAllByRole("button")).toHaveLength(1);

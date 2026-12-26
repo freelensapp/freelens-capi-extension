@@ -18,22 +18,23 @@
 // in `customResources` (SPEC-0008, "The model of a Machine"), and stays the first of the models of the context, since
 // the status model still reads the Machines as the context of a Cluster; so have the MachinePool,
 // `../machine-pool/machine-pool-v1beta2.ts` (SPEC-0010, "The model of a MachinePool"), the MachineDeployment,
-// `../machine-deployment/machine-deployment-v1beta2.ts` (SPEC-0009, "The models of the two kinds"), and the
+// `../machine-deployment/machine-deployment-v1beta2.ts` (SPEC-0009, "The models of the two kinds"), the
 // KubeadmControlPlane, `../kubeadm-control-plane/kubeadm-control-plane-v1beta2.ts`, whole but for its kubeadm
-// configuration (SPEC-0011, "The models", P3), which stay among the models of the context for the same reason, as parts
-// of a Cluster.
+// configuration (SPEC-0011, "The models", P3), and the ClusterClass, `../cluster-class/cluster-class-v1beta2.ts`, whole
+// but for its variables and its patches (SPEC-0012, "The model of a ClusterClass", P1), which stay among the models of
+// the context for the same reason, as parts of a Cluster.
 //
 // None of the models that this module declares is in `customResources`: they have no page, and there they would leave
 // the Custom Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
 
 import { Renderer } from "@freelensapp/extensions";
+import { ClusterClass } from "../cluster-class/cluster-class-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 
 import type {
-  ClusterClassObject,
   ClusterResourceSetBindingObject,
   ClusterResourceSetObject,
   IPAddressClaimObject,
@@ -116,34 +117,6 @@ export class MachineHealthCheckStore extends Renderer.K8sApi.KubeObjectStore<
   MachineHealthCheck,
   MachineHealthCheckApi
 > {}
-
-// A ClusterClass types the fields that its rule of SPEC-0003 reads alone: neither its variables nor its patches, whose
-// schemas and definitions can carry the fields that SPEC-0001, A3 never shows; one function of the views reads them,
-// for their names alone, and the check of Safety finds their names in no other module of the view, read or declared
-// (SPEC-0005, "Notes and deviations", the names of the variables and of the patches;
-// api/core/v1beta2/clusterclass_types.go:128, 137).
-export class ClusterClass extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<ClusterClassObject>,
-  ClusterClassObject["spec"]
-> {
-  declare kind: "ClusterClass";
-  declare apiVersion: "cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "ClusterClass";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/cluster.x-k8s.io/v1beta2/clusterclasses";
-
-  static readonly crd: CRD = {
-    apiVersions: ["cluster.x-k8s.io/v1beta2"],
-    plural: "clusterclasses",
-    singular: "clusterclass",
-    shortNames: ["cc"],
-  };
-}
-
-export class ClusterClassApi extends Renderer.K8sApi.KubeApi<ClusterClass> {}
-export class ClusterClassStore extends Renderer.K8sApi.KubeObjectStore<ClusterClass, ClusterClassApi> {}
 
 // The seven kinds of the Cluster API Operator, at v1alpha2 (cluster-api-operator:config/crd/bases), all of one shape:
 // the `Ready` of each gives the availability of the controller of its provider (SPEC-0003, P24).

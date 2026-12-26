@@ -24,7 +24,8 @@ import {
 } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { ClusterClass, MachineHealthCheck, MachineSet } from "../api/context/context-models";
+import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
+import { MachineHealthCheck, MachineSet } from "../api/context/context-models";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
@@ -128,6 +129,18 @@ export function machinePoolsKind(store: AnyStore): ReadKind & { readonly store: 
     feeds: "rows",
     group: "cluster.x-k8s.io",
     resource: MachinePool.crd.plural,
+  };
+}
+
+// The ClusterClasses as the rows of their page (SPEC-0012, "The list").
+export function clusterClassesKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: ClusterClass.kind,
+    noun: "ClusterClasses",
+    feeds: "rows",
+    group: "cluster.x-k8s.io",
+    resource: ClusterClass.crd.plural,
   };
 }
 
@@ -661,4 +674,25 @@ export function controlPlanePageKinds(
     readKinds,
     stores: uniqueStores(readKinds),
   };
+}
+
+// What the page of the ClusterClasses reads beside its rows (SPEC-0012, "What the view reads", "The reads"): the
+// Clusters alone, which it counts by the class that their topology names (P4), and which no model of a class takes. The
+// stores are in the order of the page, the ClusterClasses, its rows, first: the order in which they are followed past
+// the budget of its watches (SPEC-0004, P19).
+//
+// No MachinePool, no Machine and no control plane is among them, so the health of a Cluster is that of its own
+// conditions, which the count says; and no kind of a template: those of the providers come with the links of the details
+// (P13), and those of the kubeadm providers are never read by this page (P8).
+export interface ClusterClassPageKinds {
+  readonly clusters: ReadKind;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function clusterClassPageKinds(classStore: PageStore): ClusterClassPageKinds {
+  const clusters = contextClustersKind("class-clusters");
+  const readKinds = [clusters];
+
+  return { clusters, readKinds, stores: uniqueStores([clusterClassesKind(classStore), ...readKinds]) };
 }

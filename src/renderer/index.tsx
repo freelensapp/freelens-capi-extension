@@ -5,6 +5,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
+import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
@@ -13,6 +14,7 @@ import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { MachinePanel } from "./details/machine-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
+import { ClusterClassesPage } from "./pages/cluster-classes-page-v1beta2";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
 import { ClustersPage } from "./pages/clusters-page-v1beta2";
 import { ControlPlanesPage } from "./pages/control-planes-page";
@@ -21,6 +23,7 @@ import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachinesPage } from "./pages/machines-page-v1beta2";
 import { OVERVIEW_TITLE, OverviewPage } from "./pages/overview-page";
 import {
+  CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
   CONTROL_PLANES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
@@ -36,9 +39,10 @@ import type { Common } from "@freelensapp/extensions";
 // The page of the Clusters, its id in the address of the page and the target of its sidebar entries; the page of the
 // tree of a Cluster (SPEC-0005, P1); the overview of the management cluster (SPEC-0006, P1); the page of the Machines
 // (SPEC-0008, "The page and its sidebar entry"); the page of the MachineDeployments (SPEC-0009, "The pages and their
-// sidebar entries"); the page of the MachinePools (SPEC-0010, "The page and its sidebar entry"); and the page of the
-// control planes (SPEC-0011, "The page and its sidebar entry").
+// sidebar entries"); the page of the MachinePools (SPEC-0010, "The page and its sidebar entry"); the page of the control
+// planes (SPEC-0011, "The page and its sidebar entry"); and the page of the ClusterClasses (SPEC-0012, P2).
 export {
+  CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
   CONTROL_PLANES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
@@ -84,13 +88,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
 
   // The page of the Clusters (SPEC-0004, "The page and its sidebar entry"), its component made once, here, and given
   // the extension from the registration, since the host passes a page its parameters alone (AGENTS.md, "Renderer
-  // Components"), with the parameter `details`, the address of the Cluster whose details are open (P6). The page of the
-  // tree of a Cluster, with no entry in the sidebar, and its parameters `cluster`, the address of its Cluster, and
-  // `details`, the node whose details are open (SPEC-0005, P1, P2).
+  // Components"), with its parameters `details`, the address of the Cluster whose details are open (P6), and `class`, the
+  // address of the ClusterClass whose Clusters alone its list shows (SPEC-0012, P4). The page of the tree of a Cluster,
+  // with no entry in the sidebar, and its parameters `cluster`, the address of its Cluster, and `details`, the node whose
+  // details are open (SPEC-0005, P1, P2).
   clusterPages: Renderer.LensExtension["clusterPages"] = [
     {
       id: CLUSTERS_PAGE,
-      params: { details: "" },
+      params: { details: "", class: "" },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <ClustersPage {...props} extension={this} />,
       },
@@ -155,17 +160,28 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <ControlPlanesPage {...props} extension={this} />,
       },
     },
+    // The page of the ClusterClasses, with one parameter, `details`, the address of the ClusterClass whose details are
+    // open over its list (SPEC-0012, "The page and its sidebar entry"; SPEC-0004, P6): a class is of no Cluster, so its
+    // list has no filter by one. The number of the Clusters of a class opens the page of the Clusters with the filter by
+    // that class (SPEC-0012, P4); its panel in the details of the host comes with the third pull request of the spec.
+    {
+      id: CLUSTER_CLASSES_PAGE,
+      params: { details: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <ClusterClassesPage {...props} extension={this} />,
+      },
+    },
   ];
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none (SPEC-0004, P4); and its six children, text only: the overview,
+  // that the page says why a cluster has none (SPEC-0004, P4); and its seven children, text only: the overview,
   // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, the
   // page of the Machines, "Machines", with the order 30, the page of the MachineDeployments, "Machine Deployments",
   // with the order 40 (SPEC-0009, "The pages and their sidebar entries"), the page of the MachinePools, "Machine Pools",
-  // with the order 60, which leaves 50 to the page of the MachineSets of SPEC-0009 (SPEC-0010, P10), and the page of the
-  // control planes, "Control Planes", with the order 70 (SPEC-0011, P6), the numbers saying the order whatever the order
-  // of the registrations, by tens, so that a page that M2 adds between two renumbers none (SPEC-0006, P1; SPEC-0008,
-  // P10; H8).
+  // with the order 60, which leaves 50 to the page of the MachineSets of SPEC-0009 (SPEC-0010, P10), the page of the
+  // control planes, "Control Planes", with the order 70 (SPEC-0011, P6), and the page of the ClusterClasses, "Cluster
+  // Classes", with the order 80 (SPEC-0012, P3), the numbers saying the order whatever the order of the registrations,
+  // by tens, so that a page that M2 adds between two renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
     {
       id: ROOT_MENU,
@@ -223,15 +239,24 @@ export default class CapiRenderer extends Renderer.LensExtension {
       orderNumber: 70,
       components: {},
     },
+    {
+      id: CLUSTER_CLASSES_PAGE,
+      parentId: ROOT_MENU,
+      title: ClusterClass.crd.title,
+      target: { pageId: CLUSTER_CLASSES_PAGE },
+      orderNumber: 80,
+      components: {},
+    },
   ];
 
-  // The models of Cluster, of Machine, of MachineDeployment, of MachinePool and of KubeadmControlPlane at v1beta2, the
-  // kinds that have a page, so that the Custom Resources tree of the host does not list them a second time next to their
-  // pages; their lists and details of the host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The
-  // model of a Machine"; SPEC-0009, "The models of the two kinds"; SPEC-0010, "The model of a MachinePool"; SPEC-0011,
-  // "The models"). The models of the context of SPEC-0004, P1 have no page and stay out of it, and so does a kind of
-  // control plane of another provider, which the extension has no class of (SPEC-0011, P6).
-  customResources = [Cluster, Machine, MachineDeployment, MachinePool, KubeadmControlPlane];
+  // The models of Cluster, of Machine, of MachineDeployment, of MachinePool, of KubeadmControlPlane and of ClusterClass
+  // at v1beta2, the kinds that have a page, so that the Custom Resources tree of the host does not list them a second
+  // time next to their pages; their lists and details of the host stay reachable by their address (SPEC-0001, A7, R7.13;
+  // SPEC-0008, "The model of a Machine"; SPEC-0009, "The models of the two kinds"; SPEC-0010, "The model of a
+  // MachinePool"; SPEC-0011, "The models"; SPEC-0012, "The model of a ClusterClass"). The models of the context of
+  // SPEC-0004, P1 have no page and stay out of it, and so does a kind of control plane of another provider, which the
+  // extension has no class of (SPEC-0011, P6).
+  customResources = [Cluster, Machine, MachineDeployment, MachinePool, KubeadmControlPlane, ClusterClass];
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [];
 }

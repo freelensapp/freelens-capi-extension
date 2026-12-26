@@ -64,7 +64,7 @@ import {
 } from "../../common/views/overview-providers";
 import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
 import { providersVersion } from "../../common/views/providers";
-import { failureOf, isListReady, listNotices, listOutcome, namespaceRead, TIME } from "../../common/views/read-state";
+import { countReadOf, failureOf, isListReady, listNotices, listOutcome, TIME } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Instant, MarkView } from "../components/marks";
@@ -84,9 +84,9 @@ import {
   noticeKindsOf,
   PageSource,
   PENDING_RANK,
-  replaceCount,
   StatusView,
 } from "./clusters-page-v1beta2";
+import { replaceCount } from "./kind-list";
 import styles from "./overview-page.module.scss";
 import { viewDoors } from "./view-doors";
 
@@ -373,30 +373,17 @@ class OverviewModel extends ListModel {
 function panelReadOf(reads: ReadsState, kind: ReadKind | undefined): PanelRead {
   if (kind === undefined || kind.store === undefined) return { state: "not-served" };
 
-  const key = storeKey(kind.store);
-  const outcome = listOutcome(reads, key);
+  const { state, failures } = countReadOf(reads, storeKey(kind.store));
 
-  if (outcome.state === "loading") return { state: "loading" };
-
-  // The page holds a kind back in every namespace of a load that failed, since the store names no namespace in a
-  // failure (SPEC-0004, P25): what the panel counts is what the namespaces that are not held back gave.
-  const namespaces = reads.filter?.namespaces ?? [];
-  const held = namespaces.filter((namespace) => namespaceRead(reads, key, namespace).state === "held");
-  // The answers of a load that failed, or, for a kind that its last load read, those of the refresh that failed after
-  // it, which its notice gives too.
-  const failures = outcome.state === "read" ? (reads.kinds[key]?.refreshHold?.failures ?? []) : outcome.failures;
-
-  if (namespaces.length > 0 && held.length === namespaces.length) {
-    return {
-      state: "not-counted",
-      reason: failures[0]?.message ?? "",
-      permission:
-        failures.length > 0 && failures.every((failure) => failure.refused)
-          ? `list and watch on ${kind.resource} of ${kind.group}`
-          : "",
-    };
-  }
-  return held.length > 0 || outcome.state === "partial" ? { state: "in-part" } : { state: "read" };
+  if (state !== "not-counted") return { state };
+  return {
+    state,
+    reason: failures[0]?.message ?? "",
+    permission:
+      failures.length > 0 && failures.every((failure) => failure.refused)
+        ? `list and watch on ${kind.resource} of ${kind.group}`
+        : "",
+  };
 }
 
 // The panels of the numbers, from the Clusters read, their objects, and how each kind was read (P4).

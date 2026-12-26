@@ -17,8 +17,11 @@
 // of each render, and again at the earliest time that a result names. It is an `observer`, and follows when the host
 // registers the API of Clusters (AGENTS.md, "Rules That Fail Silently").
 //
-// The page has one parameter, `details`, which holds `<namespace>/<name>` of the Cluster whose details are open (P6):
-// the list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (P13), and
+// The page has two parameters. `class` holds `<namespace>/<name>` of a ClusterClass (SPEC-0012, P4): the list then shows
+// the Clusters of that class alone, under a chip in its header, a button that a click, Enter or Space removes, which
+// clears the parameter; the page reads the same stores with the filter and without it, and says in words when it did not
+// read the namespace of the class. `details` holds `<namespace>/<name>` of the Cluster whose details are open (P6): the
+// list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (P13), and
 // closing the details clears it. The details are those of the extension, the `Drawer` of the host over the list
 // (P15), and never those of the host, whose menu SPEC-0001, A7 keeps away from the list. They take their Cluster from
 // the stores of the page when the page reads its namespace, and otherwise read it through stores of their own (P31);
@@ -27,12 +30,13 @@
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
 import { observer } from "mobx-react";
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { availabilityOf, CLUSTER_DEFINITION, CLUSTER_GROUP } from "../../common/views/availability";
 import { rowCells, versionRanks } from "../../common/views/cluster-cells";
+import { classFilterSays, listedOfClass } from "../../common/views/cluster-filter";
 import { clusterRowOf, contextVersions, indexContext, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
-import { isListReady, isLoaded, listNotices } from "../../common/views/read-state";
+import { isListReady, isLoaded, listNotices, namespaceRead } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
@@ -44,6 +48,7 @@ import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
+import { headerWith, KindChip, SEARCH } from "./kind-list";
 import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
@@ -53,8 +58,9 @@ import type { ReactNode } from "react";
 import type { ClusterObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { RowCells } from "../../common/views/cluster-cells";
+import type { ClassFilterSays } from "../../common/views/cluster-filter";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
-import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
+import type { KindDescriptor, Notice, ReadsState } from "../../common/views/read-state";
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -231,7 +237,8 @@ export class ListModel {
   );
 
   // The rows that the header of the layout counts: the Clusters of the namespaces loaded, unless the page gives the
-  // layout fewer, as the overview gives it those that its filter keeps (SPEC-0006, P6).
+  // layout fewer, as the overview gives it those that its filter keeps (SPEC-0006, P6), and the page of the Clusters
+  // those of the class of its own (SPEC-0012, P4).
   constructor(clusterStore: PageStore, rows?: () => number) {
     this.clusterStore = clusterStore;
     this.clustersKey = storeKey(clusterStore);
@@ -297,20 +304,6 @@ export class PageSource implements ClusterSource {
 
     return [{ ...clusters, key: this.#model.clustersKey }, ...noticeKindsOf(this.#kinds(), this.#model.clusterStore)];
   }
-}
-
-// The count of the header, in the place of which the page puts nothing while the list is not ready, since no read
-// has ended that it counts, and "not counted" when a read failed and no row is listed (P25). Every other child of the
-// `info` that the layout hands the customizers of a page is kept: the marks of the host follow the count there.
-export type HeaderInfo = Renderer.Component.HeaderPlaceholders["info"];
-
-export function replaceCount(info: HeaderInfo, count: ReactNode): HeaderInfo {
-  if (React.isValidElement<{ children?: ReactNode }>(info) && info.type === React.Fragment) {
-    const children = [info.props.children].flat();
-
-    return React.cloneElement(info, undefined, count, ...children.slice(1));
-  }
-  return <>{count}</>;
 }
 
 // The counters, with every counter in its unit in the tooltip, or the spinner while the unit of the counters of a
@@ -414,25 +407,71 @@ export function StatusView({ cell }: { cell: RowCells["status"] }) {
   );
 }
 
+// What the list says in the place of its rows under the filter by ClusterClass (SPEC-0012, P4), and the spinner while the
+// Clusters of the namespace of the class are still to load.
+function ClassFilterWords({ says }: { says: ClassFilterSays }) {
+  if (says.state === "pending") {
+    return (
+      <div className={styles.state} data-testid="capi-clusters-filter-pending">
+        <Spinner />
+      </div>
+    );
+  }
+  return (
+    <div
+      className={styles.state}
+      role="status"
+      data-testid={says.state === "empty" ? "capi-clusters-empty" : `capi-clusters-filter-${says.state}`}
+    >
+      {says.words}
+    </div>
+  );
+}
+
+// The same words over the rows that the filter keeps, of a page that did not read the namespace of the class (SPEC-0012,
+// P4; P25).
+function classNotice(state: string, words: string): Notice {
+  return { id: `list:class-${state}`, tone: "info", title: words, messages: [], lines: [], at: undefined };
+}
+
 // The parameter of the page that holds the address of the details (P6), as the host gives it.
 type DetailsParam = Renderer.Navigation.PageParam<string>;
+
+// The parameter of the page that holds the ClusterClass of the filter (SPEC-0012, P4), as the host gives it.
+type ClassParam = Renderer.Navigation.PageParam<string>;
 
 interface ClustersListProps {
   readonly clusterStore: PageStore;
   readonly details: DetailsParam | undefined;
+  readonly clusterClass: ClassParam | undefined;
   readonly extension: Renderer.LensExtension;
 }
 
 // The list of the Clusters, from the store of the host for Clusters at v1beta2.
-const ClustersList = observer(({ clusterStore, details, extension }: ClustersListProps) => {
-  const [model] = useState(() => new ListModel(clusterStore));
+const ClustersList = observer(({ clusterStore, details, clusterClass, extension }: ClustersListProps) => {
+  // How many rows the list shows, those that the filter by ClusterClass keeps, which the header counts.
+  const [shown] = useState(() => ({ count: 0 }));
+  const [model] = useState(() => new ListModel(clusterStore, () => shown.count));
   const [source] = useState(() => new PageSource(model));
   const [, setTick] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
   const clustersKey = model.clustersKey;
-  const items = model.items;
-  const kinds = pageKinds(items, clusterStore, model.definitions);
+  // Every Cluster that the page read, from which it knows its stores, its indexes and its notices, so that a filter
+  // mounts, and subscribes, nothing again; and those that the list shows, of the ClusterClass of the filter (SPEC-0012,
+  // P4). Keyed on the array that the model computes anew for each change of the Clusters or of the reads, never on the
+  // array of the store, which the host changes in place (AGENTS.md, "Rules That Fail Silently").
+  const read = model.items;
+  const filterValue = clusterClass?.get();
+  const [filter, items] = useMemo(() => {
+    const classAddress = parseDetailsAddress(filterValue);
+
+    return [classAddress, listedOfClass(read, classAddress)] as const;
+  }, [read, filterValue]);
+
+  shown.count = items.length;
+
+  const kinds = pageKinds(read, clusterStore, model.definitions);
   const { referenceIds, stores } = kinds;
   // The key of the layout: the set of its stores, each by its identity, so that rows that change their order mount
   // nothing again (P19).
@@ -460,7 +499,7 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
     state,
     { ...clustersKind(clusterStore), key: clustersKey },
     noticeKindsOf(kinds, clusterStore),
-    items.length,
+    read.length,
     providersObjects(),
   );
   const ready = isListReady(state, clustersKey, items.length);
@@ -478,6 +517,22 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
   // Every way from the details to another view (`view-doors.ts`); a Cluster opens in the page itself.
   const host: ViewHost = { ...viewDoors(extension), openCluster: openDetails };
+  // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0012, P4). The chip leaves with
+  // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
+  // keyboard stays where it was.
+  const removeFilter = (focused: boolean) => {
+    clusterClass?.clear();
+    if (focused) root.current?.querySelector<HTMLElement>(SEARCH)?.focus();
+  };
+  const chip =
+    filter.state === "closed" ? undefined : (
+      <KindChip
+        kind="ClusterClass"
+        name={filter.state === "cluster" ? filter.name : filter.value}
+        onRemove={removeFilter}
+        testId="capi-clusters-class-chip"
+      />
+    );
   // The name of a Cluster in the list, which gets the focus back when its details close (P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];
@@ -537,13 +592,30 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
     age: (cluster: Cluster) => -cluster.getCreationTimestamp(),
   };
 
-  const inPlaceOfRows = ready && items.length === 0 ? notices.inPlaceOfRows : undefined;
+  // A notice of the reads stands in the place of the rows only when the page read no Cluster at all (P25); a filter by
+  // ClusterClass that keeps none of those that it read has its own words there, and, when it keeps some while the page
+  // did not read the namespace of the class, says so over them (SPEC-0012, P4).
+  const inPlaceOfRows = ready && read.length === 0 ? notices.inPlaceOfRows : undefined;
+  // How the page read the Clusters of the namespace of the class. A load that fails in one namespace holds back every
+  // namespace of that load, since the store names none in a failure, and a refresh that fails those of its load; the
+  // Clusters that the store has of them stay in the list. So the words of the filter leave a namespace with a row under
+  // them to the notice of the reads over the list. With no row of it, whatever else the store holds of that namespace, no
+  // read says that no Cluster of it is of the class (decided while implementing, under the delegation for M2).
+  const classRead =
+    filter.state !== "cluster" || items.some((cluster) => (cluster.getNs() ?? "") === filter.namespace)
+      ? "read"
+      : namespaceRead(state, clustersKey, filter.namespace).state;
+  const says = ready ? classFilterSays(filter, classRead, items.length) : undefined;
+  const overList =
+    says === undefined || says.state === "pending" || items.length === 0
+      ? notices.overList
+      : [...notices.overList, classNotice(says.state, says.words)];
 
   return (
     <div className={styles.page} data-testid="capi-clusters-page" ref={root}>
-      {notices.overList.length === 0 ? null : (
+      {overList.length === 0 ? null : (
         <div className={styles.notices}>
-          {notices.overList.map((notice) => (
+          {overList.map((notice) => (
             <NoticeView key={notice.id} notice={notice} />
           ))}
         </div>
@@ -566,21 +638,23 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
         addRemoveButtons={{ onRemove: undefined }}
         onDetails={(cluster: Cluster) => openDetails(cluster.getNs() ?? "", cluster.getName())}
         renderHeaderTitle={PAGE_TITLE}
-        customizeHeader={
-          header === "count"
-            ? undefined
-            : ({ info, ...placeholders }) => ({
-                ...placeholders,
-                info: replaceCount(
-                  info,
-                  header === "none" ? null : <span data-testid="capi-clusters-not-counted">not counted</span>,
-                ),
-              })
+        // The chip of the filter by ClusterClass, and the count of the rows that the list shows (SPEC-0012, P4; P25).
+        customizeHeader={headerWith({ header, chip, testIdPrefix: "capi-clusters" })}
+        // With no row once the list is ready, a notice of the reads stands in the place of the rows (P25), else the
+        // words of the filter by ClusterClass (SPEC-0012, P4); with neither, the words of the host.
+        tableProps={
+          inPlaceOfRows !== undefined
+            ? { noItems: <NoticeView notice={inPlaceOfRows} inPlaceOfRows /> }
+            : says !== undefined && items.length === 0
+              ? { noItems: <ClassFilterWords says={says} /> }
+              : {}
         }
-        tableProps={inPlaceOfRows === undefined ? {} : { noItems: <NoticeView notice={inPlaceOfRows} inPlaceOfRows /> }}
         searchFilters={[
           (cluster: Cluster) => cluster.getSearchFields(),
           (cluster: Cluster) => [...(cellsOf(cluster)?.search ?? [])],
+          // The reason of `TopologyReconciled`, a word of the search alone (SPEC-0012, P4), and nothing for a Cluster with
+          // none: the host would search the text "undefined" of a value that is not there.
+          (cluster: Cluster) => cellsOf(cluster)?.topologyReason ?? [],
         ]}
         sortingCallbacks={sortingCallbacks}
         renderTableHeader={COLUMNS}
@@ -651,11 +725,18 @@ export const ClustersPage = observer(({ params, extension }: ClustersPageProps) 
   const state = availability();
   const clusterStore = state.state === "list" ? storeOfModel(Cluster) : undefined;
   const details = params.details as DetailsParam | undefined;
+  const clusterClass = params.class as ClassParam | undefined;
 
   if (state.state !== "list") return <PageState availability={state} />;
   // The host registers the store of an API with the API: until then, it is still checking.
   if (clusterStore === undefined) return <PageState availability={{ state: "checking" }} />;
   return (
-    <ClustersList key={storeKey(clusterStore)} clusterStore={clusterStore} details={details} extension={extension} />
+    <ClustersList
+      key={storeKey(clusterStore)}
+      clusterStore={clusterStore}
+      details={details}
+      clusterClass={clusterClass}
+      extension={extension}
+    />
   );
 });

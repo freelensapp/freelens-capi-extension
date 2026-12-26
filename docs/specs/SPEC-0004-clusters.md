@@ -3388,9 +3388,10 @@ No question is open.
   - what stays: a page of the host has no budget, and one with two stores meets
     the limit from about 123 namespaces by the same count, not measured. It is
     the host's to correct. And the details of a MachineDeployment, until the
-    fourth pull request of SPEC-0009, and those of a control plane, until the
-    sixth of SPEC-0011, read the row of their page alone, and show what the page
-    read once where it does not follow a kind, under the notice of the page;
+    fourth pull request of SPEC-0009, those of a control plane, until the sixth
+    of SPEC-0011, and those of a ClusterClass, until the third of SPEC-0012,
+    read the row of their page alone, and show what the page read once where it
+    does not follow a kind, under the notice of the page;
   - the restricted session holds 3 at the end of its case 4 ("In Freelens, on
     the definitions and the fixtures"), whose identity may not watch every
     resource of the core group: the namespaces of every state chosen one by one,

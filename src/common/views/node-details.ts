@@ -76,7 +76,14 @@ import type { ShownAnnotations } from "./annotations";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
-import type { ContextObjects, ControlPlaneRow, MachineDeploymentRow, MachinePoolRow, MachineRow } from "./context";
+import type {
+  ClusterClassRow,
+  ContextObjects,
+  ControlPlaneRow,
+  MachineDeploymentRow,
+  MachinePoolRow,
+  MachineRow,
+} from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer, PoolStatusCell } from "./machine-pool-cells";
 import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
@@ -463,8 +470,9 @@ function statusSection(
 // health.
 function rowStatusSection(
   subject: Subject,
-  row: Pick<MachineRow, "status" | "conditions" | "pending" | "cluster">,
-  standing: "Ready" | "Available",
+  // The Cluster of the object, for the requests of its pause; none for a kind that is of no Cluster, a ClusterClass.
+  row: Pick<MachineRow, "status" | "conditions" | "pending"> & Partial<Pick<MachineRow, "cluster">>,
+  standing: "Ready" | "Available" | "VariablesReady",
 ): NodeStatusSection {
   const { status, conditions } = row;
   const { health } = status;
@@ -529,6 +537,18 @@ export function machineDeploymentStatusSection(row: MachineDeploymentRow): NodeS
     { group: CORE, kind: "MachineDeployment", name: nameOf(deployment) ?? "", object: deployment },
     row,
     "Available",
+  );
+}
+
+// The Status section of a ClusterClass, from its row (SPEC-0012, "The details of a ClusterClass", Status):
+// `VariablesReady` is the condition that sums it up, and a class has no phase (fact 6).
+export function clusterClassStatusSection(row: ClusterClassRow): NodeStatusSection {
+  const { clusterClass } = row;
+
+  return rowStatusSection(
+    { group: CORE, kind: "ClusterClass", name: nameOf(clusterClass) ?? "", object: clusterClass },
+    row,
+    "VariablesReady",
   );
 }
 

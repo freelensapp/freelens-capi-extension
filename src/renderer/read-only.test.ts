@@ -368,6 +368,38 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
   },
 ];
 
+// The rule of the templates of the kubeadm providers for the page of the ClusterClasses (SPEC-0012, P8, P13, "Safety"):
+// the list of a KubeadmConfigTemplate and that of a KubeadmControlPlaneTemplate return the content of the files that
+// each holds, so the page names neither for a list, by its model, its store, its key among the kinds of a view or its
+// plural. The page, what it takes of `kind-list.tsx`, its drawer with the shell and the frame that it takes, its cells
+// and the parts of `page-stores.ts` that name its kinds are the modules of the rule. The stores themselves are proved
+// by behaviour, in `reads/page-stores.test.ts` and `pages/cluster-classes-page-v1beta2.test.tsx`, whose classes name
+// both.
+const KUBEADM_CLASS_TEMPLATE_LIST =
+  /\bKubeadm(?:Config(?:Template)?|ControlPlaneTemplate)(?:Store)?\b|\bkubeadm(?:Config(?:Template)?|ControlPlaneTemplate)s\b|["'`]kubeadm(?:config(?:template)?|controlplanetemplate)s(?:["'`]|\.)/;
+
+const CLUSTER_CLASS_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "cluster-classes-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "details", "cluster-class-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "details-drawer.tsx"), references: false },
+  { module: join("common", "views", "cluster-class-cells.ts"), references: false },
+  { module: join("common", "views", "cluster-class-details.ts"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function clusterClassesKind(",
+    to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function clusterClassPageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -630,6 +662,45 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
       if ((part as ModulePart).references) expect(code).toMatch(PROVIDER_TEMPLATE_REFERENCES);
     },
   );
+
+  it.each(
+    CLUSTER_CLASS_READS.map((part) => [
+      `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`,
+      part,
+    ]),
+  )(
+    "are named for a list, as their templates and those of the KubeadmControlPlanes, nowhere in the page of the ClusterClasses (SPEC-0012, P8): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CLASS_TEMPLATE_LIST);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+    },
+  );
+
+  it.each([
+    ['import { KubeadmControlPlaneTemplate } from "../api/context/context-models";'],
+    ["const store = new KubeadmControlPlaneTemplateStore(api);"],
+    ["  kubeadmControlPlaneTemplates: controlPlanes,"],
+    ['const plural = "kubeadmcontrolplanetemplates";'],
+    ['definitions.request("kubeadmcontrolplanetemplates.controlplane.cluster.x-k8s.io");'],
+    ["const store = storeOfModel(KubeadmConfigTemplate);"],
+    ["const templates = kinds.kubeadmConfigTemplates;"],
+    ['const plural = "kubeadmconfigtemplates";'],
+    ["const store = storeOfModel(KubeadmConfig);"],
+  ])("finds a planted line that names a template of the kubeadm providers for a list (SPEC-0012, P8): %s", (line) => {
+    expect(KUBEADM_CLASS_TEMPLATE_LIST.test(line)).toBe(true);
+  });
+
+  it.each([
+    ["const store = storeOfModel(KubeadmControlPlane);"],
+    ["  kubeadmControlPlanes: controlPlanes,"],
+    ["const template = classTemplateOf(spec?.controlPlane);"],
+    ['const clusters = contextClustersKind("class-clusters");'],
+  ])("finds no other line of the views (SPEC-0012, P8): %s", (line) => {
+    expect(KUBEADM_CLASS_TEMPLATE_LIST.test(line)).toBe(false);
+  });
 
   it("leave their template out of the references by which the page of the MachineDeployments finds what one names, which the tree keeps (SPEC-0009, P12)", () => {
     const deployment = {

@@ -23,8 +23,8 @@ import { Renderer } from "@freelensapp/extensions";
 
 import type {
   ClusterApiKubeObjectCRD,
+  ClusterAvailabilityGate,
   Condition,
-  ConditionPolarity,
   ContractVersionedObjectReference,
   IntOrString,
   MachineDeploymentRolloutStrategyType,
@@ -49,12 +49,6 @@ export interface ClusterSpec {
   infrastructureRef?: ContractVersionedObjectReference;
   topology?: Topology;
   availabilityGates?: ClusterAvailabilityGate[];
-}
-
-// A condition that counts in the availability of the Cluster (api/core/v1beta2/cluster_types.go:538-555).
-export interface ClusterAvailabilityGate {
-  conditionType: string;
-  polarity?: ConditionPolarity;
 }
 
 // The managed topology of a Cluster (api/core/v1beta2/cluster_types.go:558-616).

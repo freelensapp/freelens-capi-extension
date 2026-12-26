@@ -601,6 +601,14 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} with the owner ${opened.params.owner || "none"}, the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}, not the Machines of the owner ${target}`,
             ];
+      // The page of the Clusters with the filter by that ClusterClass, by its parameter, and no details over its list
+      // (SPEC-0012, P4, "Keyboard and focus").
+      case "class":
+        return opened.page === "clusters" && opened.params.class === target && (opened.params.details ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} with the class ${opened.params.class || "none"} and the details ${opened.params.details || "none"}, not the Clusters of the ClusterClass ${target}`,
+            ];
       default:
         return [`${name} says that it opens "${reference.opens}", which is nothing that a button of the details opens`];
     }

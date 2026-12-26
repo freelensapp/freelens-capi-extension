@@ -580,6 +580,36 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the page of the Clusters with the filter by the ClusterClass that a button named, and fail on another class, on no filter, on details over the list and on another page (SPEC-0012, P4)", () => {
+    const target = "freelens-capi-upgrading/quick-start";
+    const button = { tag: "button" as const, text: "1", opens: `class:${target}` };
+    const page: Opened = {
+      page: "clusters",
+      params: { class: target, kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "1" opened ${opened} with the class ${filter} and the details ${details}, not the Clusters of the ClusterClass ${target}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "class", target });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is no details.
+    expect(openedProblems(WHERE, button, { ...page, params: { class: target, details: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { class: "a/b" } })).toEqual([
+      problem("clusters", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([problem("clusters", "none", "none")]);
+    expect(openedProblems(WHERE, button, { ...page, params: { class: target, details: "a/b" } })).toEqual([
+      problem("clusters", target, "a/b"),
+    ]);
+    // The page of the ClusterClasses, from which the button is followed, is not the list of the Clusters.
+    expect(openedProblems(WHERE, button, { ...page, page: "cluster-classes" })).toEqual([
+      problem("cluster-classes", target, "none"),
+    ]);
+  });
+
   it("hold on the page of the MachineDeployments with the filter by the Cluster that a door named, and fail on another Cluster, on no filter, on details over the list and on another page, the page of the Machines with that filter among them (SPEC-0009, P10)", () => {
     const cluster = "freelens-capi-healthy/freelens-capi-healthy";
     const button = { tag: "button" as const, text: "2 MachineDeployments", opens: `machine-deployments:${cluster}` };

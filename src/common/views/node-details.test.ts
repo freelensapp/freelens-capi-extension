@@ -10,6 +10,7 @@ import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
+  clusterClassRowOf,
   controlPlaneRowOf,
   indexContext,
   listedControlPlanesOf,
@@ -19,6 +20,7 @@ import {
 } from "./context";
 import { machineKindOf } from "./machine-pool-cells";
 import {
+  clusterClassStatusSection,
   controlPlaneStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
@@ -29,7 +31,7 @@ import {
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
-import type { KubeObjectData, MachineDeploymentObject, MachinePoolObject } from "../status/index";
+import type { ClusterClassObject, KubeObjectData, MachineDeploymentObject, MachinePoolObject } from "../status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
 import type { ContextObjects, ControlPlaneRow, MachineDeploymentRow } from "./context";
 import type { Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
@@ -540,6 +542,57 @@ describe("the Status section of a MachineDeployment, from its row (SPEC-0009, Th
     expect(section.restsOn.text).toBe("Available, not written yet");
     expect(section.summary).toBeUndefined();
     expect(section.phase).toBeUndefined();
+  });
+});
+
+describe("the Status section of a ClusterClass, from its row (SPEC-0012, The details of a ClusterClass, Status)", () => {
+  function sectionOf(state: string, name: string, change: (clusterClass: Writable) => void = () => {}) {
+    const objects = setOf(state);
+    const source = treeSourceOf(objects as unknown as KubeObjectData[]);
+    const clusterClass = named(objects, "ClusterClass", name);
+
+    change(clusterClass);
+    return clusterClassStatusSection(
+      clusterClassRowOf(
+        indexContext({ ...source.objects, clusters: source.clusters }),
+        clusterClass as unknown as ClusterClassObject,
+        CAPTURE,
+        new StatusMemo(),
+      ),
+    );
+  }
+
+  it("says what the health rests on, VariablesReady as the summary, no issue and no phase, which a class has not", () => {
+    const section = sectionOf("healthy", "quick-start");
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Healthy" });
+    expect(section.restsOn).toEqual({ text: "VariablesReady: True", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "VariablesReady", status: "True", reason: "VariablesReady" });
+    expect(section.issues).toEqual([]);
+    expect(section.phase).toBeUndefined();
+  });
+
+  it("gives the issue of a class whose reference is of an older version, with its whole message, under a healthy summary", () => {
+    const section = sectionOf("topology-states", "topology-old-reference");
+
+    expect(section.health.mark).toMatchObject({ word: "Degraded" });
+    expect(section.restsOn.text).toBe("VariablesReady: True");
+    expect(section.issues).toHaveLength(1);
+    expect(JSON.stringify(section.issues)).toContain(
+      "KubeadmControlPlaneTemplate topology-old-reference-control-plane: current: v1beta1, latest: v1beta2",
+    );
+  });
+
+  it("keeps VariablesReady with its reason for a class that is deleting, to which the model gives no health", () => {
+    const section = sectionOf("healthy", "quick-start", (clusterClass) => {
+      clusterClass.metadata = { ...clusterClass.metadata, deletionTimestamp: "2025-12-31T23:59:50Z" };
+    });
+
+    expect(section.health).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(section.restsOn.text).toBe("N/A");
+    expect(section.summary).toMatchObject({ type: "VariablesReady", status: "True" });
+    expect(section.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
   });
 });
 

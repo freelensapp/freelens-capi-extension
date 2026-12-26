@@ -95,9 +95,8 @@ import {
 } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster, ClusterStore } from "../api/cluster/cluster-v1beta2";
+import { ClusterClass, ClusterClassStore } from "../api/cluster-class/cluster-class-v1beta2";
 import {
-  ClusterClass,
-  ClusterClassStore,
   ClusterResourceSet,
   ClusterResourceSetBinding,
   ClusterResourceSetBindingStore,

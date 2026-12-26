@@ -12,6 +12,7 @@
 // of the cell has a tooltip of its own.
 
 import { Renderer } from "@freelensapp/extensions";
+import { CLUSTER_CLASS_WORDS } from "../../common/views/words";
 import styles from "./marks.module.scss";
 
 import type { ReactElement, ReactNode } from "react";
@@ -47,6 +48,12 @@ export function ReadOnce({ at }: { at: number | undefined }) {
       {", not followed"}
     </span>
   );
+}
+
+// What a cause of a stale health of a ClusterClass says of its Clusters, after the cause, when their topology waits for
+// the class (SPEC-0003, P8).
+export function TopologiesHeld({ held }: { held: true | undefined }) {
+  return held === undefined ? null : <span>{`. ${CLUSTER_CLASS_WORDS.topologiesHeld}`}</span>;
 }
 
 export interface MarkViewProps {

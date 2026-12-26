@@ -41,7 +41,7 @@
 import { conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
-import { isLoaded, namespaceRead, readOnceAt } from "./read-state";
+import { countReadOf, isLoaded, namespaceRead, readOnceAt } from "./read-state";
 import { classReferenceOf, contractReferenceOf, isKubeadmControlPlane, targetReadOf } from "./references";
 import { byRevision, isCurrent } from "./revisions";
 
@@ -68,7 +68,7 @@ import type {
   StatusContext,
 } from "../status/index";
 import type { ProvidersObjects } from "./providers";
-import type { NamespaceRead, ReadsState } from "./read-state";
+import type { CountRead, NamespaceRead, ReadsState } from "./read-state";
 import type { ResolvedReference, UnreadReason } from "./references";
 import type { TenantObjects } from "./tenant";
 
@@ -190,6 +190,10 @@ export interface ContextIndex {
   readonly poolsByCluster: ReadonlyMap<string, readonly MachinePoolObject[]>;
   readonly checksByNamespace: ReadonlyMap<string, readonly MachineHealthCheckObject[]>;
   readonly classes: ReadonlyMap<string, ClusterClassObject>;
+  // The Clusters of each ClusterClass, by `<namespace>/<name>` of the class that their topology names, its own namespace
+  // or that of the Cluster, whether or not the view read the class (SPEC-0012, P4); empty for a view that gives no
+  // Clusters.
+  readonly clustersByClass: ReadonlyMap<string, readonly ClusterObject[]>;
   readonly controlPlanes: ReadonlyMap<string, ReadonlyMap<string, KubeObjectData>>;
   readonly infrastructures: ReadonlyMap<string, ReadonlyMap<string, KubeObjectData>>;
   readonly controllers: Controllers;
@@ -463,9 +467,14 @@ export function indexContext(objects: ContextObjects): ContextIndex {
 
   const givenClusters: KindObjects<ClusterObject> = objects.clusters ?? { key: undefined, items: [] };
   const clusters = new Map<string, ClusterObject>();
+  const clustersByClass = new Map<string, ClusterObject[]>();
 
   for (const item of readItems(reads, givenClusters)) {
     clusters.set(scoped(namespaceOf(item), nameOf(item) ?? ""), item);
+
+    const reference = classReferenceOf(item);
+
+    if (reference !== undefined) push(clustersByClass, scoped(reference.namespace, reference.name), item);
   }
 
   return {
@@ -480,6 +489,7 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     poolsByCluster: byClusterLabel(readItems(reads, objects.machinePools)),
     checksByNamespace,
     classes,
+    clustersByClass,
     controlPlanes,
     infrastructures: byKindAndName(reads, objects.infrastructures ?? new Map()),
     controllers: controllersOf(objects),
@@ -1202,6 +1212,78 @@ export function machineDeploymentRowOf(
         : rowResultOf(index, current, now, memo, {
             machines: controlledMachinesOf(index, current, "cluster.x-k8s.io", namespace),
           }).status,
+  };
+}
+
+// A Cluster of a ClusterClass, with the result of the model for it (SPEC-0012, P4).
+export interface ClusterOfClass {
+  readonly cluster: ClusterObject;
+  readonly status: ObjectStatus;
+}
+
+// A ClusterClass of the list with what the model computes for it, and the Clusters that use it (SPEC-0012, "The list",
+// P4).
+export interface ClusterClassRow {
+  readonly clusterClass: ClusterClassObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // The read of the providers still loads: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  // By name, then namespace, those of the namespaces that the page read alone.
+  readonly clusters: readonly ClusterOfClass[];
+  readonly clustersRead: CountRead;
+  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+// The row of one ClusterClass of the list. Its model takes the controllers alone (SPEC-0003, "What it takes and
+// returns").
+//
+// Its Clusters are not evaluated with `clusterContextOf`: the page of the classes reads no MachinePool, no Machine and
+// no control plane, and that function takes a kind with no key for one that the cluster does not serve, which it gives
+// empty, so that a Cluster would read as one with no MachinePool, with no word of it. Each takes the controllers and
+// this class, for the gates of its availability, and nothing else: the model then leaves its MachinePools out of its
+// health and notes that they were not given, which the tooltip says (decided while implementing, under the delegation
+// for M2).
+export function clusterClassRowOf(
+  index: ContextIndex,
+  clusterClass: ClusterClassObject,
+  now: number,
+  memo: StatusMemo,
+  // How the Clusters were read, the same for every class of a page, which may compute it once.
+  clustersRead: CountRead = countReadOf(index.objects.reads, index.objects.clusters?.key),
+): ClusterClassRow {
+  const { controllers } = index;
+  const context: StatusContext = {
+    now,
+    ...(controllers.state === "given" || controllers.state === "held" ? { controllers: controllers.record } : {}),
+  };
+  const versions = `${controllers.version}|controllers=${controllers.state}`;
+  const key = contextKeyOf(clusterClass, context, versions);
+  const ofCluster: StatusContext = { ...context, clusterClass };
+  const clusters = [...(index.clustersByClass.get(scoped(namespaceOf(clusterClass), nameOf(clusterClass) ?? "")) ?? [])]
+    .sort(
+      (one, other) =>
+        (nameOf(one) ?? "").localeCompare(nameOf(other) ?? "") ||
+        (namespaceOf(one) ?? "").localeCompare(namespaceOf(other) ?? ""),
+    )
+    .map((cluster) => ({
+      cluster,
+      status: memo.status(
+        cluster,
+        ofCluster,
+        `${contextKeyOf(cluster, ofCluster, versions)}|class=${versionOf(clusterClass)}`,
+      ),
+    }));
+
+  return {
+    clusterClass,
+    status: memo.status(clusterClass, context, key),
+    conditions: memo.conditions(clusterClass, context, key),
+    pending: controllers.state === "pending",
+    clusters,
+    clustersRead,
+    controllersReadOnce: controllers.readOnceAt,
   };
 }
 

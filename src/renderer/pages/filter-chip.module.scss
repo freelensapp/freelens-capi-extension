@@ -1,0 +1,32 @@
+// The chip of a filter, in the header of a list, after the namespace filter of the host (SPEC-0008, P2; SPEC-0009, P5,
+// P10; SPEC-0012, P4), in one stylesheet for every page that has one (`kind-list.tsx`): a button in the border of the
+// theme, its words cut with an ellipsis when the name in them is long, the icon of the host that removes it after them.
+// The view authors no color.
+.chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.25em;
+  min-width: 0;
+  max-width: 24em;
+  padding: 0.25em 0.5em;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The focus of the chip, which the reset of the host takes away from every element: an outline in a token of the
+// theme, outside its border (SPEC-0008, "Keyboard and focus").
+.chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

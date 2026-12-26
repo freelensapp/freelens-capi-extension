@@ -60,7 +60,7 @@ import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
 import { REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
-import { Duration, Instant, MarkNote, MarkView, ReadOnce } from "../components/marks";
+import { Duration, Instant, MarkNote, MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
@@ -179,6 +179,9 @@ export interface ViewHost {
   // Opens the page of the Machines with the filter by their owner, through its parameter `owner`, alone (SPEC-0009,
   // P10; SPEC-0010, P3, P9).
   readonly openOwnedMachines: (owner: OwnerAddress) => void;
+  // Opens the page of the Clusters with the filter by a ClusterClass, through its parameter `class`, alone (SPEC-0012,
+  // P4).
+  readonly openClustersOfClass: (namespace: string, name: string) => void;
 }
 
 // What a panel in the details of the host gives its view, out of its props, which hold those of the host too.
@@ -189,8 +192,9 @@ export function viewHostOf({
   openMachinePool,
   openList,
   openOwnedMachines,
+  openClustersOfClass,
 }: ViewHost): ViewHost {
-  return { openCluster, openTree, openMachine, openMachinePool, openList, openOwnedMachines };
+  return { openCluster, openTree, openMachine, openMachinePool, openList, openOwnedMachines, openClustersOfClass };
 }
 
 // What a button of the details opens, which it says in its attribute `data-capi-opens`, as the name of a row of the
@@ -400,7 +404,9 @@ export function HealthMark({ cell, testId }: { cell: HealthCell; testId: string 
   return <MarkView mark={cell.mark} data-testid={testId} />;
 }
 
-// Each cause of the freshness of a health, on a line: the mark stale, the cause in words, since when and for how long.
+// Each cause of the freshness of a health, on a line: the mark stale, the cause in words, since when and for how long,
+// and, for a ClusterClass whose generation is not observed, that the topology of its Clusters waits for it (SPEC-0003,
+// P8).
 function StaleCauses({ cell, testId }: { cell: HealthCell; testId: string }) {
   return (
     <>
@@ -411,6 +417,7 @@ function StaleCauses({ cell, testId }: { cell: HealthCell; testId: string }) {
           {cause.detail === undefined ? "" : `, ${cause.detail}`}
           <Since since={cause.since} lasting />
           <ReadOnce at={cause.readOnce} />
+          <TopologiesHeld held={cause.topologiesHeld} />
         </div>
       ))}
     </>

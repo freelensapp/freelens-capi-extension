@@ -3411,3 +3411,137 @@ milestone:
   `variable-names.ts` that this pull request brings, `definedVariableNamesOf`,
   for the row "Not set:", since it does not rest on the third pull request: with
   both merged, one reading of those names stays.
+
+Decided while implementing the second pull request on 2026-12-26, under the
+delegation for M2:
+
+- **The health of the Clusters in the count.** The count by health of the
+  tooltip gives the model each Cluster with its class and the controllers of the
+  providers, and nothing else, since the page reads the ClusterClasses and the
+  Clusters alone ("The reads"). The model then leaves the MachinePools of a
+  Cluster out of its health and notes it, and the tooltip says "Their health
+  leaves out their MachinePools, which this page does not read." So a Cluster
+  with a failing MachinePool can count as Healthy here and read Degraded on the
+  page that the count opens. A Cluster is never given the context that the
+  page of the Clusters builds, where a kind that this page does not read would
+  stand as read and empty, with no note. The other way, to read the
+  MachinePools, their Machines and the health checks on this page too, stays
+  open to the maintainer for the review of M2.
+- **The count by health is words, with no tone**, since the tone of a health
+  comes from activities whose inputs this page does not read.
+- **A namespace of the Clusters held back.** A load that fails for one namespace
+  holds back every namespace of that load, since the store of the host names
+  none in a failure (SPEC-0004, P25). The cell reads "at least <n>" from the
+  namespaces that are not held back, and "Not counted" where they hold no
+  Cluster of the class or where every one is held back, never 0. The label of
+  the button, which a reader of the screen says in the place of the number, is
+  then "Open the Clusters of the ClusterClass <name>, at least <n>". Where the
+  cluster serves no Clusters at `v1beta2`, the cell reads "Not
+  counted" too, with "This cluster serves no Clusters at
+  cluster.x-k8s.io/v1beta2."
+- **Where it was counted**, in the words that P4 leaves open: "counted in the
+  namespace <a> alone", "counted in the namespaces <a> and <b>", "<a>, <b> and
+  <c>", and, past three, "<a>, <b>, <c> and <n> more". The tooltip of the cell
+  names three, since a tooltip holds no other tooltip: every one by name comes
+  with the section Clusters of the third pull request. The label of the button
+  is "Open the 1 Cluster of the ClusterClass <name>" at one. "Counted in every
+  namespace" asks, beside a load over the whole cluster, that the filter still
+  selects every namespace of that load and that none is held back or still to
+  load: a filter narrowed after it would otherwise claim too much; nor is it
+  said past the budget of the watches of the page (below). In the
+  tooltip, a Cluster of another namespace than the class has its namespace
+  before its name.
+- **A class with no `VariablesReady`.** Its Status shows the message of the
+  first issue of its health when one has a message, and otherwise N/A, "not
+  written yet" (P6).
+- **The reason of `TopologyReconciled`** is a word of the search of the page of
+  the Clusters alone. The list of the overview, which draws the same cells,
+  keeps its search as it was (P4).
+- **The namespace of the class held back**, under the filter by class. The page
+  says that its Clusters are held back only while no Cluster of that namespace
+  is a row. With one there, which the store kept from before, the notice of
+  SPEC-0004, P25 over the list says the failure alone: the words of the filter
+  would say of the rows under them that they were not read. When the store keeps
+  Clusters of that namespace and none is of the class, the page says that they
+  are held back, never the words of the Empty state, which hold only for a
+  namespace that was read. So the count of the page of the ClusterClasses and
+  this list share the rule by which a Cluster is of a class, and can differ in
+  number while a namespace is held back: the count leaves its Clusters out and
+  says so, and this list keeps the rows that the store has of it, under the
+  notice of the read. The notice stays over the list in every case, but where the page read no Cluster
+  at all, when it stands in the place of the rows, without the words of the
+  filter.
+- **One chip.** The chips of the filters by Cluster, by owner and by class are
+  drawn by one component with one stylesheet, `FilterChip` of
+  `src/renderer/pages/kind-list.tsx`, with `KindChip` over it for a kind and a
+  name, and `filter-chip.module.scss`, in the place of a copy of the rules for
+  each page. What a panel of the overview tells of
+  its reads, counted, in part or not counted, became `countReadOf` of
+  `src/common/views/read-state.ts`, which the overview and this page share. The
+  number of the Clusters opens their page through `openClustersOfClass`, a
+  member of `ViewHost` that `viewDoors` of `src/renderer/pages/view-doors.ts`
+  makes as the others, so that the panel in the details of the host gets it too
+  (P14).
+- **The words of an older generation** (SPEC-0003, P8), "The topology of its
+  Clusters is not reconciled until the class is.", follow the cause of stale in
+  the Status section of a class, in the tooltip of the Condition of the list, in
+  that of the class in the tree and in the Topology section of a Cluster
+  (below), for the mark Older generation and for the mark Paused of a class
+  whose generation is not observed.
+- **A class that names no template** of its infrastructure or of its control
+  plane sorts after every kind in that column.
+- **The details of a class outside the filter** say that its namespace is not
+  selected in the namespace filter, until the third pull request reads it
+  through stores of its own (P14).
+- **The widths of the list** are taken from the list of the MachineDeployments
+  by the same method, then measured on 2026-12-26 in Freelens 2.2.0 on the 27
+  ClusterClasses of the fixtures: in both themes at windows 1280 and 1024 px
+  wide, and in the dark one at 1600 px. The measure changed no width, and
+  nothing scrolls sideways in the three windows. At 1280 px every title is
+  whole but Namespace, and so are the counts, the ages, and the words Idle,
+  Healthy, Unhealthy and Unknown. At 1024 px the titles Namespace, Clusters,
+  Infrastructure, Control plane and Workers are cut too; Idle, Healthy and the
+  counts are still whole, and Unknown is cut in the Activity. The names of the
+  templates, the workers and the Status are cut at both, whole in their
+  tooltip.
+
+Decided while joining this pull request on 2026-12-26, under the delegation for
+M2 and not by the maintainer, with those that landed before it, the budget of
+the watches of a page (SPEC-0004, "Notes and deviations"), the events of an
+object (SPEC-0017), the page of the control planes (SPEC-0011) and the fourth
+pull request of this spec:
+
+- **The budget of the watches of the page.** The page keeps to the 200 watches
+  as every page whose stores `PageReads` reads, with two kinds, the
+  ClusterClasses first, which are its rows, then the Clusters: both are
+  followed in 100 namespaces chosen one by one. Past them, over the whole
+  cluster, the rows, the count of the Clusters and the details come from the
+  namespaces of the filter alone, though the stores hold those of every other.
+  Where the page reads the namespaces one by one, it follows the ClusterClasses
+  in up to 200 of them and names the Clusters as read once; with more it says of
+  the list that it was read once, and of the Clusters in a line of the same
+  notice.
+  The filter by class of the page of the Clusters keeps to the namespaces of
+  the filter the same way: a class in another one reads as one whose namespace
+  is not selected, also where the store holds its Clusters.
+- **"Counted in every namespace"** is never said past the budget: a load that
+  read the whole cluster in the place of the namespaces of the filter counts
+  those alone. `countReadOf` of `src/common/views/read-state.ts` tells such a
+  load from one of a filter that selects every namespace.
+- **The events of a class.** SPEC-0017 gives the section Events to every drawer
+  of the extension that shows one object. The minimal details of a class take
+  it, with the line of the newest Warning, from the shell that they share with
+  those of a MachineDeployment, `KindDetailsDrawer` of
+  `src/renderer/details/kind-details-drawer.tsx`, also for a class that is not
+  there any more. With no event the section says that Cluster API writes none
+  about this kind (SPEC-0017, E9, P6). The third pull request, which gives the
+  class a view of its own, puts `ObjectEvents` around its sections, and the
+  panel in the details of the host has neither the line nor the section
+  (SPEC-0017, P7).
+- **The words of an older generation** follow the cause of stale in the row
+  Class of the Topology section of a Cluster too, which the fourth pull request
+  brought (P11): the details of a Cluster are where a user looks for why its
+  topology does not move.
+- **The cell Status of the list** is the view that the pages of the Machines,
+  of the MachineDeployments and of the control planes share, `HeadlineCellView`
+  of `src/renderer/pages/kind-list.tsx`, in the place of a copy of it.

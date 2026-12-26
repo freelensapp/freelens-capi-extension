@@ -146,8 +146,6 @@ const CLASSES = {
   page: styles.page,
   title: styles.title,
   state: styles.state,
-  chip: styles.chip,
-  chipText: styles.chipText,
   nameButton: styles.nameButton,
   link: styles.link,
   tooltip: styles.tooltip,
@@ -390,7 +388,6 @@ const MachineDeploymentsList = observer(
           cluster={filter.state === "cluster" ? filter.name : filter.value}
           onRemove={removeFilter}
           testId={`${PAGE_TEST_ID}-cluster-chip`}
-          classes={CLASSES}
         />
       );
     // The name of a MachineDeployment in the list, which gets the focus back when its details close (SPEC-0004, P15).

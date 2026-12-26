@@ -4,8 +4,9 @@
  */
 
 // What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), that of the MachineDeployments
-// (SPEC-0009), that of the MachinePools (SPEC-0010) and that of the control planes of every provider (SPEC-0011), in one
-// place, so that a change of one of these rules is made once (SPEC-0010, "Notes and deviations"):
+// (SPEC-0009), that of the MachinePools (SPEC-0010), that of the control planes of every provider (SPEC-0011) and that of
+// the ClusterClasses (SPEC-0012), in one place, so that a change of one of these rules is made once (SPEC-0010, "Notes
+// and deviations"):
 //
 // - Around the rows, the head of a column, whether the cluster serves a kind, from the registry of the host and its
 //   store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of a filter,
@@ -14,26 +15,29 @@
 //   deviations", the words of the Empty state; SPEC-0009, P15).
 // - Behind the rows, the model of a list, which keeps its reads and the indexes of its context for the mount of its page,
 //   and what the page does with those reads from its effects.
-// - In the rows, the cells that the lists draw alike: the Cluster, the activities, the health and the headline of the
-//   status; the Status of a MachinePool is a cell of its own (SPEC-0010, "The list").
+// - In the rows, the cells that the lists draw alike: the Cluster, but for a ClusterClass, which is of none, the
+//   activities, the health and the headline of the status; the Status of a MachinePool is a cell of its own (SPEC-0010,
+//   "The list").
 //
 // Each takes the kind, the noun and the prefix of the test ids of its page, and the class names of the stylesheet of its
-// page, which keeps the rules. Which objects are of a Cluster, `src/common/views/cluster-filter.ts` says.
+// page, which keeps the rules, but those of the chip, which every page draws alike: `filter-chip.module.scss` has them.
+// Which objects are of a Cluster, and which Clusters of a ClusterClass, `src/common/views/cluster-filter.ts` says. The
+// page of the Clusters (SPEC-0004) takes the chip and the customizer of the header from here (SPEC-0012, P4).
 
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { availabilityOf, CLUSTER_GROUP, CLUSTER_VERSION } from "../../common/views/availability";
 import { contextVersions, indexContext, StatusMemo } from "../../common/views/context";
 import { isLoaded } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { Instant, MarkLine, MarksCell, MarkView, ReadOnce } from "../components/marks";
+import { Instant, MarkLine, MarksCell, MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
 import { DefinitionReads } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey } from "../reads/page-reads";
 import { storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead } from "../reads/providers-read";
-import { replaceCount } from "./clusters-page-v1beta2";
+import chipStyles from "./filter-chip.module.scss";
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -164,34 +168,56 @@ export function FilterChip({
   label,
   onRemove,
   testId,
-  classes,
 }: {
   text: string;
   label: string;
   onRemove: (focused: boolean) => void;
   testId: string;
-  classes: { readonly chip: string; readonly chipText: string };
 }) {
   return (
     <button
       type="button"
-      className={classes.chip}
+      className={chipStyles.chip}
       data-testid={testId}
       aria-label={label}
       onClick={(event) => onRemove(document.activeElement === event.currentTarget)}
     >
-      <span className={classes.chipText}>{text}</span>
+      <span className={chipStyles.chipText}>{text}</span>
       <Icon small material="close" />
     </button>
   );
+}
+
+// The chip of a filter by an object of one kind, with the kind and the name in its words, or the value of the address as
+// written when it names none (SPEC-0008, P2; SPEC-0012, P4).
+export function KindChip({
+  kind,
+  name,
+  ...chip
+}: { kind: string; name: string } & Omit<Parameters<typeof FilterChip>[0], "text" | "label">) {
+  return <FilterChip text={`${kind} ${name}`} label={`Remove the filter by ${kind} ${name}`} {...chip} />;
 }
 
 // The chip of the filter by Cluster, with the Cluster in its words (SPEC-0008, P2).
 export function ClusterChip({
   cluster,
   ...chip
-}: { cluster: string } & Omit<Parameters<typeof FilterChip>[0], "text" | "label">) {
-  return <FilterChip text={`Cluster ${cluster}`} label={`Remove the filter by Cluster ${cluster}`} {...chip} />;
+}: { cluster: string } & Omit<Parameters<typeof KindChip>[0], "kind" | "name">) {
+  return <KindChip kind="Cluster" name={cluster} {...chip} />;
+}
+
+// The count of the header, in the place of which the page puts nothing while the list is not ready, since no read
+// has ended that it counts, and "not counted" when a read failed and no row is listed (P25). Every other child of the
+// `info` that the layout hands the customizers of a page is kept: the marks of the host follow the count there.
+type HeaderInfo = Renderer.Component.HeaderPlaceholders["info"];
+
+export function replaceCount(info: HeaderInfo, count: ReactNode): HeaderInfo {
+  if (React.isValidElement<{ children?: ReactNode }>(info) && info.type === React.Fragment) {
+    const children = [info.props.children].flat();
+
+    return React.cloneElement(info, undefined, count, ...children.slice(1));
+  }
+  return <>{count}</>;
 }
 
 // The customizer of the header of a list, or none when the header of the host stays as it is: the chip of the filter
@@ -486,6 +512,7 @@ export function HealthCellView({
             </>
           )}
           <ReadOnce at={cause.readOnce} />
+          <TopologiesHeld held={cause.topologiesHeld} />
         </div>
       ))}
       {children}

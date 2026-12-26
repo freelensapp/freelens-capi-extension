@@ -152,6 +152,20 @@ else:
   pull request of SPEC-0011, the stores of the details outside the namespaces of
   the filter with the sixth, the TenantControlPlanes with the seventh, and the
   read of one KubeadmControlPlaneTemplate by its name with the eighth;
+- for the page of the ClusterClasses, through the stores of the host as the
+  dependent stores of its list, in the namespaces of the filter, the Clusters
+  alone, which give the count of the Clusters of each class, by the one rule by
+  which a class reference finds its class, and nothing else (SPEC-0012, P4,
+  "The reads"). The status model takes of each of those Clusters the Cluster and
+  its class: the page reads no MachinePool, no Machine and no control plane, so
+  the model leaves out of that health the MachinePools and notes it. No template
+  of a provider is read: the cells show the kind and the name that the class
+  holds, and the links to the templates come with the third pull request of
+  SPEC-0012 (SPEC-0012, P13), with the sections of the details and the stores of
+  the details outside the namespaces of the filter (SPEC-0012, P14). The page
+  holds the read of the providers as the page of the Clusters does (SPEC-0006,
+  P20). The list returns each class whole, and the extension types no field that
+  holds what a variable is set to or what a patch writes (SPEC-0012, P1);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,

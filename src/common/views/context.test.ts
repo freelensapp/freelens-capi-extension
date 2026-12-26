@@ -14,6 +14,7 @@ import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { statusOf } from "../status/index";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
+  clusterClassRowOf,
   clusterContextOf,
   clusterObjectsOf,
   clusterPartsOf,
@@ -29,9 +30,11 @@ import {
   StatusMemo,
 } from "./context";
 import { NO_READS, reduceReads } from "./read-state";
+import { classReferenceOf } from "./references";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type {
+  ClusterClassObject,
   ClusterObject,
   KubeObjectData,
   MachineDeploymentObject,
@@ -2220,5 +2223,162 @@ describe("the rows of the list of the control planes (SPEC-0011, P1, P2, What th
       rowsOf(indexOf(bumped((object) => object.kind === "Cluster")), memo);
       expect(memo.computed).toBe(3);
     });
+  });
+});
+
+describe("the row of a ClusterClass and the Clusters of each (SPEC-0012, P4, What the view reads)", () => {
+  const CLUSTERS = "/apis/cluster.x-k8s.io/v1beta2/clusters";
+  const NOT_SERVED = { key: undefined, items: [] };
+
+  // The index that the page of the ClusterClasses gives: the Clusters and the classes, every other kind not served.
+  function indexOf(
+    objects: readonly KubeObject[],
+    options: { loaded?: readonly string[]; providers?: ProvidersObjects | null } = {},
+  ): ContextIndex {
+    const loaded = options.loaded ?? namespacesOf(objects as unknown as KubeObjectData[]);
+    const { providers = READ_NO_DEPLOYMENT } = options;
+
+    return indexContext({
+      reads: readsOf(loaded, {
+        filter: namespacesOf(objects as unknown as KubeObjectData[]),
+        keys: [CLUSTERS, KEYS.clusterClasses],
+      }),
+      clusters: { key: CLUSTERS, items: ofKind<ClusterObject>(objects, "Cluster") },
+      clusterClasses: { key: KEYS.clusterClasses, items: ofKind<ClusterClassObject>(objects, "ClusterClass") },
+      machines: NOT_SERVED,
+      machineSets: NOT_SERVED,
+      machineDeployments: NOT_SERVED,
+      machinePools: NOT_SERVED,
+      healthChecks: NOT_SERVED,
+      ...(providers === null ? {} : { providers }),
+      controlPlanes: new Map(),
+    });
+  }
+
+  function classOf(objects: readonly KubeObject[], name = "quick-start"): ClusterClassObject {
+    const found = ofKind<ClusterClassObject>(objects, "ClusterClass").find((item) => item.metadata.name === name);
+
+    if (found === undefined) throw new Error(`No ClusterClass ${name}`);
+    return found;
+  }
+
+  const rowOf = (index: ContextIndex, clusterClass: ClusterClassObject, memo = new StatusMemo()) =>
+    clusterClassRowOf(index, clusterClass, CAPTURE, memo);
+
+  it.each(STATES)(
+    "counts each Cluster of %s under the class that classReferenceOf gives it, and one with none nowhere",
+    (state) => {
+      const objects = fixtureSetWithClass(state);
+      const { clustersByClass } = indexOf(objects);
+      const expected = ofKind<ClusterObject>(objects, "Cluster").flatMap((cluster) => {
+        const reference = classReferenceOf(cluster);
+
+        return reference === undefined
+          ? []
+          : [[`${reference.namespace}/${reference.name}`, cluster.metadata.name] as const];
+      });
+
+      expect(
+        [...clustersByClass].flatMap(([key, clusters]) => clusters.map((item) => [key, item.metadata.name])),
+      ).toEqual(expected);
+    },
+  );
+
+  it("finds the Cluster of another namespace that names the class, and not once its own namespace was not read", () => {
+    const objects = fixtureSetWithClass("topology-shared-class");
+    const clusterClass = classOf(objects, "topology-full");
+
+    expect(names(rowOf(indexOf(objects), clusterClass).clusters.map(({ cluster }) => cluster) as never[])).toEqual([
+      "freelens-capi-topology-shared-class",
+    ]);
+
+    const without = rowOf(indexOf(objects, { loaded: ["freelens-capi-topology-states"] }), clusterClass);
+
+    expect(without.clusters).toEqual([]);
+    expect(without.clustersRead).toMatchObject({ waiting: ["freelens-capi-topology-shared-class"] });
+  });
+
+  it("puts the Clusters in the order of their names, then of their namespaces", () => {
+    const objects = fixtureSet("healthy");
+    const [cluster] = ofKind<ClusterObject & { spec: { topology: object } }>(objects, "Cluster");
+    const copy = (name: string, namespace: string) =>
+      withMetadata(
+        {
+          ...cluster,
+          spec: {
+            ...cluster.spec,
+            topology: {
+              ...cluster.spec.topology,
+              classRef: { name: "quick-start", namespace: "freelens-capi-healthy" },
+            },
+          },
+        },
+        { name, namespace, uid: `${namespace}/${name}` },
+      ) as unknown as KubeObject;
+    const held = [classOf(objects) as unknown as KubeObject, copy("b", "x"), copy("a", "z"), copy("a", "y")];
+
+    expect(
+      rowOf(indexOf(held), classOf(held)).clusters.map(({ cluster: { metadata } }) => [
+        metadata.name,
+        metadata.namespace,
+      ]),
+    ).toEqual([
+      ["a", "y"],
+      ["a", "z"],
+      ["b", "x"],
+    ]);
+  });
+
+  it("evaluates each Cluster with the class and the controllers alone, so that the model notes its MachinePools as not given, never as none", () => {
+    const objects = fixtureSet("machine-pools");
+    const index = indexOf(objects);
+    const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
+    const [{ status }] = rowOf(index, classOf(objects)).clusters;
+
+    expect(status).toEqual(
+      statusOf(cluster, {
+        now: CAPTURE,
+        clusterClass: classOf(objects),
+        controllers: index.controllers.record,
+      }),
+    );
+    expect(status.notes).toContainEqual({ code: "input-not-given", input: "machinePools" });
+    // The function of the other lists takes a kind with no key for one that the cluster does not serve, and says nothing.
+    expect(
+      statusOf(cluster, clusterContextOf(index, cluster, CAPTURE, new StatusMemo()).context).notes,
+    ).not.toContainEqual({ code: "input-not-given", input: "machinePools" });
+  });
+
+  it("gives the class what statusOf gives it with the controllers alone, and is pending while their read has not answered", () => {
+    const objects = fixtureSet("topology-states");
+    const clusterClass = classOf(objects, "topology-old-reference");
+    const index = indexOf(objects);
+    const row = rowOf(index, clusterClass);
+
+    expect(row.status).toEqual(statusOf(clusterClass, { now: CAPTURE, controllers: index.controllers.record }));
+    expect(row.pending).toBe(false);
+    expect(row.controllersReadOnce).toBeUndefined();
+    expect(
+      rowOf(indexOf(objects, { providers: providersOf(source("deployments", [], { state: "pending" })) }), clusterClass)
+        .pending,
+    ).toBe(true);
+  });
+
+  it("keeps the results while their keys hold, and computes those of the Clusters again when the class changes", () => {
+    const objects = fixtureSet("healthy");
+    const memo = new StatusMemo();
+
+    rowOf(indexOf(objects), classOf(objects), memo);
+    // The class, and its one Cluster.
+    expect(memo.computed).toBe(2);
+    rowOf(indexOf(objects), classOf(objects), memo);
+    expect(memo.computed).toBe(2);
+
+    const changed = objects.map((object) =>
+      object.kind === "ClusterClass" ? withMetadata(object, { resourceVersion: "changed" }) : object,
+    );
+
+    rowOf(indexOf(changed), classOf(changed), memo);
+    expect(memo.computed).toBe(4);
   });
 });

@@ -33,8 +33,8 @@ import { machinePoolRowOf, machineRowOf, StatusMemo } from "../../common/views/c
 import { namespaceRead, treeNotices } from "../../common/views/read-state";
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
+import { ClusterClassStore } from "../api/cluster-class/cluster-class-v1beta2";
 import {
-  ClusterClassStore,
   ClusterResourceSetBindingStore,
   ClusterResourceSetStore,
   IPAddressClaimStore,

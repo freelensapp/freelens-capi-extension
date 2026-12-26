@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import {
+  countReadOf,
   failureOf,
   firstLoadsEnded,
   followedLoads,
@@ -2074,5 +2075,130 @@ describe("the readiness of a list whose rows come from several kinds (SPEC-0011,
     // A kind loads again, as when the filter changes: one of the start of the page, or one that joined.
     expect(isListOfSourcesReady(run([started(KUBEADM, 4)], joined), first, [KAMAJI], false, 0)).toBe(false);
     expect(isListOfSourcesReady(run([started(KAMAJI, 5)], joined), first, [KAMAJI], false, 0)).toBe(false);
+  });
+});
+
+describe("how a kind was read that a view counts (SPEC-0012, P4; SPEC-0006, P4)", () => {
+  const count = (events: readonly ReadEvent[]) => countReadOf(run(events), CLUSTERS);
+  const NOTHING = { everyNamespace: false, namespaces: [], held: [], waiting: [], failures: [] };
+
+  it("is not served for a kind with no store, and loading until its first load ends", () => {
+    expect(countReadOf(run([FILTER_AB]), undefined)).toEqual({ state: "not-served", ...NOTHING });
+    expect(count([FILTER_AB])).toEqual({ state: "loading", ...NOTHING });
+    expect(count([FILTER_AB, load(CLUSTERS, 1, ["a", "b"])[0]])).toEqual({ state: "loading", ...NOTHING });
+  });
+
+  it("is read once every namespace of the filter was, with their names sorted", () => {
+    const filter: ReadEvent = { type: "filter-changed", namespaces: ["b", "a"], selectedAll: false };
+
+    expect(count([filter, ...load(CLUSTERS, 1, ["b", "a"])])).toEqual({
+      ...NOTHING,
+      state: "read",
+      namespaces: ["a", "b"],
+    });
+  });
+
+  it("is not counted when every namespace is held back after a read that failed, with its answers", () => {
+    expect(count([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], [REFUSED_A, REFUSED_B])])).toEqual({
+      ...NOTHING,
+      state: "not-counted",
+      held: ["a", "b"],
+      failures: [REFUSED_A, REFUSED_B],
+    });
+  });
+
+  it("is in part when some namespaces are held back and others are read", () => {
+    expect(count([FILTER_AB, ...load(CLUSTERS, 1, ["a"]), ...load(CLUSTERS, 2, ["b"], [REFUSED_B])])).toEqual({
+      ...NOTHING,
+      state: "in-part",
+      namespaces: ["a"],
+      held: ["b"],
+      failures: [REFUSED_B],
+    });
+  });
+
+  it("names the namespaces of the filter that no load read yet as waiting, never as read", () => {
+    const wider: ReadEvent = { type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: false };
+
+    expect(count([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"]), wider])).toMatchObject({
+      state: "read",
+      namespaces: ["a", "b"],
+      waiting: ["c"],
+    });
+  });
+
+  it("gives the answers of a refresh that failed after a load that ended well", () => {
+    const events = [
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      { type: "refresh-failed", kind: CLUSTERS, failure: FAILED, at: 2000 } as ReadEvent,
+    ];
+
+    expect(count(events)).toMatchObject({ state: "not-counted", held: ["a", "b"], failures: [FAILED] });
+  });
+
+  it("covers every namespace only when the load read the whole cluster and the filter still selects what it read", () => {
+    const whole = load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true });
+    const every = (events: readonly ReadEvent[]) => count(events).everyNamespace;
+
+    expect(every([FILTER_AB, ...whole])).toBe(true);
+    // A filter that selects every namespace that the user may read is not the whole cluster.
+    expect(
+      every([{ type: "filter-changed", namespaces: ["a", "b"], selectedAll: true }, ...load(CLUSTERS, 1, ["a", "b"])]),
+    ).toBe(false);
+    expect(every([FILTER_AB, ...whole, { type: "filter-changed", namespaces: ["a"], selectedAll: false }])).toBe(false);
+    expect(
+      every([FILTER_AB, ...whole, { type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: false }]),
+    ).toBe(false);
+    expect(every([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], [REFUSED_A], { overWholeCluster: true })])).toBe(false);
+  });
+
+  it("covers the namespaces of the filter alone after a load that read the whole cluster in their place, past the budget of the watches of the page, though the store holds every namespace (SPEC-0004, P19)", () => {
+    const widened = load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true, widened: true });
+
+    expect(count([FILTER_AB, ...widened])).toEqual({ ...NOTHING, state: "read", namespaces: ["a", "b"] });
+  });
+});
+
+describe("the notices of the page of the ClusterClasses (SPEC-0012, The states that are not the happy one, Restricted)", () => {
+  const CLASSES = "/apis/cluster.x-k8s.io/v1beta2/clusterclasses";
+  const classRows: KindDescriptor & { key: string } = {
+    key: CLASSES,
+    kind: "ClusterClass",
+    noun: "ClusterClasses",
+    resource: "clusterclasses",
+    group: "cluster.x-k8s.io",
+    feeds: "rows",
+  };
+
+  it("say Restricted with the permission on clusterclasses, and of the Clusters held back that they are not counted and that the search does not find a class by them", () => {
+    const restricted = listNotices(
+      run([FILTER_AB, ...load(CLASSES, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      classRows,
+      [],
+      0,
+    );
+    const { overList } = listNotices(
+      run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], [REFUSED_A]), ...load(CLASSES, 2, ["a", "b"])]),
+      classRows,
+      [{ ...clusters, feeds: "class-clusters" }],
+      2,
+    );
+
+    expect(restricted.inPlaceOfRows?.title).toBe(
+      "You may not list the ClusterClasses of the namespaces that the filter selects",
+    );
+    expect(restricted.inPlaceOfRows?.lines[0]).toBe(
+      "Listing them takes get, list and watch on clusterclasses of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    );
+    expect(overList.map((notice) => [notice.title, notice.lines])).toEqual([
+      [
+        "The Clusters could not all be read",
+        [
+          "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+          "Until they can be read, the Clusters of those namespaces that use the ClusterClasses are not counted, and the search does not find a ClusterClass by them.",
+        ],
+      ],
+    ]);
   });
 });

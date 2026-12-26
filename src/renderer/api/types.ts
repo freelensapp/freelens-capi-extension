@@ -42,6 +42,14 @@ export interface V1Beta1Condition {
 // The polarity of a condition that a gate names (api/core/v1beta2/cluster_types.go:524-536).
 export type ConditionPolarity = "Positive" | "Negative";
 
+// A condition that counts in the availability of a Cluster, which the Cluster names or, for a Cluster of a topology
+// that names none, its ClusterClass (api/core/v1beta2/cluster_types.go:538-555;
+// api/core/v1beta2/clusterclass_types.go:106; SPEC-0012, "The model of a ClusterClass").
+export interface ClusterAvailabilityGate {
+  conditionType: string;
+  polarity?: ConditionPolarity;
+}
+
 // A reference to an object of a provider, by its group, kind and name; its version is the one that the contract
 // label of the definition of its kind gives (api/core/v1beta2/common_types.go:391-417).
 export interface ContractVersionedObjectReference {

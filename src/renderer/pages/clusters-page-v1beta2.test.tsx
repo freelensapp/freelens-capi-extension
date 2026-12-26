@@ -101,15 +101,19 @@ function detailsParam(initial = "") {
   return {
     get: () => value.get(),
     set: vi.fn((next: string) => runInAction(() => value.set(next))),
-    clear: () => runInAction(() => value.set("")),
+    clear: vi.fn(() => runInAction(() => value.set(""))),
   };
 }
 
-// The page as the host renders it, with its parameter, given the extension from its registration.
-function pageOf(param = detailsParam()) {
+// The page as the host renders it, with its parameters, `details` and the `class` of its filter (SPEC-0012, P4), given
+// the extension from its registration.
+function pageOf(param = detailsParam(), clusterClass = detailsParam()) {
   return (
     <ClustersPage
-      params={{ details: param as unknown as Extensions.Navigation.PageParam<string> }}
+      params={{
+        details: param as unknown as Extensions.Navigation.PageParam<string>,
+        class: clusterClass as unknown as Extensions.Navigation.PageParam<string>,
+      }}
       extension={EXTENSION}
     />
   );
@@ -1528,6 +1532,429 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     expect(store.loadAll).not.toHaveBeenCalled();
     expect(store.subscribe).not.toHaveBeenCalled();
     expect(host.registerStore).not.toHaveBeenCalled();
+  });
+});
+
+describe("the filter by ClusterClass (SPEC-0012, P4)", () => {
+  const HEALTHY = "freelens-capi-healthy";
+  const FAILED = "freelens-capi-topology-failed";
+  const SHARED = "freelens-capi-topology-shared-class";
+  const TOPOLOGY = "freelens-capi-topology-states";
+  // The class of topology-states, which the Cluster of topology-shared-class names in that namespace.
+  const CLASS = `${TOPOLOGY}/topology-full`;
+
+  // The page with the Clusters of these states read, each in its namespace, the filter of the host on those of
+  // `selected`, a read refused in those of `refusals`.
+  async function opened({
+    clusterClass = "",
+    details = "",
+    states = ["healthy", "topology-shared-class", "topology-states"],
+    selected = states.map((state) => `freelens-capi-${state}`),
+    refusals = [],
+  }: {
+    clusterClass?: string;
+    details?: string;
+    states?: string[];
+    selected?: string[];
+    refusals?: string[];
+  } = {}) {
+    const stores = serve();
+    const param = detailsParam(details);
+    const filter = detailsParam(clusterClass);
+
+    hold(stores, states);
+    select(selected);
+    render(pageOf(param, filter));
+    if (stores.clusters) stores.clusters.failures = refusals.map(refused);
+    await loadEvery(selected);
+    return { stores, param, filter };
+  }
+
+  const chip = () => screen.queryByTestId("capi-clusters-class-chip") as HTMLButtonElement | null;
+  const rowNamespaces = () => lastLayout().items.map((cluster) => cluster.getNs());
+  const headerText = () => screen.getByTestId("host-header").textContent ?? "";
+  const drawn = (testId: string) => screen.queryByTestId(testId);
+  const NOT_SELECTED = `The namespace ${TOPOLOGY} of the ClusterClass topology-full is not selected in the namespace filter, so the page has not read the Clusters of that namespace.`;
+  const HELD = `The Clusters of the namespace ${TOPOLOGY} could not be read, and are held back until a load of them ends well.`;
+
+  it("shows no chip without the parameter, and every Cluster that the page read, the header of the host left as it is", async () => {
+    await opened();
+
+    expect(chip()).toBeNull();
+    expect(rowNamespaces()).toEqual([HEALTHY, SHARED, TOPOLOGY]);
+    expect(headerText()).toMatch(/^Workload Clusters3 items/);
+    expect(lastLayout().customizeHeader).toBeUndefined();
+    expect(lastLayout().tableProps).toEqual({});
+  });
+
+  it("shows the Clusters of the class alone, that of another namespace that names it among them, counted in the header, under a chip that names the class, a button after the namespace filter of the host", async () => {
+    await opened({ clusterClass: CLASS });
+
+    const button = chip() as HTMLButtonElement;
+    const header = screen.getByTestId("host-header");
+
+    expect(rowNamespaces()).toEqual([SHARED, TOPOLOGY]);
+    expect(headerText()).toContain("2 items");
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.type).toBe("button");
+    expect(button.textContent).toBe("ClusterClass topology-full");
+    expect(button.getAttribute("aria-label")).toBe("Remove the filter by ClusterClass topology-full");
+    expect(
+      within(header).getByTestId("host-list-namespace-filter").compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(header).getByTestId("host-mark")).toBeDefined();
+    for (const words of ["outside", "held"]) expect(drawn(`capi-notice-list-class-${words}`)).toBeNull();
+  });
+
+  it("lists the Clusters that name a class that the page did not read, whose namespace it read", async () => {
+    const { stores } = await opened({ clusterClass: CLASS });
+
+    act(() => stores.clusterClasses?.set([]));
+
+    expect(rowNamespaces()).toEqual([SHARED, TOPOLOGY]);
+    expect(chip()?.textContent).toBe("ClusterClass topology-full");
+  });
+
+  it("keeps the stores of every Cluster that the page read, that of a control plane that only a Cluster kept out names among them, so that a change of the filter mounts, and subscribes, nothing again (SPEC-0004, P19)", async () => {
+    const KAMAJI = "freelens-capi-kamaji-healthy";
+    const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES]);
+    const filter = detailsParam(`${TOPOLOGY}/no-such-class`);
+
+    host.registerApi(TREE_APIS.kamajiControlPlanes, new FakeStore(TREE_APIS.kamajiControlPlanes));
+    hold(stores, ["kamaji-healthy", "topology-states"]);
+    select([KAMAJI, TOPOLOGY]);
+    render(pageOf(detailsParam(), filter));
+    await loadEvery([KAMAJI, TOPOLOGY]);
+
+    const mounts = host.layoutMounts;
+    const kinds = () => adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+    const read = kinds();
+
+    expect(rowNamespaces()).toEqual([]);
+    expect(read).toContain("KamajiControlPlane");
+
+    act(() => filter.set(CLASS));
+    expect(rowNamespaces()).toEqual([TOPOLOGY]);
+    expect(kinds()).toEqual(read);
+
+    act(() => filter.clear());
+    expect(rowNamespaces()).toEqual([KAMAJI, TOPOLOGY]);
+    expect(kinds()).toEqual(read);
+    expect(host.layoutMounts).toBe(mounts);
+  });
+
+  it("removes the chip on a click, which clears the parameter, once, and nothing else: every Cluster is a row again", async () => {
+    const { filter, param } = await opened({ clusterClass: CLASS });
+
+    fireEvent.click(chip() as HTMLButtonElement);
+
+    expect(filter.clear).toHaveBeenCalledTimes(1);
+    expect(filter.set).not.toHaveBeenCalled();
+    expect(param.set).not.toHaveBeenCalled();
+    expect(param.clear).not.toHaveBeenCalled();
+    expect(chip()).toBeNull();
+    expect(rowNamespaces()).toEqual([HEALTHY, SHARED, TOPOLOGY]);
+  });
+
+  // jsdom runs no default of a key, so the case checks that the keys reach the chip untouched, with no handler of the
+  // page that removes it a second time, and makes the press of the browser itself, as the case of the Machines does.
+  it.each([
+    ["Enter", { key: "Enter", code: "Enter" }],
+    ["Space", { key: " ", code: "Space" }],
+  ])(
+    "removes the chip on the press that %s makes of a button, and gives the focus that the chip held to the search of the layout",
+    async (_name, key) => {
+      const { filter } = await opened({ clusterClass: CLASS });
+      const button = chip() as HTMLButtonElement;
+
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      expect(button.tabIndex).toBe(0);
+      expect(fireEvent.keyDown(button, key)).toBe(true);
+      expect(fireEvent.keyUp(button, key)).toBe(true);
+      expect(filter.clear).not.toHaveBeenCalled();
+
+      act(() => button.click());
+
+      expect(filter.clear).toHaveBeenCalledTimes(1);
+      expect(chip()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId("host-search"));
+    },
+  );
+
+  it("leaves the focus where it is when the chip that a click removes did not hold it", async () => {
+    await opened({ clusterClass: CLASS });
+
+    const [name] = document.querySelectorAll<HTMLElement>("[data-capi-cluster]");
+
+    name.focus();
+    fireEvent.click(chip() as HTMLButtonElement);
+
+    expect(chip()).toBeNull();
+    expect((document.activeElement as HTMLElement).dataset.capiCluster).toBe(name.dataset.capiCluster);
+    expect(document.activeElement).not.toBe(screen.getByTestId("host-search"));
+  });
+
+  it("follows the parameter as the host changes it, an entry of the history that Back and a view that opens the page write", async () => {
+    const { filter } = await opened({ clusterClass: CLASS });
+
+    act(() => filter.set("freelens-capi-healthy/no-such-class"));
+    expect(rowNamespaces()).toEqual([]);
+    expect(chip()?.textContent).toBe("ClusterClass no-such-class");
+
+    act(() => filter.set(CLASS));
+    expect(rowNamespaces()).toEqual([SHARED, TOPOLOGY]);
+
+    act(() => filter.clear());
+    expect(chip()).toBeNull();
+    expect(rowNamespaces()).toEqual([HEALTHY, SHARED, TOPOLOGY]);
+  });
+
+  it("shows the details of a Cluster that the page read whatever the filter keeps of it, and closes them with the filter kept", async () => {
+    const { param, filter } = await opened({ clusterClass: CLASS, details: `${HEALTHY}/${HEALTHY}` });
+
+    expect(rowNamespaces()).toEqual([SHARED, TOPOLOGY]);
+    expect(within(screen.getByTestId("capi-cluster-details")).getByTestId("host-drawer-title").textContent).toBe(
+      "Cluster: freelens-capi-healthy",
+    );
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+
+    fireEvent.click(screen.getByTestId("capi-cluster-details-close"));
+
+    expect(param.get()).toBe("");
+    expect(filter.get()).toBe(CLASS);
+  });
+
+  it("says that a value that is not <namespace>/<name> names no ClusterClass, as written, under a chip that holds it, and shows no row", async () => {
+    await opened({ clusterClass: "no-slash" });
+
+    expect(rowNamespaces()).toEqual([]);
+    expect(chip()?.textContent).toBe("ClusterClass no-slash");
+    expect(chip()?.getAttribute("aria-label")).toBe("Remove the filter by ClusterClass no-slash");
+    expect(screen.getByTestId("capi-clusters-filter-invalid").textContent).toBe(
+      'The address names no ClusterClass: the value of class is "no-slash", which is not <namespace>/<name>.',
+    );
+    expect(screen.getByTestId("capi-clusters-filter-invalid").getAttribute("role")).toBe("status");
+  });
+
+  it("says that no Cluster of the selected namespaces is of a class, in the place of the rows, once the namespace of the class was read", async () => {
+    await opened({ clusterClass: `${TOPOLOGY}/no-such-class` });
+
+    expect(rowNamespaces()).toEqual([]);
+    expect(screen.getByTestId("capi-clusters-empty").textContent).toBe(
+      "No Clusters of the ClusterClass no-such-class in the selected namespaces",
+    );
+    expect(drawn("capi-clusters-filter-outside")).toBeNull();
+  });
+
+  it("lists no Cluster of the class from a namespace that the filter does not select, past the budget of the watches of the page, and says that the namespace of the class is not selected though every store reads it (SPEC-0004, P19)", async () => {
+    const stores = serve();
+    const known = [HEALTHY, SHARED, ...MORE, TOPOLOGY, "default"];
+    const open = async (filter: string[]) => {
+      selectAmong(known, filter);
+      render(pageOf(detailsParam(), detailsParam(CLASS)));
+      await loadEvery(filter);
+      // Eight stores in 26 namespaces or more pass the 200 watches of the budget.
+      expect(stores.clusters?.loadAll.mock.lastCall?.[0]?.namespaces).toEqual(known);
+      expect(stores.clusters?.items.map((cluster) => cluster.getNs())).toContain(TOPOLOGY);
+    };
+
+    hold(stores, ["healthy", "topology-shared-class", "topology-states"]);
+    await open([HEALTHY, SHARED, ...MORE]);
+    expect(rowNamespaces()).toEqual([SHARED]);
+    expect(screen.getByTestId("capi-notice-list-class-outside").textContent).toBe(NOT_SELECTED);
+    cleanup();
+
+    await open([HEALTHY, ...MORE]);
+    expect(rowNamespaces()).toEqual([]);
+    expect(screen.getByTestId("capi-clusters-filter-outside").textContent).toBe(NOT_SELECTED);
+    expect(drawn("capi-clusters-empty")).toBeNull();
+  });
+
+  it("says that the namespace of the class is not selected, in the place of the rows when no Cluster read names it, and never the words of the Empty state", async () => {
+    await opened({ clusterClass: CLASS, selected: [HEALTHY] });
+
+    expect(rowNamespaces()).toEqual([]);
+    expect(screen.getByTestId("capi-clusters-filter-outside").textContent).toBe(NOT_SELECTED);
+    expect(drawn("capi-clusters-empty")).toBeNull();
+    expect(drawn("capi-notice-list-class-outside")).toBeNull();
+    expect(chip()).not.toBeNull();
+  });
+
+  it("says that the namespace of the class is not selected over the rows, above the layout, when a Cluster of a selected namespace names it", async () => {
+    await opened({ clusterClass: CLASS, selected: [HEALTHY, SHARED] });
+
+    const notice = screen.getByTestId("capi-notice-list-class-outside");
+
+    expect(rowNamespaces()).toEqual([SHARED]);
+    expect(notice.textContent).toContain(NOT_SELECTED);
+    expect(
+      notice.compareDocumentPosition(screen.getByTestId("host-layout")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(drawn("capi-clusters-filter-outside")).toBeNull();
+    expect(drawn("capi-clusters-empty")).toBeNull();
+  });
+
+  it("says that the Clusters of the namespace of the class are held back after a read that failed there, in the place of the rows, under the notice of the read, never that the namespace is not selected", async () => {
+    await opened({
+      clusterClass: CLASS,
+      states: ["healthy"],
+      selected: [HEALTHY, TOPOLOGY],
+      refusals: [TOPOLOGY],
+    });
+
+    expect(rowNamespaces()).toEqual([]);
+    expect(screen.getByTestId("capi-clusters-filter-held").textContent).toBe(HELD);
+    expect(screen.getByTestId("capi-notice-list-partial").textContent).toMatch(/The Clusters could not all be read/);
+    expect(screen.queryByText(/is not selected in the namespace filter/)).toBeNull();
+    expect(drawn("capi-clusters-empty")).toBeNull();
+  });
+
+  it("says that they are held back over the rows, after the notice of the read, when a Cluster of another namespace names the class", async () => {
+    await opened({
+      clusterClass: CLASS,
+      states: ["healthy", "topology-shared-class"],
+      selected: [HEALTHY, SHARED, TOPOLOGY],
+      refusals: [TOPOLOGY],
+    });
+
+    const notice = screen.getByTestId("capi-notice-list-class-held");
+
+    expect(rowNamespaces()).toEqual([SHARED]);
+    expect(notice.textContent).toContain(HELD);
+    expect(
+      screen.getByTestId("capi-notice-list-partial").compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText(/is not selected in the namespace filter/)).toBeNull();
+    expect(drawn("capi-clusters-filter-held")).toBeNull();
+  });
+
+  it("says no such thing of a namespace whose Clusters the list shows, when the read failed in another one or a refresh failed: the notice of the read says it", async () => {
+    const { stores } = await opened({
+      clusterClass: CLASS,
+      states: ["topology-shared-class", "topology-states"],
+      selected: [HEALTHY, SHARED, TOPOLOGY],
+      refusals: [HEALTHY],
+    });
+
+    expect(rowNamespaces()).toEqual([SHARED, TOPOLOGY]);
+    expect(drawn("capi-notice-list-partial")).not.toBeNull();
+    expect(drawn("capi-notice-list-class-held")).toBeNull();
+
+    if (stores.clusters) stores.clusters.failures = [];
+    await loadEvery([HEALTHY, SHARED, TOPOLOGY], ["Cluster"]);
+    lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.clusters?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(rowNamespaces()).toEqual([SHARED, TOPOLOGY]);
+    expect(drawn("capi-notice-list-refresh")).not.toBeNull();
+    expect(drawn("capi-notice-list-class-held")).toBeNull();
+  });
+
+  it("says that they are held back, never the words of the Empty state, when the Clusters that the store keeps of that namespace are of no such class, after a load or a refresh that failed, and Empty once a load ends well", async () => {
+    const selected = [HEALTHY, SHARED, TOPOLOGY];
+    const { stores } = await opened({
+      clusterClass: `${TOPOLOGY}/no-such-class`,
+      states: ["topology-shared-class", "topology-states"],
+      selected,
+      refusals: [HEALTHY],
+    });
+    const saysHeld = () => {
+      expect(rowNamespaces()).toEqual([]);
+      expect(screen.getByTestId("capi-clusters-filter-held").textContent).toBe(HELD);
+      expect(drawn("capi-clusters-empty")).toBeNull();
+    };
+
+    saysHeld();
+    expect(drawn("capi-notice-list-partial")).not.toBeNull();
+
+    if (stores.clusters) stores.clusters.failures = [];
+    await loadEvery(selected, ["Cluster"]);
+    expect(screen.getByTestId("capi-clusters-empty").textContent).toBe(
+      "No Clusters of the ClusterClass no-such-class in the selected namespaces",
+    );
+    expect(drawn("capi-clusters-filter-held")).toBeNull();
+
+    lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.clusters?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    saysHeld();
+    expect(drawn("capi-notice-list-refresh")).not.toBeNull();
+  });
+
+  it("shows the spinner while the Clusters of the namespace of the class are still to load, and says none of the words", async () => {
+    await opened({ clusterClass: CLASS, states: ["healthy", "topology-states"], selected: [HEALTHY] });
+    // The filter of the host selects the namespace of the class, which no load has reached yet.
+    act(() => select([HEALTHY, TOPOLOGY]));
+
+    expect(within(screen.getByTestId("capi-clusters-filter-pending")).getByTestId("host-cell-spinner")).toBeDefined();
+    for (const words of ["empty", "filter-outside", "filter-held"]) expect(drawn(`capi-clusters-${words}`)).toBeNull();
+
+    await loadEvery([HEALTHY, TOPOLOGY]);
+    expect(rowNamespaces()).toEqual([TOPOLOGY]);
+  });
+
+  it("shows no count until the list is ready, nor any words of the filter, and keeps the chip", () => {
+    const stores = serve();
+
+    hold(stores, ["topology-states"]);
+    select([TOPOLOGY]);
+    render(pageOf(detailsParam(), detailsParam(CLASS)));
+
+    expect(lastLayout().isReady).toBe(false);
+    expect(lastLayout().tableProps).toEqual({});
+    expect(headerText()).not.toMatch(/\d+ items?/);
+    expect(chip()).not.toBeNull();
+  });
+
+  it("keeps the notice of a read that left no Cluster at all in the place of the rows, whatever the filter, with not counted beside the chip", async () => {
+    await opened({ clusterClass: CLASS, states: [], selected: [TOPOLOGY], refusals: [TOPOLOGY] });
+
+    expect(screen.getAllByTestId("capi-notice-list-restricted")).toHaveLength(1);
+    expect(drawn("capi-clusters-filter-held")).toBeNull();
+    expect(drawn("capi-clusters-not-counted")).not.toBeNull();
+    expect(chip()).not.toBeNull();
+  });
+
+  it("searches the reason of TopologyReconciled as written, under the chip and without it", async () => {
+    const [failed] = ofKind<KubeObject>(fixtureSet("topology-failed"), "Cluster");
+    const { name } = (failed as unknown as { spec: { topology: { classRef: { name: string } } } }).spec.topology
+      .classRef;
+    const { filter } = await opened({ states: ["healthy", "topology-failed"], clusterClass: `${FAILED}/${name}` });
+    // The Clusters that the search of the host leaves for a text: it makes a text of every value that the page gives it,
+    // one that is not there too, and looks for the text of the search in it, in lower case
+    // (freelens:packages/core/src/renderer/components/item-object-list/list-layout.tsx:271, search-matcher.ts:10-12).
+    const found = (text: string) =>
+      lastLayout()
+        .items.filter((cluster) =>
+          lastLayout().searchFilters.some((filter) =>
+            [filter(cluster)].flat().some((value) => String(value).toLowerCase().includes(text.toLowerCase())),
+          ),
+        )
+        .map((cluster) => cluster.getNs());
+
+    expect(rowNamespaces()).toEqual([FAILED]);
+    expect(found("ReconcileFailed")).toEqual([FAILED]);
+
+    act(() => filter.clear());
+    expect(rowNamespaces()).toEqual([HEALTHY, FAILED]);
+    expect(found("ReconcileFailed")).toEqual([FAILED]);
+  });
+
+  it("searches no text of a Cluster whose TopologyReconciled gives no reason, as one with no topology", async () => {
+    await opened({ states: ["healthy", "kamaji-healthy"] });
+
+    const { items, searchFilters } = lastLayout();
+
+    expect(items).toHaveLength(2);
+    // The host would match the text "undefined" of a value that is not there.
+    for (const cluster of items) {
+      for (const words of searchFilters.map((filter) => [filter(cluster)].flat())) {
+        expect(words).not.toContain(undefined);
+        expect(words).not.toContain(null);
+      }
+    }
+    expect(searchFilters.map((filter) => [filter(items[1])].flat().length)[2]).toBe(0);
   });
 });
 

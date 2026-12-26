@@ -187,35 +187,3 @@
 .link {
   color: var(--primary);
 }
-
-// The chip of the filter by Cluster, in the header of the list, after the namespace filter of the host (SPEC-0009,
-// P5): a button in the border of the theme, its words cut with an ellipsis when the name of the Cluster is long, the
-// icon of the host that removes it after them.
-.chip {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 0.25em;
-  min-width: 0;
-  max-width: 24em;
-  padding: 0.25em 0.5em;
-  border: 1px solid var(--borderColor);
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.chipText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-// The focus of the chip, which the reset of the host takes away from every element: an outline in a token of the
-// theme, outside its border (SPEC-0009, "Keyboard and focus").
-.chip:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
