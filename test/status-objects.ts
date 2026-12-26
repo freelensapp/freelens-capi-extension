@@ -92,7 +92,7 @@ export function withAddedCondition<T extends object>(object: T, condition: Recor
 }
 
 // A copy of the object with a condition of a third party, which no kind of the project writes, of the given status
-// (SPEC-0001, H1): no fixture has one.
+// (SPEC-0001, H1): none of the objects below has one.
 export function withThirdPartyCondition<T extends object>(object: T, status = "False"): T {
   return withAddedCondition(object, {
     type: "example.com/BackupReady",

@@ -7,7 +7,7 @@
 //
 // - the details of the extension, which a row of the page of the Machines opens: the `Drawer` of the host that the page
 //   renders over its list, with the metadata of the host first, the namespace as the namespace badge and the owner that
-//   the view read as a link to its node in the tree of its Cluster (SPEC-0004, P32; SPEC-0005, P5);
+//   the view read as the link of the section Place (SPEC-0004, P32; SPEC-0005, P5; SPEC-0010, P14);
 // - the panel in the details of the host, registered with `kubeObjectDetailItems` at priority 250, after the metadata
 //   of the host, without them (SPEC-0004, P16, S5);
 // - the details of the node of a Machine in the tree of its Cluster, where the metadata and the section Place are those
@@ -19,9 +19,10 @@
 // nothing to show and inside an error boundary of its own, keyed by the version of the Machine. What differs is what
 // the caller gives: the targets of the links, `MachineLinks`, and the refresh of the Machines that failed, which the
 // page and the panel say in the Status and the tree in its notices. The page and the panel open the details of the
-// Cluster, the tree of the Cluster at the node of the owner and at the node of a KubeadmConfig, and the details of the
-// host for the other bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A
-// KubeadmConfig never opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
+// Cluster, those of an owner that is a MachinePool on the page of its kind (SPEC-0010, P14), the tree of the Cluster at
+// the node of any other owner and at the node of a KubeadmConfig, and the details of the host for the other bootstrap
+// objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A KubeadmConfig never opens the
+// details of the host, from any view (decided by the maintainer on 2026-12-08).
 //
 // A view of one Machine takes its Machine and its context from the reads of the page of the Machines when that page
 // reads the namespace of the Machine and follows it, and otherwise reads them through stores of its own (P7; SPEC-0004,
@@ -35,11 +36,10 @@
 // the states of the stages come as data from the pure functions (P5, P6), and the mark Gone takes the tone that
 // DESIGN.md, "Words" writes for it.
 
-import { Common, Renderer } from "@freelensapp/extensions";
+import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
-import { annotationsOf } from "../../common/views/annotations";
-import { readFailuresOf, UNREAD_WORDS, weightTone } from "../../common/views/cluster-details";
+import { useContext, useEffect, useRef, useState } from "react";
+import { readFailuresOf, weightTone } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { machineRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
@@ -48,29 +48,42 @@ import { machineDetailsOf } from "../../common/views/machine-details";
 import { machineStatusSection } from "../../common/views/node-details";
 import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
-import { isNotFollowed, readOnceAt } from "../../common/views/read-state";
+import { readOnceAt } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_STATE_WORDS } from "../../common/views/words";
 import { Duration, Instant, MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_VIEW_KINDS } from "../reads/cluster-namespace-read";
-import { mountedPageSource } from "../reads/cluster-source";
+import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import {
-  AnnotationsRow,
   ConditionsView,
   Deprecated,
-  HostMeta,
   Lines,
   Marks,
   Pending,
   Section,
   TextButton,
   ViewState,
+  viewHostOf,
 } from "./cluster-details-v1beta2";
 import { NodeStatusView } from "./node-status";
+import {
+  CopyButton,
+  capitalized,
+  Disclosure,
+  duration,
+  instantOf,
+  KeptAt,
+  MetadataView,
+  ReferenceSectionView,
+  Refusal,
+  useClock,
+} from "./reference-sections";
 
-import type { KubeObjectData, MachineObject } from "../../common/status/index";
+import type { ReactNode } from "react";
+
+import type { MachineObject } from "../../common/status/index";
 import type { Time, Tone } from "../../common/views/cluster-cells";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { ContextIndex, KindObjects, MachineRow, ProviderKindObjects } from "../../common/views/context";
@@ -79,9 +92,6 @@ import type {
   DeletionSection,
   GateView,
   MachineDetails,
-  MachineNodeReferenceView,
-  MachineReferenceSection,
-  MachineReferenceView,
   NodeSection,
   OwnerRead,
   PlaceSection,
@@ -95,10 +105,10 @@ import type { Machine } from "../api/machine/machine-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, Opens, ViewHost } from "./cluster-details-v1beta2";
 import type { ProvidersOfNode } from "./node-status";
+import type { DetailsKind, OwnerReference } from "./reference-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle, ErrorBoundary, MaybeLink, NamespaceSelectBadge, WithTooltip },
-  Navigation,
+  Component: { DrawerItem, DrawerTitle, ErrorBoundary, WithTooltip },
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
@@ -111,30 +121,56 @@ const MACHINE_VIEW = {
   permission: "get, list and watch on machines of cluster.x-k8s.io",
 };
 
-// The instant at which a view computed what it keeps of a Machine that is not there any more: the words that follow
-// the clock, the time left of the certificates and for how long a deletion and its stage in progress last, are said
-// at that instant, as the tones and the states beside them were computed ("The states that are not the happy one").
-// Undefined for a Machine that is there, whose words follow the time.
-const KeptAt = createContext<number | undefined>(undefined);
+// What the parts that the details of other kinds draw too say of a Machine (`reference-sections.tsx`).
+const OF_MACHINE: DetailsKind = { testIds: "capi-machine", noStatus: "The Machine has no status yet." };
+
+// An owner that the view read, and what its button opens, with what the button says that it opens, for the walk of the
+// pass (SPEC-0007, P10).
+type FoundOwner = Extract<OwnerRead, { state: "found" }>;
+
+interface OwnerDoor {
+  readonly open: () => void;
+  readonly opens: Opens;
+}
+
+// What the owner of a Machine opens, in one place for the metadata and for the section Place: the details of an owner
+// that is a MachinePool on the page of its kind, which `pages` opens, from the page of the Machines and from the panel
+// (SPEC-0010, P14; SPEC-0004, P6), in the namespace of the Machine, where its owners are; an owner of any other kind its
+// node in the tree of the Cluster of the Machine; and in the tree, which gives no `pages`, every owner its node
+// (SPEC-0005, P5). A spec that gives another kind of owner its page adds it here (SPEC-0009, P11).
+function ownerDoorOf(
+  owner: FoundOwner,
+  pages: Pick<ViewHost, "openMachinePool"> | undefined,
+  namespace: string,
+  openNode: (node: string) => void,
+): OwnerDoor {
+  const { group, kind, name, node } = owner;
+
+  if (pages !== undefined && group === CORE && kind === "MachinePool") {
+    return {
+      open: () => pages.openMachinePool(namespace, name),
+      opens: `machine-pool:${detailsAddressOf(namespace, name)}`,
+    };
+  }
+  return { open: () => openNode(node), opens: `node:${node}` };
+}
 
 // The targets of the links of the shared sections, which the caller gives (P1): the page and the panel open the views
 // of the extension, the tree its nodes.
 export interface MachineLinks {
   // Opens the Cluster of the Machine: its details on the page of the Clusters, or the root of the tree.
   readonly openCluster: (namespace: string, name: string) => void;
-  // Opens the owner of the Machine: the tree of its Cluster at the node of the owner, or that node in the tree.
-  readonly openOwner: (owner: Extract<OwnerRead, { state: "found" }>) => void;
+  // What the owner of the Machine opens: its details on the page of its kind, the tree of its Cluster at its node, or
+  // that node in the tree (`ownerDoorOf`).
+  readonly owner: (owner: FoundOwner) => OwnerDoor;
   // Opens a node of the tree of the Cluster of the Machine, a KubeadmConfig that it names (decided by the maintainer on
   // 2026-12-08). Decided while implementing, under the delegation for M2: the page of the tree at the node, or that
   // node in the tree.
   readonly openNode: (node: string) => void;
   // What the names in a message open.
   readonly messages: MessageLinks;
-  // What each button says that it opens, for the walk of the pass (SPEC-0007, P10).
-  readonly opens: {
-    readonly cluster: (namespace: string, name: string) => Opens;
-    readonly owner: (node: string) => Opens;
-  };
+  // What the button of the Cluster says that it opens, for the walk of the pass (SPEC-0007, P10).
+  readonly opensCluster: (namespace: string, name: string) => Opens;
   // In the tree alone: the nodes of the bootstrap object and of the infrastructure machine, where the tree holds them,
   // and what opens a node. The links of the tree keep its rules, and open a node (SPEC-0005, P5; SPEC-0008, "Changes
   // to the approved specs"); with none, both objects link to the details of the host ("The details", 8), but a
@@ -146,42 +182,16 @@ export interface MachineLinks {
   };
 }
 
-function capitalized(words: string): string {
-  return words === "" ? words : `${words[0].toUpperCase()}${words.slice(1)}`;
-}
-
-// The instant of a time that the project wrote, when it is a time of the calendar.
-function instantOf(time: Time | undefined): number | undefined {
-  if (time === undefined || time.state !== "written") return undefined;
-
-  const instant = Date.parse(time.text);
-
-  return Number.isNaN(instant) ? undefined : instant;
-}
-
-// A duration in the compact form of the host, as the thresholds of the details are written.
-function duration(milliseconds: number): string {
-  return Common.Util.formatDuration(Math.max(0, milliseconds));
-}
-
 // Place ("The details", 3)
 
-// What the cluster answered to the read that a row of the details rests on, the Cluster or the owner of the section
-// Place, the bootstrap object or the infrastructure machine: the message of each answer as written, and the
-// permission that the read takes when an answer was a refusal ("The states that are not the happy one"; SPEC-0004,
-// P25).
-function Refusal({ messages, permission }: { messages: readonly string[]; permission: string | undefined }) {
+// The name of an owner that the view read, a button.
+function OwnerButton({ owner, links }: { owner: FoundOwner; links: MachineLinks }) {
+  const { open, opens } = links.owner(owner);
+
   return (
-    <>
-      {messages.map((message, index) => (
-        <p key={`message-${index}`} className={styles.message}>
-          {message}
-        </p>
-      ))}
-      {permission === undefined ? null : (
-        <p data-testid="capi-machine-permission">{`Reading it takes ${permission}, in that namespace or over the whole cluster.`}</p>
-      )}
-    </>
+    <TextButton onOpen={open} opens={opens}>
+      {owner.name}
+    </TextButton>
   );
 }
 
@@ -197,9 +207,7 @@ function OwnerValue({ owner, links }: { owner: OwnerRead; links: MachineLinks })
       return (
         <>
           {`${owner.kind} `}
-          <TextButton onOpen={() => links.openOwner(owner)} opens={links.opens.owner(owner.node)}>
-            {owner.name}
-          </TextButton>
+          <OwnerButton owner={owner} links={links} />
         </>
       );
     case "pending":
@@ -217,7 +225,7 @@ function OwnerValue({ owner, links }: { owner: OwnerRead; links: MachineLinks })
           <p className={styles.remark} data-testid="capi-machine-place-owner-unread">
             {owner.why}
           </p>
-          <Refusal messages={owner.messages} permission={owner.permission} />
+          <Refusal messages={owner.messages} permission={owner.permission} of={OF_MACHINE} />
         </>
       );
   }
@@ -235,7 +243,7 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
         {typeof cluster.read === "object" ? (
           <TextButton
             onOpen={() => links.openCluster(cluster.namespace, cluster.name)}
-            opens={links.opens.cluster(cluster.namespace, cluster.name)}
+            opens={links.opensCluster(cluster.namespace, cluster.name)}
           >
             {cluster.name}
           </TextButton>
@@ -252,7 +260,7 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
             <p className={styles.remark} data-testid="capi-machine-place-cluster-unread">
               {cluster.read === "not-found" ? (cell.tooltip ?? "") : `Not read. ${cell.tooltip ?? ""}`}
             </p>
-            <Refusal messages={cluster.messages} permission={cluster.permission} />
+            <Refusal messages={cluster.messages} permission={cluster.permission} of={OF_MACHINE} />
           </>
         )}
       </DrawerItem>
@@ -274,57 +282,6 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
 
 // Node ("The details", 4)
 
-// For how long the copy control says "copied".
-const COPIED_SHOWN = 3_000;
-
-// The copy control of the provider ID, a button with its label (ROADMAP.md, "Out of scope"; "Keyboard and focus"): it
-// writes the text to the clipboard, and where the frame has no clipboard, or refuses it, selects the text beside it,
-// so that the keys of the system copy it. It never throws: the section stays.
-function CopyButton({ text, label, select }: { text: string; label: string; select: () => void }) {
-  const [copied, setCopied] = useState(false);
-
-  // "copied" is said of the press alone: the control offers the copy again after a few seconds.
-  useEffect(() => {
-    if (!copied) return undefined;
-
-    const timer = setTimeout(() => setCopied(false), COPIED_SHOWN);
-
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copy = () => {
-    try {
-      const clipboard = (navigator as { clipboard?: { writeText?: (value: string) => Promise<void> } }).clipboard;
-
-      if (typeof clipboard?.writeText !== "function") {
-        select();
-        return;
-      }
-      clipboard.writeText(text).then(
-        () => setCopied(true),
-        () => select(),
-      );
-    } catch {
-      select();
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      className={`${styles.textButton} ${styles.label}`}
-      data-testid="capi-machine-copy-provider-id"
-      aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        copy();
-      }}
-    >
-      {copied ? "copied" : "copy"}
-    </button>
-  );
-}
-
 function ProviderIdRow({ providerID }: { providerID: string }) {
   const value = useRef<HTMLSpanElement>(null);
   const select = () => {
@@ -345,7 +302,12 @@ function ProviderIdRow({ providerID }: { providerID: string }) {
       <span ref={value} className={styles.annotation}>
         {providerID}
       </span>
-      <CopyButton text={providerID} label="Copy the provider ID" select={select} />
+      <CopyButton
+        text={providerID}
+        label="Copy the provider ID"
+        select={select}
+        testId="capi-machine-copy-provider-id"
+      />
     </DrawerItem>
   );
 }
@@ -360,35 +322,19 @@ function ReportLineView({ line }: { line: ReportLine }) {
 }
 
 // What the Node reports of itself, one line each, and behind "More", a disclosure button with its state, the rest
-// ("The details", 4; "Keyboard and focus"): a native button, so that Enter and Space press it.
+// ("The details", 4; "Keyboard and focus").
 function ReportsRow({ reports, more }: { reports: readonly ReportLine[]; more: readonly ReportLine[] }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-
   return (
     <DrawerItem name={MACHINE_DETAIL_WORDS.reports} data-testid="capi-machine-reports">
       {reports.map((line) => (
         <ReportLineView key={line.label} line={line} />
       ))}
       {more.length === 0 ? null : (
-        <>
-          <button
-            type="button"
-            className={styles.textButton}
-            data-testid="capi-machine-more"
-            aria-expanded={open}
-            aria-controls={id}
-            onClick={(event) => {
-              event.stopPropagation();
-              setOpen((shown) => !shown);
-            }}
-          >
-            {MACHINE_DETAIL_WORDS.more}
-          </button>
-          <div id={id} hidden={!open} data-testid="capi-machine-more-lines">
-            {open ? more.map((line) => <ReportLineView key={line.label} line={line} />) : null}
-          </div>
-        </>
+        <Disclosure
+          words={MACHINE_DETAIL_WORDS.more}
+          testId="capi-machine-more"
+          lines={() => more.map((line) => <ReportLineView key={line.label} line={line} />)}
+        />
       )}
     </DrawerItem>
   );
@@ -633,190 +579,6 @@ function DeletionView({ section, links }: { section: DeletionSection; links: Mac
   );
 }
 
-// Bootstrap and Infrastructure ("The details", 8; P8)
-
-// A KubeadmConfig that a Machine names: a button that opens its node in the tree of the Cluster of the Machine, from
-// every view, never the details of the host, with no read of it (decided by the maintainer on 2026-12-08; DESIGN.md,
-// "Navigation"). Decided while implementing, under the delegation for M2: text with why while the Cluster is not
-// known, in the words of the Cluster of the section Place, with the spinner while the Clusters load.
-function NodeReferenceValue({
-  reference,
-  openNode,
-  testId,
-}: {
-  reference: MachineNodeReferenceView;
-  openNode: (node: string) => void;
-  testId: string;
-}) {
-  const { kind, name, group, node, cluster } = reference;
-
-  if (cluster.state === "known") {
-    return (
-      <span data-testid={testId}>
-        {`${kind} `}
-        <TextButton onOpen={() => openNode(node)} opens={`node:${node}`}>
-          {name}
-        </TextButton>
-      </span>
-    );
-  }
-  return (
-    <>
-      <WithTooltip tooltip={group} expandable={false} data-testid={testId}>
-        {`${kind} ${name}`}
-      </WithTooltip>
-      {cluster.state === "pending" ? (
-        <>
-          {" "}
-          <Pending />
-        </>
-      ) : (
-        <>
-          <p className={styles.remark} data-testid={`${testId}-unread`}>
-            {cluster.why}
-          </p>
-          <Refusal messages={cluster.messages} permission={cluster.permission} />
-        </>
-      )}
-    </>
-  );
-}
-
-// The object of a reference of a Machine: in the tree, a button that opens its node, when the tree holds it; a link to
-// the details of the host, at the version of its contract, when the view read it; and otherwise its kind and its name
-// as text, with its group in its tooltip and why it opens nothing under it (SPEC-0004, P18; SPEC-0005, P5, P12). A
-// KubeadmConfig opens its node in the tree from every view (`NodeReferenceValue`).
-function ReferenceValue({
-  reference,
-  node,
-  openNode,
-  testId,
-}: {
-  reference: MachineReferenceView;
-  node: string | undefined;
-  openNode: ((node: string) => void) | undefined;
-  testId: string;
-}) {
-  const { kind, name, group, read } = reference;
-
-  if (node !== undefined && openNode !== undefined) {
-    return (
-      <span data-testid={testId}>
-        {`${kind} `}
-        <TextButton onOpen={() => openNode(node)} opens={`node:${node}`}>
-          {name}
-        </TextButton>
-      </span>
-    );
-  }
-  if (reference.selfLink !== undefined) {
-    return (
-      <span data-testid={testId}>
-        {`${kind} `}
-        <MaybeLink to={Navigation.getDetailsUrl(reference.selfLink)} onClick={(event) => event.stopPropagation()}>
-          {name}
-        </MaybeLink>
-      </span>
-    );
-  }
-
-  const why =
-    read.state !== "unread"
-      ? undefined
-      : read.reason === "not-found"
-        ? UNREAD_WORDS[read.reason]
-        : `Not read. ${UNREAD_WORDS[read.reason]}`;
-
-  return (
-    <>
-      <WithTooltip tooltip={group} expandable={false} data-testid={testId}>
-        {`${kind} ${name}`}
-      </WithTooltip>
-      {read.state === "pending" ? (
-        <>
-          {" "}
-          <Pending />
-        </>
-      ) : null}
-      {why === undefined ? null : (
-        <p className={styles.remark} data-testid={`${testId}-unread`}>
-          {why}
-        </p>
-      )}
-      {read.state === "unread" ? (
-        <Refusal messages={read.failures.map((failure) => failure.message)} permission={reference.permission} />
-      ) : null}
-    </>
-  );
-}
-
-// A flag of `status.initialization` (SPEC-0004, P27; DESIGN.md, "Words"): Yes, No or Unknown, with why in its tooltip
-// where the section gives one, as for a Machine whose bootstrap data the user gave (fact 5).
-function FlagRow({ flag, testId }: { flag: MachineReferenceSection["flag"]; testId: string }) {
-  const { answer } = flag;
-  const why = answer.answer === "Unknown" ? "The Machine has no status yet." : flag.tooltip;
-  const word = <span data-testid="capi-details-answer">{answer.answer}</span>;
-
-  return (
-    <DrawerItem name={flag.label} data-testid={testId}>
-      {why === undefined ? (
-        word
-      ) : (
-        <WithTooltip tooltip={why} expandable={false}>
-          {word}
-        </WithTooltip>
-      )}
-    </DrawerItem>
-  );
-}
-
-function ReferenceSectionView({
-  title,
-  id,
-  section,
-  node,
-  links,
-}: {
-  title: string;
-  id: "bootstrap" | "infrastructure";
-  section: MachineReferenceSection;
-  node: string | undefined;
-  links: MachineLinks;
-}) {
-  const { reference } = section;
-
-  return (
-    <div data-testid={`capi-machine-section-${id}`}>
-      <DrawerTitle>{title}</DrawerTitle>
-      {reference === undefined ? null : (
-        <DrawerItem name="Object">
-          {reference.form === "node" ? (
-            <NodeReferenceValue
-              reference={reference}
-              openNode={links.openNode}
-              testId={`capi-machine-${id}-reference`}
-            />
-          ) : (
-            <ReferenceValue
-              reference={reference}
-              node={node}
-              openNode={links.nodes?.open}
-              testId={`capi-machine-${id}-reference`}
-            />
-          )}
-        </DrawerItem>
-      )}
-      {section.dataSecretName === undefined ? null : (
-        // The name of the data Secret, text: the view never reads it (SPEC-0001, A3).
-        <DrawerItem name={capitalized(MACHINE_DETAIL_WORDS.dataSecret)} data-testid="capi-machine-data-secret">
-          {`${section.dataSecretName}, ${MACHINE_DETAIL_WORDS.dataSecretNote}`}
-        </DrawerItem>
-      )}
-      <FlagRow flag={section.flag} testId={`capi-machine-${id}-flag`} />
-    </div>
-  );
-}
-
 // Readiness gates and taints ("The details", 9 and 10)
 
 function GatesView({ gates }: { gates: readonly GateView[] }) {
@@ -936,6 +698,7 @@ export function MachineSections({ details, row, links, place, providers, reads }
             section={details.bootstrap}
             node={links.nodes?.bootstrap}
             links={links}
+            of={OF_MACHINE}
           />
         </Section>
       )}
@@ -947,6 +710,7 @@ export function MachineSections({ details, row, links, place, providers, reads }
             section={details.infrastructure}
             node={links.nodes?.infrastructure}
             links={links}
+            of={OF_MACHINE}
           />
         </Section>
       )}
@@ -967,39 +731,6 @@ export function MachineSections({ details, row, links, place, providers, reads }
       )}
     </>
   );
-}
-
-// The clock of a view of one Machine: it renders again at the earliest time at which what it shows changes, and on a
-// tick, every half minute, for the time left of the certificates, which follows the time (P5). A component with timers
-// of its own, never a memo keyed on the time of a render. A view that keeps what it showed of a Machine that is not
-// there any more runs none: what it shows changes no more.
-const TICK = 30_000;
-
-// The longest wait that the timer of a time to come takes, a day: a timer of the browser takes no wait beyond
-// 2^31 - 1 ms, and fires at once for one.
-const LONGEST_WAIT = 86_400_000;
-
-function useClock(next: number | undefined, running = true): void {
-  const [, setTick] = useState(0);
-  // Whether the time to come is within a day: a later one waits for the tick, which renders the view again until it
-  // finds that time near, and the timer is set then, for that instant.
-  const near = running && next !== undefined && next - Date.now() <= LONGEST_WAIT;
-
-  useEffect(() => {
-    if (!running) return undefined;
-
-    const timer = setInterval(() => setTick((tick) => tick + 1), TICK);
-
-    return () => clearInterval(timer);
-  }, [running]);
-
-  useEffect(() => {
-    if (next === undefined || !near) return undefined;
-
-    const timer = setTimeout(() => setTick((tick) => tick + 1), Math.max(0, next - Date.now()));
-
-    return () => clearTimeout(timer);
-  }, [next, near]);
 }
 
 // The earliest time after now at which what the view shows of a Machine changes: the time that the result of the
@@ -1061,10 +792,10 @@ export const NodeMachineSections = observer(
     const root = addressOf(CORE, "Cluster", cluster.name);
     const machineLinks: MachineLinks = {
       openCluster: () => openNode(root),
-      openOwner: (owner) => openNode(owner.node),
+      owner: (owner) => ownerDoorOf(owner, undefined, cluster.namespace, openNode),
       openNode,
       messages: links,
-      opens: { cluster: () => `node:${root}`, owner: (node) => `node:${node}` },
+      opensCluster: () => `node:${root}`,
       nodes: { ...machine.references, open: openNode },
     };
 
@@ -1094,43 +825,18 @@ export interface MachineViewProps {
   readonly metadata: boolean;
 }
 
-// The metadata of the host, with the namespace as its badge, the owners where the host puts them, the owner that the
-// view read a link to its node in the tree of its Cluster and the others text ("The details", 1; SPEC-0004, P32;
-// SPEC-0005, P5), and the annotations in a row of their own, after the labels (SPEC-0005, P20).
-function MetadataView({ object, owner, links }: { object: Machine; owner: OwnerRead; links: MachineLinks }) {
-  const owners = object.getOwnerRefs();
-  const namespace = object.getNs();
-
-  return (
-    <div data-testid="capi-details-section-metadata">
-      <HostMeta object={object} shown={["creationTimestamp", "deletionTimestamp", "name"]} />
-      {namespace === undefined ? null : (
-        <DrawerItem name="Namespace" data-testid="capi-details-namespace">
-          <NamespaceSelectBadge namespace={namespace} />
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["labels"]} />
-      <AnnotationsRow annotations={annotationsOf(object as unknown as KubeObjectData)} />
-      <HostMeta object={object} shown={["finalizers"]} />
-      {owners.length === 0 ? null : (
-        <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map((reference) => (
-            <p key={`${reference.kind}/${reference.name}`}>
-              {`${reference.kind} `}
-              {owner.state === "found" && owner.kind === reference.kind && owner.name === reference.name ? (
-                <TextButton onOpen={() => links.openOwner(owner)} opens={links.opens.owner(owner.node)}>
-                  {reference.name}
-                </TextButton>
-              ) : (
-                reference.name
-              )}
-            </p>
-          ))}
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["managedFields"]} />
-    </div>
-  );
+// The name of an owner in the metadata of the host: the owner that the view read, the link of the section Place, and any
+// other text ("The details", 1; SPEC-0004, P32; SPEC-0005, P5; SPEC-0010, P14).
+function ownerNameOf(owner: OwnerRead, links: MachineLinks): (reference: OwnerReference) => ReactNode {
+  return ({ apiVersion, kind, name }) =>
+    owner.state === "found" &&
+    owner.kind === kind &&
+    owner.name === name &&
+    apiVersion.startsWith(`${owner.group}/`) ? (
+      <OwnerButton owner={owner} links={links} />
+    ) : (
+      name
+    );
 }
 
 // What a view showed of its Machine, kept for a Machine that is not there any more.
@@ -1193,18 +899,16 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
   const machinesKey = source.machines().key;
   const machines = source.kinds().filter((kind) => kind.key === machinesKey);
   const reads = readFailuresOf(source.reads, machines, namespace);
-  // The owner and the names of a message open the tree of the Cluster of the Machine at their node (SPEC-0005, P5).
+  // The owner, but one whose kind has a page (SPEC-0010, P14), and a KubeadmConfig open the tree of the Cluster of the
+  // Machine at their node (SPEC-0005, P5).
   const openNode = (node: string) => host.openTree(cluster.namespace, cluster.name, node);
   const links: MachineLinks = {
     openCluster: host.openCluster,
-    openOwner: (owner) => openNode(owner.node),
+    owner: (owner) => ownerDoorOf(owner, host, namespace, openNode),
     openNode,
     // A name in a message of a Machine is text: the view reads no object by the name that a message gives.
     messages: { target: () => ({ form: "text" }), openCluster: host.openCluster, openNode },
-    opens: {
-      cluster: (clusterNamespace, clusterName) => `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,
-      owner: (node) => `node:${node}`,
-    },
+    opensCluster: (clusterNamespace, clusterName) => `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,
   };
 
   return (
@@ -1218,7 +922,10 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
           ) : null}
           {metadata ? (
             <Section resetKey={versionOf(row.machine)}>
-              <MetadataView object={row.machine as unknown as Machine} owner={details.place.owner} links={links} />
+              <MetadataView
+                object={row.machine as unknown as Machine}
+                ownerName={ownerNameOf(details.place.owner, links)}
+              />
             </Section>
           ) : null}
           <MachineSections
@@ -1253,15 +960,10 @@ function isSourceOfMachines(source: ClusterSource): source is MachineSource {
   return "machines" in source && "providerObjects" in source;
 }
 
-// Whether the reads of a page of Machines cover a namespace for a view of one Machine: the page reads the namespaces
-// that its filter selects, and follows them, but after a read of its Machines, or of its Clusters, over the whole
-// cluster that the host does not follow (SPEC-0004, P34); then the view reads with stores of its own, a watch of its
-// namespace, so that a change of its Machine reaches it whatever the host follows (SPEC-0004, P16).
+// Whether the reads of a page of Machines cover a namespace for a view of one Machine: by the rule of a view of one
+// Cluster, for a read of its Machines too that the host does not follow (SPEC-0004, P16, P34).
 function readsMachines(source: MachineSource, namespace: string): boolean {
-  const keys = [source.machines().key, source.clusters().key];
-
-  if (keys.some((key) => key !== undefined && isNotFollowed(source.reads, key))) return false;
-  return source.reads.filter?.namespaces.includes(namespace) ?? false;
+  return readsNamespace(source, namespace, [source.machines().key]);
 }
 
 // The view of one Machine from the reads of the page of the Machines when that page reads the namespace of the
@@ -1282,26 +984,18 @@ export const SourcedMachineView = observer((props: Omit<MachineViewProps, "sourc
   return <OwnMachineView key={key} {...view} />;
 });
 
-export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsProps<Machine> {
-  readonly openCluster: ViewHost["openCluster"];
-  readonly openTree: ViewHost["openTree"];
-  readonly openMachine: ViewHost["openMachine"];
-  readonly openMachines: ViewHost["openMachines"];
-  readonly openList: ViewHost["openList"];
-}
+export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsProps<Machine>, ViewHost {}
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host,
 // without them. It reads the namespace and the name of the object that the host hands it, and shows the Machine from
 // its reads, never that object, which the host follows only while a subscription of its own covers its namespace (P7).
 // Its references to the views of the extension open them with the navigation of the extension, so the details of the
 // host close as they open.
-export const MachinePanel = observer(
-  ({ object, openCluster, openTree, openMachine, openMachines, openList }: MachinePanelProps) => (
-    <SourcedMachineView
-      namespace={object.getNs() ?? ""}
-      name={object.getName()}
-      host={{ openCluster, openTree, openMachine, openMachines, openList }}
-      metadata={false}
-    />
-  ),
-);
+export const MachinePanel = observer(({ object, ...props }: MachinePanelProps) => (
+  <SourcedMachineView
+    namespace={object.getNs() ?? ""}
+    name={object.getName()}
+    host={viewHostOf(props)}
+    metadata={false}
+  />
+));

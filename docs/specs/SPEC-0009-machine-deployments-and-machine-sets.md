@@ -2481,7 +2481,8 @@ Decided while implementing the files of P14, under the delegation for M2:
   requests" and "Changes to the approved specs" say 13. The three sets of
   SPEC-0011, P16 bring the walk to 103 entries, with the limits that
   SPEC-0011, "Notes and deviations" gives and the two runs that measured the
-  103 there, in the place of a run with the 97.
+  103 there, in the place of a run with the 97, and the six of SPEC-0012, P15
+  to 115, with those that SPEC-0012, "Notes and deviations" gives.
 - The session of the Machines expects the rows of the set, its six Machines, the
   three of the two old MachineSets with the mark Not up to date at the version
   wanted (`EXPECTED_MACHINES` of `integration/__tests__/machine-expectations.ts`),
@@ -2504,23 +2505,25 @@ under the delegation for M2, each for the review of the milestone:
   reported (P3) and the Cluster are in `src/common/views/replica-cells.ts`, for
   the lists of the MachineDeployments and of the MachinePools, and for that of
   the MachineSets with the third pull request. They move there from
-  `src/common/views/machine-pool-cells.ts`, which keeps the names that it
-  exported and what a pool alone has; its unit file stays as it was. The cases
+  `src/common/views/machine-pool-cells.ts`, which keeps what a pool alone has.
+  The cases
   of P3 and of P8 for a MachineDeployment are in `replica-cells.test.ts`, which
-  "Tests", "Unit" does not name. The module of SPEC-0010, P2 is another one, for
-  sections of the details, and comes with the second pull request of SPEC-0010.
+  "Tests", "Unit" does not name. The module of SPEC-0010, P2,
+  `src/common/views/replica-sections.ts`, holds the rows of the sections of the
+  details, and takes these rules from here (SPEC-0010, "Notes and deviations",
+  "One set of rules for the replicas and the versions").
   "Not read.", "not written yet" and "not set" are in `REPLICA_WORDS`, since the
-  cells of both kinds say them. `MACHINE_POOL_WORDS` keeps its own copies of the
-  first two, for the cells of a pool alone, since the second pull request of
-  SPEC-0010 changes that block: they join once both are on `main`.
+  cells of both kinds say them.
 - **One shell for the minimal details.**
-  `src/renderer/details/kind-details-drawer.tsx` takes from the drawer of the
-  MachinePools what the details of both kinds share: the title, the words of
-  each state of the address, the metadata of the host with the owners as text,
-  the focus given back, and the object kept once it is not there any more. Each
-  kind gives it its sections. It moves now, although the second pull request of
-  SPEC-0010 changes the sections of that drawer, so that `main` holds one shell
-  and no copy of it. The Status section of a MachineDeployment is the one of a
+  `src/renderer/details/kind-details-drawer.tsx` holds what the details of a
+  kind show from the row of its list alone, until its whole details come: the
+  words of each state of the address, the metadata of the host with the owners
+  as text, and the object kept once it is not there any more. Each
+  kind gives it its sections. It stands in the frame that the drawer of the
+  MachinePools, whose details are whole with the second pull request of
+  SPEC-0010, takes too, `src/renderer/details/details-drawer.tsx`: the title,
+  the error boundary and the focus given back.
+  The Status section of a MachineDeployment is the one of a
   node of the tree and of a Machine (`src/renderer/details/node-status.tsx`),
   with `Available` as the condition that stands for a MachineDeployment that is
   deleting, to which the model gives no health. Until the fourth pull request
@@ -2564,8 +2567,9 @@ under the delegation for M2, each for the review of the milestone:
 - **The door from the details of a Cluster.** It follows the link to the
   Machines on the same line, after a comma, and opens the page with the
   parameter `cluster` alone, through the navigation of the extension. A cluster
-  that does not serve the kind gives the door no number, as a kind that the view
-  did not read. For one MachineDeployment it reads "1 MachineDeployment", with
+  that does not serve the kind has no door, since the page has no list to open
+  (SPEC-0010, "Notes and deviations", "One way to the list of a kind").
+  For one MachineDeployment it reads "1 MachineDeployment", with
   the label "Open the 1 MachineDeployment of Cluster <name>".
 - **The templates of the providers, read and not shown yet.** Their stores are
   dependent stores of the list from this pull request, as "Pull requests", 2
@@ -2700,14 +2704,14 @@ under the delegation for M2, each for the review of the milestone:
   MachineDeployments are read again, and its drawer shows one as it was last
   read and says nothing of the reload itself, which the notice of the page
   covers, as that of the MachinePools does (SPEC-0010, "Notes and deviations").
-  The error boundary of the shell of the two drawers is the one of the host,
+  The error boundary of the frame of the two drawers is the one of the host,
   with the address of the object as its key, which a case of each of the two
   pages holds. The move took the extension out of what a view of a Cluster gets
   from the place that shows it, `ViewHost` of
   `src/renderer/details/cluster-details-v1beta2.tsx`, where the door to the
   MachineDeployments had its navigation: that place now gives the view a way to
-  open the page of another kind with the filter by a Cluster, `openList`, beside
-  the one that opens the page of the Machines with it.
+  open the page of a kind, that of the Machines too, with the filter by a
+  Cluster, `openList`.
 
 For the review of M2, three points that this spec does not settle:
 

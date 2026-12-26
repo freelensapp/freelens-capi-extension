@@ -44,6 +44,7 @@ import { listedOf } from "../../common/views/cluster-filter";
 import { machineDeploymentRowOf } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
 import { rowCells } from "../../common/views/machine-deployment-cells";
+import { nextChangeOf } from "../../common/views/next-change";
 import { isListReady, listNotices, namespaceRead } from "../../common/views/read-state";
 import { MACHINE_DEPLOYMENT_WORDS, REPLICA_WORDS } from "../../common/views/words";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
@@ -67,14 +68,13 @@ import {
   KindListModel,
   kindAvailability,
   kindAvailabilityWords,
-  nextChangeOf,
   PageState,
   SEARCH,
   TooltipLines,
   useKindListReads,
 } from "./kind-list";
 import styles from "./machine-deployments-page.module.scss";
-import { CLUSTERS_PAGE } from "./page-ids";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -404,8 +404,7 @@ const MachineDeploymentsList = observer(
     const address = parseDetailsAddress(details?.get());
     const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
     // The details of a Cluster, on the page of the Clusters, from the Cluster column (SPEC-0004, P6).
-    const openCluster = (namespace: string, name: string) =>
-      void extension.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(namespace, name) });
+    const { openCluster } = viewDoors(extension);
     // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0009, P5). The chip leaves with
     // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
     // keyboard stays where it was.

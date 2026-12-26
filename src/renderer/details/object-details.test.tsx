@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
@@ -23,6 +23,7 @@ import { hostObjects, objectsOfStates } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
 import { machineDetailsOf } from "../../common/views/machine-details";
+import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { tenantWords } from "../../common/views/tenant";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
@@ -67,14 +68,15 @@ interface View {
   readonly context: ContextIndex;
 }
 
-// The tree of the Cluster of a state, from its objects as the stores of the host hold them, with the change of the case
-// and the read of the TenantControlPlanes that it gives, none by default.
+// The tree of the Cluster of a state, from its objects as the stores of the host hold them, the class that it names in
+// another namespace with them, with the change of the case and the read of the TenantControlPlanes that it gives, none by
+// default.
 function stateView(
   state: string,
   change: (objects: Writable[]) => void = () => undefined,
   tenants?: TreeSourceOptions["tenants"],
 ): View {
-  const objects = structuredClone(fixtureSet(state)) as unknown as Writable[];
+  const objects = structuredClone(fixtureSetWithClass(state)) as unknown as Writable[];
   const name = TREE_CLUSTERS[state];
 
   change(objects);
@@ -111,7 +113,12 @@ function detailsOf(view: View, id: string): NodeDetails {
       ? undefined
       : view.memo.conditions(node.object, status.context, status.key);
 
-  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, { status, conditions, context: view.objects });
+  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, {
+    status,
+    conditions,
+    context: view.objects,
+    statusOf: (each) => view.statuses.get(each),
+  });
 }
 
 interface Rendered {
@@ -120,17 +127,13 @@ interface Rendered {
 }
 
 // The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
-// for the sections that every view of a Machine shares (SPEC-0008, P1).
+// for the sections that every view of a Machine, or of a MachinePool, shares (SPEC-0008, P1; SPEC-0010, P1).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
+  const shared = view === undefined ? undefined : { index: view.context, objects: view.objects.tree?.providers };
   const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode };
   const { unmount } = render(
-    <ObjectDetails
-      details={details}
-      links={links}
-      openNode={openNode}
-      {...(view === undefined ? {} : { machine: { index: view.context, objects: view.objects.tree?.providers } })}
-    />,
+    <ObjectDetails details={details} links={links} openNode={openNode} machine={shared} machinePool={shared} />,
   );
 
   return { openNode, unmount };
@@ -194,6 +197,7 @@ describe("the details of a node (P17)", () => {
       const view = stateView(state);
       let count = 0;
       let machines = 0;
+      let pools = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
@@ -210,32 +214,67 @@ describe("the details of a node (P17)", () => {
           details.machine === undefined
             ? undefined
             : machineDetailsOf(view.context, details.machine.row, CAPTURE, view.objects.tree?.providers);
+        // And the node of a MachinePool the row Topology, after the rows of its place, and the sections that every view
+        // of a MachinePool shares, with no section Place of the pool (SPEC-0010, P1).
+        const pool =
+          details.machinePool === undefined
+            ? undefined
+            : machinePoolDetailsOf({
+                index: view.context,
+                row: details.machinePool.row,
+                now: CAPTURE,
+                memo: view.memo,
+                kinds: view.objects.tree?.providers,
+                infrastructure: details.machinePool.infrastructure,
+                statusOf: details.machinePool.statusOf,
+              });
 
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
           "capi-node-section-place",
-          ...(shared === undefined
-            ? [
-                ...(details.status === undefined && node.form === "object" ? [null] : ["capi-node-section-status"]),
-                ...(details.facts.length === 0 ? [] : ["capi-node-section-facts"]),
-              ]
+          ...(pool === undefined
+            ? []
             : [
+                "capi-machine-pool-place-topology",
                 "capi-details-section-status",
-                "capi-machine-section-node",
-                "capi-machine-section-versions",
-                ...(shared.certificates === undefined ? [] : ["capi-machine-section-certificates"]),
-                ...(shared.deletion === undefined ? [] : ["capi-machine-section-deletion"]),
-                ...(shared.bootstrap === undefined ? [] : ["capi-machine-section-bootstrap"]),
-                ...(shared.infrastructure === undefined ? [] : ["capi-machine-section-infrastructure"]),
-                ...(shared.readinessGates.length === 0 ? [] : ["capi-machine-section-gates"]),
-                ...(shared.taints.length === 0 ? [] : ["capi-machine-section-taints"]),
+                "capi-machine-pool-section-replicas",
+                "capi-machine-pool-section-nodes",
+                "capi-machine-pool-section-machines",
+                "capi-machine-pool-section-versions",
+                ...(pool.bootstrap === undefined ? [] : ["capi-machine-pool-section-bootstrap"]),
+                ...(pool.infrastructure === undefined ? [] : ["capi-machine-pool-section-infrastructure"]),
+                "capi-machine-pool-section-template",
+                ...(pool.providerIds === undefined ? [] : ["capi-machine-pool-section-provider-ids"]),
               ]),
+          ...(pool !== undefined
+            ? []
+            : shared === undefined
+              ? [
+                  ...(details.status === undefined && node.form === "object" ? [null] : ["capi-node-section-status"]),
+                  ...(details.facts.length === 0 ? [] : ["capi-node-section-facts"]),
+                ]
+              : [
+                  "capi-details-section-status",
+                  "capi-machine-section-node",
+                  "capi-machine-section-versions",
+                  ...(shared.certificates === undefined ? [] : ["capi-machine-section-certificates"]),
+                  ...(shared.deletion === undefined ? [] : ["capi-machine-section-deletion"]),
+                  ...(shared.bootstrap === undefined ? [] : ["capi-machine-section-bootstrap"]),
+                  ...(shared.infrastructure === undefined ? [] : ["capi-machine-section-infrastructure"]),
+                  ...(shared.readinessGates.length === 0 ? [] : ["capi-machine-section-gates"]),
+                  ...(shared.taints.length === 0 ? [] : ["capi-machine-section-taints"]),
+                ]),
           ...((details.conditions?.length ?? 0) === 0 ? [] : ["capi-details-section-conditions"]),
         ]);
         if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "Machine") {
           expect(details.status === undefined || shared !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
           if (shared !== undefined) machines++;
+        }
+        if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "MachinePool") {
+          expect(details.status === undefined || pool !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (pool !== undefined) pools++;
         }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
@@ -273,6 +312,9 @@ describe("the details of a node (P17)", () => {
       // Every state of the fixtures but those whose Cluster has no Machine shows the shared sections of one.
       expect(machines > 0, state).toBe(
         [...view.tree.nodes.values()].some((node) => node.form === "object" && node.kind === "Machine"),
+      );
+      expect(pools, state).toBe(
+        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachinePool").length,
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },

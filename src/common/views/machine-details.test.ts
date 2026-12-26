@@ -1026,8 +1026,8 @@ describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", 
     expect(stagesOf(leaving(shape(600))).node).toMatchObject({ state: "skipped", why: PAST_LIMIT });
     expect(stagesOf(leaving(shape(0))).node).toMatchObject({ state: "in-progress", limit: "none" });
     // Unset, no limit: the controller keeps retrying for a field that is not set as for 0 (machine_controller.go:672),
-    // and the view adds none. An object that the webhook admitted holds the 10 seconds that it writes
-    // (core/webhooks/admission/machine.go:74-78), as every Machine of the fixtures does.
+    // and the view adds none. An object that the webhook admitted holds a limit, the 10 seconds that it writes where
+    // none is set (core/webhooks/admission/machine.go:74-78), as every Machine of the fixtures does.
     expect(
       stagesOf(leaving({ reason: "WaitingForInfrastructureDeletion", limits: { nodeDrainTimeoutSeconds: 60 } })).node
         .limit,
@@ -1427,7 +1427,7 @@ describe("the readiness gates and the taints (SPEC-0008, The details 9 and 10; f
   });
 
   it("gives each taint its key, value, effect and propagation as written", () => {
-    // api/core/v1beta2/common_types.go:436-489; no fixture holds a taint.
+    // api/core/v1beta2/common_types.go:436-489; written here, since every taint of the fixtures has a value.
     const { taints } = detailsOf(["healthy"], WORKER, {
       change: changing("Machine", WORKER, (machine) =>
         withSpec(machine, {

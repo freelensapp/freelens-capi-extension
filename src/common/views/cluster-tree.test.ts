@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { EXPECTED_TREES, outlineRows, TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSetWithClass, STATES } from "../../../test/fixture-sets";
 import { resolved, treeKeyOf, treeOutline, treeSourceOf } from "../../../test/tree-sources";
 import { statusOf } from "../status/index";
 import {
@@ -48,8 +48,30 @@ interface Writable {
 const HEALTHY = "freelens-capi-healthy";
 const REFUSED: ReadFailure = { refused: true, message: 'machines.cluster.x-k8s.io is forbidden in "x"' };
 
+// The objects of a state, the ClusterClass that its Cluster names in another namespace with them, which the tree reads.
 function setOf(state: string): Writable[] {
-  return structuredClone(fixtureSet(state)) as unknown as Writable[];
+  return structuredClone(fixtureSetWithClass(state)) as unknown as Writable[];
+}
+
+// What a value refers to, wherever it holds a field with the name of a reference, each by its kind and name.
+function refsOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(refsOf);
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) =>
+    key.endsWith("Ref") ? [`${item.kind} ${item.name}`] : refsOf(item),
+  );
+}
+
+// The templates that the ClusterClasses of a set name and no other object of it does: a KubeadmControlPlane written by
+// hand may name one of its class, as in `no-status`.
+function templatesOfClassesAlone(objects: readonly Writable[]): string[] {
+  const isClass = (object: Writable) => object.kind === "ClusterClass";
+  const others = new Set(objects.filter((object) => !isClass(object)).flatMap((object) => refsOf(object.spec)));
+
+  return objects
+    .filter(isClass)
+    .flatMap((object) => refsOf(object.spec))
+    .filter((template) => !others.has(template));
 }
 
 function named(objects: readonly Writable[], kind: string, name?: string): Writable {
@@ -207,13 +229,16 @@ describe("the tree of the Cluster of each state (P7, P8)", () => {
     (state) => {
       const tree = stateTree(state);
       const objects = [...tree.nodes.values()].filter((node) => node.form === "object" || node.form === "reference");
+      const set = setOf(state);
+      const templates = templatesOfClassesAlone(set);
 
+      expect(templates.length > 0).toBe(set.some((object) => object.kind === "ClusterClass"));
       for (const node of objects) {
         expect(
           ["MachineDrainRule", "Provider", "Secret", "ConfigMap", "KubeadmControlPlaneTemplate"],
           node.id,
         ).not.toContain((node as ObjectNode).kind);
-        expect((node as ObjectNode).name.startsWith("quick-start-"), node.id).toBe(false);
+        expect(templates, node.id).not.toContain(`${(node as ObjectNode).kind} ${(node as ObjectNode).name}`);
       }
     },
   );

@@ -9,41 +9,40 @@
 // it"): the health, the activities and what the health rests on are the model's, and the field of P6 gives the word of
 // the counters and the sentence of a note, never a health. The counters, the Node references and the versions are
 // facts of the spec and the status of the pool, and the words are those of the project as written (SPEC-0010,
-// "Words"), never reworded. The functions of P6, of P7 and of P16 are here too, which the sections of the details call
-// from the second pull request of the spec. What a pool has as every kind with replicas has it, the answer of the
-// topology and the bounds of an autoscaler, the counters, the version and the Cluster, comes from `replica-cells.ts`,
-// which the MachineDeployments share (SPEC-0009, P3, P8); what a pool alone has is here.
+// "Words"), never reworded. The functions of P6, of P7 and of P16 are here too, which the sections of the details
+// (`machine-pool-details.ts`) and the cells of the tree (`tree-cells.ts`) call, so that a pool reads alike in every
+// place. What a pool has as every kind with replicas has it, the answer of the topology and the bounds of an
+// autoscaler, the counters, the version and the Cluster, comes from `replica-cells.ts`, which the MachineDeployments
+// share (SPEC-0009, P3, P8); what a pool alone has is here.
 
 import { activityCell, healthCell } from "./cluster-cells";
+import { UNREAD_WORDS } from "./cluster-details";
 import { annotationOf, countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { namespaceRead } from "./read-state";
+import { failuresOf } from "./reference-sections";
+import { contractReferenceOf, isKubeadmConfig, targetReadOf } from "./references";
 import {
   countersOf,
   fractionOf,
+  MACHINE_POOL_WORKERS,
   NOT_WRITTEN,
   clusterCell as replicaClusterCell,
-  replicasSetByTopology,
   versionCell as replicaVersionCell,
+  setByOf,
+  topologyAnswer,
 } from "./replica-cells";
-import { MACHINE_POOL_WORDS } from "./words";
+import { MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
 import type { KubeObjectData, Note, ObjectStatus } from "../status/index";
-import type { ActivityCell, CountedUnit, HealthCell } from "./cluster-cells";
-import type { MachineClusterInput, MachinePoolRow } from "./context";
-import type { ReplicaClusterCell, ReplicasSetBy, ReplicaVersionCell, TopologyWorkers } from "./replica-cells";
-
-export type { ReplicasSetBy } from "./replica-cells";
+import type { ActivityCell, HealthCell } from "./cluster-cells";
+import type { MachineClusterInput, MachinePoolRow, ProviderKindObjects } from "./context";
+import type { ReadsState } from "./read-state";
+import type { ContractReference } from "./references";
+import type { CountersWord, ReplicaClusterCell, ReplicasSetBy, ReplicaVersionCell } from "./replica-cells";
 
 // The annotation that says that something outside Cluster API sets the replicas of a MachinePool, unless its value is
 // "false" (SPEC-0010, P7, fact 5; SPEC-0003, P20).
 const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
-
-// The workers of the MachinePools of a topology, with the label that names the entry of a pool (SPEC-0001, R4.50 to
-// R4.52; api/core/v1beta2/common_types.go:69).
-const MACHINE_POOL_WORKERS: TopologyWorkers = {
-  kind: "MachinePool",
-  list: "machinePools",
-  nameLabel: "topology.cluster.x-k8s.io/pool-name",
-};
 
 // The field of P6
 
@@ -54,6 +53,74 @@ export type InfrastructurePoolRead =
   | { readonly state: "pending" }
   | { readonly state: "found"; readonly object: KubeObjectData }
   | { readonly state: "unread"; readonly why: string };
+
+// The infrastructure pool that a MachinePool names, `spec.template.spec.infrastructureRef`, when the reference names a
+// group, a kind and a name.
+export function infrastructurePoolOf(pool: KubeObjectData): ContractReference | undefined {
+  return contractReferenceOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.infrastructureRef);
+}
+
+// A pool that names none: the schema requires the reference, so this only guards an object stored before a definition
+// that required it (AGENTS.md, "Adding an API", step 1).
+export const NO_INFRASTRUCTURE_POOL: InfrastructurePoolRead = {
+  state: "unread",
+  why: "The MachinePool names no infrastructure pool.",
+};
+
+// A pool whose reference names a KubeadmConfig, which Cluster API never writes there: no view but the tree reads the
+// kind (P11; `machinePoolObjectReferencesOf`), so no read of it is on its way, and the answer is not pending.
+const CONFIG_IN_ITS_PLACE: InfrastructurePoolRead = {
+  state: "unread",
+  why: "The MachinePool names a KubeadmConfig in the place of its infrastructure pool, which only the tree reads.",
+};
+
+// How a view of the MachinePools read the infrastructure pool that each of them names (SPEC-0010, P6, "The reads"), for
+// the one function below that reads its field, from the kinds of a provider that it read, by `group/kind`: the object,
+// when its kind holds it in the namespace of the pool, which the view read; pending while its definition or its store
+// has not answered; else not read, with why, in the words that the views give a reference that they could not read
+// (SPEC-0004, P18), followed by the message of each answer that holds its kind back. Each kind is indexed once for a
+// render, by namespace and name, on first use. The object is found by its namespace and its name and handed on as plain
+// data, and no other field of it is read here.
+export function infrastructurePoolReads(
+  reads: ReadsState,
+  kinds: ReadonlyMap<string, ProviderKindObjects>,
+): (pool: KubeObjectData) => InfrastructurePoolRead {
+  const indexes = new Map<string, ReadonlyMap<string, KubeObjectData>>();
+  const indexOf = (id: string, { items }: ProviderKindObjects): ReadonlyMap<string, KubeObjectData> => {
+    const index =
+      indexes.get(id) ??
+      new Map(items.map((object) => [`${namespaceOf(object) ?? ""}/${nameOf(object) ?? ""}`, object]));
+
+    indexes.set(id, index);
+    return index;
+  };
+
+  return (pool) => {
+    const reference = infrastructurePoolOf(pool);
+
+    if (reference === undefined) return NO_INFRASTRUCTURE_POOL;
+    if (isKubeadmConfig(reference.apiGroup, reference.kind)) return CONFIG_IN_ITS_PLACE;
+
+    const id = `${reference.apiGroup}/${reference.kind}`;
+    const objects = kinds.get(id);
+    const namespace = namespaceOf(pool) ?? "";
+    const kindRead = objects?.key === undefined ? "not-served" : namespaceRead(reads, objects.key, namespace);
+    const object =
+      objects !== undefined && kindRead !== "not-served" && kindRead.state === "read"
+        ? indexOf(id, objects).get(`${namespace}/${reference.name}`)
+        : undefined;
+
+    if (object !== undefined) return { state: "found", object };
+
+    const read = targetReadOf(objects?.resolution, kindRead, failuresOf(reads, objects?.key, namespace), false);
+
+    if (read.state !== "unread") return { state: "pending" };
+    return {
+      state: "unread",
+      why: [UNREAD_WORDS[read.reason], ...read.failures.map((failure) => failure.message)].join(" "),
+    };
+  };
+}
 
 // What the infrastructure pool says of the Machines of its pool (P6): the kind of the Machines that its provider keeps;
 // none; no answer yet; or not known, the object not read, or the field of a type that is not text.
@@ -79,10 +146,6 @@ export function machineKindOf(read: InfrastructurePoolRead): MachineKindAnswer {
   return typeof kind === "string" ? { answer: "kind", kind } : { answer: "not-known", cause: "wrong-type" };
 }
 
-// The word of what the counters of a pool count (P4), or that its read is pending, when the spinner of the host
-// stands in its place.
-export type CountersWord = CountedUnit | "pending";
-
 // Machines where the infrastructure pool names the kind of the Machines that its provider keeps, also at zero and
 // while the pool has no Machine; replicas where it names none or the view does not know it (P4).
 export function countersWordOf(answer: MachineKindAnswer): CountersWord {
@@ -91,14 +154,14 @@ export function countersWordOf(answer: MachineKindAnswer): CountersWord {
 }
 
 // "Not read." with why, once, whether the words of the page start with it or not.
-function notReadWords(why: string): string {
-  return why.startsWith(MACHINE_POOL_WORDS.notRead) ? why : `${MACHINE_POOL_WORDS.notRead} ${why}`.trim();
+export function notReadWords(why: string): string {
+  return why.startsWith(REPLICA_WORDS.notRead) ? why : `${REPLICA_WORDS.notRead} ${why}`.trim();
 }
 
 // The line of what the counters of a pool count, in the tooltip of its Replicas cell (P4): none while the read is
 // pending, never "Not read.", which is an answer; where the view does not know the field, why, and that the
 // infrastructure pool tells what the counters count, with nothing of what they copy.
-function countersLine(answer: MachineKindAnswer): readonly string[] {
+export function countersLine(answer: MachineKindAnswer): readonly string[] {
   switch (answer.answer) {
     case "kind":
       return MACHINE_POOL_WORDS.countsMachines;
@@ -117,7 +180,7 @@ function countersLine(answer: MachineKindAnswer): readonly string[] {
 // The note of the model that a pool asked to run replicas has no Machine (SPEC-0003, P10), in the words of this view
 // (P4), which never say of the counters what the field denies: undefined while the read is pending, when the spinner
 // of the host stands in the place of the sentence.
-function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefined {
+export function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefined {
   switch (answer.answer) {
     case "kind":
       return [MACHINE_POOL_WORDS.noMachinesYet(answer.kind)];
@@ -136,38 +199,27 @@ function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefin
 // Who sets the replicas (P7)
 
 // Who sets `spec.replicas` of a pool (SPEC-0010, P7): the answer of the topology first, from the item of
-// `spec.topology.workers.machinePools` that the label of the pool names, and the bounds of an autoscaler, as every kind
-// with replicas gives them (`replicasSetByTopology`), then the answer that only a pool has, that its replicas are set
-// outside Cluster API.
+// `spec.topology.workers.machinePools` that the label of the pool names, as every kind with replicas gives it
+// (`topologyAnswer`), then the answer that only a pool has, that its replicas are set outside Cluster API, each with its
+// tooltip; and the bounds of an autoscaler.
 export function replicasSetBy(pool: KubeObjectData, cluster: MachineClusterInput): ReplicasSetBy {
-  const topology = replicasSetByTopology(pool, cluster, MACHINE_POOL_WORKERS);
+  const topology = topologyAnswer(pool, cluster, MACHINE_POOL_WORKERS);
   const managedBy = annotationOf(pool, REPLICAS_MANAGED_BY);
 
   // Any value other than "false", an empty one included, as the project reads the annotation (fact 5).
-  if (managedBy === undefined || managedBy === "false") return topology;
+  if (managedBy === undefined || managedBy === "false") return setByOf(pool, topology);
 
-  // The value as written after the words, when it is not empty.
-  const outside = managedBy === "" ? MACHINE_POOL_WORDS.setOutside : `${MACHINE_POOL_WORDS.setOutside}: ${managedBy}`;
+  const setByTopology = typeof topology === "object" && topology.target === "cluster";
 
-  return {
-    ...topology,
-    answers: [...topology.answers, { text: outside, cluster: false }],
-    // The two joined by a comma, that of the topology first (P7): "Not read." leaves its full stop before the comma.
-    text: topology.text === undefined ? outside : `${topology.text.replace(/\.$/, "")}, ${outside}`,
-    // Beside a topology that sets the number, whose answer alone is a link to its Cluster, the topology writes it
-    // whatever the annotation; alone, the number asked follows what is observed.
-    tooltip: [
-      ...topology.tooltip,
-      topology.answers.some((answer) => answer.cluster)
-        ? MACHINE_POOL_WORDS.setByBothNote
-        : MACHINE_POOL_WORDS.setOutsideNote,
-    ],
-    search: [
-      ...topology.answers.map((answer) => answer.text),
-      outside,
-      ...(topology.bounds === undefined ? [] : [topology.bounds.text]),
-    ],
-  };
+  return setByOf(pool, topology, [
+    {
+      // The value as written after the words, when it is not empty.
+      text: managedBy === "" ? MACHINE_POOL_WORDS.setOutside : `${MACHINE_POOL_WORDS.setOutside}: ${managedBy}`,
+      // Beside a topology that sets the number, the topology writes it whatever the annotation; alone, the number asked
+      // follows what is observed.
+      tooltip: [setByTopology ? MACHINE_POOL_WORDS.setByBothNote : MACHINE_POOL_WORDS.setOutsideNote],
+    },
+  ]);
 }
 
 // The ready Nodes (P16)
@@ -241,17 +293,13 @@ export interface PoolReplicasCell {
 export function replicasCell(row: MachinePoolRow, answer: MachineKindAnswer): PoolReplicasCell {
   const { pool } = row;
   const word = countersWordOf(answer);
-  const counts = countersOf(pool, word === "pending" ? "replicas" : word);
-  const [desired, , , available] = counts;
+  const counters = countersOf(pool, word);
+  const [desired, , , available] = counters;
 
   return {
     ...fractionOf(available.count, desired.count),
     word,
-    // While the word is pending, the number alone, and the spinner of the host after it.
-    counters: counts.map(({ label, count, value }) => ({
-      label,
-      value: word === "pending" && count !== undefined ? String(count) : value,
-    })),
+    counters: counters.map(({ label, value }) => ({ label, value })),
     line: countersLine(answer),
     setBy: replicasSetBy(pool, row.cluster),
     readyNodes: readyNodesRow(pool, answer),
@@ -274,7 +322,7 @@ export function nodesCell(pool: KubeObjectData): PoolNodesCell {
   const status = fieldsOf(pool.status);
 
   if (status === undefined) {
-    return { text: "N/A", tooltip: [MACHINE_POOL_WORDS.notWritten], sort: Number.POSITIVE_INFINITY };
+    return { text: "N/A", tooltip: [REPLICA_WORDS.notWritten], sort: Number.POSITIVE_INFINITY };
   }
 
   const references = listOf(status.nodeRefs);
@@ -376,11 +424,11 @@ export function statusCell(row: MachinePoolRow, answer: MachineKindAnswer): Pool
     return {
       state: "none",
       text: "N/A",
-      tooltip: health.because === "deleting" ? MACHINE_POOL_WORDS.deleting : MACHINE_POOL_WORDS.notWritten,
+      tooltip: health.because === "deleting" ? MACHINE_POOL_WORDS.deleting : REPLICA_WORDS.notWritten,
     };
   }
   if (fieldsOf(row.pool.status) === undefined) {
-    return { state: "none", text: "N/A", tooltip: MACHINE_POOL_WORDS.notWritten };
+    return { state: "none", text: "N/A", tooltip: REPLICA_WORDS.notWritten };
   }
   if (machinesNotRead(row.status)) {
     return {

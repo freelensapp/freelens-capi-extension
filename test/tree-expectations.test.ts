@@ -34,7 +34,7 @@ import { StatusMemo } from "../src/common/views/context";
 import { tenantWords } from "../src/common/views/tenant";
 import { searchWordsOf } from "../src/common/views/tree-cells";
 import { countsOf, countWords, firstExpansion, rowsOf, rowsStateOf, searchTree } from "../src/common/views/tree-rows";
-import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, STATES } from "./fixture-sets";
 import { outlineText, treeOutline, treeSourceOf } from "./tree-sources";
 
 import type { KubeObjectData } from "../src/common/status/index";
@@ -69,11 +69,12 @@ function applied(objects: readonly KubeObjectData[]): KubeObjectData[] {
   }));
 }
 
-// The tree of the Cluster of a state, or of a set given, evaluated at a time.
+// The tree of the Cluster of a state, with its ClusterClass, in another namespace too, as the session applies every set,
+// or of a set given, evaluated at a time.
 function evaluated(
   state: string,
   now: number,
-  objects: readonly KubeObjectData[] = applied(fixtureSet(state) as unknown as KubeObjectData[]),
+  objects: readonly KubeObjectData[] = applied(fixtureSetWithClass(state) as unknown as KubeObjectData[]),
   options: TreeSourceOptions = {},
 ): Evaluated {
   const name = TREE_CLUSTERS[state];

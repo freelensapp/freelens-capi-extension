@@ -76,19 +76,24 @@ export interface NodeCounts {
 // that it still loads; nothing for a node that is no object.
 type Counted = { readonly word: CountWord; readonly stale: boolean } | "pending" | undefined;
 
+// The result of the model for an object that a view counts, and whether an input of it is not loaded yet.
+type CountedResult = Pick<NodeStatus, "status" | "pending">;
+
+// What an object adds, by the result that the model gives it.
+function countedObject(result: CountedResult | undefined): Counted {
+  if (result === undefined || result.pending) return "pending";
+
+  const { health, freshness } = result.status;
+
+  return health.health === "none"
+    ? { word: "with no health", stale: false }
+    : { word: health.health, stale: freshness.length > 0 };
+}
+
 function countedOf(node: TreeNode, statuses: ReadonlyMap<string, NodeStatus>): Counted {
   switch (node.form) {
-    case "object": {
-      const result = statuses.get(node.id);
-
-      if (result === undefined || result.pending) return "pending";
-
-      const { health, freshness } = result.status;
-
-      return health.health === "none"
-        ? { word: "with no health", stale: false }
-        : { word: health.health, stale: freshness.length > 0 };
-    }
+    case "object":
+      return countedObject(statuses.get(node.id));
     case "reference":
       if (node.read.state === "pending") return "pending";
       return { word: node.read.state === "not-found" ? "not found" : "not read", stale: false };
@@ -129,6 +134,31 @@ function merge(into: Tally, from: Tally): void {
   }
 }
 
+function newTally(): Tally {
+  return { objects: 0, pending: false, counts: new Map() };
+}
+
+function countsOfTally(tally: Tally): NodeCounts {
+  return {
+    objects: tally.objects,
+    groups: COUNT_ORDER.flatMap((word) => {
+      const group = tally.counts.get(word);
+
+      return group === undefined ? [] : [{ word, count: group.count, stale: group.stale }];
+    }),
+    pending: tally.pending,
+  };
+}
+
+// The counts of the objects that a view shows with no tree, by their results: as a node of the tree counts the objects
+// under it, worst first (SPEC-0010, P9).
+export function countsOfObjects(results: readonly CountedResult[]): NodeCounts {
+  const tally = newTally();
+
+  for (const result of results) add(tally, countedObject(result));
+  return countsOfTally(tally);
+}
+
 // The counts of every node with objects under it, by the identity of the node: every object below it, at any depth,
 // each in the group of its health, as the model gives it.
 export function countsOf(
@@ -137,23 +167,13 @@ export function countsOf(
 ): ReadonlyMap<string, NodeCounts> {
   const counts = new Map<string, NodeCounts>();
   const visit = (node: TreeNode): Tally => {
-    const tally: Tally = { objects: 0, pending: false, counts: new Map() };
+    const tally = newTally();
 
     for (const child of node.children) {
       merge(tally, visit(child));
       add(tally, countedOf(child, statuses));
     }
-    if (tally.objects > 0 || tally.pending) {
-      counts.set(node.id, {
-        objects: tally.objects,
-        groups: COUNT_ORDER.flatMap((word) => {
-          const group = tally.counts.get(word);
-
-          return group === undefined ? [] : [{ word, count: group.count, stale: group.stale }];
-        }),
-        pending: tally.pending,
-      });
-    }
+    if (tally.objects > 0 || tally.pending) counts.set(node.id, countsOfTally(tally));
     return tally;
   };
 
@@ -161,14 +181,23 @@ export function countsOf(
   return counts;
 }
 
-// The words of the counts, as `12 objects: 1 Unhealthy, 1 not read, 10 Healthy` and
-// `14 objects: 1 Unhealthy, 13 Healthy (2 stale)`.
-export function countWords(counts: NodeCounts): string {
+// What the words of the counts call the things counted: the objects of a node of the tree, of any kind, or those of one
+// kind, as the Machines of a pool (SPEC-0010, P9).
+export interface CountedNoun {
+  readonly one: string;
+  readonly many: string;
+}
+
+const OBJECTS: CountedNoun = { one: "object", many: "objects" };
+
+// The words of the counts, as `12 objects: 1 Unhealthy, 1 not read, 10 Healthy`,
+// `14 objects: 1 Unhealthy, 13 Healthy (2 stale)` and `3 Machines: 1 Unhealthy, 2 Healthy`.
+export function countWords(counts: NodeCounts, noun: CountedNoun = OBJECTS): string {
   const groups = counts.groups.map(
     ({ word, count, stale }) => `${count} ${word}${stale > 0 ? ` (${stale} stale)` : ""}`,
   );
 
-  return `${counts.objects} ${counts.objects === 1 ? "object" : "objects"}: ${groups.join(", ")}`;
+  return `${counts.objects} ${counts.objects === 1 ? noun.one : noun.many}: ${groups.join(", ")}`;
 }
 
 // The expansion (P13)

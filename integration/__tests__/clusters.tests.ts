@@ -360,6 +360,63 @@ const EXPECTED: ExpectedRow[] = [
     poolsUnknown: 0,
   },
   { state: "kamaji-deleting", health: "N/A", tones: [], activities: ["Deleting"], stale: false, poolsUnknown: 0 },
+  // The sets of SPEC-0012, P15, by the rows of `src/common/status/fixtures.test.ts`. `topology-states`: one step of an
+  // upgrade in one MachineDeployment and one MachinePool, Degraded from the new Machine of the first, which has no Node.
+  {
+    state: "topology-states",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // Its ClusterClass is the one of the set above, in the namespace of that set.
+  {
+    state: "topology-shared-class",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // Its topology cannot be reconciled, for its class: Unhealthy in the tone of its health, since nothing is in progress.
+  {
+    state: "topology-failed",
+    health: "Unhealthy",
+    tones: ["error"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // The two whose upgrade waits for a user, Healthy: one for a hook that an annotation holds, one for the
+  // MachineDeployments that an annotation defers.
+  {
+    state: "topology-hook-blocked",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Upgrading"],
+    blocked: ["Upgrading"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "topology-deferred",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Upgrading"],
+    blocked: ["Upgrading"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // As `upgrading`: its control plane upgrades, and its five MachineDeployments wait.
+  {
+    state: "topology-pending",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
 ];
 
 type Fields = Record<string, unknown>;

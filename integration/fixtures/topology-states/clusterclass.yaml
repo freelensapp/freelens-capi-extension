@@ -1,0 +1,887 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: ClusterClass
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  generation: 2
+  name: topology-call-failed
+  namespace: freelens-capi-topology-states
+spec:
+  controlPlane:
+    machineInfrastructure:
+      templateRef:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachineTemplate
+        name: topology-full-control-plane
+    templateRef:
+      apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+      kind: KubeadmControlPlaneTemplate
+      name: topology-full-control-plane
+  infrastructure:
+    templateRef:
+      apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+      kind: DevClusterTemplate
+      name: topology-full-cluster
+  patches:
+  - description: Spreads the nodes over the racks.
+    external:
+      discoverVariablesExtension: discover-variables.placement-extension
+      generatePatchesExtension: generate-patches.placement-extension
+    name: placement
+  variables:
+  - name: zoneCount
+    required: true
+    schema:
+      openAPIV3Schema:
+        default: 1
+        maximum: 3
+        minimum: 1
+        type: integer
+  workers:
+    machineDeployments:
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: default-worker
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachineTemplate
+          name: topology-full-default-worker-machinetemplate
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 2
+    reason: RefVersionsUpToDate
+    status: "True"
+    type: RefVersionsUpToDate
+  - lastTransitionTime: "2025-12-31T23:56:40Z"
+    message: |-
+      VariableDiscovery failed: failed to call DiscoverVariables for patch placement: failed to call extension handler "discover-variables.placement-extension": http call failed: got response with status code 503 != 200: response : "the extension is starting"
+    observedGeneration: 2
+    reason: VariableDiscoveryFailed
+    status: "False"
+    type: VariablesReady
+  - lastTransitionTime: "2025-12-31T23:48:26Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: RefVersionsUpToDate
+      - lastTransitionTime: "2025-12-31T23:56:40Z"
+        message: |-
+          VariableDiscovery failed: failed to call DiscoverVariables for patch placement: failed to call extension handler "discover-variables.placement-extension": http call failed: got response with status code 503 != 200: response : "the extension is starting"
+        reason: VariableDiscoveryFailed
+        severity: Error
+        status: "False"
+        type: VariablesReconciled
+  observedGeneration: 1
+  variables:
+  - definitions:
+    - from: inline
+      required: false
+      schema:
+        openAPIV3Schema:
+          maxLength: 253
+          type: string
+    definitionsConflict: false
+    name: legacyRegistry
+  - definitions:
+    - from: placement
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: boolean
+    definitionsConflict: false
+    name: rackAffinity
+  - definitions:
+    - from: inline
+      required: true
+      schema:
+        openAPIV3Schema:
+          default: 1
+          maximum: 3
+          minimum: 1
+          type: integer
+    definitionsConflict: false
+    name: zoneCount
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: ClusterClass
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  name: topology-conflict
+  namespace: freelens-capi-topology-states
+spec:
+  controlPlane:
+    machineInfrastructure:
+      templateRef:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachineTemplate
+        name: topology-full-control-plane
+    templateRef:
+      apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+      kind: KubeadmControlPlaneTemplate
+      name: topology-full-control-plane
+  infrastructure:
+    templateRef:
+      apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+      kind: DevClusterTemplate
+      name: topology-full-cluster
+  patches:
+  - description: Sizes the nodes for the workload.
+    external:
+      discoverVariablesExtension: discover-variables.sizing-extension
+      generatePatchesExtension: generate-patches.sizing-extension
+    name: sizing
+  variables:
+  - name: clusterSize
+    required: true
+    schema:
+      openAPIV3Schema:
+        default: small
+        enum:
+        - small
+        - large
+        type: string
+  - name: networkMode
+    required: false
+    schema:
+      openAPIV3Schema:
+        enum:
+        - overlay
+        - native
+        type: string
+  workers:
+    machineDeployments:
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: default-worker
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachineTemplate
+          name: topology-full-default-worker-machinetemplate
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: RefVersionsUpToDate
+    status: "True"
+    type: RefVersionsUpToDate
+  - lastTransitionTime: "2025-12-31T23:55:12Z"
+    message: "VariableDiscovery failed: the following variables have conflicting schemas: clusterSize,networkMode"
+    observedGeneration: 1
+    reason: VariableDiscoveryFailed
+    status: "False"
+    type: VariablesReady
+  - lastTransitionTime: "2025-12-31T23:48:26Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: RefVersionsUpToDate
+      - lastTransitionTime: "2025-12-31T23:55:12Z"
+        message: "VariableDiscovery failed: the following variables have conflicting schemas: clusterSize,networkMode"
+        reason: VariableDiscoveryFailed
+        severity: Error
+        status: "False"
+        type: VariablesReconciled
+  observedGeneration: 1
+  variables:
+  - definitions:
+    - from: inline
+      required: true
+      schema:
+        openAPIV3Schema:
+          default: small
+          enum:
+          - small
+          - large
+          type: string
+    - from: sizing
+      required: true
+      schema:
+        openAPIV3Schema:
+          minimum: 1
+          type: integer
+    definitionsConflict: true
+    name: clusterSize
+  - definitions:
+    - from: inline
+      required: false
+      schema:
+        openAPIV3Schema:
+          enum:
+          - overlay
+          - native
+          type: string
+    - from: sizing
+      required: false
+      schema:
+        openAPIV3Schema:
+          enum:
+          - overlay
+          - native
+          - none
+          type: string
+    definitionsConflict: true
+    name: networkMode
+  - definitions:
+    - from: sizing
+      required: false
+      schema:
+        openAPIV3Schema:
+          maxLength: 63
+          type: string
+    definitionsConflict: false
+    name: storageClass
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: ClusterClass
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  name: topology-full
+  namespace: freelens-capi-topology-states
+spec:
+  availabilityGates:
+  - conditionType: example.com/BackupsReady
+    polarity: Positive
+  controlPlane:
+    deletion:
+      nodeDeletionTimeoutSeconds: 60
+      nodeDrainTimeoutSeconds: 600
+      nodeVolumeDetachTimeoutSeconds: 300
+    healthCheck:
+      checks:
+        nodeStartupTimeoutSeconds: 600
+        unhealthyMachineConditions:
+        - status: Unknown
+          timeoutSeconds: 300
+          type: NodeReady
+        - status: "False"
+          timeoutSeconds: 300
+          type: NodeReady
+        unhealthyNodeConditions:
+        - status: Unknown
+          timeoutSeconds: 300
+          type: Ready
+        - status: "False"
+          timeoutSeconds: 300
+          type: Ready
+      remediation:
+        triggerIf:
+          unhealthyLessThanOrEqualTo: 1
+    machineInfrastructure:
+      templateRef:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachineTemplate
+        name: topology-full-control-plane
+    metadata:
+      annotations:
+        example.com/maintenance-window: weekend
+      labels:
+        example.com/tier: control-plane
+    naming:
+      template: "{{ .cluster.name }}-{{ .random }}"
+    readinessGates:
+    - conditionType: example.com/NodeAudited
+      polarity: Positive
+    taints:
+    - effect: NoSchedule
+      key: example.com/control-plane-only
+      propagation: Always
+      value: "true"
+    templateRef:
+      apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+      kind: KubeadmControlPlaneTemplate
+      name: topology-full-control-plane
+  infrastructure:
+    naming:
+      template: "{{ .cluster.name }}-{{ .random }}"
+    templateRef:
+      apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+      kind: DevClusterTemplate
+      name: topology-full-cluster
+  kubernetesVersions:
+  - v1.35.2
+  - v1.36.4
+  - v1.37.0
+  patches:
+  - definitions:
+    - jsonPatches:
+      - op: add
+        path: /spec/template/spec/kubeadmConfigSpec/preKubeadmCommands
+        value:
+        - echo never-shown-patch-value
+      selector:
+        apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+        kind: KubeadmControlPlaneTemplate
+        matchResources:
+          controlPlane: true
+    - jsonPatches:
+      - op: add
+        path: /spec/template/spec/preKubeadmCommands
+        valueFrom:
+          template: |
+            - echo never-shown-patch-template
+      selector:
+        apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+        kind: KubeadmConfigTemplate
+        matchResources:
+          machineDeploymentClass:
+            names:
+            - default-worker
+            - batch-worker
+    description: never-shown-patch-description
+    enabledIf: "{{ and .nodeBanner (ne \"never-shown-enabled-if\" \"\") }}"
+    name: node-banner
+  - definitions:
+    - jsonPatches:
+      - op: replace
+        path: /spec/template/spec/controlPlaneEndpoint/port
+        valueFrom:
+          variable: controlPlanePort
+      selector:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevClusterTemplate
+        matchResources:
+          infrastructureCluster: true
+    - jsonPatches:
+      - op: add
+        path: /spec/template/spec/backend/docker/bootstrapTimeout
+        value: 10m0s
+      selector:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachineTemplate
+        matchResources:
+          machineDeploymentClass:
+            names:
+            - "*"
+    - jsonPatches:
+      - op: add
+        path: /spec/template/spec/backend/docker/extraMounts
+        value:
+        - containerPath: /var/run/docker.sock
+          hostPath: /var/run/docker.sock
+      selector:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachinePoolTemplate
+        matchResources:
+          machinePoolClass:
+            names:
+            - default-worker
+    description: Sets the port of the endpoint, how long a node may take to join and what its container mounts.
+    name: infrastructure
+  - description: Writes the audit policy of the API server.
+    external:
+      discoverVariablesExtension: discover-variables.never-shown-handler
+      generatePatchesExtension: generate-patches.never-shown-handler
+      settings:
+        policy-source: never-shown-setting
+      validateTopologyExtension: validate-topology.never-shown-handler
+    name: audit-policy
+  upgrade:
+    external:
+      generateUpgradePlanExtension: generate-upgrade-plan.test-environment
+  variables:
+  - deprecatedV1Beta1Metadata:
+      labels:
+        example.com/origin: never-shown-variable-metadata
+    name: registryMirror
+    required: true
+    schema:
+      openAPIV3Schema:
+        default: never-shown-default
+        description: never-shown-schema-description
+        example: never-shown-example
+        maxLength: 253
+        minLength: 1
+        type: string
+        x-kubernetes-validations:
+        - message: never-shown-validation-message
+          reason: FieldValueInvalid
+          rule: self != 'never-shown-validation-rule'
+        x-metadata:
+          annotations:
+            example.com/origin: never-shown-variable-metadata
+  - name: nodeProfile
+    required: true
+    schema:
+      openAPIV3Schema:
+        default: standard
+        description: nodeProfile selects how the nodes are tuned.
+        enum:
+        - standard
+        - never-shown-enum-entry
+        example: standard
+        type: string
+  - name: controlPlanePort
+    required: true
+    schema:
+      openAPIV3Schema:
+        default: 6443
+        description: controlPlanePort sets the port of the control plane endpoint.
+        example: 6443
+        maximum: 65535
+        minimum: 1024
+        type: integer
+  - name: nodeBanner
+    required: false
+    schema:
+      openAPIV3Schema:
+        default: false
+        description: nodeBanner prints a line on each node before it joins.
+        type: boolean
+  - name: maintenance
+    required: false
+    schema:
+      openAPIV3Schema:
+        description: maintenance names the days on which the nodes may be replaced.
+        properties:
+          days:
+            items:
+              enum:
+              - saturday
+              - sunday
+              type: string
+            maxItems: 7
+            type: array
+        type: object
+  workers:
+    machineDeployments:
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: default-worker
+      deletion:
+        nodeDeletionTimeoutSeconds: 30
+        nodeDrainTimeoutSeconds: 300
+        nodeVolumeDetachTimeoutSeconds: 120
+        order: Oldest
+      failureDomain: fd6
+      healthCheck:
+        checks:
+          nodeStartupTimeoutSeconds: 600
+          unhealthyMachineConditions:
+          - status: Unknown
+            timeoutSeconds: 300
+            type: NodeReady
+          - status: "False"
+            timeoutSeconds: 300
+            type: NodeReady
+          unhealthyNodeConditions:
+          - status: Unknown
+            timeoutSeconds: 300
+            type: Ready
+          - status: "False"
+            timeoutSeconds: 300
+            type: Ready
+        remediation:
+          maxInFlight: 1
+          triggerIf:
+            unhealthyLessThanOrEqualTo: 50%
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachineTemplate
+          name: topology-full-default-worker-machinetemplate
+      metadata:
+        annotations:
+          example.com/maintenance-window: weekend
+        labels:
+          example.com/tier: general
+      minReadySeconds: 10
+      naming:
+        template: "{{ .cluster.name }}-{{ .machineDeployment.topologyName }}-{{ .random }}"
+      readinessGates:
+      - conditionType: example.com/StorageReady
+        polarity: Positive
+      rollout:
+        strategy:
+          rollingUpdate:
+            maxSurge: 1
+            maxUnavailable: 0
+          type: RollingUpdate
+      taints:
+      - effect: PreferNoSchedule
+        key: example.com/starting
+        propagation: OnInitialization
+        value: "true"
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: batch-worker
+      deletion:
+        nodeDeletionTimeoutSeconds: 120
+        nodeDrainTimeoutSeconds: 900
+        nodeVolumeDetachTimeoutSeconds: 600
+        order: Newest
+      failureDomain: fd7
+      healthCheck:
+        checks:
+          nodeStartupTimeoutSeconds: 600
+          unhealthyMachineConditions:
+          - status: Unknown
+            timeoutSeconds: 300
+            type: NodeReady
+          - status: "False"
+            timeoutSeconds: 300
+            type: NodeReady
+          unhealthyNodeConditions:
+          - status: Unknown
+            timeoutSeconds: 300
+            type: Ready
+          - status: "False"
+            timeoutSeconds: 300
+            type: Ready
+        remediation:
+          maxInFlight: 20%
+          templateRef:
+            apiVersion: remediation.example.com/v1
+            kind: RebootRemediationTemplate
+            name: topology-full-batch-worker-remediation
+          triggerIf:
+            unhealthyInRange: "[0-2]"
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachineTemplate
+          name: topology-full-default-worker-machinetemplate
+      metadata:
+        annotations:
+          example.com/maintenance-window: any-night
+        labels:
+          example.com/tier: batch
+      minReadySeconds: 5
+      naming:
+        template: "{{ .cluster.name }}-{{ .machineDeployment.topologyName }}-{{ .random }}"
+      readinessGates:
+      - conditionType: example.com/StorageReady
+        polarity: Positive
+      rollout:
+        strategy:
+          type: OnDelete
+      taints:
+      - effect: NoSchedule
+        key: example.com/batch
+        propagation: Always
+        value: only
+    machinePools:
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: default-worker
+      deletion:
+        nodeDeletionTimeoutSeconds: 30
+        nodeDrainTimeoutSeconds: 1200
+        nodeVolumeDetachTimeoutSeconds: 300
+      failureDomains:
+      - fd6
+      - fd7
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachinePoolTemplate
+          name: topology-full-default-worker-machinepooltemplate
+      metadata:
+        annotations:
+          example.com/maintenance-window: weekend
+        labels:
+          example.com/tier: pool
+      minReadySeconds: 5
+      naming:
+        template: "{{ .cluster.name }}-{{ .machinePool.topologyName }}-{{ .random }}"
+      taints:
+      - effect: PreferNoSchedule
+        key: example.com/pool
+        propagation: Always
+        value: shared
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: RefVersionsUpToDate
+    status: "True"
+    type: RefVersionsUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: VariablesReady
+    status: "True"
+    type: VariablesReady
+  - lastTransitionTime: "2025-12-31T23:48:26Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: RefVersionsUpToDate
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: VariablesReconciled
+  observedGeneration: 1
+  variables:
+  - definitions:
+    - from: audit-policy
+      required: false
+      schema:
+        openAPIV3Schema:
+          description: auditLevel sets the level of the audit policy of the API server.
+          enum:
+          - Metadata
+          - Request
+          type: string
+    definitionsConflict: false
+    name: auditLevel
+  - definitions:
+    - from: inline
+      required: true
+      schema:
+        openAPIV3Schema:
+          default: 6443
+          description: controlPlanePort sets the port of the control plane endpoint.
+          example: 6443
+          maximum: 65535
+          minimum: 1024
+          type: integer
+    definitionsConflict: false
+    name: controlPlanePort
+  - definitions:
+    - from: inline
+      required: false
+      schema:
+        openAPIV3Schema:
+          description: maintenance names the days on which the nodes may be replaced.
+          properties:
+            days:
+              items:
+                enum:
+                - saturday
+                - sunday
+                type: string
+              maxItems: 7
+              type: array
+          type: object
+    definitionsConflict: false
+    name: maintenance
+  - definitions:
+    - from: inline
+      required: false
+      schema:
+        openAPIV3Schema:
+          default: false
+          description: nodeBanner prints a line on each node before it joins.
+          type: boolean
+    definitionsConflict: false
+    name: nodeBanner
+  - definitions:
+    - from: inline
+      required: true
+      schema:
+        openAPIV3Schema:
+          default: standard
+          description: nodeProfile selects how the nodes are tuned.
+          enum:
+          - standard
+          - never-shown-enum-entry
+          example: standard
+          type: string
+    definitionsConflict: false
+    name: nodeProfile
+  - definitions:
+    - deprecatedV1Beta1Metadata:
+        labels:
+          example.com/origin: never-shown-variable-metadata
+      from: inline
+      required: true
+      schema:
+        openAPIV3Schema:
+          default: never-shown-default
+          description: never-shown-schema-description
+          example: never-shown-example
+          maxLength: 253
+          minLength: 1
+          type: string
+          x-kubernetes-validations:
+          - message: never-shown-validation-message
+            reason: FieldValueInvalid
+            rule: self != 'never-shown-validation-rule'
+          x-metadata:
+            annotations:
+              example.com/origin: never-shown-variable-metadata
+    definitionsConflict: false
+    name: registryMirror
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: ClusterClass
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  name: topology-old-reference
+  namespace: freelens-capi-topology-states
+spec:
+  controlPlane:
+    machineInfrastructure:
+      templateRef:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachineTemplate
+        name: topology-full-control-plane
+    templateRef:
+      apiVersion: controlplane.cluster.x-k8s.io/v1beta1
+      kind: KubeadmControlPlaneTemplate
+      name: topology-old-reference-control-plane
+  infrastructure:
+    templateRef:
+      apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+      kind: DevClusterTemplate
+      name: topology-full-cluster
+  workers:
+    machineDeployments:
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: default-worker
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachineTemplate
+          name: topology-full-default-worker-machinetemplate
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: |-
+      The following templateRefs are not using the latest apiVersion:
+      * KubeadmControlPlaneTemplate topology-old-reference-control-plane: current: v1beta1, latest: v1beta2
+    observedGeneration: 1
+    reason: RefVersionsNotUpToDate
+    status: "False"
+    type: RefVersionsUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: VariablesReady
+    status: "True"
+    type: VariablesReady
+  - lastTransitionTime: "2025-12-31T23:48:26Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        message: |-
+          The following templateRefs are not using the latest apiVersion:
+          * KubeadmControlPlaneTemplate topology-old-reference-control-plane: current: v1beta1, latest: v1beta2
+        reason: OutdatedRefVersions
+        severity: Warning
+        status: "False"
+        type: RefVersionsUpToDate
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: VariablesReconciled
+  observedGeneration: 1
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: ClusterClass
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  generation: 2
+  name: topology-older-generation
+  namespace: freelens-capi-topology-states
+spec:
+  controlPlane:
+    machineInfrastructure:
+      templateRef:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+        kind: DevMachineTemplate
+        name: topology-full-control-plane
+    templateRef:
+      apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+      kind: KubeadmControlPlaneTemplate
+      name: topology-full-control-plane
+  infrastructure:
+    templateRef:
+      apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+      kind: DevClusterTemplate
+      name: topology-full-cluster
+  kubernetesVersions:
+  - v1.36.4
+  - v1.37.0
+  workers:
+    machineDeployments:
+    - bootstrap:
+        templateRef:
+          apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+          kind: KubeadmConfigTemplate
+          name: topology-full-default-worker-bootstraptemplate
+      class: default-worker
+      infrastructure:
+        templateRef:
+          apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+          kind: DevMachineTemplate
+          name: topology-full-default-worker-machinetemplate
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: RefVersionsUpToDate
+    status: "True"
+    type: RefVersionsUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: VariablesReady
+    status: "True"
+    type: VariablesReady
+  - lastTransitionTime: "2025-12-31T23:48:26Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: RefVersionsUpToDate
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: VariablesReconciled
+  observedGeneration: 1

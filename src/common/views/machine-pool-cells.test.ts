@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, source } from "../../../test/provider-sources";
 import { at, withMetadata, withSpec, withStatus } from "../../../test/status-objects";
+import { resolved } from "../../../test/tree-sources";
 import { versionRanks } from "./cluster-cells";
 import { indexContext, machinePoolRowOf, StatusMemo } from "./context";
 import {
   clusterCell,
   conditionCell,
   countersWordOf,
+  infrastructurePoolReads,
   machineKindOf,
   nodesCell,
   PoolSearchLists,
@@ -24,10 +26,10 @@ import { MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ClusterObject, KubeObjectData, MachinePoolObject } from "../status/index";
-import type { ContextIndex, MachinePoolRow } from "./context";
+import type { ContextIndex, MachinePoolRow, ProviderKindObjects } from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer } from "./machine-pool-cells";
 import type { ProvidersObjects } from "./providers";
-import type { ReadEvent } from "./read-state";
+import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 
 // The cases of SPEC-0010, "Tests", "Unit", `machine-pool-cells.test.ts`: the cells of the list (P4, P5, P13, P16, P17,
 // "The list") from the MachinePools of the fixtures of SPEC-0002, `machine-pools`, whose provider keeps Machines,
@@ -196,6 +198,129 @@ describe("the field of P6, status.infrastructureMachineKind of the infrastructur
   });
 });
 
+// The read of a view, in the place of the object that the cases above write: the infrastructure pools of the kinds that
+// its MachinePools name, by their namespace and their name (P6, "The reads"), which the page and the panel share.
+describe("how a view read the infrastructure pool that each of its pools names (P6, The reads)", () => {
+  const ID = "infrastructure.cluster.x-k8s.io/DevMachinePool";
+  const KEY = "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinepools";
+  const FAILURE: ReadFailure = { refused: true, message: REFUSED };
+  const objects = ALL.flatMap((state) => fixtureSet(state));
+  const poolOf = (state: string) => ofKind<MachinePoolObject>(fixtureSet(state), "MachinePool")[0];
+
+  // The reads after a load of the kind in the namespaces of the fixtures, or while that load runs.
+  function readsOf(options: { failures?: readonly ReadFailure[]; running?: boolean } = {}): ReadsState {
+    const namespaces = [...new Set(objects.map((object) => object.metadata.namespace ?? ""))];
+    const events: ReadEvent[] = [
+      { type: "filter-changed", namespaces, selectedAll: false },
+      { type: "load-started", kind: KEY, id: 1, namespaces },
+      ...(options.failures ?? []).map((failure): ReadEvent => ({ type: "load-failed", kind: KEY, id: 1, failure })),
+      ...(options.running
+        ? []
+        : [{ type: "load-ended", kind: KEY, id: 1, overWholeCluster: false, followed: true, at: CAPTURE } as const]),
+    ];
+
+    return events.reduce(reduceReads, NO_READS);
+  }
+
+  function kindsOf(kind: Partial<ProviderKindObjects> = {}): ReadonlyMap<string, ProviderKindObjects> {
+    const items = objects.filter((object) => object.kind === "DevMachinePool") as unknown as KubeObjectData[];
+
+    return new Map([[ID, { key: KEY, items, resolution: resolved(ID), ...kind }]]);
+  }
+
+  it("is the object that the pool names, in the namespace of the pool, handed on as it is", () => {
+    const inBoth = [WITH_MACHINES, WITHOUT_MACHINES].map(
+      (state) => ofKind<KubeObjectData>(fixtureSet(state), "DevMachinePool")[0],
+    );
+    // An infrastructure pool of the same name in the namespace of the other set, which the view read too.
+    const namesake = withMetadata(inBoth[0], { namespace: inBoth[1].metadata.namespace });
+    const readOf = infrastructurePoolReads(readsOf(), kindsOf({ items: [namesake, ...inBoth] }));
+
+    expect(readOf(poolOf(WITH_MACHINES))).toEqual({ state: "found", object: inBoth[0] });
+    expect(readOf(poolOf(WITHOUT_MACHINES))).toEqual({ state: "found", object: inBoth[1] });
+    expect(machineKindOf(readOf(poolOf(WITH_MACHINES)))).toEqual(KIND);
+    expect(machineKindOf(readOf(poolOf(WITHOUT_MACHINES)))).toEqual(NONE);
+  });
+
+  it("is pending while the definition of its kind, or the store of the kind, has not answered yet", () => {
+    const pool = poolOf(WITH_MACHINES);
+
+    for (const readOf of [
+      // The view has not started to read the kind that the pool names.
+      infrastructurePoolReads(readsOf(), new Map()),
+      infrastructurePoolReads(
+        readsOf(),
+        kindsOf({ key: undefined, items: [], resolution: { state: "pending", reference: resolved(ID).reference } }),
+      ),
+      infrastructurePoolReads(readsOf({ running: true }), kindsOf({ items: [] })),
+    ]) {
+      expect(readOf(pool)).toEqual({ state: "pending" });
+    }
+  });
+
+  it("says why it is not read in the words of a reference, with the message of each answer that holds its kind back", () => {
+    const pool = poolOf(WITH_MACHINES);
+    const whyOf = (reads: ReadsState, kind: Partial<ProviderKindObjects> = {}) =>
+      infrastructurePoolReads(reads, kindsOf(kind))(pool);
+
+    expect(whyOf(readsOf({ failures: [FAILURE] }))).toEqual({
+      state: "unread",
+      why: `Its kind could not be read in the namespace of the Cluster. ${REFUSED}`,
+    });
+    expect(whyOf(readsOf(), { items: [] })).toEqual({
+      state: "unread",
+      why: "No such object is in the namespace of the Cluster.",
+    });
+    expect(
+      whyOf(readsOf(), {
+        key: undefined,
+        items: [],
+        resolution: {
+          state: "unresolved",
+          reference: resolved(ID).reference,
+          reason: "definition-refused",
+          failure: { refused: true, message: "customresourcedefinitions is forbidden" },
+        },
+      }),
+    ).toEqual({
+      state: "unread",
+      why: "Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions.k8s.io, for that definition. customresourcedefinitions is forbidden",
+    });
+    expect(whyOf(readsOf(), { key: undefined, items: [] })).toEqual({
+      state: "unread",
+      why: "This cluster does not serve this kind at the version that the contract label of its definition names.",
+    });
+  });
+
+  it("says of a pool that names none that it names none", () => {
+    const none = withSpec(poolOf(WITH_MACHINES), { template: { spec: { clusterName: "a", bootstrap: {} } } });
+
+    expect(infrastructurePoolReads(readsOf(), kindsOf())(none)).toEqual({
+      state: "unread",
+      why: "The MachinePool names no infrastructure pool.",
+    });
+  });
+
+  it("says of a pool that names a KubeadmConfig in its place, a kind that only the tree reads, that it does, and never waits for a read of it (P11)", () => {
+    const config = withSpec(poolOf(WITH_MACHINES), {
+      template: {
+        spec: {
+          clusterName: "a",
+          bootstrap: {},
+          infrastructureRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig", name: "a" },
+        },
+      },
+    });
+    const read = infrastructurePoolReads(readsOf(), new Map())(config);
+
+    expect(read).toEqual({
+      state: "unread",
+      why: "The MachinePool names a KubeadmConfig in the place of its infrastructure pool, which only the tree reads.",
+    });
+    expect(countersWordOf(machineKindOf(read))).toBe("replicas");
+  });
+});
+
 describe("the Cluster cell (The list, Cluster)", () => {
   it("is a link to the Cluster that the view read, sorted by the pair of the Cluster and the name (P13)", () => {
     expect(clusterCell(rowOf(WITH_MACHINES))).toEqual({
@@ -359,7 +484,7 @@ describe("who sets the replicas (P7)", () => {
 
   it("says set by the topology of its Cluster, a link, when the item of the topology sets replicas", () => {
     expect(replicasSetBy(row.pool, row.cluster)).toEqual({
-      answers: [{ text: "set by the topology of its Cluster", cluster: true }],
+      answers: [{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }],
       text: "set by the topology of its Cluster",
       tooltip: [],
       bounds: undefined,
@@ -377,10 +502,10 @@ describe("who sets the replicas (P7)", () => {
       ),
     });
 
-    expect(replicasSetBy(unset.pool, unset.cluster)).toMatchObject({
-      answers: [{ text: "not set by the topology", cluster: false }],
-      tooltip: [],
-    });
+    const setBy = replicasSetBy(unset.pool, unset.cluster);
+
+    expect(setBy.answers).toEqual([{ text: "not set by the topology", tooltip: [] }]);
+    expect(setBy.tooltip).toEqual([]);
   });
 
   it("says no entry of the topology found, with which of the three holds", () => {
@@ -398,9 +523,11 @@ describe("who sets the replicas (P7)", () => {
 
     expect(replicasSetBy(noTopology.pool, noTopology.cluster)).toMatchObject({
       text: "no entry of the topology found",
-      answers: [{ cluster: false }],
       tooltip: ["Its Cluster has no topology."],
     });
+    expect(replicasSetBy(noTopology.pool, noTopology.cluster).answers).toEqual([
+      { text: "no entry of the topology found", tooltip: ["Its Cluster has no topology."] },
+    ]);
     expect(replicasSetBy(noLabel, row.cluster)).toMatchObject({
       text: "no entry of the topology found",
       tooltip: ["The MachinePool carries no label topology.cluster.x-k8s.io/pool-name."],
@@ -415,7 +542,7 @@ describe("who sets the replicas (P7)", () => {
     for (const cluster of ["held", "not-read", "not-found", "not-served"] as const) {
       const setBy = replicasSetBy(row.pool, cluster);
 
-      expect(setBy.answers).toEqual([{ text: "Not read.", cluster: false }]);
+      expect(setBy.answers).toEqual([{ text: "Not read.", tooltip: setBy.tooltip }]);
       expect(setBy.tooltip).toHaveLength(1);
       expect(setBy.pending).toBe(false);
     }
@@ -433,10 +560,15 @@ describe("who sets the replicas (P7)", () => {
 
   it("says set outside Cluster API for the annotation with a value, followed by the value, and with an empty one", () => {
     expect(replicasSetBy(annotated(unowned, "an-autoscaler"), row.cluster)).toMatchObject({
-      answers: [{ text: "set outside Cluster API: an-autoscaler", cluster: false }],
       tooltip: ["The number asked then follows what is observed, and is not a target."],
       search: ["set outside Cluster API: an-autoscaler"],
     });
+    expect(replicasSetBy(annotated(unowned, "an-autoscaler"), row.cluster).answers).toEqual([
+      {
+        text: "set outside Cluster API: an-autoscaler",
+        tooltip: ["The number asked then follows what is observed, and is not a target."],
+      },
+    ]);
     expect(replicasSetBy(annotated(unowned, ""), row.cluster).text).toBe("set outside Cluster API");
   });
 
@@ -455,11 +587,20 @@ describe("who sets the replicas (P7)", () => {
   it("gives both, that of the topology first, with the tooltip of both", () => {
     expect(replicasSetBy(annotated(row.pool, "true"), row.cluster)).toMatchObject({
       text: "set by the topology of its Cluster, set outside Cluster API: true",
-      answers: [{ cluster: true }, { cluster: false }],
       tooltip: [
         "The topology writes the number into the MachinePool. The annotation marks the scaling of its instances as made outside Cluster API, which the phase reads.",
       ],
     });
+    // Each answer keeps its own tooltip, and the topology alone names an object that the details link.
+    expect(replicasSetBy(annotated(row.pool, "true"), row.cluster).answers).toEqual([
+      { text: "set by the topology of its Cluster", tooltip: [], target: "cluster" },
+      {
+        text: "set outside Cluster API: true",
+        tooltip: [
+          "The topology writes the number into the MachinePool. The annotation marks the scaling of its instances as made outside Cluster API, which the phase reads.",
+        ],
+      },
+    ]);
     expect(replicasSetBy(annotated(row.pool, ""), row.cluster).text).toBe(
       "set by the topology of its Cluster, set outside Cluster API",
     );

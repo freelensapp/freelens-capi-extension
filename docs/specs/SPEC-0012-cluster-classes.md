@@ -3129,6 +3129,133 @@ point is stated once, in the spec that owns it, and cited by the other:
 - The pull requests of the two specs: one order, in the same words in both
   ("Pull requests").
 
+Decided while implementing the first pull request, the fixture sets of P15,
+under the delegation for M2:
+
+- The sixth set: the inference of P15 holds for the sessions and not for the
+  unit support. No session and no expectation changes its shape for
+  `topology-shared-class`; its tree, the first of a set whose class is in
+  another namespace, is first opened in Freelens by the run of the integration
+  tests of the pull request. The unit support gains one helper,
+  `fixtureSetWithClass` of `test/fixture-sets.ts`: the objects of a set with the
+  class that its Cluster names in another namespace, taken from the set of that
+  namespace. What expects the class of a Cluster reads a set through it:
+  `test/tree-read-rows.ts`, `test/tree-expectations.test.ts`,
+  `test/pre-review-catalog.test.ts`, `test/fixture-coherence.test.ts`,
+  `src/common/views/cluster-tree.test.ts`, `src/common/views/context.test.ts`,
+  `src/renderer/details/object-details.test.tsx` and, for this set alone,
+  `src/common/status/fixtures.test.ts`. `test/status-views.ts` and
+  `test/tree-sources.ts` stay as they were.
+- The first set of several classes changes a case that P15 does not list, of
+  `src/common/views/overview-counts.test.ts`. It gave a class in the place of
+  the Cluster that uses it, which no set showed, every class being Healthy and
+  current or, in `no-status`, of the same name as its Cluster. It now counts a
+  class for the Cluster that names it, and leaves out the four that no Cluster
+  names (SPEC-0006, P4, P5).
+- `topology-failed`: its class was changed to name a template that is not
+  there, which keeps `status.observedGeneration` behind until someone acts
+  (SPEC-0001, R2.35). The model reads the class Healthy with the mark Older
+  generation, since its `RefVersionsUpToDate` is `Unknown`, and a condition
+  other than the summary that is `Unknown` is no issue: what P15 excepts in
+  "the class is Healthy but for that of `topology-failed`" is the mark.
+- `topology-hook-blocked`: the hook is blocked by an annotation that a user sets
+  on the Cluster, `before-upgrade.hook.cluster.cluster.x-k8s.io/` and a name,
+  whose line in the message the release writes from the annotation alone, where
+  the answer of an extension would have put a made-up text.
+- `topology-states`: the pending hooks of its Cluster are two,
+  `AfterClusterUpgrade`, which P15 names, and `AfterWorkersUpgrade`, which the
+  release marks as the control plane takes a step. Its MachinePool asks for one
+  replica and has two Machines, the new one ready and the old one draining, so
+  `upToDateReplicas` is 1 and the pool scales down: a Machine of a pool takes
+  its version from the kubelet of its Node, and the development provider deletes
+  the old one once the new one is provisioned, so `status.versions` holds the
+  two versions that P15 asks only while the old one is deleting. The health
+  checks of its class leave a Machine 600 seconds to get its Node, as those of
+  every set (SPEC-0003). The remediation template that the class `batch-worker`
+  names, and the MachineHealthCheck of its MachineDeployment with it, is of a
+  made-up group, `remediation.example.com`, whose kind no definition of the test
+  environment has, so the set does not hold it. The rule of validation of its
+  class says its `reason`, `FieldValueInvalid`, which the definition gives as
+  the default, since the check of the fixtures compares what reads back with the
+  file.
+- An apply gives a ClusterClass its generation by a change of
+  `spec.kubernetesVersions`, set and unset, as it does by one field of each
+  other kind that needs it (`e2e/scripts/fixtures.mts`; TESTING.md, "On the
+  first tier"). Three classes need it: `topology-older-generation` and the class
+  of `topology-failed`, by P15, and `topology-call-failed`, whose spec no longer
+  defines a variable that its status keeps.
+- What the sets start from: `topology-pending` from `upgrading`, four others
+  from `healthy`, and `topology-states` in the shape of the objects of five
+  sets. None holds the ClusterResourceSet of those sets, its binding or the
+  label `cni` that it selects, so that no name of an object is shared (P15).
+  Where the state of a set rests on a feature gate, its README says it:
+  `RuntimeSDK` is on in `topology-states`, `topology-shared-class` and
+  `topology-hook-blocked`, and off, its default, in `topology-deferred` and
+  `topology-pending`; `MachineTaintPropagation` is on in the first two, for the
+  taints of `topology-full`. The conditions of the availability gates, and those
+  of the readiness gates that the release does not write, are made up, of types
+  that start with `example.com/`.
+- The marked texts are fifteen, each `never-shown-` and the name of its place,
+  held there by a case of `test/environment.test.ts`. What a patch of
+  `topology-full` writes, a value and a template, is in the
+  `preKubeadmCommands` of the objects of the topology too, a field that no view
+  of the extension reads.
+- `test/fixture-coherence.ts`, which P15 does not ask, checks what the objects
+  of a set say of each other: their counters and versions, the messages and the
+  conditions that they repeat, their owners, names, generations and times, the
+  weight that the development provider writes on the DevMachine of a control
+  plane Machine, and an upgrade: the plans of the Cluster, the versions that the
+  lines of its message name, and the annotation of its step. A plan is held
+  against the versions of the control plane and of the workers, since a plan
+  with a step less can give the same message, whose lines leave out the version
+  that their objects are taking. The annotation follows the hook after the
+  upgrade where the feature gate `RuntimeSDK` is on, which a set shows by a hook
+  that waits or that blocks, and the plans where it is off. Each of its fourteen
+  rules has a case that breaks it. It finds nothing in the six. In the sets
+  before them it finds something in two, which stay as they are: in
+  `machine-states`, the `status.versions` of the MachineSet leaves out
+  `v1.36.4`, the version of the kubelet of one of its Machines; in
+  `scaling-down`, a capture, `currentHealthy` and `remediationsAllowed` of a
+  MachineHealthCheck still count a Machine being deleted. Its tests also hold the
+  words of the messages of the six: with the names, the versions, the numbers and
+  the times left aside, each line is a line of a set captured from the real
+  project, but for those that a case writes out from the sources of the release,
+  and for the messages of the classes, which the cases of the sets write out.
+- The Upgrading of `topology-hook-blocked` and the one of `topology-deferred`
+  are Blocked, in the tone of a warning at any time (SPEC-0003, P18, P31), which
+  the expected marks of the tree and the rows of the session of the Clusters say
+  by `blocked`, the field that the sets of SPEC-0011 brought (SPEC-0011, "Notes
+  and deviations"). With the Remediating of `control-plane-single` the two are
+  the first rows of "What is changing" in the overview, as its session expects
+  (`integration/__tests__/overview.tests.ts`).
+- The walk of SPEC-0007 opens the details and the tree of the Cluster of each
+  set, twelve entries more, 115 on the cluster of the definitions. The limits of
+  its places become 70, 195, 78, 213, 92, 74, 74 and 100 seconds, 896 of the 900
+  that they share, each more than one and a half times the slower of the two
+  runs that measured 103 entries (SPEC-0011, "Notes and deviations"), until a
+  run with the 115 is measured (`integration/__tests__/pre-review.tests.ts`).
+  The pull request reads in its run the time of the walk, of the step of the
+  tests and of the apply of the fixtures, 35 sets where there were 29, for which
+  the short scope has 180 seconds.
+- The Clusters that need a look are 23, more than the twenty rows of the list of
+  the overview, so the case of its session that reads the lines of the cells,
+  their marks and the order scrolls the list and reads every row, as SPEC-0011,
+  "Notes and deviations" asks of the set that brings one more
+  (`integration/__tests__/overview.tests.ts`).
+- The files that differ from the list of P15, beside those above. Left as they
+  are: `e2e/scripts/sets.mts`, which takes the states from `states.mts`;
+  `src/common/views/machine-cells.test.ts`, whose case over the sets that hold
+  Machines finds them by itself; and
+  `src/renderer/pages/machines-page-v1beta2.test.tsx`, which reads the sets that
+  it names. Changed: `test/tree-checks.test.ts`, for an Upgrading that is
+  Blocked; `test/machines-checks.test.ts`, for the count of the Machines, 85 of
+  33 sets; `integration/__tests__/pre-review.tests.ts`, for the limits;
+  `src/common/status/cluster.test.ts`,
+  `src/common/views/machine-details.test.ts`,
+  `src/renderer/api/machine-pool/machine-pool-v1beta2.test.ts` and
+  `test/status-objects.ts`, for their comments; and AGENTS.md and SPEC-0009, for
+  their counts.
+
 For the review of M2:
 
 - The filter by Cluster of the list of the classes, which is its search on

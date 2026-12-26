@@ -69,8 +69,9 @@ vi.mock("../../common/views/overview-changes", async (importOriginal) => {
 // each card and the datasets of each ring, in the colors of the active theme; the list layout with its id, its stores,
 // no selection and no menu, sorted at first by Condition, its header with no namespace filter; the buttons of the
 // filter and the address that each door writes; "Why", "What is changing" and the providers; the details over the
-// page; and an error held in its part. The slices of the evaluation are queued through the function that the case
-// gives in the place of a frame of the browser.
+// page, with their door to the MachinePools of the Cluster (SPEC-0010, "The page and its sidebar entry"); and an error
+// held in its part. The slices of the evaluation are queued through the function that the case gives in the place of a
+// frame of the browser.
 
 type LayoutProps = {
   store: Adapter;
@@ -836,6 +837,25 @@ describe("the doors of What is changing and of a card (P4, P9, P11, P14)", () =>
     act(() => host.setOverviewStyle("cards"));
     fireEvent.click(screen.getByTestId("capi-overview-panel-MachineDeployment"));
     expect(show.set).toHaveBeenLastCalledWith("holds:MachineDeployment");
+  });
+});
+
+describe("the doors of the details over the overview (P11; SPEC-0010, The page and its sidebar entry)", () => {
+  it("open the page of the MachinePools of the Cluster from its workers, by the filter of that page alone", async () => {
+    const address = "freelens-capi-machine-pools/freelens-capi-machine-pools";
+    const { show, details } = await opened(["machine-pools"], param(), param(address));
+    const door = screen.getByTestId("capi-details-workers-machine-pools-link");
+
+    expect(door.textContent).toBe("1 MachinePool");
+    host.navigateExtension.mockClear();
+    fireEvent.click(door);
+
+    expect(host.navigateExtension.mock.calls).toStrictEqual([["machine-pools", { cluster: address }]]);
+    // The door leaves the parameters of the overview as they are, for the Back of the frame.
+    for (const { set, clear } of [show, details]) {
+      expect(set).not.toHaveBeenCalled();
+      expect(clear).not.toHaveBeenCalled();
+    }
   });
 });
 

@@ -278,8 +278,8 @@ type Templated = { apiVersion: string; metadata: { name: string }; spec: { templ
 const INFRASTRUCTURE = { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachinePool", name: "p" };
 const TEMPLATE = { spec: { clusterName: "c", bootstrap: {}, infrastructureRef: INFRASTRUCTURE } };
 
-// The sets that hold a MachinePool today, which the cases below name; the case of the shapes reads every set, so that
-// a set added with a pool is read too.
+// Three of the sets that hold a MachinePool, which the cases below name; the case of the shapes reads every set, so that
+// each other set with a pool, as `topology-states`, is read too.
 const POOL_STATES = ["machine-pool-without-machines", "machine-pools", "no-status"];
 
 describe("the types of a MachinePool", () => {

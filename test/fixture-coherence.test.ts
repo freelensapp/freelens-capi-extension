@@ -1,0 +1,691 @@
+import { describe, expect, it } from "vitest";
+import { FIXTURE_STATES } from "../e2e/scripts/states.mts";
+import { coherenceProblems } from "./fixture-coherence";
+import { fixtureSet, fixtureSetWithClass } from "./fixture-sets";
+
+import type { KubeObject } from "../e2e/scripts/fixtures.mts";
+
+// The cases of the agreement inside a fixture set (SPEC-0012, P15): sets captured from the real project, on which a
+// rule that finds something is wrong; the six sets of a managed topology, written by hand, with the words of their
+// messages; and each rule with a copy of a set that a case changes, and every line that the change gives.
+
+// An object of a set, which a case changes.
+type Writable = Record<string, any>;
+
+const HEALTHY = "freelens-capi-healthy";
+const UPGRADING = "freelens-capi-upgrading";
+const POOLS = "freelens-capi-machine-pools";
+const WITHOUT_MACHINES = "freelens-capi-pool-without-machines";
+const TWO_STEPS = "freelens-capi-topology-states";
+const BLOCKED = "freelens-capi-topology-hook-blocked";
+const WEIGHT = "devmachine.infrastructure.cluster.x-k8s.io/weight";
+const STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
+const HOOKS = "runtime.cluster.x-k8s.io/pending-hooks";
+
+// The lines of a copy of a set with a change: `of` gives the case the first object of a kind, or the one of a name.
+function linesOf(state: string, change: (of: (kind: string, name?: string) => Writable) => void): string[] {
+  const objects = structuredClone(fixtureSet(state));
+
+  change((kind, name) => {
+    const found = objects.find((each) => each.kind === kind && (name === undefined || each.metadata.name === name));
+
+    if (found === undefined) throw new Error(`No ${kind} ${name ?? ""} in ${state}`);
+    return found;
+  });
+  return coherenceProblems(objects as KubeObject[]);
+}
+
+function condition(object: Writable, type: string): Writable {
+  return object.status.conditions.find((each: Writable) => each.type === type);
+}
+
+function deprecated(object: Writable, type: string): Writable {
+  return object.status.deprecated.v1beta1.conditions.find((each: Writable) => each.type === type);
+}
+
+// Other words in the message of the topology of a Cluster, in the three conditions that hold it.
+function reword(cluster: Writable, words: string, others: string): void {
+  for (const each of [
+    condition(cluster, "TopologyReconciled"),
+    condition(cluster, "Available"),
+    deprecated(cluster, "TopologyReconciled"),
+  ]) {
+    expect(each.message).toContain(words);
+    each.message = each.message.replace(words, others);
+  }
+}
+
+// The lines of the messages of a set but for those of its ClusterClasses, each once, with a mark in the place of what
+// differs from one set to another: the names, the versions, the numbers and the times.
+function wordsOf(state: string): string[] {
+  const messages: string[] = [];
+
+  JSON.stringify(
+    fixtureSet(state).map((object) => object.kind !== "ClusterClass" && object.status),
+    (key, value) => {
+      if (key === "message") messages.push(value);
+      return value;
+    },
+  );
+  const lines = messages
+    .flatMap((message) => message.split("\n"))
+    .map((line) =>
+      line
+        .trim()
+        .replace(/\d{4}-\d\d-\d\dT[\d:]+Z/g, "TIME")
+        .replace(/v\d+\.\d+\.\d+/g, "VERSION")
+        .replace(/(?<![\w-])(?:freelens-capi-|worker-|default\/)[\w-]+/g, "NAME")
+        .replace(/\b\d+\b/g, "N"),
+    );
+
+  return [...new Set(lines)].filter((line) => line !== "");
+}
+
+describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
+  it.each(["healthy", "without-topology", "machine-pools"])(
+    "is whole in %s, captured from the real project at rest",
+    (state) => {
+      expect(coherenceProblems(fixtureSet(state))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["no-status", "which no controller has read yet"],
+    ["paused", "whose Cluster keeps the summary that it had"],
+    ["deleting", "whose MachineDeployment keeps its deprecated counters"],
+    ["rollout-states", "whose paused MachineDeployment has no newest MachineSet"],
+    ["remediation", "whose MachineHealthCheck counts one unhealthy Machine"],
+    ["scaling-up-held", "whose messages name an object with its namespace"],
+    ["kamaji-provisioning", "whose Cluster has no workers to count"],
+  ])("is whole in %s, %s", (state) => {
+    expect(coherenceProblems(fixtureSet(state))).toEqual([]);
+  });
+
+  it.each([
+    "topology-states",
+    "topology-failed",
+    "topology-hook-blocked",
+    "topology-deferred",
+    "topology-pending",
+    "topology-shared-class",
+  ])("is whole in %s, written by hand", (state) => {
+    expect(coherenceProblems(fixtureSetWithClass(state))).toEqual([]);
+  });
+
+  // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
+  // that no capture holds are here, as their controllers write them, and a line that a new capture no longer holds
+  // comes here too, once it is read in the sources of the release. The cases of the sets hold the messages of the
+  // classes (src/common/status/fixtures.test.ts).
+  it.each<[string, string[]]>([
+    [
+      "topology-states",
+      [
+        "* KubeadmControlPlane pending upgrade to version VERSION",
+        "* MachineDeployment NAME upgrading to version VERSION (VERSION pending)",
+        "* MachineDeployment NAME upgrade to version VERSION deferred using defer-upgrade or hold-upgrade-sequence annotations",
+        "* MachinePool NAME upgrading to version VERSION (VERSION pending)",
+        "* example.com/StorageReady: Condition not yet reported",
+        "* Deleting: Machine deletion in progress, stage: DrainingNode",
+        "Machine is being deleted",
+        "Drain not completed yet (started at TIME):",
+        "* Pod NAME: deletionTimestamp set, but still not removed from the Node",
+      ],
+    ],
+    [
+      "topology-failed",
+      [
+        "* TopologyReconciled: ClusterClass is not successfully reconciled: ClusterClass.status.observedGeneration must be N, but is N",
+        "ClusterClass is not successfully reconciled: ClusterClass.status.observedGeneration must be N, but is N",
+      ],
+    ],
+    [
+      "topology-hook-blocked",
+      [
+        "* Following hooks are blocking upgrade: BeforeClusterUpgrade: annotation before-upgrade.hook.cluster.cluster.x-k8s.io/maintenance-window is set",
+        "* KubeadmControlPlane pending upgrade to version VERSION",
+      ],
+    ],
+    [
+      "topology-deferred",
+      [
+        "* MachineDeployments NAME, NAME upgrade to version VERSION deferred using defer-upgrade or hold-upgrade-sequence annotations",
+      ],
+    ],
+    ["topology-pending", ["* MachineDeployments NAME, NAME, NAME, ... (N more) pending upgrade to version VERSION"]],
+    ["topology-shared-class", []],
+  ])("says in the messages of %s the words of a captured set, but for these", (state, own) => {
+    const captured = new Set(FIXTURE_STATES.filter((each) => each.capture).flatMap((each) => wordsOf(each.name)));
+
+    expect(wordsOf(state).filter((line) => !captured.has(line))).toEqual(own);
+  });
+
+  it.each<[string, string, Parameters<typeof linesOf>[1], string[]]>([
+    [
+      "an owner that the set does not hold",
+      "healthy",
+      (of) => {
+        of("DevCluster").metadata.ownerReferences[0].name = "freelens-capi-other";
+      },
+      [`DevCluster ${HEALTHY}-8fgcf: its owner cluster.x-k8s.io/v1beta2 Cluster freelens-capi-other is not in the set`],
+    ],
+    [
+      "an owner at another version",
+      "healthy",
+      (of) => {
+        of("KubeadmConfig").metadata.ownerReferences[0].apiVersion = "cluster.x-k8s.io/v1beta1";
+      },
+      [
+        `KubeadmConfig ${HEALTHY}-d2lgq-zqlcx: its owner cluster.x-k8s.io/v1beta1 Machine ${HEALTHY}-d2lgq-zqlcx is not`,
+      ],
+    ],
+    [
+      "a MachineSet that counts other Machines than its own, and so the sum of its MachineDeployment",
+      "healthy",
+      (of) => {
+        of("MachineSet").status.readyReplicas = 1;
+      },
+      [
+        `MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb: status.readyReplicas is 1, and should be 2`,
+        `MachineDeployment ${HEALTHY}-md-0-m9x7h: status.readyReplicas is 2, and should be 1`,
+      ],
+    ],
+    [
+      "a version that is not the one of the kubelet",
+      "healthy",
+      (of) => {
+        of("Machine", `${HEALTHY}-md-0-m9x7h-m5gtb-5pzv9`).status.nodeInfo.kubeletVersion = "v1.36.4";
+      },
+      [
+        `MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb: status.versions is [{"replicas":2,"version":"v1.37.0"}], and should be [{"version":"v1.36.4","replicas":1},{"version":"v1.37.0","replicas":1}]`,
+      ],
+    ],
+    [
+      "a Machine with no version, which its MachinePool counts in none",
+      "machine-pools",
+      (of) => {
+        const machine = of("Machine", "worker-c6khcq");
+
+        machine.spec.version = undefined;
+        machine.status.nodeInfo = undefined;
+      },
+      [
+        `MachinePool ${POOLS}-mp-0-s48vb: status.versions is [{"replicas":1,"version":"v1.37.0"}], and should be undefined`,
+      ],
+    ],
+    [
+      "a KubeadmControlPlane that counts other Machines than its own, and so its Cluster",
+      "healthy",
+      (of) => {
+        of("KubeadmControlPlane").status.availableReplicas = 0;
+      },
+      [
+        `KubeadmControlPlane ${HEALTHY}-d2lgq: status.availableReplicas is 0, and should be 1`,
+        `Cluster ${HEALTHY}: status.controlPlane.availableReplicas is 1, and should be 0`,
+      ],
+    ],
+    [
+      "a KubeadmControlPlane whose version is not its oldest",
+      "upgrading",
+      (of) => {
+        of("KubeadmControlPlane").status.version = "v1.37.0";
+      },
+      [`KubeadmControlPlane ${UPGRADING}-52g8b: status.version is "v1.37.0", and should be "v1.36.4"`],
+    ],
+    [
+      "the deprecated counters of a KubeadmControlPlane",
+      "upgrading",
+      (of) => {
+        Object.assign(of("KubeadmControlPlane").status.deprecated.v1beta1, {
+          updatedReplicas: 2,
+          unavailableReplicas: 0,
+        });
+      },
+      [
+        `KubeadmControlPlane ${UPGRADING}-52g8b: status.deprecated.v1beta1.updatedReplicas is 2, and should be 1`,
+        `KubeadmControlPlane ${UPGRADING}-52g8b: status.deprecated.v1beta1.unavailableReplicas is 0, and should be 1`,
+      ],
+    ],
+    [
+      "a MachineDeployment that is not the sum of its MachineSets, and so its Cluster",
+      "healthy",
+      (of) => {
+        of("MachineDeployment").status.replicas = 3;
+      },
+      [
+        `MachineDeployment ${HEALTHY}-md-0-m9x7h: status.replicas is 3, and should be 2`,
+        `Cluster ${HEALTHY}: status.workers.replicas is 2, and should be 3`,
+      ],
+    ],
+    [
+      "the deprecated counters of a MachineDeployment",
+      "healthy",
+      (of) => {
+        Object.assign(of("MachineDeployment").status.deprecated.v1beta1, {
+          updatedReplicas: 1,
+          readyReplicas: 1,
+          availableReplicas: 1,
+          unavailableReplicas: 1,
+        });
+      },
+      [
+        `MachineDeployment ${HEALTHY}-md-0-m9x7h: status.deprecated.v1beta1.updatedReplicas is 1, and should be 2`,
+        `MachineDeployment ${HEALTHY}-md-0-m9x7h: status.deprecated.v1beta1.readyReplicas is 1, and should be 2`,
+        `MachineDeployment ${HEALTHY}-md-0-m9x7h: status.deprecated.v1beta1.availableReplicas is 1, and should be 2`,
+        `MachineDeployment ${HEALTHY}-md-0-m9x7h: status.deprecated.v1beta1.unavailableReplicas is 1, and should be 0`,
+      ],
+    ],
+    [
+      "nothing of a MachineSet that asks fewer Machines than it has, since none is unavailable",
+      "healthy",
+      (of) => {
+        of("MachineSet").spec.replicas = 1;
+      },
+      [],
+    ],
+    [
+      "a MachinePool that counts other Machines than its own, and so its Cluster",
+      "machine-pools",
+      (of) => {
+        of("MachinePool").status.upToDateReplicas = 0;
+        of("MachinePool").status.deprecated.v1beta1.unavailableReplicas = 2;
+      },
+      [
+        `MachinePool ${POOLS}-mp-0-s48vb: status.upToDateReplicas is 0, and should be 1`,
+        `MachinePool ${POOLS}-mp-0-s48vb: status.deprecated.v1beta1.unavailableReplicas is 2, and should be 1`,
+        `Cluster ${POOLS}: status.workers.upToDateReplicas is 1, and should be 0`,
+      ],
+    ],
+    [
+      "nothing of a MachinePool whose replicas are all available, which leaves out the count of the others",
+      "machine-pools",
+      (of) => {
+        Object.assign(of("MachinePool").status.deprecated.v1beta1, {
+          availableReplicas: 1,
+          unavailableReplicas: undefined,
+        });
+      },
+      [],
+    ],
+    [
+      "a MachinePool whose provider names no Machines, which takes every replica as ready, and as up to date those that it asks",
+      "machine-pool-without-machines",
+      (of) => {
+        of("MachinePool").status.readyReplicas = 0;
+        of("MachinePool").spec.replicas = 2;
+      },
+      [
+        `MachinePool ${WITHOUT_MACHINES}-mp-0-s48vb: status.readyReplicas is 0, and should be 1`,
+        `MachinePool ${WITHOUT_MACHINES}-mp-0-s48vb: status.upToDateReplicas is 1, and should be 2`,
+        `Cluster ${WITHOUT_MACHINES}: status.workers.desiredReplicas is 1, and should be 2`,
+        `Cluster ${WITHOUT_MACHINES}: status.workers.readyReplicas is 1, and should be 0`,
+      ],
+    ],
+    [
+      "a Cluster that repeats other counters than those of its control plane and of its workers",
+      "healthy",
+      (of) => {
+        of("Cluster").status.controlPlane.versions = undefined;
+        of("Cluster").status.workers.desiredReplicas = 3;
+      },
+      [
+        `Cluster ${HEALTHY}: status.controlPlane.versions is undefined, and should be [{"version":"v1.37.0","replicas":1}]`,
+        `Cluster ${HEALTHY}: status.workers.desiredReplicas is 3, and should be 2`,
+      ],
+    ],
+    [
+      "a DevMachine of the control plane with no weight behind the load balancer, and one of a worker that has it",
+      "healthy",
+      (of) => {
+        of("DevMachine", `${HEALTHY}-d2lgq-zqlcx`).metadata.annotations[WEIGHT] = undefined;
+        of("DevMachine", `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`).metadata.annotations[WEIGHT] = "100";
+      },
+      [
+        `DevMachine ${HEALTHY}-d2lgq-zqlcx: metadata.annotations.${WEIGHT} is undefined, and should be "100"`,
+        `DevMachine ${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg: metadata.annotations.${WEIGHT} is "100", and should be undefined`,
+      ],
+    ],
+    [
+      "the weight of a DevMachine whose container is not there yet, and of one whose Machine is being deleted",
+      "upgrading",
+      (of) => {
+        condition(of("DevMachine", `${UPGRADING}-52g8b-xr8w4`), "ContainerProvisioned").status = "False";
+        of("Machine", `${UPGRADING}-52g8b-2xtlv`).metadata.deletionTimestamp = "2025-12-31T23:59:59Z";
+      },
+      [
+        `DevMachine ${UPGRADING}-52g8b-2xtlv: metadata.annotations.${WEIGHT} is "100", and should be "0"`,
+        `DevMachine ${UPGRADING}-52g8b-xr8w4: metadata.annotations.${WEIGHT} is "100", and should be undefined`,
+      ],
+    ],
+    [
+      "a plan of the workers without the step that some of them have taken, whose message is the same",
+      "topology-states",
+      (of) => {
+        of("Cluster").status.workers.upgradePlan.shift();
+      },
+      [
+        `Cluster ${TWO_STEPS}: status.workers.upgradePlan is ["v1.37.0"], and should lead from v1.35.2 by v1.36.4 to v1.37.0`,
+      ],
+    ],
+    [
+      "a plan that does not end at the version of the topology, and the line that names another",
+      "upgrading",
+      (of) => {
+        of("Cluster").status.workers.upgradePlan = [{ version: "v1.36.9" }];
+      },
+      [
+        `Cluster ${UPGRADING}: status.workers.upgradePlan is ["v1.36.9"], and should lead from v1.36.4 to v1.37.0`,
+        `Cluster ${UPGRADING}: TopologyReconciled says "* MachineDeployment ${UPGRADING}-md-0-82krw pending upgrade to version v1.37.0", and should say v1.36.9`,
+      ],
+    ],
+    [
+      "a plan left after the upgrade, or for workers that ask for no version, and no step for it",
+      "healthy",
+      (of) => {
+        of("MachineDeployment").spec.template.spec.version = undefined;
+        of("Cluster").status.controlPlane.upgradePlan = [{ version: "v1.37.0" }];
+        of("Cluster").status.workers.upgradePlan = [{ version: "v1.37.0" }];
+      },
+      [
+        `Cluster ${HEALTHY}: status.controlPlane.upgradePlan is ["v1.37.0"], and should lead from v1.37.0 to v1.37.0`,
+        `Cluster ${HEALTHY}: status.workers.upgradePlan is ["v1.37.0"], and should lead from v1.37.0 to v1.37.0`,
+        `Cluster ${HEALTHY}: metadata.annotations.${STEP} is undefined, and should be "v1.37.0"`,
+      ],
+    ],
+    [
+      "a plan that skips a minor of the control plane, and one that takes the workers four at once",
+      "topology-hook-blocked",
+      (of) => {
+        of("KubeadmControlPlane").spec.version = "v1.35.2";
+        of("MachineDeployment").spec.template.spec.version = "v1.33.1";
+      },
+      [
+        `Cluster ${BLOCKED}: status.controlPlane.upgradePlan is ["v1.37.0"], and should lead from v1.35.2 to v1.37.0`,
+        `Cluster ${BLOCKED}: status.workers.upgradePlan is ["v1.37.0"], and should lead from v1.33.1 to v1.37.0`,
+      ],
+    ],
+    [
+      "the lines of an upgrade that name other versions than those of the plans and of the step",
+      "topology-states",
+      (of) => {
+        const cluster = of("Cluster");
+
+        reword(
+          cluster,
+          "KubeadmControlPlane pending upgrade to version v1.37.0",
+          "KubeadmControlPlane pending upgrade to version v1.36.4, v1.37.0",
+        );
+        reword(cluster, "upgrade to version v1.36.4 deferred", "upgrade to version v1.37.0 deferred");
+        reword(
+          cluster,
+          "-mp-0-h2sgt upgrading to version v1.36.4 (v1.37.0 pending)",
+          "-mp-0-h2sgt upgrading to version v1.36.4",
+        );
+      },
+      [
+        `Cluster ${TWO_STEPS}: TopologyReconciled says "* KubeadmControlPlane pending upgrade to version v1.36.4, v1.37.0", and should say v1.37.0`,
+        `upgrade to version v1.37.0 deferred using defer-upgrade or hold-upgrade-sequence annotations", and should say v1.36.4`,
+        `Cluster ${TWO_STEPS}: TopologyReconciled says "* MachinePool ${TWO_STEPS}-mp-0-h2sgt upgrading to version v1.36.4", and should say v1.36.4 (v1.37.0 pending)`,
+      ],
+    ],
+    [
+      "a line that counts the last names, and one of the last step that says that another waits",
+      "topology-pending",
+      (of) => {
+        const cluster = of("Cluster");
+
+        reword(
+          cluster,
+          "KubeadmControlPlane upgrading to version v1.37.0",
+          "KubeadmControlPlane upgrading to version v1.37.0 (v1.38.0 pending)",
+        );
+        reword(cluster, "(2 more) pending upgrade to version v1.37.0", "(2 more) pending upgrade to version v1.36.4");
+      },
+      [
+        `says "* KubeadmControlPlane upgrading to version v1.37.0 (v1.38.0 pending)", and should say v1.37.0`,
+        `(2 more) pending upgrade to version v1.36.4", and should say v1.37.0`,
+      ],
+    ],
+    [
+      "a step that is not at the version of the control plane, which the hook after the upgrade waits for",
+      "topology-states",
+      (of) => {
+        of("Cluster").metadata.annotations[STEP] = "v1.37.0";
+      },
+      [`Cluster ${TWO_STEPS}: metadata.annotations.${STEP} is "v1.37.0", and should be "v1.36.4"`],
+    ],
+    [
+      "a step with other hooks than the one after the upgrade",
+      "topology-states",
+      (of) => {
+        of("Cluster").metadata.annotations[HOOKS] = "AfterWorkersUpgrade";
+      },
+      [`Cluster ${TWO_STEPS}: metadata.annotations.${STEP} is "v1.36.4", and should be undefined`],
+    ],
+    [
+      "no step in an upgrade with no hooks",
+      "upgrading",
+      (of) => {
+        of("Cluster").metadata.annotations[STEP] = undefined;
+      },
+      [`Cluster ${UPGRADING}: metadata.annotations.${STEP} is undefined, and should be "v1.37.0"`],
+    ],
+    [
+      "a step of an upgrade that a hook does not let start",
+      "topology-hook-blocked",
+      (of) => {
+        of("Cluster").metadata.annotations[STEP] = "v1.36.4";
+      },
+      [`Cluster ${BLOCKED}: metadata.annotations.${STEP} is "v1.36.4", and should be undefined`],
+    ],
+    [
+      "a MachineHealthCheck that checks other Machines than those that it selects",
+      "healthy",
+      (of) => {
+        const { status } = of("MachineHealthCheck", `${HEALTHY}-md-0-m9x7h`);
+
+        status.targets.pop();
+        status.expectedMachines = 1;
+      },
+      [
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.expectedMachines is 1, and should be 2`,
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.targets is ["${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg"], and should be ["${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg","${HEALTHY}-md-0-m9x7h-m5gtb-5pzv9"]`,
+      ],
+    ],
+    [
+      "a Machine that a MachineHealthCheck counts as healthy while its Node is not ready",
+      "healthy",
+      (of) => {
+        condition(of("Machine", `${HEALTHY}-md-0-m9x7h-m5gtb-5pzv9`), "NodeReady").status = "Unknown";
+      },
+      [
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.currentHealthy is 2, and should be 1`,
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.remediationsAllowed is 2, and should be 1`,
+      ],
+    ],
+    [
+      "a Machine that a MachineHealthCheck counts as healthy while it is being deleted",
+      "healthy",
+      (of) => {
+        of("Machine", `${HEALTHY}-md-0-m9x7h-m5gtb-5pzv9`).metadata.deletionTimestamp = "2025-12-31T23:59:59Z";
+      },
+      [
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.currentHealthy is 2, and should be 1`,
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.remediationsAllowed is 2, and should be 1`,
+      ],
+    ],
+    [
+      "the remediations that the trigger of a MachineHealthCheck allows, by a range or by a percentage rounded down",
+      "healthy",
+      (of) => {
+        of("MachineHealthCheck", `${HEALTHY}-d2lgq`).spec.remediation = { triggerIf: { unhealthyInRange: "[0-3]" } };
+        of("MachineHealthCheck", `${HEALTHY}-md-0-m9x7h`).spec.remediation = {
+          triggerIf: { unhealthyLessThanOrEqualTo: "99%" },
+        };
+      },
+      [
+        `MachineHealthCheck ${HEALTHY}-d2lgq: status.remediationsAllowed is 1, and should be 3`,
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.remediationsAllowed is 2, and should be 1`,
+      ],
+    ],
+    [
+      "the remediations of a MachineHealthCheck whose trigger allows none, with fewer unhealthy Machines or with more",
+      "healthy",
+      (of) => {
+        of("MachineHealthCheck", `${HEALTHY}-d2lgq`).spec.remediation = { triggerIf: { unhealthyInRange: "[1-3]" } };
+        of("MachineHealthCheck", `${HEALTHY}-md-0-m9x7h`).spec.remediation = {
+          triggerIf: { unhealthyLessThanOrEqualTo: 0 },
+        };
+        condition(of("Machine", `${HEALTHY}-md-0-m9x7h-m5gtb-5pzv9`), "HealthCheckSucceeded").status = "False";
+      },
+      [
+        `MachineHealthCheck ${HEALTHY}-d2lgq: status.remediationsAllowed is 1, and should be 0`,
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.currentHealthy is 2, and should be 1`,
+        `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.remediationsAllowed is 2, and should be 0`,
+      ],
+    ],
+    [
+      "a generation observed before the object has it",
+      "healthy",
+      (of) => {
+        of("MachineSet").status.observedGeneration = 2;
+        condition(of("KubeadmControlPlane"), "Available").observedGeneration = 3;
+      },
+      [
+        `KubeadmControlPlane ${HEALTHY}-d2lgq: its condition Available observed the generation 3, after its own, 1`,
+        `MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb: its status observed the generation 2, after its own, 1`,
+      ],
+    ],
+    [
+      "a topology whose deprecated condition has other words",
+      "upgrading",
+      (of) => {
+        deprecated(of("Cluster"), "TopologyReconciled").severity = "Warning";
+      },
+      [`Cluster ${UPGRADING}: the deprecated TopologyReconciled is {"message":"Cluster is upgrading`],
+    ],
+    [
+      "a topology that fails, whose deprecated reason is another, and whose Cluster is not available",
+      "healthy",
+      (of) => {
+        const failed = { status: "False", reason: "ReconcileFailed", message: "no such class" };
+
+        Object.assign(condition(of("Cluster"), "TopologyReconciled"), failed);
+        Object.assign(deprecated(of("Cluster"), "TopologyReconciled"), { ...failed, severity: "Error" });
+      },
+      [
+        `Cluster ${HEALTHY}: the deprecated TopologyReconciled is {"status":"False","type":"TopologyReconciled","reason":"ReconcileFailed","message":"no such class","severity":"Error"}, and should be {"type":"TopologyReconciled","status":"False","reason":"TopologyReconcileFailed","severity":"Error","message":"no such class"}`,
+        `Cluster ${HEALTHY}: Available is ["True","Available",""], and should be ["False","NotAvailable","* TopologyReconciled: no such class"]`,
+      ],
+    ],
+    [
+      "a topology whose class its controller has not read yet, and whose Cluster is not available",
+      "healthy",
+      (of) => {
+        const waiting = { status: "False", reason: "ClusterClassNotReconciled", message: "wait for the class" };
+
+        Object.assign(condition(of("Cluster"), "TopologyReconciled"), waiting);
+        Object.assign(deprecated(of("Cluster"), "TopologyReconciled"), { ...waiting, severity: "Info" });
+      },
+      [
+        `Cluster ${HEALTHY}: Available is ["True","Available",""], and should be ["False","NotAvailable","* TopologyReconciled: wait for the class"]`,
+      ],
+    ],
+    [
+      "a ClusterClass whose deprecated conditions have other words",
+      "healthy",
+      (of) => {
+        Object.assign(condition(of("ClusterClass"), "RefVersionsUpToDate"), { status: "Unknown", message: "see" });
+        Object.assign(condition(of("ClusterClass"), "VariablesReady"), { status: "False", message: "conflict" });
+      },
+      [
+        `ClusterClass quick-start: the deprecated RefVersionsUpToDate is {"status":"True","type":"RefVersionsUpToDate"}, and should be {"type":"RefVersionsUpToDate","status":"Unknown","reason":"InternalError","message":"see"}`,
+        `ClusterClass quick-start: the deprecated VariablesReconciled is {"status":"True","type":"VariablesReconciled"}, and should be {"type":"VariablesReconciled","status":"False","reason":"VariableDiscoveryFailed","severity":"Error","message":"conflict"}`,
+      ],
+    ],
+    [
+      "a condition with no deprecated one",
+      "healthy",
+      (of) => {
+        of("ClusterClass").status.deprecated.v1beta1.conditions.pop();
+      },
+      ["ClusterClass quick-start: VariablesReady and its deprecated VariablesReconciled are not both there"],
+    ],
+    [
+      "a summary of the Cluster that leaves out a line of its topology",
+      "upgrading",
+      (of) => {
+        const available = condition(of("Cluster"), "Available");
+
+        available.message = available.message.split("\n").slice(0, -1).join("\n");
+      },
+      [`Cluster ${UPGRADING}: Available is ["True","Available","* ControlPlaneAvailable:`],
+    ],
+    [
+      "a summary with the lines of the topology at another depth",
+      "upgrading",
+      (of) => {
+        const available = condition(of("Cluster"), "Available");
+
+        available.message = available.message.replace("      * KubeadmControlPlane", "    * KubeadmControlPlane");
+      },
+      [`Cluster ${UPGRADING}: Available is ["True","Available","* ControlPlaneAvailable:`],
+    ],
+    [
+      "a gate of the class that the Cluster does not report",
+      "healthy",
+      (of) => {
+        of("ClusterClass").spec.availabilityGates = [{ conditionType: "example.com/BackupReady" }];
+      },
+      [
+        `Cluster ${HEALTHY}: Available is ["True","Available",""], and should be ["Unknown","AvailableUnknown","* example.com/BackupReady: Condition not yet reported"]`,
+      ],
+    ],
+    [
+      "a gate of the Cluster itself, in the place of those of its class, whose good value is False",
+      "healthy",
+      (of) => {
+        const type = "example.com/InMaintenance";
+
+        of("ClusterClass").spec.availabilityGates = [{ conditionType: "example.com/BackupReady" }];
+        of("Cluster").spec.availabilityGates = [{ conditionType: type, polarity: "Negative" }];
+        of("Cluster").status.conditions.push({ type, status: "True", reason: "Planned" });
+      },
+      [
+        `Cluster ${HEALTHY}: Available is ["True","Available",""], and should be ["False","NotAvailable","* example.com/InMaintenance: Planned"]`,
+      ],
+    ],
+    [
+      "each object that messages name and the set does not hold, once",
+      "healthy",
+      (of) => {
+        const { conditions, deprecated } = of("KubeadmControlPlane").status;
+
+        conditions[0].message = `* MachineDeployments ${HEALTHY}-md-0-m9x7h, ${HEALTHY}-md-1-kq2vx pending upgrade`;
+        conditions[1].message = `* Node ${HEALTHY}-d2lgq-zqlcx is there\n* Node ${HEALTHY}-d2lgq-other is not`;
+        deprecated.v1beta1.conditions[0].message = `Node ${HEALTHY}-d2lgq-other of docker:////freelens-capi-other`;
+      },
+      [
+        `KubeadmControlPlane ${HEALTHY}-d2lgq: a message names MachineDeployments ${HEALTHY}-md-1-kq2vx, which is not`,
+        `KubeadmControlPlane ${HEALTHY}-d2lgq: a message names Node ${HEALTHY}-d2lgq-other, which is not`,
+        `KubeadmControlPlane ${HEALTHY}-d2lgq: a message names docker:////freelens-capi-other, which is not`,
+      ],
+    ],
+    [
+      "a time before the creation of its object, or after the capture",
+      "healthy",
+      (of) => {
+        condition(of("KubeadmControlPlane"), "Available").lastTransitionTime = "2025-12-31T23:50:00Z";
+        of("MachineSet").metadata.creationTimestamp = "2026-01-01T00:00:01Z";
+        of("MachineSet").status = undefined;
+        of("MachineDeployment").status = undefined;
+        of("Cluster").status = undefined;
+      },
+      [
+        `KubeadmControlPlane ${HEALTHY}-d2lgq: .status.conditions.0.lastTransitionTime is 2025-12-31T23:50:00Z, before`,
+        `MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb: .metadata.creationTimestamp is 2026-01-01T00:00:01Z, before its creation or after`,
+      ],
+    ],
+  ])("says %s", (_what, state, change, lines) => {
+    expect(linesOf(state, change)).toEqual(lines.map((line) => expect.stringContaining(line)));
+  });
+});

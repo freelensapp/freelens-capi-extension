@@ -1,0 +1,110 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  annotations:
+    example.com/maintenance-window: weekend
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    example.com/tier: pool
+    topology.cluster.x-k8s.io/owned: ""
+    topology.cluster.x-k8s.io/pool-name: mp-0
+  name: freelens-capi-topology-states-mp-0-h2sgt
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-states
+spec:
+  clusterName: freelens-capi-topology-states
+  failureDomains:
+  - fd6
+  - fd7
+  providerIDList:
+  - docker:////freelens-capi-topology-states-worker-5tmpgw
+  - docker:////freelens-capi-topology-states-worker-k9djxr
+  replicas: 1
+  template:
+    metadata:
+      annotations:
+        example.com/maintenance-window: weekend
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+        example.com/tier: pool
+        topology.cluster.x-k8s.io/owned: ""
+        topology.cluster.x-k8s.io/pool-name: mp-0
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-topology-states-mp-0-6zvbn
+        dataSecretName: freelens-capi-topology-states-mp-0-6zvbn
+      clusterName: freelens-capi-topology-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 30
+        nodeDrainTimeoutSeconds: 1200
+        nodeVolumeDetachTimeoutSeconds: 300
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-topology-states-mp-0-q4wcf
+      minReadySeconds: 5
+      taints:
+      - effect: PreferNoSchedule
+        key: example.com/pool
+        propagation: Always
+        value: shared
+      version: v1.36.4
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:28Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:46Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:05Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:49:15Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:46Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 2
+      unavailableReplicas: 1
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-topology-states-worker-5tmpgw
+    uid: 4179e087-c9da-45aa-862b-38c08eb2a3f1
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-topology-states-worker-k9djxr
+    uid: 08016433-15ee-4bf2-817c-d1fb1e9b6417
+  observedGeneration: 1
+  phase: ScalingDown
+  readyReplicas: 1
+  replicas: 2
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.35.2
+  - replicas: 1
+    version: v1.36.4

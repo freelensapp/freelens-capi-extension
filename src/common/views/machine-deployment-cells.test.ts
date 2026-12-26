@@ -187,6 +187,29 @@ const EXPECTED: readonly ExpectedRow[] = [
     "Scaling up",
     short(1, 2),
   ],
+  ["topology-deferred", "md-0-t5lqx", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
+  ["topology-deferred", "md-1-h4dxw", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-deferred", "md-2-r9gpz", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-failed", "md-0-8f9bq", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
+  ["topology-hook-blocked", "md-0-5z68p", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-pending", "md-0-j8xwd", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-pending", "md-1-q2lpv", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-pending", "md-2-v5nqr", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-pending", "md-3-d9krs", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-pending", "md-4-t4zdj", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
+  ["topology-shared-class", "md-0-p7cvg", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
+  [
+    "topology-states",
+    "md-0-rz8kw",
+    "1/1",
+    "1/1",
+    "wanted v1.36.4, reported v1.35.2, v1.36.4",
+    SET,
+    "Degraded",
+    "Provisioning, Rolling out, Scaling down",
+    "Available",
+  ],
+  ["topology-states", "md-1-jd5hr", "1/1", "1/1", "v1.35.2", SET, "Healthy", "Idle", "Available"],
   ["upgrading", "md-0-82krw", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
   ["without-topology", "md-0", "2/2", "2/2", "v1.37.0", undefined, "Healthy", "Idle", "Available"],
 ];
@@ -249,7 +272,7 @@ describe("the Replicas (The lists, Replicas; P8)", () => {
       { label: "Available", value: "2 Machines" },
       { label: "Up to date", value: "1 Machine" },
     ]);
-    expect(replicas.setBy).toMatchObject({ answers: [{ text: SET, cluster: true }], bounds: undefined });
+    expect(replicas.setBy).toMatchObject({ answers: [{ text: SET, target: "cluster" }], bounds: undefined });
   });
 
   it("say N/A, not written yet, for a counter that is not written, and the bounds of an autoscaler", () => {

@@ -515,12 +515,21 @@ describe("the states of the fixtures, against the expectations", () => {
     expect(Object.keys(EXPECTED_LOOKS).sort()).toEqual([...STATES].sort());
   });
 
+  // A ClusterClass, which `overviewObject` gives as its own Cluster, counts for the one that names it (P5), here the
+  // Cluster of its set; one that no Cluster names is no object of the overview (P4), as four of the five of
+  // `topology-states` (SPEC-0012, P15).
   it("give the Clusters that need a look that the expectations write", () => {
     for (const [state, clusters] of Object.entries(EXPECTED_LOOKS)) {
       const set = setOf(state);
+      const [cluster] = set.ofKind("Cluster") as unknown as KubeObjectData[];
+      const classes = classReferencesOf([cluster]);
       const objects = set.objects
         .filter((object) => LOOK_KINDS.includes(object.kind))
-        .map((object) => overviewObject(set, object));
+        .map((object) => overviewObject(set, object))
+        .flatMap((object) => {
+          if (object.kind !== "ClusterClass") return [object];
+          return classes.includes(object.cluster) ? [{ ...object, cluster: clusterIdOf(cluster) }] : [];
+        });
 
       expect(clustersThatNeedALook(objects), state).toEqual({ pending: false, clusters });
     }

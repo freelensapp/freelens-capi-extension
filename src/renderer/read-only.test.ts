@@ -10,10 +10,11 @@
 // declares one of the four names under `externalClusterReference` of a KamajiControlPlane, whose presence one function
 // of `tenant.ts` reads from its parent. And the KubeadmConfigs of SPEC-0008 (decided by the maintainer on 2026-12-08):
 // the page of the Machines and the read of one Machine name no KubeadmConfig kind for a list, and take the references
-// of a Machine through the one function that leaves the KubeadmConfig out. And the KubeadmConfigTemplates of SPEC-0009
-// (P12): the page of the MachineDeployments names no such kind for a list either, and takes the references of a
-// MachineDeployment through the one function that leaves it out. The test reads the files with the modules of Node,
-// which tests may import (AGENTS.md, "Biome").
+// of a Machine through the one function that leaves the KubeadmConfig out; and so do, for a MachinePool, its page, its
+// details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12): the page of
+// the MachineDeployments names no such kind for a list either, and takes the references of a MachineDeployment through
+// the one function that leaves it out. The test reads the files with the modules of Node, which tests may import
+// (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -249,28 +250,47 @@ const MACHINE_READS: readonly ModulePart[] = [
   },
 ];
 
-// The same rule for the page of the MachinePools (SPEC-0010, P11, "Safety"), from the pull request that brings its
-// stores of the kinds of a provider: the page, its drawer and the part of `page-stores.ts` that names its kinds name no
-// KubeadmConfig kind for a list, and take the references of a pool through `machinePoolObjectReferencesOf`, which
-// leaves the KubeadmConfig out, never through `templateReferencesOf` or `followedReferencesOf`, which the tree follows
-// and which name it. `providerKinds`, which makes their stores, is among the parts of the Machines above.
+// The same rule for the MachinePools (SPEC-0010, P11, "Safety"): the page, its drawer, the view of one pool and the
+// functions of its sections, the part of `page-stores.ts` that names the kinds of the page and those of the read of one
+// pool (`MACHINE_POOL_VIEW_KINDS`, and the references by which it reads what its pool names, `#machinePoolProviders`)
+// name no KubeadmConfig kind for a list, and take the references of a pool through `machinePoolObjectReferencesOf`,
+// which leaves the KubeadmConfig out, never through `templateReferencesOf` or `followedReferencesOf`, which the tree
+// follows and which name it. `providerKinds`, which makes the stores of the page, is among the parts of the Machines
+// above. The reads are proved by behaviour here too: the cases of the MachinePools in `reads/page-stores.test.ts` and in
+// `reads/cluster-namespace-read.test.tsx`, and those of `pages/machine-pools-page-v1beta2.test.tsx`, whose pools name a
+// KubeadmConfig.
 const EVERY_POOL_REFERENCE = /\b(?:templateReferencesOf|followedReferencesOf)\s*\(/;
 const POOL_OBJECT_REFERENCES = /\bmachinePoolObjectReferencesOf\s*\(/;
 
 const MACHINE_POOL_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "machine-pools-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "details", "machine-pool-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "machine-pool-details.tsx"), references: false },
+  { module: join("common", "views", "machine-pool-details.ts"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function machinePoolPageKinds(",
     to: "\n}\n",
     references: true,
   },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const MACHINE_POOL_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "  #machinePoolProviders(",
+    to: "\n  }\n",
+    references: true,
+  },
 ];
 
 // The rule of the KubeadmConfigTemplates for the page of the MachineDeployments (SPEC-0009, P12, "Safety"): the list of
 // the kind returns, in clear, the content of the files that the spec of each holds, so the tree alone lists it. The
-// page, what it takes of `kind-list.tsx`, its drawer with the shell that the drawers of the kinds share, and the parts
+// page, what it takes of `kind-list.tsx`, its drawer with the shell and the frame that it takes, and the parts
 // of `page-stores.ts` that name its kinds and make their stores name no KubeadmConfigTemplate for a list, by its model,
 // its store, its key among the kinds of a view or its plural, its definition by its name among them, and no
 // KubeadmConfig, and take the references of a MachineDeployment through `providerTemplateReferencesOf`, which leaves the
@@ -286,6 +306,7 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
   { module: join("renderer", "details", "machine-deployment-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "details-drawer.tsx"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function machineDeploymentPageKinds(",
@@ -463,14 +484,17 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
 
   it.each(
     MACHINE_POOL_READS.map((part) => [`${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`, part]),
-  )("are named for a list nowhere in the page of the MachinePools (SPEC-0010, P11): %s", (_name, part) => {
-    const code = partOf(modules, part as ModulePart);
+  )(
+    "are named for a list nowhere in the page of the MachinePools, in the details of a pool or in the read of one (SPEC-0010, P11): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
 
-    expect(code).toBeDefined();
-    expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
-    expect(code).not.toMatch(EVERY_POOL_REFERENCE);
-    if ((part as ModulePart).references) expect(code).toMatch(POOL_OBJECT_REFERENCES);
-  });
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      if ((part as ModulePart).references) expect(code).toMatch(POOL_OBJECT_REFERENCES);
+    },
+  );
 
   it.each(
     MACHINE_DEPLOYMENT_READS.map((part) => [
@@ -518,7 +542,7 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     ]);
   });
 
-  it("are left out of the references by which the page of the MachinePools finds what a pool names, which the tree keeps (SPEC-0010, P11)", () => {
+  it("are left out of the references by which those reads find what a MachinePool names, which the tree keeps (SPEC-0010, P11)", () => {
     const pool = {
       apiVersion: "cluster.x-k8s.io/v1beta2",
       kind: "MachinePool",
@@ -535,8 +559,19 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     };
     const kinds = (references: readonly { reference: { apiGroup: string; kind: string } }[]) =>
       references.map(({ reference }) => `${reference.apiGroup}/${reference.kind}`);
+    // A pool whose bootstrap config is of another provider: kept, as every reference but a KubeadmConfig.
+    const ofAnotherProvider = structuredClone(pool);
 
+    ofAnotherProvider.spec.template.spec.bootstrap.configRef = {
+      apiGroup: "bootstrap.dev.example",
+      kind: "DevConfig",
+      name: "p",
+    };
     expect(kinds(machinePoolObjectReferencesOf(pool))).toEqual(["infrastructure.cluster.x-k8s.io/DevMachinePool"]);
+    expect(kinds(machinePoolObjectReferencesOf(ofAnotherProvider))).toEqual([
+      "infrastructure.cluster.x-k8s.io/DevMachinePool",
+      "bootstrap.dev.example/DevConfig",
+    ]);
     expect(kinds(templateReferencesOf(pool))).toEqual([
       "infrastructure.cluster.x-k8s.io/DevMachinePool",
       "bootstrap.cluster.x-k8s.io/KubeadmConfig",

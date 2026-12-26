@@ -18,6 +18,7 @@ import {
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { readRows } from "../../../test/tree-read-rows";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { objectsOfStates } from "../../../test/view-sources";
 import { TreeBuilds } from "../../common/views/cluster-tree";
 import { nodeDetailsOf } from "../../common/views/node-details";
@@ -71,6 +72,10 @@ const DEV_MACHINE = `infrastructure.cluster.x-k8s.io/DevMachine/${HEALTHY}-md-0-
 const CONFIG = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`;
 
 const REFRESH_WAIT = "The tree is still being read: it can be read again once it is";
+
+// The Cluster of the state machine-pools, and the spinner in the place of a word (SPEC-0010).
+const POOLS = "freelens-capi-machine-pools";
+const WORD_SPINNER = "capi-tree-word-spinner";
 
 interface TableProps {
   readonly className?: string;
@@ -792,6 +797,59 @@ describe("the table of the tree (P9, P13, P16)", () => {
     );
   });
 
+  it("shows the spinner of the host in the place of the word of what the counters of a MachinePool count, in its Status and in the tooltips of both cells, while the infrastructure pool that it names loads, then the word (SPEC-0010, P4)", async () => {
+    // The pool arrives by a watch, once the tree is shown: no object named the kind of its infrastructure pool before.
+    const objects = objectsOfStates(["machine-pools"]);
+    const pool = objects.find((object) => object.kind === "MachinePool");
+
+    if (pool === undefined) throw new Error("No MachinePool in machine-pools");
+
+    const id = `cluster.x-k8s.io/MachinePool/${pool.getName()}`;
+    const built = host.builtStores.length;
+
+    serveTree(objects.filter((object) => object !== pool));
+    render(pageOf(paramsOf(`${POOLS}/${POOLS}`, id)));
+    await settle();
+
+    const release = host.deferLoadsOf(TREE_APIS.devMachinePools.apiBase);
+
+    act(() => {
+      runInAction(() => ownStore("MachinePool", built).items.push(pool));
+    });
+    await settle();
+
+    const lines = (testId: string) =>
+      [...(within(rowOf(id)).getByTestId(testId).firstElementChild?.children ?? [])].map((line) => line.textContent);
+    const spinners = (testId: string) => within(within(rowOf(id)).getByTestId(testId)).queryAllByTestId(WORD_SPINNER);
+
+    expect(within(rowOf(id)).getByTestId("capi-tree-replicas").textContent).toBe("0/1");
+    expect(within(rowOf(id)).getByTestId("capi-tree-status").textContent).toBe("0 of 1  available");
+    expect(spinners("capi-tree-status")).toHaveLength(1);
+    expect(lines("capi-tree-status-tooltip")).toEqual(["0 of 1  available"]);
+    expect(spinners("capi-tree-status-tooltip")).toHaveLength(1);
+    expect(lines("capi-tree-replicas-tooltip")).toEqual([
+      "Desired: 1 ",
+      "Current: 1 ",
+      "Ready: 0 ",
+      "Available: 0 ",
+      "Up to date: 1 ",
+    ]);
+    expect(spinners("capi-tree-replicas-tooltip")).toHaveLength(5);
+
+    release();
+    await settle();
+
+    expect(within(rowOf(id)).queryAllByTestId(WORD_SPINNER)).toEqual([]);
+    expect(within(rowOf(id)).getByTestId("capi-tree-status").textContent).toBe("0 of 1 Machines available");
+    expect(lines("capi-tree-replicas-tooltip")).toEqual([
+      "Desired: 1 Machine",
+      "Current: 1 Machine",
+      "Ready: 0 Machines",
+      "Available: 0 Machines",
+      "Up to date: 1 Machine",
+    ]);
+  });
+
   it("holds the text of every cell, the counts included, inside the element that cuts it with an ellipsis", async () => {
     await opened(MACHINE);
 
@@ -1379,6 +1437,49 @@ describe("the details of a node (P15, P17)", () => {
     expect(screen.queryByTestId("capi-details-open-tree")).toBeNull();
   });
 
+  it("of a MachinePool show the sections of its own page after those of its node, its Machines as text, its KubeadmConfig with its mark, each object that they name its node, and no fact of their own (SPEC-0010, P1, P9, P11)", async () => {
+    const pool = `cluster.x-k8s.io/MachinePool/${POOLS}-mp-0-s48vb`;
+    const config = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-wl6nx`;
+
+    serveTree(objectsOfStates(["machine-pools"]));
+
+    const params = paramsOf(`${POOLS}/${POOLS}`, pool);
+
+    render(pageOf(params));
+    await settle();
+
+    const details = screen.getByTestId("capi-node-details");
+    const parts = [...details.querySelectorAll('[data-testid*="-section-"], [data-testid$="-place-topology"]')];
+
+    expect(parts.map((part) => part.getAttribute("data-testid"))).toEqual([
+      "capi-node-section-metadata",
+      "capi-node-section-place",
+      "capi-machine-pool-place-topology",
+      "capi-details-section-status",
+      "capi-machine-pool-section-replicas",
+      "capi-machine-pool-section-nodes",
+      "capi-machine-pool-section-machines",
+      "capi-machine-pool-section-versions",
+      "capi-machine-pool-section-bootstrap",
+      "capi-machine-pool-section-infrastructure",
+      "capi-machine-pool-section-template",
+      "capi-machine-pool-section-provider-ids",
+      "capi-details-section-conditions",
+    ]);
+    expect(within(details).queryByTestId("capi-node-fact")).toBeNull();
+
+    const counts = within(details).getByTestId("capi-machine-pool-machine-counts");
+
+    expect(counts.textContent).toBe("1 Machine: 1 Unhealthy");
+    expect(within(details).queryByTestId("capi-machine-pool-open-machines")).toBeNull();
+    // The health of the KubeadmConfig, from the status that the tree gave its node.
+    expect(within(details).getByTestId("capi-machine-pool-bootstrap-mark").textContent).toBe("Healthy");
+
+    fireEvent.click(within(within(details).getByTestId("capi-machine-pool-bootstrap-reference")).getByRole("button"));
+    expect(params.details.get()).toBe(config);
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
   it("close on the icon of the drawer, and give the focus back to the tree once the row of the node is in view", async () => {
     const { params } = await opened();
 
@@ -1875,16 +1976,7 @@ describe("the reads of the page (P6, P23)", () => {
     const page = host.builtStores.length;
     const cluster = objectsOfStates(["healthy"]).find((object) => object.kind === "Cluster");
 
-    render(
-      <ClusterPanel
-        object={cluster as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        openList={vi.fn()}
-      />,
-    );
+    render(<ClusterPanel object={cluster as unknown as Cluster} {...viewHostOfMocks()} />);
     await settle();
 
     expect(host.builtStores.length).toBeGreaterThan(page);

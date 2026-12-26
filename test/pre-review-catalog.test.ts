@@ -48,7 +48,7 @@ import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
 import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { MACHINE_WORDS } from "../src/common/views/words";
-import { fixtureSet, ofKind } from "./fixture-sets";
+import { fixtureSet, fixtureSetWithClass, ofKind } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
 import type { Entry, NotOpened, TreeRowPlace } from "../e2e/scripts/pre-review-catalog.mts";
@@ -342,7 +342,9 @@ const DEMO_FIXTURES: Readonly<Record<string, string>> = { "demo-md": "healthy", 
 // The nodes of the objects of the tree of the Cluster of a state of the fixtures, in the order of the tree.
 function objectNodesOf(state: string): ObjectNode[] {
   const name = TREE_CLUSTERS[state];
-  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const source = treeSourceOf(fixtureSetWithClass(state) as unknown as KubeObjectData[], {
+    cluster: { namespace: name, name },
+  });
   const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
   const nodes: ObjectNode[] = [];
   const walk = (node: TreeNode) => {
@@ -359,7 +361,9 @@ function objectNodesOf(state: string): ObjectNode[] {
 // with the id of its node and its level, from 1 for the Cluster, as the walk reads them in the frame.
 function rowsOf(state: string): TreeRowPlace[] {
   const name = TREE_CLUSTERS[state];
-  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const source = treeSourceOf(fixtureSetWithClass(state) as unknown as KubeObjectData[], {
+    cluster: { namespace: name, name },
+  });
   const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
   const rows: TreeRowPlace[] = [];
   const walk = (node: TreeNode, level: number) => {
@@ -582,13 +586,14 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, and the page of the MachinePools and its entry, until the third pull request of SPEC-0010, alone, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
+  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, and the page of the MachinePools, its entry and the panel of the MachinePools, until the third pull request of SPEC-0010, alone, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
       "clusterPages machine-pools",
       "clusterPageMenus machine-pools under cluster-api",
+      "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2",
     ]);
     expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
     expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
@@ -596,6 +601,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     );
     expect(PENDING_VIEWS["clusterPages machine-pools"]).toMatch(/the third pull request of SPEC-0010/);
     expect(PENDING_VIEWS["clusterPageMenus machine-pools under cluster-api"]).toMatch(
+      /the third pull request of SPEC-0010/,
+    );
+    expect(PENDING_VIEWS["kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2"]).toMatch(
       /the third pull request of SPEC-0010/,
     );
 
@@ -882,7 +890,7 @@ describe("the kinds of the nodes of the demo (P7)", () => {
   // The kinds of the objects of the tree of the Cluster of a state of the fixtures, each once, in the order of the tree.
   function kindsOfTree(state: string): string[] {
     const name = TREE_CLUSTERS[state];
-    const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], {
+    const source = treeSourceOf(fixtureSetWithClass(state) as unknown as KubeObjectData[], {
       cluster: { namespace: name, name },
     });
     const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);

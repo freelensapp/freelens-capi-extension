@@ -14,20 +14,21 @@
 //
 // The details of the root are those of a Cluster (SPEC-0004), from the read of the tree, with no row Tree; those of any
 // other node, read or not, are those of `object-details.tsx`, which shows of the node of a Machine the sections that
-// every view of a Machine shares, with the read of the tree (SPEC-0008, P1). A value that names no node says so, as written; a node
-// that the tree does not hold says that no such object is in the tree of the Cluster, or that it is no longer, for one
-// that was there, or that the tree does not read its kind in the namespace that the address names, or that the object
-// is not read where the tree could not read its kind, with why and the notice of the kind, and shows the
-// spinner while its kind loads in the namespace where the tree reads it (P12, P19, P23). The drawer stays open when the
-// Cluster goes after the page showed its tree, and says that its node is gone with it, until the user closes it; the page
-// shows none for a Cluster that it never found (P23).
+// every view of a Machine shares, with the read of the tree (SPEC-0008, P1), and of the node of a MachinePool those
+// that every view of a MachinePool shares (SPEC-0010, P1). A value that names no node says so, as written; a node that
+// the tree does not hold says that no such object is in the tree of the Cluster, or that it is no longer, for one that
+// was there, or that the tree does not read its kind in the namespace that the address names, or that the object is not
+// read where the tree could not read its kind, with why and the notice of the kind, and shows the spinner while its
+// kind loads in the namespace where the tree reads it (P12, P19, P23). The drawer stays open when the Cluster goes
+// after the page showed its tree, and says that its node is gone with it, until the user closes it; the page shows none
+// for a Cluster that it never found (P23).
 //
 // The host gives the focus nowhere when the drawer closes (H11): the page gives it back to the element of the tree
 // once the row of the node is in view. A click outside closes the drawer from a listener on the window, after the press
 // of the click has given the focus to the control under it: the focus goes back to the tree then only while it is
 // still in the details or on the body of the page, so that a click on the search, or on any other control, keeps the
 // focus where it landed, as the details of a Cluster do (SPEC-0004, P15), by the rules of `drawer-focus.ts`, which the
-// three drawers of the extension share.
+// drawers of the extension share.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -160,9 +161,11 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       // built again only when what it reads changes, and the kinds of P8 that the tree read, its kinds of a provider,
       // the infrastructure machines among them, whose items the sections read as they render (SPEC-0005, P6). Not the
       // KubeadmConfigs of its model: the section Bootstrap opens a KubeadmConfig at its node with no read of it
-      // (decided by the maintainer on 2026-12-08).
-      const machine =
-        content.details.machine === undefined
+      // (decided by the maintainer on 2026-12-08). Those of a MachinePool take the same, the infrastructure pools among
+      // the kinds; the mark and the issues of its KubeadmConfig are those of its node (SPEC-0010, P1, P11).
+      const { machine, machinePool } = content.details;
+      const shared =
+        machine === undefined && machinePool === undefined
           ? undefined
           : { index: source.index(), objects: source.objects().tree?.providers };
 
@@ -172,7 +175,8 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
           links={links}
           openNode={openNode}
           providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-          {...(machine === undefined ? {} : { machine })}
+          machine={machine === undefined ? undefined : shared}
+          machinePool={machinePool === undefined ? undefined : shared}
         />
       );
     }

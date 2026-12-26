@@ -20,19 +20,22 @@
 // evaluated with the time of each render, and again at the earliest time that a result names. It is an `observer`, and
 // follows when the host registers the API of Machines (AGENTS.md, "Rules That Fail Silently").
 //
-// The page has two parameters. `details` holds `<namespace>/<name>` of the Machine whose details are open (SPEC-0004,
+// The page has three parameters. `details` holds `<namespace>/<name>` of the Machine whose details are open (SPEC-0004,
 // P6): the list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (SPEC-0004,
 // P13), and closing the details clears it; the details are a drawer over the list (SPEC-0004, P15). `cluster` holds
 // `<namespace>/<name>` of a Cluster (P2): the list then shows the Machines of that Cluster alone, under a chip in its
 // header, a button that a click, Enter or Space removes, which clears the parameter; the details of a Cluster set it,
-// as an address of the frame, so that Back gives the list of before. The page publishes its reads while it is mounted,
-// for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
+// as an address of the frame, so that Back gives the list of before. `owner` holds `<group>/<Kind>/<namespace>/<name>`
+// of an object that controls Machines (SPEC-0009, P10; SPEC-0010, P3): the list then shows the Machines of that owner
+// alone, by their owner references, under a chip of its own, which works as that of the Cluster; the details of the
+// owner set it, alone. With both, both filters hold and both chips show. The page publishes its reads while it is
+// mounted, for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx` (SPEC-0010, "Notes and deviations"): the head of
-// a column, the four cases before the list, the chip of the filter by Cluster and the words of an empty filter, the
+// a column, the four cases before the list, the chip of a filter and the words of an empty filter by Cluster, the
 // customizer of the header, the model of the list and the effects of its reads, and the cells of the Cluster, of the
-// activities and of the health. Which Machines are of a Cluster, `src/common/views/cluster-filter.ts` says
-// (SPEC-0009, P5).
+// activities and of the health. Which Machines are of a Cluster, `src/common/views/cluster-filter.ts` says (SPEC-0009,
+// P5); what the filter by owner reads of its value, and its words, `src/common/views/owner-address.ts`.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -42,8 +45,9 @@ import { listedOf } from "../../common/views/cluster-filter";
 import { machineRowOf } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
 import { rowCells } from "../../common/views/machine-cells";
+import { nextChangeOf } from "../../common/views/next-change";
+import { controlledBy, ownerChipWords, ownerEmptyWords, parseOwnerAddress } from "../../common/views/owner-address";
 import { isListReady, isLoaded, listNotices, namespaceRead } from "../../common/views/read-state";
-import { treeParams } from "../../common/views/tree-address";
 import { MACHINE_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
@@ -60,29 +64,31 @@ import {
   ClusterCellView,
   ClusterChip,
   head as columnHead,
+  FilterChip,
   FilterEmptyWords,
   HealthCellView,
   headerWith,
   KindListModel,
   kindAvailability,
   kindAvailabilityWords,
-  nextChangeOf,
   PageState,
   SEARCH,
   useKindListReads,
 } from "./kind-list";
 import styles from "./machines-page.module.scss";
-import { CLUSTERS_PAGE, TREE_PAGE } from "./page-ids";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
 import type { ReactNode } from "react";
 
-import type { ClusterObject, MachineObject } from "../../common/status/index";
+import type { ClusterObject, KubeObjectData, MachineObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
+import type { DetailsAddress } from "../../common/views/details-address";
 import type { MachineRowCells } from "../../common/views/machine-cells";
-import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
+import type { OwnerFilter } from "../../common/views/owner-address";
+import type { KindDescriptor, NamespaceRead, ReadsState } from "../../common/views/read-state";
 import type { MachineApi } from "../api/machine/machine-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -193,6 +199,36 @@ export function contextObjectsOf(
   };
 }
 
+// The Machines that the list shows, those that each filter that is on keeps: that by Cluster as every list of a kind has
+// it (`listedOf`; P2), and that by owner, which keeps the Machines that this owner controls, by their owner references
+// (SPEC-0009, P10; SPEC-0010, P3). A value that names no owner shows none, as one that names no Cluster does, and the
+// page says so in the place of the rows.
+export function listedMachines(items: readonly Machine[], filter: DetailsAddress, owner: OwnerFilter): Machine[] {
+  if (owner.state === "invalid" || owner.state === "unknown-kind") return [];
+
+  const listed = listedOf(items, filter);
+
+  return owner.state === "closed"
+    ? listed
+    : listed.filter((machine) => controlledBy(machine as unknown as KubeObjectData, owner));
+}
+
+// Whether the page knows that the owner of the filter is not there: it read the kind of the owner in the namespace of
+// the owner, and holds no such object (SPEC-0009, P10). While that kind is not served, not selected, still loading or
+// held back, the page does not know it and never says it: it shows the Machines whose owner references name the owner,
+// or the words of a list with none (SPEC-0009, P15; decided while implementing under the delegation for M2).
+function isOwnerMissing(state: ReadsState, { owners }: MachinePageKinds, owner: OwnerFilter): boolean {
+  if (owner.state !== "owner") return false;
+
+  const store = Object.values(owners).find((kind) => kind.group === owner.group && kind.kind === owner.kind)?.store;
+
+  return (
+    store !== undefined &&
+    namespaceRead(state, storeKey(store), owner.namespace).state === "read" &&
+    !store.items.some((item) => (item.getNs() ?? "") === owner.namespace && item.getName() === owner.name)
+  );
+}
+
 // What the page keeps for its mount (`kind-list.tsx`), with the Clusters whose control planes it reads and what it reads
 // beside its rows.
 export class MachineListModel extends KindListModel<Machine> {
@@ -219,9 +255,9 @@ export class MachineListModel extends KindListModel<Machine> {
     ) as unknown as readonly ClusterObject[];
   }
 
-  // What the page reads beside its rows, from every Machine that it read, whatever the filter by Cluster shows of them,
-  // so that the filter changes no store of the layout. It is read in the render: the host makes the store of a kind of
-  // a definition when it is first asked for it, which a derivation of mobx may not do.
+  // What the page reads beside its rows, from every Machine that it read, whatever the filters show of them, so that a
+  // filter changes no store of the layout. It is read in the render: the host makes the store of a kind of a definition
+  // when it is first asked for it, which a derivation of mobx may not do.
   kinds(): MachinePageKinds {
     return machinePageKinds(this.items, this.clustersRead(), this.machineStore, this.definitions);
   }
@@ -357,39 +393,99 @@ function StatusView({ cell }: { cell: MachineRowCells["status"] }) {
   );
 }
 
-// The parameters of the page, as the host gives them: the address of the details (SPEC-0004, P6), and the address of
-// the Cluster of the filter (P2).
+// What the list says in the place of its rows when it is ready with none. With no filter, or with that by Cluster, the
+// words of every list of a kind of a Cluster (`FilterEmptyWords`). With the filter by owner, why it gives no row
+// (SPEC-0009, P10, P15; SPEC-0010, P3): a value that names no owner, a namespace that is not selected, an owner that
+// is not there, or an owner with no Machine; a namespace whose Machines still load, or are held back after a read that
+// failed, says so as it does under the filter by Cluster. With both, a value of `cluster` that names no Cluster, and a
+// namespace of the Cluster that the page did not read, come first, since no owner gives a row there (decided while
+// implementing under the delegation for M2).
+function EmptyWords({
+  filter,
+  owner,
+  missing,
+  readOf,
+}: {
+  filter: DetailsAddress;
+  owner: OwnerFilter;
+  missing: boolean;
+  // How the page read the Machines of a namespace.
+  readOf: (namespace: string) => NamespaceRead["state"];
+}) {
+  const list = { noun: "Machines", testIdPrefix: "capi-machines", classes: CLASSES };
+  const cluster = filter.state === "cluster" ? filter : undefined;
+  const ofCluster = cluster === undefined ? "read" : readOf(cluster.namespace);
+
+  if (owner.state === "closed" || filter.state === "invalid" || ofCluster !== "read") {
+    return <FilterEmptyWords filter={filter} read={ofCluster} {...list} />;
+  }
+  if (owner.state !== "owner") {
+    return (
+      <div className={CLASSES.state} role="status" data-testid={`capi-machines-owner-${owner.state}`}>
+        {ownerEmptyWords(owner, "read")}
+      </div>
+    );
+  }
+
+  const { namespace, name } = owner;
+  const ofOwner = readOf(namespace);
+
+  if (ofOwner === "pending" || ofOwner === "held") {
+    return <FilterEmptyWords filter={{ state: "cluster", namespace, name }} read={ofOwner} {...list} />;
+  }
+
+  const read = ofOwner === "read" && missing ? "missing" : ofOwner;
+
+  return (
+    <div
+      className={CLASSES.state}
+      role="status"
+      data-testid={read === "read" ? "capi-machines-empty" : `capi-machines-owner-${read}`}
+    >
+      {ownerEmptyWords(owner, read, cluster)}
+    </div>
+  );
+}
+
+// The parameters of the page, as the host gives them: the address of the details (SPEC-0004, P6), the address of the
+// Cluster of the filter (P2), and that of the owner of the other filter (SPEC-0009, P10; SPEC-0010, P3).
 type DetailsParam = Renderer.Navigation.PageParam<string>;
 type ClusterParam = Renderer.Navigation.PageParam<string>;
+type OwnerParam = Renderer.Navigation.PageParam<string>;
 
 interface MachinesListProps {
   readonly machineStore: PageStore;
   readonly details: DetailsParam | undefined;
   readonly cluster: ClusterParam | undefined;
+  readonly owner: OwnerParam | undefined;
   readonly extension: Renderer.LensExtension;
 }
 
 // The list of the Machines, from the store of the host for Machines at v1beta2.
-const MachinesList = observer(({ machineStore, details, cluster, extension }: MachinesListProps) => {
+const MachinesList = observer(({ machineStore, details, cluster, owner, extension }: MachinesListProps) => {
   const [model] = useState(() => new MachineListModel(machineStore));
   const [source] = useState(() => new MachinePageSource(model));
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
   const machinesKey = model.machinesKey;
-  // Every Machine that the page read, and those that the list shows, which the filter by Cluster keeps (P2).
+  const kinds = model.kinds();
+  // Every Machine that the page read, and those that the list shows, which the filters keep (P2; SPEC-0009, P10), none
+  // under an owner that the page knows not to be there, whose words then stand in the place of the rows.
   const read = model.items;
   const filterValue = cluster?.get();
+  const ownerValue = owner?.get();
+  const filter = useMemo(() => parseDetailsAddress(filterValue), [filterValue]);
+  const ownerFilter = useMemo(() => parseOwnerAddress(ownerValue), [ownerValue]);
+  const ownerMissing = isOwnerMissing(state, kinds, ownerFilter);
   // Keyed on the array that the model computes anew for each change of the Machines or of the reads, never on the array
   // of the store, which the host changes in place (AGENTS.md, "Rules That Fail Silently").
-  const [filter, items] = useMemo(() => {
-    const address = parseDetailsAddress(filterValue);
-
-    return [address, listedOf(read, address)] as const;
-  }, [read, filterValue]);
+  const items = useMemo(
+    () => (ownerMissing ? [] : listedMachines(read, filter, ownerFilter)),
+    [read, filter, ownerFilter, ownerMissing],
+  );
 
   model.shows(items.length);
 
-  const kinds = model.kinds();
   const { referenceIds, stores } = kinds;
   // The key of the layout: the set of its stores, each by its identity, so that rows that change their order mount
   // nothing again (SPEC-0004, P19).
@@ -403,8 +499,8 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
 
   model.memo.sweep();
 
-  // A row for every Machine that the list shows: under the filter by Cluster the others are not evaluated, and set no
-  // timer of the page. The details of a Machine evaluate their own, whatever the filter shows
+  // A row for every Machine that the list shows: under a filter the others are not evaluated, and set no timer of the
+  // page. The details of a Machine evaluate their own, whatever the filters show
   // (`src/renderer/details/machine-details.tsx`).
   const rows = new Map(
     items.map((machine) => {
@@ -428,34 +524,35 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
-  // The details of a Cluster, on the page of the Clusters, from the Cluster column (SPEC-0004, P6).
-  const openCluster = (namespace: string, name: string) =>
-    void extension.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(namespace, name) });
-  const openTree = (namespace: string, name: string, node?: string) =>
-    void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  // The filter by a Cluster, through the parameter of the page, as the details set theirs: an entry of the history of
-  // the frame (P2).
-  const openMachines = (namespace: string, name: string) => cluster?.set(detailsAddressOf(namespace, name));
-  // The page of another kind with the filter by a Cluster (SPEC-0009, P5), which nothing in the details of a Machine
-  // opens: the host of a view names every way whatever the view uses of them.
-  const openList: ViewHost["openList"] = (page, namespace, name) =>
-    void extension.navigate(page, { cluster: detailsAddressOf(namespace, name) });
-  const host: ViewHost = { openCluster, openTree, openMachine: openDetails, openMachines, openList };
-  // Removing the chip clears the parameter, an entry of the history of the frame as the filter of the overview is
-  // (P2; SPEC-0006, P2). The chip leaves with it: when it held the focus, the search of the layout, the control after
-  // it in the header, takes it, so that the keyboard stays where it was.
-  const removeFilter = (focused: boolean) => {
-    cluster?.clear();
+  // Every way from the rows and from the details to another view (`view-doors.ts`); a Machine opens in the page itself.
+  const host: ViewHost = { ...viewDoors(extension), openMachine: openDetails };
+  // Removing a chip clears its parameter, an entry of the history of the frame as the filter of the overview is (P2;
+  // SPEC-0006, P2; SPEC-0009, P10), and leaves the other filter on. The chip leaves with it: when it held the focus, the
+  // search of the layout, the control after the chips in the header, takes it, so that the keyboard stays where it was.
+  const removeFilter = (param: ClusterParam | OwnerParam | undefined) => (focused: boolean) => {
+    param?.clear();
     if (focused) root.current?.querySelector<HTMLElement>(SEARCH)?.focus();
   };
-  const chip =
-    filter.state === "closed" ? undefined : (
-      <ClusterChip
-        cluster={filter.state === "cluster" ? filter.name : filter.value}
-        onRemove={removeFilter}
-        testId="capi-machines-cluster-chip"
-        classes={CLASSES}
-      />
+  const chips =
+    filter.state === "closed" && ownerFilter.state === "closed" ? undefined : (
+      <>
+        {filter.state === "closed" ? null : (
+          <ClusterChip
+            cluster={filter.state === "cluster" ? filter.name : filter.value}
+            onRemove={removeFilter(cluster)}
+            testId="capi-machines-cluster-chip"
+            classes={CLASSES}
+          />
+        )}
+        {ownerFilter.state === "closed" ? null : (
+          <FilterChip
+            {...ownerChipWords(ownerFilter)}
+            onRemove={removeFilter(owner)}
+            testId="capi-machines-owner-chip"
+            classes={CLASSES}
+          />
+        )}
+      </>
     );
   // The name of a Machine in the list, which gets the focus back when its details close (SPEC-0004, P15).
   const focusName = (value: string) => {
@@ -502,9 +599,8 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
   };
 
   // A notice of the reads stands in the place of the rows only when the page read no Machine at all (SPEC-0004, P25);
-  // a filter by Cluster that keeps none of those that it read has the words of the Empty state.
+  // a filter that keeps none of those that it read has the words of the Empty state.
   const inPlaceOfRows = ready && read.length === 0 ? notices.inPlaceOfRows : undefined;
-  const filterRead = filter.state === "cluster" ? namespaceRead(state, machinesKey, filter.namespace).state : "read";
 
   return (
     <div className={styles.page} data-testid="capi-machines-page" ref={root}>
@@ -533,13 +629,14 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
         addRemoveButtons={{ onRemove: undefined }}
         onDetails={(machine: Machine) => openDetails(machine.getNs() ?? "", machine.getName())}
         renderHeaderTitle={PAGE_TITLE}
-        // The chip of the filter by Cluster, and the count of the rows that the list shows (P2; SPEC-0004, P25).
-        customizeHeader={headerWith({ header, chip, testIdPrefix: PAGE_TEST_ID })}
+        // The chips of the filters, that of the Cluster first, and the count of the rows that the list shows (P2;
+        // SPEC-0009, P10; SPEC-0004, P25).
+        customizeHeader={headerWith({ header, chip: chips, testIdPrefix: PAGE_TEST_ID })}
         // The default sort is the Cluster column, which orders by the Cluster, the Role and then the name (P3). With no
         // row once the list is ready, a notice stands in the place of the rows (SPEC-0004, P25), else the words of
         // the Empty state (SPEC-0008, "The states that are not the happy one"), with the filter of P2 those of its
-        // Cluster, given to the host only then, so that its spinner shows before, and its own words, with the reset of
-        // the filters, when a search matches no row.
+        // Cluster and with that of SPEC-0009, P10 those of its owner, given to the host only then, so that its spinner
+        // shows before, and its own words, with the reset of the filters, when a search matches no row.
         tableProps={{
           sortByDefault: { sortBy: "cluster", orderBy: "asc" },
           ...(inPlaceOfRows !== undefined
@@ -547,12 +644,11 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
             : ready && items.length === 0
               ? {
                   noItems: (
-                    <FilterEmptyWords
+                    <EmptyWords
                       filter={filter}
-                      read={filterRead}
-                      noun="Machines"
-                      testIdPrefix="capi-machines"
-                      classes={CLASSES}
+                      owner={ownerFilter}
+                      missing={ownerMissing}
+                      readOf={(namespace) => namespaceRead(state, machinesKey, namespace).state}
                     />
                   ),
                 }
@@ -587,7 +683,7 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
             cells === undefined ? null : (
               <ClusterCellView
                 cell={cells.cluster}
-                open={() => openCluster(namespace, cells.cluster.text)}
+                open={() => host.openCluster(namespace, cells.cluster.text)}
                 cellTestId={CELL_TEST_ID}
                 classes={CLASSES}
               />
@@ -636,6 +732,7 @@ export const MachinesPage = observer(({ params, extension }: MachinesPageProps) 
   const machineStore = state.state === "list" ? storeOfModel(Machine) : undefined;
   const details = params.details as DetailsParam | undefined;
   const cluster = params.cluster as ClusterParam | undefined;
+  const owner = params.owner as OwnerParam | undefined;
 
   if (state.state !== "list") return <NotListedState availability={state} />;
   // The host registers the store of an API with the API: until then, it is still checking.
@@ -646,6 +743,7 @@ export const MachinesPage = observer(({ params, extension }: MachinesPageProps) 
       machineStore={machineStore}
       details={details}
       cluster={cluster}
+      owner={owner}
       extension={extension}
     />
   );

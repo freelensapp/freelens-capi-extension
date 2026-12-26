@@ -1,0 +1,453 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    example.com/maintenance-window: weekend
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "2"
+    machinedeployment.clusters.x-k8s.io/revision: "1"
+  creationTimestamp: "2025-12-31T23:48:30Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-states-md-0-rz8kw
+    example.com/tier: general
+    machine-template-hash: 2415169798-5xcjq
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-0-rz8kw-5xcjq
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-topology-states-md-0-rz8kw
+spec:
+  clusterName: freelens-capi-topology-states
+  deletion:
+    order: Oldest
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+      machine-template-hash: 2415169798-5xcjq
+      topology.cluster.x-k8s.io/deployment-name: md-0
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      annotations:
+        example.com/maintenance-window: weekend
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+        example.com/tier: general
+        machine-template-hash: 2415169798-5xcjq
+        topology.cluster.x-k8s.io/deployment-name: md-0
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-topology-states-md-0-gq9ls
+      clusterName: freelens-capi-topology-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 30
+        nodeDrainTimeoutSeconds: 300
+        nodeVolumeDetachTimeoutSeconds: 120
+      failureDomain: fd6
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-topology-states-md-0-2bkvx
+      minReadySeconds: 10
+      readinessGates:
+      - conditionType: example.com/StorageReady
+        polarity: Positive
+      taints:
+      - effect: PreferNoSchedule
+        key: example.com/starting
+        propagation: OnInitialization
+        value: "true"
+      version: v1.35.2
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:49:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:16Z"
+    message: |-
+      * Machine freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b:
+        * Version v1.35.2, v1.36.4 required
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:43Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:49:06Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:49:43Z"
+        status: "True"
+        type: Resized
+      fullyLabeledReplicas: 1
+      readyReplicas: 1
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-topology-states,machine-template-hash=2415169798-5xcjq,topology.cluster.x-k8s.io/deployment-name=md-0,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 0
+  versions:
+  - replicas: 1
+    version: v1.35.2
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    example.com/maintenance-window: weekend
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "2"
+    machinedeployment.clusters.x-k8s.io/revision: "2"
+  creationTimestamp: "2025-12-31T23:59:15Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-states-md-0-rz8kw
+    example.com/tier: general
+    machine-template-hash: 3346579637-tv2md
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-0-rz8kw-tv2md
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-topology-states-md-0-rz8kw
+spec:
+  clusterName: freelens-capi-topology-states
+  deletion:
+    order: Oldest
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+      machine-template-hash: 3346579637-tv2md
+      topology.cluster.x-k8s.io/deployment-name: md-0
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      annotations:
+        example.com/maintenance-window: weekend
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+        example.com/tier: general
+        machine-template-hash: 3346579637-tv2md
+        topology.cluster.x-k8s.io/deployment-name: md-0
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-topology-states-md-0-gq9ls
+      clusterName: freelens-capi-topology-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 30
+        nodeDrainTimeoutSeconds: 300
+        nodeVolumeDetachTimeoutSeconds: 120
+      failureDomain: fd6
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-topology-states-md-0-2bkvx
+      minReadySeconds: 10
+      readinessGates:
+      - conditionType: example.com/StorageReady
+        polarity: Positive
+      taints:
+      - effect: PreferNoSchedule
+        key: example.com/starting
+        propagation: OnInitialization
+        value: "true"
+      version: v1.36.4
+status:
+  availableReplicas: 0
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:17Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:59:17Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:59:18Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: |-
+      * Machine freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp:
+        * InfrastructureReady:
+          * BootstrapCompleted: Running boostrap command [ /bin/sh -c echo started > /run/cluster-api/capd.bootstrap.started && kubeadm join --ignore-preflight-errors=SystemVerification,Swap,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables --config /run/kubeadm/kubeadm-join-config.yaml  && echo success > /run/cluster-api/bootstrap-success.complete ] (8 of 8)
+        * NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp to exist
+        * example.com/StorageReady: Condition not yet reported
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:17Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:59:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:59:17Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 0
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:17Z"
+        message: Scaling up MachineSet to 1 replicas (actual 0)
+        reason: ScalingUp
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:18Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:59:23Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:59:17Z"
+        message: Scaling up MachineSet to 1 replicas (actual 0)
+        reason: ScalingUp
+        severity: Warning
+        status: "False"
+        type: Resized
+      fullyLabeledReplicas: 1
+      readyReplicas: 0
+  observedGeneration: 1
+  readyReplicas: 0
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-topology-states,machine-template-hash=3346579637-tv2md,topology.cluster.x-k8s.io/deployment-name=md-0,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.36.4
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    example.com/maintenance-window: any-night
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/revision: "1"
+  creationTimestamp: "2025-12-31T23:48:30Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-states-md-1-jd5hr
+    example.com/tier: batch
+    machine-template-hash: 319019575-c8wtn
+    topology.cluster.x-k8s.io/deployment-name: md-1
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-1-jd5hr-c8wtn
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-topology-states-md-1-jd5hr
+spec:
+  clusterName: freelens-capi-topology-states
+  deletion:
+    order: Newest
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+      machine-template-hash: 319019575-c8wtn
+      topology.cluster.x-k8s.io/deployment-name: md-1
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      annotations:
+        example.com/maintenance-window: any-night
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+        example.com/tier: batch
+        machine-template-hash: 319019575-c8wtn
+        topology.cluster.x-k8s.io/deployment-name: md-1
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-topology-states-md-1-xk7pm
+      clusterName: freelens-capi-topology-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 120
+        nodeDrainTimeoutSeconds: 900
+        nodeVolumeDetachTimeoutSeconds: 600
+      failureDomain: fd7
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-topology-states-md-1-9fdrl
+      minReadySeconds: 5
+      readinessGates:
+      - conditionType: example.com/StorageReady
+        polarity: Positive
+      taints:
+      - effect: NoSchedule
+        key: example.com/batch
+        propagation: Always
+        value: only
+      version: v1.35.2
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:49:39Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:39Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:49:06Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:49:39Z"
+        status: "True"
+        type: Resized
+      fullyLabeledReplicas: 1
+      readyReplicas: 1
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-topology-states,machine-template-hash=319019575-c8wtn,topology.cluster.x-k8s.io/deployment-name=md-1,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.35.2
