@@ -80,15 +80,17 @@ export function partProblems(where: string, found: readonly FoundPart[]): string
 }
 
 // What an entry does not show yet, by its labels, before any check reads it: a part that is not there, the columns of a
-// list whose head has no title and, for an entry that a rule judges on the empty state of its list, that state. The host
-// draws the head of a list before the list is loaded, and the empty state only then, so that the columns alone let the
-// walk read the state too early; `emptyStates` is how many are there, and is left out where no rule reads one.
-export function missingParts(found: readonly FoundPart[], emptyStates?: number): string[] {
+// list whose head has no title and, for an entry that a rule judges on the empty state of its list, that state, or a row
+// for one whose cells a rule reads. The host draws the head of a list before the list is loaded, and its rows or its
+// empty state only then, so that the columns alone let the walk read the list too early; `emptyStates` and `rows` are how
+// many are there, each left out where no rule reads one.
+export function missingParts(found: readonly FoundPart[], emptyStates?: number, rows?: number): string[] {
   return [
     ...found
       .filter((part) => ("count" in part ? part.count === 0 : part.titles.length === 0))
       .map((part) => part.label),
     ...(emptyStates === 0 ? ["the empty state of the list"] : []),
+    ...(rows === 0 ? ["a row of the list"] : []),
   ];
 }
 

@@ -127,7 +127,7 @@ describe("the checks of every entry (P9)", () => {
     ]);
   });
 
-  it("wait for each part, and for the empty state of the list of an entry that a rule judges on it", () => {
+  it("wait for each part, for the empty state of the list of an entry that a rule judges on it, and for a row of one whose cells a rule reads", () => {
     const head = { label: "the columns", titles: CLUSTERS_COLUMNS, expected: CLUSTERS_COLUMNS };
 
     expect(missingParts([head, { label: "the row Tree", count: 1 }])).toEqual([]);
@@ -139,6 +139,8 @@ describe("the checks of every entry (P9)", () => {
     ).toEqual(["the columns", "the row Tree"]);
     expect(missingParts([head], 0)).toEqual(["the empty state of the list"]);
     expect(missingParts([head], 1)).toEqual([]);
+    expect(missingParts([head], undefined, 0)).toEqual(["a row of the list"]);
+    expect(missingParts([head], undefined, 14)).toEqual([]);
   });
 
   it("fail on a reader that read nothing on an entry with something to read", () => {
@@ -1268,16 +1270,16 @@ describe("the focus into the details before Escape (P11)", () => {
   });
 });
 
-describe("an entry of a list with no row (P10)", () => {
+describe("an entry of a list that is still loading (P10)", () => {
   // The page of the Clusters as the host draws it while it loads: the head of the list from the first look, and the
-  // empty state only from the look `drawnAt`, or never.
-  const pageOf = (drawnAt: number) => {
+  // empty state, or the rows, only from the look `drawnAt`, or never.
+  const pageOf = (drawnAt: number, late: ".NoItems" | ".ItemListLayout .TableRow" = ".NoItems") => {
     let looks = 0;
     const root = {
       waitFor: async () => undefined,
       getByTestId: () => ({ count: async () => 0 }),
       locator: (selector: string) => {
-        if (selector === ".NoItems") return { count: async () => (++looks >= drawnAt ? 1 : 0) };
+        if (selector === late) return { count: async () => (++looks >= drawnAt ? 1 : 0) };
         if (selector.endsWith(".TableHead .TableCell")) return { evaluateAll: async () => [...CLUSTERS_COLUMNS] };
         return { count: async () => 1 };
       },
@@ -1312,7 +1314,17 @@ describe("an entry of a list with no row (P10)", () => {
     );
   });
 
-  it("does not wait for it where the list has rows", async () => {
+  it("is drawn once the list shows a row, where a rule reads its cells, and fails and names it when it never does", async () => {
+    const page = pageOf(3, ".ItemListLayout .TableRow");
+
+    expect(await entryDrawn(page.frame, entryOf("every-state"), 5000)).toBe(page.root);
+    expect(page.looks()).toBe(3);
+    await expect(
+      entryDrawn(pageOf(Number.POSITIVE_INFINITY, ".ItemListLayout .TableRow").frame, entryOf("every-state"), 150),
+    ).rejects.toThrow(/the parts of clusters every-state, missing a row of the list$/);
+  });
+
+  it("does not wait for the empty state where the list has rows", async () => {
     const page = pageOf(Number.POSITIVE_INFINITY);
 
     expect(await entryDrawn(page.frame, entryOf("every-state"), 150)).toBe(page.root);
