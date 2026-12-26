@@ -9,7 +9,7 @@
 //   page renders over its list, with the metadata of the host first, the namespace as the namespace badge and the owner
 //   that is the Cluster of the pool a link to its details (SPEC-0004, P6, P32);
 // - the panel in the details of the host, registered with `kubeObjectDetailItems` at priority 250, after the metadata
-//   of the host, without them (SPEC-0004, P16, S5);
+//   of the host, without them and without the events (SPEC-0004, P16, S5; SPEC-0017, P7);
 // - the details of the node of a MachinePool in the tree of its Cluster, where the metadata and the rows of Place are
 //   those of the node, and the row Topology, which is the pool's own, follows them (SPEC-0005, P17).
 //
@@ -69,6 +69,7 @@ import {
   ViewState,
   viewHostOf,
 } from "./cluster-details-v1beta2";
+import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
 import {
   CopyButton,
@@ -711,7 +712,7 @@ export interface MachinePoolViewProps {
   readonly name: string;
   readonly host: ViewHost;
   // The metadata of the host, which the details of the extension show and the panel leaves to the host (SPEC-0004,
-  // P16, P32).
+  // P16, P32); and with them the events of the MachinePool, for the same reason (SPEC-0017, P7).
   readonly metadata: boolean;
 }
 
@@ -816,27 +817,33 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
     },
   };
 
+  const sections = (
+    <>
+      {pool === undefined ? (
+        <div className={styles.state} role="status" data-testid="capi-details-gone">
+          This MachinePool is not there any more: what it showed is kept until the details close.
+        </div>
+      ) : null}
+      {metadata ? (
+        <Section resetKey={resetKey}>
+          <MetadataView object={row.pool as unknown as MachinePool} ownerName={ownerNameOf(cluster, links)} />
+        </Section>
+      ) : null}
+      <MachinePoolSections
+        details={details}
+        row={row}
+        links={links}
+        place={true}
+        providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+        reads={reads}
+      />
+    </>
+  );
+
   return (
     <div className={styles.details} data-testid={`${TEST_IDS}-details-view`}>
       <ErrorBoundary resetKey={resetKey}>
-        {pool === undefined ? (
-          <div className={styles.state} role="status" data-testid="capi-details-gone">
-            This MachinePool is not there any more: what it showed is kept until the details close.
-          </div>
-        ) : null}
-        {metadata ? (
-          <Section resetKey={resetKey}>
-            <MetadataView object={row.pool as unknown as MachinePool} ownerName={ownerNameOf(cluster, links)} />
-          </Section>
-        ) : null}
-        <MachinePoolSections
-          details={details}
-          row={row}
-          links={links}
-          place={true}
-          providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-          reads={reads}
-        />
+        {metadata ? <ObjectEvents object={row.pool}>{sections}</ObjectEvents> : sections}
       </ErrorBoundary>
     </div>
   );
@@ -884,10 +891,10 @@ export const SourcedMachinePoolView = observer(
 export interface MachinePoolPanelProps extends Renderer.Component.KubeObjectDetailsProps<MachinePool>, ViewHost {}
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host, without
-// them. It reads the namespace and the name of the object that the host hands it, and shows the pool from its reads,
-// never that object, since it also reads the Cluster, the Machines and the objects of a provider of the pool. Its
-// references to the views of the extension open them with the navigation of the extension, so the details of the host
-// close as they open.
+// them and without the events (SPEC-0017, P7). It reads the namespace and the name of the object that the host hands
+// it, and shows the pool from its reads, never that object, since it also reads the Cluster, the Machines and the
+// objects of a provider of the pool. Its references to the views of the extension open them with the navigation of the
+// extension, so the details of the host close as they open.
 export const MachinePoolPanel = observer(({ object, ...props }: MachinePoolPanelProps) => (
   <SourcedMachinePoolView
     namespace={object.getNs() ?? ""}

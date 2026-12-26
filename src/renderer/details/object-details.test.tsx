@@ -45,7 +45,8 @@ import type { MessageLinks } from "./cluster-details-v1beta2";
 // trees of the fixtures rendered, each section where the details hold it, every fact in the form that its kind gives
 // it, the nodes that they name as buttons that open them, the object of a provider linked to the details of the host;
 // and an error thrown in a section, which leaves the other sections and the tree. What the details hold is the case of
-// `node-details.test.ts`; these cases render it.
+// `node-details.test.ts`; these cases render it. And those of SPEC-0017 for these details (P1): the section Events last
+// for a node whose object the tree read, and for no other; its cases are in `events-section.test.tsx`.
 
 const EXTENSION = new Renderer.LensExtension({
   name: "@freelensapp/capi-extension",
@@ -190,7 +191,9 @@ afterEach(() => {
 
 describe("the details of a node (P17)", () => {
   // One case for each state of the fixtures, so that no case renders the details of the hundreds of nodes of every
-  // state at once, which came near the default timeout on a loaded machine.
+  // state at once, which came near the default timeout on a loaded machine. A case still renders the details of each node
+  // of its state, with the events of each, and it awaits nothing, so a timeout never stops it and only judges how fast
+  // the machine was: it has a longer one than the default.
   it.each(Object.keys(TREE_CLUSTERS))(
     "render every node of the tree of %s, each section where its details hold it, every fact in its form, with no error",
     (state) => {
@@ -265,6 +268,8 @@ describe("the details of a node (P17)", () => {
                   ...(shared.taints.length === 0 ? [] : ["capi-machine-section-taints"]),
                 ]),
           ...((details.conditions?.length ?? 0) === 0 ? [] : ["capi-details-section-conditions"]),
+          // The events of the object, which a node that the tree could not read has not (SPEC-0017, P1).
+          ...(node.form === "object" ? ["capi-details-section-events"] : []),
         ]);
         if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "Machine") {
           expect(details.status === undefined || shared !== undefined, where).toBe(true);
@@ -318,6 +323,7 @@ describe("the details of a node (P17)", () => {
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },
+    30_000,
   );
 
   it("of the KamajiControlPlane of kamaji-healthy: its counters headed Replicas, and the version that it reports with the label deprecated (SPEC-0028, P10, P11)", () => {
@@ -633,6 +639,65 @@ describe("the details of a node (P17)", () => {
     rerender(shown({ ...notRead, unread: { words: "Its kind could not be read.", messages: [] } }));
     expect(failed()).toBe(false);
     expect(screen.getByTestId("capi-node-section-place")).toBeDefined();
+  });
+});
+
+describe("the events of a node (SPEC-0017, P1)", () => {
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+  };
+  const config = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`;
+  const section = () => screen.queryByTestId("capi-details-section-events");
+
+  it("of a KubeadmConfig as of any other node: found by its uid, the line of the newest Warning first and the section last", async () => {
+    const details = detailsOf(stateView("healthy"), config);
+    const { uid, namespace } = (details.node as ObjectNode).object.metadata as { uid: string; namespace: string };
+    const about = (name: string, of: string) => ({
+      apiVersion: "v1",
+      kind: "Event",
+      metadata: { name, namespace, uid: `uid-of-${name}` },
+      involvedObject: { kind: "KubeadmConfig", name: WORKER, uid: of },
+      type: "Warning",
+      reason: "Refused",
+      message: name,
+    });
+
+    host.cluster.set("/api/v1/events", {
+      items: [about("of this one", uid), about("of a former one", "uid-of-the-former")],
+      failures: [],
+    });
+    rendered(details);
+    await settle();
+
+    const root = screen.getByTestId("capi-node-details");
+
+    expect(root.firstElementChild?.textContent).toBe("Newest warning: Refused");
+    expect(root.lastElementChild).toBe(section());
+    expect(screen.getAllByTestId("capi-event-message").map((message) => message.textContent)).toEqual(["of this one"]);
+  });
+
+  it("of a KubeadmConfig with none: that Cluster API writes none about its kind, and that another controller may", async () => {
+    rendered(detailsOf(stateView("healthy"), config));
+    await settle();
+
+    expect(screen.getByTestId("capi-events-empty").textContent).toBe(
+      "No events. Cluster API writes none about this kind; another controller may.",
+    );
+  });
+
+  it("are not there, and not read, for a node that the tree could not read, whose Status says why", async () => {
+    const details = detailsOf(
+      stateView("deleting"),
+      "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-deleting-md-0-gq8t7",
+    );
+    const built = host.builtStores.length;
+
+    rendered(details);
+    await settle();
+
+    expect(valueOf("capi-node-unread")).toBe("No such object is in the namespace of the Cluster.");
+    expect(section()).toBeNull();
+    expect(host.builtStores).toHaveLength(built);
   });
 });
 

@@ -143,7 +143,19 @@ else:
   its list, and a view of one Cluster and the tree through a store of their
   own on the namespace of the Cluster, built once their first loads have
   ended. Without the Kamaji extension nothing of that group is requested;
-- the events of the objects.
+- for the details of one object, in each drawer of the extension that shows one,
+  while they are open, the events about it: one list of the Events of the core
+  group, at `v1`, which the host asks for in pages of 500, and one watch, both
+  in the namespace of the object alone, whatever the filter selects, `default`
+  for an object with no namespace, and both by the field selector
+  `involvedObject.uid=<uid>`, through a store and an API of the extension's own,
+  which the host never holds; never through the store of the Events of the host,
+  which the extension neither loads nor subscribes. A list that is refused or
+  that fails starts no watch, a watch that the cluster refuses is ended and
+  said, and nothing is polled. The panel in the details of the host reads no
+  event, since the host draws a section of its own there (SPEC-0017, P2, P6, P7;
+  `src/renderer/reads/events-read.ts`). The Warning events of the objects of a
+  tree come with the second pull request of SPEC-0017.
 
 It never reads a workload cluster, and never a Secret outside the two
 kubeconfig actions, which hand it only to the user who asked.

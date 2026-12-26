@@ -3272,3 +3272,15 @@ milestone:
   deviations"). A MachinePool still has no words on its taints: both releases
   refuse them there whatever the gate says, so the words, true of the other
   kinds, would be false of it.
+
+Amended by SPEC-0017, in its first pull request, as its "Changes to the approved
+specs" says: the details of a MachinePool that the extension opens, over the
+list of the page and at its node in the tree, end with the section Events, after
+the conditions, and start with a line that names the newest Warning, when the
+events of the pool hold one. On the page both stay for a pool that is not there
+any more, the line above the one that says so and the section still live, since
+the events outlive their object (SPEC-0017, P1, P4, P6). The panel in the
+details of the host has neither (SPEC-0017, P7), and the events are not one of
+the sections that P1 makes one content. Their read is no part of the stores of
+the view: one list and one watch of its own, in the namespace of the pool and by
+its `uid`, while its details are open (SPEC-0017, P2).

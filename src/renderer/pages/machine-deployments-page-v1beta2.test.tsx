@@ -841,7 +841,8 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
       [
         ...screen.getByTestId("capi-machine-deployment-details-view").querySelectorAll("[data-testid*='-section-']"),
       ].map((section) => section.getAttribute("data-testid")),
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status"]);
+      // The events of the MachineDeployment, which the details read as they open, come last (SPEC-0017, P1, P2).
+    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
     expect(screen.getByTestId("capi-details-owners").textContent).toContain(`Cluster ${HEALTHY}`);
     expect(within(screen.getByTestId("capi-details-owners")).queryByRole("button")).toBeNull();
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
@@ -948,6 +949,43 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
 
     expect(screen.getByTestId("capi-details-gone").textContent).toMatch(/This MachineDeployment is not there any more/);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+  });
+
+  it("end with the events of the MachineDeployment, under the line of its newest Warning, and keep them, still live, once it is not there any more (SPEC-0017, P1, P4, P6)", async () => {
+    const { stores, param } = await opened();
+    const uid = itemOf(WORKERS).getId();
+    const eventOf = (name: string, type: string) => ({
+      apiVersion: "v1",
+      kind: "Event",
+      metadata: { name, namespace: HEALTHY, uid: `uid-of-${name}` },
+      involvedObject: { kind: "MachineDeployment", name: WORKERS, uid },
+      type,
+      reason: "Refused",
+      message: name,
+    });
+    const messages = () => screen.getAllByTestId("capi-event-message").map((message) => message.textContent);
+    const view = () => screen.getByTestId("capi-machine-deployment-details-view");
+
+    host.cluster.set("/api/v1/events", { items: [eventOf("before", "Warning")], failures: [] });
+    act(() => param.set(FIRST));
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+
+    const [events] = (host.builtStores as { api: { apiBase: string }; items: unknown[] }[])
+      .filter(({ api }) => api.apiBase === "/api/v1/events")
+      .slice(-1);
+
+    expect(uid).toBeTruthy();
+    expect(view().firstElementChild?.textContent).toBe("Newest warning: Refused");
+    expect(view().lastElementChild).toBe(screen.getByTestId("capi-details-section-events"));
+    expect(messages()).toEqual(["before"]);
+
+    act(() => stores.machineDeployments?.set([]));
+    act(() => runInAction(() => events.items.push(eventOf("long after", "Normal"))));
+
+    expect(view().children[1]).toBe(screen.getByTestId("capi-details-gone"));
+    expect(view().firstElementChild?.textContent).toBe("Newest warning: Refused");
+    expect(view().lastElementChild).toBe(screen.getByTestId("capi-details-section-events"));
+    expect(messages()).toEqual(["before", "long after"]);
   });
 
   it("show a MachineDeployment that the page read whatever the filter by Cluster keeps of it", async () => {
@@ -1396,13 +1434,16 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34; SPEC-0009, The 
     cleanup();
     render(pageOf());
 
-    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20). A test file is
-    // one frame: every case above and below shares this one store.
-    const frameStores = withoutProvidersRead(host.builtStores) as {
-      api: { kind?: string };
-      loadAll: ReturnType<typeof vi.fn>;
-      subscribe: ReturnType<typeof vi.fn>;
-    }[];
+    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20), and those of
+    // the events are of the details that the cases before this one opened (SPEC-0017, P2). A test file is one frame:
+    // every case above and below shares this one store.
+    const frameStores = (
+      withoutProvidersRead(host.builtStores) as {
+        api: { kind?: string };
+        loadAll: ReturnType<typeof vi.fn>;
+        subscribe: ReturnType<typeof vi.fn>;
+      }[]
+    ).filter(({ api }) => api.kind !== "Event");
 
     expect(frameStores.map(({ api }) => api.kind)).toEqual(["Cluster"]);
     expect(frameStores[0].loadAll).not.toHaveBeenCalled();

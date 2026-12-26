@@ -41,7 +41,7 @@ vi.mock("../../common/views/machine-pool-details", async (importOriginal) => {
 // of the fixtures in the default order of P13, the four cases of SPEC-0004, P20 for the kind MachinePool, the states
 // that are not the happy one, the spinner in the place of what a read that is pending would say (P4, P6), the read of
 // the providers, the details that the name opens with their focus (SPEC-0004, P6, P13, P15) and where their controls
-// lead, those of a pool whose namespace the page does not read, through stores of their own, the reads that the page
+// lead and the events that they end with (SPEC-0017, P1), those of a pool whose namespace the page does not read, through stores of their own, the reads that the page
 // publishes for the panel of a pool ("The reads"), and the filter by Cluster with its chip and its Empty words. The
 // sections of the details are the cases of `machine-pool-details.test.tsx`.
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
@@ -685,6 +685,8 @@ describe("the details of the extension (SPEC-0010, The details; SPEC-0004, P6, P
       "capi-machine-pool-section-template",
       "capi-machine-pool-section-provider-ids",
       "capi-details-section-conditions",
+      // The events of the MachinePool, which the details read as they open, come last (SPEC-0017, P1, P2).
+      "capi-details-section-events",
     ]);
     expect(screen.getByTestId("capi-details-owners").textContent).toContain(`Cluster ${POOLS}`);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
@@ -819,6 +821,44 @@ describe("the details of the extension (SPEC-0010, The details; SPEC-0004, P6, P
 
     expect(screen.getByTestId("capi-details-gone").textContent).toMatch(/This MachinePool is not there any more/);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+  });
+
+  it("end with the events of the MachinePool, under the line of its newest Warning, and keep them, still live, once it is not there any more (SPEC-0017, P1, P4, P6)", async () => {
+    const { stores, param } = await opened();
+    const uid = lastLayout()
+      .items.find((pool) => pool.getName() === WITH_MACHINES)
+      ?.getId();
+    const eventOf = (name: string, type: string) => ({
+      apiVersion: "v1",
+      kind: "Event",
+      metadata: { name, namespace: POOLS, uid: `uid-of-${name}` },
+      involvedObject: { kind: "MachinePool", name: WITH_MACHINES, uid },
+      type,
+      reason: "Refused",
+      message: name,
+    });
+    const messages = () => screen.getAllByTestId("capi-event-message").map((message) => message.textContent);
+    const view = () => screen.getByTestId("capi-machine-pool-details-view");
+
+    host.cluster.set("/api/v1/events", { items: [eventOf("before", "Warning")], failures: [] });
+    act(() => param.set(FIRST));
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+
+    const [events] = (host.builtStores as { api: { apiBase: string }; items: unknown[] }[])
+      .filter(({ api }) => api.apiBase === "/api/v1/events")
+      .slice(-1);
+
+    expect(view().firstElementChild?.textContent).toBe("Newest warning: Refused");
+    expect(view().lastElementChild).toBe(screen.getByTestId("capi-details-section-events"));
+    expect(messages()).toEqual(["before"]);
+
+    act(() => stores.machinePools?.set([]));
+    act(() => runInAction(() => events.items.push(eventOf("long after", "Normal"))));
+
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(view().firstElementChild?.textContent).toBe("Newest warning: Refused");
+    expect(view().lastElementChild).toBe(screen.getByTestId("capi-details-section-events"));
+    expect(messages()).toEqual(["before", "long after"]);
   });
 
   it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachinePool once it is opened, the boundary being keyed by the address", async () => {

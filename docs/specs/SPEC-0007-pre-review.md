@@ -5079,6 +5079,29 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     shows its root entry in the sidebar, which the sessions and the walks take for a failure of the environment, without
     the reason of the host. Before the move, a checkout whose failure was recorded before the wait saw Enabled was
     such a failure too, once the time for Enabled was out (P16).
+- Amended by SPEC-0017, in its first pull request, as its "Changes to the approved specs" says, for P5, P7, P10 and P11:
+  - for P5 and P7, the section Events, `capi-details-section-events`, is one of the parts of each entry that opens the
+    details of an object over a page or over the tree, a Cluster, a Machine or a node, on both clusters. It is no part
+    of a panel in the details of the host, which has no such section (SPEC-0017, P7), nor of an entry whose state has no
+    object to show;
+  - for P11, the keyboard path of the details takes in the two buttons that the events bring, when they are there: the
+    line of the newest Warning, `capi-events-newest-warning`, and the button of the rows past the 20 newest,
+    `capi-events-more`. Neither opens an object, so neither carries `data-capi-opens`, and neither is a reference (P10);
+  - decided while implementing on 2026-12-25, under the delegation for M2, and not by the maintainer: the path names
+    those two by their test ids and not by their words, which hold an age and a number that change between two reads of
+    them;
+  - decided the same way, a departure from P10, by which every reference of the details is followed: of the links of the
+    section Events, one for each row, the walk follows one for each entry, that of the newest event, and reads its words
+    and its target again just before the click. The rows are made by one component from one function, so the other links
+    would prove nothing more, and would open each entry up to 20 times again; and an event that arrives, or that the
+    cluster deletes, between two openings would fail the check with no defect in the view;
+  - decided the same way: the walk reads an entry once the section has read its events, so that no check and no
+    screenshot meets its spinner;
+  - for P10, decided the same way on 2026-12-26: the rows of the section, the one table of the details, are read by the
+    rules of the empty row, of the raw digits and of the overlap as the rows of the details are, a cell for a value. The
+    raw digits leave out two of its columns: the message, which shows the text of the writer of the event, whom no pin
+    of the demo holds, and the count, a number of times and no quantity with a unit. The reading has a unit test,
+    `pre-review-events-rows.test.ts`, on the classes of the table of the host at `v2.2.0`.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

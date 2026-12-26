@@ -44,9 +44,10 @@ the headline of the message of its `Available` condition, whole in the tooltip.
 A click on a row, or Enter on its name, opens the details of the Cluster: its
 health, the condition it rests on and what sets its tone, its activities, its
 control plane and its workers part by part, its infrastructure, its topology,
-its network, and its conditions, each with its weight. The same details show in
-the details that Freelens opens for a Cluster, after its metadata. A read that
-the cluster refuses or that fails is said as such, with the permission it takes,
+its network, its conditions, each with its weight, and the events about it. The
+same details, but for the events, which Freelens lists there itself, show in the
+details that Freelens opens for a Cluster, after its metadata. A read that the
+cluster refuses or that fails is said as such, with the permission it takes,
 never as an empty list.
 
 The row Tree of the details opens the tree of the Cluster, "Cluster Tree":
@@ -279,6 +280,28 @@ cluster of its own for its tenant is said so, and no tenant is looked for. The
 details of Freelens for a tenant carry the menu of Freelens and the action of
 the Kamaji extension that saves its kubeconfig: those are theirs, and this
 extension offers neither.
+
+The details that the extension opens for an object, a Cluster, a Machine, a
+MachineDeployment, a MachinePool or a node of the tree, end with the events
+about it. While they are open, the extension reads:
+
+| Read                                               | Group          | Resources |
+| -------------------------------------------------- | -------------- | --------- |
+| The events about the object whose details are open | the core group | `events`  |
+
+at `v1`, by the `uid` of the object, in its namespace alone, whatever namespaces
+the filter selects, or in `default` for an object with no namespace. It needs
+`list` and `watch` there, and the link of an event, which opens its details in
+Freelens, needs `get`. Without `list` the section of the events says that they
+could not be read, and without `watch` that they were read once and are not
+followed, each with the message of the cluster and the permission; every other
+part of the details stays. The message of an event shows as it was written, but
+for those of the reasons `FailedInitialization` and `FailedScaleUp`, which can
+repeat the content of a file or the password hash of a user from the
+configuration of a kubeadm control plane: the section says so in their place,
+and the details of Freelens for that event show them. The panels of the
+extension in the details of Freelens read no event, since Freelens lists there
+the events of the object itself.
 
 The version of the kind of a provider comes from the contract label of its
 definition. Freelens lists the definitions itself; for a user who may not list

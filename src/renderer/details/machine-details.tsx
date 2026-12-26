@@ -9,7 +9,7 @@
 //   renders over its list, with the metadata of the host first, the namespace as the namespace badge and the owner that
 //   the view read as the link of the section Place (SPEC-0004, P32; SPEC-0005, P5; SPEC-0010, P14);
 // - the panel in the details of the host, registered with `kubeObjectDetailItems` at priority 250, after the metadata
-//   of the host, without them (SPEC-0004, P16, S5);
+//   of the host, without them and without the events (SPEC-0004, P16, S5; SPEC-0017, P7);
 // - the details of the node of a Machine in the tree of its Cluster, where the metadata and the section Place are those
 //   of the node (SPEC-0005, P17).
 //
@@ -67,6 +67,7 @@ import {
   ViewState,
   viewHostOf,
 } from "./cluster-details-v1beta2";
+import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
 import {
   CopyButton,
@@ -822,7 +823,7 @@ export interface MachineViewProps {
   readonly name: string;
   readonly host: ViewHost;
   // The metadata of the host, which the details of the extension show and the panel leaves to the host (SPEC-0004,
-  // P16, P32).
+  // P16, P32); and with them the events of the Machine, for the same reason (SPEC-0017, P7).
   readonly metadata: boolean;
 }
 
@@ -912,31 +913,37 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
     opensCluster: (clusterNamespace, clusterName) => `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,
   };
 
+  const sections = (
+    <>
+      {machine === undefined ? (
+        <div className={styles.state} role="status" data-testid="capi-details-gone">
+          This Machine is not there any more: what it showed is kept until the details close.
+        </div>
+      ) : null}
+      {metadata ? (
+        <Section resetKey={versionOf(row.machine)}>
+          <MetadataView
+            object={row.machine as unknown as Machine}
+            ownerName={ownerNameOf(details.place.owner, links)}
+          />
+        </Section>
+      ) : null}
+      <MachineSections
+        details={details}
+        row={row}
+        links={links}
+        place={true}
+        providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+        reads={reads}
+      />
+    </>
+  );
+
   return (
     <div className={styles.details} data-testid="capi-machine-details-view">
       <ErrorBoundary resetKey={versionOf(row.machine)}>
         <KeptAt.Provider value={machine === undefined ? shown.at : undefined}>
-          {machine === undefined ? (
-            <div className={styles.state} role="status" data-testid="capi-details-gone">
-              This Machine is not there any more: what it showed is kept until the details close.
-            </div>
-          ) : null}
-          {metadata ? (
-            <Section resetKey={versionOf(row.machine)}>
-              <MetadataView
-                object={row.machine as unknown as Machine}
-                ownerName={ownerNameOf(details.place.owner, links)}
-              />
-            </Section>
-          ) : null}
-          <MachineSections
-            details={details}
-            row={row}
-            links={links}
-            place={true}
-            providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-            reads={reads}
-          />
+          {metadata ? <ObjectEvents object={row.machine}>{sections}</ObjectEvents> : sections}
         </KeptAt.Provider>
       </ErrorBoundary>
     </div>
@@ -982,11 +989,11 @@ export const SourcedMachineView = observer((props: Omit<MachineViewProps, "sourc
 
 export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsProps<Machine>, ViewHost {}
 
-// The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host,
-// without them. It reads the namespace and the name of the object that the host hands it, and shows the Machine from
-// its reads, never that object, which the host follows only while a subscription of its own covers its namespace (P7).
-// Its references to the views of the extension open them with the navigation of the extension, so the details of the
-// host close as they open.
+// The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host, without
+// them and without the events (SPEC-0017, P7). It reads the namespace and the name of the object that the host hands
+// it, and shows the Machine from its reads, never that object, which the host follows only while a subscription of its
+// own covers its namespace (P7). Its references to the views of the extension open them with the navigation of the
+// extension, so the details of the host close as they open.
 export const MachinePanel = observer(({ object, ...props }: MachinePanelProps) => (
   <SourcedMachineView
     namespace={object.getNs() ?? ""}

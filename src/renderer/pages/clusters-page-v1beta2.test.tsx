@@ -1512,12 +1512,15 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     cleanup();
     render(pageOf());
 
-    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20).
-    const frameStores = ownStoresSince(0) as {
-      api: unknown;
-      loadAll: ReturnType<typeof vi.fn>;
-      subscribe: ReturnType<typeof vi.fn>;
-    }[];
+    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20), and those of
+    // the events are of the details that the cases before this one opened (SPEC-0017, P2).
+    const frameStores = (
+      ownStoresSince(0) as {
+        api: { apiBase: string };
+        loadAll: ReturnType<typeof vi.fn>;
+        subscribe: ReturnType<typeof vi.fn>;
+      }[]
+    ).filter(({ api }) => api.apiBase !== "/api/v1/events");
     const [store] = frameStores;
 
     expect(frameStores).toHaveLength(1);

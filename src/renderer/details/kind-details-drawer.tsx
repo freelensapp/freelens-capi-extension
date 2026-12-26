@@ -6,7 +6,8 @@
 // The shell of the details of an object that its page shows from the row of its list alone, for a kind whose whole
 // details are not there yet, as the MachineDeployments (SPEC-0009, "Pull requests", 2), in the frame that the drawers of
 // the kinds share (`details-drawer.tsx`). It holds what the address shows, the words of each state and the metadata of
-// the host, with the owners as text (SPEC-0004, P32). The sections of the kind are its children, a function of what the
+// the host, with the owners as text (SPEC-0004, P32), and the events of the object, under the line of the newest Warning
+// and after every other section (SPEC-0017, P1, P4). The sections of the kind are its children, a function of what the
 // page showed of the object.
 //
 // An object of a namespace that the filter does not select is said so, and nothing is read for it. An object that is
@@ -20,12 +21,14 @@ import { namespaceRead } from "../../common/views/read-state";
 import styles from "./cluster-details.module.scss";
 import { Pending } from "./cluster-details-v1beta2";
 import { DetailsDrawer, drawerTitleOf, InvalidAddress } from "./details-drawer";
+import { ObjectEvents } from "./events-section";
 import { MetadataView } from "./reference-sections";
 
 import type { Renderer } from "@freelensapp/extensions";
 
 import type { ReactNode } from "react";
 
+import type { KubeObjectData } from "../../common/status/index";
 import type { DetailsAddress } from "../../common/views/details-address";
 import type { ReadsState } from "../../common/views/read-state";
 
@@ -165,13 +168,15 @@ export const KindDetailsDrawer = observer(
       >
         {view !== undefined ? (
           <div className={styles.details} data-testid={viewTestId}>
-            {view.gone ? (
-              <div className={styles.state} role="status" data-testid="capi-details-gone">
-                {`This ${kind} is not there any more: what it showed is kept until the details close.`}
-              </div>
-            ) : null}
-            <MetadataView object={view.shown.object} />
-            <Sections shown={view.shown}>{children}</Sections>
+            <ObjectEvents object={view.shown.object as unknown as KubeObjectData}>
+              {view.gone ? (
+                <div className={styles.state} role="status" data-testid="capi-details-gone">
+                  {`This ${kind} is not there any more: what it showed is kept until the details close.`}
+                </div>
+              ) : null}
+              <MetadataView object={view.shown.object} />
+              <Sections shown={view.shown}>{children}</Sections>
+            </ObjectEvents>
           </div>
         ) : state.state === "closed" || state.state === "shown" ? null : (
           <StateWords state={state} kind={kind} noun={noun} />

@@ -5194,3 +5194,17 @@ stays:
   they cover and whether the frame is quiet, is in
   `integration/__tests__/request-checks.ts`, each with its unit cases, seen
   failing once.
+
+- Amended by SPEC-0017, in its first pull request, as its "Changes to the
+  approved specs" says:
+  - for "With a restricted identity", the identity may read the events of the
+    core group where it may read the kinds of the views, in `default` and in the
+    namespaces of the fixtures, or over the whole cluster. So what the notes
+    above say of the lists of the events that the details of the host send, in
+    "What the first run in CI found" and in "The checks of the views that
+    exist", holds no longer for those namespaces: cases 12 and 13 expect none of
+    them refused, and case 15 the one of the namespace of the Deployments alone,
+    for which it waits before the frame leaves the page;
+  - the details of a Cluster that open over the overview gain the section Events
+    and the line of the newest Warning, as those over the page of the Clusters
+    (SPEC-0017, P1, P4). The parts of the overview read no event and count none.

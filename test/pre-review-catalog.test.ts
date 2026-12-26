@@ -875,14 +875,49 @@ describe("the parts of the details of a node (P9)", () => {
     expect(nodePartsOf("Cluster")).toEqual([
       { testId: "capi-details-section-metadata" },
       { testId: "capi-details-section-status" },
+      { testId: "capi-details-section-events" },
     ]);
-    expect(nodePartsOf("DevCluster")).toEqual([{ testId: "capi-node-section-metadata" }]);
+    expect(nodePartsOf("DevCluster")).toEqual([
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-details-section-events" },
+    ]);
   });
 
   it("read the kind of a node from its id, with or without the namespace of the object", () => {
     expect(nodeKindOf("cluster.x-k8s.io/Cluster/freelens-capi-md")).toBe("Cluster");
     expect(nodeKindOf("cluster.x-k8s.io/ClusterClass/other/quick-start")).toBe("ClusterClass");
     expect(nodeKindOf("addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet")).toBe("ClusterResourceSet");
+  });
+});
+
+describe("the section of the events of an object (SPEC-0017, P1, P7)", () => {
+  // How many parts of an entry are the section of the events.
+  const eventsParts = (entry: Entry) =>
+    entry.parts.filter((part) => "testId" in part && part.testId === "capi-details-section-events").length;
+  const ofDetails = (entry: Entry) => ["cluster-details", "node-details", "machine-details"].includes(entry.place);
+
+  it("is a part, once, of every entry of the details of an object, on the cluster of the definitions and on the demo cluster, but of those of a state with no object", () => {
+    const details = CATALOG.filter(ofDetails);
+
+    expect(new Set(details.filter((entry) => eventsParts(entry) === 1).map((entry) => entry.cluster))).toEqual(
+      new Set(["definitions", "demo"]),
+    );
+    expect(details.filter((entry) => eventsParts(entry) !== 1).map(entryName)).toEqual([
+      "cluster-details not-found",
+      "cluster-details address-with-no-cluster",
+      "node-details deleting not-found",
+      "node-details not-in-tree",
+      "node-details address-with-no-node",
+      "machine-details not-found",
+      "machine-details address-with-no-machine",
+    ]);
+  });
+
+  it("is a part of no other entry, those of the panels in the details of the host among them, where the host draws the events itself (P7)", () => {
+    const others = CATALOG.filter((entry) => !ofDetails(entry));
+
+    expect(others.some((entry) => entry.place === "host-details")).toBe(true);
+    expect(others.filter((entry) => eventsParts(entry) > 0).map(entryName)).toEqual([]);
   });
 });
 
@@ -1008,6 +1043,7 @@ describe('the entries of the page of the Machines (SPEC-0008, "Changes to the ap
       { testId: "capi-details-section-status" },
       { testId: "capi-machine-section-place" },
       { testId: "capi-machine-section-deletion" },
+      { testId: "capi-details-section-events" },
     ]);
   });
 

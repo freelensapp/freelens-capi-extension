@@ -1465,6 +1465,8 @@ describe("the details of a node (P15, P17)", () => {
       "capi-machine-pool-section-template",
       "capi-machine-pool-section-provider-ids",
       "capi-details-section-conditions",
+      // The events of the pool, last, as those of the object of any other node (SPEC-0017, P1).
+      "capi-details-section-events",
     ]);
     expect(within(details).queryByTestId("capi-node-fact")).toBeNull();
 
