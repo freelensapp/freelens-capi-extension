@@ -5,13 +5,13 @@
 
 // What the sessions of the tree of a Cluster decide from what they read in the frame of a cluster (SPEC-0005,
 // "Tests", "In Freelens"), as pure functions, which their unit test checks with no app: the marks, the expansion and
-// the counts of the rows against the expectations written by hand, the lines of the cells of a row, the first rows that
-// the page draws against the answers to its lists, the node that a key makes active and the scroll that a move leaves,
-// the first row in view and the scroll at which rows go above it, the rows of the tree in the tree of accessibility of
-// Chromium, and the requests of the frame that write, to the groups of the tree and, for the walk of the pass before a
-// milestone review, to any group (SPEC-0007, "Safety"). Each returns
-// what differs, empty when nothing does, so that a session reports every difference of a step at once. Its name does
-// not match `*.tests.ts`, so Vitest does not collect it as a session.
+// the counts of the rows against the expectations written by hand, the cells Events of the fixtures, the lines of the
+// cells of a row, the first rows that the page draws against the answers to its lists, the node that a key makes active
+// and the scroll that a move leaves, the first row in view and the scroll at which rows go above it, the rows of the
+// tree in the tree of accessibility of Chromium, and the requests of the frame that write, to the groups of the tree
+// and, for the walk of the pass before a milestone review, to any group (SPEC-0007, "Safety"). Each returns what
+// differs, empty when nothing does, so that a session reports every difference of a step at once. Its name does not
+// match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { activityTones, outlineRows } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
@@ -115,6 +115,36 @@ export function expansionProblems(rows: readonly ReadRow[], expected: FirstExpan
   return problems;
 }
 
+// The word that the cell Events of a row says where nothing writes an event (SPEC-0017, P10): N/A for a virtual node
+// and for an entry of a binding, which are no object; the word of its cells of state for a node not read or not found;
+// N/A for a ClusterClass of another namespace, the one node whose identity has four parts, since it names that
+// namespace; and None for any other object.
+function eventsWordOf(row: ReadRow): string {
+  if (/^(?:virtual|entry):/.test(row.id)) return "N/A";
+  if (row.activityWords === "Not read" || row.activityWords === "Not found") return row.activityWords;
+
+  const parts = row.id.split("/");
+
+  return parts.length === 4 && parts[1] === "ClusterClass" ? "N/A" : "None";
+}
+
+// What differs in the cells Events of the rows of a tree of the fixtures, where no controller runs and nothing writes
+// an event (step 1; SPEC-0017, P10): a cell that says another word than `eventsWordOf`, and any count of objects under
+// a row that have a Warning.
+export function eventsProblems(rows: readonly ReadRow[]): string[] {
+  return rows.flatMap((row) => {
+    const text = outlineTextOf(row);
+    const expected = eventsWordOf(row);
+
+    return [
+      ...(row.events === expected
+        ? []
+        : [`${text}: the cell Events says ${row.events || "nothing"}, expected ${expected}`]),
+      ...(row.eventsBelow === null ? [] : [`${text}: the cell Events counts ${row.eventsBelow}, expected no count`]),
+    ];
+  });
+}
+
 // The lines of a row
 
 // A piece of a line of a text, as the browser lays it out: its top and its height, in the window.
@@ -170,8 +200,8 @@ export interface MeasuredPart {
   readonly right: number;
 }
 
-// A cell of marks of a row, of Activity or of Condition, as the session measures it: the id of its row, the test id
-// of the cell, and its parts in their order in the document.
+// A cell of marks of a row, of Activity, of Condition or of Events, as the session measures it: the id of its row, the
+// test id of the cell, and its parts in their order in the document.
 export interface MeasuredMarksCell {
   readonly row: string;
   readonly testId: string;
@@ -218,7 +248,8 @@ export interface Answer {
 
 // The groups that the tree of a Cluster reads: those of Cluster API and of its providers, `cluster.x-k8s.io` and its
 // subgroups, that of the definitions, and that of the TenantControlPlanes of Kamaji, which it reads for the row Tenant
-// while the Kamaji extension is enabled (SPEC-0028, P16).
+// while the Kamaji extension is enabled (SPEC-0028, P16). The events, of the core group, are none of these: the tree
+// lists them once its first loads have ended, so that its first rows never wait for them (SPEC-0017, P8).
 const TREE_GROUPS = /\/apis\/(?:(?:[a-z0-9-]+\.)*cluster\.x-k8s\.io|apiextensions\.k8s\.io|kamaji\.clastix\.io)\//;
 
 function pathOf(url: string): string {

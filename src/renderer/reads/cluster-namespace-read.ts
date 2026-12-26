@@ -97,12 +97,27 @@
 // builds that store once its first loads have ended, so that its load is never one of them: the tree, which waits for
 // the first load of every store that the read has built (SPEC-0005, P13), never waits for it. The store stops, and the
 // view forgets it, when the Kamaji extension is disabled or uninstalled.
+//
+// For the tree alone, it reads the Warning events of the namespace of the Cluster, for the column Events (SPEC-0017, P8
+// to P13), whatever the number of nodes through one list and one watch: those of a store that `events-read.ts` makes,
+// once for the life of the read, held as that of the tenants, built once the first loads have ended, refreshed and
+// ended with the others. A list of the events that is refused or that fails starts no watch, and a watch that the
+// cluster refuses is ended by that module and told here (P2, P12). The events are no part of `objects`, so that an
+// event that comes or goes builds no index and no tree again (P13), nor of `kinds`.
 
 import { Renderer } from "@freelensapp/extensions";
-import { compareStructural, observable, reaction, runInAction } from "mobx";
+import { compareStructural, computed, observable, reaction, runInAction } from "mobx";
 import { contextVersions, indexContext } from "../../common/views/context";
+import { warningsByUid } from "../../common/views/events";
 import { fieldsOf, textOf } from "../../common/views/objects";
-import { failureOf, firstLoadsEnded, NO_READS, reduceReads } from "../../common/views/read-state";
+import {
+  failureOf,
+  firstLoadsEnded,
+  heldFailures,
+  NO_READS,
+  namespaceRead,
+  reduceReads,
+} from "../../common/views/read-state";
 import {
   classReferenceOf,
   contractReferenceOf,
@@ -139,6 +154,7 @@ import { MachineDeployment, MachineDeploymentStore } from "../api/machine-deploy
 import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSet, MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
 import { DefinitionReads } from "./definitions";
+import { EVENT_KIND, eventsStoreOf } from "./events-read";
 import { storeKey } from "./page-reads";
 import { classTemplateKindsOf } from "./page-stores";
 import { ProviderObjectStore } from "./provider-object-store";
@@ -155,9 +171,10 @@ import type {
 } from "../../common/status/index";
 import type { ClassTemplateObjects } from "../../common/views/cluster-class-details";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
-import type { KindDescriptor, KindFeeds, ReadEvent, ReadsState } from "../../common/views/read-state";
+import type { KindDescriptor, KindFeeds, ReadEvent, ReadFailure, ReadsState } from "../../common/views/read-state";
 import type { ContractReference, FollowedReference, ResolvedReference } from "../../common/views/references";
 import type { TenantObjects } from "../../common/views/tenant";
+import type { EventsRead } from "../../common/views/tree-events";
 import type { ClusterSource } from "./cluster-source";
 import type { ClassTemplateKind } from "./page-stores";
 import type { HostStore, Load, ReadStore, ReadsListener } from "./store-adapter";
@@ -437,6 +454,14 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   readonly #keys = new WeakMap<ReadStore, string>();
   // The adapters whose load a refresh starts: each adapter reads one load and its subscription.
   readonly #refreshing = new WeakSet<ReadStore>();
+  // The store of the Warning events of the tree, made once, and what of the read rests on it (SPEC-0017, P8, P12): the
+  // refusal of its watch, and its warnings by their object, computed again only when an event changes, never at a
+  // render.
+  #eventsStore: Built | undefined;
+  readonly #eventsRefusal = observable.box<ReadFailure | undefined>(undefined, { deep: false });
+  readonly #warnings = computed(() =>
+    warningsByUid((this.#builtEvents()?.store.items ?? []) as unknown as readonly KubeObjectData[]),
+  );
   readonly #now: () => number;
   #nextLoad = 0;
   #index: { readonly reads: ReadsState; readonly versions: string; readonly index: ContextIndex } | undefined;
@@ -858,6 +883,72 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return { gate: tenantGate(this.definitions), ...this.#objectsOf(this.#tenantApi(), this.namespace) };
   }
 
+  // The Warning events of the namespace of the Cluster, for the column Events of the tree (SPEC-0017, P8, P12), by the
+  // `uid` of their object; pending until the list that follows the first loads has ended, and for another view.
+  events(): EventsRead {
+    const built = this.#builtEvents();
+
+    if (built === undefined) return { state: "pending" };
+
+    const key = storeKey(built.store);
+
+    switch (namespaceRead(this.reads, key, this.namespace).state) {
+      case "held": {
+        const messages = heldFailures(this.reads.kinds[key]).map((failure) => failure.message);
+
+        return { state: "held", messages: [...new Set(messages)] };
+      }
+      case "read":
+        return { state: "read", byUid: this.#warnings.get() };
+      default:
+        return { state: "pending" };
+    }
+  }
+
+  // The store of the Warning events that the tree needs, once the first loads of the view have ended (SPEC-0017, P8);
+  // undefined before, and for another view. It is the same store at each call, since each has an API of its own.
+  #neededEvents(): Built | undefined {
+    if (this.viewKinds.references !== "tree" || !this.firstLoadsEnded()) return undefined;
+    if (this.#eventsStore === undefined) {
+      const store = eventsStoreOf({
+        fieldSelector: "type=Warning",
+        onWatchRefused: (refusal) => runInAction(() => this.#eventsRefusal.set(refusal)),
+      }) as unknown as OwnStore;
+
+      this.#eventsStore = { api: store.api as unknown as HostApi, namespace: this.namespace, store };
+    }
+    return this.#eventsStore;
+  }
+
+  // That store once the view has built it, found among those of the view, so that what reads it follows them.
+  #builtEvents(): Built | undefined {
+    return this.#stores.find((built) => built === this.#eventsStore);
+  }
+
+  // The kind of those events with the key of their store, for the notice over the tree (SPEC-0017, P12); undefined
+  // until that store is built. It is none of `kinds()`, which the details of the Cluster read too for what they leave
+  // out: no section of theirs rests on these events, and the one that shows events reads its own (P2).
+  eventsKind(): (KindDescriptor & { readonly key: string }) | undefined {
+    const built = this.#builtEvents();
+
+    return built === undefined
+      ? undefined
+      : {
+          key: storeKey(built.store),
+          kind: EVENT_KIND,
+          noun: "events",
+          feeds: "events",
+          group: "",
+          resource: "events",
+        };
+  }
+
+  // The refusal of the watch of those events, until a refresh reads them again; undefined while they are followed
+  // (SPEC-0017, P12).
+  eventsRefusal(): ReadFailure | undefined {
+    return this.#eventsRefusal.get();
+  }
+
   // The indexes of the context, built again only when what they read changes: the state of the reads, and the key, the
   // identity and the version of every object of every store of the view, and how each reference resolves; never at a
   // render or a tick of a timer that changes none of them (AGENTS.md, "Rules That Fail Silently").
@@ -988,8 +1079,9 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
 
   // The stores that the view needs: those of its models, each on its namespace, then those of the kinds of a provider
   // that the references that it follows name, once what names them is read and their definitions are, or, for the
-  // templates of a ClusterClass, whose references carry their version, with no definition (SPEC-0012, P13).
-  #neededStores(): Needed[] {
+  // templates of a ClusterClass, whose references carry their version, with no definition (SPEC-0012, P13); and, once
+  // its first loads have ended, that of the tenants and that of the events of the tree, which comes made.
+  #neededStores(): (Needed | Built)[] {
     const models = Object.values(this.viewKinds.models).flatMap((kind): Needed[] => {
       const api = kind === undefined ? undefined : apiOfModel(kind.model);
       const namespace = kind === undefined ? undefined : this.#namespaceOf(kind);
@@ -1028,21 +1120,30 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       tenantApiOf === undefined
         ? []
         : [{ api: tenantApiOf, namespace: this.namespace, Store: ProviderObjectStore as unknown as Needed["Store"] }];
-    const unique: Needed[] = [];
+    // The store of the Warning events of the tree, once the first loads of the view have ended too (SPEC-0017, P8).
+    const events = this.#neededEvents();
+    const unique: (Needed | Built)[] = [];
 
-    for (const needed of [...models, ...providers, ...templates, ...tenants]) {
+    for (const needed of [
+      ...models,
+      ...providers,
+      ...templates,
+      ...tenants,
+      ...(events === undefined ? [] : [events]),
+    ]) {
       if (!unique.some((each) => each.api === needed.api && each.namespace === needed.namespace)) unique.push(needed);
     }
     return unique;
   }
 
   // A store of the view for an API and a namespace, built once: of the model's class for a kind of Cluster API, else of
-  // the generic class for a kind of a provider.
-  #build({ api, namespace, Store }: Needed): Built {
+  // the generic class for a kind of a provider; or the store that comes made, with its own API.
+  #build(need: Needed | Built): Built {
+    const { api, namespace } = need;
     let built = this.#builtOf(api, namespace);
 
     if (built === undefined) {
-      built = { api, namespace, store: new Store(api) };
+      built = "store" in need ? need : { api, namespace, store: new need.Store(api) };
       runInAction(() => this.#stores.push(built as Built));
     }
     return built;
@@ -1072,6 +1173,9 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // which it holds meanwhile (SPEC-0006, P20).
   start(): () => void {
     const releaseProviders = holdProvidersRead();
+
+    runInAction(() => this.#eventsRefusal.set(undefined));
+
     // The filter follows the namespace of the class that the tree reads (SPEC-0005, P6). It is followed before the
     // stores start, since a load can end within the call that starts it.
     const stopFilter = reaction(
@@ -1102,9 +1206,9 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
           onLoadFailure: () => undefined,
         })
         .then(() => {
-          if (!own.signal.aborted) {
-            unsubscribe = adapter.subscribe({ onLoadFailure: () => undefined, abortController: own });
-          }
+          // A list of the events that was refused or that failed starts no watch (SPEC-0017, P2, P8).
+          if (own.signal.aborted || (built === this.#eventsStore && this.events().state === "held")) return;
+          unsubscribe = adapter.subscribe({ onLoadFailure: () => undefined, abortController: own });
         });
       return () => {
         controller.signal.removeEventListener("abort", abortOwn);
@@ -1141,6 +1245,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       // A source of the read of the providers held back, or not followed, is read again with the view (SPEC-0006, P20).
       readProvidersAnew();
       this.definitions.forgetFailures();
+      runInAction(() => this.#eventsRefusal.set(undefined));
       running = new Map(
         [...running].map(([built, stop]) => {
           stop();

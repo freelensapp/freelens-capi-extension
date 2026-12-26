@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import {
   countReadOf,
+  EVENTS_PERMISSION,
   failureOf,
   firstLoadsEnded,
   followedLoads,
@@ -22,6 +23,7 @@ import {
   refusedPermissionOf,
   servedClustersNotices,
   TIME,
+  TREE_EVENTS_NOTICE,
   treeNotices,
   WATCH_BUDGET,
   withinBudget,
@@ -1097,6 +1099,149 @@ describe("the TenantControlPlanes of Kamaji, which feed `tenant` (SPEC-0028, P13
 
     expect(namespaceRead(state, TENANTS, "a").state).toBe("held");
     expect(namespaceRead(state, TENANTS, "b").state).toBe("read");
+  });
+});
+
+// The cases of SPEC-0017, "Tests", "Unit", `read-state.test.ts` (P12): the notices of the events over a tree.
+describe("the events of a tree, which feed `events` (SPEC-0017, P12)", () => {
+  const EVENTS = "/api/v1/events?fieldSelector=type=Warning";
+  const FILTER: ReadEvent = { type: "filter-changed", namespaces: ["a"], selectedAll: false };
+  const events: KindDescriptor & { key: string } = {
+    key: EVENTS,
+    kind: "Event",
+    noun: "events",
+    resource: "events",
+    group: "",
+    feeds: "events",
+  };
+  const refused: ReadFailure = { refused: true, message: 'events is forbidden: User "reader" cannot list' };
+  const watchRefused: ReadFailure = { refused: true, message: 'events is forbidden: User "reader" cannot watch' };
+  const PERMISSION =
+    "Reading them takes list and watch on events of the core group, in that namespace or over the whole cluster.";
+  const HELD_BACK =
+    "Until they can be read, the column Events reads Not read. The health, the activity and the counts of the tree do not rest on events.";
+
+  it("say of a refused list that they could not all be read, with the message, the permission and what the column reads, once", () => {
+    const state = run([FILTER, ...load(EVENTS, 1, ["a"], [refused])]);
+
+    expect(EVENTS_PERMISSION).toBe(PERMISSION);
+    expect(treeNotices(state, [events])).toEqual([
+      {
+        id: "kind:Event",
+        tone: "warning",
+        title: "The events could not all be read",
+        messages: [refused.message],
+        lines: [PERMISSION, HELD_BACK],
+        at: undefined,
+      },
+    ]);
+  });
+
+  it("say of a list that failed no permission", () => {
+    const [notice] = treeNotices(run([FILTER, ...load(EVENTS, 1, ["a"], [FAILED])]), [events]);
+
+    expect(notice).toMatchObject({ title: "The events could not all be read", messages: [FAILED.message] });
+    expect(notice.lines).toEqual([HELD_BACK]);
+  });
+
+  it("say of a refresh that failed when it did", () => {
+    const state = run([FILTER, ...load(EVENTS, 1, ["a"]), ...refresh(EVENTS, 2, ["a"], [refused], 5000)]);
+
+    expect(treeNotices(state, [events])).toEqual([
+      {
+        id: "kind:Event",
+        tone: "warning",
+        title: `The events could not be read again, at ${TIME}`,
+        messages: [refused.message],
+        lines: [PERMISSION, HELD_BACK],
+        at: 5000,
+      },
+    ]);
+  });
+
+  it("say both, with each answer, when their first list failed and a refresh failed again", () => {
+    const state = run([FILTER, ...load(EVENTS, 1, ["a"], [FAILED]), ...refresh(EVENTS, 2, ["a"], [refused], 5000)]);
+
+    expect(treeNotices(state, [events])).toEqual([
+      expect.objectContaining({
+        title: `The events could not all be read, and could not be read again at ${TIME}`,
+        messages: [FAILED.message, refused.message],
+        lines: [PERMISSION, HELD_BACK],
+        at: 5000,
+      }),
+    ]);
+  });
+
+  it("say that they are not followed when their watch is refused, at the time of their list, with the message, the permission and the refresh", () => {
+    const state = run([FILTER, ...load(EVENTS, 1, ["a"], [], { at: 3000 })]);
+
+    expect(treeNotices(state, [events], undefined, true, watchRefused)).toEqual([
+      {
+        id: "events:not-followed",
+        tone: "info",
+        title: `The events were read once, at ${TIME}, and are not followed`,
+        messages: [watchRefused.message],
+        lines: [PERMISSION, "Refresh the tree to read them again."],
+        at: 3000,
+      },
+    ]);
+    expect(treeNotices(state, [events], undefined, true)).toEqual([]);
+  });
+
+  it("say one thing of events held back whose watch is refused too, and nothing before a list of them has ended", () => {
+    const read = run([FILTER, ...load(EVENTS, 1, ["a"])]);
+    const held = run(refresh(EVENTS, 2, ["a"], [refused]), read);
+    const running = run([FILTER, { type: "load-started", kind: EVENTS, id: 1, namespaces: ["a"] }]);
+
+    expect(treeNotices(held, [events], undefined, true, watchRefused).map((notice) => notice.id)).toEqual([
+      "kind:Event",
+    ]);
+    expect(treeNotices(running, [events], undefined, true, watchRefused)).toEqual([]);
+  });
+
+  it("leave the notices of the other kinds as they are, whatever they say of theirs", () => {
+    const state = run([
+      FILTER,
+      ...load(MACHINES, 1, ["a"], [REFUSED_A]),
+      ...load(CONFIGS, 2, ["a"]),
+      ...load(EVENTS, 3, ["a"]),
+    ]);
+
+    // The KubeadmConfigs were read, and have no notice: the refusal is of the events alone.
+    expect(treeNotices(state, [machines, configs, events], undefined, true, watchRefused)).toEqual([
+      ...treeNotices(state, [machines]),
+      expect.objectContaining({ id: "events:not-followed" }),
+    ]);
+  });
+
+  it("stand beside the notice of the controllers of the providers that are not followed either, each said once (SPEC-0006, P20)", () => {
+    const once = providersOf(source("deployments", [], { notFollowed: true, readAt: 5_000 }));
+    const idsOf = (state: ReadsState) =>
+      treeNotices(state, [machines, events], once, true, watchRefused).map((notice) => notice.id);
+    const read = run([FILTER, ...load(MACHINES, 1, ["a"], [REFUSED_A]), ...load(EVENTS, 2, ["a"])]);
+
+    expect(idsOf(read)).toEqual(["kind:Machine", "events:not-followed", "providers:not-followed"]);
+    expect(idsOf(run(refresh(EVENTS, 3, ["a"], [refused]), read))).toEqual([
+      "kind:Machine",
+      "kind:Event",
+      "providers:not-followed",
+    ]);
+  });
+
+  it("name no group with no name, no node of the tree and no input of the model", () => {
+    const state = run([FILTER, ...load(EVENTS, 1, ["a"], [refused])]);
+    const text = treeNotices(state, [events])
+      .flatMap((notice) => [notice.title, ...notice.lines])
+      .join(" ");
+
+    expect(text).not.toMatch(/ of \.|\bof ,|nodes in the tree|status model/);
+    expect(text).toContain(TREE_EVENTS_NOTICE.heldBack);
+  });
+
+  it("are in no list, whose notices would say of them the permission alone", () => {
+    const state = run([FILTER, ...load(CLUSTERS, 1, ["a"]), ...load(EVENTS, 2, ["a"], [refused])]);
+
+    expect(listNotices(state, clusters, [events], 1).overList.map((notice) => notice.lines)).toEqual([[PERMISSION]]);
   });
 });
 

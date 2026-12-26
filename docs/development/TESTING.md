@@ -1493,7 +1493,8 @@ outside the window. P12 lists those screenshots.
   links of the section Events of the details, which are as many as its rows, one
   is followed for each entry, that of the newest event, read again just before
   the click, since an event can arrive or go between two openings of an entry
-  (SPEC-0007, "Notes and deviations").
+  (SPEC-0007, "Notes and deviations"). A tree is read once the spinners of its
+  column Events are gone, since a cell that shows one holds no text.
 - **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
   of both frames, checks it when the run names one
   (`integration/__tests__/theme-shots.ts`, which the session of the tree
@@ -1905,7 +1906,12 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   not the happy one and its search, reads it in the tree of accessibility of
   Chromium, follows it live through writes of its own on `healthy`, which it
   undoes, and tries the large Cluster ("The large Cluster of the session of the
-  tree", "Safety"). The session of the overview,
+  tree", "Safety"). It reads the column Events of each state too, once its
+  spinners are gone: no controller runs on the fixtures and nothing writes an
+  event there, so the row of an object says None, that of a virtual node, of an
+  entry of a binding and of a ClusterClass of another namespace N/A, that of a
+  node not read the word of its state, and no row counts a Warning below it
+  (SPEC-0017, P10). The session of the overview,
   `integration/__tests__/overview.tests.ts`, opens the overview on the fixtures
   of every state, against `overview-expectations.ts` added up over the states:
   its entry, the watches of the frame with the namespaces of every state chosen
@@ -2761,7 +2767,8 @@ it, and it follows these rules:
   Freelens reads there for a user who may not list the Nodes, the overview of
   the workloads, and every kind that the page and the tree of a Cluster read,
   with those of the providers of the fixtures, and the events of the core group,
-  which the details of an object read (SPEC-0017, P2); read by their names, the
+  which the details of an object and the tree of a Cluster read (SPEC-0017, P2,
+  P8); read by their names, the
   definitions are those of the control plane and of the infrastructure cluster
   that the Clusters name, and those of the infrastructure machines and of their
   templates that the tree of `healthy` reads. The kinds of the read of the

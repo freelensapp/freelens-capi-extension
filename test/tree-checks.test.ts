@@ -1,13 +1,14 @@
 // What the sessions of the tree decide from what they read in the frame of a cluster (SPEC-0005, "Tests", "In
 // Freelens"), with no app (`integration/__tests__/tree-checks.ts`): the marks and the expansion of the rows that the
-// page draws for the fixtures, made here from its cells, against the expectations written by hand; the parts of the
-// cells of marks; the first rows against the answers to the lists; the effect of each key, written from the table of
-// P18, against the handler of the page, and the scroll that a move leaves; the first row in view; the rows lost by a
-// refresh; the tree of accessibility; and the requests that write.
+// page draws for the fixtures, made here from its cells, against the expectations written by hand; the cells Events
+// where nothing writes an event; the parts of the cells of marks; the first rows against the answers to the lists; the
+// effect of each key, written from the table of P18, against the handler of the page, and the scroll that a move
+// leaves; the first row in view; the rows lost by a refresh; the tree of accessibility; and the requests that write.
 
 import { describe, expect, it } from "vitest";
 import {
   accessibilityOfTree,
+  eventsProblems,
   expansionProblems,
   firstDrawProblems,
   firstInView,
@@ -205,6 +206,59 @@ describe("what the sessions of the tree decide", () => {
     }
     expect(read("exhausted", [{ word: "Provisioning", state: "", tone: "warning" }])).toEqual([
       "IPAddressClaim exhausted: Provisioning is Progressing, expected Blocked",
+    ]);
+  });
+
+  it.each(STATES)(
+    "find in the cells Events of %s, where nothing writes an event, nothing to report (SPEC-0017, P10)",
+    (state) => {
+      const { rows } = readRows(state);
+
+      expect(eventsProblems(rows)).toEqual([]);
+      expect(rows.some((row) => row.events === "None")).toBe(true);
+    },
+  );
+
+  it("take in the cells Events the word of a node not read, and N/A for an entry whose binding is not read (SPEC-0017, P10)", () => {
+    const refused = [{ refused: true, message: "forbidden" }];
+    const { rows } = readRows("healthy", {
+      failures: {
+        "bootstrap.cluster.x-k8s.io/KubeadmConfig": refused,
+        "addons.cluster.x-k8s.io/ClusterResourceSetBinding": refused,
+      },
+    });
+    const wordOf = (name: string) => rows.find((row) => row.name === name)?.events;
+
+    expect(eventsProblems(rows)).toEqual([]);
+    expect(wordOf("KubeadmConfigs")).toBe("Not read");
+    expect(wordOf("ConfigMap cni-kindnet")).toBe("N/A");
+  });
+
+  it("report a cell Events that says another word than that of its row, one that is empty and a count (SPEC-0017, P10)", () => {
+    const { rows } = readRows("topology-shared-class");
+    const cluster = "Cluster freelens-capi-topology-shared-class";
+    const shared = "ClusterClass freelens-capi-topology-states/topology-full";
+    const template = "DevMachineTemplate freelens-capi-topology-shared-class-8rkqs";
+    const missing = readRows("deleting").rows;
+    const gone = "DevMachineTemplate freelens-capi-deleting-md-0-gq8t7 (template)";
+
+    expect(eventsProblems(withRow(rows, cluster, { events: "Warning, 3m" }))).toEqual([
+      `${cluster}: the cell Events says Warning, 3m, expected None`,
+    ]);
+    expect(eventsProblems(withRow(rows, "Workers", { events: "None" }))).toEqual([
+      "Workers: the cell Events says None, expected N/A",
+    ]);
+    expect(eventsProblems(withRow(rows, shared, { events: "None" }))).toEqual([
+      `${shared}: the cell Events says None, expected N/A`,
+    ]);
+    expect(eventsProblems(withRow(rows, `${template} (template)`, { events: "" }))).toEqual([
+      `${template} (template): the cell Events says nothing, expected None`,
+    ]);
+    expect(eventsProblems(withRow(missing, gone, { events: "Not read" }))).toEqual([
+      `${gone} [not found]: the cell Events says Not read, expected Not found`,
+    ]);
+    expect(eventsProblems(withRow(rows, cluster, { eventsBelow: "1 below" }))).toEqual([
+      `${cluster}: the cell Events counts 1 below, expected no count`,
     ]);
   });
 

@@ -20,7 +20,7 @@ import { parseTime } from "../parsers/time";
 import { shownMessage } from "../status/shown-message";
 import { parsedTimeOf } from "./cluster-details";
 import { countOf, fieldsOf, groupOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
-import { TIME } from "./read-state";
+import { EVENTS_PERMISSION, TIME } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { Time } from "./cluster-cells";
@@ -28,10 +28,6 @@ import type { Notice, ReadFailure, ReadsState } from "./read-state";
 
 // The rows that the section draws before its button is pressed (P4).
 export const NEWEST_EVENTS = 20;
-
-// What a user needs to read the events, which a refusal says under the message of the cluster (P6, P14).
-export const EVENTS_PERMISSION =
-  "Reading them takes list and watch on events of the core group, in that namespace or over the whole cluster.";
 
 // The words of the section and of the first line of the details (P4, P6).
 export const EVENT_WORDS = {
@@ -98,7 +94,13 @@ function sourceOf(event: KubeObjectData): string | undefined {
   return writer === undefined || where === undefined ? writer : `${writer} ${where}`;
 }
 
-function rowOf(event: KubeObjectData): { readonly row: EventRow; readonly instant: number | undefined } {
+// A row with the time last seen in milliseconds, for the order; undefined for none and for one that is not valid.
+interface TimedRow {
+  readonly row: EventRow;
+  readonly instant: number | undefined;
+}
+
+function rowOf(event: KubeObjectData): TimedRow {
   const fields = fieldsOf(event);
   const metadata = metadataOf(event);
   const series = fieldsOf(fields?.series);
@@ -127,25 +129,64 @@ function rowOf(event: KubeObjectData): { readonly row: EventRow; readonly instan
   };
 }
 
-// The rows of the events about the object with a `uid`, the newest first by the last time seen, those of one instant by
-// the name of the Event, and those with no time, or with one that is not valid, last (P4).
+// The one order of the events, in the section and in the tree: the newest first by the last time seen, those of one
+// instant by the name of the Event, and those with no time, or with one that is not valid, last (P4, P10).
+function newestFirst(one: TimedRow, other: TimedRow): number {
+  if (one.instant === other.instant) return one.row.name.localeCompare(other.row.name);
+  if (one.instant === undefined) return 1;
+  if (other.instant === undefined) return -1;
+  return other.instant - one.instant;
+}
+
+// The rows of the events about the object with a `uid`, in the order of `newestFirst` (P4).
 export function eventRowsOf(events: readonly KubeObjectData[], uid: string): EventRow[] {
   return events
     .filter((event) => isAbout(event, uid))
     .map(rowOf)
-    .sort((one, other) => {
-      if (one.instant === other.instant) return one.row.name.localeCompare(other.row.name);
-      if (one.instant === undefined) return 1;
-      if (other.instant === undefined) return -1;
-      return other.instant - one.instant;
-    })
+    .sort(newestFirst)
     .map(({ row }) => row);
 }
 
-// The newest Warning among the rows of an object, for the first line of its details (P4): `Warning` is the one type
-// that says it, and a type that is neither that nor `Normal` is shown in its row alone.
+// Whether a row is one of a Warning: that is the one type that says it, and a type that is neither that nor `Normal` is
+// shown in its row of the section alone (P4).
+function isWarning(row: EventRow): boolean {
+  return row.type === "Warning";
+}
+
+// The newest Warning among the rows of an object, for the first line of its details (P4).
 export function newestWarningOf(rows: readonly EventRow[]): EventRow | undefined {
-  return rows.find((row) => row.type === "Warning");
+  return rows.find(isWarning);
+}
+
+// A Warning about an object, for the tree of a Cluster (P10): its reason and when it was last seen, and never its
+// message, which the section of the details alone shows ("Safety").
+export interface ObjectWarning {
+  readonly reason: string | undefined;
+  readonly lastSeen: Time | undefined;
+  // The time last seen, in milliseconds, for the order; undefined for none and for one that is not valid.
+  readonly instant: number | undefined;
+}
+
+// The warnings of each object that the events are about, by its `uid`: each reason once, at its newest event, the
+// newest first as the rows of the section, those with no time last; no entry for an object with none (P9, P10).
+export function warningsByUid(events: readonly KubeObjectData[]): ReadonlyMap<string, readonly ObjectWarning[]> {
+  const rows = events.flatMap((event) => {
+    // An event that names no `uid` is about none, as `isAbout` says.
+    const uid = writtenOf(fieldsOf(fieldsOf(event)?.involvedObject)?.uid);
+
+    return uid === undefined ? [] : [{ uid, ...rowOf(event) }];
+  });
+  const byUid = new Map<string, ObjectWarning[]>();
+
+  for (const { uid, row, instant } of rows.filter((each) => isWarning(each.row)).sort(newestFirst)) {
+    const warnings = byUid.get(uid) ?? [];
+
+    // The newest event of a reason comes first, so that a later one of the same reason adds nothing.
+    if (warnings.some((warning) => warning.reason === row.reason)) continue;
+    warnings.push({ reason: row.reason, lastSeen: row.lastSeen, instant });
+    byUid.set(uid, warnings);
+  }
+  return byUid;
 }
 
 // What the section shows of its read (P6).

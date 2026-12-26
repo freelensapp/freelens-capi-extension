@@ -1,6 +1,6 @@
 // The second identity of the restricted session (SPEC-0004, P23), with no cluster: the kinds that it is granted, those
-// of the page of the Clusters and of the tree of a Cluster (SPEC-0005, P19) and the events (SPEC-0017, P2), what each
-// access lets it read, the objects of RBAC that grant an access, the reviews that ask the cluster about it, the
+// of the page of the Clusters and of the tree of a Cluster (SPEC-0005, P19) and the events (SPEC-0017, P2, P8), what
+// each access lets it read, the objects of RBAC that grant an access, the reviews that ask the cluster about it, the
 // refusals that a step expects, and its kubeconfig.
 
 import { readFileSync } from "node:fs";
@@ -234,9 +234,12 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines and of the MachinePools among them, for the details of an object, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools and of the ClusterClasses among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
-    for (const access of [...ACCESSES, ...Object.values(MACHINES_ACCESSES), ...Object.values(MACHINE_POOLS_ACCESSES)]) {
+    for (const access of [
+      ...ACCESSES,
+      ...[MACHINES_ACCESSES, MACHINE_POOLS_ACCESSES, CLUSTER_CLASSES_ACCESSES].flatMap((each) => Object.values(each)),
+    ]) {
       const objects = accessObjects(access);
       const roles = new Map(objectsOfKind(objects, "ClusterRole").map((role) => [role.metadata.name, role.rules]));
       // The namespaces where a binding grants the three verbs on the events, one over the whole cluster as `every`.

@@ -5135,6 +5135,16 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   their 17 minutes, and the step of the sessions of the real tier its 40. The slowest of the first three full runs with
   the 156 entries took 597 seconds for the places, and gives the seconds of an entry of ten of them, the page of the
   ClusterClasses 6.9 and their details 1.3 (SPEC-0012, "Notes and deviations").
+- Amended by SPEC-0017, in its second pull request, as its "Changes to the approved specs" says, for P9 to P11:
+  - the tree has eight columns, and `TREE_COLUMNS` of the catalog names Events between Status and Age, so the rules of
+    the cells read it as they read the others: never empty, on one line, whole in its tooltip when it is cut;
+  - decided while implementing on 2026-12-26, under the delegation for M2, and not by the maintainer: the walk reads a
+    tree once no cell of that column shows its spinner, `capi-tree-events-loading`, as it waits for that of the section,
+    since the events are listed after the first rows are drawn (SPEC-0017, P8) and a cell with a spinner holds no text.
+    It looks for that spinner in the whole frame and not under the root of the entry alone, so that the details of a
+    node are never photographed over a tree that still reads its events;
+  - no check compares the text of the column between two reads: on the clusters where the controllers of the project
+    run, an event arrives, ages and goes while the walk reads.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

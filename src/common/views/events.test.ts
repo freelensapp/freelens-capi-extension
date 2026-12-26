@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  EVENTS_PERMISSION,
   emptyWords,
   eventRowsOf,
   eventsStateOf,
   isAbout,
   NEWEST_EVENTS,
   newestWarningOf,
+  warningsByUid,
 } from "./events";
-import { NO_READS, reduceReads } from "./read-state";
+import { EVENTS_PERMISSION, NO_READS, reduceReads } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { EventRow } from "./events";
@@ -16,7 +16,8 @@ import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 
 // The cases of SPEC-0017, "Tests", "Unit", `events.test.ts` (P3, P4, P6): what a row says of an Event, by the order of
 // the host (E5), which events are about an object, the order of the rows and the newest Warning, and the state and the
-// words of the section. The events are made up, in the two shapes that the core group returns.
+// words of the section; and the warnings of each object, which the tree of a Cluster shows (P9, P10). The events are
+// made up, in the two shapes that the core group returns.
 
 type Fields = Record<string, unknown>;
 
@@ -278,6 +279,108 @@ describe("the newest Warning (P4)", () => {
 
   it("is none when no event is a Warning", () => {
     expect(newestWarningOf(eventRowsOf([event(), event({ type: "Error" }, "other")], UID))).toBeUndefined();
+  });
+});
+
+describe("the warnings of each object, for the tree (P9, P10)", () => {
+  const OTHER = "7a0e2f7c-3a43-4d0c-8f1e-2f4e0c9d5b61";
+  const about = (uid: unknown) => ({ kind: "Machine", name: "demo-md-0-abcde", namespace: "demo", uid });
+  const warning = (reason: unknown, lastTimestamp: string | null, name: string, fields: Fields = {}) =>
+    event({ type: "Warning", reason, lastTimestamp, firstTimestamp: null, ...fields }, name);
+  const reasonsOf = (events: readonly KubeObjectData[], uid = UID) =>
+    warningsByUid(events)
+      .get(uid)
+      ?.map((each) => each.reason);
+
+  it("are the events of the type Warning alone, by the uid that they name", () => {
+    const byUid = warningsByUid([
+      warning("FailedDrainNode", LAST, "a"),
+      warning("FailedCreate", LAST, "b", { involvedObject: about(OTHER) }),
+      event({ reason: "SuccessfulCreate" }, "normal"),
+      event({ type: "Error", reason: "OfAnotherType" }, "of-another-type"),
+      event({ type: "warning", reason: "NotTheType" }, "in-small-letters"),
+    ]);
+
+    expect([...byUid.keys()]).toEqual(expect.arrayContaining([UID, OTHER]));
+    expect(byUid.size).toBe(2);
+    expect(byUid.get(UID)?.map((each) => each.reason)).toEqual(["FailedDrainNode"]);
+    expect(byUid.get(OTHER)?.map((each) => each.reason)).toEqual(["FailedCreate"]);
+  });
+
+  it("have none of an event that names no uid, and give those of a former object of the same name to its own uid", () => {
+    const events = [
+      warning("NoUid", LAST, "a", { involvedObject: { kind: "Machine", name: "demo-md-0-abcde" } }),
+      warning("EmptyUid", LAST, "b", { involvedObject: about("") }),
+      warning("NoObject", LAST, "c", { involvedObject: undefined }),
+      warning("OfAFormerOne", LAST, "d", { involvedObject: about(OTHER) }),
+    ];
+
+    expect([...warningsByUid(events).keys()]).toEqual([OTHER]);
+    expect(reasonsOf(events)).toBeUndefined();
+  });
+
+  it("have each reason once, at its newest event, the newest first", () => {
+    const events = [
+      warning("ControlPlaneUnhealthy", "2026-12-25T09:01:00Z", "old"),
+      warning("FailedCreate", "2026-12-25T09:02:00Z", "between"),
+      warning("ControlPlaneUnhealthy", "2026-12-25T09:03:00Z", "new"),
+      warning("ControlPlaneUnhealthy", "2026-12-25T09:02:30Z", "middle"),
+    ];
+
+    expect(warningsByUid(events).get(UID)).toEqual([
+      {
+        reason: "ControlPlaneUnhealthy",
+        lastSeen: { state: "written", text: "2026-12-25T09:03:00Z" },
+        instant: Date.UTC(2026, 11, 25, 9, 3),
+      },
+      {
+        reason: "FailedCreate",
+        lastSeen: { state: "written", text: "2026-12-25T09:02:00Z" },
+        instant: Date.UTC(2026, 11, 25, 9, 2),
+      },
+    ]);
+  });
+
+  it("are in the order of the section: by name at one instant, those with no time or with one that is not valid last", () => {
+    expect(
+      reasonsOf([
+        warning("NoTime", null, "z"),
+        warning("NotValid", "yesterday", "y"),
+        warning("SecondByName", LAST, "b"),
+        warning("FirstByName", LAST, "a"),
+      ]),
+    ).toEqual(["FirstByName", "SecondByName", "NotValid", "NoTime"]);
+    expect(warningsByUid([warning("NoTime", null, "z")]).get(UID)).toEqual([
+      { reason: "NoTime", lastSeen: undefined, instant: undefined },
+    ]);
+    expect(warningsByUid([warning("NotValid", "yesterday", "y")]).get(UID)).toEqual([
+      { reason: "NotValid", lastSeen: { state: "unavailable" }, instant: undefined },
+    ]);
+  });
+
+  it("read the time of the newer shape, that of the event and that of its series", () => {
+    expect(
+      reasonsOf([
+        warning("AtTheEvent", null, "a", { eventTime: AT }),
+        warning("InTheSeries", FIRST, "b", { series: { count: 2, lastObservedTime: OBSERVED } }),
+        warning("Last", LAST, "c"),
+      ]),
+    ).toEqual(["InTheSeries", "Last", "AtTheEvent"]);
+  });
+
+  it("have one entry with no reason for the events that name none", () => {
+    expect(reasonsOf([warning(undefined, LAST, "a"), warning("", FIRST, "b")])).toEqual([undefined]);
+  });
+
+  it("hold no message, of the two reasons kept back or of any other", () => {
+    const messages = ["ControlPlaneUnhealthy", "FailedDrainNode", "TopologyReconcileFailed"].map((reason, at) =>
+      warning(reason, LAST, `event-${at}`, { message: `the message ${at}` }),
+    );
+    const found = warningsByUid(messages).get(UID) ?? [];
+
+    expect(found).toHaveLength(3);
+    for (const each of found) expect(Object.keys(each).sort()).toEqual(["instant", "lastSeen", "reason"]);
+    expect(JSON.stringify(found)).not.toContain("the message");
   });
 });
 

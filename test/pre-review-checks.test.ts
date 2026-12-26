@@ -3,7 +3,7 @@
 // that it holds on and a case that it fails on. The readers are tried by the planted runs ("Seen failing").
 
 import { describe, expect, it } from "vitest";
-import { CATALOG, CLUSTERS_COLUMN_IDS, CLUSTERS_COLUMNS } from "../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, CLUSTERS_COLUMN_IDS, CLUSTERS_COLUMNS, TREE_COLUMNS } from "../e2e/scripts/pre-review-catalog.mts";
 import {
   CLUSTERS_TABLE,
   colorProblems,
@@ -1500,7 +1500,8 @@ describe("the focus into the details before Escape (P11)", () => {
 
 describe("an entry of a list that is still loading (P10)", () => {
   // The page of the Clusters as the host draws it while it loads: the head of the list from the first look, and the
-  // empty state, or the rows, only from the look `drawnAt`, or never.
+  // empty state, or the rows, only from the look `drawnAt`, or never. No tree is in the frame, so no cell of one shows
+  // the spinner of its events.
   const pageOf = (drawnAt: number, late: ".NoItems" | ".ItemListLayout .TableRow" = ".NoItems") => {
     let looks = 0;
     const root = {
@@ -1513,7 +1514,7 @@ describe("an entry of a list that is still loading (P10)", () => {
       },
     };
     const frame = {
-      getByTestId: () => root,
+      getByTestId: (testId: string) => (testId === "capi-tree-events-loading" ? { count: async () => 0 } : root),
       locator: () => ({ evaluateAll: async () => [] }),
       evaluate: async () => true,
     };
@@ -1557,6 +1558,55 @@ describe("an entry of a list that is still loading (P10)", () => {
 
     expect(await entryDrawn(page.frame, entryOf("every-state"), 150)).toBe(page.root);
     expect(page.looks()).toBe(0);
+  });
+});
+
+describe("an entry over a tree that still reads its events (SPEC-0017, P12)", () => {
+  // The page of a tree, or the details of a node over it, with every part of the entry from the first look, and in the
+  // frame, whatever subtree the entry reads, the spinner of the column Events of the tree until the look `readAt`, or
+  // for ever.
+  const treeOf = (readAt: number) => {
+    let looks = 0;
+    const root = {
+      waitFor: async () => undefined,
+      getByTestId: (testId: string) => ({ count: async () => (testId === "capi-events-loading" ? 0 : 1) }),
+      locator: (selector: string) => ({
+        count: async () => (selector === ".ItemListLayout" ? 0 : 1),
+        evaluateAll: async () => [...TREE_COLUMNS],
+      }),
+    };
+    const frame = {
+      getByTestId: (testId: string) =>
+        testId === "capi-tree-events-loading" ? { count: async () => (++looks >= readAt ? 0 : 1) } : root,
+      locator: () => ({ evaluateAll: async () => [] }),
+      evaluate: async () => true,
+    };
+
+    return { frame: frame as unknown as Frame, root: root as unknown as Locator, looks: () => looks };
+  };
+  // The first entry of each of the two places that show a tree.
+  const entries = (["cluster-tree", "node-details"] as const).map((place) => {
+    const entry = CATALOG.find((each) => each.place === place);
+
+    if (entry === undefined) throw new Error(`no entry of ${place}`);
+    return entry;
+  });
+
+  it("is drawn once no cell of the tree shows the spinner of its events, behind the details of a node too", async () => {
+    for (const entry of entries) {
+      const page = treeOf(3);
+
+      expect(await entryDrawn(page.frame, entry, 5000), entry.place).toBe(page.root);
+      expect(page.looks(), entry.place).toBe(3);
+    }
+  });
+
+  it("fails and names the events when the tree never ends reading them", async () => {
+    for (const entry of entries) {
+      await expect(entryDrawn(treeOf(Number.POSITIVE_INFINITY).frame, entry, 150)).rejects.toThrow(
+        `the events of ${entry.place} ${entry.state} to be read`,
+      );
+    }
   });
 });
 

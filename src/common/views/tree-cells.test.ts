@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, STATES } from "../../../test/fixture-sets";
 import { outlineText, resolved, treeSourceOf } from "../../../test/tree-sources";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import { poolsWithoutMachinesOf, StatusMemo } from "./context";
 import { treeNotices } from "./read-state";
 import {
+  COLUMN_TITLES,
   NOT_APPLICABLE,
   placeReasonWords,
   poolInfrastructureOf,
@@ -13,6 +14,7 @@ import {
   TREE_COLUMNS,
   treeCellsOf,
 } from "./tree-cells";
+import { eventsBelowOf, hasWarning } from "./tree-events";
 import { countsOf, rowsOf } from "./tree-rows";
 import { MACHINE_POOL_WORDS, ROLE_WORDS } from "./words";
 
@@ -22,6 +24,7 @@ import type { ClusterTree, NodeStatus, TreeNode } from "./cluster-tree";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
 import type { TreeCells } from "./tree-cells";
+import type { EventsRead } from "./tree-events";
 import type { NodeCounts } from "./tree-rows";
 
 // The cases of SPEC-0005, "Tests", "Unit", `tree-cells.test.ts` (P9, P10, P12): each column for each kind of node; each
@@ -31,6 +34,8 @@ import type { NodeCounts } from "./tree-rows";
 // IPAddress at seven levels; the cells of the node of a kind that cannot be read; the entries of a binding; and the
 // note of the MachinePools of unknown health. And those of SPEC-0010, "Tests", "Unit": the cells of the node of a
 // MachinePool, in the word of what its counters count (P4), with its ready Nodes (P16), and while it is deleting (P17).
+// And those of SPEC-0017 on the cell Events: what it takes from the cell Condition, and that no other cell changes with
+// it (P13); what it says of each node is in `tree-events.test.ts`.
 // A value that the fixtures do not hold is written by the case into a copy of a fixture, which the case says
 // (SPEC-0003, "Tests").
 
@@ -157,8 +162,18 @@ function rowText(cells: TreeCells): string {
 }
 
 describe("the columns of the tree (P9)", () => {
-  it("are seven, after the grammar of the list of SPEC-0004", () => {
-    expect(TREE_COLUMNS).toEqual(["name", "replicas", "version", "activity", "condition", "status", "age"]);
+  it("are eight, after the grammar of the list of SPEC-0004, Events between Status and Age (SPEC-0017, P10)", () => {
+    expect(TREE_COLUMNS).toEqual(["name", "replicas", "version", "activity", "condition", "status", "events", "age"]);
+    expect(TREE_COLUMNS.map((column) => COLUMN_TITLES[column])).toEqual([
+      "Name",
+      "Replicas",
+      "Version",
+      "Activity",
+      "Condition",
+      "Status",
+      "Events",
+      "Age",
+    ]);
   });
 });
 
@@ -1037,7 +1052,95 @@ describe("the counts and the note of the Cluster (P11)", () => {
   });
 });
 
+describe("the cell Events (SPEC-0017, P10, P12, P13)", () => {
+  const NO_EVENT: EventsRead = { state: "read", byUid: new Map() };
+  const cellsWith = (view: View, text: string, events?: EventsRead) => {
+    const row = rowsOf(view.tree, new Set(view.tree.nodes.keys())).find((each) => outlineText(each.node) === text);
+
+    if (row === undefined) throw new Error(`No row ${text}`);
+    return treeCellsOf(view.tree, row, {
+      status: view.statuses.get(row.node.id),
+      counts: view.counts.get(row.node.id),
+      events,
+    });
+  };
+
+  it("says of a node not read, of one not found and of the node of a kind the word of its cell Condition", () => {
+    const refused = stateView("healthy", { failures: { "bootstrap.cluster.x-k8s.io/KubeadmConfig": [REFUSED] } });
+
+    for (const [view, text, word] of [
+      [refused, "KubeadmConfig freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg [not read]", "Not read"],
+      [refused, "KubeadmConfigs [not read]", "Not read"],
+      [
+        stateView("deleting"),
+        "DevMachineTemplate freelens-capi-deleting-md-0-gq8t7 (template) [not found]",
+        "Not found",
+      ],
+    ] as const) {
+      const cells = cellsWith(view, text, NO_EVENT);
+
+      expect(cells.condition.own?.form === "words" ? cells.condition.own.words.text : undefined, text).toBe(word);
+      expect(cells.events.own, text).toMatchObject({ form: "words", text: word });
+    }
+  });
+
+  it("never takes the word of a cell Condition that says N/A: a template with no status has None", () => {
+    const text = "DevMachineTemplate freelens-capi-healthy-rclml (template)";
+
+    expect(conditionText(cellsWith(stateView("healthy"), text, NO_EVENT))).toBe("N/A");
+    expect(cellsWith(stateView("healthy"), text, NO_EVENT).events.own).toMatchObject({ text: "None" });
+  });
+
+  it("is the spinner on an object where no read of the events is given", () => {
+    expect(cellsWith(stateView("healthy"), "ClusterClass quick-start").events.own).toEqual({ form: "pending" });
+  });
+
+  it.each(STATES)("changes no other cell of a row of %s, whatever the events are (P13)", (state) => {
+    const objects = structuredClone(fixtureSetWithClass(state)) as unknown as Writable[];
+    const uids = objects.map((object, at) => {
+      const uid = `uid-${at}`;
+
+      Object.assign(object.metadata, { uid });
+      return uid;
+    });
+    const view = viewOf(objects, TREE_CLUSTERS[state]);
+    const warned: EventsRead = {
+      state: "read",
+      byUid: new Map(uids.map((uid) => [uid, [{ reason: "FailedCreate", lastSeen: undefined, instant: undefined }]])),
+    };
+    const below = eventsBelowOf(view.tree, warned);
+
+    for (const row of rowsOf(view.tree, new Set(view.tree.nodes.keys()))) {
+      const inputs = { status: view.statuses.get(row.node.id), counts: view.counts.get(row.node.id) };
+      const { events: _none, ...without } = treeCellsOf(view.tree, row, inputs);
+      const { events, ...others } = treeCellsOf(view.tree, row, {
+        ...inputs,
+        events: warned,
+        eventsBelow: below.get(row.node.id),
+      });
+
+      expect(others).toEqual(without);
+      expect(events.own?.form === "warning", outlineText(row.node)).toBe(hasWarning(view.tree, row.node, warned));
+      expect(events.below).toBe(below.get(row.node.id));
+    }
+    // The Cluster and every row with objects under it say something, so that the comparison is of cells that changed.
+    expect(below.get(view.tree.root.id)?.count).toBeGreaterThan(0);
+  });
+});
+
 describe("the words that the search matches (P15)", () => {
+  it("add the word Warning for a row whose cell Events says one, and no other word of that column (SPEC-0017, P10)", () => {
+    const view = stateView("healthy");
+
+    for (const node of view.tree.nodes.values()) {
+      const status = view.statuses.get(node.id);
+      const words = searchWordsOf(view.tree, node, status);
+
+      expect(searchWordsOf(view.tree, node, status, true)).toEqual([...words, "Warning"]);
+      expect(words.join(" ")).not.toMatch(/Warning|None|below/);
+    }
+  });
+
   it("join the words of the cells Version and Status to those of the name and the marks, never N/A", () => {
     const view = stateView("healthy");
     const node = view.tree.nodes.get("cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb") as TreeNode;

@@ -347,7 +347,8 @@ src/
                                  #   of the ClusterClasses and of the IP addresses, in page-stores.ts; the read of one
                                  #   KubeadmControlPlaneTemplate by its name, one `get` with no store
                                  #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of
-                                 #   the events of one object (events-read.ts; SPEC-0017, P2)
+                                 #   the events of one object, with the store of the Warning events of a tree
+                                 #   (events-read.ts; SPEC-0017, P2, P8)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
@@ -411,8 +412,10 @@ src/
                                  #   P5, P7 to P10, P12), the objects of each Cluster with the cell Where of its list
                                  #   (P6), the rows of the providers, which the overview and their page share
                                  #   (provider-rows.ts), with the cells, the search and the details of that page
-                                 #   (provider-cells.ts, provider-details.ts; SPEC-0016), and the rows, the states and
-                                 #   the words of the events of an object (events.ts; SPEC-0017, P3, P4, P6), each tested
+                                 #   (provider-cells.ts, provider-details.ts; SPEC-0016), the rows, the states and the
+                                 #   words of the events of an object (events.ts; SPEC-0017, P3, P4, P6), and what the
+                                 #   column Events of the tree says of each node and of the objects under it
+                                 #   (tree-events.ts; SPEC-0017, P9, P10), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
                                  #   does not allow it, by what React writes in the console
@@ -661,7 +664,12 @@ kind through the store of the host, as a dependent store of its list. The
 kinds of the view are a parameter of that read: the details and the panel pass
 those of SPEC-0004, and the tree of a Cluster its own, with the kinds of a
 provider that the references of what it read name and its ClusterClass in the
-namespace that the class reference of its Cluster names (SPEC-0005, P6). The
+namespace that the class reference of its Cluster names (SPEC-0005, P6). For the
+tree alone, that read holds one more store, of the Warning events of the
+namespace of the Cluster, which `src/renderer/reads/events-read.ts` makes with an
+API of its own: it builds it once its first loads have ended, as that of the
+TenantControlPlanes, so that the tree never waits for it, and refreshes it and
+ends it with the others (SPEC-0017, P8). The
 details of a Machine whose namespace the page of the Machines does not read
 pass a third set, `MACHINE_VIEW_KINDS` (SPEC-0008, P7): the read is then named
 after the Machine, finds its Cluster from `spec.clusterName` once the store of
@@ -1442,6 +1450,7 @@ of SPEC-0009.
   (`src/renderer/details/control-plane-template-details-drawer.tsx`). The panels in the details of the host do not use
   it, since the host draws the events of the object there itself (SPEC-0017, P7).
   - The rows, the states and every word of the section are computed in `src/common/views/events.ts`, over plain data,
+    but the permission, which the notices of a tree say too (`EVENTS_PERMISSION` of `src/common/views/read-state.ts`),
     and the component decides nothing. The message of an event reaches a view through `shownMessage` of
     `src/common/status/shown-message.ts` alone, which keeps back those that can repeat the configuration of a control
     plane (SPEC-0017, P4). The status model calls it too, where it reads a condition (SPEC-0014, P12).

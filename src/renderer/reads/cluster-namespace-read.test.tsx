@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { runInAction } from "mobx";
+import { autorun, runInAction } from "mobx";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
@@ -69,7 +69,7 @@ import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
-import type { StubApi } from "../../../test/freelens-extensions";
+import type { StubApi, StubWatch, StubWatchOptions } from "../../../test/freelens-extensions";
 import type { HostObject } from "../../../test/host-stores";
 import type {
   ClusterClassObject,
@@ -115,7 +115,8 @@ function serveOwn(objects: readonly HostObject[], failures: Partial<Record<strin
 // The stores that the view built since a count, but those of the read of the providers, which `start` holds and the
 // module of that read builds (SPEC-0006, P20), and those of the events of the Cluster, which the details of the
 // extension read by themselves, whoever reads the namespace (SPEC-0017, P2): their cases are in `events-read.test.ts`
-// and in `events-section.test.tsx`.
+// and in `events-section.test.tsx`. The store of the Warning events of the tree is among those of the read, which
+// `byKind` gives, and its cases stand under their own title below (SPEC-0017, P8).
 function builtSince(count: number): OwnStore[] {
   return (withoutProvidersRead(host.builtStores.slice(count)) as OwnStore[]).filter(({ api }) => api.kind !== "Event");
 }
@@ -564,6 +565,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
         "DevCluster",
         "DevMachine",
         "DevMachineTemplate",
+        "Event",
       ].sort(),
     );
     expect(read.reads.filter?.namespaces).toEqual([STATE]);
@@ -580,7 +582,9 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
 
     const kinds = byKind(read);
 
-    expect([...kinds.keys()].sort()).toEqual([...TREE_KINDS, "DevCluster", "DevMachine", "DevMachineTemplate"].sort());
+    expect([...kinds.keys()].sort()).toEqual(
+      [...TREE_KINDS, "DevCluster", "DevMachine", "DevMachineTemplate", "Event"].sort(),
+    );
     expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
     expect(kinds.get("KubeadmConfig")).toBeInstanceOf(KubeadmConfigStore);
     expect(kinds.get("KubeadmConfigTemplate")).toBeInstanceOf(KubeadmConfigTemplateStore);
@@ -1914,6 +1918,322 @@ describe("the TenantControlPlanes of a view of one Cluster (SPEC-0028, P15, P16)
     ]);
     // No node of the kind in the tree, and no row made of it (P13).
     expect([...treeOfRead(read).nodes.keys()].filter((id) => id.includes("TenantControlPlane"))).toEqual([]);
+    stop();
+  });
+});
+
+describe("the Warning events of the tree of a Cluster (SPEC-0017, P2, P8, P12, P13)", () => {
+  const EVENTS = "/api/v1/events";
+  const LIST_REFUSED = 'events is forbidden: User "reader" cannot list resource "events" in API group ""';
+  const WATCH_REFUSED = 'events is forbidden: User "reader" cannot watch resource "events" in API group ""';
+
+  // The store of the events of the tree, whose API is of the extension's own.
+  interface EventsStore extends OwnStore {
+    readonly api: OwnStore["api"] & {
+      readonly watches: StubWatch[];
+      watch(options: StubWatchOptions): () => void;
+    };
+    readonly query: { readonly fieldSelector?: string };
+    readonly items: { readonly length: number; push(item: unknown): void };
+  }
+
+  const event = (name: string, uid: string, how: { type?: string; namespace?: string } = {}) => ({
+    apiVersion: "v1",
+    kind: "Event",
+    metadata: { name, namespace: how.namespace ?? NAMESPACE, uid: `uid-of-${name}`, resourceVersion: "1" },
+    type: how.type ?? "Warning",
+    reason: `Reason-${name}`,
+    involvedObject: { kind: "Machine", name: "demo", uid },
+    lastTimestamp: "2026-01-01T00:00:00Z",
+  });
+
+  // What the client of the host throws for a list, as the store hands it on.
+  const answerOf = (code: number, message: string) =>
+    new Error(`Failed to load ${EVENTS}`, { cause: { kind: "Status", code, message } });
+
+  function serveEvents(items: readonly object[], failures: readonly Error[] = []) {
+    host.cluster.set(EVENTS, {
+      items: [...items],
+      failures: failures.map((error) => ({ namespace: NAMESPACE, error })),
+    });
+  }
+
+  // The end of what waits for the body of an answer, which takes more than the tasks of a promise.
+  async function answered() {
+    for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  const storeOf = (read: ClusterNamespaceRead) => byKind(read).get("Event") as unknown as EventsStore;
+  const controllerOf = (store: EventsStore): AbortController => store.subscribe.mock.lastCall?.[0].abortController;
+  const uidsOf = (read: ClusterNamespaceRead) => {
+    const events = read.events();
+
+    return events.state === "read" ? [...events.byUid.keys()] : events.state;
+  };
+
+  async function started(items: readonly object[] = [event("one", "uid-one")], failures: readonly Error[] = []) {
+    serveTree(objectsOfStates(["healthy"]));
+    serveEvents(items, failures);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    await settle();
+    return { read, stop, store: storeOf(read) };
+  }
+
+  // The watch that the store of the host asks its API for once it is subscribed, which the cluster refuses.
+  async function refuseWatch(store: EventsStore): Promise<StubWatch> {
+    store.api.watch({ namespace: NAMESPACE, abortController: controllerOf(store), callback: vi.fn() });
+
+    const watch = store.api.watches.at(-1) as StubWatch;
+
+    watch.options.callback?.(
+      null,
+      new Response(JSON.stringify({ kind: "Status", code: 403, message: WATCH_REFUSED }), { status: 403 }),
+    );
+    await act(answered);
+    return watch;
+  }
+
+  it("come from one store that is built once the first loads have ended, and is no part of them, with one list and one watch of type=Warning in the namespace of the Cluster alone", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    serveEvents([
+      event("one", "uid-one"),
+      event("normal", "uid-two", { type: "Normal" }),
+      event("elsewhere", "uid-three", { namespace: "default" }),
+    ]);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+    const releaseModels = host.deferLoads();
+    const stop = read.start();
+
+    await settle();
+    expect(read.firstLoadsEnded()).toBe(false);
+    expect(byKind(read).has("Event")).toBe(false);
+    expect(read.events()).toEqual({ state: "pending" });
+    expect(read.eventsKind()).toBeUndefined();
+
+    const releaseEvents = host.deferLoadsOf(EVENTS);
+
+    releaseModels();
+    await settle();
+    await settle();
+
+    // The tree is shown while the list of the events runs, and the refresh waits for it.
+    const store = storeOf(read);
+
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(read.firstLoadsRun()).toBe(true);
+    expect(read.events()).toEqual({ state: "pending" });
+    expect(store.loadAll).toHaveBeenCalledTimes(1);
+    expect(store.subscribe).not.toHaveBeenCalled();
+
+    releaseEvents();
+    await settle();
+    expect(read.firstLoadsRun()).toBe(false);
+    expect(uidsOf(read)).toEqual(["uid-one"]);
+    expect(store.loadAll.mock.calls.map(([options]) => options.namespaces)).toEqual([[NAMESPACE]]);
+    expect(store.query.fieldSelector).toBe("type=Warning");
+    expect(store.subscribe).toHaveBeenCalledTimes(1);
+    store.api.watch({ namespace: NAMESPACE, abortController: controllerOf(store), callback: vi.fn() });
+
+    const url = new URL(store.api.watches[0].url, "https://cluster");
+
+    expect(url.pathname).toBe(`/api/v1/namespaces/${NAMESPACE}/events`);
+    expect(url.searchParams.get("fieldSelector")).toBe("type=Warning");
+    expect((host.builtStores.slice(built) as OwnStore[]).filter(({ api }) => api.apiBase === EVENTS)).toHaveLength(1);
+    expect(host.registerStore).not.toHaveBeenCalled();
+    stop();
+    expect(controllerOf(store).signal.aborted).toBe(true);
+    expect(store.api.watches[0].ended).toBe(true);
+  });
+
+  it.each([
+    ["a Cluster", CLUSTER_VIEW_KINDS, NAME],
+    ["a Machine", MACHINE_VIEW_KINDS, `${NAME}-d2lgq-zqlcx`],
+    ["a MachinePool", MACHINE_POOL_VIEW_KINDS, "none"],
+    ["a ClusterClass", CLUSTER_CLASS_VIEW_KINDS, "quick-start"],
+  ] as const)("are read by no view of %s", async (_, kinds, name) => {
+    serveTree(objectsOfStates(["healthy"]));
+    serveEvents([event("one", "uid-one")]);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(NAMESPACE, name, kinds);
+    const stop = read.start();
+
+    await settle();
+    await settle();
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect((host.builtStores.slice(built) as OwnStore[]).filter(({ api }) => api.kind === "Event")).toEqual([]);
+    expect(read.events()).toEqual({ state: "pending" });
+    expect(read.eventsKind()).toBeUndefined();
+    stop();
+  });
+
+  it.each([
+    ["refused", answerOf(403, LIST_REFUSED), true, LIST_REFUSED],
+    ["failed", new Error("socket hang up"), false, "socket hang up"],
+  ] as const)(
+    "a list that is %s is held with its message, starts no watch, and leaves the first loads and the kinds of the view as they are",
+    async (_, error, refused, message) => {
+      const { read, stop, store } = await started([event("one", "uid-one")], [error]);
+      const kind = read.eventsKind();
+
+      expect(read.events()).toEqual({ state: "held", messages: [message] });
+      expect(store.subscribe).not.toHaveBeenCalled();
+      expect(read.firstLoadsEnded()).toBe(true);
+      expect(read.firstLoadsRun()).toBe(false);
+      expect(kind).toEqual({
+        key: storeKey(store),
+        kind: "Event",
+        noun: "events",
+        feeds: "events",
+        group: "",
+        resource: "events",
+      });
+      expect(read.reads.kinds[kind?.key ?? ""]?.loadHold?.failures).toEqual([{ refused, message }]);
+      // The details of the root read the kinds of the view for what they leave out: none of it is of the events (P6).
+      expect(read.kinds().length).toBeGreaterThan(10);
+      expect(read.kinds().map((each) => each.kind)).not.toContain("Event");
+      expect(readFailuresOf(read.reads, read.kinds(), NAMESPACE)).toEqual([]);
+
+      // A refresh that has the same answer says it once.
+      host.cluster.get(EVENTS)?.failures.push({ namespace: NAMESPACE, error });
+      act(() => read.refresh());
+      await settle();
+      expect(read.reads.kinds[kind?.key ?? ""]?.refreshHold?.failures).toHaveLength(1);
+      expect(read.events()).toEqual({ state: "held", messages: [message] });
+      stop();
+    },
+  );
+
+  it("a refresh that fails holds them, its store emptied and its watch ended with no other, and one that works gives them again and follows them", async () => {
+    const { read, stop, store } = await started();
+    const first = controllerOf(store);
+
+    expect(uidsOf(read)).toEqual(["uid-one"]);
+    host.cluster.get(EVENTS)?.failures.push({ namespace: NAMESPACE, error: answerOf(403, LIST_REFUSED) });
+    act(() => read.refresh());
+    await settle();
+
+    expect(read.events()).toEqual({ state: "held", messages: [LIST_REFUSED] });
+    expect(store.items).toHaveLength(0);
+    expect(first.signal.aborted).toBe(true);
+    expect(store.loadAll).toHaveBeenCalledTimes(2);
+    expect(store.subscribe).toHaveBeenCalledTimes(1);
+
+    act(() => read.refresh());
+    await settle();
+    expect(uidsOf(read)).toEqual(["uid-one"]);
+    expect(store.loadAll).toHaveBeenCalledTimes(3);
+    expect(store.subscribe).toHaveBeenCalledTimes(2);
+    expect(storeOf(read)).toBe(store);
+    stop();
+  });
+
+  it("are held while a reload of their watch fails, and given again once it works", async () => {
+    const { read, stop, store } = await started();
+
+    act(() => store.failReload(new Error("socket hang up")));
+    expect(read.events()).toEqual({ state: "held", messages: ["socket hang up"] });
+    act(() => store.recoverReload());
+    expect(uidsOf(read)).toEqual(["uid-one"]);
+    stop();
+  });
+
+  it("stay as they were read when the cluster refuses their watch, which is ended and told until a refresh or a new start", async () => {
+    const { read, stop, store } = await started();
+    const first = controllerOf(store);
+
+    expect(read.eventsRefusal()).toBeUndefined();
+
+    const watch = await refuseWatch(store);
+
+    expect(read.eventsRefusal()).toEqual({ refused: true, message: WATCH_REFUSED });
+    expect(watch.ended).toBe(true);
+    expect(first.signal.aborted).toBe(true);
+    expect(uidsOf(read)).toEqual(["uid-one"]);
+
+    act(() => read.refresh());
+    expect(read.eventsRefusal()).toBeUndefined();
+    await settle();
+    expect(controllerOf(store).signal.aborted).toBe(false);
+    expect(store.subscribe).toHaveBeenCalledTimes(2);
+
+    await refuseWatch(store);
+    expect(read.eventsRefusal()).toEqual({ refused: true, message: WATCH_REFUSED });
+    stop();
+
+    const again = read.start();
+
+    expect(read.eventsRefusal()).toBeUndefined();
+    await settle();
+
+    // A refusal that comes after the end of the effect says nothing.
+    const late = controllerOf(store);
+
+    store.api.watch({ namespace: NAMESPACE, abortController: late, callback: vi.fn() });
+    again();
+    store.api.watches
+      .at(-1)
+      ?.options.callback?.(null, new Response(JSON.stringify({ message: WATCH_REFUSED }), { status: 403 }));
+    await act(answered);
+    expect(late.signal.aborted).toBe(true);
+    expect(read.eventsRefusal()).toBeUndefined();
+  });
+
+  it("follow their watch with no other index of the context, and are gathered by object once for each change of them", async () => {
+    const { read, stop, store } = await started();
+    const index = read.index();
+    const seen: unknown[] = [];
+    const end = autorun(() => {
+      const events = read.events();
+
+      seen.push(events.state === "read" ? events.byUid : events.state);
+    });
+
+    // A render between two changes reads what was gathered.
+    expect(read.events()).toMatchObject({ state: "read" });
+    expect((read.events() as { byUid?: unknown }).byUid).toBe(seen[0]);
+
+    act(() => runInAction(() => store.items.push(event("two", "uid-two"))));
+    expect(seen).toHaveLength(2);
+    expect(uidsOf(read)).toEqual(["uid-one", "uid-two"]);
+    expect(read.index()).toBe(index);
+    end();
+    stop();
+  });
+
+  it("are read by one store and one read when the effect runs twice, as Freelens dev runs it", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    serveEvents([event("one", "uid-one")]);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+
+    read.start()();
+
+    const first = read.start();
+
+    await settle();
+    await settle();
+    first();
+
+    const stop = read.start();
+
+    await settle();
+    await settle();
+
+    const stores = (host.builtStores.slice(built) as OwnStore[]).filter(({ api }) => api.kind === "Event");
+
+    expect(stores).toHaveLength(1);
+    expect(stores[0].subscribe.mock.calls.map(([options]) => options.abortController.signal.aborted)).toEqual([
+      true,
+      false,
+    ]);
     stop();
   });
 });

@@ -14,6 +14,7 @@ declare const classNames: {
   readonly activity: "activity";
   readonly condition: "condition";
   readonly status: "status";
+  readonly events: "events";
   readonly age: "age";
   readonly content: "content";
   readonly indent: "indent";
