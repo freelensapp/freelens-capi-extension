@@ -17,6 +17,7 @@ import {
   machinePoolObjectReferencesOf,
   machineReferencesOf,
   objectReferenceOf,
+  opensInTree,
   providerTemplateReferencesOf,
   resolveReference,
   targetReadOf,
@@ -419,6 +420,16 @@ describe("the references that the tree follows (SPEC-0005, P6, P7, P8)", () => {
         "spec.template.spec.bootstrap.configRef template bootstrap.cluster.x-k8s.io/ExampleConfigTemplate/one",
       ]);
     }
+  });
+
+  it("open in the tree for the two bootstrap kinds of Cluster API that only the tree lists, by their group and kind (SPEC-0009, P11)", () => {
+    const bootstrap = "bootstrap.cluster.x-k8s.io";
+
+    expect(opensInTree(bootstrap, "KubeadmConfig")).toBe(true);
+    expect(opensInTree(bootstrap, "KubeadmConfigTemplate")).toBe(true);
+    expect(opensInTree(bootstrap, "ExampleConfigTemplate")).toBe(false);
+    expect(opensInTree("bootstrap.dev.example", "KubeadmConfigTemplate")).toBe(false);
+    expect(opensInTree("bootstrap.dev.example", "KubeadmConfig")).toBe(false);
   });
 
   it("are the template of the Machines of a control plane, by the field of its contract", () => {

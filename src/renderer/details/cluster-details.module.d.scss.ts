@@ -44,5 +44,9 @@ declare const classNames: {
   readonly patchLines: "patchLines";
   readonly patchLine: "patchLine";
   readonly patchVersion: "patchVersion";
+  readonly sets: "sets";
+  readonly revision: "revision";
+  readonly version: "version";
+  readonly machines: "machines";
 };
 export = classNames;

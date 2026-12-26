@@ -569,6 +569,175 @@ describe("the Status section of a MachineDeployment, from its row (SPEC-0009, Th
     expect(section.summary).toBeUndefined();
     expect(section.phase).toBeUndefined();
   });
+
+  // The name of each activity, its message, line by line, and the words beside it.
+  const wordsOf = (state: string, change?: (deployment: Writable) => void) =>
+    machineDeploymentStatusSection(rowOf(setOf(state), change)).activities.map(({ name, lines, remark }) => ({
+      name,
+      lines: lines?.map(({ text }) => text),
+      remark,
+    }));
+  const none = { lines: undefined, remark: undefined };
+
+  it("nests under each activity the whole message of its condition, but under Provisioning, which a Machine gives it", () => {
+    expect(wordsOf("rolling-out")).toEqual([
+      { name: "Provisioning", ...none },
+      {
+        name: "Rolling out",
+        lines: ["Rolling out 2 not up-to-date replicas", "MachineDeployment spec.rolloutAfter expired"],
+        remark: undefined,
+      },
+      { name: "Scaling down", lines: ["Scaling down from 3 to 2 replicas"], remark: undefined },
+    ]);
+    expect(wordsOf("scaling-up-held")).toEqual([
+      { name: "Scaling up", lines: ["Scaling up from 1 to 2 replicas"], remark: undefined },
+    ]);
+    expect(wordsOf("remediation").find(({ name }) => name === "Remediating")?.lines).toHaveLength(2);
+  });
+
+  it("keeps the message of a deletion in its stage, and says it once", () => {
+    const section = machineDeploymentStatusSection(rowOf(setOf("deleting")));
+
+    expect(section.activities[0].stage?.lines.map(({ text }) => text)).toEqual(["Deleting 1 Machine"]);
+    expect(wordsOf("deleting")).toEqual([{ name: "Deleting", ...none }]);
+  });
+
+  it("says what follows from each form of pause, the first line of RollingOut left out of a paused rollout", () => {
+    expect(wordsOf("paused")).toEqual([
+      {
+        name: "Paused",
+        lines: ["Cluster spec.paused is set to true"],
+        remark: "Nothing of this MachineDeployment is reconciled meanwhile.",
+      },
+    ]);
+    expect(
+      wordsOf("rolling-out", (deployment) => {
+        deployment.spec.paused = true;
+      }).find(({ name }) => name === "Rollout paused"),
+    ).toEqual({
+      name: "Rollout paused",
+      lines: ["MachineDeployment spec.rolloutAfter expired"],
+      remark: "Paused by spec.paused of this MachineDeployment. The rollouts stop, and the object still scales.",
+    });
+  });
+
+  it("has no line for an activity whose condition says nothing", () => {
+    const silent = (deployment: Writable) => {
+      deployment.status.conditions.find(({ type }: { type: string }) => type === "ScalingUp").message = "";
+    };
+
+    expect(wordsOf("scaling-up-held", silent)).toEqual([{ name: "Scaling up", ...none }]);
+  });
+
+  it("gives them from the row alone: the Status that the tree makes alike for the nodes of every kind has neither", () => {
+    for (const state of ["rolling-out", "paused", "remediation", "scaling-up-held", "machine-pools"]) {
+      const view = stateView(state);
+
+      for (const node of view.tree.nodes.values()) {
+        if (node.form !== "object") continue;
+        for (const activity of detailsOf(view, node.id).status?.activities ?? []) {
+          expect(Object.keys(activity), node.id).not.toContain("lines");
+          expect(Object.keys(activity), node.id).not.toContain("remark");
+        }
+      }
+    }
+  });
+});
+
+// What the node of a MachineDeployment gives the sections that every view of one shares, in the place of its facts
+// (SPEC-0009, P7).
+describe("the node of a MachineDeployment (SPEC-0009, P7)", () => {
+  const STATE = "rolling-out";
+  const DEPLOYMENT = "cluster.x-k8s.io/MachineDeployment/freelens-capi-rolling-out-md-0-t96dp";
+  const BOOTSTRAP = "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/freelens-capi-rolling-out-md-0-zq7j4";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-rolling-out-md-0-hcxz5";
+  const ofNode = (details: NodeDetails) => {
+    if (details.machineDeployment === undefined) throw new Error("The node has no MachineDeployment");
+    return details.machineDeployment;
+  };
+
+  it("gives no facts, and the row that its page builds, from what the tree read and computed", () => {
+    for (const options of [{}, { pending: ["cluster.x-k8s.io/Machine"] }]) {
+      const source = treeSourceOf(setOf(STATE) as unknown as KubeObjectData[], options);
+      const view = stateView(STATE, options);
+      const details = detailsOf(view, DEPLOYMENT);
+      const { row } = ofNode(details);
+      const page = machineDeploymentRowOf(
+        indexContext({ ...source.objects, clusters: source.clusters }),
+        named(setOf(STATE), "MachineDeployment") as unknown as MachineDeploymentObject,
+        CAPTURE,
+        new StatusMemo(),
+      );
+
+      expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+      expect(details.facts).toEqual([]);
+      // The current MachineSet is for the list alone (P2).
+      expect({ ...row, inputs: undefined }).toEqual({ ...page, inputs: undefined, current: undefined });
+      expect(row.pending).toBe("pending" in options);
+      expect(row.status).toBe(view.statuses.get(DEPLOYMENT)?.status);
+    }
+  });
+
+  it("says which inputs of the model the tree gave it", () => {
+    const given = {
+      cluster: "given",
+      machineSets: "given",
+      machines: "given",
+      healthChecks: "given",
+      controllers: "not-read",
+    };
+    const inputs = (options: TreeSourceOptions) => ofNode(detailsOf(stateView(STATE, options), DEPLOYMENT)).row.inputs;
+
+    expect(inputs({})).toEqual(given);
+    expect(inputs({ providers: providersOf(source("deployments", [])) })).toEqual({ ...given, controllers: "given" });
+    expect(inputs({ failures: { "cluster.x-k8s.io/Machine": [REFUSED] } })).toEqual({
+      ...given,
+      machineSets: "not-read",
+      machines: "not-read",
+    });
+  });
+
+  it("holds the nodes of its two templates, and none for one that it does not name", () => {
+    const objects = setOf(STATE);
+
+    named(objects, "MachineDeployment").spec.template.spec.bootstrap = { dataSecretName: "mine" };
+    expect(ofNode(detailsOf(stateView(STATE), DEPLOYMENT)).references).toEqual({
+      bootstrap: BOOTSTRAP,
+      infrastructure: INFRASTRUCTURE,
+    });
+    expect(ofNode(detailsOf(viewOf(objects, TREE_CLUSTERS[STATE]), DEPLOYMENT)).references).toEqual({
+      bootstrap: undefined,
+      infrastructure: INFRASTRUCTURE,
+    });
+  });
+
+  it("hands on what the tree computed for each node, by its identity", () => {
+    const view = stateView(STATE);
+    const node = view.tree.nodes.get(DEPLOYMENT) as ObjectNode;
+    const status = view.statuses.get(DEPLOYMENT);
+    const conditions = view.memo.conditions(node.object, status?.context ?? { now: CAPTURE }, status?.key ?? "");
+    const given = nodeDetailsOf(view.tree, node, { status, conditions, statusOf: (id) => view.statuses.get(id) });
+    const set = "cluster.x-k8s.io/MachineSet/freelens-capi-rolling-out-md-0-t96dp-k525t";
+
+    expect(ofNode(given).statusOf(set)).toBe(view.statuses.get(set));
+    expect(ofNode(given).statusOf(set)).toBeDefined();
+    expect(ofNode(detailsOf(view, DEPLOYMENT)).statusOf(set)).toBeUndefined();
+  });
+
+  it("is that of a MachineDeployment that the tree evaluated alone: no other kind has it, nor one not evaluated yet", () => {
+    const view = stateView(STATE);
+    const node = view.tree.nodes.get(DEPLOYMENT) as ObjectNode;
+
+    for (const { id, form } of view.tree.nodes.values()) {
+      if (form !== "object" || id === DEPLOYMENT || id === view.tree.root.id) continue;
+      expect(detailsOf(view, id).machineDeployment, id).toBeUndefined();
+    }
+
+    const waiting = nodeDetailsOf(view.tree, node, { status: undefined, conditions: undefined });
+
+    expect(waiting.machineDeployment).toBeUndefined();
+    expect(waiting.facts).toEqual([]);
+  });
 });
 
 // The Status section of a MachineSet (SPEC-0009, "The details", Status; "Pull requests", 3), which the drawer of its
@@ -791,7 +960,6 @@ describe("the node of a MachinePool (SPEC-0010, P1)", () => {
     const pools = stateView(STATE);
 
     expect(deployment.machinePool).toBeUndefined();
-    expect(deployment.facts.length).toBeGreaterThan(0);
     expect(detailsOf(view, machine(WORKER)).machinePool).toBeUndefined();
     expect(
       nodeDetailsOf(pools.tree, pools.tree.nodes.get(POOL) as ObjectNode, { status: undefined, conditions: undefined })
@@ -995,10 +1163,10 @@ describe("the status of a node (P17)", () => {
 describe("the facts of each kind (P17)", () => {
   const view = stateView("healthy");
 
-  it("of a MachineDeployment and a MachineSet: every counter with its unit, the version, and the templates as links", () => {
-    const deployment = detailsOf(view, "cluster.x-k8s.io/MachineDeployment/freelens-capi-healthy-md-0-m9x7h");
+  it("of a MachineSet: every counter with its unit, the version, and the templates as links", () => {
+    const machineSet = detailsOf(view, "cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb");
 
-    expect(factOf(deployment, "Machines")).toEqual({
+    expect(factOf(machineSet, "Machines")).toEqual({
       name: "Machines",
       form: "counters",
       counters: [
@@ -1010,8 +1178,9 @@ describe("the facts of each kind (P17)", () => {
       ],
       unit: "Machines",
     });
-    expect(factOf(deployment, "Version")).toMatchObject({ text: "v1.37.0" });
-    expect(factOf(deployment, "Templates")).toEqual({
+    expect(factOf(machineSet, "Version")).toMatchObject({ text: "v1.37.0" });
+    // The MachineSet names the templates of its MachineDeployment, under which they sit: its details link to their rows.
+    expect(factOf(machineSet, "Templates")).toEqual({
       name: "Templates",
       form: "links",
       links: [
@@ -1026,12 +1195,6 @@ describe("the facts of each kind (P17)", () => {
           field: "spec.template.spec.bootstrap.configRef",
         },
       ],
-    });
-    // The MachineSet names the same templates, which sit under the MachineDeployment: its details link to their rows.
-    expect(
-      factOf(detailsOf(view, "cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb"), "Templates"),
-    ).toMatchObject({
-      links: [{ node: "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-md-0-xp9c7" }, {}],
     });
   });
 

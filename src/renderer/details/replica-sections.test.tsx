@@ -19,8 +19,9 @@ import type { ReplicasSetBy } from "../../common/views/replica-cells";
 // specs take them: the answer to who sets the replicas of a MachineSet, its controller (SPEC-0009, P8), and the rows of
 // a template in the section of another title, as the classes of a ClusterClass have them (SPEC-0012, "The details", 6
 // and 7); and the label of a version that comes from a deprecated field (SPEC-0028, P11), and the row Topology with the
-// test id of the caller (SPEC-0010, P1; SPEC-0011, P5); and the count of the Machines in each of its states (SPEC-0010,
-// P9; SPEC-0011, P10). What the module draws of a MachinePool is in `machine-pool-details.test.tsx`.
+// test id of the caller (SPEC-0010, P1; SPEC-0011, P5); and the count of the Machines in each of its states (SPEC-0009,
+// P10; SPEC-0010, P9; SPEC-0011, P10). What the module draws of a MachinePool is in `machine-pool-details.test.tsx`, and
+// of a MachineDeployment in `machine-deployment-details.test.tsx`.
 
 const seconds = (milliseconds: number) => `${milliseconds / 1000}s`;
 
@@ -161,7 +162,7 @@ describe("the rows of a template (SPEC-0010, P2)", () => {
   });
 });
 
-describe("the count of the Machines that an object controls (SPEC-0010, P9; SPEC-0011, P10)", () => {
+describe("the count of the Machines that an object controls (SPEC-0009, P10; SPEC-0010, P9; SPEC-0011, P10)", () => {
   const open = vi.fn();
   const DOOR = { open, opens: "owner:cluster.x-k8s.io/MachinePool/one/pool" } as const;
   const show = (machines: MachineCounts, door: typeof DOOR | undefined = DOOR) =>
@@ -190,7 +191,9 @@ describe("the count of the Machines that an object controls (SPEC-0010, P9; SPEC
     expect(button.getAttribute("aria-label")).toBe("Open the 3 Machines of MachinePool pool");
     expect(button.getAttribute("data-capi-opens")).toBe(DOOR.opens);
     expect(screen.getByTestId("capi-any-machine-counts-tooltip").textContent).toBe("how they are found");
-    expect(screen.getByText("after the count")).toBeDefined();
+    expect(
+      button.compareDocumentPosition(screen.getByText("after the count")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(button);
     expect(open).toHaveBeenCalledTimes(1);
     cleanup();

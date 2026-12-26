@@ -62,7 +62,7 @@ import { ConditionsView, Pending, Section, TextButton, ViewState, viewHostOf } f
 import { ObjectEvents } from "./events-section";
 import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
-import { duration, MetadataView, useClock } from "./reference-sections";
+import { duration, MetadataView, TableBox, useClock } from "./reference-sections";
 import { TemplateRowsView, Words } from "./replica-sections";
 
 import type { ReactElement, ReactNode } from "react";
@@ -482,16 +482,6 @@ function GatesView({ gates }: { gates: ClusterClassDetails["availabilityGates"] 
 
 // The two tables ("The details", 9 and 10; P16)
 
-// The box of a table, which scrolls sideways alone when it is narrower than the floor of the table: Tab reaches it, and
-// the arrow keys scroll it.
-function TableBox({ label, children }: { label: string; children: ReactElement }) {
-  return (
-    <section className={styles.tableBox} aria-label={label} tabIndex={0} data-testid={`${TEST_IDS}-table-box`}>
-      {children}
-    </section>
-  );
-}
-
 const COLUMN_CLASSES: Readonly<
   Record<(typeof VARIABLE_COLUMNS)[number]["id"] | (typeof PATCH_COLUMNS)[number]["id"], string>
 > = {
@@ -526,7 +516,7 @@ function variableCells(row: ClassVariableRow): Record<(typeof VARIABLE_COLUMNS)[
 
 function VariablesTable({ group: { heading, rows } }: { group: ClassVariableGroup }) {
   return (
-    <TableBox label={heading === undefined ? "Variables" : `Variables, ${heading}`}>
+    <TableBox label={heading === undefined ? "Variables" : `Variables, ${heading}`} testIds={TEST_IDS}>
       <Table className={`${styles.table} ${styles.classVariables}`} scrollable={false}>
         <TableHead flat sticky={false}>
           {VARIABLE_COLUMNS.map(({ id, title }) => (
@@ -617,7 +607,7 @@ function PatchesView({ rows }: { rows: readonly ClassPatchRow[] }) {
     <div data-testid={`${TEST_IDS}-patches`}>
       <DrawerTitle>Patches</DrawerTitle>
       <p className={styles.remark}>{WORDS.patchesOrder}</p>
-      <TableBox label="Patches">
+      <TableBox label="Patches" testIds={TEST_IDS}>
         <Table className={`${styles.table} ${styles.classPatches}`} scrollable={false}>
           <TableHead flat sticky={false}>
             {PATCH_COLUMNS.map(({ id, title }) => (

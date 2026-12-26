@@ -12,14 +12,14 @@
 // of `tenant.ts` reads from its parent. And the KubeadmConfigs of SPEC-0008 (decided by the maintainer on 2026-12-08):
 // the page of the Machines and the read of one Machine name no KubeadmConfig kind for a list, and take the references
 // of a Machine through the one function that leaves the KubeadmConfig out; and so do, for a MachinePool, its page, its
-// details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12): the page of
-// the MachineDeployments names no such kind for a list either, and takes the references of a MachineDeployment through
-// the one function that leaves it out. The page of the control planes is held to the same rule (SPEC-0011, P13). And the
-// "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the host, `events-read.ts`,
-// and one reads what an Event says, `events.ts` of the views, which gives no message but through `shownMessage`. And the
-// endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`,
-// checked in the two folders of the model too. The test reads the files with the modules of Node, which tests may import
-// (AGENTS.md, "Biome").
+// details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12, P13): the
+// page of the MachineDeployments, its details and the read of one name no such kind for a list either, nor does the
+// page of the MachineSets, and each takes the references of its objects through the one function that leaves it out.
+// The page of the control planes is held to the same rule (SPEC-0011, P13). And the "Safety" of SPEC-0017: one module
+// names the API, the store or the model of the Events of the host, `events-read.ts`, and one reads what an Event says,
+// `events.ts` of the views, which gives no message but through `shownMessage`. And the endpoint and the settings of an
+// ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`, checked in the two folders of the
+// model too. The test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -421,16 +421,19 @@ const MACHINE_POOL_READS: readonly ModulePart[] = [
   },
 ];
 
-// The rule of the KubeadmConfigTemplates for the pages of the MachineDeployments and of the MachineSets (SPEC-0009,
-// P12, "Safety"): the list of the kind returns, in clear, the content of the files that the spec of each holds, so the
-// tree alone lists it. Each page, what it takes of `replica-list.tsx` and of `kind-list.tsx`, its drawer with the shell
-// and the frame that it takes, the model of its kind and the parts of `page-stores.ts` that name its kinds and make
-// their stores name no KubeadmConfigTemplate for a list, by its model, its store, its key among the kinds of a view or
-// its plural, its definition by its name among them, and no KubeadmConfig, and take the references of an object through
-// `providerTemplateReferencesOf`, which leaves the KubeadmConfigTemplate out, never through the functions that
-// `EVERY_POOL_REFERENCE` finds, which name it. The stores themselves are proved by behaviour:
-// `reads/page-stores.test.ts` and the test of each page give an object that names a KubeadmConfigTemplate and expect no
-// store of the kind.
+// The rule of the KubeadmConfigTemplates for the pages of the MachineDeployments and of the MachineSets, and for the
+// details and the read of one MachineDeployment (SPEC-0009, P12, P13, "Safety"): the list of the kind returns, in
+// clear, the content of the files that the spec of each holds, so the tree alone lists it. Each page, what it takes of
+// `replica-list.tsx` and of `kind-list.tsx`, its drawer with the frame that it takes and the shell of the kinds whose
+// details are not there yet, the view of one MachineDeployment and the functions of its sections, with the count of its
+// Machines, the model of its kind, the parts of `page-stores.ts` that name its kinds and make their stores, and those
+// of the read of one MachineDeployment (`MACHINE_DEPLOYMENT_VIEW_KINDS`, and the references by which it reads what its
+// object names, `#machineDeploymentProviders`) name no KubeadmConfigTemplate for a list, by its model, its store, its
+// key among the kinds of a view or its plural, its definition by its name among them, and no KubeadmConfig, and take
+// the references of an object through `providerTemplateReferencesOf`, which leaves the KubeadmConfigTemplate out, never
+// through the functions that `EVERY_POOL_REFERENCE` finds, which name it. The stores themselves are proved by
+// behaviour: `reads/page-stores.test.ts`, `reads/cluster-namespace-read.test.tsx` and the test of each page give an
+// object that names a KubeadmConfigTemplate and expect no store of the kind.
 const KUBEADM_TEMPLATE_LIST =
   /\bKubeadmConfig(?:Template)?(?:Store)?\b|\bkubeadmConfig(?:Template)?s\b|["'`]kubeadmconfig(?:template)?s(?:["'`]|\.)/;
 const PROVIDER_TEMPLATE_REFERENCES = /\bproviderTemplateReferencesOf\s*\(/;
@@ -452,6 +455,9 @@ const REPLICA_LIST_READS: readonly ModulePart[] = [
 const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "machine-deployments-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "details", "machine-deployment-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "machine-deployment-details.tsx"), references: false },
+  { module: join("common", "views", "machine-deployment-details.ts"), references: false },
+  { module: join("common", "views", "machine-counts.ts"), references: false },
   {
     module: join("renderer", "api", "machine-deployment", "machine-deployment-v1beta2.ts"),
     references: false,
@@ -460,6 +466,18 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function machineDeploymentPageKinds(",
     to: "\n}\n",
+    references: true,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const MACHINE_DEPLOYMENT_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "  #machineDeploymentProviders(",
+    to: "\n  }\n",
     references: true,
   },
   ...REPLICA_LIST_READS,
@@ -824,7 +842,7 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
         parts.map((part) => [noun, `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`, part]),
     ),
   )(
-    "are named for a list, as their templates, nowhere in the page of the %s (SPEC-0009, P12): %s",
+    "are named for a list, as their templates, nowhere in the page of the %s, in its details or in what they read (SPEC-0009, P12, P13): %s",
     (_noun, _name, part) => {
       const code = partOf(modules, part as ModulePart);
 

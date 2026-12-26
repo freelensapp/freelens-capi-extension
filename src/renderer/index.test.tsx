@@ -41,6 +41,7 @@ import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
 import type { ReactNode } from "react";
 
 import type * as ClusterClassDetailsModule from "./details/cluster-class-details";
+import type * as MachineDeploymentDetailsModule from "./details/machine-deployment-details";
 import type * as MachinePoolDetailsModule from "./details/machine-pool-details";
 import type * as ClusterClassesModule from "./pages/cluster-classes-page-v1beta2";
 import type * as TreeModule from "./pages/cluster-tree-page";
@@ -61,8 +62,9 @@ const machineDeploymentsProps = vi.hoisted(() => [] as unknown[]);
 const machineSetsProps = vi.hoisted(() => [] as unknown[]);
 const machinePoolsProps = vi.hoisted(() => [] as unknown[]);
 const clusterClassesProps = vi.hoisted(() => [] as unknown[]);
-// The props that the registration gives the panel of the MachinePools and that of the ClusterClasses, recorded around
-// each.
+// The props that the registration gives the panels of the MachineDeployments, of the MachinePools and of the
+// ClusterClasses, recorded around each.
+const machineDeploymentPanelProps = vi.hoisted(() => [] as unknown[]);
 const machinePoolPanelProps = vi.hoisted(() => [] as unknown[]);
 const clusterClassPanelProps = vi.hoisted(() => [] as unknown[]);
 
@@ -74,6 +76,18 @@ vi.mock("./details/cluster-class-details", async (importOriginal) => {
     ClusterClassPanel: (props: ClusterClassDetailsModule.ClusterClassPanelProps) => {
       clusterClassPanelProps.push(props);
       return <actual.ClusterClassPanel {...props} />;
+    },
+  };
+});
+
+vi.mock("./details/machine-deployment-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof MachineDeploymentDetailsModule>();
+
+  return {
+    ...actual,
+    MachineDeploymentPanel: (props: MachineDeploymentDetailsModule.MachineDeploymentPanelProps) => {
+      machineDeploymentPanelProps.push(props);
+      return <actual.MachineDeploymentPanel {...props} />;
     },
   };
 });
@@ -211,24 +225,26 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // for in the sidebar of a frame before they open a page of the extension, by the id that the host gives it ("Notes and
 // deviations"). And those of SPEC-0010, "Tests", "Unit", for its first pull request: the page of the MachinePools with
 // the parameters `cluster` and `details`; the child "Machine Pools" of the root entry, at 60 (P10). For its second one:
-// the panel of the MachinePools, the third, at priority 250, registered as it is too and given the ways to the other
+// the panel of the MachinePools, the fourth, at priority 250, registered as it is too and given the ways to the other
 // views (P1, P3, P9, P14); and the parameter `owner` of the page of the Machines (SPEC-0009, P10; SPEC-0010, P3). For
 // its third one: the three registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk
 // (SPEC-0010, "The pass of SPEC-0007"). And those of SPEC-0009, "Tests", "Unit", for its second pull request: the page
 // of the MachineDeployments with the parameters `cluster` and `details`; the fourth child of the root entry, "Machine
-// Deployments", at 40; `customResources` with its model; no panel of the MachineDeployments yet; and its two
-// registrations among those of `PENDING_VIEWS`. For its third one: the page of the MachineSets with the same parameters;
-// the fifth child of the root entry, "Machine Sets", at 50; `customResources` with its model; no panel of it yet; and
-// its two registrations among the pending ones. Those of SPEC-0011, "Tests", "Unit", for its first pull request: the
-// page of the control planes with the parameter `details` alone (P7); the seventh child of the root entry, "Control
-// Planes", at 70 (P6); the model of KubeadmControlPlane in `customResources`; no panel of the control planes yet, and no
-// page, no entry and no model of the KubeadmControlPlaneTemplates (P13); and its two registrations among those of
-// `PENDING_VIEWS`. And those of SPEC-0012, "Tests", "Unit", for its second pull request: nine pages, the last that of
-// the ClusterClasses with the parameter `details` alone (P2); the last child of the root entry, "Cluster Classes", at 80
-// (P3); `customResources` with its model; and the parameter `class` of the page of the Clusters (P4). For its third
-// one: the panel of the ClusterClasses, the fourth, at priority 250, registered as it is too and given the ways to the
-// other views (P7, P9). For its fifth one: the three registrations out of `PENDING_VIEWS`, each with its entries in the
-// catalog of the walk (SPEC-0012, "The pass of SPEC-0007").
+// Deployments", at 40; `customResources` with its model; and its two registrations among those of `PENDING_VIEWS`. For
+// its third one: the page of the MachineSets with the same parameters; the fifth child of the root entry, "Machine
+// Sets", at 50; `customResources` with its model; no panel of it yet; and its two registrations among the pending ones.
+// For its fourth one: the panel of the MachineDeployments, the third, before that of the MachinePools as in the
+// sidebar, at priority 250, registered as it is too and given the ways to the other views (P7, P11), and pending in the
+// catalog. Those of SPEC-0011, "Tests", "Unit", for its first pull request: the page of the control planes with the
+// parameter `details` alone (P7); the seventh child of the root entry, "Control Planes", at 70 (P6); the model of
+// KubeadmControlPlane in `customResources`; no panel of the control planes yet, and no page, no entry and no model of
+// the KubeadmControlPlaneTemplates (P13); and its two registrations among those of `PENDING_VIEWS`. And those of
+// SPEC-0012, "Tests", "Unit", for its second pull request: nine pages, the last that of the ClusterClasses with the
+// parameter `details` alone (P2); the last child of the root entry, "Cluster Classes", at 80 (P3); `customResources`
+// with its model; and the parameter `class` of the page of the Clusters (P4). For its third one: the panel of the
+// ClusterClasses, the last, at priority 250, registered as it is too and given the ways to the other views (P7, P9).
+// For its fifth one: the three registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk
+// (SPEC-0012, "The pass of SPEC-0007").
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({
@@ -637,9 +653,9 @@ describe("the registrations of the renderer", () => {
     ]);
   });
 
-  it("register the details of Cluster, of Machine, of MachinePool and of ClusterClass at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0010, P1; SPEC-0012, The details of a ClusterClass)", () => {
+  it("register the details of Cluster, of Machine, of MachineDeployment, of MachinePool and of ClusterClass at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0009, P7; SPEC-0010, P1; SPEC-0012, The details of a ClusterClass)", () => {
     const renderer = extension();
-    const [details, machine, pool, clusterClass, ...others] = renderer.kubeObjectDetailItems;
+    const [details, machine, deployment, pool, clusterClass, ...others] = renderer.kubeObjectDetailItems;
 
     expect(others).toEqual([]);
     expect(details).toMatchObject({ kind: "Cluster", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
@@ -649,6 +665,13 @@ describe("the registrations of the renderer", () => {
     // The panel of the Machines, the same way (SPEC-0008, "The details"; SPEC-0004, S5).
     expect(machine).toMatchObject({ kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
     expect(300 - (machine.priority ?? 50)).toBe(50);
+    // That of the MachineDeployments (SPEC-0009, "The details", P7).
+    expect(deployment).toMatchObject({
+      kind: "MachineDeployment",
+      apiVersions: ["cluster.x-k8s.io/v1beta2"],
+      priority: 250,
+    });
+    expect(300 - (deployment.priority ?? 50)).toBe(50);
     // And that of the MachinePools (SPEC-0010, "The details", P1).
     expect(pool).toMatchObject({ kind: "MachinePool", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
     expect(300 - (pool.priority ?? 50)).toBe(50);
@@ -659,19 +682,20 @@ describe("the registrations of the renderer", () => {
       priority: 250,
     });
     expect(300 - (clusterClass.priority ?? 50)).toBe(50);
-    // No panel of the MachineDeployments and none of the MachineSets yet: they come with the fourth and the fifth pull
-    // request of SPEC-0009 ("Pull requests", 4, 5); nor of the KubeadmControlPlanes, whose panel comes with the sixth of
+    // In the order of their entries of the sidebar. No panel of the MachineSets yet, which comes with the fifth pull
+    // request of SPEC-0009 ("Pull requests", 5), nor of the KubeadmControlPlanes, whose panel comes with the sixth of
     // SPEC-0011.
     expect(renderer.kubeObjectDetailItems.map((item) => item.kind)).toEqual([
       "Cluster",
       "Machine",
+      "MachineDeployment",
       "MachinePool",
       "ClusterClass",
     ]);
     expect(renderer.kubeObjectMenuItems).toEqual([]);
   });
 
-  it.each(["Cluster", "Machine", "MachinePool", "ClusterClass"])(
+  it.each(["Cluster", "Machine", "MachineDeployment", "MachinePool", "ClusterClass"])(
     "leave to the boundary of the host what the panel of a %s throws, registered as it is, with none of the extension around it",
     (kind) => {
       const item = extension().kubeObjectDetailItems.find((each) => each.kind === kind);
@@ -701,8 +725,39 @@ describe("the registrations of the renderer", () => {
     },
   );
 
+  it("give the panel of the MachineDeployments the object of the host and the ways to the other views, a MachineSet at its details on the page of the MachineSets among them (SPEC-0009, P7, P9, P11, P12)", () => {
+    const item = extension().kubeObjectDetailItems.find((each) => each.kind === "MachineDeployment");
+    const rolling = "freelens-capi-rolling-out";
+    const object = { getNs: () => rolling, getName: () => `${rolling}-md-0` } as unknown as Renderer.K8sApi.KubeObject;
+
+    if (item === undefined) throw new Error("No panel of MachineDeployment");
+
+    const { Details } = item.components;
+
+    machineDeploymentPanelProps.length = 0;
+    render(<Details object={object} />);
+
+    const given = machineDeploymentPanelProps[0] as MachineDeploymentDetailsModule.MachineDeploymentPanelProps;
+
+    expect(given.object).toBe(object);
+    host.navigateExtension.mockClear();
+    given.openCluster(rolling, rolling);
+    given.openMachineSet(rolling, `${rolling}-md-0-abc`);
+    given.openMachine(rolling, `${rolling}-md-0-abc-xyz`);
+    given.openTree(rolling, rolling, "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/template");
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [CLUSTERS_PAGE, { details: `${rolling}/${rolling}` }],
+      [MACHINE_SETS_PAGE, { details: `${rolling}/${rolling}-md-0-abc` }],
+      [MACHINES_PAGE, { details: `${rolling}/${rolling}-md-0-abc-xyz` }],
+      [
+        TREE_PAGE,
+        { cluster: `${rolling}/${rolling}`, details: "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/template" },
+      ],
+    ]);
+  });
+
   it("give the panel of the MachinePools the object of the host and the ways to the other views, each to its page with the one parameter that it sets (SPEC-0010, P1, P3, P9, P14)", () => {
-    const { Details } = extension().kubeObjectDetailItems[2].components;
+    const { Details } = extension().kubeObjectDetailItems[3].components;
     const pool = "freelens-capi-machine-pools";
     const object = { getNs: () => pool, getName: () => `${pool}-mp-0` } as unknown as Renderer.K8sApi.KubeObject;
 
@@ -732,7 +787,7 @@ describe("the registrations of the renderer", () => {
   });
 
   it("give the panel of the ClusterClasses the object of the host and the ways to the page of the Clusters, with the filter by the class or at the details of a Cluster, and to the page of the ClusterClasses, each with the one parameter that it sets (SPEC-0012, P4, P9, P14)", () => {
-    const { Details } = extension().kubeObjectDetailItems[3].components;
+    const { Details } = extension().kubeObjectDetailItems[4].components;
     const namespace = "freelens-capi-healthy";
     const object = { getNs: () => namespace, getName: () => "quick-start" } as unknown as Renderer.K8sApi.KubeObject;
 
@@ -895,14 +950,15 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     // the demo, and the page of the overview on both clusters, its entries on the demo cluster with the walk of the
     // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel of
     // the Machines on both clusters, with the pull request of their sessions (SPEC-0008), and so the pages of the
-    // MachinePools and of the ClusterClasses, and their panels on the cluster of the definitions, each with that of theirs
-    // (SPEC-0010 and SPEC-0012, "The pass of SPEC-0007"): of those no view is pending. The pages of the
-    // MachineDeployments and of the MachineSets and the entry of the sidebar of each are pending until the seventh pull
-    // request of SPEC-0009 brings the sessions of its two pages, and the page of the control planes and its entry until
-    // the ninth of SPEC-0011 brings theirs.
+    // MachinePools and of the ClusterClasses, and their panels on the cluster of the definitions, each with that of
+    // theirs (SPEC-0010 and SPEC-0012, "The pass of SPEC-0007"): of those no view is pending. The pages of the
+    // MachineDeployments and of the MachineSets, the entry of the sidebar of each and the panel of the
+    // MachineDeployments are pending until the seventh pull request of SPEC-0009 brings the sessions of its two pages,
+    // and the page of the control planes and its entry until the ninth of SPEC-0011 brings theirs.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
+      "kubeObjectDetailItems MachineDeployment cluster.x-k8s.io/v1beta2",
       "clusterPages machine-sets",
       "clusterPageMenus machine-sets under cluster-api",
       "clusterPages control-planes",
@@ -911,6 +967,13 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(viewName({ field: "clusterPages", id: "machine-deployments" }) in PENDING_VIEWS).toBe(true);
     expect(
       viewName({ field: "clusterPageMenus", id: "machine-deployments", parentId: "cluster-api" }) in PENDING_VIEWS,
+    ).toBe(true);
+    expect(
+      viewName({
+        field: "kubeObjectDetailItems",
+        kind: "MachineDeployment",
+        apiVersions: ["cluster.x-k8s.io/v1beta2"],
+      }) in PENDING_VIEWS,
     ).toBe(true);
     expect(viewName({ field: "clusterPages", id: "machine-sets" }) in PENDING_VIEWS).toBe(true);
     expect(viewName({ field: "clusterPageMenus", id: "machine-sets", parentId: "cluster-api" }) in PENDING_VIEWS).toBe(

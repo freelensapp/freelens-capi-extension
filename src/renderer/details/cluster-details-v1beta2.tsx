@@ -176,6 +176,8 @@ export interface ViewHost {
   // Opens the details of a MachineDeployment on the page of the MachineDeployments, through its parameter `details`
   // (SPEC-0009, P4, P11).
   readonly openMachineDeployment: (namespace: string, name: string) => void;
+  // Those of a MachineSet on the page of the MachineSets, the same way (SPEC-0009, P11).
+  readonly openMachineSet: (namespace: string, name: string) => void;
   // Opens the details of a control plane, of any provider, on the page of the control planes, through its parameter
   // `details`, which holds the kind too (SPEC-0011, P7, P11).
   readonly openControlPlane: (controlPlane: OwnerAddress) => void;
@@ -200,6 +202,7 @@ export function viewHostOf({
   openMachine,
   openMachinePool,
   openMachineDeployment,
+  openMachineSet,
   openControlPlane,
   openList,
   openOwnedMachines,
@@ -212,6 +215,7 @@ export function viewHostOf({
     openMachine,
     openMachinePool,
     openMachineDeployment,
+    openMachineSet,
     openControlPlane,
     openList,
     openOwnedMachines,
@@ -223,17 +227,20 @@ export function viewHostOf({
 // What a button of the details opens, which it says in its attribute `data-capi-opens`, as the name of a row of the
 // page of the Clusters says its Cluster in `data-capi-cluster` (SPEC-0007, P10): the details of a Cluster, with their
 // address, a node of the tree, with its id, the tree of a Cluster, with the address of the Cluster, the details of a
-// Machine on the page of the Machines or of a MachinePool on the page of the MachinePools, with their address, the
-// page of a kind with the filter by a Cluster, with the address of the Cluster (SPEC-0008, P2; SPEC-0009, P5, P10), the
-// page of the Machines with the filter by their owner, with the address of the owner (SPEC-0009, P10; SPEC-0010, "The
-// pass of SPEC-0007"), or the page of the Clusters. It changes nothing that the view shows; the walk of the pass reads
-// it to tell a reference from any other control, and to know what the reference should open.
+// Machine on the page of the Machines, of a MachinePool on the page of the MachinePools, of a MachineSet on the page of
+// the MachineSets or of a control plane on the page of the control planes, with their address, which for a control
+// plane holds its kind too (SPEC-0011, P7), the page of a kind with the filter by a Cluster, with the address of the
+// Cluster (SPEC-0008, P2; SPEC-0009, P5, P10), the page of the Machines with the filter by their owner, with the
+// address of the owner (SPEC-0009, P10; SPEC-0010, "The pass of SPEC-0007"), or the page of the Clusters. It changes
+// nothing that the view shows; the walk of the pass reads it to tell a reference from any other control, and to know
+// what the reference should open.
 export type Opens =
   | `cluster:${string}`
   | `node:${string}`
   | `tree:${string}`
   | `machine:${string}`
   | `machine-pool:${string}`
+  | `machine-set:${string}`
   | `control-plane:${string}`
   | `${ListPage}:${string}`
   | `owner:${string}`
@@ -280,14 +287,16 @@ export function TextButton({
 // details of the host of an object of a provider (P18; SPEC-0005, P5). A view that is not the tree also says how it
 // opens the details of a Machine on the page of the Machines (SPEC-0008, "Changes to the approved specs"); with none,
 // a Machine named in a message opens its node, as the tree keeps it. The view of one MachinePool says how it opens the
-// details of a pool on the page of its kind (SPEC-0010, P14), and those of a Machine and of a control plane how they
-// open the details of a control plane (SPEC-0011, P11).
+// details of a pool on the page of its kind (SPEC-0010, P14), that of a MachineDeployment those of a MachineSet
+// (SPEC-0009, P11), and those of a Machine and of a control plane how they open the details of a control plane
+// (SPEC-0011, P11).
 export interface MessageLinks {
   readonly target: (kind: string, name: string) => SubjectTarget;
   readonly openCluster: (namespace: string, name: string) => void;
   readonly openNode: (node: string) => void;
   readonly openMachine?: (namespace: string, name: string) => void;
   readonly openMachinePool?: (namespace: string, name: string) => void;
+  readonly openMachineSet?: (namespace: string, name: string) => void;
   readonly openControlPlane?: (controlPlane: OwnerAddress) => void;
 }
 
@@ -370,18 +379,34 @@ export function SubjectName({
         </TextButton>
       );
     }
+    case "machine-set": {
+      const { openMachineSet } = links;
+
+      return openMachineSet === undefined ? (
+        children
+      ) : (
+        <TextButton
+          onOpen={() => openMachineSet(target.namespace, target.name)}
+          opens={`machine-set:${detailsAddressOf(target.namespace, target.name)}`}
+          label={label}
+        >
+          {children}
+        </TextButton>
+      );
+    }
     case "control-plane": {
       const { openControlPlane } = links;
       const { form: _form, ...controlPlane } = target;
 
       return openControlPlane === undefined ? (
-        name
+        children
       ) : (
         <TextButton
           onOpen={() => openControlPlane(controlPlane)}
           opens={`control-plane:${objectAddressOf(controlPlane)}`}
+          label={label}
         >
-          {name}
+          {children}
         </TextButton>
       );
     }
@@ -2050,13 +2075,13 @@ const OwnClusterView = observer((props: Omit<ClusterViewProps, "source">) => {
 });
 
 // Whether the reads that a page published are those of a list of Clusters. The page of the Machines publishes its own
-// too, for the panel of a Machine (SPEC-0008, P7), and so does the page of the MachinePools, for the panel of a pool
-// (SPEC-0010, "The reads"), and the page of the ClusterClasses, for the panel of a class (SPEC-0012, P14). They hold
-// the context of their rows, with no infrastructure cluster, and no Machine on the page of the ClusterClasses: a view
-// of one Cluster reads none of it, and tells such a source by the Machines, by the MachinePools or by the
-// ClusterClasses that it gives beside the members of every source.
+// too, for the panel of a Machine (SPEC-0008, P7), and so do the page of the MachinePools, for the panel of a pool
+// (SPEC-0010, "The reads"), that of the ClusterClasses, for the panel of a class (SPEC-0012, P14), and that of the
+// MachineDeployments, for the panel of one of them (SPEC-0009, P13). They hold the context of their rows, with no
+// infrastructure cluster, and no Machine on the page of the ClusterClasses: a view of one Cluster reads none of it, and
+// tells such a source by the objects of its kind, the member that it gives beside those of every source.
 function isSourceOfClusters(source: ClusterSource): boolean {
-  return !("machines" in source) && !("machinePools" in source) && !("clusterClasses" in source);
+  return !["machines", "machinePools", "clusterClasses", "machineDeployments"].some((kind) => kind in source);
 }
 
 // The view of one Cluster from the reads of a page when that page reads the namespace of the Cluster and follows every

@@ -24,6 +24,7 @@ import { clusterClassDetailsOf } from "../../common/views/cluster-class-details"
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
 import { madeFromOf } from "../../common/views/control-plane-details";
+import { machineDeploymentDetailsOf } from "../../common/views/machine-deployment-details";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
@@ -130,8 +131,8 @@ interface Rendered {
 }
 
 // The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
-// for the sections that every view of a Machine, of a MachinePool or of a KubeadmControlPlane shares (SPEC-0008, P1;
-// SPEC-0010, P1; SPEC-0011, P5).
+// for the sections that every view of a Machine, of a MachinePool, of a MachineDeployment or of a KubeadmControlPlane
+// shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
   const shared = view === undefined ? undefined : { index: view.context, objects: view.objects.tree?.providers };
@@ -143,6 +144,7 @@ function rendered(details: NodeDetails, view?: View): Rendered {
       openNode={openNode}
       machine={shared}
       machinePool={shared}
+      machineDeployment={shared}
       controlPlane={shared}
     />,
   );
@@ -213,6 +215,7 @@ describe("the details of a node (P17)", () => {
       let pools = 0;
       let controlPlanes = 0;
       let classes = 0;
+      let deployments = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
@@ -250,6 +253,19 @@ describe("the details of a node (P17)", () => {
         // And the node of a ClusterClass those that every view of a class shares (SPEC-0012, P7).
         const ofClass =
           details.clusterClass === undefined ? undefined : clusterClassDetailsOf(details.clusterClass, "tree", CAPTURE);
+        // And the node of a MachineDeployment the rows Topology and Selector, after the rows of its place, and the
+        // sections that every view of a MachineDeployment shares, with no section Place of its own (SPEC-0009, P7).
+        const deployment =
+          details.machineDeployment === undefined
+            ? undefined
+            : machineDeploymentDetailsOf({
+                index: view.context,
+                row: details.machineDeployment.row,
+                now: CAPTURE,
+                memo: view.memo,
+                kinds: view.objects.tree?.providers,
+                statusOf: details.machineDeployment.statusOf,
+              });
 
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
@@ -295,7 +311,20 @@ describe("the details of a node (P17)", () => {
                 ...(ofClass.variableGroups.length === 0 ? [] : ["capi-class-details-variables"]),
                 ...(ofClass.patchRows.length === 0 ? [] : ["capi-class-details-patches"]),
               ]),
-          ...(pool !== undefined || plane !== undefined || ofClass !== undefined
+          ...(deployment === undefined
+            ? []
+            : [
+                "capi-machine-deployment-place-topology",
+                ...(deployment.place.selector === undefined ? [] : ["capi-machine-deployment-place-selector"]),
+                "capi-details-section-status",
+                "capi-machine-deployment-section-replicas",
+                "capi-machine-deployment-section-versions",
+                "capi-machine-deployment-section-rollout",
+                "capi-machine-deployment-section-machines",
+                "capi-machine-deployment-section-template",
+                "capi-machine-deployment-section-remediation",
+              ]),
+          ...(pool !== undefined || plane !== undefined || ofClass !== undefined || deployment !== undefined
             ? []
             : shared === undefined
               ? [
@@ -336,6 +365,17 @@ describe("the details of a node (P17)", () => {
           expect(details.status === undefined || ofClass !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
           if (ofClass !== undefined) classes++;
+        }
+        if (deployment === undefined && plane === undefined) {
+          // The message of an activity and the words beside it are of a MachineDeployment and of a KubeadmControlPlane
+          // alone (SPEC-0009, "The details", 2; SPEC-0011, "The details of a KubeadmControlPlane", 2).
+          expect(screen.queryByTestId("capi-details-activity-message"), where).toBeNull();
+          expect(screen.queryByTestId("capi-details-activity-remark"), where).toBeNull();
+        }
+        if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "MachineDeployment") {
+          expect(details.status === undefined || deployment !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (deployment !== undefined) deployments++;
         }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
@@ -383,6 +423,10 @@ describe("the details of a node (P17)", () => {
       );
       expect(classes, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "ClusterClass").length,
+      );
+      expect(deployments, state).toBe(
+        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachineDeployment")
+          .length,
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },

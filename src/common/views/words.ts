@@ -233,7 +233,8 @@ export const MACHINE_DEPLOYMENT_WORDS = {
 // The words of the list of the MachineSets (SPEC-0009, P4, "Words"; DESIGN.md, "Words"): "Stand-alone", for a
 // MachineSet that no MachineDeployment controls, with what its tooltip says of its owners and of a label that names a
 // MachineDeployment; "Current" and "Old", what a revision is to its MachineDeployment, with the sentences of its
-// tooltip, by where the annotation is and what it holds.
+// tooltip, by where the annotation is and what it holds, which the Rollout section of the details of a
+// MachineDeployment says too (P9).
 export const MACHINE_SET_WORDS = {
   standAlone: "Stand-alone",
   ownedByCluster: "No MachineDeployment controls it: its Cluster owns it.",
@@ -431,6 +432,49 @@ export const REPLICA_DETAIL_WORDS = {
   heldAnnotation: (key: string) =>
     `${key}: held, and not shown, since it copies the spec of the object as it was applied`,
   machinesOutside: "Not read. The Machines of this namespace are not read: it is not selected in the namespace filter.",
+} as const;
+
+// The words of the details of a MachineDeployment (SPEC-0009, "Words", "The details"; DESIGN.md, "Words"): what its
+// counters count (fact 4); what pauses the rollouts, and what follows from a pause (fact 9); the rows of its rollout
+// (P9), where the revision of each MachineSet has the words of the list of the MachineSets (`MACHINE_SET_WORDS`, P4);
+// the rows of its own spec in the section Template, and what a change of the template does (fact 5); and the bound of
+// the remediations, with which MachineSet remediates (fact 8).
+export const MACHINE_DEPLOYMENT_DETAIL_WORDS = {
+  countsDesired: "The Machines that this MachineDeployment is asked.",
+  countsCurrent: "The Machines that its MachineSets control, those that are deleting among them.",
+  countsReady: "Its Machines whose Ready is True.",
+  countsAvailable: "Its Machines whose Available is True.",
+  countsUpToDate: "Its Machines whose UpToDate is True.",
+  noStatus: "This MachineDeployment has no status yet.",
+  nothingReconciled: "Nothing of this MachineDeployment is reconciled meanwhile.",
+  rolloutsPausedBy: "Paused by spec.paused of this MachineDeployment.",
+  stillScales: "The rollouts stop, and the object still scales.",
+  selector: "Selector",
+  maxSurge: "max surge",
+  maxUnavailable: "max unavailable",
+  limitsNote:
+    "The controller resolves a percentage against the desired Machines, the surge rounded up and the unavailable down. It takes an unavailable of 1 when both resolve to 0, and never one above the desired Machines.",
+  onDelete: "A Machine is replaced only once it is deleted.",
+  noMachinePast: (count: string) => `no Machine created past ${count} during a rollout`,
+  noMachinePastNote:
+    "The desired Machines plus the surge, as the controller resolved it. It creates no Machine while its MachineSets hold that number or more, those that are deleting included, so after a scale down there may be more Machines than that.",
+  passed: "passed",
+  noMachineSets: "No MachineSets yet",
+  noCurrentMachineSet: "No MachineSet is the current one",
+  machineSetsOutside:
+    "Not read. The MachineSets of this namespace are not read: it is not selected in the namespace filter.",
+  machinesCounted: "The Machines that the MachineSets of this MachineDeployment control, by their owner references.",
+  noMachines: "0 Machines",
+  machineNames: "Machine names",
+  deletionOrder: "Deletion order",
+  templateChange:
+    "A change of the version, of the bootstrap, of the infrastructure reference or of the failure domain rolls the Machines out. A change of the Machine names or of the deletion order reaches the MachineSets alone, and one of any other row reaches the Machines in place.",
+  noBound: "No bound",
+  bound: (count: string) => `at most ${count} remediations at once`,
+  boundOfDesired: (percentage: string) => `at most ${percentage} remediations at once, of the desired Machines`,
+  currentRemediates: "Only the current MachineSet remediates.",
+  noneRemediates: "No MachineSet is the current one, and so none remediates.",
+  noneRemediatesPaused: "No MachineSet is the current one, and so none remediates until the rollouts resume.",
 } as const;
 
 // The words of the details of a MachinePool (SPEC-0010, "The details", "Words"; DESIGN.md, "Words"): what the project

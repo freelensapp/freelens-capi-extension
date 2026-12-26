@@ -7,9 +7,9 @@
 // and Template, over the rows that `src/common/views/replica-sections.ts` gives as data. Each view gives what differs:
 // the rows of its object, already worded, the targets of the answers to who sets the replicas, which it opens where it
 // does, the test ids of its kind, and, as children, the rows of its own, which come after those shared; and the count of
-// the Machines that an object controls (SPEC-0010, P9; SPEC-0011, P10), `MachineCountsView`. The rows of a
-// template stand alone too, `TemplateRowsView`, for details that place them in a section of another title, as the parts
-// of a class of SPEC-0012 do.
+// the Machines that an object controls (SPEC-0009, P10; SPEC-0010, P9; SPEC-0011, P10), `MachineCountsView`. The rows of
+// a template stand alone too, `TemplateRowsView`, for details that place them in a section of another title, as the
+// parts of a class of SPEC-0012 do.
 
 import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
@@ -104,7 +104,7 @@ function SetBy({ setBy, targets, testIds }: { setBy: ReplicasSetBy; targets: Rep
 }
 
 // The row Topology of the section Place of a kind that a topology may own, which every view shows: after the Cluster, or,
-// in the tree, after the rows of the place of the node (SPEC-0010, P1, P2; SPEC-0011, P5).
+// in the tree, after the rows of the place of the node (SPEC-0010, P1, P2; SPEC-0011, P5; SPEC-0009, P7).
 export function TopologyItem({ topology, testIds }: { topology: TopologyRow; testIds: string }): ReactElement {
   return (
     <DrawerItem name="Topology" data-testid={`${testIds}-place-topology`}>
@@ -195,11 +195,11 @@ export function VersionsSectionView({
   );
 }
 
-// The Machines that an object controls, counted by their health (SPEC-0010, P9; SPEC-0011, P10): a button that opens
-// them on the page of the Machines, where the caller gives that door, else text; the spinner of the host in the place of
-// the counts while one of them waits for an input of the model; or why they are not read, with the answer of the cluster
-// and the permission. What the view of the kind says of a count goes after it, its `children`, and what it says of an
-// object with no Machine is its own, `none`.
+// The Machines that an object controls, counted by their health (SPEC-0009, P10; SPEC-0010, P9; SPEC-0011, P10): a
+// button that opens them on the page of the Machines, where the caller gives that door, else text; the spinner of the
+// host in the place of the counts while one of them waits for an input of the model; or why they are not read, with the
+// answer of the cluster and the permission. What the view of the kind says of a count goes after it, its `children`, and
+// what it says of an object with no Machine is its own, `none`.
 export function MachineCountsView({
   machines,
   kind,

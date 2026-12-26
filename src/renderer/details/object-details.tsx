@@ -39,6 +39,7 @@ import {
 } from "./cluster-details-v1beta2";
 import { NodeControlPlaneSections } from "./control-plane-details";
 import { ObjectEvents } from "./events-section";
+import { NodeMachineDeploymentSections } from "./machine-deployment-details";
 import { NodeMachineSections } from "./machine-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeStatusView } from "./node-status";
@@ -245,6 +246,8 @@ export interface ObjectDetailsProps {
   readonly machine?: TreeMachineContext;
   // The same, for the shared sections of a MachinePool (SPEC-0010, P1).
   readonly machinePool?: TreeMachineContext;
+  // The same, for the shared sections of a MachineDeployment (SPEC-0009, P7).
+  readonly machineDeployment?: TreeMachineContext;
   // The same, for the shared sections of a KubeadmControlPlane (SPEC-0011, P5).
   readonly controlPlane?: TreeMachineContext;
   // What the names in a message open.
@@ -267,6 +270,7 @@ export function ObjectDetails({
   openNode,
   machine,
   machinePool,
+  machineDeployment,
   controlPlane,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
@@ -275,6 +279,9 @@ export function ObjectDetails({
   const ofMachine = details.machine !== undefined && machine !== undefined ? details.machine : undefined;
   // The node of a MachinePool, the same way.
   const ofPool = details.machinePool !== undefined && machinePool !== undefined ? details.machinePool : undefined;
+  // The node of a MachineDeployment, the same way.
+  const ofDeployment =
+    details.machineDeployment !== undefined && machineDeployment !== undefined ? details.machineDeployment : undefined;
   // The node of a KubeadmControlPlane, the same way.
   const ofControlPlane =
     details.controlPlane !== undefined && controlPlane !== undefined ? details.controlPlane : undefined;
@@ -311,6 +318,16 @@ export function ObjectDetails({
             key={details.node.id}
             machinePool={ofPool}
             context={machinePool}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofDeployment !== undefined && machineDeployment !== undefined ? (
+          // Those that every view of a MachineDeployment shares, the same way (SPEC-0009, P7).
+          <NodeMachineDeploymentSections
+            key={details.node.id}
+            machineDeployment={ofDeployment}
+            context={machineDeployment}
             links={links}
             openNode={openNode}
             providers={providers}

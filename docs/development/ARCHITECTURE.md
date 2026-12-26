@@ -87,12 +87,20 @@ else:
   templates and the bootstrap templates of a provider that its
   MachineDeployments name, each kind at the version that the contract label of
   its definition gives, of which the list shows nothing, for the links that the
-  details show from the fourth pull request of SPEC-0009, and never a
-  KubeadmConfigTemplate, whose list returns, in clear, the content of the files
-  that the spec of each holds (SPEC-0009, P12). The page holds the read of the
-  providers as the page of the Clusters does (SPEC-0006, P20); the sections of
-  the details of a MachineDeployment, and the stores of the details outside the
-  namespaces of the filter (SPEC-0009, P13), come with that pull request;
+  details show, and never a KubeadmConfigTemplate, whose list returns, in clear,
+  the content of the files that the spec of each holds: the details open the
+  KubeadmConfigTemplate of a MachineDeployment at its node in the tree of its
+  Cluster, with no read of it (SPEC-0009, P11, P12). The page holds the read of
+  the providers as the page of the Clusters does (SPEC-0006, P20);
+- for the details of a MachineDeployment whose namespace the page does not read,
+  or reads with a kind that is read once and not followed, the same in that
+  namespace alone, through stores of the extension's own, which the host never
+  holds: the MachineDeployments, the MachineSets, the Machines, the Clusters and
+  the MachineHealthChecks, and the templates of a provider that this
+  MachineDeployment alone names; no KubeadmConfigTemplate, no MachinePool, no
+  control plane, no ClusterClass, no infrastructure cluster and no
+  TenantControlPlane (SPEC-0009, P13;
+  `src/renderer/reads/cluster-namespace-read.ts`);
 - for the page of the MachineSets, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, what the
   status model reads of a MachineSet, the Clusters, for its pause and the
@@ -254,12 +262,14 @@ kubeconfig actions, which hand it only to the user who asked.
 - **The Machines of an object.** A Machine belongs to the object that controls
   it, by its owner references, never by a label or a name. How many an object
   has, by their health, is one function, `src/common/views/machine-counts.ts`,
-  for the details of a MachinePool and of a KubeadmControlPlane, over the
-  results that the model gives each Machine. The members of a control plane are
-  `control-plane-members.ts` beside it, with the cells of the list of the
-  Machines, and in the tree with the results that the tree computed for its
-  nodes, so that a member reads the same in every place; what their table gives
-  up as it narrows is a pure function too, `member-columns.ts` (SPEC-0011, P10).
+  for the details of a MachinePool, of a KubeadmControlPlane and of a
+  MachineDeployment, whose Machines are those of its MachineSets, over the
+  results that the model gives each Machine (SPEC-0009, P10). The members of a
+  control plane are `control-plane-members.ts` beside it, with the cells of the
+  list of the Machines, and in the tree with the results that the tree computed
+  for its nodes, so that a member reads the same in every place; what their
+  table gives up as it narrows is a pure function too, `member-columns.ts`
+  (SPEC-0011, P10).
   The kinds whose Machines the page of the Machines lists by the parameter
   `owner` are a table, `OWNER_KINDS` of `owner-address.ts`, that a kind joins
   with a row; the control planes of the other providers join it at run time,
@@ -323,17 +333,20 @@ kubeconfig actions, which hand it only to the user who asked.
   follow it for one pool, from the reads that the page of the MachinePools
   publishes under the same two conditions, or through the same read with the
   kinds of SPEC-0010, "The reads", named after the pool, whose Cluster it finds
-  the same way. The details of a ClusterClass follow it for one class, from the
-  reads that the page of the ClusterClasses publishes, under the same two
-  conditions, or through the same read with the kinds of SPEC-0012, P14, named
-  after the class, which has no Cluster of its own and follows no reference of
-  the contract. A view of one Cluster takes the reads of a mounted page only
-  when they are those of a list of Clusters, since the context of the page of
-  the Machines and that of the page of the MachinePools hold no ClusterClass and
-  no infrastructure cluster, and that of the page of the ClusterClasses no
-  Machine, and a view of one Machine, of one MachinePool or of one ClusterClass
-  only when they are those of a list of its own kind (SPEC-0008, P7, "Notes and
-  deviations"; SPEC-0010, "Notes and deviations"; SPEC-0012, P14).
+  the same way, and those of a MachineDeployment for one MachineDeployment, with
+  the reads of its page and the kinds of SPEC-0009, P13. The details of a
+  ClusterClass follow it for one class, from the reads that the page of the
+  ClusterClasses publishes, under the same two conditions, or through the same
+  read with the kinds of SPEC-0012, P14, named after the class, which has no
+  Cluster of its own and follows no reference of the contract. A view of one
+  Cluster takes the reads of a mounted page only when they are those of a list
+  of Clusters, since the contexts of the pages of the Machines, of the
+  MachineDeployments and of the MachinePools hold no ClusterClass and no
+  infrastructure cluster, and that of the page of the ClusterClasses no Machine,
+  and a view of one Machine, of one MachineDeployment, of one MachinePool or of
+  one ClusterClass only when they are those of a list of its own kind
+  (SPEC-0008, P7, "Notes and deviations"; SPEC-0009, P13; SPEC-0010, "Notes and
+  deviations"; SPEC-0012, P14).
 - **Another extension.** The extension knows that another extension is there
   from `Common.App.getEnabledExtensions()` of the extension API, the names of
   the packages of the enabled extensions, which is observable: a view reads it

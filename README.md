@@ -150,16 +150,16 @@ and `watch` on its resources in those namespaces, or over the whole cluster:
 Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
-details of a MachinePool, the pages of the control planes and of the
-ClusterClasses, and the details of a ClusterClass, also reads, over the whole
-cluster and whatever namespaces the filter selects, what tells whether the
-controller of each provider runs: the Deployments that carry the label
-`cluster.x-k8s.io/provider`, of which it reads the label and the availability
-alone, and the objects of the Cluster API Operator; and the overview, for the
-versions, the types and the namespaces of the providers, the `Provider` objects
-of `clusterctl`, the inventory that `clusterctl` writes as it installs them,
-which no other view reads. It reads them once for all the views of a cluster,
-and keeps of a Deployment its name, its namespace, its `uid`, its
+details of a MachineDeployment and of a MachinePool, the pages of the control
+planes and of the ClusterClasses, and the details of a ClusterClass, also reads,
+over the whole cluster and whatever namespaces the filter selects, what tells
+whether the controller of each provider runs: the Deployments that carry the
+label `cluster.x-k8s.io/provider`, of which it reads the label and the
+availability alone, and the objects of the Cluster API Operator; and the
+overview, for the versions, the types and the namespaces of the providers, the
+`Provider` objects of `clusterctl`, the inventory that `clusterctl` writes as it
+installs them, which no other view reads. It reads them once for all the views
+of a cluster, and keeps of a Deployment its name, its namespace, its `uid`, its
 `resourceVersion`, its `selfLink`, its labels, and of its status its `Available`
 condition and the counts of its replicas. Each needs `list` and `watch` over the
 whole cluster:
@@ -235,7 +235,9 @@ control plane that the Cluster names.
 
 The page of the MachineDeployments reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
-namespace or more of them than a page watches one by one (below), each needing
+namespace or more of them than a page watches one by one (below), and the
+details of a MachineDeployment read them in the namespace of the
+MachineDeployment alone, whatever namespaces the filter selects, each needing
 `get`, `list` and `watch` there:
 
 | Read                                                                                                              | Group                      | Resources                                                                             |
@@ -245,18 +247,27 @@ namespace or more of them than a page watches one by one (below), each needing
 | The infrastructure machine template and the bootstrap template that a MachineDeployment names                     | the group of each provider | the plural of each kind, but `kubeadmconfigtemplates` of `bootstrap.cluster.x-k8s.io` |
 
 The page reads the kinds of the last row that its MachineDeployments name, and
-no other, and shows nothing of those templates yet: the links to them come with
-the sections of the details. Of the Cluster of a MachineDeployment it also
-reads the item of its topology that names the MachineDeployment, which says who
-sets its replicas. Without the MachineSets or the Machines, the list keeps
-every row with its counters and its health, which the MachineDeployment itself
-holds, and the activity of one that is not deleting reads Unknown beside those
-that its conditions give, never Idle; without the Clusters, the Cluster of a
-row is text, its pause is not read, and who sets its replicas reads "Not read."
-where the topology would tell; and without the templates every cell stays as it
-is. The page says each such read over its list, with the message of the cluster
-and the permission. It never lists the KubeadmConfigTemplates: the list of that
-kind returns, in clear, the content of the files that the spec of each holds.
+the details of a MachineDeployment those that this MachineDeployment names, for
+the links to its two templates, of which they show the kind and the name alone.
+Of the Cluster of a MachineDeployment both also read the item of its topology
+that names the MachineDeployment, which says who sets its replicas. Without the
+MachineSets or the Machines, the list keeps every row with its counters and its
+health, which the MachineDeployment itself holds, and the activity of one that
+is not deleting reads Unknown beside those that its conditions give, never Idle;
+without the Clusters, the Cluster of a row is text, its pause is not read, and
+who sets its replicas reads "Not read." where the topology would tell; and
+without the templates every cell stays as it is. The page says each such read
+over its list, with the message of the cluster and the permission, and the
+details of a MachineDeployment say it in the sections that it leaves without an
+answer: the MachineSets of the rollout and the Machines read "Not read.", and a
+Cluster or a template that could not be read is text, with why. Neither lists
+the KubeadmConfigTemplates: the list of that kind returns, in clear, the content
+of the files that the spec of each holds. The KubeadmConfigTemplate of a
+MachineDeployment is a button that opens its node in the tree of its Cluster, or
+text without the Clusters, and the tree alone lists `kubeadmconfigtemplates`, in
+the namespace of its Cluster, but for a Cluster whose own reference names a
+KubeadmConfigTemplate, which Cluster API never writes, whose kind is then read
+as the control plane or the infrastructure cluster that the Cluster names.
 
 The page of the MachineSets reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
@@ -480,18 +491,20 @@ that kind say why. The page of the Machines and the details of a Machine read
 the definition of each kind that the Machines name the same way, the
 KubeadmConfig left out; without it, the bootstrap object or the infrastructure
 machine shows as text and says why. The pages of the MachineDeployments and of
-the MachineSets read the definition of the kind of each template that their rows
-name the same way, the KubeadmConfigTemplate left out; without it, every cell of
-their lists stays as it is, since none shows a template. The page of the
-MachinePools and the details of a MachinePool read the definition of the kind of
-each infrastructure pool and of each bootstrap config that the pools name the
-same way, the KubeadmConfig left out; without it, the object shows as text in
-the details and says why, and, without that of an infrastructure pool, the
-counters of a pool read in replicas, and their tooltip says why. The page of the
-control planes reads the definition of each kind of another provider that the
-Clusters name as their control plane the same way; without it, the list holds no
-control plane of that kind, and says why. It reads the same way the definition
-of the kind of each template of the infrastructure machines that the
+the MachineSets, and the details of a MachineDeployment, read the definition of
+the kind of each template that the objects of the two kinds name the same way,
+the KubeadmConfigTemplate left out; without it, every cell of the lists stays as
+it is, since none shows a template, and the template shows as text in the
+details of a MachineDeployment and says why. The page of the MachinePools and
+the details of a MachinePool read the definition of the kind of each
+infrastructure pool and of each bootstrap config that the pools name the same
+way, the KubeadmConfig left out; without it, the object shows as text in the
+details and says why, and, without that of an infrastructure pool, the counters
+of a pool read in replicas, and their tooltip says why. The page of the control
+planes reads the definition of each kind of another provider that the Clusters
+name as their control plane the same way; without it, the list holds no control
+plane of that kind, and says why. It reads the same way the definition of the
+kind of each template of the infrastructure machines that the
 KubeadmControlPlanes name; without it, every cell of the list stays as it is,
 and the details of a KubeadmControlPlane show the template as text and say why.
 The page of the ClusterClasses and the details of a ClusterClass read no

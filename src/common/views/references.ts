@@ -230,6 +230,12 @@ export function isKubeadmConfig(group: string, kind: string): boolean {
   return group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfig";
 }
 
+// The bootstrap objects of Cluster API that only the tree lists, a KubeadmConfig and the KubeadmConfigTemplate of a
+// MachineDeployment or of a MachineSet: every view opens them at their node in the tree (SPEC-0009, P11, P12).
+export function opensInTree(group: string, kind: string): boolean {
+  return isKubeadmConfig(group, kind) || (group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfigTemplate");
+}
+
 // The references of a Machine whose objects a view of Machines reads, the page of the Machines and the read of one
 // Machine, for the links of the sections Bootstrap and Infrastructure (SPEC-0008, P7, P8): every one but a
 // KubeadmConfig, which those sections open in the tree with no read of it. The tree reads its KubeadmConfigs through
