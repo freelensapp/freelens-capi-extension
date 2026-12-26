@@ -237,6 +237,147 @@ describe("the adapter of a store of the host (P19)", () => {
   });
 });
 
+// A load that the page gives every namespace that the frame knows, past the budget of its watches, and the listener of
+// a page that does: "c" is the namespace that the filter does not select.
+function widening() {
+  const plain = listener();
+  const load = { id: 7, namespaces: ["a", "b"], overWholeCluster: true, everyNamespace: ["a", "b", "c"] };
+  const after = { id: 7, namespaces: ["a", "b"], overWholeCluster: false };
+  const reads = {
+    ...plain,
+    loadStarted: vi.fn<ReadsListener["loadStarted"]>(() => load),
+    narrowed: vi.fn<NonNullable<ReadsListener["narrowed"]>>(() => after),
+  };
+
+  return { load, after, reads };
+}
+
+const REFUSED = new Error("Failed to load", { cause: { kind: "Status", code: 403 } });
+const BROKEN = new Error("Failed to load", { cause: new Error("socket hang up") });
+
+describe("a load of every namespace in the place of those of the host (P19)", () => {
+  it("reads the whole cluster once, in the task of the call, with the options of the host and its signal, and ends as one load", async () => {
+    const { load, reads } = widening();
+    const { store, adapter } = adapterOf(hostStore(), reads);
+    const { signal } = new AbortController();
+    const layout = vi.fn();
+    const loading = adapter.loadAll({
+      namespaces: ["a", "b"],
+      merge: true,
+      reqInit: { signal },
+      onLoadFailure: layout,
+    });
+
+    expect(store.loadAll).toHaveBeenCalledTimes(1);
+    expect(store.loadAll.mock.calls[0][0]).toMatchObject({ namespaces: ["a", "b", "c"], merge: true });
+    expect(store.loadAll.mock.calls[0][0]?.reqInit?.signal).toBe(signal);
+    expect(await loading).toEqual([ONE, TWO]);
+    expect(store.loadAll).toHaveBeenCalledTimes(1);
+    expect(reads.loadStarted.mock.calls).toEqual([[adapter, ["a", "b"]]]);
+    expect(reads.loadEnded.mock.calls).toEqual([[adapter, load]]);
+    expect(reads.narrowed).not.toHaveBeenCalled();
+    expect(layout).not.toHaveBeenCalled();
+  });
+
+  it("reads the namespaces of the host after a list that failed, whose failure only the page is told, and tells their own", async () => {
+    const { load, after, reads } = widening();
+    const { store, adapter } = adapterOf(hostStore(), reads);
+    const { signal } = new AbortController();
+    const layout = vi.fn();
+
+    store.loadAll.mockImplementationOnce(async (opts) => {
+      opts?.onLoadFailure?.(REFUSED);
+      return [];
+    });
+    store.loadAll.mockImplementationOnce(async (opts) => {
+      opts?.onLoadFailure?.(BROKEN);
+      return [ONE];
+    });
+    expect(
+      await adapter.loadAll({ namespaces: ["a", "b"], merge: true, reqInit: { signal }, onLoadFailure: layout }),
+    ).toEqual([ONE]);
+
+    expect(store.loadAll.mock.calls.map(([opts]) => opts?.namespaces)).toEqual([
+      ["a", "b", "c"],
+      ["a", "b"],
+    ]);
+    expect(store.loadAll.mock.calls[1][0]).toMatchObject({ merge: true, reqInit: { signal } });
+    expect(reads.narrowed.mock.calls).toEqual([[adapter, load, REFUSED]]);
+    expect(reads.loadFailed.mock.calls).toEqual([[adapter, after, BROKEN]]);
+    expect(layout.mock.calls).toEqual([[BROKEN]]);
+    expect(reads.loadEnded.mock.calls).toEqual([[adapter, after]]);
+    expect(reads.loadEnded.mock.calls[0][1]).toBe(after);
+  });
+
+  it("reads nothing more when the host aborts the first list, which failed meanwhile or not", async () => {
+    for (const failures of [[], [BROKEN]]) {
+      const { load, reads } = widening();
+      const { store, adapter } = adapterOf(hostStore(), reads);
+      const controller = new AbortController();
+
+      store.loadAll.mockImplementationOnce(async (opts) => {
+        for (const failure of failures) opts?.onLoadFailure?.(failure);
+        controller.abort();
+        return [];
+      });
+      await adapter.loadAll({ namespaces: ["a", "b"], reqInit: { signal: controller.signal }, onLoadFailure: vi.fn() });
+
+      expect(store.loadAll).toHaveBeenCalledTimes(1);
+      expect(reads.loadAborted.mock.calls).toEqual([[adapter, load]]);
+      expect(reads.narrowed).not.toHaveBeenCalled();
+      expect(reads.loadEnded).not.toHaveBeenCalled();
+    }
+  });
+
+  it("is a load namespace by namespace after that failure for a listener that does not answer it", async () => {
+    const { reads } = widening();
+    const { narrowed: _, ...silent } = reads;
+    const { store, adapter } = adapterOf(hostStore(), silent);
+
+    store.loadAll.mockImplementationOnce(async (opts) => {
+      opts?.onLoadFailure?.(REFUSED);
+      return [];
+    });
+    await adapter.loadAll({ namespaces: ["a", "b"], reqInit: {}, onLoadFailure: vi.fn() });
+
+    expect(store.loadAll.mock.calls[1][0]?.namespaces).toEqual(["a", "b"]);
+    expect(silent.loadEnded.mock.calls).toEqual([
+      [adapter, { id: 7, namespaces: ["a", "b"], overWholeCluster: false }],
+    ]);
+  });
+});
+
+describe("a store that the page does not follow (P19, P34)", () => {
+  it("is not subscribed, and its disposer ends nothing", () => {
+    const reads = { ...listener(), follows: vi.fn<NonNullable<ReadsListener["follows"]>>(() => false) };
+    const { store, adapter } = adapterOf(hostStore(), reads);
+    const abortController = new AbortController();
+    const stop = adapter.subscribe({ abortController, onLoadFailure: vi.fn() });
+
+    expect(reads.follows.mock.calls).toEqual([[adapter]]);
+    expect(store.subscribe).not.toHaveBeenCalled();
+    stop();
+    expect(abortController.signal.aborted).toBe(false);
+  });
+
+  it("is subscribed again once the page follows it, and always by a listener with no word on it", () => {
+    let followed = false;
+    const reads = { ...listener(), follows: () => followed };
+    const { store, adapter } = adapterOf(hostStore(), reads);
+
+    adapter.subscribe({});
+    expect(store.subscribe).not.toHaveBeenCalled();
+    followed = true;
+    adapter.subscribe({});
+    expect(store.subscribe).toHaveBeenCalledTimes(1);
+
+    const plain = adapterOf();
+
+    plain.adapter.subscribe({});
+    expect(plain.store.subscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
 // A store of the tests that the adapter subscribes, as the layout does, with what it tells the page.
 function subscribed(opts: Renderer.K8sApi.KubeObjectStoreSubscribeParams = { abortController: new AbortController() }) {
   const store = new FakeStore(APIS.machines);

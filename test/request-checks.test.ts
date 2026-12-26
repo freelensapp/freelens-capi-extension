@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  isQuiet,
   KAMAJI_GROUP,
   kamajiRequests,
   kubeadmConfigRequests,
+  openWatches,
+  QUIET_MILLISECONDS,
   requestLines,
   requestsBetween,
   requestsWithin,
   secretRequests,
   v1beta1Requests,
+  waitingWatches,
+  watchedNamespaces,
 } from "../integration/__tests__/request-checks";
 
 import type { RecordedRequest } from "../integration/__tests__/request-checks";
@@ -16,8 +21,10 @@ import type { RecordedRequest } from "../integration/__tests__/request-checks";
 // `kamaji.clastix.io`, which the extension sends only while the Kamaji extension is enabled (P16), and the requests
 // that read a Secret, which it never sends; and, for those of SPEC-0008, the requests for a kind of Cluster API at
 // v1beta1 and those for the KubeadmConfigs, which the page of the Machines and the details of a Machine never send,
-// read in the windows in which the frame shows them. The addresses are those of a frame of a cluster, under the prefix
-// of its API (freelens:packages/core/src/common/vars.ts:16).
+// read in the windows in which the frame shows them. And what they decide of its watches, for the budget of a page
+// (SPEC-0004, P19): those that wait and those that are open, the namespaces that those of each kind cover, and whether
+// the frame is quiet enough to read them. The addresses are those of a frame of a cluster, under the prefix of its API
+// (freelens:packages/core/src/common/vars.ts:16).
 
 const FRAME = "https://0123456789abcdef.renderer.freelens.app:9191/api-kube";
 const NAMESPACE = "freelens-capi-kamaji-healthy";
@@ -191,9 +198,91 @@ describe("the window of a check, and its report", () => {
     expect(requestsBetween(requests, 6, 9)).toEqual([]);
   });
 
+  it("takes the watches that still wait, with no answer and no failure, and no list and no watch that started or was aborted", () => {
+    const watch = "/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines?watch=1&resourceVersion=12";
+    const waiting = request(watch, 1);
+    const sent = [
+      waiting,
+      { ...request(watch, 2), answered: 3 },
+      { ...request(watch, 4), failed: 5 },
+      request("/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines", 6),
+      request("/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines?limit=1", 7),
+    ];
+
+    expect(waitingWatches(sent)).toEqual([waiting]);
+    expect(waitingWatches([])).toEqual([]);
+  });
+
   it("writes each request on a line, with its method and its address", () => {
     expect(requestLines([request("/api/v1/secrets", 0), request("/api/v1/secrets", 1, "POST")])).toBe(
       `GET ${FRAME}/api/v1/secrets\nPOST ${FRAME}/api/v1/secrets`,
     );
+  });
+});
+
+describe("the watches of a page (SPEC-0004, P19)", () => {
+  const MACHINES = "/apis/cluster.x-k8s.io/v1beta2/machines";
+  const inNamespace = (namespace: string, plural = "machines") =>
+    `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/${plural}`;
+  const watch = (path: string, at = 0) => request(`${path}?watch=1&resourceVersion=12&timeoutSeconds=600`, at);
+
+  it("takes as open the watches that were answered, and none that waits, failed or ended, nor a list", () => {
+    const open = { ...watch(MACHINES, 1), answered: 2 };
+    const sent = [
+      open,
+      watch(inNamespace("one"), 3),
+      { ...watch(inNamespace("two"), 4), failed: 5 },
+      // A watch that the renderer aborted once its answer had come, as at a change of the filter.
+      { ...watch(inNamespace("three"), 6), answered: 7, failed: 8 },
+      { ...watch(inNamespace("four"), 9), answered: 10, finished: 11 },
+      { ...request(MACHINES, 12), answered: 13 },
+    ];
+
+    expect(openWatches(sent)).toEqual([open]);
+    expect(openWatches([])).toEqual([]);
+  });
+
+  it("gives the namespaces that the watches of each kind cover, by the path of its list over the whole cluster", () => {
+    expect(
+      watchedNamespaces([
+        watch(inNamespace("one")),
+        watch(inNamespace("two")),
+        // Two watches of one namespace are both there, and the list of a kind, or a namespace of its name, is none.
+        watch(inNamespace("one")),
+        request(inNamespace("three")),
+        watch(inNamespace("machines", "clusters")),
+        watch(MACHINES.replace("machines", "machinesets")),
+        watch("/api/v1/namespaces"),
+        watch("/api/v1/namespaces/one/events"),
+        // The address of no kind: the frame itself, asked with the parameter of a watch.
+        watch("/version"),
+      ]),
+    ).toEqual({
+      "/apis/cluster.x-k8s.io/v1beta2/machines": ["one", "two", "one"],
+      "/apis/cluster.x-k8s.io/v1beta2/clusters": ["machines"],
+      "/apis/cluster.x-k8s.io/v1beta2/machinesets": [""],
+      "/api/v1/namespaces": [""],
+      "/api/v1/events": ["one"],
+    });
+    expect(watchedNamespaces([])).toEqual({});
+  });
+
+  it("takes the frame as quiet once it has sent nothing for as long as it asks, since the moment itself with no request", () => {
+    const list = { ...request(MACHINES, 100), answered: 150 };
+
+    expect(isQuiet([], 100, 100 + QUIET_MILLISECONDS)).toBe(true);
+    expect(isQuiet([], 100, 99 + QUIET_MILLISECONDS)).toBe(false);
+    expect(isQuiet([list], 50, 100 + QUIET_MILLISECONDS)).toBe(true);
+    expect(isQuiet([list], 50, 99 + QUIET_MILLISECONDS)).toBe(false);
+  });
+
+  it("does not take the frame as quiet while a list waits for its answer, and does while a watch alone does", () => {
+    const now = 100 + QUIET_MILLISECONDS;
+
+    expect(isQuiet([request(MACHINES, 60)], 50, now)).toBe(false);
+    expect(isQuiet([{ ...request(MACHINES, 60), failed: 70 }], 50, now)).toBe(true);
+    expect(isQuiet([watch(MACHINES, 60)], 50, now)).toBe(true);
+    // A request sent before the moment holds nothing back, whatever became of it.
+    expect(isQuiet([request(MACHINES, 40)], 50, now)).toBe(true);
   });
 });

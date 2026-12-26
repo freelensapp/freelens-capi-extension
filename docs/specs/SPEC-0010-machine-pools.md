@@ -2961,8 +2961,8 @@ M2, each for the review of the milestone:
   `src/common/views/machine-details.test.ts`, stays as it was. Whether a
   mounted page covers the namespace of an object is one function for the views
   of a Cluster, of a Machine and of a MachinePool, `readsNamespace` of
-  `src/renderer/reads/cluster-source.ts`, each with the kinds that the host
-  must follow for it.
+  `src/renderer/reads/cluster-source.ts`, by one rule: the page reads that
+  namespace, and follows every kind that it reads.
 - **What the tree gives the sections of a pool (P1).** The row of the pool, as
   its page builds one, with what the tree computed for its node; how the tree
   read its infrastructure pool; the nodes of the two objects that it names; and
@@ -3130,8 +3130,11 @@ M2, each for the review of the milestone:
   `machines`, by which a view of one Machine knows those of the page of the
   Machines, and a view of one Cluster takes neither. A view of one MachinePool
   reads through stores of its own where the page does not read the namespace of
-  the pool, and where the host does not follow the list of its MachinePools, of
-  its Clusters or of its Machines (SPEC-0004, P34).
+  the pool, and where one of the kinds that it reads is not followed: a list
+  over the whole cluster that the host does not follow (SPEC-0004, P34), or a
+  kind read once past the budget of the watches of a page of 2026-12-25
+  (SPEC-0004, P19, "Notes and deviations"), until which the MachinePools, the
+  Clusters and the Machines alone counted.
 - **The parameter `owner` (P3), where SPEC-0009, P10 and P15 leave a case
   open.** A value of the right form that names a kind outside the closed list
   of the page shows no row, and says "The address names no owner that this page

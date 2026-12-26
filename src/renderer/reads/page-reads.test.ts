@@ -12,15 +12,15 @@ import {
   TENANT_CONTROL_PLANES,
   tenantDefinition,
 } from "../../../test/host-stores";
-import { listNotices, namespaceRead } from "../../common/views/read-state";
+import { isListReady, listNotices, namespaceRead, WATCH_BUDGET } from "../../common/views/read-state";
 import { DefinitionReads } from "./definitions";
-import { PageReads, storeKey, storesKey } from "./page-reads";
+import { PageReads, storeKey, storesKey, WatchLedger } from "./page-reads";
 import { tenantKind, uniqueStores } from "./page-stores";
 
 import type { Renderer } from "@freelensapp/extensions";
 
 import type { KindDescriptor } from "../../common/views/read-state";
-import type { HostStore } from "./store-adapter";
+import type { HostStore, Load, ReadStore } from "./store-adapter";
 
 // The reads of a page through the adapters of its stores, with the context of the frame (SPEC-0004, P25, P34): the
 // cases of `read-state.test.ts` that concern when the page reads the context of the frame and the errors of a reload of
@@ -349,6 +349,499 @@ describe("the filter of the page", () => {
     const store = hostStore(MACHINES.apiBase);
 
     expect(adapterOf(reads, store)).toBe(adapterOf(reads, store));
+  });
+});
+
+// The budget of the watches of a page (P19): the loads that the layout of the host starts for the stores of the page,
+// one watch for each store in each namespace while they stay within the budget, and past it one list and one watch of
+// the whole cluster, or the first stores of the layout alone, the rest said (P34).
+describe("the budget of the watches of a page (P19, P34)", () => {
+  const spaces = (count: number) => Array.from({ length: count }, (_, index) => `ns-${index + 1}`);
+  const KNOWN = spaces(40);
+
+  // The context of the frame as the host answers with it, from the namespaces that the frame knows, those that the
+  // filter selects, the accessible namespaces that a user may set, and whether it may watch the whole cluster
+  // (freelens:packages/core/src/renderer/cluster-frame-context/for-namespaced-resources.injectable.ts:45-60 at v2.2.0).
+  function frameOf(filter: string[], options: { known?: string[]; accessible?: boolean; globalWatch?: boolean } = {}) {
+    return observable({
+      allNamespaces: options.known ?? KNOWN,
+      contextNamespaces: filter,
+      accessible: options.accessible ?? false,
+      globalWatch: options.globalWatch ?? true,
+      get hasSelectedAll(): boolean {
+        return this.isLoadingAll([...this.contextNamespaces]);
+      },
+      isLoadingAll(namespaces: string[]): boolean {
+        return (
+          this.allNamespaces.length > 1 &&
+          !this.accessible &&
+          this.allNamespaces.every((namespace) => namespaces.includes(namespace))
+        );
+      },
+      isGlobalWatchEnabled(): boolean {
+        return this.globalWatch;
+      },
+    });
+  }
+
+  type Frame = ReturnType<typeof frameOf>;
+
+  // A store of the host whose loads the test ends one by one, each with the failures that it gives, and that says how
+  // many watches it holds open: as the host opens them, one over the whole cluster after a load of every namespace, and
+  // one for each namespace of another load.
+  function answeredStore(frame: Frame, name: string, isNamespaced = true) {
+    const loads: { namespaces: string[]; end(...failures: unknown[]): void }[] = [];
+    let watches = 0;
+
+    return {
+      api: { isNamespaced, apiBase: `/apis/${name}`, kind: name, apiVersionWithGroup: "cluster.x-k8s.io/v1beta2" },
+      isLoaded: true,
+      failedLoading: false,
+      contextItems: [],
+      isLoading: false,
+      loadErrors: [],
+      getByPath: () => undefined,
+      loads,
+      get watches() {
+        return watches;
+      },
+      loadAll: vi.fn(
+        (opts?: Renderer.K8sApi.KubeObjectStoreLoadAllParams) =>
+          new Promise<unknown>((resolve) => {
+            loads.push({
+              namespaces: opts?.namespaces ?? [],
+              end: (...failures) => {
+                for (const failure of failures) opts?.onLoadFailure?.(failure);
+                resolve([]);
+              },
+            });
+          }),
+      ),
+      subscribe: vi.fn((opts?: Renderer.K8sApi.KubeObjectStoreSubscribeParams) => {
+        const { namespaces } = loads[loads.length - 1];
+        const taken = !isNamespaced || (frame.isLoadingAll(namespaces) && frame.globalWatch) ? 1 : namespaces.length;
+
+        watches += taken;
+        opts?.abortController?.signal.addEventListener("abort", () => {
+          watches -= taken;
+        });
+        return () => undefined;
+      }),
+    };
+  }
+
+  type AnsweredStore = ReturnType<typeof answeredStore>;
+
+  // The render of a page, which asks for the adapter of each store, the rows first, then its layout, whose stores the
+  // host loads in that order, in one task, each subscribed once its load has ended, unless it aborted it
+  // (freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:151-205 at v2.2.0), and at last the effect that
+  // tells which stores are left; and the change of the filter, which aborts every load and every watch and loads again.
+  function mount(reads: PageReads, frame: Frame, stores: readonly AnsweredStore[]) {
+    const adapters = stores.map((store) => reads.adapterOf(store as unknown as HostStore<HostObject>));
+    const layout = vi.fn();
+    let controller = new AbortController();
+    const loadAll = () => {
+      const running = new AbortController();
+
+      controller = running;
+      for (const adapter of adapters) {
+        void adapter
+          .loadAll({
+            namespaces: frame.contextNamespaces,
+            reqInit: { signal: running.signal },
+            onLoadFailure: layout,
+          })
+          .then(() => {
+            if (!running.signal.aborted) adapter.subscribe({ abortController: running, onLoadFailure: layout });
+          });
+      }
+    };
+
+    loadAll();
+    reads.retain(stores.map(storeKey));
+    return {
+      layout,
+      select(filter: string[]) {
+        runInAction(() => {
+          frame.contextNamespaces = filter;
+        });
+        controller.abort();
+        loadAll();
+      },
+      unmount: () => controller.abort(),
+    };
+  }
+
+  async function settled() {
+    for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+  }
+
+  // Ends every load that runs, and those that they start.
+  async function answer(stores: readonly AnsweredStore[]) {
+    for (let round = 0; round < 2; round++) {
+      for (const store of stores) store.loads.at(-1)?.end();
+      await settled();
+    }
+  }
+
+  function page(filter: string[], count: number, options: Parameters<typeof frameOf>[1] = {}) {
+    const frame = frameOf(filter, options);
+    const reads = new PageReads(
+      frame as never,
+      () => 1,
+      () => 4_000,
+    );
+    const stopFilter = reads.followFilter();
+    const stores = Array.from({ length: count }, (_, index) => answeredStore(frame, `kind-${index + 1}`));
+
+    return { frame, reads, stores, stopFilter };
+  }
+
+  const kindsOf = (stores: readonly AnsweredStore[]) =>
+    stores.map((store) => ({ ...keyed(MACHINES, store), noun: store.api.kind }));
+  const noticesOf = (reads: PageReads, stores: readonly AnsweredStore[]) => {
+    const [rows, ...context] = kindsOf(stores);
+
+    return listNotices(reads.state, rows, context, 1).overList;
+  };
+  const askedOf = (stores: readonly AnsweredStore[]) =>
+    stores.map((store) => store.loads.map(({ namespaces }) => namespaces.length));
+  const watchesOf = (stores: readonly AnsweredStore[]) => stores.map((store) => store.watches);
+  const sum = (watches: readonly number[]) => watches.reduce((total, each) => total + each, 0);
+  const forbidden = () => new Error("Failed to load", { cause: { kind: "Status", code: 403, message: "forbidden" } });
+
+  it("leaves a page within it as the host loads it: the very namespaces of the filter, in the task of the host, each kind followed", async () => {
+    const filter = spaces(20);
+    const { frame, reads, stores } = page(filter, 10);
+    // A kind of the cluster scope takes a watch that the budget of the namespaced ones does not count.
+    const all = [...stores, answeredStore(frame, "cluster-scoped", false)];
+
+    mount(reads, frame, all);
+    expect(askedOf(all)).toEqual(all.map(() => [20]));
+    for (const store of all) expect(store.loads[0].namespaces).toBe(frame.contextNamespaces);
+    await answer(all);
+    expect(watchesOf(all)).toEqual([...stores.map(() => 20), 1]);
+    expect(noticesOf(reads, all)).toEqual([]);
+  });
+
+  it("reads the whole cluster past it, in one list and one watch of each kind, the state told the namespaces of the filter alone", async () => {
+    const filter = [...spaces(20), "not-known-to-the-frame"];
+    const { frame, reads, stores } = page(filter, 10);
+    const all = [...stores, answeredStore(frame, "cluster-scoped", false)];
+
+    mount(reads, frame, all);
+    expect(stores.map((store) => store.loads[0].namespaces)).toEqual(
+      stores.map(() => [...KNOWN, "not-known-to-the-frame"]),
+    );
+    // A kind of the cluster scope has no namespace to widen.
+    expect(all[10].loads[0].namespaces).toEqual(filter);
+    await answer(all);
+    expect(watchesOf(all)).toEqual(all.map(() => 1));
+    expect(askedOf(stores)).toEqual(stores.map(() => [41]));
+    for (const store of stores) {
+      expect(reads.state.kinds[storeKey(store)]).toMatchObject({ loaded: filter, last: { namespaces: filter } });
+      expect(namespaceRead(reads.state, storeKey(store), "ns-20").state).toBe("read");
+      expect(namespaceRead(reads.state, storeKey(store), "ns-21").state).toBe("outside");
+      // The state knows that the load promises the namespaces of the filter alone.
+      expect(reads.state.kinds[storeKey(store)]).toMatchObject({
+        followsWholeCluster: false,
+        last: { widened: true, followed: true },
+      });
+    }
+    expect(noticesOf(reads, all)).toEqual([]);
+  });
+
+  it("gives a namespace that the filter adds past it, up to every one, nothing until a load of it has ended", async () => {
+    const { frame, reads, stores, stopFilter } = page(spaces(39), 10);
+    const states = () =>
+      stores.map((store) => ["ns-39", "ns-40"].map((name) => namespaceRead(reads.state, storeKey(store), name).state));
+    const mounted = mount(reads, frame, stores);
+
+    await answer(stores);
+    expect(states()).toEqual(stores.map(() => ["read", "outside"]));
+    mounted.select(KNOWN);
+    expect(states()).toEqual(stores.map(() => ["read", "pending"]));
+    await answer(stores);
+    expect(states()).toEqual(stores.map(() => ["read", "read"]));
+    stopFilter();
+  });
+
+  it("counts the watch of a kind of the cluster scope beside those of the kinds read namespace by namespace", async () => {
+    const { frame, reads, stores } = page(spaces(25), 9, { accessible: true });
+    const clusterScoped = answeredStore(frame, "cluster-scoped", false);
+    const all = [...stores, clusterScoped];
+
+    // Eight kinds in 25 namespaces are the budget exactly, and the ninth watch is one more than it.
+    mount(reads, frame, all);
+    await answer(all);
+    expect(watchesOf(all)).toEqual([25, 25, 25, 25, 25, 25, 25, 0, 0, 1]);
+  });
+
+  it.each([
+    ["with accessible namespaces, which the host never reads over the whole cluster", { accessible: true }],
+    ["where the host may not watch the whole cluster", { globalWatch: false }],
+  ])(
+    "never reads the whole cluster %s: the first kinds are followed, as far as the budget goes, and the others said",
+    async (_name, options) => {
+      const filter = spaces(26);
+      const { frame, reads, stores } = page(filter, 10, options);
+      const [rows, ...context] = stores;
+      const clusterScoped = answeredStore(frame, "cluster-scoped", false);
+
+      mount(reads, frame, [rows, clusterScoped, ...context]);
+      await answer([...stores, clusterScoped]);
+      expect(askedOf(stores)).toEqual(stores.map(() => [26]));
+      expect(watchesOf(stores)).toEqual([26, 26, 26, 26, 26, 26, 26, 0, 0, 0]);
+      // A kind of the cluster scope is one watch, whatever the namespaces, wherever it stands.
+      expect(clusterScoped.watches).toBe(1);
+      expect(noticesOf(reads, stores)).toMatchObject([
+        {
+          id: "kinds:not-followed",
+          title: "The kind-8, the kind-9 and the kind-10 were read once, at {time}, and are not followed",
+          at: 4_000,
+        },
+      ]);
+      for (const store of stores) expect(namespaceRead(reads.state, storeKey(store), "ns-26").state).toBe("read");
+    },
+  );
+
+  it("leaves to the host the load of every namespace, which it reads over the whole cluster itself, and that of one", async () => {
+    const { frame, reads, stores } = page(KNOWN, 10);
+    const layout = mount(reads, frame, stores);
+
+    for (const store of stores) expect(store.loads[0].namespaces).toBe(frame.contextNamespaces);
+    await answer(stores);
+    expect(watchesOf(stores)).toEqual(stores.map(() => 1));
+    // As the host reads every namespace, so that one that is created is read with no load more.
+    runInAction(() => {
+      frame.allNamespaces = [...KNOWN, "created"];
+      frame.contextNamespaces = [...KNOWN, "created"];
+    });
+    expect(namespaceRead(reads.state, storeKey(stores[0]), "created").state).toBe("read");
+
+    layout.select(["ns-1"]);
+    expect(stores[9].loads[1].namespaces).toBe(frame.contextNamespaces);
+    await answer(stores);
+    expect(watchesOf(stores)).toEqual(stores.map(() => 1));
+  });
+
+  it("counts the stores of the page as a render asks for them, and until the effect of the page that says which are left", async () => {
+    const { frame, reads, stores } = page(spaces(30), 7);
+    const six = stores.slice(0, 6);
+
+    mount(reads, frame, six).unmount();
+    expect(askedOf(six)).toEqual(six.map(() => [30]));
+    // The seventh joins: 7 x 30 is past the budget, as the layout mounts again.
+    mount(reads, frame, stores).unmount();
+    expect(askedOf(stores)).toEqual([...six.map(() => [30, 40]), [40]]);
+    // It leaves: it is still counted as the layout mounts, and no longer at the next.
+    mount(reads, frame, six).unmount();
+    mount(reads, frame, six).unmount();
+    expect(askedOf(six)).toEqual(six.map(() => [30, 40, 40, 30]));
+  });
+
+  it("follows the filter from many namespaces to few and back, each load of the host one load, with no mode of its own to leave", async () => {
+    const { frame, reads, stores } = page(spaces(30), 10);
+    const layout = mount(reads, frame, stores);
+
+    await answer(stores);
+    expect(watchesOf(stores)).toEqual(stores.map(() => 1));
+    layout.select(spaces(5));
+    // The loads of the thirty are aborted as those of the five run, and those of the five as the thirty come back.
+    layout.select(spaces(30));
+    layout.select(spaces(5));
+    await answer(stores);
+    expect(watchesOf(stores)).toEqual(stores.map(() => 5));
+    expect(namespaceRead(reads.state, storeKey(stores[9]), "ns-5").state).toBe("read");
+    expect(namespaceRead(reads.state, storeKey(stores[9]), "ns-6").state).toBe("outside");
+    layout.select(spaces(30));
+    expect(namespaceRead(reads.state, storeKey(stores[9]), "ns-6").state).toBe("pending");
+    await answer(stores);
+    expect(watchesOf(stores)).toEqual(stores.map(() => 1));
+    expect(askedOf(stores)).toEqual(stores.map(() => [40, 5, 40, 5, 40]));
+    expect(noticesOf(reads, stores)).toEqual([]);
+  });
+
+  it("counts the loads of the last layout alone, which `React.StrictMode` mounts twice, and those of the first end after them", async () => {
+    const { frame, reads, stores } = page(spaces(26), 10, { globalWatch: false });
+    const first = mount(reads, frame, stores);
+
+    first.unmount();
+    mount(reads, frame, stores);
+    // The host ends the loads that it aborted once the second layout has started its own.
+    for (const store of stores) store.loads[0].end();
+    await settled();
+    expect(watchesOf(stores)).toEqual(stores.map(() => 0));
+    for (const store of stores) store.loads[1].end();
+    await settled();
+    expect(watchesOf(stores)).toEqual([26, 26, 26, 26, 26, 26, 26, 0, 0, 0]);
+    expect(stores.map((store) => reads.state.kinds[storeKey(store)].running)).toEqual(stores.map(() => []));
+  });
+
+  it("gives the others what a store that left the page held, whether its load had ended or not", async () => {
+    for (const ended of [true, false]) {
+      const { frame, reads, stores } = page(spaces(60), 4, { globalWatch: false, known: spaces(70) });
+      const [rows, second, , fourth] = stores;
+      const layout = mount(reads, frame, stores);
+
+      if (ended) await answer(stores);
+      expect(watchesOf(stores)).toEqual(ended ? [60, 60, 60, 0] : [0, 0, 0, 0]);
+      layout.unmount();
+      mount(reads, frame, [rows, second, fourth]);
+      await answer([rows, second, fourth]);
+      expect(watchesOf(stores)).toEqual([60, 60, 0, 60]);
+    }
+  });
+
+  it("counts for a store its latest load alone, when an earlier one that nobody aborted ends after it", () => {
+    const ledger = new WatchLedger(30);
+    const [store, other] = ["one", "other"].map(
+      (name) => ({ api: { isNamespaced: true, apiBase: name } }) as unknown as ReadStore,
+    );
+    const loadOf = (id: number, namespaces: number): Load => ({
+      id,
+      namespaces: spaces(namespaces),
+      overWholeCluster: false,
+    });
+
+    ledger.started(store, loadOf(1, 20));
+    ledger.started(other, loadOf(2, 20));
+    ledger.started(store, loadOf(3, 5));
+    expect(ledger.ended(store, loadOf(1, 20))).toBe(true);
+    expect(ledger.follows(store)).toBe(true);
+    expect(ledger.ended(other, loadOf(2, 20))).toBe(true);
+    expect(ledger.ended(store, loadOf(3, 5))).toBe(true);
+  });
+
+  it("reads the namespaces of the filter after a list of the whole cluster that failed, and asks a store that was refused no more", async () => {
+    const { frame, reads, stores } = page(spaces(30), 10);
+    const [refused, broken, ...others] = stores;
+    const layout = mount(reads, frame, stores);
+
+    refused.loads[0].end(forbidden());
+    broken.loads[0].end(new Error("Failed to load", { cause: new Error("request timed out") }));
+    for (const store of others) store.loads[0].end();
+    await settled();
+    expect(askedOf(stores)).toEqual([[40, 30], [40, 30], ...others.map(() => [40])]);
+    refused.loads[1].end();
+    broken.loads[1].end();
+    await settled();
+    expect(watchesOf(stores)).toEqual([30, 30, ...others.map(() => 1)]);
+    expect(layout.layout).not.toHaveBeenCalled();
+    expect(noticesOf(reads, stores)).toEqual([]);
+
+    layout.select(spaces(25));
+    expect([refused.loads.at(-1)?.namespaces, broken.loads.at(-1)?.namespaces]).toEqual([spaces(25), KNOWN]);
+    await answer(stores);
+    expect(watchesOf(stores)).toEqual([25, 1, ...others.map(() => 1)]);
+    // Nor once it has left the page and come back.
+    reads.retain(others.map(storeKey));
+    mount(reads, frame, stores);
+    expect([refused.loads.at(-1)?.namespaces, broken.loads.at(-1)?.namespaces]).toEqual([spaces(25), KNOWN]);
+  });
+
+  it("gives no view the empty store that a list of the whole cluster leaves as it fails, until its namespaces are read", async () => {
+    const { frame, reads, stores } = page(spaces(20), 10);
+    const layout = mount(reads, frame, stores);
+    const [rows] = stores;
+    const key = storeKey(rows);
+
+    await answer(stores);
+    expect(namespaceRead(reads.state, key, "ns-1").state).toBe("read");
+    layout.select(spaces(30));
+    // What the load before it read stands while the list runs.
+    expect(namespaceRead(reads.state, key, "ns-1").state).toBe("read");
+    rows.loads[1].end(forbidden());
+    await settled();
+    expect(namespaceRead(reads.state, key, "ns-1").state).toBe("pending");
+    expect(isListReady(reads.state, key, 0)).toBe(false);
+    rows.loads[2].end();
+    await settled();
+    expect(namespaceRead(reads.state, key, "ns-1").state).toBe("read");
+    expect(reads.state.kinds[key].last).toMatchObject({
+      namespaces: spaces(30),
+      overWholeCluster: false,
+      failures: [],
+    });
+  });
+
+  it("counts a list of the whole cluster that has not ended at its worst before a kind, and at the one watch that it may take after it", async () => {
+    // Eight kinds of ten are refused, each in twenty-five namespaces: with 200 watches, the two lists that still run
+    // would take two more.
+    const { frame, reads, stores } = page(spaces(25), 10);
+
+    mount(reads, frame, stores);
+    for (const store of stores.slice(0, 8)) store.loads[0].end(forbidden());
+    await settled();
+    for (const store of stores.slice(0, 8)) store.loads[1].end();
+    await settled();
+    expect(watchesOf(stores)).toEqual([25, 25, 25, 25, 25, 25, 25, 0, 0, 0]);
+    for (const store of stores.slice(8)) store.loads[0].end();
+    await settled();
+    expect(sum(watchesOf(stores))).toBe(177);
+    expect(noticesOf(reads, stores)).toMatchObject([
+      { title: "The kind-8 were read once, at {time}, and are not followed" },
+    ]);
+
+    // The last kind is refused, and ends before the lists of those before it, which may be refused too.
+    const later = page(spaces(25), 10);
+
+    mount(later.reads, later.frame, later.stores);
+    later.stores[9].loads[0].end(forbidden());
+    await settled();
+    later.stores[9].loads[1].end();
+    await settled();
+    expect(watchesOf(later.stores)).toEqual(later.stores.map(() => 0));
+  });
+
+  it("never opens more watches than it, whatever is refused and in whatever order the loads end, and follows the rows first", async () => {
+    // A sequence of numbers from 0 to 1, the same at every run.
+    let seed = 25;
+    const next = () => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    };
+    let inPart = 0;
+
+    for (let turn = 0; turn < 120; turn++) {
+      const count = 8 + Math.floor(next() * 7);
+      // Every other turn a number of namespaces that some kinds bring to the budget exactly.
+      const exact = [20, 25, 40, 50, 100][Math.floor(next() * 5)];
+      const filter = spaces(turn % 2 === 0 ? exact : 2 + Math.floor(next() * 110));
+      const known = spaces(filter.length + 1);
+      const { frame, reads, stores, stopFilter } = page(filter, count, { known, globalWatch: next() > 0.2 });
+      const refuses = next();
+      const refused = new Set(stores.filter(() => next() < refuses));
+
+      mount(reads, frame, stores);
+
+      const running = new Set(stores);
+
+      while (running.size > 0) {
+        const store = [...running][Math.floor(next() * running.size)];
+        const load = store.loads.at(-1);
+
+        if (load?.namespaces.length === known.length && refused.has(store)) {
+          load.end(forbidden());
+        } else {
+          load?.end();
+          running.delete(store);
+        }
+        await settled();
+        expect(sum(watchesOf(stores)), `turn ${turn}`).toBeLessThanOrEqual(WATCH_BUDGET);
+      }
+
+      const unfollowed = stores.filter((store) => store.watches === 0);
+      const said = noticesOf(reads, stores).map(({ title }) => title);
+
+      // Each kind that is not followed is said, and the rows, which come first and fit alone, are none of them.
+      expect(said.length, `turn ${turn}`).toBe(unfollowed.length === 0 ? 0 : 1);
+      for (const store of unfollowed) expect(said[0], `turn ${turn}`).toContain(store.api.kind);
+      expect(unfollowed, `turn ${turn}`).not.toContain(stores[0]);
+      if (unfollowed.length > 0) inPart++;
+      stopFilter();
+    }
+    expect(inPart).toBeGreaterThan(50);
   });
 });
 

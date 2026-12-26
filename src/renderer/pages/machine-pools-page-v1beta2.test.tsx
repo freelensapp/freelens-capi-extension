@@ -1018,6 +1018,48 @@ describe("the details of a MachinePool outside the namespaces of the filter (SPE
 });
 
 describe("the reads that the page publishes (SPEC-0010, The reads; SPEC-0004, P16)", () => {
+  it("are not those of a view of a MachinePool while the page does not follow one of its kinds, past the budget of its watches, which it says over the list: the view reads the namespace of its pool through stores of its own (SPEC-0004, P16, P19, P34)", async () => {
+    const stores = serving();
+    const filter = [POOLS, ...Array.from({ length: 49 }, (_, index) => `more-${index + 1}`)];
+    const param = detailsParam();
+
+    for (const api of [...Object.values(APIS), TREE_APIS.devMachinePools]) {
+      host.cluster.set(api.apiBase, { items: objectsOf(["machine-pools"], api.kind), failures: [] });
+    }
+    hold(stores, ["machine-pools"]);
+    select(filter);
+    runInAction(() => {
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf(param));
+    await loadEvery(filter);
+    await loadEvery(filter, ["DevMachinePool"]);
+
+    // The MachinePools, the Clusters and the Machines are among the kinds that the page follows.
+    expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toMatch(
+      /^The DevMachinePool objects were read once, at \S+, and are not followed.*5 kinds in 50 namespaces/,
+    );
+
+    const built = host.builtStores.length;
+
+    act(() => param.set(`${POOLS}/${WITH_MACHINES}`));
+    await act(async () => undefined);
+    await act(async () => undefined);
+
+    const own = (
+      host.builtStores.slice(built) as { api: { kind: string }; loadAll: ReturnType<typeof vi.fn> }[]
+    ).filter((store) => store.loadAll.mock.calls.length > 0);
+
+    expect(own.map((store) => store.api.kind)).toEqual(expect.arrayContaining(["MachinePool", "DevMachinePool"]));
+    for (const store of own) {
+      expect(
+        store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces),
+        store.api.kind,
+      ).toEqual([[POOLS]]);
+    }
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+  });
+
   it("are published while the page is mounted, with its MachinePools, the kinds of a provider that they name and no member of another page, whatever the filter by Cluster, and withdrawn as it unmounts", async () => {
     expect(mountedPageSource()).toBeUndefined();
     await opened("", undefined, FILTER);

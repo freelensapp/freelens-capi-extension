@@ -17,6 +17,10 @@
 //   `contextItems`, `getByPath`, and `loadAll` and `subscribe` with the options of the host. The layout draws its mark
 //   of the loads that failed from the `loadErrors` of the stores that it is given (kube-object-list-layout.tsx:110-136,
 //   203-205), and a store without that member, which is optional in its type, shows none.
+// - It changes those options in two cases alone, both where the page says so, past the budget of its watches
+//   (`page-reads.ts`): it gives `loadAll` every namespace that the frame knows in the place of those of the host, so
+//   that the store reads the whole cluster in one list and watches it in one watch, and, when that list fails, the
+//   namespaces of the host after all; and it leaves a store that the page does not follow without the subscription.
 // - It answers itself those that select and remove: no row is selected, and nothing is removed or sent. The store of
 //   the host keeps a selection, which its own list of Clusters sets and nothing clears between pages, and the layout
 //   asks for the one among its rows also when they are not selectable (content.tsx:560). It shows its remove button of a
@@ -65,6 +69,9 @@ export interface Load {
   readonly id: number;
   readonly namespaces: readonly string[];
   readonly overWholeCluster: boolean;
+  // Every namespace that the frame knows, which the store is given in the place of the namespaces of the load, so that
+  // it reads them over the whole cluster in one list and follows them in one watch; none for a load as the host asks it.
+  readonly everyNamespace?: readonly string[];
 }
 
 // What the adapter tells the page of the reads of its store.
@@ -79,6 +86,12 @@ export interface ReadsListener {
   refreshFailed(store: ReadStore, error: unknown): void;
   // Every reload of a watch of the store that had failed has worked, or a load took its place.
   refreshRecovered(store: ReadStore): void;
+  // The read of the whole cluster in the place of the namespaces of a load failed: the listener answers with the same
+  // load, which reads those namespaces after all, as the host asked it. None for a listener that asks no load of
+  // `everyNamespace`.
+  narrowed?(store: ReadStore, load: Load, error: unknown): Load;
+  // Whether the store is subscribed after its load has ended; true without the method.
+  follows?(store: ReadStore): boolean;
 }
 
 export class StoreAdapter<K extends HostObject = HostObject> {
@@ -133,15 +146,36 @@ export class StoreAdapter<K extends HostObject = HostObject> {
 
   readonly removeItems = async (_items: K[]): Promise<void> => undefined;
 
+  // Where the page asks a load of every namespace (P19), that list comes first. When it fails, refused or not, its
+  // failure is told to nobody but the page, which answers with the load of the namespaces of the host, and that load
+  // tells its own; when the host aborted it meanwhile, nothing more is read.
   readonly loadAll = async (opts: Renderer.K8sApi.KubeObjectStoreLoadAllParams = {}): Promise<unknown> => {
-    const load = this.#listener.loadStarted(this, opts.namespaces ?? []);
+    let load = this.#listener.loadStarted(this, opts.namespaces ?? []);
     const handOn = opts.onLoadFailure;
 
     try {
+      if (load.everyNamespace !== undefined) {
+        const failures: unknown[] = [];
+        const items = await this.#store.loadAll({
+          ...opts,
+          namespaces: [...load.everyNamespace],
+          onLoadFailure: (error: unknown) => failures.push(error),
+        });
+
+        if (failures.length === 0 || opts.reqInit?.signal?.aborted) return items;
+        load = this.#listener.narrowed?.(this, load, failures[0]) ?? {
+          id: load.id,
+          namespaces: load.namespaces,
+          overWholeCluster: false,
+        };
+      }
+
+      const running = load;
+
       return await this.#store.loadAll({
         ...opts,
         onLoadFailure: (error: unknown) => {
-          this.#listener.loadFailed(this, load, error);
+          this.#listener.loadFailed(this, running, error);
           handOn?.(error);
         },
       });
@@ -171,7 +205,11 @@ export class StoreAdapter<K extends HostObject = HostObject> {
   //   still has is told again after that end;
   // - the end of the subscription takes its errors out as well (788-799), and tells nothing. The abort of its
   //   controller is that end, so the adapter makes the controller when the caller gives none.
+  //
+  // A store that the page does not follow is not subscribed: what its load read stands until the next load (P19, P34).
   readonly subscribe = (opts: Renderer.K8sApi.KubeObjectStoreSubscribeParams = {}): (() => void) => {
+    if (this.#listener.follows?.(this) === false) return () => undefined;
+
     const { abortController = new AbortController(), onLoadFailure: handOn } = opts;
     // The errors that this subscription reported, and those of them that the page holds the kind back for.
     const reported = new WeakSet<Error>();

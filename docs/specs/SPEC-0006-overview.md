@@ -5038,3 +5038,159 @@ of the themes with the table of "Why" as it is now.
     of the host in its place, and no error page of the template
     (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-120
     at `v2.2.0`; SPEC-0001, "Notes and deviations").
+
+Step 8 of the session of the overview, after its three failures in about 40 runs
+of the sessions (48426525028, 49058240792 and 51840364863), decided while
+implementing under the delegation for M2:
+
+- **The groups of "Why" before the write.** Twice the step counted 29 groups
+  after its write against 7 and 4 expected: it had read 6 and 3 groups before
+  it. Step 7 ends by choosing the namespaces again, the host then loads every
+  store of the list again (SPEC-0004, P19), and until the load of a kind ends
+  "Why" leaves out the objects that wait for it and shows the groups of the
+  others, with no spinner once the first pass has ended, as the third and the
+  fourth fix rounds above decided for the counts, the list and "Why". The view
+  is left as it is. The step now reads the groups before its write until they
+  are those of the expectations added up over the states, as step 5 compares
+  them, and then writes: it waits for the part, never for a time, and it still
+  fails when the write adds no group or more than one. The field `pending` of
+  the groups (`Reasons` of `overview-reasons.ts`) is never true on the page,
+  which gives `reasonsOf` only the objects that need a look, and one that waits
+  needs none (`needsLook`): whether "Why" should show the spinner while an
+  object waits after a change of the filter is left to the review.
+- **The watch that never starts.** Once the step waited 60 s for the Machines
+  Unhealthy to go from 14 to 15, the write accepted by the cluster. Not a
+  defect of the view, and not one that the session can wait out. The host opens
+  one watch for each store and each namespace that it loaded, when the filter
+  selects some namespaces and not all (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:571-573);
+  every request of a frame shares one HTTP/2 session, on which the browser of
+  the host never opens more than 256 streams, whatever its proxy allows; the
+  session selects the namespaces of the states one by one, 29 then and 35 since
+  the sets of SPEC-0012, and the list gives the layout 10 stores, so the frame
+  asked for 290 watches. Measured on Freelens 2.1.0 in dev, on the fixtures of
+  every state, through the requests that the session records: 45 watches had no
+  answer in each of 43 choices of the 29 namespaces, of two stores that change
+  from one choice to the next, the Machines among them in 4 of 40, all their
+  namespaces in 1; none waited with 20 namespaces or with every namespace of the
+  cluster; an object written behind a waiting watch was not in the store of the
+  host 10 s later, one behind an open watch after about 1.2 s; and a GET of one
+  object sent from the frame while watches waited had no answer in 5 s. On
+  Freelens 2.2.0, with 26 namespaces, 15 watches waited in each of 3 choices.
+  That the watch of the Machines of `healthy` was among those that waited in the
+  run that failed is not measured: the log of that run does not tell. The step
+  now logs, when the numbers do not move, the version of its write, the version
+  that the store of the host holds for the Machine and that of its API for the
+  whole cluster, what the open watches of the Machines cover, and how many
+  watches of the frame wait with no answer (`waitingWatches` of
+  `integration/__tests__/request-checks.ts`, with a unit case seen failing), so
+  that the next such run tells a watch that did not start from a view that did
+  not follow its store. A user met the same with about 25 namespaces chosen one
+  by one on the overview or on the page of the Clusters, counted from the stores
+  of the page and not measured between 20 and 26: some kinds stopped following
+  the cluster with no notice, and the frame answered no new request until the
+  filter changed. What the extension does about it is the budget of the watches
+  of a page, below, under which the step no longer writes behind such a watch;
+  what is asked of the host is not decided here.
+
+Decided while implementing the budget of the watches of a page on 2026-12-25,
+under the delegation for M2. SPEC-0004, "Notes and deviations", has the reason,
+the measure and the rule. For this spec it amends P3, the rows Not followed and
+"The read of the providers not followed" of P15, P20 in the words of a read that
+is not followed, the entries "Read anew" and "The time of a read that is not
+followed" above, and steps 1 and 7 of the session of the overview, whose text
+stays:
+
+- **The list.** "The list is the read of the Clusters" holds, and the budget
+  with it: the overview hands the layout the stores of the page of the Clusters
+  through `PageReads`, ten on the fixtures, so its reads change past 200 watches
+  as those of that page do, and it decides nothing itself. Where the host may
+  follow a list over the whole cluster, each kind is read so, in one list and
+  one watch; elsewhere the kinds are followed in the order of the layout, the
+  Clusters first, while the budget lasts, and the notice that names the others,
+  read once, stands with the notices of the page. The numbers, the groups of
+  "Why" and the rows of "What is changing" that rest on a kind read once are
+  those of that read, at the time that the notice gives.
+- **The items of a store.** "Never the items that the filter left" holds, with
+  one more reason: past the budget the `items` of a store also hold objects of
+  namespaces that the filter does not select and may never have selected. No
+  part of the overview reads them, since each takes its objects from the
+  namespaces that the state of the reads counts as loaded, and that state is
+  given those of the filter alone.
+- **The read of the providers.** P3 says that the read "subscribes the store
+  after that load, so that it follows each namespace that it loaded". Where it
+  reads namespace by namespace, in the namespaces of the filter after a refusal
+  over the whole cluster or in the accessible namespaces of the cluster, that is
+  one watch in each of them for each of its sources, eight at most and nine on
+  the overview, on the session that the watches of the page share. So that read
+  has a budget of its own, 25 watches, `PROVIDERS_WATCH_BUDGET` of
+  `src/common/views/read-state.ts`: within it the read is as P3 says; past it
+  its sources are followed in their order, the Deployments, the kinds of the
+  operator and the inventory, while the 25 last, and the others are read once
+  and not followed. The order is not the one of the refusals over the whole
+  cluster, which come as the cluster answers: where some sources do not fit, two
+  views opened under one filter would else follow different ones, and the
+  Deployments could be read once beside a kind of the operator that is followed.
+  So a source that is not answered yet over the whole cluster counts at the
+  namespaces of the filter, those that it reads once refused: a kind of the
+  operator can be read once for which the answer to a source before it, over the
+  whole cluster after all, would have made room, which its notice says. And a
+  source read anew alone, below, takes no watch from one that is followed, also
+  where it comes first, until the filter changes. Every view says a source read
+  once as P20 has it say a read that the host does not follow, without "over the
+  whole cluster" after its time, with why, and, where the sources follow the
+  filter, with what the user can do, and that a change reaches the marks "when
+  the namespace filter changes or a view of this cluster opens again"; the part
+  of the providers of the overview then has two notices for such a source, that
+  it is not followed and what it covered (P15). A view that takes the read anew reads such a source again: one
+  read in the namespaces of the filter is read in those alone, and not "with the
+  whole of its loads, the one over the whole cluster first", as "Read anew"
+  above says, since the host empties the store when that list is refused, and
+  what was read would not stand until the new read ends. The share goes beyond
+  the budget of the page, which was what the change set out to do: without it a
+  page that keeps its own could still pass the 256 streams of the browser for
+  such a user.
+- **What the share takes from some users.** It is fixed, whatever the page
+  takes, so it bites long before the frame is near the 256 streams: with the
+  eight sources of a cluster that has the operator, from 4 namespaces, where 6
+  of them are followed, and with the nine of the overview from 3, where 8 are.
+  Before this change every one was followed there. So P3 no longer holds whole
+  where it says that a user who may read the kinds of the operator, or the
+  Deployments, in the namespace of a provider alone "gets the mark with that
+  namespace selected, as before, followed": the mark is there as before, and its
+  source is followed within the share. The same goes for the second load that
+  "reads the namespaces of the filter, with the same selector and the same
+  fields, and follows them", in what changes for a user, said here above and in
+  the entry of SPEC-0004 on the same read. A share that is only what the page
+  leaves free was weighed and left: the read outlives the page, so a page with
+  more kinds, or a provider found on the one that is open, would have to take
+  back watches that are open, and the marks would go from followed to read once
+  with no act of the user. The Deployments, which come first and tell of a
+  controller before any object of the operator does (P10), are followed up to 25
+  namespaces less one for each source read over the whole cluster.
+- **The time of a read that is not followed, and its notice.** Two sentences of
+  that entry above read otherwise now. "The earliest of the sources read once
+  over the whole cluster" is the earliest of the sources read once, over the
+  whole cluster or namespace by namespace. "Where the list is not followed
+  either, its notice says both" holds where the list and every source read once
+  were read over the whole cluster; where one of them was read namespace by
+  namespace the two stand in two notices, each with its own time and its own
+  reason.
+- **The session.** In step 1, the choice of the filter no longer "sets the
+  namespaces that the list loads": the namespaces of every state are past the
+  budget, so the list of the Clusters in the namespace that the choice adds,
+  which the step waited for, is not sent. The step reads instead that the
+  Cluster of that namespace is not under "Every Cluster" before the choice,
+  though the stores hold the whole cluster already, that the choice lists the
+  Clusters over the whole cluster, and that its Cluster is counted then. And it
+  reads the watches of the frame once it has sent nothing for 3 s and no list
+  waits for its answer: none waits with no answer, and each kind of the list has
+  one open watch, over the whole cluster. Step 7 reads the same after its last
+  choice, from one namespace back to those of every state, before step 8 writes.
+  The session was not run, on this code or on the code before it, as this entry
+  was written. That the check fails on the code before is expected from the
+  measure, not seen: 15 watches waited with 26 namespaces on 2.2.0, and 45 on
+  2.1.0 with the 29 that the fixtures then had, 35 now. What this session and the restricted one take of
+  the requests, the watches that wait, those that are open, the namespaces that
+  they cover and whether the frame is quiet, is in
+  `integration/__tests__/request-checks.ts`, each with its unit cases, seen
+  failing once.

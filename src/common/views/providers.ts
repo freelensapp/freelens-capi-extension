@@ -15,7 +15,7 @@
 // whole cluster; and the notice of SPEC-0004, P34 over a list and a tree for a read that is not followed. A refusal
 // gives no notice over a list or a tree: it takes no row, and the model notes the controllers that it does not know.
 
-import { isNotFollowed, readOnceAt, TIME } from "./read-state";
+import { isNotFollowed, readOnceAt, readOnceWords, TIME } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { KindDescriptor, ReadFailure, ReadsState } from "./read-state";
@@ -42,7 +42,8 @@ export interface ProviderSource extends KindDescriptor {
   readonly cover: SourceCover | undefined;
   // The failures that hold it back, each with the message of its answer.
   readonly failures: readonly ReadFailure[];
-  // Read once over the whole cluster, and not followed (H22; SPEC-0004, P34), at the time of `readAt`.
+  // Read once, at the time of `readAt`, and not followed: over the whole cluster, where the host does not follow it
+  // (H22; SPEC-0004, P34), or namespace by namespace, past the share of the read (P3; SPEC-0004, P19).
   readonly notFollowed: boolean;
   readonly readAt: number | undefined;
 }
@@ -212,13 +213,13 @@ export function providersLines(providers: ProvidersObjects): ProvidersLine[] {
     });
   }
   if (once.length > 0) {
+    const { how, when, why } = readOnceWords(providers, once);
+
     lines.push({
       id: "providers:not-followed",
-      text: `The controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed.`,
+      text: `The controllers of the providers were read once, at ${TIME}${how}, and are not followed.`,
       messages: [],
-      lines: [
-        "A change reaches them when a view of this cluster opens again. Freelens follows a read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
-      ],
+      lines: [[`A change reaches them ${when}.`, ...why].join(" ")],
       at: readOnceAt({ sources: once }),
     });
   }

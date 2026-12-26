@@ -24,6 +24,7 @@ import { infrastructurePoolReads } from "../../common/views/machine-pool-cells";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { publishPageSource } from "../reads/cluster-source";
+import { clustersKind, machinePoolsKind, machinesKind } from "../reads/page-stores";
 import { MachinePoolPanel, MachinePoolSections, MachinePoolView, SourcedMachinePoolView } from "./machine-pool-details";
 import { ObjectDetails } from "./object-details";
 
@@ -145,6 +146,9 @@ function viewOf(state: string, change: Change = () => undefined, options: TreeSo
   };
 }
 
+// The descriptors of the kinds of a page, which a view of one object takes without their stores.
+const NO_STORE = undefined as never;
+
 // The reads of the page of the MachinePools over the objects of a view, whose kinds of a provider hold no KubeadmConfig,
 // which the page does not read (P11).
 function sourceOf(view: View, reads: ReadsState = view.reads): MachinePoolSource {
@@ -157,7 +161,19 @@ function sourceOf(view: View, reads: ReadsState = view.reads): MachinePoolSource
     clusters: () => view.clusters,
     objects: () => objects,
     index: () => index,
-    kinds: () => [],
+    kinds: () => [
+      { ...machinePoolsKind(NO_STORE), key: objects.machinePools.key ?? "" },
+      { ...clustersKind(NO_STORE, "pool-clusters"), key: view.clusters.key ?? "" },
+      { ...machinesKind(NO_STORE), feeds: "pool-machines", key: objects.machines.key ?? "" },
+      {
+        kind: "MachineHealthCheck",
+        noun: "MachineHealthChecks",
+        feeds: "health-checks",
+        group: CORE,
+        resource: "machinehealthchecks",
+        key: objects.healthChecks.key ?? "",
+      },
+    ],
     machinePools: () => objects.machinePools as KindObjects<MachinePoolObject>,
     providerObjects: () => view.kinds,
   };
@@ -1441,6 +1457,11 @@ describe("the shared sections in the page, a view with stores of its own, the pa
 });
 
 describe("whose reads a view of one MachinePool takes (SPEC-0010, The reads)", () => {
+  // The two ways in which a page reads a kind once and does not follow it: the host, after a list over the whole cluster
+  // with no global watch (SPEC-0004, P34), and the page itself, past the budget of its watches (SPEC-0004, P19).
+  const OVER_THE_WHOLE_CLUSTER = { overWholeCluster: true, followed: false };
+  const PAST_THE_BUDGET = { overWholeCluster: false, followed: false, pastBudget: true };
+
   // Whether the view shows the pool at once, from the reads that the page publishes, or waits for stores of its own,
   // which no API of the host gives in this case.
   async function takesReadsOf(source: Parameters<typeof publishPageSource>[0]): Promise<boolean> {
@@ -1478,29 +1499,33 @@ describe("whose reads a view of one MachinePool takes (SPEC-0010, The reads)", (
     expect(machinePools().items).toHaveLength(1);
   });
 
-  it.each(["MachinePool", "Cluster", "Machine"])(
-    "are never those of a page whose %ss the host read over the whole cluster and does not follow (SPEC-0004, P34)",
-    async (kind) => {
-      const view = viewOf(WITH_MACHINES);
-      const { reads } = view.objects;
-      const key =
-        kind === "MachinePool"
-          ? view.objects.machinePools.key
-          : kind === "Cluster"
-            ? view.clusters.key
-            : view.objects.machines.key;
+  it.each([
+    ["MachinePool", "read over the whole cluster and not followed by the host", OVER_THE_WHOLE_CLUSTER],
+    ["Cluster", "read over the whole cluster and not followed by the host", OVER_THE_WHOLE_CLUSTER],
+    ["Machine", "read over the whole cluster and not followed by the host", OVER_THE_WHOLE_CLUSTER],
+    ["MachineHealthCheck", "read once past the budget of the watches of the page", PAST_THE_BUDGET],
+  ])("are never those of a page with its %ss %s (SPEC-0004, P19, P34)", async (kind, _words, last) => {
+    const view = viewOf(WITH_MACHINES);
+    const { reads } = view.objects;
+    const key =
+      kind === "MachinePool"
+        ? view.objects.machinePools.key
+        : kind === "Cluster"
+          ? view.clusters.key
+          : kind === "Machine"
+            ? view.objects.machines.key
+            : view.objects.healthChecks.key;
 
-      if (key === undefined) throw new Error(`No store of the ${kind}s`);
+    if (key === undefined) throw new Error(`No store of the ${kind}s`);
 
-      const of = reads.kinds[key];
-      const notFollowed = {
-        ...reads,
-        kinds: { ...reads.kinds, [key]: { ...of, last: { ...of?.last, overWholeCluster: true, followed: false } } },
-      } as ReadsState;
+    const of = reads.kinds[key];
+    const notFollowed = {
+      ...reads,
+      kinds: { ...reads.kinds, [key]: { ...of, last: { ...of?.last, ...last } } },
+    } as ReadsState;
 
-      await expect(takesReadsOf(sourceOf(view, notFollowed))).resolves.toBe(false);
-    },
-  );
+    await expect(takesReadsOf(sourceOf(view, notFollowed))).resolves.toBe(false);
+  });
 
   it("are taken anew for each address: the names shown and the disclosure opened on one pool are closed on the next", () => {
     const view = viewOf(WITH_MACHINES, (objects, pool) => {

@@ -960,15 +960,10 @@ function isSourceOfMachines(source: ClusterSource): source is MachineSource {
   return "machines" in source && "providerObjects" in source;
 }
 
-// Whether the reads of a page of Machines cover a namespace for a view of one Machine: by the rule of a view of one
-// Cluster, for a read of its Machines too that the host does not follow (SPEC-0004, P16, P34).
-function readsMachines(source: MachineSource, namespace: string): boolean {
-  return readsNamespace(source, namespace, [source.machines().key]);
-}
-
-// The view of one Machine from the reads of the page of the Machines when that page reads the namespace of the
-// Machine, and otherwise from stores of its own (P7): the details of the extension take the reads of their page, and
-// the panel in the details of the host those of the page that is mounted, when one is and its rows are Machines.
+// The view of one Machine from the reads of the page of the Machines when that page reads the namespace of the Machine
+// and follows every kind that it reads (SPEC-0004, P19, P34), and otherwise from stores of its own (P7): the details of
+// the extension take the reads of their page, and the panel in the details of the host those of the page that is
+// mounted, when one is and its rows are Machines.
 export const SourcedMachineView = observer((props: Omit<MachineViewProps, "source"> & { page?: MachineSource }) => {
   const { page, ...view } = props;
   const mounted = mountedPageSource();
@@ -978,7 +973,7 @@ export const SourcedMachineView = observer((props: Omit<MachineViewProps, "sourc
   // never passes to the Machine that the same drawer or the same panel shows next.
   const key = detailsAddressOf(view.namespace, view.name);
 
-  if (source !== undefined && readsMachines(source, view.namespace)) {
+  if (source !== undefined && readsNamespace(source, view.namespace)) {
     return <MachineView key={key} {...view} source={source} />;
   }
   return <OwnMachineView key={key} {...view} />;
