@@ -118,6 +118,28 @@ export const NO_HEALTH_WORDS = {
   "no status": "Its kind has no status.",
 } as const satisfies Record<Extract<Health, { health: "none" }>["because"], string>;
 
+// The words of the rows of the providers (SPEC-0016, P2, P3): what Version and Namespace say beside a value, and the
+// tooltips of the two and of Recorded by.
+export const PROVIDER_WORDS = {
+  wanted: (version: string) => `, wanted ${version}`,
+  provisioning: (version: string | undefined) => (version === undefined ? "Provisioning" : `Provisioning ${version}`),
+  inventory: (values: readonly string[]) => `inventory ${values.join(", ")}`,
+  noVersion: "no version",
+  notInstalled: "No version is installed yet.",
+  notInstalledNorSet: "No version is installed, and none is set yet.",
+  entryNotUpdated:
+    "clusterctl wrote the entry of the inventory, and the Cluster API Operator does not update the entry.",
+  namedByDefinitions: (count: number) => `Named by ${count === 1 ? "its definition" : `its ${count} definitions`}.`,
+  namedByDeployments: (deployments: readonly string[]) => `Named by ${deployments.join(", ")}.`,
+  definitionsLeft: "Deleting a provider leaves its definitions.",
+  // For the sources that were not read over the whole cluster, by their nouns joined, under clusterctl or Operator.
+  otherNotRead: (nouns: string) =>
+    `The ${nouns} were not read over the whole cluster: whether they record this provider too is not known.`,
+  notReadYet: "The objects that record a provider were not read yet.",
+  namespaceNotReadYet: "The objects that would name its namespace were not read yet.",
+  clustersNotServed: "The providers are read only where the cluster serves the Clusters at v1beta2.",
+} as const;
+
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
 // "Words"): the three answers of the topology of its Cluster, and, for a control plane, which is no entry of a list of
 // its topology, "no topology found" in the place of the third (SPEC-0011, P8); that of the MachineDeployment that
