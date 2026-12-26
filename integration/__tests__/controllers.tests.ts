@@ -65,6 +65,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { LIST_HEAD } from "./list-search";
 import {
   detailsOf,
   expandAll,
@@ -172,7 +173,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
 
     const page = opened().frame.getByTestId("capi-clusters-page");
 
-    await page.locator(".TableHead").waitFor(viewTimeout);
+    await page.locator(LIST_HEAD).waitFor(viewTimeout);
     return page;
   }
 

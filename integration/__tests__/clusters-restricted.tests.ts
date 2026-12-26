@@ -163,7 +163,7 @@ import {
   selectNamespaces,
   untilQuiet,
 } from "./extension-helpers";
-import { writeSearch } from "./list-search";
+import { LIST_HEAD, writeSearch } from "./list-search";
 import { EXPECTED_MACHINES } from "./machine-expectations";
 import { EXPECTED_MACHINE_POOLS } from "./machine-pool-expectations";
 import {
@@ -806,7 +806,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
     const page = frame.getByTestId("capi-clusters-page");
 
-    await page.locator(".TableHead").waitFor(viewTimeout);
+    await page.locator(LIST_HEAD).waitFor(viewTimeout);
     return page;
   }
 

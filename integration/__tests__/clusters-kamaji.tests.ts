@@ -77,6 +77,7 @@ import {
   setExtensionEnabled,
   uninstallExtensionNamed,
 } from "./extension-helpers";
+import { LIST_HEAD } from "./list-search";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { settle, writeScreenshot } from "./theme-shots";
 import { writesOfTheFrame } from "./tree-checks";
@@ -273,7 +274,7 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
 
     const page = frame.getByTestId("capi-clusters-page");
 
-    await page.locator(".TableHead").waitFor(viewTimeout);
+    await page.locator(LIST_HEAD).waitFor(viewTimeout);
     await page.getByTestId("capi-cluster-name").getByText(NAME, { exact: true }).waitFor(viewTimeout);
     return page;
   }

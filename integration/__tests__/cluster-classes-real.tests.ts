@@ -46,6 +46,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { LIST_HEAD } from "./list-search";
 import {
   CLASS_REFERENCES_PATH,
   clusterClassDifferences,
@@ -165,7 +166,7 @@ describe.skipIf(project === undefined)("the ClusterClass of the real project, ag
   // title of the column that sorts the list holds the icon of its order too.
   async function shownAge(page: Locator): Promise<string> {
     const row = await clusterClassRow(page, NAMESPACE, CLASS);
-    const titles = (await page.locator(".TableHead .TableCell").allTextContents()).map((title) => title.trim());
+    const titles = (await page.locator(`${LIST_HEAD} .TableCell`).allTextContents()).map((title) => title.trim());
     const at = titles.findIndex((title) => title.startsWith("Age"));
 
     if (at === -1) throw new Error(`The list of the ClusterClasses has no column Age: ${titles.join(", ")}`);

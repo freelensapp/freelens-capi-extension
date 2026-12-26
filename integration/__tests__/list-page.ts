@@ -11,7 +11,7 @@
 // `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { navigateCluster } from "./extension-helpers";
-import { listedRows, waitForRow, writeSearch } from "./list-search";
+import { LIST_HEAD, listedRows, waitForRow, writeSearch } from "./list-search";
 import { rendered, titleOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
@@ -62,7 +62,7 @@ export async function openListPage(
   const page = frame.getByTestId(`${list.pageTestId}-page`);
 
   await page
-    .locator(".TableHead")
+    .locator(LIST_HEAD)
     .waitFor(viewTimeout)
     .catch((error: unknown) => {
       throw new Error(

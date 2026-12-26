@@ -50,7 +50,7 @@ import {
   selectNamespaces,
   uninstallExtensionNamed,
 } from "./extension-helpers";
-import { writeSearch } from "./list-search";
+import { LIST_HEAD, writeSearch } from "./list-search";
 import { clusterListsBetween } from "./real-project-checks";
 
 import type { Frame, Locator } from "playwright";
@@ -167,7 +167,7 @@ describe.skipIf(project === undefined)("S6: the Clusters with the Sveltos extens
 
     const page = frame.getByTestId("capi-clusters-page");
 
-    await page.locator(".TableHead").waitFor(viewTimeout);
+    await page.locator(LIST_HEAD).waitFor(viewTimeout);
     return page.locator('input[placeholder^="Search"]');
   }
 

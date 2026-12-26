@@ -58,7 +58,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { listedRows, waitForRow, writeSearch } from "./list-search";
+import { LIST_HEAD, listedRows, waitForRow, writeSearch } from "./list-search";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { TENANT_NOT_ENABLED } from "./tree-expectations";
 
@@ -801,7 +801,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
     const page = cluster.getByTestId("capi-clusters-page");
 
-    await page.locator(".TableHead").waitFor(viewTimeout);
+    await page.locator(LIST_HEAD).waitFor(viewTimeout);
     return page;
   }
 

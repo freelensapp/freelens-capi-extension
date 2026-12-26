@@ -4,7 +4,7 @@
 // the list shows the rows that hold its name, and no other. The rows are read from a document of jsdom.
 
 import { afterEach, describe, expect, it } from "vitest";
-import { listedRows, searchProblems, waitForRow, writeSearch } from "../integration/__tests__/list-search";
+import { LIST_HEAD, listedRows, searchProblems, waitForRow, writeSearch } from "../integration/__tests__/list-search";
 import { locatorOf } from "./dom-locator";
 
 import type { ListedRow, SearchInput } from "../integration/__tests__/list-search";
@@ -153,6 +153,22 @@ describe("the wait for the row that a search was written for", () => {
       "The search of freelens-capi-paused left the list with 0 rows of freelens-capi-paused; the row of freelens-capi-healthy/freelens-capi-healthy, which does not hold freelens-capi-paused",
     );
     expect(list.reads()).toBe(2);
+  });
+});
+
+describe("the head of a list as a session waits for it", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("is that of the list alone, with the tables of the details open over it", () => {
+    document.body.innerHTML = `
+      <div data-testid="capi-cluster-classes-page">
+        <div class="ItemListLayout"><div class="VirtualList"><div class="TableHead">Name</div></div></div>
+        <div class="Drawer"><div class="TableHead">Variable</div><div class="TableHead">Patch</div></div>
+      </div>`;
+
+    expect([...document.querySelectorAll(LIST_HEAD)].map((head) => head.textContent)).toEqual(["Name"]);
   });
 });
 
