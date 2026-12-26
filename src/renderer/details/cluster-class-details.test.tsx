@@ -22,6 +22,7 @@ import {
   readTableBoxes,
 } from "../../../integration/__tests__/cluster-classes-page";
 import { sharedSectionDifferences } from "../../../integration/__tests__/machines-checks";
+import { linesOfTooltip } from "../../../integration/__tests__/tree-page";
 import { locatorOf } from "../../../test/dom-locator";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { Common, host } from "../../../test/freelens-extensions";
@@ -511,6 +512,33 @@ describe("the section Clusters (SPEC-0012, The details of a ClusterClass, 3)", (
     expect(tooltipsOf(line)).toBe(`a, b, c, ${SPACE}`);
   });
 
+  it("names them so among the reasons of Not read. too, where they hold no Cluster of the class and another is held back (P4, Partial)", () => {
+    const source = sourceWith(
+      (_, objects) => {
+        for (const { spec } of objects.filter(({ kind }) => kind === "Cluster"))
+          spec.topology.classRef.name = "another";
+      },
+      { loaded: ["a", "b", "c", SPACE, "z"] },
+    );
+    const key = source.kinds().find(({ kind }) => kind === "Cluster")?.key ?? "";
+    const reads = {
+      ...source.reads,
+      kinds: {
+        ...source.reads.kinds,
+        [key]: { ...source.reads.kinds[key], loadHold: { namespaces: ["z"], failures: [FORBIDDEN], at: CAPTURE } },
+      },
+    };
+
+    render(pageOf({ ...source, reads }));
+
+    const lines = screen.getAllByTestId(`${T}-clusters-why`);
+
+    expect(rows("clusters")).toHaveLength(1);
+    expect(rows("clusters")[0]).toMatch(/^Use it: Not read\./);
+    expect(lines.map(wordsOf)).toContain("counted in the namespaces a, b, c and 1 more");
+    expect(lines.map(tooltipsOf)).toContain(`a, b, c, ${SPACE}`);
+  });
+
   it("shows the spinner while the Clusters load, and Not read. with the answer of the cluster when they were not", () => {
     const { unmount } = page(undefined, { pending: ["clusters"] });
 
@@ -574,7 +602,7 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     expect(index.mock.calls).toHaveLength(renders);
   });
 
-  it("are text, never a link, for the two kinds of kubeadm, one with the words that it has no view yet", () => {
+  it("are text, never a link, for the two kinds of kubeadm, one with the words that it has no view yet, a line of its tooltip as the session reads it", async () => {
     page();
 
     const controlPlane = screen.getByTestId(`${T}-control-plane-template`);
@@ -583,7 +611,13 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     expect(targetsOf(controlPlane)).toEqual([]);
     expect(tooltipsOf(controlPlane)).toBe("controlplane.cluster.x-k8s.io/v1beta2");
     expect(targetsOf(bootstrap)).toEqual([]);
-    expect(tooltipsOf(bootstrap)).toBe("bootstrap.cluster.x-k8s.io/v1beta2This kind has no view yet.");
+
+    const tooltip = within(bootstrap).getByTestId(`${T}-template-text-tooltip`);
+
+    expect(await linesOfTooltip(locatorOf(tooltip))).toEqual([
+      "bootstrap.cluster.x-k8s.io/v1beta2",
+      "This kind has no view yet.",
+    ]);
   });
 
   it("open from their rows alone: a name in a message of the class is text on its page (P8)", () => {
@@ -1371,6 +1405,13 @@ describe("the details as the session of the ClusterClasses reads them (SPEC-0012
 
     onTestFinished(() => rects.mockRestore());
 
+    const rightEdges = new Map<Element, number>();
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { left: 0, width: 0, right: rightEdges.get(this) ?? 0 } as DOMRect;
+    });
+
+    onTestFinished(() => bounds.mockRestore());
+
     const { container } = page();
     // The copy that the readers get has no size of its own, so they read the container as it is.
     const view = {
@@ -1410,15 +1451,27 @@ describe("the details as the session of the ClusterClasses reads them (SPEC-0012
       versionShown: true,
     });
 
-    // A line that its cell cuts, the name of the patch cut too, no apiVersion on the line, in a drawer that scrolls.
+    // A line that its cell cuts, the name of the patch cut too, no apiVersion on the line, in a drawer that scrolls to show
+    // a row of the metadata of the host, while the table reaches past it in the box that holds it.
+    const metadata = screen.getByTestId("capi-details-section-metadata").firstElementChild as HTMLElement;
+
     sizes.delete(version);
     sizes.set(cell, [308, 400]).set(name, [40, 70]).set(container, [300, 400]);
     container.style.overflowX = "auto";
+    patches.style.overflowX = "auto";
+    rightEdges.set(metadata, 400).set(table, 574).set(patches, 301);
     expect(await last()).toMatchObject({
       cut: ["Name", "Applies to"],
       versionShown: false,
-      drawerScrolls: true,
+      drawerScrolls: false,
     });
+
+    // What the view draws makes the drawer scroll: a part of it that is wider, or the table with a box that does not hold it.
+    rightEdges.set(patches, 302);
+    expect(await last()).toMatchObject({ drawerScrolls: true });
+    rightEdges.set(patches, 300);
+    patches.style.overflowX = "visible";
+    expect(await last()).toMatchObject({ drawerScrolls: true });
   });
 
   it.each(EXPECTED_CLASS_DETAILS)(

@@ -797,6 +797,56 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  // The word that the fourth pull request of SPEC-0009 brings (P10): a row of the MachineSets of the Rollout section, and
+  // the name of a MachineSet in a message.
+  it("hold on the MachineSet that a button named, at its details on the page of the MachineSets, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0009, P9, P10, P11)", () => {
+    const text = "freelens-capi-rolling-out-md-0-t96dp-4rl2f";
+    const address = `freelens-capi-rolling-out/${text}`;
+    const button = { tag: "button" as const, text, opens: `machine-set:${address}` };
+    const set: Opened = {
+      page: "machine-sets",
+      params: { details: address, kubeDetails: "" },
+      title: `MachineSet: ${text}`,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string, filter = "none") =>
+      `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter ${filter}, not the MachineSet ${address}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine-set", target: address });
+    expect(openedProblems(WHERE, button, set)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is no filter.
+    expect(openedProblems(WHERE, button, { ...set, params: { details: address, cluster: "" } })).toEqual([]);
+    // Another MachineSet, of another name or of the same name in another namespace, which the title does not tell.
+    expect(openedProblems(WHERE, button, { ...set, params: { details: "a/b" }, title: "MachineSet: b" })).toEqual([
+      problem("machine-sets", "MachineSet: b", "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...set, params: { details: `a/${text}` } })).toEqual([
+      problem("machine-sets", `MachineSet: ${text}`, `a/${text}`),
+    ]);
+    // Its node in the tree, which a reference from a view of one Cluster opens, and the page of its MachineDeployment.
+    expect(openedProblems(WHERE, button, { ...set, page: "cluster-tree" })).toEqual([
+      problem("cluster-tree", `MachineSet: ${text}`, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...set, page: "machine-deployments" })).toEqual([
+      problem("machine-deployments", `MachineSet: ${text}`, address),
+    ]);
+    // The value in another parameter, with no details open, and a filter beside the details.
+    expect(openedProblems(WHERE, button, { ...set, params: { cluster: address }, title: "" })).toEqual([
+      problem("machine-sets", "", "none", address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...set, params: { details: address, cluster: "a/b" } })).toEqual([
+      problem("machine-sets", `MachineSet: ${text}`, address, "a/b"),
+    ]);
+    // The details that are open, with the title of another kind of that name.
+    expect(openedProblems(WHERE, button, { ...set, title: `MachineDeployment: ${text}` })).toEqual([
+      problem("machine-sets", `MachineDeployment: ${text}`, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...set, states: ["capi-details-not-found"] })).toEqual([
+      `${WHERE}: the reference "${text}" opened the state capi-details-not-found`,
+    ]);
+  });
+
   it("hold on the page of the MachinePools with the filter by the Cluster that a button named, and fail on another Cluster, on another page, on another parameter and on details over the list (SPEC-0010, The page and its sidebar entry)", () => {
     const cluster = "freelens-capi-machine-pools/freelens-capi-machine-pools";
     const button = { tag: "button" as const, text: "1 MachinePool", opens: `machine-pools:${cluster}` };

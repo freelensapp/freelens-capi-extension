@@ -594,10 +594,10 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}, not the Machine ${target}`,
             ];
-      // The words of SPEC-0009, P10 that SPEC-0010 brings beside those of the lists, each a page of the extension with the
-      // parameter of the word at its value, and no other parameter of that page: one with an empty value, which the host
-      // leaves in an address, is not set. The details of that MachinePool over the list of its page, by their title
-      // (SPEC-0010, P14).
+      // The words of SPEC-0009, P10 beside those of the lists, two of them brought by SPEC-0010, each a page of the
+      // extension with the parameter of the word at its value, and no other parameter of that page: one with an empty
+      // value, which the host leaves in an address, is not set. The details of that MachinePool over the list of its
+      // page, by their title (SPEC-0010, P14).
       case "machine-pool":
         return opened.page === "machine-pools" &&
           opened.params.details === target &&
@@ -606,6 +606,17 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           ? []
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachinePool ${target}`,
+            ];
+      // The details of that MachineSet over the list of the page of the MachineSets, by their title, the same way: a row
+      // of the Rollout section and a name in a message (SPEC-0009, P9, P11).
+      case "machine-set":
+        return opened.page === "machine-sets" &&
+          opened.params.details === target &&
+          opened.title === `MachineSet: ${target.split("/")[1]}` &&
+          (opened.params.cluster ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachineSet ${target}`,
             ];
       // The details of that control plane, of any provider, over the list of the page of the control planes, whose value
       // names the kind too, by their title, and no filter (SPEC-0011, P7, P11).

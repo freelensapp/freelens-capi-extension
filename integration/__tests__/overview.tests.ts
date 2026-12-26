@@ -1719,6 +1719,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         if (label === INVENTORY.label) {
           expect(version, label).toBe(INVENTORY.version);
           expect(namespace, label).toBe(clusterOf("no-status").namespace);
+          // The whole text of the cell, which may be cut (SPEC-0016, P2).
+          expect(await linesOf(cellOf(label, 3)), label).toEqual([clusterOf("no-status").namespace]);
         } else {
           // N/A, with why in the tooltip of each.
           expect(version, label).toBe("N/A");

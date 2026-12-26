@@ -287,7 +287,9 @@ export interface ReadTableBoxes {
   readonly floor: number;
   // The width of each column, that of its title, by the title.
   readonly widths: Readonly<Record<string, number>>;
-  // Whether the drawer around the box scrolls sideways, which it never does.
+  // Whether the drawer around the box scrolls sideways for something that the view draws, which it never does. The metadata
+  // of the host are left out: the names of the managed fields of an object do not wrap, and a narrow drawer scrolls to
+  // show them.
   readonly drawerScrolls: boolean;
   // The titles of the columns with a cell whose text is cut, its title among them, and whether a line of Applies to shows
   // its `apiVersion`, the one part that leaves a line: the rest of it wraps.
@@ -307,6 +309,18 @@ export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
       const cuts = (element: Element) =>
         element.scrollWidth > element.clientWidth + 1 &&
         ["hidden", "clip"].includes(getComputedStyle(element).overflowX);
+      // An element makes one around it scroll sideways when it reaches past what that shows and no box between them holds
+      // it, but for those of the metadata of the host.
+      const widens = (around: Element, element: Element) => {
+        const shown = around.getBoundingClientRect().left + around.clientLeft + around.clientWidth - around.scrollLeft;
+
+        if (element.getBoundingClientRect().right <= shown + 1) return false;
+        for (let each = element.parentElement; each !== null && each !== around; each = each.parentElement) {
+          if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(each).overflowX)) return false;
+          if (each.getAttribute("data-testid") === "capi-details-section-metadata") return false;
+        }
+        return true;
+      };
       // The `apiVersion` of a line of Applies to, between parentheses, is an element inside its text (P16). It is inline,
       // so it has no width of its own: it shows when the layout gives it a box.
       const versions = [...box.querySelectorAll('[data-testid="capi-class-details-applies-to"] span')].filter((span) =>
@@ -324,7 +338,7 @@ export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
       let drawerScrolls = false;
 
       for (let around = box.parentElement; around !== null; around = around.parentElement) {
-        drawerScrolls ||= scrolls(around);
+        drawerScrolls ||= scrolls(around) && [...around.querySelectorAll("*")].some((each) => widens(around, each));
         if (around.classList.contains("Drawer")) break;
       }
 

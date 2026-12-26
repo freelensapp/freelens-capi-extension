@@ -35,6 +35,7 @@ import { inputStateOf } from "./context";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import {
+  clusterPlaceOf,
   clusterRefusal,
   failuresOf,
   flagOf,
@@ -57,6 +58,7 @@ import type { ContextIndex, MachineClusterInput, MachineRow, ProviderKindObjects
 import type { Role } from "./machine-cells";
 import type { ReadFailure } from "./read-state";
 import type {
+  ClusterPlace,
   NodeReferenceView,
   ObjectReference,
   ObjectReferenceView,
@@ -131,16 +133,7 @@ export function machineSubjectTarget(owner: OwnerRead, namespace: string, kind: 
 }
 
 export interface PlaceSection {
-  // The Cluster that `spec.clusterName` names, in the namespace of the Machine, with how the view read it.
-  // For Clusters held back after a read that failed, the message of each answer and, after a refusal, the permission
-  // that the read takes (SPEC-0004, P25).
-  readonly cluster: {
-    readonly namespace: string;
-    readonly name: string;
-    readonly read: MachineClusterInput;
-    readonly messages: readonly string[];
-    readonly permission: string | undefined;
-  };
+  readonly cluster: ClusterPlace;
   readonly owner: OwnerRead;
   readonly role: Role;
   // The label `cluster.x-k8s.io/control-plane-name` of a control plane Machine, as written, which may be a hash of
@@ -276,15 +269,9 @@ function ownerRead(index: ContextIndex, row: MachineRow): OwnerRead {
 function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
   const { machine } = row;
   const role = roleOf(machine);
-  const namespace = namespaceOf(machine) ?? "";
 
   return {
-    cluster: {
-      namespace,
-      name: textOf(fieldsOf(machine.spec)?.clusterName) ?? "",
-      read: row.cluster,
-      ...clusterRefusal(index, row.cluster, namespace),
-    },
+    cluster: clusterPlaceOf(index, machine, row.cluster),
     owner: ownerRead(index, row),
     role,
     controlPlaneName:

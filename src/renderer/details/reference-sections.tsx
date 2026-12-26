@@ -3,12 +3,14 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the details of a Machine (SPEC-0008) and those of a MachinePool (SPEC-0010, "The details") draw alike, in one
-// place: the metadata of the host, which the shell of the kinds with no whole details takes too; the sections Bootstrap
-// and Infrastructure, over the functions of `src/common/views/reference-sections.ts`, with the object of each
-// reference, what the cluster answered where the view did not read it, and the flags of `status.initialization`; the
-// copy control and the disclosure button of a row; and the clock of a view of one object, with the instant at which it
-// keeps what it showed of an object that is not there any more.
+// What the details of a Machine (SPEC-0008), those of a MachinePool (SPEC-0010, "The details") and those of a
+// MachineDeployment (SPEC-0009, "The details") draw alike, in one place: the metadata of the host, which the shell of
+// the kinds with no whole details takes too; the Cluster of the section Place; the object of a reference; the sections
+// Bootstrap and Infrastructure of a Machine and of a MachinePool, over the functions of
+// `src/common/views/reference-sections.ts`, with the object of each reference, what the cluster answered where the view
+// did not read it, and the flags of `status.initialization`; the copy control and the disclosure button of a row; the
+// box of a nested table, which the tables of a ClusterClass stand in too; and the clock of a view of one object, with
+// the instant at which it keeps what it showed of an object that is not there any more.
 //
 // The targets of the links are given by the caller (SPEC-0008, P1): a KubeadmConfig opens its node in the tree of the
 // Cluster of the object from every view, never the details of the host (decided by the maintainer on 2026-12-08), and
@@ -305,6 +307,24 @@ export function Disclosure({ words, testId, lines }: { words: string; testId: st
   );
 }
 
+// The box of a nested table, which scrolls sideways alone when it is narrower than the floor of its table: Tab reaches
+// it, by the name of the table, and the arrow keys scroll it (SPEC-0012, P16; SPEC-0009, P9).
+export function TableBox({
+  label,
+  testIds,
+  children,
+}: {
+  label: string;
+  testIds: string;
+  children: ReactElement;
+}): ReactElement {
+  return (
+    <section className={styles.tableBox} aria-label={label} tabIndex={0} data-testid={`${testIds}-table-box`}>
+      {children}
+    </section>
+  );
+}
+
 // Bootstrap and Infrastructure (SPEC-0008, "The details", 8; P8; SPEC-0010, "The details", 8 and 9; P11, P15)
 
 // What the cluster answered to the read that a row of the details rests on, the Cluster or the owner of the section
@@ -336,10 +356,11 @@ export function Refusal({
   );
 }
 
-// A KubeadmConfig that an object names: a button that opens its node in the tree of the Cluster of the object, from
-// every view, never the details of the host, with no read of it (decided by the maintainer on 2026-12-08; DESIGN.md,
-// "Navigation"). Decided while implementing, under the delegation for M2: text with why while the Cluster is not
-// known, in the words of the Cluster of the section Place, with the spinner while the Clusters load.
+// A KubeadmConfig that an object names, or a KubeadmConfigTemplate (SPEC-0009, P11, P12): a button that opens its node
+// in the tree of the Cluster of the object, from every view, never the details of the host, with no read of it (decided
+// by the maintainer on 2026-12-08; DESIGN.md, "Navigation"). Decided while implementing, under the delegation for M2:
+// text with why while the Cluster is not known, in the words of the Cluster of the section Place, with the spinner
+// while the Clusters load.
 function NodeReferenceValue({
   reference,
   openNode,
@@ -475,8 +496,8 @@ function FlagRow({ flag, testId, of }: { flag: ReferenceSection["flag"]; testId:
   );
 }
 
-// The object of a reference, in the form that the view gives it: a KubeadmConfig, which every view opens at its node in
-// the tree, or any other object, with its test id.
+// The object of a reference, in the form that the view gives it: an object that every view opens at its node in the tree,
+// or any other, with its test id.
 export interface ReferenceValueProps {
   readonly reference: ObjectReference;
   // The node of the object in the tree, where the caller is the tree and holds one.

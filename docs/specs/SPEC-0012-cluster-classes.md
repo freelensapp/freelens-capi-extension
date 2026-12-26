@@ -3729,24 +3729,25 @@ milestone:
   and that of the MachinePools: the marks of an apply hold for 25 minutes, the
   session writes nothing, and it fails at its start when they are older. It has
   a configuration, `vitest.integration-cluster-classes.config.ts`, and a script,
-  `pnpm test:integration:cluster-classes`. Its limit of 900 seconds is an
-  estimate, that of the session of the Machines, until a run measures it, and
-  ends inside those 25 minutes: the apply and the two sessions before took 430
-  seconds at most in CI.
+  `pnpm test:integration:cluster-classes`. Its limit of 900 seconds, that of the
+  session of the Machines, ends inside those 25 minutes: the apply and the two
+  sessions before took 447 seconds at most in CI. Its step took 59, 29 and 91
+  seconds there in its first three runs, in which cases failed, 60 of the 91 a
+  wait.
 - **The walk has a step of its own.** With the entries of this spec beside those
   of the MachinePools (SPEC-0010, "The pass of SPEC-0007"), one and a half times
-  what the entries take, by the seconds that four runs in CI measured for each
-  place and by the estimate below for those of this spec, is more than the 900
-  seconds that its places shared in the step of the tests, and that step cannot
-  grow. So the walk left it, in the full scope, for a step of its own after an
-  apply of its own, under a limit of 1500 seconds, the window of the marks: a
-  session moves and the limit of the step of the tests stays, as "Pull requests"
-  asks. Its twelve places share 1100 of them, each after the shares of those
-  before it (SPEC-0007, "Notes and deviations"): the window counts from the
-  start of the apply, 311 seconds at most in CI, and the walk opens its first
-  entry about 15 after its own start. No run has measured the two places of a
-  class: an entry of the page counts 4.3 seconds, as one of the page of the
-  MachinePools, and one of the details 3, until a run measures them.
+  what the entries take, by the seconds that runs in CI measured for each place,
+  is more than the 900 seconds that its places shared in the step of the tests,
+  and that step cannot grow. So the walk left it, in the full scope, for a step
+  of its own after an apply of its own, under a limit of 1500 seconds, the
+  window of the marks: a session moves and the limit of the step of the tests
+  stays, as "Pull requests" asks. Its twelve places share 1100 of them, each
+  after the shares of those before it (SPEC-0007, "Notes and deviations"): the
+  window counts from the start of the apply, 319 seconds at most in CI, and the
+  walk opens its first entry about 15 after its own start. The places took 597,
+  362 and 359 seconds in the first three runs with these entries, and in the
+  slowest an entry of the page of the ClusterClasses took 6.9 and one of the
+  details 1.3.
 - **The walk on the demo cluster** keeps its 17 minutes, which its thirteen
   places share by the number of their entries, and the step of the sessions of
   the real tier its 40: with the three entries of this spec the end of each
@@ -3762,9 +3763,10 @@ milestone:
 - **The numbers of the cases of the restricted identity** are 25 to 29, since
   those of SPEC-0010 are 20 to 24. The line of the section Clusters with no
   right to list the namespaces (P4) is no case of its own: case 14, the one with
-  that identity, checks it. The step of that session keeps its 1200 seconds, one
-  and a half times the 638 of its first run with cases 20 to 24 and about 22 for
-  each of these five.
+  that identity, checks it. The step of that session keeps its 1200 seconds: it
+  took 842, 474 and 470 in the first three runs with these five, 60 of them in
+  each a wait of a case that failed, and one and a half times the rest of the
+  slowest is 1173.
 - **The reference to a KubeadmControlPlaneTemplate** is asserted by no session
   of this pull request, neither as text nor as a button: the session of
   SPEC-0011 asserts the button ("In Freelens, on the definitions and the
@@ -3828,19 +3830,24 @@ milestone:
 - **The restricted identity reads two templates more**, the DevClusterTemplates
   and the DevMachinePoolTemplates, since the classes of the fixtures name both.
   Cases 25 and 26 select the namespace of `paused` too: its class stays listed
-  while that of `healthy` is refused, and with the Clusters of `healthy` refused
-  it counts "at least 1".
+  while that of `healthy` is refused. With the Clusters of `healthy` refused it
+  reads Not counted as well, since a load that failed in one of its namespaces
+  holds the kind back in every one of them (SPEC-0004, P25), and it counts its
+  Cluster once the filter selects its namespace alone.
 - **What the session on the real project compares.** An age is compared as the
   interval that its text stands for, since kubectl and the list each cut it at a
   unit. A True of Variables Ready agrees with Healthy and with Degraded, which
   another condition of the class may give. The stage of a part is compared while
   an upgrade is on alone, which the two Clusters of the project do not reach by
   themselves, so the unit cases hold that rule.
-- **What no run has shown.** The sessions, the cases of the restricted identity,
-  the entries of the walk, the command and every planted run were written with
-  no run in Freelens and none on a real project. The first full run of
-  `integration-tests.yaml` and the first run of `test-environment.yaml` with
-  them give the durations that TESTING.md records, and may ask for other limits.
+- **What the first runs showed.** The sessions, the cases of the restricted
+  identity, the entries of the walk, the command and every planted run were
+  written with no run in Freelens and none on a real project. The first three
+  full runs of `integration-tests.yaml` and the first two of
+  `test-environment.yaml` with them, on 2026-12-26, gave the durations that
+  TESTING.md records, which asked for no other limit, and what the last list of
+  this section corrects. No run has made the planted runs of the sessions, nor
+  the command on a real project.
 
 Decided while joining the fifth pull request on 2026-12-26, under the delegation
 for M2 and not by the maintainer, with those that landed before it, the sessions
@@ -3852,9 +3859,32 @@ third pull request of this spec:
   so the list with every state has one row more than when this pull request was
   written. Its expectation is that of the other classes of that name.
 - **The limit of the job of the full scope** is 176 minutes: the limits of its
-  seven steps, 145, three applies of the fixtures of 311 seconds, the slowest in
+  seven steps, 145, three applies of the fixtures of 319 seconds, the slowest in
   CI, and 15 minutes for its setup and the start of Freelens dev. A unit case
   adds them up from the workflow.
 - **The order on the real project.** The session of the ClusterClasses writes
   nothing there, and runs before the two that write a state of the project, that
   of the MachinePools and that of the Machines, the last.
+
+Decided while correcting what the first runs of the sessions found, on
+2026-12-26, under the delegation for M2 and not by the maintainer:
+
+- **The lines that say where the Clusters were counted, or why they were not
+  read,** in the details of a class are blocks, no longer paragraphs, with the
+  margins of one: the host draws a text with a tooltip as a block, which HTML
+  allows in no paragraph, and the line that names more than three namespaces has
+  one (P4). React says it in the console of Freelens dev, which fails a session,
+  and a unit case that draws an element where HTML does not allow it now fails
+  too.
+- **The lines of a tooltip.** That of a name in the details holds each line as a
+  block of its own, where that of a cell of a list holds them all in one block.
+  The sessions read only the second so, and took the two lines of the reference
+  to a KubeadmConfigTemplate (P8) for one.
+- **The drawer at the widths of P16.** The session drags the handle of the host,
+  which follows the pointer only when two reads of it in a row go away from the
+  handle, so each turn of the drag starts from the handle again.
+- **What makes the drawer scroll sideways.** Under its floor a table scrolls in
+  its own box alone, but the drawer of a class scrolled too, at 350 px and at
+  300 px on the fixtures, for the metadata of the host: the names of the managed
+  fields of an object do not wrap. The session leaves those metadata out, and
+  fails when anything else makes the drawer scroll.

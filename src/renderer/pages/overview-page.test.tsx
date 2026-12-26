@@ -17,6 +17,7 @@ import {
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { inventoryEntry, operatorOfVersions } from "../../../test/provider-sources";
 import { statusOf } from "../../common/status/index";
 import { changeRows } from "../../common/views/overview-changes";
 import { OVERVIEW_GROUPS } from "../../common/views/overview-counts";
@@ -997,6 +998,131 @@ describe("the column Controller of the providers (P10, P21)", () => {
     expect(controller.dataset.word).toBe("Not available");
     expect(tooltip).toContain("Not available, since 2026-01-01T00:00:00Z: MinimumReplicasUnavailable");
     expect(tooltip).toContain("Deployment default/capi-controller-manager: Available False");
+  });
+});
+
+describe("the versions, the namespaces and the objects of a provider in its row (SPEC-0016, P1, P2)", () => {
+  const INFRASTRUCTURE = {
+    kind: "InfrastructureProvider",
+    apiVersionWithGroup: "operator.cluster.x-k8s.io/v1alpha2",
+    apiBase: "/apis/operator.cluster.x-k8s.io/v1alpha2/infrastructureproviders",
+    isNamespaced: true,
+  };
+  const READY = ["PreflightCheckPassed", "ProviderInstalled", "Ready"].map((type) => ({ type, status: "True" }));
+
+  // A provider that a definition alone names.
+  const KUBEADM = definition(
+    "kubeadmconfigs.bootstrap.cluster.x-k8s.io",
+    "bootstrap.cluster.x-k8s.io",
+    "KubeadmConfig",
+    {
+      "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+    },
+  );
+
+  // The page on a cluster that serves the inventory and the InfrastructureProviders, with the objects given in their
+  // namespaces, every namespace selected, so that the providers are read over the whole cluster.
+  async function openedWith(operators: readonly unknown[], entries: readonly unknown[], namespaces: string[]) {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, KUBEADM]);
+
+    host.registerApi(INVENTORY_API, new FakeStore(INVENTORY_API));
+    host.registerApi(INFRASTRUCTURE);
+    host.cluster.set(INVENTORY_API.apiBase, { items: [...entries], failures: [] });
+    host.cluster.set(INFRASTRUCTURE.apiBase, { items: [...operators], failures: [] });
+    hold(stores, ["healthy"]);
+    select(["freelens-capi-healthy", ...namespaces], true);
+    host.context.isLoadingAll = () => true;
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy", ...namespaces]);
+    await runSlices();
+  }
+
+  function rowOf(label: string): HTMLElement {
+    return screen
+      .getByText(label, { selector: '[data-testid="capi-overview-provider-label"]' })
+      .closest('[data-testid="capi-overview-provider"]') as HTMLElement;
+  }
+
+  // The text of a cell by its place, and the lines of its tooltip.
+  function cellOf(row: HTMLElement, place: number): { text: string; tooltip: string[] } {
+    const cell = row.children[place];
+
+    return {
+      text: cell.querySelector("[data-expandable]")?.textContent ?? cell.textContent ?? "",
+      tooltip: (cell.querySelector("span[hidden]")?.textContent ?? "").split("\n").filter((line) => line !== ""),
+    };
+  }
+
+  it("say the version of the object of the operator, the one it wants and that of an entry that differs, never an activity, and N/A with why of another provider", async () => {
+    await openedWith(
+      [
+        operatorOfVersions(
+          "InfrastructureProvider",
+          "docker",
+          "docker-system",
+          { installed: "v1.14.3", wanted: "v1.14.4" },
+          READY,
+        ),
+      ],
+      [
+        inventoryEntry("infrastructure-docker", "capd-system", {
+          providerName: "docker",
+          type: "InfrastructureProvider",
+          version: "v1.13.2",
+        }),
+      ],
+      ["docker-system", "capd-system"],
+    );
+
+    const row = rowOf("infrastructure-docker");
+    const updated =
+      "clusterctl wrote the entry of the inventory, and the Cluster API Operator does not update the entry.";
+
+    expect(cellOf(row, 2)).toEqual({
+      text: "v1.14.3, wanted v1.14.4, inventory v1.13.2",
+      tooltip: ["v1.14.3, wanted v1.14.4, inventory v1.13.2", updated],
+    });
+    expect(cellOf(row, 3)).toEqual({
+      text: "docker-system, inventory capd-system",
+      tooltip: ["docker-system, inventory capd-system", updated],
+    });
+    expect(row.textContent).not.toContain("Upgrading");
+
+    const other = rowOf("bootstrap-kubeadm");
+
+    expect(cellOf(other, 2)).toEqual({
+      text: "N/A",
+      tooltip: ["No object of the inventory of clusterctl or of the Cluster API Operator names this provider."],
+    });
+    expect(cellOf(other, 3)).toEqual({
+      text: "N/A",
+      tooltip: ["No object that the read of the providers holds names this provider."],
+    });
+  });
+
+  it("draw a line of the tooltip of Controller for each of two objects of the operator of one name, with no repeated key", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    onTestFinished(() => errors.mockRestore());
+
+    const versions = { installed: "v1.14.4", wanted: "v1.14.4" };
+
+    await openedWith(
+      ["team-b", "team-a"].map((namespace) =>
+        operatorOfVersions("InfrastructureProvider", "docker", namespace, versions, READY),
+      ),
+      [],
+      ["team-a", "team-b"],
+    );
+
+    const tooltip = within(rowOf("infrastructure-docker")).getByTestId("capi-overview-controller-tooltip");
+
+    expect([...(tooltip.firstElementChild?.children ?? [])].map((line) => line.textContent)).toEqual([
+      "Available, since 2026-01-01T00:00:00Z",
+      "InfrastructureProvider team-a/docker: Ready True, Healthy",
+      "InfrastructureProvider team-b/docker: Ready True, Healthy",
+    ]);
+    expect(errors.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
   });
 });
 

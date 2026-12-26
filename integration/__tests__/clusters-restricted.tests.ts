@@ -39,8 +39,9 @@
 //    the row Desired "Not read.";
 // 25. to 27. the page of the ClusterClasses (SPEC-0012, "Tests", the restricted identity): the ClusterClasses refused in
 //    the namespace of `healthy`, said once, over the class of `paused` and in the place of the rows; the Clusters refused
-//    there, the class of `healthy` Not counted with the message of the answer, never 0; and its DevClusterTemplates, the
-//    template of its infrastructure as text with why;
+//    there, the class of `healthy` Not counted with the message of the answer, never 0, and so that of `paused` until the
+//    filter selects its namespace alone, since a load that failed in one namespace holds back each of its own (SPEC-0004,
+//    P25); and its DevClusterTemplates, the template of its infrastructure as text with why;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10);
@@ -121,7 +122,7 @@
 
 import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
@@ -1023,6 +1024,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     );
   }, stepTimeout);
 
+  // A case that failed did not reach its end: its filter still selects the namespaces where its access refuses a kind,
+  // which the page that the next step opens would list with no case that expects the refusals, and its errors are not
+  // read yet. The filter goes to `default`, as each case ends, and those errors are said with the failure of the case that
+  // left them, so that they fail no other.
+  afterEach(async ({ task }) => {
+    if (task.result?.state !== "fail" || session === undefined || frame === undefined) return;
+    await selectNamespaces(frame, ["default"]);
+    expect(await session.newErrors(), "the errors that the case that failed left unread").toEqual([]);
+  });
+
   afterAll(async () => {
     // Every step of the end runs whatever failed before it; what failed is thrown once the end is done.
     const failures: unknown[] = [];
@@ -1036,9 +1047,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     };
 
     // The errors stop being collected before the cluster is disconnected: what the app logs while it disconnects says
-    // nothing about the extension. Each case ends on the errors that no check before its own had (`newErrors`), so that
-    // an error fails one check and never none: an error of a case that failed before its check goes to the next check,
-    // and this is the last of them, for the errors logged after every other.
+    // nothing about the extension. Each case ends on the errors that no check before its own had (`newErrors`), and one
+    // that failed before its check on those that it left, so that an error fails one check and never none; this is the
+    // last of them, for the errors logged after every other.
     const errors = await attempt(async () => {
       await session?.stopCollecting();
 
@@ -2275,14 +2286,14 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
-    "case 26: the Clusters refused in the namespace of healthy, its ClusterClass reads Not counted with the message of the answer, never 0, that of paused a least count, and the row Use it of its details says Not read. with why (SPEC-0012, P4, The states that are not the happy one)",
+    "case 26: the Clusters refused in the namespace of healthy, its ClusterClass reads Not counted with the message of the answer, never 0, and so does that of paused, read by the same load, until the filter selects its namespace alone, and the row Use it of the details of the first says Not read. with why (SPEC-0012, P4, The states that are not the happy one; SPEC-0004, P25)",
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
       const access = plantedForClasses(CLUSTER_CLASSES_ACCESSES.clustersRefused);
       const refused = listPath(CLUSTERS, HEALTHY);
       const stop = expectClassRefusals(access);
-      const held = `The Clusters of the namespace ${HEALTHY} could not be read, and are held back until a load of them ends well.`;
+      const held = `The Clusters of the namespaces ${HEALTHY} and ${PAUSED} could not be read, and are held back until a load of them ends well.`;
 
       try {
         await startStep(access, { reload: true });
@@ -2306,10 +2317,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await notice.textContent()).toContain(
           "Until they can be read, the Clusters of those namespaces that use the ClusterClasses are not counted, and the search does not find a ClusterClass by them.",
         );
-        // The class of paused, whose Cluster was read, counts it as a least number, since a Cluster of healthy may name it.
+        // One load reads the two namespaces, and the store of the host names none in a failure: both are held back.
         await expect
           .poll(counts, viewTimeout)
-          .toEqual([`${HEALTHY} Not counted false`, `${PAUSED} at least 1 true`].sort());
+          .toEqual([`${HEALTHY} Not counted false`, `${PAUSED} Not counted false`].sort());
 
         const cell = page
           .locator(`.TableRow:has([data-capi-cluster-class="${HEALTHY}/${HEALTHY_CLASS.name}"])`)
@@ -2333,6 +2344,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(why.join("\n")).toContain("get, list and watch on clusters of cluster.x-k8s.io");
         await shot("cluster-classes-details-clusters-refused");
         await closeClassDetails();
+
+        // A load of the namespace of paused alone ends well, and counts the Cluster of its class.
+        await selectNamespaces(frame, [PAUSED]);
+        await expect.poll(counts, viewTimeout).toEqual([`${PAUSED} 1 true`]);
         await settleClasses(page);
         expectRefusalsSeen([refused], leftOutBefore);
         expect(await session.newErrors()).toEqual([]);

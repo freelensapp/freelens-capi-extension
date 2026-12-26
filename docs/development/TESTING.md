@@ -923,17 +923,19 @@ the Clusters of the fixtures were created more than 25 minutes before it, and
 when the profile holds the Kamaji extension. A local run applies the fixtures
 again first.
 
-Its step has `timeout 900`, a limit taken from that of the session of the
-Machines and an estimate: no run has measured the session yet. The first run of
-the full scope gives its duration, which this section then records with the
-limit that follows from it. The same run is the first that reads the two tables
-of the details at the widths of SPEC-0012, P16. It takes their floors from the
-page, from the `min-width` that the browser computed, and compares them with
-those measured by hand in Freelens 2.2.0, 413 px for the Variables and 574 px
-for the Patches (`TABLE_FLOORS` of `cluster-class-expectations.ts`): another
-floor fails the session, which says both. A line of the column Applies to wraps
-and is never cut (SPEC-0012, "Notes and deviations"), and the session checks it
-at every width that it reads.
+Its step has `timeout 900`, the limit of that of the session of the Machines. In
+its first three runs in CI, on 2026-12-26, in which cases failed, the step took
+59, 29 and 91 seconds, 60 of the 91 a wait; on a workstation the session took 33
+seconds, with every case passing. It reads the two tables of the details at the
+widths of SPEC-0012, P16, which it gives the drawer by the handle of the host.
+It takes their floors from the page, from the `min-width` that the browser
+computed, and compares them with those measured by hand in Freelens 2.2.0, 413
+px for the Variables and 574 px for the Patches (`TABLE_FLOORS` of
+`cluster-class-expectations.ts`): another floor fails the session, which says
+both. A line of the column Applies to wraps and is never cut (SPEC-0012, "Notes
+and deviations"), and the session checks it at every width that it reads, as it
+checks that nothing but the metadata of the host makes the drawer scroll
+sideways.
 
 It writes nothing on the cluster, neither from the frame nor through the
 scripts; it gives the drawer other widths, which the host keeps in the storage
@@ -1100,8 +1102,9 @@ project").
   last that the frames sent no request but a GET; `TEST_PLANT_WRITE` plants a
   label from the frame, which that check sees and the end of the session removes
   through the scripts. It runs before the two sessions that write a state of the
-  project, that of the MachinePools and that of the Machines. No run has
-  measured it yet.
+  project, that of the MachinePools and that of the Machines. It took about 18
+  and 14 seconds in its first two runs in CI, on 2026-12-26, in which one case
+  failed.
 - `integration/__tests__/machine-pools-real.tests.ts` compares the page of the
   MachinePools and the details of the pool of `freelens-capi-mp` with what the
   tools of the project read through the scripts: its row, with the counters in
@@ -1319,8 +1322,9 @@ outside the window. P12 lists those screenshots.
   in `default` and the details of `quick-start`. The page, its entry of the
   sidebar and its panel are no longer listed as pending. The pages of the
   MachineDeployments, of the MachineSets and of the control planes, each with
-  its entry of the sidebar, still are, until the pull requests of their sessions
-  (SPEC-0009, "Pull requests", 7; SPEC-0011, "Pull requests", 9).
+  its entry of the sidebar, and the panel of the MachineDeployments still are,
+  until the pull requests of their sessions (SPEC-0009, "Pull requests", 7;
+  SPEC-0011, "Pull requests", 9).
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no
@@ -1362,17 +1366,16 @@ outside the window. P12 lists those screenshots.
   the pull request of the sessions of SPEC-0012 they shared 15 minutes of the
   step of the tests, too few for the entries of the MachinePools and of the
   ClusterClasses together ("Continuous integration"). The marks hold for 1500
-  seconds from the start of the apply, which took 311 at most in CI, and the walk
+  seconds from the start of the apply, which took 319 at most in CI, and the walk
   opens its first entry about 15 seconds after its start, so that the last place
   ends inside them. Each place ends at a second of the walk (`placeEnds` of the
   catalog): its share, by the seconds that its entries take, comes after those of
   the places before it, so that it has also what they left. The seconds of an
-  entry of each place are those of the slowest of four full runs in CI of 26
-  December 2026, and the end of a place is at least one and a half times what the
-  entries up to it take at that rate, which a unit test holds. No run has
-  measured the entries of the ClusterClasses: those of their page count as those
-  of the page of the MachinePools, and those of their details as 3 seconds each,
-  until the first run of the full scope gives the seconds to write in the catalog
+  entry of each place are measures of slow full runs in CI of 26 December 2026,
+  which `DEFINITIONS_ENTRY_SECONDS` of the catalog names, and the end of a place
+  is at least one and a half times what the entries up to it take at that rate,
+  which a unit test holds. The first three runs with the entries of the
+  ClusterClasses, 156 in all, took 597, 362 and 359 seconds for the places
   (SPEC-0012, "Notes and deviations"). While each place had a limit of its own,
   the first run with the entries of the MachinePools, 137 in all, did not open
   the last entry of two places, and used 489 seconds of the 900 that they shared
@@ -1821,10 +1824,10 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   `pnpm test:integration:machine-pools`, under `timeout 600` ("The session of
   the MachinePools"), on the apply made for the session of the Machines, and one
   after it the session of the ClusterClasses,
-  `pnpm test:integration:cluster-classes`, under `timeout 900`, an estimate that
-  its first full run revises ("The session of the ClusterClasses"), on that same
-  apply: the apply and the two sessions between took 430 seconds at most in CI,
-  so that this limit too ends inside the window of the marks. Both run also when
+  `pnpm test:integration:cluster-classes`, under `timeout 900` ("The session of
+  the ClusterClasses"), on that same apply: the apply and the two sessions
+  between took 447 seconds at most in CI, so that this limit too ends inside the
+  window of the marks. Both run also when
   a step before them failed, unless the run was cancelled. Another runs the
   restricted session,
   `pnpm test:integration integration/__tests__/clusters-restricted.tests.ts`,
@@ -1846,19 +1849,20 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   takes. It needs no apply of its own: it reads the sets of `healthy` and of
   `paused`, which hold no mark of the window, and, in its cases 20 to 24, those
   of `machine-pools` and of `machine-pool-without-machines`, of which it reads
-  none. Its limit is more than one and a half times those 638 seconds with about
-  22 more for each of its cases 25 to 29; it took 326 to 509 before. The walk
+  none. It took 326 to 509 seconds before, and 842, 474 and 470 in the first
+  three runs with its cases 25 to 29, on the same day, 60 of them in each a wait
+  of a case that failed: its limit is more than one and a half times what is left
+  of the slowest. The walk
   went with the entries of the ClusterClasses, since one and a half times what
   its entries take was then more than those 900 seconds, and the limit of the
   step of the tests stayed (SPEC-0012, "Pull requests", "Notes and
   deviations"). In that run of 2026-12-26 the step of the tests took 968
   seconds, of its 1500, 501 of them the walk, 489 its places, the session of the
   Machines 65, of its 900, that of the MachinePools 47, of its 600, and the
-  session of the large management cluster 150, of its 2100. No run has measured
-  the walk in its step, the session of the ClusterClasses, or the restricted
-  session with its cases 25 to 29: the limits of the three are estimates until
-  the first run of the full scope that holds them. After the restricted session,
-  another step runs the session of the large management
+  session of the large management cluster 150, of its 2100. The slowest of those
+  three runs took 612 seconds for the walk in its step, of its 1500, 597 of them
+  its places, and 480 for the step of the tests without it. After the restricted
+  session, another step runs the session of the large management
   cluster ("The large management cluster of the session of the overview") under
   `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
   remove its 3,607 objects, with the start of the app and the session, which its
@@ -1866,8 +1870,8 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   also when the step of the tests failed, unless the run was cancelled. The job
   of the full scope has 176 minutes, room for the seven steps, whose limits add
   up to 145, and 31 more for its setup, the start of Freelens dev and the three
-  applies of the fixtures, of 311 seconds at most each in CI, and its step of the
-  tests 25 minutes,
+  applies of the fixtures, of 319 seconds at most each in CI: those three runs
+  took 53, 35 and 36 minutes. Its step of the tests has 25 minutes,
   the window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
@@ -2093,12 +2097,15 @@ bundle of the extension is JavaScript on another host and its reads are under
 request, one of a module in a frame that was not loaded again, and a third load
 that is refused too fail the session.
 
-Each case of the restricted session reports the errors that no check before its
-own had (`newErrors` of the session, `ReportedOnce` of `reported-errors.ts`),
-and the end of the session those that are left, so an error fails one check and
-not every case after it. An error of a case that failed before its check goes to
-the next check, that of a case after it or the end. The other sessions read the
-whole list at each of their checks.
+Each case of the restricted session and of that of the ClusterClasses reports
+the errors that no check before its own had (`newErrors` of the session,
+`ReportedOnce` of `reported-errors.ts`), and the end of the session those that
+are left, so an error fails one check and not every case after it. After a case
+that failed a hook reads the errors that it left, and says them with its
+failure; that of the restricted session selects the namespace `default` first,
+as each of its cases ends, so that the next one does not start on the namespaces
+that this one left. The other sessions read the whole list at each of their
+checks.
 
 ## The pins
 
@@ -2731,7 +2738,9 @@ it, and it follows these rules:
   case 25 refuses the ClusterClasses in the namespace of `healthy`, said once
   with the permission, Partial with the class of `paused` and Restricted with
   `healthy` alone; case 26 the Clusters, the cell Clusters Not counted with the
-  message of the answer, never 0; case 27 the DevClusterTemplates, the reference
+  message of the answer, never 0, in the class of `paused` too, which the same
+  load read, until the filter selects its namespace alone (SPEC-0004, P25); case
+  27 the DevClusterTemplates, the reference
   to the template as text with why; case 28, in the frame that may not list the
   definitions, grants the DevClusterTemplates, and the reference is a link that
   opens the details of the host at the version that the class names, with no

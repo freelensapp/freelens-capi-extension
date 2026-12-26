@@ -223,22 +223,30 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     object, which shows the counts alone, nor an entry of a binding. The counts
     are words of the cell, not a control: the row is the door (SPEC-0005,
     P11).
-- A nested table of the details whose cells hold marks gives way in steps as the
-  drawer gets narrower, and each step is taken in every row at once. In the
-  table of the Members of a control plane the first takes out the reasons of the
-  conditions, in all their columns; then the text of the version goes, its mark
-  kept; then the name of the Machine goes, but for its end; and last the health
-  goes from each State cell that shows an activity. The mark of a condition and
-  an activity are never cut, and what gave way is whole in the tooltip of its
-  cell. The columns take their widths from the marks that their rows show, and
-  the width at which the last step is taken and every column still holds what is
-  never cut is the floor of the table: down to it nothing scrolls sideways, and
-  under it the table keeps its widths and scrolls inside a box of its own, which
-  is a stop of Tab only then, while the drawer and the other sections do not
-  scroll sideways (SPEC-0011, P10). A table must not scroll in the drawer as it
-  first opens, 725 px wide: that of the Members is in the small font of the host
-  for it, and its widths come from the letters of that font and from what a mark
-  was measured to add to them in the app (SPEC-0011, "Notes and deviations").
+- A nested table of the details whose cells hold marks gives way as the drawer
+  gets narrower, in steps, each taken in every row at once, or by taking more
+  lines. In the table of the Members of a control plane the first step takes out
+  the reasons of the conditions, in all their columns; then the text of the
+  version goes, its mark kept; then the name of the Machine goes, but for its
+  end; and last the health goes from each State cell that shows an activity. The
+  mark of a condition and an activity are never cut, and what gave way is whole
+  in the tooltip of its cell. The columns take their widths from the marks that
+  their rows show, and the width at which the last step is taken and every
+  column still holds what is never cut is the floor of the table: down to it
+  nothing scrolls sideways, and under it the table keeps its widths and scrolls
+  inside a box of its own, which is a stop of Tab only then, while the drawer
+  and the other sections do not scroll sideways (SPEC-0011, P10). A table must
+  not scroll in the drawer as it first opens, 725 px wide: that of the Members
+  is in the small font of the host for it, and its widths come from the letters
+  of that font and from what a mark was measured to add to them in the app
+  (SPEC-0011, "Notes and deviations").
+- The table of the MachineSets in the section Rollout of a MachineDeployment is
+  in the small font of the host too, for the same reason. Its Activity and its
+  Condition hold the widest of their marks, and the revision, the name, the
+  version and the counts of the Machines take the lines that they need, so that
+  no width cuts a word. Under its floor, 618 px, it keeps its widths and scrolls
+  sideways inside its own box, alone, which Tab reaches, as each table of a
+  ClusterClass does (SPEC-0009, P9, "Notes and deviations").
 - The columns of state sort worst first: the health Unhealthy, Degraded,
   Unknown, Healthy, then no health; the activities in the order of the closed
   set of SPEC-0003 by the first of a row, then Unknown alone, then Idle; a
@@ -258,15 +266,16 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   why no rule placed it; its status, as those of a Cluster show theirs; its
   facts, those of its kind and, for an object of a provider, the field of its
   contract that says it is ready and the link to the details of the host; and
-  its conditions, each with its weight (SPEC-0005, P17). A Machine and a
-  MachinePool show the sections of the details of their own page in the place
-  of those facts, one content in every place (SPEC-0008, P1; SPEC-0010, P1), and
-  so does a KubeadmControlPlane, whose rows Topology and Made from follow those
-  of its place (SPEC-0011, P5). Every drawer of the extension that shows one
-  object ends, after its conditions, with the section Events, the events about
-  that object, and, when they hold a Warning, starts with a line that names the
-  newest one. A node of the tree that is no object, or whose object was not
-  read, was not found or still loads, has neither (SPEC-0017, P1, P4).
+  its conditions, each with its weight (SPEC-0005, P17). A Machine, a
+  MachineDeployment and a MachinePool show the sections of the details of their
+  own page in the place of those facts, one content in every place (SPEC-0008,
+  P1; SPEC-0009, P7; SPEC-0010, P1), and so does a KubeadmControlPlane, whose
+  rows Topology and Made from follow those of its place (SPEC-0011, P5). Every
+  drawer of the extension that shows one object ends, after its conditions, with
+  the section Events, the events about that object, and, when they hold a
+  Warning, starts with a line that names the newest one. A node of the tree that
+  is no object, or whose object was not read, was not found or still loads, has
+  neither (SPEC-0017, P1, P4).
 - The phase is never a column. The details show it as the project writes it,
   with the remark that the project tells no software to decide on it where
   the type of the phase says so, as for a Cluster, a Machine and a
@@ -497,8 +506,8 @@ variable (SPEC-0006, P4, P16).
   Version column is that of a MachinePool, the version wanted alone while
   `status.versions` holds no other, and "wanted <a>, reported <b>" when it
   does (SPEC-0009, P3; SPEC-0010, P5). With no version reported, the tooltip of
-  the Version of either kind, and that of the row Reported of the details of a
-  MachinePool, says why, by the current count: "not written yet"
+  the Version of either kind, and that of the row Reported of the details of
+  either, says why, by the current count: "not written yet"
   while that count is not written; at 0, "no Machine reports a version", or "no
   replica reports a version", in the word of what the counters count, and "no
   version is reported" while that word is pending; past 0, "status.versions is
@@ -542,6 +551,65 @@ variable (SPEC-0006, P4, P16).
   host, the Cluster, the MachineDeployment or Stand-alone, Current or Old where
   the row shows it, the version wanted and those reported, and the words that
   its columns of state show (SPEC-0009, P6).
+- The counters of a MachineDeployment show in the section Replicas of its
+  details in the same order as those of a MachinePool, each with what the
+  project counts in it in its tooltip: the Machines asked, the Machines that its
+  MachineSets control, those that are deleting among them, and its Machines
+  whose `Ready`, `Available` and `UpToDate` is `True`. The row Desired says who
+  sets the number, and "set by the topology of its Cluster" is there a button
+  that opens that Cluster (SPEC-0009, P8).
+- In the Status section of a MachineDeployment and in that of a
+  KubeadmControlPlane, and of no other kind, an activity that is rolling out,
+  scaling up, scaling down or remediating has the message of its condition
+  nested under it. Paused has the message of `Paused`, with, for a
+  MachineDeployment, "Nothing of this MachineDeployment is reconciled
+  meanwhile.", and Rollout paused, which a MachineDeployment alone can read, the
+  lines of the message of `RollingOut` after the first, with "Paused by
+  spec.paused of this MachineDeployment. The rollouts stop, and the object still
+  scales." (SPEC-0009, "The details", 2, "Notes and deviations"; SPEC-0011, "The
+  details of a KubeadmControlPlane", 2).
+- The section Rollout of a MachineDeployment gives its strategy as the project
+  writes it: under `RollingUpdate` with "max surge <a>, max unavailable <b>",
+  each a number or a percentage as written, and N/A for one that is not written,
+  and, after them, "no Machine created past <n> during a rollout", the number
+  that the controller wrote on the current MachineSet, left out where there is
+  none, whose tooltip says that it is no ceiling of the Machines; under
+  `OnDelete` with "A Machine is replaced only once it is deleted.". The view
+  resolves no percentage. The instant of `spec.rollout.after` has "passed" after
+  it once it is not ahead; the row "Rollouts" reads "paused by spec.paused"
+  while `spec.paused` is true, also with no rollout pending (SPEC-0009, P9).
+- The table of the MachineSets of a MachineDeployment, in its section Rollout,
+  gives each its revision with Current or Old, in the words of the column
+  Revision of the list of the MachineSets, above, and in its tooltip at which
+  revision the MachineDeployment is, that it carries none, or that neither does,
+  the highest revision first. Under it, "Current MachineSet" stands over the
+  message of the Scaling up of the current one while the model gives it that
+  activity, and "No MachineSet is the current one" stands there when no row
+  reads Current. A MachineDeployment that controls none says "No MachineSets
+  yet" (SPEC-0009, P4, P9).
+- The Machines of a MachineDeployment, in its details, are those that its
+  MachineSets control, by their owner references: how many, by their health,
+  worst first, in the words that a MachinePool has for its own, and "0 Machines"
+  for none; each row of the table of its MachineSets counts its own the same
+  way. The counts are text until the sixth pull request of SPEC-0009 adds the
+  filter by this owner to the page of the Machines. MachineSets or Machines that
+  the view did not read say "Not read." and why, and the Machines of a row of
+  that table then read N/A, with the same words in the tooltip (SPEC-0009, P10,
+  "Notes and deviations").
+- The section Template of a MachineDeployment adds to the rows of a template
+  "Machine names" and "Deletion order", which label fields as written, and says
+  once "A change of the version, of the bootstrap, of the infrastructure
+  reference or of the failure domain rolls the Machines out. A change of the
+  Machine names or of the deletion order reaches the MachineSets alone, and one
+  of any other row reaches the Machines in place.". Its
+  Remediation, in the row "In flight", reads "No bound", "at most <n>
+  remediations at once" or, for a percentage, "at most <n>% remediations at
+  once, of the desired Machines", with "Only the current MachineSet
+  remediates.", or, where it has MachineSets and none is the current one, "No
+  MachineSet is the current one, and so none remediates.", which ends with
+  "until the rollouts resume" while `spec.paused` is true; neither is said while
+  its MachineSets are not known (SPEC-0009, "The details", 7, 8, "Notes and
+  deviations").
 - The column Clusters of the list of the ClusterClasses shows how many of the
   Clusters that the page read use the class, a button labelled "Open the <n>
   Clusters of the ClusterClass <name>", or "Open the 1 Cluster of the
@@ -661,7 +729,9 @@ variable (SPEC-0006, P4, P16).
   "Topology" whether a topology owns the object: "<name>, managed by the
   topology of its Cluster", with the name that its label holds, N/A and why
   where it carries none, or "Not managed by a topology" (SPEC-0010, P1;
-  SPEC-0009, P7).
+  SPEC-0009, P7). That of a MachineDeployment has the row "Selector" too,
+  `status.selector` as written, left out while unset (SPEC-0009, "The details",
+  3).
 - The Nodes of a MachinePool, in its details, are the number of the references
   of `status.nodeRefs` and their names, in the order of the status, each a text
   with a button "copy", labelled "Copy the name of the Node <name>", or N/A for
@@ -712,14 +782,15 @@ variable (SPEC-0006, P4, P16).
   its own row in the section, as "Failure domains" of a MachinePool, after them.
   A limit of the Node deletion that is not set has its row too, since what holds
   then differs by kind: "not set: no limit for this MachinePool, whose webhook
-  sets 10s when it admits it", and, for a KubeadmControlPlane, and for a
-  MachineDeployment and a MachineSet, whose details SPEC-0009 brings, "not set:
-  a Machine takes 10s when it is created". The note of the taints of a Machine
-  follows those of the last three alone. The template of a KubeadmControlPlane
-  has no field for a "Failure domain" or a "Min ready", so its details never
-  show those rows (SPEC-0011, "The details of a KubeadmControlPlane"). A value
-  of a label or of an annotation beyond 40 characters is cut with "...", and
-  whole in its tooltip (SPEC-0010, P2, "Notes and deviations").
+  sets 10s when it admits it", and, for a KubeadmControlPlane, for a
+  MachineDeployment, and for a MachineSet, whose details come with the fifth
+  pull request of SPEC-0009, "not set: a Machine takes 10s when it is created".
+  The note of the taints of a Machine follows those of the last three alone. The
+  template of a KubeadmControlPlane has no field for a "Failure domain" or a
+  "Min ready", so its details never show those rows (SPEC-0011, "The details of
+  a KubeadmControlPlane"). A value of a label or of an annotation beyond 40
+  characters is cut with "...", and whole in its tooltip (SPEC-0010, P2, "Notes
+  and deviations").
 - The list of the control planes says of each, whatever its provider, what the
   contract gives (SPEC-0011, P8). Its column Kind shows the kind of the object
   as written, with its group in the tooltip and, for a control plane that
@@ -1019,8 +1090,9 @@ variable (SPEC-0006, P4, P16).
   over the whole cluster.". A Machine that is not there any more
   keeps what its details showed under a line that says so, the time left of
   its certificates and the durations of its deletion as they were said last. A
-  view of one MachinePool does the same, with its own kind (SPEC-0010, "The
-  states that are not the happy one").
+  view of one MachineDeployment and a view of one MachinePool do the same, each
+  with its own kind (SPEC-0009, SPEC-0010, "The states that are not the happy
+  one").
 - A view of one ClusterClass says two of those states in words of its own: "Not
   found in <namespace>, which the view read", for a class that its namespace
   does not hold, and "Not read." before the namespace that the user may not
@@ -1176,6 +1248,15 @@ variable (SPEC-0006, P4, P16).
   object, the mark is Controller not available, and a controller that the
   model does not know is a note, never a mark (SPEC-0003, P24; SPEC-0006,
   P10, P20).
+- The version of a provider is the one that its object of the Cluster API
+  Operator has installed: `v1.14.3, wanted v1.14.4` while the object asks for
+  another, higher or lower, and `Provisioning v1.14.4` while none is installed,
+  or `Provisioning` alone while none is set either. An entry of the inventory
+  with another version follows, as `inventory v1.13.2`, and the tooltip says that
+  the operator does not update it; the namespace of a provider names the entry
+  the same way. Where entries alone name the provider, the cell gives what they
+  say, with no word before it. Two values that differ carry no tone: no rule of
+  the model reads them (SPEC-0016, P2).
 - The root entry of the sidebar is "Cluster API". A page whose title would
   collide with one of the host is qualified with the word of the domain:
   "Workload Clusters" (SPEC-0004, P4), and "Management Cluster", the overview,
@@ -1316,22 +1397,28 @@ variable (SPEC-0006, P4, P16).
   the page does not read, or reads without following it, is read through
   stores of its own, as a view of one Cluster is (SPEC-0008, P7; SPEC-0004,
   P31). The MachineDeployments have the page of their kind,
-  `machine-deployments`, and its parameter `details`; its details are, until
-  the fourth pull request of SPEC-0009 gives them their sections (SPEC-0009,
-  P7), the metadata of the host, the owners as text and the Status section of
-  the row, and those of a MachineDeployment in a namespace that the page does
-  not read say that its namespace is not selected; the references to a
-  MachineDeployment from the details of a Cluster and from the overview keep
+  `machine-deployments`, and its parameter `details`, and their details are one
+  content in the same three places, read outside the namespaces of the page the
+  same way (SPEC-0009, P7, P13). From the page and from the panel, the Cluster
+  opens its details, a MachineSet of the section Rollout, or one that a message
+  names and the view read, its own on the page of the MachineSets,
+  `machine-sets`, and a KubeadmConfigTemplate the tree of the Cluster at its
+  node; the infrastructure machine template and a bootstrap template of another
+  provider are links to the details of the host, and any other owner and any
+  other name in a message are text; in the tree each selects its node, where the
+  tree holds it (SPEC-0009, P11, P12, "Notes and deviations"). The references to
+  a MachineDeployment from the details of a Cluster and from the overview keep
   opening its node in the tree (SPEC-0009, P11). The MachineSets have the page
-  of their kind, `machine-sets`, and its parameter `details`; until the fifth
-  pull request of SPEC-0009 gives them their sections, its details show the
-  same three parts of a MachineSet, and say the same of a namespace that the
-  page does not read. In its list, the name of a MachineDeployment opens the
-  details of that MachineDeployment on the page `machine-deployments`, through
-  the parameter `details` of that page, and the references to a MachineSet
-  from the details of a Cluster keep opening its node in the tree (SPEC-0009,
-  P11). The MachinePools have the
-  page of their kind, `machine-pools`, and its
+  of their kind, `machine-sets`, and its parameter `details`; its details are,
+  until the fifth pull request of SPEC-0009 gives them their sections, the
+  metadata of the host, the owners as text, the Status section of the row and
+  the events, and those of a MachineSet in a namespace that the page does not
+  read say that its namespace is not selected. In its list, the name of a
+  MachineDeployment opens the details of that MachineDeployment on the page
+  `machine-deployments`, through the parameter `details` of that page, and the
+  references to a MachineSet from the details of a Cluster keep opening its node
+  in the tree (SPEC-0009, P11). The MachinePools have the page of their kind,
+  `machine-pools`, and its
   parameter `details`, and their details are one content in the same three
   places, read outside the namespaces of the page the same way (SPEC-0010, P1,
   "The reads"). From the page and from the panel, the Cluster opens its
@@ -1478,12 +1565,14 @@ variable (SPEC-0006, P4, P16).
   the approved specs"). A MachineDeployment and a MachineSet have a page of
   their kind too, and inside a view of one Cluster a reference to either keeps
   opening its node; from the list of the MachineSets, the MachineDeployment of a
-  row opens its details on its page (SPEC-0009, P11). A control plane has a page
-  too: a reference to one from the page of another kind, or from the panel of
-  that kind, opens its details there, also for a control plane of another
-  provider, whose details carry the link to those of the host, while the views
-  of one Cluster, its details and its tree, keep what they do (SPEC-0011, P11).
-  In the details of a Cluster, its
+  row opens its details on its page, and from the details of a
+  MachineDeployment, over its list or in the panel, so does each MachineSet of
+  its section Rollout (SPEC-0009, P11). A control plane has a page too: a
+  reference to one from the page of another kind, or from the panel of that
+  kind, opens its details there, also for a control plane of another provider,
+  whose details carry the link to those of the host, while the views of one
+  Cluster, its details and its tree, keep what they do (SPEC-0011, P11). In the
+  details of a Cluster, its
   infrastructure cluster and a control plane of a provider keep the link to the
   details of the host, which SPEC-0001, A6 gives an object of a provider; in the
   tree, their node opens the details of the extension, which carry that link
@@ -1507,7 +1596,10 @@ variable (SPEC-0006, P4, P16).
   and its Cluster;
   while the view does not know that Cluster, it is text with why, decided while
   implementing under the delegation for M2 (SPEC-0008, "Notes and
-  deviations"). A bootstrap object of another provider and every
+  deviations"). The KubeadmConfigTemplate that a MachineDeployment names follows
+  the same rule, as SPEC-0009 proposes, since the list of its kind returns, in
+  clear, the content of the files that the spec of each holds (SPEC-0009, P11,
+  P12). A bootstrap object of another provider and every
   infrastructure object keep the rule above (SPEC-0008, P8; SPEC-0004, P18).
   Inside the page of the tree, a link to an object of the Cluster selects its
   node and opens its details there; an address of an object whose kind the
@@ -1534,15 +1626,18 @@ variable (SPEC-0006, P4, P16).
 - The link opens the details of the host for the object at that version, when
   the object is in the store that the view read (SPEC-0001, A6): in the details
   of a Cluster, of a Machine, of a MachinePool and of a KubeadmControlPlane,
-  from their references, in those of a ClusterClass, from the templates that it
-  names, and in the tree, from the details of the node (SPEC-0005, P5). The
-  reference of a class to a template carries its version, so it is resolved with
-  no definition, by the API that the host registered for the kind at that
+  from their references, in those of a MachineDeployment, from the
+  infrastructure machine template and the bootstrap template of its section
+  Template (SPEC-0009, P11, P12), in those of a ClusterClass, from the templates
+  that it names, and in the tree, from the details of the node (SPEC-0005, P5).
+  The reference of a class to a template carries its version, so it is resolved
+  with no definition, by the API that the host registered for the kind at that
   version; where there is none, the template is text, with "the host has no API
-  for <apiVersion>" (SPEC-0012, P13). A KubeadmConfig has no such link: every
-  view opens it at its node in the tree ("Navigation", "Between the objects of a
-  Cluster"). A version is never guessed, and never `v1`, which the link helper
-  of the host would assume (SPEC-0001, R7.19).
+  for <apiVersion>" (SPEC-0012, P13). A KubeadmConfig, and the
+  KubeadmConfigTemplate that a MachineDeployment names, have no such link: every
+  view opens them at their node in the tree ("Navigation", "Between the objects
+  of a Cluster"). A version is never guessed, and never `v1`, which the link
+  helper of the host would assume (SPEC-0001, R7.19).
 - A reference that cannot be resolved is text, `Kind name`, with its group in
   its tooltip, and the tooltip and the details say why: its definition cannot
   be read, with the permission it takes, `get` on that definition
@@ -2019,8 +2114,9 @@ the extension cannot change, still shows it: in the details of the host of an
 object of a provider, to which the link of SPEC-0001, A6 leads, and, for a
 Cluster, in its metadata in the drawer of the host that holds the panel of the
 extension, just above the panel (SPEC-0005, P20). The annotations that the
-template of a MachinePool or of a KubeadmControlPlane gives its Machines follow
-the same rule in the section Template of its details (SPEC-0010, P2).
+template of a MachineDeployment, of a MachinePool or of a KubeadmControlPlane
+gives its Machines follow the same rule in the section Template of its details
+(SPEC-0010, P2).
 
 The kubeadm configuration of a KubeadmControlPlane never shows: its details say
 so in a row of their own, "not shown", with why (SPEC-0011, P4).
@@ -2105,4 +2201,5 @@ where it reads the message of an event (SPEC-0014, P12; SPEC-0017, P4).
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the control planes of every provider, the KubeadmControlPlanes and the kinds of the other providers that the Clusters name, with the Clusters as the store of its list                                                                    | The kinds of the other providers are known only at run time, so that no page can be registered for each, and the question of the list, which control planes need a look, crosses the providers                                                                                                                                                                       | SPEC-0011, P1                 |
 | Restricted names what the user cannot read and the permission that it takes, and every page handles it ("States that are not the happy one")                                                     | A refusal of the read of the controllers of the providers, and what that read did not cover, is said in the part of the providers of the overview and in the details of a Cluster and of a node, and by no notice over a list or over a tree                         | It takes no row and changes no cell; it is the standing state of a user whose rights stop at some namespaces, whom a notice on every page would teach to pass over notices; and the same lack of knowledge had no notice before (SPEC-0004, P2)                                                                                                                      | SPEC-0006, P20                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfig that a Machine or a MachinePool names is a button that opens its node in the tree of their Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                | The list of the kind returns join tokens in clear, and the details of the host hold its edit, its delete and its whole content: the tree is the one view that lists it, as the maintainer decided on 2026-12-08, until SPEC-0014 gives the kind a page of its own                                                                                                    | SPEC-0010, P11                |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfigTemplate that a MachineDeployment names is a button that opens its node in the tree of its Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                 | The list of the kind returns, in clear, the content of the files that the spec of each holds, and a page would list it over every namespace of the filter to draw one link: the tree, which reads it in the namespace of one Cluster, is the one view that lists it, until SPEC-0014 gives the kind a view                                                           | SPEC-0009, P12                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ClusterClass of a row of the page of the Clusters is a button that opens the details of that class, shown with no read of the class, so also for one that does not exist, which the details then say                                                             | A Cluster can name a class of a namespace that the filter does not select, which the page does not read: by the directive the reference would be text there, with no way from the Cluster to its class                                                                                                                                                               | SPEC-0012, P9                 |

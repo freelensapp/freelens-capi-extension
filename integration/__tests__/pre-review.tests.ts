@@ -80,15 +80,14 @@ const WINDOW_MINUTES = 25;
 // and that of the Machines did before it, and the limit of that step stayed (SPEC-0012, "Pull requests"; SPEC-0008, "Notes
 // and deviations"; docs/development/TESTING.md, "Continuous integration").
 //
-// The places share 1100 seconds. The window counts from the apply, whose slowest in CI took 311 seconds, and the walk
+// The places share 1100 seconds. The window counts from the apply, whose slowest in CI took 319 seconds, and the walk
 // opened its first entry about 15 after its session began: so the last place ends inside the window, also when the places
 // take every second that they have, and the step keeps 400 seconds for the start of the walk, for its last check and for
 // its end. Each place has a share by the seconds that its entries take, after those of the places before it, whose rest it
-// has too (`placeEnds`): the end of a place is at least one and a half times what the entries up to it take at the rate of
-// the slowest of four full runs in CI of 26 December 2026, which a unit case holds. The one of them that opened the
-// MachinePools took 489 seconds for the places (SPEC-0010, "Notes and deviations"). No run has measured the places of the
-// ClusterClasses, whose seconds are an estimate: the first of the full scope gives those to write in the catalog
-// (SPEC-0012, "Notes and deviations").
+// has too (`placeEnds`): the end of a place is at least one and a half times what the entries up to it take at the seconds
+// of `DEFINITIONS_ENTRY_SECONDS`, measured in the full runs in CI of 26 December 2026, which a unit case holds. The first
+// three with the places of the ClusterClasses took 597, 362 and 359 seconds for the places (SPEC-0012, "Notes and
+// deviations").
 const PLACES_SECONDS = 1100;
 
 // The seconds that the last entry of the walk may still take once its place stops opening entries: the longest wait of

@@ -62,7 +62,7 @@
 // of its profile, so the case puts the first one back, also when a check failed.
 
 import * as path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { FIXTURES_FOLDER, fixtureResourcesOn, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
@@ -399,30 +399,35 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
   }
 
   // The width of a drawer, and the handle on its left side that sets it
-  // (freelens:packages/ui-components/resizing-anchor): the host follows the pointer from the second move after the press,
-  // at most once in 100 ms, by how far it is from the handle, and a double click gives the first width back.
+  // (freelens:packages/ui-components/resizing-anchor): the host reads the pointer from the first move after the press, at
+  // most once in 100 ms, puts the handle at it when it goes away from the handle, from one read to the next, and does
+  // nothing when two reads find it at the same place. A double click gives the first width back.
   const widthOf = (drawer: Locator) => drawer.evaluate((element) => element.getBoundingClientRect().width);
   const handleOf = (drawer: Locator) => drawer.locator(".ResizingAnchor.horizontal.leading");
 
-  // Drags the handle of a drawer until the drawer has a width: each turn moves the pointer to where the handle has to be
-  // and reads the width again, so that no turn rests on a time.
+  // Drags the handle of a drawer until the drawer has a width: a turn puts the pointer on the handle, where it is, and
+  // the next one where the handle has to be, and each reads the width again, so that no turn rests on a time.
   async function setWidth(drawer: Locator, width: number) {
     const { mouse } = opened().session.window;
-    const handle = await handleOf(drawer).boundingBox(viewTimeout);
-    const box = await drawer.boundingBox(viewTimeout);
+    const middleOfHandle = async () => {
+      const handle = await handleOf(drawer).boundingBox(viewTimeout);
 
-    if (handle === null || box === null) throw new Error("The drawer of the details shows no handle to resize it");
-
-    const middle = handle.y + handle.height / 2;
+      if (handle === null) throw new Error("The drawer of the details shows no handle to resize it");
+      return { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+    };
+    const { x, y } = await middleOfHandle();
+    // The right side of the drawer, which no drag of its handle moves.
+    const right = x + (await widthOf(drawer));
     let turn = 0;
 
-    await mouse.move(handle.x + handle.width / 2, middle);
+    await mouse.move(x, y);
     await mouse.down();
     try {
       await until(`the drawer to be ${width} px wide by its handle`, async () => {
         if (Math.abs((await widthOf(drawer)) - width) <= 1) return true;
         turn += 1;
-        await mouse.move(box.x + box.width - width, middle + (turn % 2));
+        if (turn % 2 === 1) await mouse.move((await middleOfHandle()).x, y + 1);
+        else await mouse.move(right - width, y);
         return false;
       }).catch(async (error: unknown) => {
         throw new Error(
@@ -482,6 +487,12 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
     safetyFrom = Date.now();
   }, 300 * 1000);
 
+  // The errors that a case left unread as it failed are said with its failure, so that they fail no other case.
+  afterEach(async ({ task }) => {
+    if (task.result?.state !== "fail" || session === undefined) return;
+    expect(await session.newErrors(), "the errors that the case that failed left unread").toEqual([]);
+  });
+
   afterAll(async () => {
     // Every step of the end runs whatever failed before it: what the session wrote is undone, the cluster disconnected
     // and the connection closed; what failed is thrown once the end is done.
@@ -494,7 +505,12 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         return otherwise;
       }
     };
-    const errors = await attempt(async () => (await session?.stopCollecting()) ?? [], [] as string[]);
+    // The errors that no check of a case had, those logged after the last of them among these.
+    const errors = await attempt(async () => {
+      await session?.stopCollecting();
+
+      return (await session?.newErrors()) ?? [];
+    }, [] as string[]);
 
     leavesClasses();
     recorder?.stop();
@@ -602,7 +618,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         .poll(async () => (await clusterClassRows(page)).map((row) => `${row.namespace}/${row.name}`), viewTimeout)
         .toEqual(CLUSTER_CLASSES_ORDER.filter((address) => address.startsWith(`${namespace}/`)));
       await keepText(page);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -622,7 +638,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         await searchList(page, "");
         await expect.poll(addressesOf, viewTimeout).toEqual(CLUSTER_CLASSES_ORDER);
       }
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -648,7 +664,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
       }
       console.log(`read the details of ${EXPECTED_CLASS_DETAILS.length} classes`);
       expect(problems).toEqual([]);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     300 * 1000,
   );
@@ -715,7 +731,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         await backTo(`the filter, after a removal by ${by}`, filtered);
         chip = await filteredBy(HEALTHY, HEALTHY_CLASS);
       }
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     300 * 1000,
   );
@@ -760,7 +776,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
       expect(
         await tooltipLines(frame, session.window, bootstrap.getByTestId("capi-class-details-template-text")),
       ).toContain("This kind has no view yet.");
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -807,7 +823,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         await firstWidth(drawer);
       }
       expect(problems).toEqual([]);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     300 * 1000,
   );
@@ -867,7 +883,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
 
       console.log(`the shared sections compared: ${Object.keys(inTree).join(", ")}`);
       expect(sharedSectionDifferences(shared, inTree)).toEqual([]);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -937,7 +953,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         async () => (await page.locator(".TableRow .Spinner").count()) === 0,
       );
       await keepText(page);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -970,7 +986,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
         `The namespace ${namespace} of the ClusterClass ${name} is not selected in the namespace filter, so the page has not read the Clusters of that namespace.`,
       );
       expect(await page.getByTestId("capi-clusters-empty").count(), "the words that no Cluster uses the class").toBe(0);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -1000,7 +1016,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
 
       expect(await without.getByTestId(TOPOLOGY_SECTION).count(), "the section Topology of without-topology").toBe(0);
       expect(problems).toEqual([]);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     300 * 1000,
   );
@@ -1024,7 +1040,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
       await clusterDetailsOf(frame, cluster);
       leavesClasses();
       expect(addressOf()).toMatchObject({ page: CLUSTERS_ADDRESS, details: `${namespace}/${cluster}` });
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );
@@ -1059,7 +1075,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
       await selectNamespaces(frame, [namespace]);
       await expect.poll(countOf, viewTimeout).toBe("1 Cluster");
       await expect.poll(where, viewTimeout).toContain(`counted in the namespace ${namespace} alone`);
-      expect(await opened().session.errors()).toEqual([]);
+      expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,
   );

@@ -2913,6 +2913,207 @@ maintainer, under the delegation for M2, each for the review of the milestone:
   their list and details", the details being the minimal drawer until the fifth
   pull request. TESTING.md and TRY-IT.md name the page with the seventh.
 
+The fourth pull request: the details of a MachineDeployment, its shared sections
+in the three places (P7), with the replicas (P8), the rollout (P9), the
+Machines, their count as words (P10), the template with its two references (P11,
+P12) and the remediation; the stores of the details outside the namespaces of
+the filter (P13); the panel in the details of the host, with its registration in
+`PENDING_VIEWS`; the word `machine-set` taught to the walk (P10); with
+README.md, "Permissions", AGENTS.md, ARCHITECTURE.md and DESIGN.md. Decided
+while implementing, and not by the maintainer, under the delegation for M2, each
+for the review of the milestone:
+
+- **What the details of three kinds share, moved and not copied.** The Cluster
+  of the section Place, which the details of a Machine and of a MachinePool each
+  had, and the name of the Cluster among the owners in the metadata, which those
+  of a MachinePool had, are in the modules `reference-sections` of
+  `src/common/views/` and of `src/renderer/details/`. The details of a Machine
+  keep a function of their own for the owner, which is there the one of the
+  section Place, of any kind.
+  The Machines counted by their health, which the details of a MachinePool had,
+  are in `src/common/views/machine-counts.ts`, for those of a
+  KubeadmControlPlane too (SPEC-0011, P10), and, with the row Topology, in
+  `src/renderer/details/replica-sections.tsx`. The details of the two kinds
+  change no word and no test id for it.
+- **What a name in a message opens.** On the page and in the panel, a MachineSet
+  that the view read opens its details, as P11 says; every other name is text,
+  the Machines that a deletion names among them, as in the messages of a
+  MachinePool (SPEC-0010, P14, "Notes and deviations"). The health of a
+  MachineDeployment has the issues of its own conditions alone
+  (`src/common/status/machines.ts`), so no issue names a Machine to open.
+- **The counts, words in the three places.** "Pull requests", 4 asks them as
+  words. So the section Machines and each row of the table of the MachineSets
+  say no `data-capi-opens` for them, and the doors come with the sixth pull
+  request, with the kinds of the parameter `owner`. A MachineDeployment with no
+  Machine reads "0 Machines".
+- **The clock of the details and `spec.rollout.after`.** The view evaluates the
+  model again at the earliest time that a result names, of the
+  MachineDeployment, of its MachineSets and of their Machines. The instant of
+  `spec.rollout.after`, while it is ahead, is one of those times, so that
+  "passed" shows with no other change of the object. Whether it has passed is
+  what `rolloutAfterOf` of `src/common/views/replica-sections.ts` says, for this
+  kind and for a KubeadmControlPlane, which has the same field (SPEC-0011, P12).
+- **The messages of the activities, for a MachineDeployment and for a
+  KubeadmControlPlane alone.** "The details", 2 nests under each activity the
+  message of its condition. The Status section is shared with every kind of the
+  tree, with a Machine and with a MachinePool, whose specs ask for no such
+  message: they keep theirs, with the stage of a deletion. The message of
+  Rolling out, Scaling up, Scaling down, Remediating, Paused and Rollout paused
+  shows on a MachineDeployment by the function that already gave a
+  KubeadmControlPlane its own (SPEC-0011, "The details of a
+  KubeadmControlPlane", 2), `activityWords` of
+  `src/common/views/node-details.ts`, which takes the words of a pause from each
+  kind. Its Deleting keeps the stage that it had, and its Provisioning, which
+  comes from one of its Machines, has no message nested.
+- **What waits, and what was not read, in the table of the MachineSets.** While
+  an input of the model of the current MachineSet is not loaded, the message
+  under "Current MachineSet" does not show, as the marks of that row show the
+  spinner. The Machines of a row that were not read are N/A, with why and the
+  answers of the cluster in the tooltip: the section Machines, under the table,
+  says "Not read." with the permission.
+- **The KubeadmConfigTemplate, by the rule of the KubeadmConfig.** The function
+  that tells that a reference opens the node of its object in the tree of the
+  Cluster takes both kinds of `bootstrap.cluster.x-k8s.io` (`opensInTree` of
+  `src/common/views/references.ts`), and no store of the page or of the details
+  reads either (P12). The exception that SPEC-0008, "Notes and deviations" keeps
+  for the review holds for the template too: the kind that a Cluster names as
+  its control plane or as its infrastructure cluster is read as such, also when
+  it is one of the two, which Cluster API never writes.
+- **What a change of the template does, corrected.** "The details", 7 gives two
+  outcomes, a rollout for the version, a reference or the failure domain, and a
+  change in place for any other row, which fact 5 contradicts for three rows of
+  the section. The comparison reads the whole bootstrap, so that another
+  `bootstrap.dataSecretName`, which is no reference, rolls the Machines out too
+  (core/reconcilers/machinedeployment/mdutil/util.go:375-390). The naming of the
+  Machines and the deletion order are written on the MachineSets and on no
+  Machine
+  (core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:327-328):
+  a Machine that exists keeps its name
+  (core/reconcilers/machineset/machineset_controller.go:1268-1269), and the
+  order is read at a scale down. So the section says three outcomes. The words
+  that the same section asks for a MachineSet, "any other change holds for the
+  Machines that it creates after it", are not true of its deletion order either,
+  which holds for its next scale down: the fifth pull request writes them so.
+- **"until the rollouts resume" stays.** P14 left the words to what the capture
+  of `rollout-states` would show, and it confirmed the inference of fact 5
+  (above, "Fact 5, confirmed").
+- **No MachinePool among the reads.** P13 lists none, so the set of kinds of a
+  view of one MachineDeployment leaves them out, as that of a ClusterClass does
+  (`ViewKinds` of `src/renderer/reads/cluster-namespace-read.ts`; SPEC-0012,
+  P14).
+- **The marks of a MachineSet in the tree.** In the tree, the Activity and the
+  Condition of a row of the table, and the health of the Machines counted, are
+  those that the tree computed for their nodes, so that the details never say
+  another thing than the rows beside them. On the page and in the panel the
+  model computes them from the reads of the view.
+- **The order of the panels.** The panel of the MachineDeployments is
+  registered after that of the Machines and before that of the MachinePools, the
+  order of the sidebar. Each is of one kind, so no object shows two.
+- **A bound of the remediations in percent.** It reads "at most 20% remediations
+  at once, of the desired Machines", the two phrases of "The details", 8, one
+  after the other, with the percentage as written. The view resolves none, as
+  for the surge (P9).
+- **The remediation with no MachineSet yet.** "The details", 8 asks for the
+  words that none remediates when the MachineDeployment has MachineSets and no
+  row reads Current. With no MachineSet at all the section says that only the
+  current one remediates, which is the rule of the controller, and with the
+  MachineSets not read it says the bound alone.
+- **The facts of the node of a MachineDeployment.** The sections of the details
+  hold what the tree said of it as facts, so its node has no facts any more, as
+  those of a Machine, of a MachinePool and of a KubeadmControlPlane. The node of
+  a MachineSet keeps its own until the fifth pull request.
+- **What the page of the second pull request kept for this one.** Its minimal
+  drawer gives way to the sections of the details, and an address outside the
+  namespaces of the filter reads its MachineDeployment through stores of its own
+  (P13), where the drawer said that the namespace is not selected. The templates
+  of the providers, which the page already read, are what the links of the
+  section Template open. A load that failed or was refused says so in the words
+  of a view of one object, no longer in those of the minimal drawer.
+- **The shell of the minimal details, of the MachineSets alone.** The drawer of
+  the MachineDeployments no longer takes `kind-details-drawer.tsx`, which the
+  minimal details of the MachineSets keep until the fifth pull request (3). The
+  check on the KubeadmConfigTemplates still reads the module for the two pages,
+  among what their lists share (`src/renderer/read-only.test.ts`,
+  `REPLICA_LIST_READS`). The buttons of a MachineSet open the page of the third
+  pull request, which this one follows.
+- **Where a drawer of the two lists takes its object from.** The body that the
+  two lists share (3) found the object of the address in the reads of the page,
+  with its row, for every drawer. The details of a MachineDeployment take the
+  reads whole, those of the page or stores of their own (P13), and find it
+  themselves. So the object that a page gives to that body says which of the two
+  its drawer is: `row`, as that of the MachineSets until the fifth pull request,
+  or `reads`, for which the list looks for no object of the address, evaluates
+  none, and counts no instant of it in its own clock. What the page of the
+  MachineDeployments hands to its details is what it publishes for the panel,
+  `MachineDeploymentPageSource` of
+  `src/renderer/pages/machine-deployments-page-v1beta2.tsx`, with the kinds that
+  the page reads: a view takes it only while the page reads its namespace and
+  follows every one of those kinds (SPEC-0004, P19, P34).
+- **The revision of a MachineSet, as its list says it.** The cell Revision of
+  the table is the one of the list of the MachineSets (3), `revisionCell` of
+  `src/common/views/machine-set-cells.ts`, with the MachineDeployment as the
+  owner that was read: its number, its word and its tooltip are equal in the two
+  places by construction.
+- **An error in the section Rollout.** The error boundary of a section starts
+  again at a new version of the MachineDeployment. The section Rollout draws its
+  MachineSets too, which change, or go, while the MachineDeployment does not:
+  its boundary starts again at a change of theirs as well, as that of the
+  Members of a KubeadmControlPlane at a change of its Machines (SPEC-0011,
+  "Notes and deviations").
+- **The events, in the details and not in the panel.** The view keeps its
+  sections inside `ObjectEvents` where it shows the metadata of the host, as
+  that of a MachinePool does, so the details over the list have the section
+  Events, the last, and the line of the newest Warning, the first, and so have
+  those of the node in the tree, which draw them for every node; the panel has
+  neither (SPEC-0017, P1, P4, P7).
+- **The words of the strategy, on the lines that they need.** The host cuts a
+  text with a tooltip at the end of its line, and the numbers of the strategy
+  stand before the one in force, "no Machine created past <n> during a rollout",
+  which a narrow drawer would cut: the value takes more lines, as the class of
+  the section Topology of a Cluster does (`.whole` of
+  `src/renderer/details/cluster-details.module.scss`).
+- **The table of the MachineSets, in a box of its own and in the small font.**
+  P9 does not say how the table narrows, and the tables of marks of the details
+  have a rule (DESIGN.md, "The status model in lists and details"; SPEC-0011,
+  P10; SPEC-0012, P16): none scrolls as the drawer opens, no activity is cut,
+  and in a narrower drawer the table alone scrolls sideways. In the font of the
+  drawer the seven columns would have cut an activity with its time as the
+  details open. So the table is in the small font of the host, 12 px, its marks
+  with it, with the padding that the cells of the Members of a control plane
+  have. The Activity and the Condition hold the widest of their marks, an
+  activity of an unknown state with its time and "Unhealthy", and the revision,
+  the name, the version and the counts of the Machines take the lines that they
+  need. The widths of its columns add up to its floor, 618 px, under the 661 px
+  of its box in the drawer as it opens, and what the box has left goes to the
+  name and to the Machines. Under the floor it scrolls inside the box that the
+  tables of a ClusterClass have, `TableBox` of
+  `src/renderer/details/reference-sections.tsx`, a stop of Tab. The numbers come
+  from the widths measured of the words and of the marks in that font
+  (SPEC-0011, "Notes and deviations"). Measured on 2026-12-26 in Freelens 2.2.0
+  in the drawer as it opens, they are 66, 125, 57, 57, 189, 78 and 89 px in the
+  order of the columns: on six MachineDeployments of the fixtures in the dark
+  theme at a window 1280 px wide, and, for that of `rolling-out`, in the light
+  one, at 1024 px, in the panel and on the node in the tree. No title and no
+  cell is cut there, and nothing scrolls sideways. A row is written where the
+  rows are mapped: the table of the host draws nothing of a component around one
+  (AGENTS.md, "Rules That Fail Silently").
+- **A repeated key in the details of the host.** The details of the host for a
+  custom resource key a row for each printer column of the definition by the
+  name of the column (freelens:custom-resources/details.tsx:89 at `v2.2.0`), and
+  that of a MachineDeployment has two columns `Available`, its condition and its
+  count of available replicas (api/core/v1beta2/machinedeployment_types.go:585,
+  589). So Freelens dev writes `Encountered two children with the same key`
+  three times for each MachineDeployment that they open, whatever the extension
+  registers. The sessions leave a repeated key out on a list of the host alone
+  (AGENTS.md, "Workflows"), so the one that opens this panel, in the seventh
+  pull request, has to expect it.
+- **What is not measured.** The table of the MachineSets in a drawer that is
+  narrowed, where it scrolls in its box under its floor; and the widest of its
+  marks, an activity of an unknown state with its time, which none of the
+  MachineSets measured has. No fixture set holds a current MachineSet that is
+  Scaling up while its MachineDeployment is Rolling out: the unit cases of the
+  words "Current MachineSet" complete an object of the fixtures.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a
@@ -2980,7 +3181,8 @@ P6). The shell of the kinds whose whole details are not there yet
 MachineSet, which open in it since the third pull request of this spec, have
 them too; the pull request that gives a kind a view of its own keeps
 `ObjectEvents` of `src/renderer/details/events-section.tsx` around its sections,
-and leaves it out of the panel in the details of the host (SPEC-0017, P7).
+as the fourth does for a MachineDeployment, and leaves it out of the panel in
+the details of the host (SPEC-0017, P7).
 
 Amended by SPEC-0012, as its "Changes to the approved specs" says, for P10: the
 grammar of `data-capi-opens` has two words more, whose rows, in the form of the

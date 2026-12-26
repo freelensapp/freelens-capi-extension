@@ -4,7 +4,8 @@
  */
 
 // The Machines that an object controls, counted by their health, as the details of a kind with Machines show them in one
-// row (SPEC-0010, P9; SPEC-0011, P10): one function for the details of a MachinePool and of a KubeadmControlPlane.
+// row (SPEC-0009, P10; SPEC-0010, P9; SPEC-0011, P10): one function for the details of a MachinePool, of a
+// KubeadmControlPlane and of a MachineDeployment, and for each MachineSet of its rollout (SPEC-0009, P9).
 
 import { failuresOf, permissionOf, unreadWhy } from "./reference-sections";
 import { countsOfObjects, countWords } from "./tree-rows";
@@ -18,7 +19,7 @@ import type { CountedResult } from "./tree-rows";
 const CORE = "cluster.x-k8s.io";
 
 export type MachineCounts =
-  // The Machines are still loading: the spinner.
+  // The Machines are still loading, or the MachineSets that control them: the spinner.
   | { readonly state: "pending" }
   // Those that the object controls, worst first, as `3 Machines: 1 Unhealthy, 2 Healthy`; `counts` is undefined while
   // one of them waits for an input of the model, when the spinner stands in the place of the counts.

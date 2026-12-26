@@ -318,8 +318,19 @@ export async function wheel(window: Page, tree: Locator, deltaY: number): Promis
   await rendered(tree);
 }
 
-// The lines of the tooltip that a hover of an element shows, once it is visible, each a block of the tooltip; the pointer
-// leaves the frame first, so that the tooltip of a hover before it is gone.
+// The lines of a tooltip, each a block: those of a cell of a list or of the tree are in the one block of the tooltip, and
+// those of a text of the details are its own. A tooltip with no block is one line, its text.
+export async function linesOfTooltip(tooltip: Locator): Promise<string[]> {
+  for (const blocks of [":scope > div > div", ":scope > div"]) {
+    const lines = await tooltip.locator(blocks).allTextContents();
+
+    if (lines.length > 0) return lines.map((line) => line.trim());
+  }
+  return [((await tooltip.textContent()) ?? "").trim()];
+}
+
+// The lines of the tooltip that a hover of an element shows, once it is visible; the pointer leaves the frame first, so
+// that the tooltip of a hover before it is gone.
 export async function tooltipLines(frame: Frame, window: Page, target: Locator): Promise<string[]> {
   await window.mouse.move(5, 5);
   await until(
@@ -331,10 +342,7 @@ export async function tooltipLines(frame: Frame, window: Page, target: Locator):
   const tooltip = frame.locator('[role="tooltip"].visible');
 
   await tooltip.waitFor({ timeout: viewTimeout });
-
-  const lines = (await tooltip.locator(":scope > div > div").allTextContents()).map((line) => line.trim());
-
-  return lines.length > 0 ? lines : [((await tooltip.textContent()) ?? "").trim()];
+  return linesOfTooltip(tooltip);
 }
 
 // What the frame records

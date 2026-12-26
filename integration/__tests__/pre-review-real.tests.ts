@@ -91,7 +91,7 @@ const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 // minutes, since those of the MachinePools of SPEC-0010, whose first run took 290 seconds for the places, 168 of them the
 // details of the 25 nodes, which took 209 at most before (SPEC-0007, "Notes and deviations"). A unit case holds one and a
 // half times the most that each place took on the entries of the catalog, those of the ClusterClasses of SPEC-0012 among
-// them, which no run has measured.
+// them, one on their page and one of their details, which took 7 seconds together at most in the first two runs.
 const PLACES_SECONDS = 1020;
 const LAST_ENTRY_SECONDS = 30;
 // The seconds of the case of every node of both trees, with a deadline of its own as a place has.

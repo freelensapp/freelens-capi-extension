@@ -13,15 +13,16 @@
 // It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
 // which the walk opens there alone (P7), and those of the page of the Machines of SPEC-0008, its details, the filter by
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
-// adds ("Changes to the approved specs"), those of the page of the MachinePools of SPEC-0010, its details and its panel,
-// which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), and those of the page of
-// the ClusterClasses of SPEC-0012, its details, its panel and the page of the Clusters under the chip of a class, which
-// that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"). A view that no entry opens yet is listed as pending,
-// with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the MachineSets of
-// SPEC-0009, the page of the control planes of SPEC-0011 and the entry of the sidebar of each, until the pull requests of
-// their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its entries on the
-// cluster of the definitions with the pull request of its sessions, which landed after it, and its entries on the demo
-// cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
+// adds ("Changes to the approved specs"), those of the page of the MachinePools of SPEC-0010, its details and its
+// panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), and those of
+// the page of the ClusterClasses of SPEC-0012, its details, its panel and the page of the Clusters under the chip of a
+// class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"). A view that no entry opens yet is listed
+// as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the
+// MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the entry of the sidebar of each and the panel
+// of the MachineDeployments in the details of the host, until the pull requests of their sessions. None of M1 is: the
+// page of the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions with
+// the pull request of its sessions, which landed after it, and its entries on the demo cluster, the page and its entry
+// of the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -2123,26 +2124,27 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 ];
 
 // The seconds that an entry of each place of the walk on the cluster of the definitions takes at most: what the place
-// took in the slowest of four full runs in CI on 26 December 2026, over the entries that it opened there. The page of the
-// Clusters took 28 seconds for 3 entries, the details of a Cluster 115 for 37, the panel 50 for 5, the tree 129 for 43,
-// the details of a node 20 for 10, the overview 35 for 4, the page of the Machines 70 for 4, the fifth of now a small part
-// more, the details of a Machine 33 for 11, and, in the one run that opened them, the page of the MachinePools 17 for 4
-// and their details 10 for 13. No run has measured the two places of the ClusterClasses: an entry of their page has the
-// seconds of one of the page of the MachinePools, and their details those of the details of a Machine, estimates until the
-// first full run gives those to write here (SPEC-0012, "Notes and deviations").
+// took in a slow full run in CI on 26 December 2026, over the entries that it opened there, rounded up. The slowest of the
+// first three runs that opened the 156 entries of now, in 597 seconds, gives those of ten places: the details of a Cluster
+// took 126.9 seconds for 38 entries, the tree 140.7 for 43, the details of a node 23.4 for 11, the overview 42.5 for 4,
+// the page of the Machines 73.5 for 5, the details of a Machine 34.2 for 11, the page of the MachinePools 18.6 for 4 and
+// their details 10.4 for 13, and the page of the ClusterClasses 20.7 for 3 and their details 14.5 for 12. The other two
+// keep the larger measure of the slowest of four runs before those, with fewer entries: 28 seconds for 3 for the page of
+// the Clusters and 50 for 5 for the panel, where that run took 29.7 for 5 and 61.4 for 7 (SPEC-0012, "Notes and
+// deviations").
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 9.4,
-  "cluster-details": 3.2,
+  "cluster-details": 3.4,
   "host-details": 10,
-  "cluster-tree": 3,
-  "node-details": 2,
-  overview: 8.8,
-  machines: 14.5,
-  "machine-details": 3,
-  "machine-pools": 4.3,
-  "machine-pool-details": 0.8,
-  "cluster-classes": 4.3,
-  "cluster-class-details": 3,
+  "cluster-tree": 3.3,
+  "node-details": 2.2,
+  overview: 10.7,
+  machines: 14.7,
+  "machine-details": 3.2,
+  "machine-pools": 4.7,
+  "machine-pool-details": 0.9,
+  "cluster-classes": 6.9,
+  "cluster-class-details": 1.3,
 };
 
 // The second of a walk until which each place opens its entries, counted from the start of the walk (P4; F7): the
@@ -2192,11 +2194,11 @@ export function placeEnds(
 // alone (SPEC-0010, "The pass of SPEC-0007"), and so does that of the sessions of the ClusterClasses, the fifth of
 // SPEC-0012, for the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of the
 // ClusterClasses in the details of the host (SPEC-0012, P7), the panel on the cluster of the definitions alone too
-// (SPEC-0012, "The pass of SPEC-0007"). The page of the MachineDeployments, that of the MachineSets and the entry of the
-// sidebar of each are pending until the seventh pull request of SPEC-0009, which brings the sessions of its two pages and
-// their entries of the pass (SPEC-0009, "Pull requests", 7). The page of the control planes and its entry of the sidebar
-// (SPEC-0011, P6) are pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011, "Pull requests",
-// 1, 9).
+// (SPEC-0012, "The pass of SPEC-0007"). The page of the MachineDeployments, that of the MachineSets, the entry of the
+// sidebar of each and the panel of the MachineDeployments in the details of the host (SPEC-0009, P7) are pending until
+// the seventh pull request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass
+// (SPEC-0009, "Pull requests", 7). The page of the control planes and its entry of the sidebar (SPEC-0011, P6) are
+// pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 9).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
@@ -2205,6 +2207,7 @@ const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the session
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-deployments": SPEC_0009_PENDING,
   "clusterPageMenus machine-deployments under cluster-api": SPEC_0009_PENDING,
+  "kubeObjectDetailItems MachineDeployment cluster.x-k8s.io/v1beta2": SPEC_0009_PENDING,
   "clusterPages machine-sets": SPEC_0009_PENDING,
   "clusterPageMenus machine-sets under cluster-api": SPEC_0009_PENDING,
   "clusterPages control-planes": CONTROL_PLANES_PENDING,

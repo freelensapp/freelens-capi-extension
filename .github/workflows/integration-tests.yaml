@@ -122,11 +122,10 @@ jobs:
     # ClusterClasses 15 (SPEC-0012) and of the restricted session 20
     # (SPEC-0008): with the 25 of the step of the tests, 145 minutes of limits,
     # which the 176 of the job leave 31 beside, 16 of them for the three applies
-    # of the fixtures, which took 311 s at most each in CI, and the others for
+    # of the fixtures, which took 319 s at most each in CI, and the others for
     # its setup and the start of Freelens dev: a step that hangs reaches its own
-    # limit, not that of the job. The limits of the walk, of the session of the
-    # ClusterClasses and of the job are estimates, until a run of the full scope
-    # measures them.
+    # limit, not that of the job. The first three runs of the seven steps, in
+    # December 2026, took 53, 35 and 36 minutes.
     #
     # The short scope has 30 minutes: its apply of the fixtures, its step of
     # the tests and its session of the Machines have limits that add up to 24
@@ -528,11 +527,11 @@ jobs:
       # 1500 s, is that window. Its places share 1100 s, each after the ones
       # before it, by the seconds that their entries take
       # (`integration/__tests__/pre-review.tests.ts`): the window counts from
-      # the apply, 311 s at most in CI, and the walk opens its first entry about
+      # the apply, 319 s at most in CI, and the walk opens its first entry about
       # 15 s after its start, so that the last place ends inside it. The places
-      # took 489 s in the first run with the MachinePools, in December 2026; no
-      # run has measured those of the ClusterClasses (SPEC-0012, "Notes and
-      # deviations").
+      # took 597 s in the slowest of the first three runs with those of the
+      # ClusterClasses, in December 2026, and the step 612 (SPEC-0012, "Notes
+      # and deviations").
       - name: Apply the fixtures of every state for the walk
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: pnpm e2e:fixtures:up all
@@ -551,7 +550,7 @@ jobs:
       # every state within 25 minutes of their apply, and in the full scope the
       # step of the walk before it may take them all, its limit being that
       # window. So the full scope applies the fixtures of every state again
-      # first, about 69 s on a workstation and 188 to 311 in eleven runs of
+      # first, about 69 s on a workstation and 188 to 319 in fourteen runs of
       # December 2026. The short scope does not: its step of the tests ends
       # early enough by its limit (above). The session deletes the worker
       # Machine of `deleting` through the scripts and applies that set again at
@@ -559,9 +558,9 @@ jobs:
       #
       # Its limit in the full scope, 900 s, was set from an estimate of 3.5
       # minutes for its cases; on a workstation a run took 100 s, with one wait
-      # of 60 s that failed, and the next 41 s, all green; in those eleven runs
-      # the step took 36 to 72 s. In the short scope it has 420, its share of
-      # the window.
+      # of 60 s that failed, and the next 41 s, all green; in those fourteen
+      # runs the step took 36 to 72 s. In the short scope it has 420, its share
+      # of the window.
       - name: Apply the fixtures of every state again
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: pnpm e2e:fixtures:up all
@@ -597,9 +596,11 @@ jobs:
       # step before it failed, as long as the run goes on. It writes nothing,
       # and reads the rows of every state inside the 25 minutes of the apply
       # before the session of the Machines: that apply and the two sessions
-      # after it took 430 s at most in CI, so that its limit, 900 s, that of the
-      # session of the Machines, ends inside them. The limit is an estimate,
-      # until a run measures it.
+      # after it took 447 s at most in CI, so that its limit, 900 s, that of the
+      # session of the Machines, ends inside them. The step took 59, 29 and 91 s
+      # in its first three runs, in December 2026, in which cases failed, 60 of
+      # the 91 a wait, and the session 33 s on a workstation with every case
+      # passing.
       - name: Run the session of the ClusterClasses
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 900 pnpm --color=always test:integration:cluster-classes --reporter=verbose --reporter=github-actions --includeTaskLocation
@@ -618,11 +619,12 @@ jobs:
       # and of paused, which hold no mark of the window, and, in cases 20 to 24,
       # those of machine-pools and of machine-pool-without-machines, of which it
       # reads none, and makes and deletes its identity, its namespace and its
-      # kubeconfig file. Its limit, 1200 s, is more than one and a half times
-      # the 638 s of the step in the first run with cases 20 to 24 and with the
-      # namespaces of every state, which case 4 chooses one by one, in December
-      # 2026, with about 22 more for each of cases 25 to 29, which no run has
-      # measured; it took 326 to 509 s before.
+      # kubeconfig file. The step took 842 s in the slowest of the first three
+      # runs with cases 25 to 29, in December 2026, 60 of them a wait of a case
+      # that failed: its limit, 1200 s, is more than one and a half times the
+      # rest. It took 638 s in the first run with cases 20 to 24 and with the
+      # namespaces of every state, which case 4 chooses one by one, and 326 to
+      # 509 before.
       - name: Run the restricted session
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 1200 pnpm --color=always test:integration integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation

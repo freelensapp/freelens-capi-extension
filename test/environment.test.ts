@@ -7438,7 +7438,7 @@ const FIXTURE_WINDOW_SECONDS = 25 * 60;
 
 // The seconds that an apply of the fixtures of every state took at most in the full runs in CI of December 2026, the
 // second of a run, which finds the objects of the first there (SPEC-0012, "Notes and deviations").
-const SLOWEST_APPLY_SECONDS = 311;
+const SLOWEST_APPLY_SECONDS = 319;
 
 // The problems of the short scope of the integration tests, read as a file (SPEC-0002, "Notes and deviations"): the
 // steps that leave it alone in the full scope, the walk that the step of the tests leaves out, and its limits, which
@@ -7920,8 +7920,8 @@ describe("the workflows of the long suites", () => {
     expect(places + 240).toBeLessThanOrEqual(limitOf("Run the walk of the pass"));
     expect(SLOWEST_APPLY_SECONDS + 15 + places).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
     // So does the session of the ClusterClasses by its limit, after the 72 seconds that the session of the Machines took at
-    // most and the 47 of that of the MachinePools in its first run.
-    expect(SLOWEST_APPLY_SECONDS + 72 + 47 + limitOf("Run the session of the ClusterClasses")).toBeLessThanOrEqual(
+    // most and the 56 of that of the MachinePools.
+    expect(SLOWEST_APPLY_SECONDS + 72 + 56 + limitOf("Run the session of the ClusterClasses")).toBeLessThanOrEqual(
       FIXTURE_WINDOW_SECONDS,
     );
 

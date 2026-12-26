@@ -3448,4 +3448,4 @@ No question is open.
     DevClusterTemplates and the DevMachinePoolTemplates too, two kinds that no
     case before them read; and its case 14 opens the details of a class as well
     (SPEC-0012, "Notes and deviations"). The limit of the step of that session
-    does not change, and no run has measured it with these cases yet.
+    does not change.

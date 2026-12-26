@@ -129,7 +129,9 @@ function revisionWords(set: MachineSetObject, owner: MachineSetOwner): Pick<Revi
   };
 }
 
-function revisionCell(set: MachineSetObject, owner: MachineSetOwner): RevisionCell {
+// The list of the MachineSets and the Rollout section of the details of a MachineDeployment (P9) take it, so that a
+// MachineSet has the same words in both.
+export function revisionCell(set: MachineSetObject, owner: MachineSetOwner): RevisionCell {
   const written = revisionOf(set);
   const number = written === "" ? "N/A" : written;
   const { word, tooltip } = revisionWords(set, owner);

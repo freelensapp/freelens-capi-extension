@@ -21,6 +21,8 @@ export default defineConfig({
     // React Testing Library registers its automatic `afterEach(cleanup)` only
     // when `afterEach` exists as a global.
     globals: true,
+    // Fails a case that draws an element where HTML does not allow it.
+    setupFiles: ["./test/element-nesting.ts"],
     exclude: ["integration/**", "node_modules/**", "dist/**"],
     // The same files that `src/tsconfig.json` type-checks and Biome lets
     // import "vitest": the tests of the sources, and those of `test/`, such

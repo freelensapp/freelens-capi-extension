@@ -5130,11 +5130,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   for it: with the entries of the ClusterClasses beside those of the MachinePools, twelve places with 156 entries, one
   and a half times what the entries take at the slowest rate is more than the 900 seconds that the places shared, and
   the step of the tests cannot grow. The step of the walk has 1500 seconds, the window of the fixtures, and the places
-  share 1100 of them as the entry above says: the window counts from the start of the apply, 311 seconds at most in CI,
+  share 1100 of them as the entry above says: the window counts from the start of the apply, 319 seconds at most in CI,
   and the walk opens its first entry about 15 after its own start. Those of the demo, thirteen with 53 entries, keep
-  their 17 minutes, and the step of the sessions of the real tier its 40. No run has measured the entries of a class:
-  those of its page count as those of the page of the MachinePools, 4.3 seconds each, and those of its details 3, until
-  the first full run gives theirs.
+  their 17 minutes, and the step of the sessions of the real tier its 40. The slowest of the first three full runs with
+  the 156 entries took 597 seconds for the places, and gives the seconds of an entry of ten of them, the page of the
+  ClusterClasses 6.9 and their details 1.3 (SPEC-0012, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

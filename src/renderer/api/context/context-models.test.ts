@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { providerRows } from "../../../common/views/overview-providers";
+import { providerRows } from "../../../common/views/provider-rows";
 import { ClusterClass } from "../cluster-class/cluster-class-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
@@ -40,6 +40,7 @@ import type {
 } from "../../../common/status/index";
 import type { ProviderSource } from "../../../common/views/providers";
 import type { ContractVersionedObjectReference, MachineSpec, MachineTemplateSpec, ObjectMeta } from "../types";
+import type { InventoryFields } from "./context-models";
 
 // Whether two types are the same, for the cases of what a model types.
 type Same<One, Other> = [One] extends [Other] ? ([Other] extends [One] ? true : false) : false;
@@ -436,6 +437,7 @@ describe("the model of the `Provider` of clusterctl (SPEC-0006, P3, C2)", () => 
     providerName: "kubeadm",
     type: "BootstrapProvider",
     version: "v1.14.4",
+    watchedNamespace: "team-a",
   };
 
   it("is the kind of the inventory at clusterctl.cluster.x-k8s.io/v1alpha3, its one version, namespaced", () => {
@@ -451,19 +453,25 @@ describe("the model of the `Provider` of clusterctl (SPEC-0006, P3, C2)", () => 
     });
   });
 
-  it("types the name, the type and the version of the provider, which stand beside the metadata, as the host keeps them", () => {
+  it("types the name, the type, the version and the watched namespace of the provider, which stand beside the metadata, as the host keeps them (SPEC-0016, P1)", () => {
     const provider = new ClusterctlProvider(entry as never);
-    const fields: Required<Pick<ClusterctlProvider, "providerName" | "type" | "version">> = {
+    const fields: Required<InventoryFields> = {
       providerName: "kubeadm",
       type: "BootstrapProvider",
       version: "v1.14.4",
+      watchedNamespace: "team-a",
     };
 
-    expect({ providerName: provider.providerName, type: provider.type, version: provider.version }).toEqual(fields);
+    expect({
+      providerName: provider.providerName,
+      type: provider.type,
+      version: provider.version,
+      watchedNamespace: provider.watchedNamespace,
+    }).toEqual(fields);
     expect(provider.getNs()).toBe("capi-kubeadm-bootstrap-system");
   });
 
-  it("fits the input of the part of the providers, which gives its row the version, the type and the namespace of its entry (P10)", () => {
+  it("fits the input of the part of the providers, which gives its row the version, the type and the namespace of its entry, and keeps the entry (P10; SPEC-0016, P1, P2)", () => {
     const provider = new ClusterctlProvider(entry as never);
     const inventory: ProviderSource = {
       kind: "Provider",
@@ -490,9 +498,10 @@ describe("the model of the `Provider` of clusterctl (SPEC-0006, P3, C2)", () => 
     expect([row?.label, row?.type, row?.version, row?.namespace]).toEqual([
       "bootstrap-kubeadm",
       "BootstrapProvider",
-      { state: "known", version: "v1.14.4", from: "inventory" },
-      "capi-kubeadm-bootstrap-system",
+      { state: "inventory", versions: ["v1.14.4"] },
+      { state: "known", namespaces: ["capi-kubeadm-bootstrap-system"], inventory: [] },
     ]);
+    expect(row?.inventory.map((each) => [each.name, each.watchedNamespace])).toEqual([["bootstrap-kubeadm", "team-a"]]);
   });
 
   it("is no model of the context, of the operator or of the tree, which the views read for other ends", () => {

@@ -1957,6 +1957,26 @@ describe("the page as the session of the ClusterClasses reads it (SPEC-0012, Tes
     expect(writes).toEqual([HEALTHY]);
   });
 
+  it("reads Not counted in each namespace of a load that one of them refused, and counts again once a load without it ends well (SPEC-0004, P25)", async () => {
+    const paused = "freelens-capi-paused";
+    const stores = serving();
+    const counts = async () =>
+      (await clusterClassRows(pageLocator())).map(
+        ({ namespace, clusters, clustersIsButton }) => `${namespace} ${clusters} ${clustersIsButton}`,
+      );
+
+    hold(stores, ["healthy", "paused"]);
+    select([HEALTHY, paused]);
+    render(pageOf());
+    stores.clusters?.failures.push(refusal("clusters", HEALTHY));
+    await loadEvery([HEALTHY, paused]);
+    expect(await counts()).toEqual([`${HEALTHY} Not counted false`, `${paused} Not counted false`]);
+
+    act(() => select([paused]));
+    await loadEvery([paused]);
+    expect(await counts()).toEqual([`${paused} 1 true`]);
+  });
+
   it("opens the drawer that the session finds, with the view of the details of its class", async () => {
     await opened({ details: FULL });
 

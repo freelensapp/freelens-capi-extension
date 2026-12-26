@@ -95,6 +95,12 @@
   margin: 0.25em 0 0;
 }
 
+// A remark that is a block, since it may hold a tooltip, with the margin that the host gives the paragraphs of a row
+// (freelens:packages/core/src/renderer/components/drawer/drawer-item.scss:40-46), as the other remarks have.
+div.remark:not(:last-child) {
+  margin-bottom: var(--margin);
+}
+
 .state {
   padding: 1em;
   line-height: 1.4;
@@ -259,7 +265,8 @@
 // gives way before the floor is the column with the largest shrink, down to its smallest width, then the name. The
 // widths and the floors are in em of the font of the table, 14 px, and were measured in Freelens 2.2.0 on the fixtures:
 // as the drawer opens, at 725 px, the box has 661 px and neither table scrolls; at 300 px, its narrowest, the box has
-// 236 px and each table scrolls at its floor, 413 px and 574 px (SPEC-0012, "Notes and deviations").
+// 236 px and each table scrolls at its floor, 413 px and 574 px (SPEC-0012, "Notes and deviations"). The table of the
+// MachineSets of a rollout, below, stands in the same box.
 .tableBox {
   container-type: inline-size;
   max-width: 100%;
@@ -356,5 +363,70 @@
 @container (max-width: 64em) {
   .patchVersion {
     display: none;
+  }
+}
+
+// The nested table of the MachineSets of a rollout (SPEC-0009, P9), in that box, its `min-width` the floor under which
+// the box scrolls: the smallest widths of its columns, summed. It is in the small font of the host, 12 px, its marks
+// with it, and its cells have the padding of the table of the Members of a control plane
+// (`control-plane-members.module.scss`): in the font of the drawer an activity with its time was cut as the details
+// opened. The activity and the health hold the widest of their marks, and a row takes the lines that the name, the
+// revision, the version and the counts of the Machines need. What the box has left goes to the name and to the
+// Machines. The numbers, in em of that font, come from the widths measured there of the words and of the marks
+// (SPEC-0011, "Notes and deviations"): the floor is 618 px, under the 661 px of the box in the drawer as it opens.
+// Measured there in Freelens 2.2.0, the columns have 66, 125, 57, 57, 189, 78 and 89 px, and no cell is cut (SPEC-0009,
+// "Notes and deviations").
+.table.sets {
+  min-width: 51.5em;
+  font-size: var(--font-size-small);
+
+  :global(.TableCell) {
+    padding-right: 0.3em;
+    padding-left: 0.3em;
+  }
+
+  // 5.5em holds "10 Current".
+  :global(.TableCell).revision {
+    flex: 0 0 5.5em;
+  }
+
+  :global(.TableCell).partName {
+    flex: 2 0 8em;
+  }
+
+  // 4.75em holds the title, "Replicas", and a version such as "v1.37.10"; one with a build of its own wraps.
+  :global(.TableCell).replicas,
+  :global(.TableCell).version {
+    flex: 0 0 4.75em;
+  }
+
+  // 15.75em holds the widest mark of an activity, "Scaling down Unknown 7h59m", with the longest time that the host
+  // writes.
+  :global(.TableCell).activity {
+    flex: 0 0 15.75em;
+  }
+
+  // 6.5em holds "Unhealthy" in its mark.
+  :global(.TableCell).health {
+    flex: 0 0 6.5em;
+  }
+
+  // 6.25em holds a line of the counts by health, such as "1 Unhealthy," of "3 Machines: 1 Unhealthy, 2 Healthy".
+  :global(.TableCell).machines {
+    flex: 1 0 6.25em;
+  }
+
+  :global(.TableCell).revision,
+  :global(.TableCell).version,
+  :global(.TableCell).machines {
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+
+    > div {
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
   }
 }
