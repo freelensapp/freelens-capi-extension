@@ -3,7 +3,8 @@
 // the client of the host, send no request other than a GET, and read none of the fields of R3.36, matched from
 // `spec`, which hold a join token, a password, the content of a file or the credentials of a discovery (SPEC-0001, A3),
 // as SPEC-0003 checks its own two folders. And those of the "Safety" of SPEC-0005 (P20): the variables and the patches,
-// read for their names alone, in `variable-names.ts`, and the annotation that `kubectl apply` writes, named in
+// read in `variable-names.ts` alone, whose code names no member outside a closed list, that of the names and of the
+// members that SPEC-0012, P1 lets a view show, and the annotation that `kubectl apply` writes, named in
 // `annotations.ts` alone, which reads whether an object holds it and never its value. Each pattern is tried on a line
 // written for it, so that a pattern that matches nothing cannot pass for a clean tree. And the two cases of the "Safety"
 // of SPEC-0028: no module names the API of Secrets of the host or requests the plural `secrets`, and none reads or
@@ -96,9 +97,82 @@ const VARIABLE_FIELD = new RegExp(
 );
 const NAMES_MODULE = join("common", "views", "variable-names.ts");
 
-// In that module, what a variable is set to, its `value`, and every member of a patch but its name are never named, in
-// its code; its comments are left out.
-const VALUE_OR_PATCH = /\b(?:value|description|enabledIf|definitions|external)\b/;
+// The members that the code of that module may name, the closed list of SPEC-0012, P1: the fields on the way to the
+// lists, the names, and the members that are a boolean, a word of a closed set or a name alone. Any other name fails the
+// check without being listed, that of a value, of a default or of a JSON patch and that of a member that a later release
+// adds. The condition of a patch and what is external to it are here for their presence: that no text of them is
+// returned is proved by `variable-names.test.ts`, on objects whose every other member holds a marked text.
+const READ_MEMBERS: ReadonlySet<string> = new Set([
+  ...["apiVersion", "kind", "spec", "status", "topology", "controlPlane", "workers", "machineDeployments"],
+  ...["machinePools", "variables", "overrides", "patches", "name"],
+  ...["required", "schema", "openAPIV3Schema", "type", "definitionsConflict", "definitions", "from"],
+  ...["enabledIf", "external", "selector", "matchResources", "infrastructureCluster"],
+  ...["machineDeploymentClass", "machinePoolClass", "names"],
+]);
+// The methods and the properties of the language that the code of the module calls on a list, a map or a text.
+const LANGUAGE_MEMBERS: ReadonlySet<string> = new Set([
+  ...["find", "flatMap", "get", "has", "keys", "length", "map", "set"],
+]);
+
+// The index of the bracket that closes the one that opens at `open`, or the end of the code.
+function closeOf(code: string, open: number): number {
+  let depth = 0;
+
+  for (let index = open; index < code.length; index++) {
+    if ("({[".includes(code[index])) depth++;
+    if (")}]".includes(code[index])) depth--;
+    if (depth === 0) return index;
+  }
+  return code.length;
+}
+
+// The destructuring patterns of an object, by their place, never by what they name: between braces on the left of an
+// `=`, of a type or of the `of` of a loop, by themselves or anywhere inside an array that stands there, and in the place
+// of a parameter, a brace that opens a parameter or an entry of an array in a list of parameters.
+function patternsOf(code: string): string[] {
+  const opens = (bracket: string, from: number, to: number) =>
+    code
+      .slice(from, to)
+      .split("")
+      .flatMap((each, index) => (each === bracket ? [from + index] : []));
+  const groupAt = (open: number) => code.slice(open, closeOf(code, open) + 1);
+  const after = (open: number) => code.slice(closeOf(code, open) + 1);
+  const onTheLeft = (open: number) => /^\s*(?:=(?![=>])|:|of\b)/.test(after(open));
+  const assigned = opens("{", 0, code.length).filter(onTheLeft);
+  const inArrays = opens("[", 0, code.length)
+    .filter(onTheLeft)
+    .flatMap((open) => opens("{", open, closeOf(code, open)));
+  const parameters = opens("(", 0, code.length)
+    .filter((open) => /^\s*(?:=>|:|\{)/.test(after(open)))
+    .flatMap((open) => opens("{", open, closeOf(code, open)))
+    .filter((open) => /[(,[]\s*$/.test(code.slice(0, open)));
+
+  return [...assigned, ...inArrays, ...parameters].map(groupAt);
+}
+
+// The members that a code reads (SPEC-0012, P1): a name after a `.` or a `?.`, a name inside an index by a text, and the
+// keys of a destructuring pattern at any depth, one that takes the rest of an object said as `...name`; and an index, or
+// a computed key of a pattern, by anything but one text, said as it is written, since it can hold any name. The texts of
+// the code are left out, but those that are one name, which an index and a quoted key hold.
+function membersOf(source: string): string[] {
+  const code = codeOf(source).replace(/"[^"\n]*"|'[^'\n]*'/g, (text) => (/^.[\w$]+.$/.test(text) ? text : '""'));
+  const named = (pattern: RegExp, text: string) => [...text.matchAll(pattern)].map((match) => match[1]);
+
+  return [
+    ...named(/(?<!\.)\.\s*([A-Za-z_$][\w$]*)/g, code),
+    ...named(/\[\s*["'`]([^"'`]+)["'`]\s*\]/g, code),
+    ...named(/[\w)\]?.](\[(?!\s*(?:["'`]|\]))[^\]]*\])/g, code),
+    ...patternsOf(code).flatMap((pattern) => [
+      ...named(/[{,]\s*["'`]?((?:\.\.\.)?[A-Za-z_$][\w$]*)["'`]?\s*(?=[,}=:])/g, pattern),
+      ...named(/[{,]\s*(\[(?!\s*["'`][^"'`]+["'`]\s*\])[^\]]*\])\s*:/g, pattern),
+    ]),
+  ];
+}
+
+// The members outside the closed list that a code reads.
+function strayMembersOf(source: string): string[] {
+  return membersOf(source).filter((name) => !READ_MEMBERS.has(name) && !LANGUAGE_MEMBERS.has(name));
+}
 
 // The annotation that `kubectl apply` writes copies the spec of an object as it was applied, the fields of R3.36
 // included, so the views never show it (SPEC-0005, P20): one module of the view names it, `annotations.ts`, whose one
@@ -402,11 +476,12 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
 
 // The rule of the templates of the kubeadm providers for the page of the ClusterClasses (SPEC-0012, P8, P13, "Safety"):
 // the list of a KubeadmConfigTemplate and that of a KubeadmControlPlaneTemplate return the content of the files that
-// each holds, so the page names neither for a list, by its model, its store, its key among the kinds of a view or its
-// plural. The page, what it takes of `kind-list.tsx`, its drawer with the shell and the frame that it takes, its cells
-// and the parts of `page-stores.ts` that name its kinds are the modules of the rule. The stores themselves are proved
-// by behaviour, in `reads/page-stores.test.ts` and `pages/cluster-classes-page-v1beta2.test.tsx`, whose classes name
-// both.
+// each holds, so the page and the details name neither for a list, by its model, its store, its key among the kinds of a
+// view or its plural. The page, what it takes of `kind-list.tsx`, its drawer with the frame that it takes, the details
+// with their data and the events after them, with the module of the shell of the kinds, which gives them the links of a
+// message, its cells with what counts the Clusters, and the parts of `page-stores.ts` that name its kinds are the
+// modules of the rule. The stores themselves are proved by behaviour, in `reads/page-stores.test.ts` and
+// `pages/cluster-classes-page-v1beta2.test.tsx`, whose classes name both.
 const KUBEADM_CLASS_TEMPLATE_LIST =
   /\bKubeadm(?:Config(?:Template)?|ControlPlaneTemplate)(?:Store)?\b|\bkubeadm(?:Config(?:Template)?|ControlPlaneTemplate)s\b|["'`]kubeadm(?:config(?:template)?|controlplanetemplate)s(?:["'`]|\.)/;
 
@@ -414,13 +489,22 @@ const CLUSTER_CLASS_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "cluster-classes-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
   { module: join("renderer", "details", "cluster-class-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "cluster-class-details.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "events-section.tsx"), references: false },
   { module: join("renderer", "details", "details-drawer.tsx"), references: false },
   { module: join("common", "views", "cluster-class-cells.ts"), references: false },
   { module: join("common", "views", "cluster-class-details.ts"), references: false },
+  { module: join("common", "views", "class-clusters.ts"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function clusterClassesKind(",
+    to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function classTemplateKindsOf(",
     to: "\n}\n",
     references: false,
   },
@@ -487,10 +571,17 @@ describe("the variables and the patches, read for their names alone (SPEC-0005, 
     ).toEqual([]);
   });
 
-  it("are read there with no value and no member of a patch but its name", () => {
-    const module = modules.find((each) => each.name === NAMES_MODULE);
+  it("are read there by the members of the closed list alone (SPEC-0012, P1)", () => {
+    const source = modules.find((each) => each.name === NAMES_MODULE)?.source ?? "";
 
-    expect(codeOf(module?.source ?? "value")).not.toMatch(VALUE_OR_PATCH);
+    expect(membersOf(source)).toEqual(expect.arrayContaining(["variables", "patches", "name"]));
+    expect(strayMembersOf(source)).toEqual([]);
+  });
+
+  it("have in the list of the methods those alone that the module calls", () => {
+    const called = membersOf(modules.find((each) => each.name === NAMES_MODULE)?.source ?? "");
+
+    expect([...LANGUAGE_MEMBERS].filter((name) => !called.includes(name))).toEqual([]);
   });
 });
 
@@ -1047,12 +1138,67 @@ describe("the patterns of the check, each on a line written for it", () => {
     expect(VARIABLE_FIELD.test(line)).toBe(false);
   });
 
-  it.each([["const raw = entry.value;"], ["const steps = patch.definitions;"], ["if (patch.enabledIf) return;"]])(
-    "finds a value or a member of a patch in %s",
-    (line) => {
-      expect(codeOf(line)).toMatch(VALUE_OR_PATCH);
-    },
-  );
+  it.each([
+    ["const preset = schema.default;", "default"],
+    ["const preset = schema?.default ?? {};", "default"],
+    ["const text = patch.description;", "description"],
+    ["const text = fieldsOf(entry.schema)?.description;", "description"],
+    ["const sample = schema.example;", "example"],
+    ["const words = listOf(schema?.enum);", "enum"],
+    ["const steps = definition.jsonPatches;", "jsonPatches"],
+    ["const given = fieldsOf(patch.external)?.settings;", "settings"],
+    ["const raw = entry.value;", "value"],
+    ["const source = step.valueFrom;", "valueFrom"],
+    ["const handler = external.generatePatchesExtension;", "generatePatchesExtension"],
+    ["const rules = schema.addedByALaterRelease;", "addedByALaterRelease"],
+    ['const raw = entry["value"];', "value"],
+    ["const raw = entry?.['default'];", "default"],
+    ["const { default: preset } = schema;", "default"],
+    ['const { "default": preset } = schema;', "default"],
+    ["const { name, example = 1 } = schema;", "example"],
+    ["const { schema: { default: preset } } = entry;", "default"],
+    ["const { value }: Entry = entry;", "value"],
+    ["for (const { value } of listOf(entries)) all.push(value);", "value"],
+    ["const all = entries.map(({ value }) => value);", "value"],
+    ["function textOfOne(entry: string, { description }: Patch): string {", "description"],
+    ["const all = pairs.map(([name, { settings }]) => settings);", "settings"],
+    ["const [{ value }] = listOf(entries);", "value"],
+    ["const [name, { settings }] = pair;", "settings"],
+    ["const [[{ description: text }]]: Entry[][] = pairs;", "description"],
+    ["for (const [name, { settings }] of entries) all.push(settings);", "settings"],
+    ["const { name, ...rest } = entry;", "...rest"],
+    ["const { [KEY]: raw } = entry;", "[KEY]"],
+    ["const { name, [KEYS.first]: raw } = entry;", "[KEYS.first]"],
+    ['const { ["value"]: raw } = entry;', "value"],
+    ["const raw = entry[key];", "[key]"],
+    ["const raw = entry?.[KEYS.first];", "[KEYS.first]"],
+    ["const all = Object.values(entry);", "values"],
+  ])("finds a member outside the closed list in variable-names.ts (SPEC-0012, P1): %s", (line, member) => {
+    expect(strayMembersOf(line)).toContain(member);
+  });
+
+  it.each([
+    ["const required = entry?.required;"],
+    ['const type = textOf(fieldsOf(schema["openAPIV3Schema"])?.type);'],
+    ["const isTwice = entry.definitionsConflict === true;"],
+    ["const { from } = definition;"],
+    ["const list = topology.variables.flatMap((entry) => []);"],
+    // The four constructs that name a word before a colon or between a brace and a comma and read nothing, and a ternary.
+    ['import { fieldsOf, groupOf, listOf } from "./objects";'],
+    ["const NONE: VariableNames = { variableNames: [], patchNames: [] };"],
+    ["function namesIn(list: unknown, description: string): string[] {\n  return [];\n}"],
+    ["switch (kind) {\n  default:\n    return NONE;\n}"],
+    ["export interface Names {\n  readonly description: string;\n}\n\nexport type Other = Names;"],
+    ["return { variableNames: [...given], patchNames };"],
+    ["const from = isNamed ? name : undefined;"],
+    ["const [{ name }, second] = listOf(entries);"],
+    ["return from === undefined ? [] : [{ from, isRequired: flagOf(entry) }];"],
+    // A text, and a comment, that hold a name read nothing.
+    ['return groupOf(text) === "cluster.x-k8s.io";'],
+    ["const name = textOf(entry.name); // never its value, nor schema.default"],
+  ])("finds no member outside it in %s", (line) => {
+    expect(strayMembersOf(line)).toEqual([]);
+  });
 
   it.each([
     ["const applied = annotations[LAST_APPLIED];"],
@@ -1078,9 +1224,5 @@ describe("the patterns of the check, each on a line written for it", () => {
   it("finds the name of the annotation, and whether an object holds it", () => {
     expect(LAST_APPLIED.test('const key = "kubectl.kubernetes.io/last-applied-configuration";')).toBe(true);
     expect("const held = Object.hasOwn(annotations, LAST_APPLIED) ? [LAST_APPLIED] : [];").toMatch(HOLDS_LAST_APPLIED);
-  });
-
-  it("finds neither in a name, nor in a comment", () => {
-    expect(codeOf("const name = textOf(entry.name); // never its value")).not.toMatch(VALUE_OR_PATCH);
   });
 });

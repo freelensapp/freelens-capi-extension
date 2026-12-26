@@ -3301,6 +3301,8 @@ For the review of M2:
 - The tables of the Variables and of the Patches under their floor, which
   scroll sideways inside their own box (P16), with the table of the Members
   of a control plane (SPEC-0011, P10).
+- The names of the classes in the column Applies to, which wrap where P16 cuts
+  them (the notes of the third pull request, below).
 - Whether the tree gains a door from the node of a class to the page of the
   class, which no approved rule gives it (P7).
 
@@ -3546,3 +3548,172 @@ pull request of this spec:
 - **The cell Status of the list** is the view that the pages of the Machines,
   of the MachineDeployments and of the control planes share, `HeadlineCellView`
   of `src/renderer/pages/kind-list.tsx`, in the place of a copy of it.
+
+Decided while implementing the third pull request on 2026-12-26, under the
+delegation for M2:
+
+- **Where the rule of a template stands.** What a reference of a class shows by
+  its group and its kind (P8) is `classTemplateRuleOf` of
+  `src/common/views/references.ts`, and not of the modules of the details, where
+  the check of Safety forbids the names of the kinds of kubeadm.
+- **A template of a provider in the tree** is a button to its node when the tree
+  holds a node of that kind and name in the namespace of the class, and
+  otherwise text, with the tooltip that it is no node of the tree and opens from
+  the details of the class on its page. P8 gives the rule of the page and of the
+  panel, and the tree reads no template for being named by a class.
+- **The tooltip of a KubeadmConfigTemplate** says that the kind has no view yet,
+  and names no spec, which P8 does: the number of a spec means nothing to a
+  user.
+- **Versions asked** counts a Cluster that names no version under "names no
+  version", the last of the row.
+- **The permission of a template** that could not be read names the resource by
+  the plural of the API that the host registered for the kind, since the view
+  asks for no definition. Where the host has no such API the view reads nothing,
+  and says that instead. The page and the reads of P14 find the APIs by one
+  function, `classTemplateKindsOf` of `src/renderer/reads/page-stores.ts`.
+- **The stores of the templates** are dependent stores of the page, so a class
+  that names a kind, or a version of one, that no other class names loads the
+  list again, as on the pages of the other kinds.
+- **Deletion order and Strategy** read in the words that SPEC-0009, P9 gives
+  them. The details of a MachineDeployment, the fourth pull request of SPEC-0009,
+  are written at the same time: whichever lands second leaves one function for
+  the two.
+- **The class of a tree** counts the Cluster of the tree only when that Cluster
+  names the class, with the status that the tree gave its root. While that
+  status waits for an input, the counts by health show the spinner; when the
+  caller gives none, the node shows its status and its conditions as any node,
+  never that no Cluster uses the class.
+- **The Status in the tree** is that of the shared sections, once, in the place
+  of the one of the node, whose metadata and place stay (P7).
+- **Every namespace counted** is in the tooltip of the line that says where, when
+  the line names the first three alone (P4).
+- **Used by** in a read in part, one with a namespace of the Clusters held back,
+  begins with "at least", as the count of the section Clusters does, and says
+  "Not read." where the Clusters read name the class of workers nowhere, with
+  "no Cluster read" and what was not read in its tooltip: "no Cluster read" alone
+  would be a 0 made on such a read ("The states that are not the happy one",
+  Partial).
+- **The tooltip of Strategy**, how the controller resolves a percentage
+  (SPEC-0009, P9), stands where a limit is written: a class that writes none has
+  no percentage to resolve.
+- **A member that one definition alone writes.** For a name of the status alone,
+  Required and Type say N/A for the definition that does not write it, beside
+  the value of the others, as "Yes (inline), N/A (patch <name>)", with why in
+  the tooltip (P16).
+- **A Required or a Type of definitions that differ** can take more than one
+  line, as "Yes (inline), No (patch <name>)" does in its column: P16 asks that
+  every cell but Applies to is one line and that these words are never cut, and
+  the two cannot both hold there.
+- **The parts of a line of Applies to** are joined by "; ", since the names of
+  the classes of one part are joined by commas.
+- **The `apiVersion` of a line of Applies to** is in the tooltip alone while the
+  box of the table is narrower than 64em, 896 px at 14 px to the em, so also in
+  a drawer of 725 px, the width at which it opens. It is the first step of P16.
+  Measured there, the box has 661 px and the column 325 px, which does not hold
+  on one line a kind with its version and one part, as `DevMachineTemplate
+  (infrastructure.cluster.x-k8s.io/v1beta2): control plane`, 75 characters: the
+  threshold stays.
+- **An error of the model of the sections**, which one function makes for all of
+  them, is caught by the boundary of the whole view, or of the drawer in the
+  tree: the boundary of each section holds what fails while it is drawn.
+- **The template of a class that is gone** stays as it was last read, its link
+  among it, as the other rows keep what they showed.
+- **The tooltip of a template shown as text** begins with its `apiVersion`, then
+  says why it opens nothing, when there is more to say.
+- **The check of Safety** tells a destructuring pattern by its place, before `=`,
+  `:` or `of`, by itself or inside an array that stands there, or in a list of
+  parameters, where P1 tells it as what is left once four constructs are taken
+  out: a ternary, the arguments of a call and an array have the same form. It
+  also fails on the rest of a pattern, `...rest`, and on an index or a computed
+  key by anything but a text, which can hold any name. The methods that the
+  module calls have a list of their own, which holds no other. `metadata` and
+  `class` are not in the closed list, since the module reads neither.
+- **The word `cluster-class` of the walk** also fails when the button leaves the
+  parameter `class`, `cluster` or `owner` set, since the page that it opens takes
+  `details` alone.
+- **The details of a class outside the filter** read its namespace (P14), so the
+  page no longer says of them that the namespace is not selected, as it did with
+  the second pull request.
+- **The widths of the tables** of the Variables and of the Patches were
+  measured on 2026-12-26 in Freelens 2.2.0, where P16 names 2.1.0, in the dark
+  theme and at 14 px to the em, on two classes of `topology-states` and on that
+  of `healthy`. The measure changed no width. As the drawer opens, at 725 px,
+  the box of a table has 661 px and neither table scrolls: in the order of their
+  columns, the Variables have 190.5, 84, 84, 218.5 and 84 px, and the Patches
+  154, 84, 98 and 325 px. At 300 px, the narrowest drawer, the box has 236 px,
+  and every column its smallest width, 84, 84, 84, 77 and 84 px, and 84, 84, 98
+  and 308 px: each table keeps its floor, 413 px and 574 px, and scrolls
+  sideways inside its own box, alone. Both floors are narrower than 725 px, as
+  P16 asks. At 300 px the title Defined by is cut, as the longer texts under it
+  are.
+- **The names of the classes wrap**, where P16 cuts them with an ellipsis once
+  the `apiVersion` is off the line. As the drawer opened, every line that names
+  classes, in the classes measured, was cut before the first letter of the first
+  name, as "KubeadmConfigTemplate: MachineDeployment ...", and no name could be
+  read without the tooltip. So a line of Applies to is never cut: it takes as
+  many lines as its words need, those after the first set in by 1em, which tells
+  one definition from the next, and a name longer than the column breaks. The
+  order of what gives way stays, the `apiVersion`, then these lines, then the
+  name of the patch, which is cut; and so do the tooltip, with every line whole,
+  and the first five definitions with "and <n> more". Decided on 2026-12-26,
+  under the delegation for M2 and not by the maintainer: a point for the review
+  of M2.
+
+Decided while joining the third pull request on 2026-12-26, under the delegation
+for M2 and not by the maintainer, with those that landed before it, the budget
+of the watches of a page (SPEC-0004, "Notes and deviations"), the events of an
+object (SPEC-0017), the second pull request as its review left it, the fourth of
+this spec, the sections of a KubeadmControlPlane (SPEC-0011), the sessions of
+the MachinePools (SPEC-0010) and the page of the MachineSets (SPEC-0009):
+
+- **The budget of the watches of the page.** The templates that the classes name
+  come last in the order of the page, after the ClusterClasses and the Clusters,
+  since its rows and its counts take none of them: they are the first that it
+  stops following. With one kind of template the page has three kinds, which it
+  follows in 66 namespaces chosen one by one, where the two of the second pull
+  request were followed in 100, and in fewer for each kind more, or each version
+  more of one, that the classes name.
+- **Whose reads the details take.** Those of the page only while they hold the
+  namespace of the class and the page and the host follow every kind of them,
+  the templates included, as the details of a MachinePool do (SPEC-0004, P19,
+  P34). Otherwise the details read that namespace through stores of their own
+  (P14), count its Clusters alone and say so, also for a class of the filter:
+  P14 was written before a page had a budget.
+- **The events of a class** are the last section of the drawer, after the
+  conditions, with the line of the newest Warning first, also for a class that
+  is not there any more, and they stand the same way around the sections of its
+  node in the tree. The panel in the details of the host has neither, and reads
+  no event (SPEC-0017, P1, P4, P7). The drawer is no longer the shell that it
+  had with the second pull request, which the MachineDeployments and the
+  MachineSets keep until their details have their sections, and the Status of
+  the class is one of its own sections, not the one that the shell draws from
+  the row of a page.
+- **One text for a class that is not there.** "Not found in <namespace>, which
+  the view read" is one constant, for the row Class of the Topology section of a
+  Cluster, for the details of a class and for a template that a class names. A
+  class whose namespace could not be read says "Not read." before why, the
+  message of the answer and the permission. As written on its own, this pull
+  request said both in the sentences of a view of one Cluster (DESIGN.md,
+  "Words"), which are not those of "The states that are not the happy one".
+- **One reading of the names of a class.** `definedVariableNamesOf`, which the
+  row "Not set:" of the Topology section takes, gives the names that
+  `classVariableNamesOf` reads. The closed list of P1 holds for all that
+  `variable-names.ts` reads, the overrides of a topology included.
+- **The count of the Clusters of a class** and the label of its button, also in
+  a read in part, "Open the Clusters of the ClusterClass <name>, at least <n>",
+  come from one function for the list and for the details,
+  `classClustersCountOf` of `src/common/views/class-clusters.ts`, and the button
+  opens the page of the Clusters through one door, `openClustersOfClass` of
+  `ViewHost`.
+- **The walk of the pass** (SPEC-0007) waits, on the node of a class in the tree,
+  for the section Clusters, which every class has, as on that of a
+  KubeadmControlPlane it waits for the Template (SPEC-0011). The entries of "The
+  pass of SPEC-0007" come with the fifth pull request.
+- **Sentences of other specs that this pull request makes false**, which stay as
+  they were approved. `variableNamesOf` reads the variables of a Cluster alone,
+  and returns no `patchNames`: the names of a class and of its patches come from
+  `classVariableNamesOf` and `classPatchNamesOf`, with what P1 lets the details
+  show beside them. SPEC-0005, P20 and its "Notes and deviations", and
+  SPEC-0014, P10, still say that the one function reads the class too. What they
+  ask holds: `variable-names.ts` alone reads them, and the check of Safety
+  asserts it.

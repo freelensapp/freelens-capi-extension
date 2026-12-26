@@ -2,6 +2,7 @@
 // holds the objects of the fixtures of SPEC-0002 as the stores of the host hold them, with the state of the reads of
 // every kind in the namespaces given, as a page or a view of one Cluster would have read them.
 
+import { classTemplateKey, providerTemplatesOf } from "../src/common/views/cluster-class-details";
 import { indexContext } from "../src/common/views/context";
 import { NO_READS, reduceReads } from "../src/common/views/read-state";
 import { DefinitionReads } from "../src/renderer/reads/definitions";
@@ -10,12 +11,14 @@ import { hostObject } from "./host-stores";
 import { READ_NO_DEPLOYMENT } from "./provider-sources";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
-import type { ClusterObject } from "../src/common/status/index";
+import type { ClusterObject, KubeObjectData } from "../src/common/status/index";
+import type { ClassTemplateObjects } from "../src/common/views/cluster-class-details";
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
 import type { ProvidersObjects } from "../src/common/views/providers";
 import type { KindDescriptor, KindFeeds, ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
 import type { ResolvedReference } from "../src/common/views/references";
 import type { TenantGate } from "../src/common/views/tenant";
+import type { ClusterClassSource } from "../src/renderer/details/cluster-class-details";
 import type { ClusterSource } from "../src/renderer/reads/cluster-source";
 import type { HostObject } from "./host-stores";
 
@@ -221,5 +224,89 @@ export function sourceOf(objects: readonly HostObject[], options: SourceOptions 
     objects: () => contextObjects,
     index: () => index,
     kinds: () => (Object.keys(KINDS) as KindName[]).map(descriptorOf),
+  };
+}
+
+// How the templates of a provider that the ClusterClasses name were read, each by its `classTemplateKey`; a kind with
+// no option was read in the namespaces that the view read (SPEC-0012, P13).
+export interface ClassSourceOptions extends SourceOptions {
+  readonly templates?: Readonly<Record<string, "not-served" | "pending" | ReadFailure>>;
+}
+
+// A source of the reads of a view of one ClusterClass, from host objects: what `sourceOf` gives, with the
+// ClusterClasses and the templates of the providers that they name, each at the version of its reference, of which it
+// holds the objects given at that version (SPEC-0012, P13, P14).
+export function classSourceOf(objects: readonly HostObject[], options: ClassSourceOptions = {}): ClusterClassSource {
+  const loaded = options.loaded ?? namespacesOf(objects);
+  const source = sourceOf(objects, options);
+  const classes = kindObjects(objects, "clusterClasses");
+  const templates = new Map<string, ClassTemplateObjects>();
+  const kinds: (KindDescriptor & { readonly key: string })[] = [];
+  let reads = source.reads;
+  // After every load of `readsOf`.
+  let id = 1000;
+
+  for (const { kind, apiVersion } of (classes.items as readonly KubeObjectData[]).flatMap(providerTemplatesOf)) {
+    const key = classTemplateKey(apiVersion, kind);
+
+    if (templates.has(key)) continue;
+
+    const how = options.templates?.[key];
+    const resource = `${kind.toLowerCase()}s`;
+    const store = `/apis/${apiVersion}/${resource}`;
+
+    templates.set(key, {
+      kind,
+      apiVersion,
+      served: how !== "not-served",
+      resource,
+      objects:
+        how === "not-served"
+          ? { key: undefined, items: [] }
+          : {
+              key: store,
+              items: objects.filter(
+                (object) => object.kind === kind && object.apiVersion === apiVersion,
+              ) as unknown as readonly KubeObjectData[],
+            },
+    });
+    if (how === "not-served") continue;
+    kinds.push({
+      key: store,
+      kind,
+      noun: `${kind} objects`,
+      resource,
+      group: apiVersion.split("/")[0],
+      feeds: "class-templates",
+    });
+    id++;
+    reads = reduceReads(reads, { type: "load-started", kind: store, id, namespaces: [...loaded] });
+    if (how === "pending") continue;
+    if (how !== undefined) reads = reduceReads(reads, { type: "load-failed", kind: store, id, failure: how });
+    reads = reduceReads(reads, {
+      type: "load-ended",
+      kind: store,
+      id,
+      overWholeCluster: false,
+      followed: true,
+      at: CAPTURE,
+    });
+  }
+
+  const contextObjects: ContextObjects = { ...source.objects(), reads };
+  const index = indexContext(contextObjects);
+
+  return {
+    ...source,
+    reads,
+    objects: () => contextObjects,
+    index: () => index,
+    clusterClasses: () => classes,
+    classTemplates: () => templates,
+    kinds: () => [
+      { ...descriptorOf("clusterClasses"), feeds: "rows" },
+      { ...descriptorOf("clusters"), feeds: "class-clusters" },
+      ...kinds,
+    ],
   };
 }

@@ -2314,4 +2314,35 @@ describe("the notices of the page of the ClusterClasses (SPEC-0012, The states t
       ],
     ]);
   });
+
+  it("say of a kind of template of a provider held back the permission, and that the details of the classes show it as text, with nothing of the rows (P13)", () => {
+    const templates: KindDescriptor & { key: string } = {
+      key: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devclustertemplates",
+      kind: "DevClusterTemplate",
+      noun: "DevClusterTemplate objects",
+      resource: "devclustertemplates",
+      group: "infrastructure.cluster.x-k8s.io",
+      feeds: "class-templates",
+    };
+    const notices = listNotices(
+      run([FILTER_AB, ...load(templates.key, 1, ["a", "b"], [REFUSED_A]), ...load(CLASSES, 2, ["a", "b"])]),
+      classRows,
+      [templates],
+      2,
+    );
+
+    expect(notices.overList.map((notice) => [notice.title, notice.messages, notice.lines])).toEqual([
+      [
+        "The DevClusterTemplate objects could not all be read",
+        [REFUSED_A.message],
+        [
+          "Reading them takes get, list and watch on devclustertemplates of infrastructure.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+          "Until they can be read, the details of the ClusterClasses of those namespaces show a template of this kind as text, with the reason.",
+        ],
+      ],
+    ]);
+    // The rows are counted, and stand in their place.
+    expect(notices.notCounted).toBe(false);
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
 });

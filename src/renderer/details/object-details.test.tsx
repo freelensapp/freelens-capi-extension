@@ -20,6 +20,7 @@ import {
 } from "../../../test/host-stores";
 import { treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, objectsOfStates } from "../../../test/view-sources";
+import { clusterClassDetailsOf } from "../../common/views/cluster-class-details";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
 import { madeFromOf } from "../../common/views/control-plane-details";
@@ -211,6 +212,7 @@ describe("the details of a node (P17)", () => {
       let machines = 0;
       let pools = 0;
       let controlPlanes = 0;
+      let classes = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
@@ -245,6 +247,10 @@ describe("the details of a node (P17)", () => {
         // sections that every view of one shares, with no section Place of the control plane (SPEC-0011, P5).
         const plane = details.controlPlane === undefined ? undefined : details.controlPlane.row.object;
 
+        // And the node of a ClusterClass those that every view of a class shares (SPEC-0012, P7).
+        const ofClass =
+          details.clusterClass === undefined ? undefined : clusterClassDetailsOf(details.clusterClass, "tree", CAPTURE);
+
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
           "capi-node-section-place",
@@ -275,7 +281,20 @@ describe("the details of a node (P17)", () => {
                 "capi-control-plane-section-certificates",
                 "capi-control-plane-section-template",
               ]),
-          ...(pool !== undefined || plane !== undefined
+          ...(ofClass === undefined
+            ? []
+            : [
+                "capi-details-section-status",
+                "capi-class-details-clusters",
+                "capi-class-details-versions",
+                ...(ofClass.infrastructure === undefined ? [] : ["capi-class-details-infrastructure"]),
+                ...(ofClass.controlPlane === undefined ? [] : ["capi-class-details-control-plane"]),
+                ...(ofClass.workers.length === 0 ? [] : ["capi-class-details-workers"]),
+                ...(ofClass.availabilityGates.length === 0 ? [] : ["capi-class-details-availability-gates"]),
+                ...(ofClass.variableGroups.length === 0 ? [] : ["capi-class-details-variables"]),
+                ...(ofClass.patchRows.length === 0 ? [] : ["capi-class-details-patches"]),
+              ]),
+          ...(pool !== undefined || plane !== undefined || ofClass !== undefined
             ? []
             : shared === undefined
               ? [
@@ -311,6 +330,11 @@ describe("the details of a node (P17)", () => {
           expect(details.status === undefined || plane !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
           if (plane !== undefined) controlPlanes++;
+        }
+        if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "ClusterClass") {
+          expect(details.status === undefined || ofClass !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (ofClass !== undefined) classes++;
         }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
@@ -355,6 +379,9 @@ describe("the details of a node (P17)", () => {
       expect(controlPlanes, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "KubeadmControlPlane")
           .length,
+      );
+      expect(classes, state).toBe(
+        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "ClusterClass").length,
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },

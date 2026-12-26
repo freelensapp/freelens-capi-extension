@@ -32,6 +32,8 @@ export interface StubApi {
   kind: string;
   apiVersionWithGroup: string;
   apiBase: string;
+  // The plural of the kind, which the host takes from the base; a case that leaves it out reads none.
+  apiResource?: string;
   isNamespaced: boolean;
 }
 

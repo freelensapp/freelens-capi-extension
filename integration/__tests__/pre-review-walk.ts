@@ -1734,19 +1734,19 @@ const LIST_DRAWERS: Readonly<Partial<Record<Entry["place"], string>>> = {
 };
 
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
-// button of the name of each row of the page of the Clusters, the `TextButton` of the details, the panel and the details
-// of a node, the buttons that say what they open, and the element of the tree, one stop, whose focus the row of its
-// active node draws; on the page of the Machines the button of the name of each row, the link of its Cluster and the
-// chips of the filter by Cluster (SPEC-0008, "Keyboard and focus") and of that by owner (SPEC-0009, P10), and in the
-// details of a Machine the buttons that say what they open, "More" and the copy of the provider ID; on the page of the
-// MachinePools the button of the name of each row, the link of its Cluster and the chip of the filter by Cluster, and in
-// the details of a MachinePool the buttons that say what they open, the copy of the name of a Node, "Show n more" and
-// "Show the provider IDs" (SPEC-0010, "Keyboard and focus"); and in the details of any object the buttons of its events,
-// each a button of the extension.
+// button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
+// `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, and the element
+// of the tree, one stop, whose focus the row of its active node draws; on the page of the Machines the button of the
+// name of each row, the link of its Cluster and the chips of the filter by Cluster (SPEC-0008, "Keyboard and focus") and
+// of that by owner (SPEC-0009, P10), and in the details of a Machine the buttons that say what they open, "More" and the
+// copy of the provider ID; on the page of the MachinePools the button of the name of each row, the link of its Cluster
+// and the chip of the filter by Cluster, and in the details of a MachinePool the buttons that say what they open, the
+// copy of the name of a Node, "Show n more" and "Show the provider IDs" (SPEC-0010, "Keyboard and focus"); and in the
+// details of any object the buttons of its events, each a button of the extension.
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
-      return '[data-testid="capi-cluster-name"] button';
+      return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
@@ -1932,7 +1932,8 @@ export async function checkKeyboard(
               control.getAttribute("data-capi-cluster") ??
               (control.matches(events) ? control.getAttribute("data-testid") : null) ??
               control.getAttribute("aria-label") ??
-              ((control as HTMLElement).innerText ?? control.textContent ?? "").trim().slice(0, 40)
+              // Whole, as the stops of Tab are named: a ClusterClass with its namespace is longer than a line.
+              ((control as HTMLElement).innerText ?? control.textContent ?? "").replace(/\s+/g, " ").trim()
           ) ||
           control.getAttribute("data-testid") ||
           control.tagName.toLowerCase()

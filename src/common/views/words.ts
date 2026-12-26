@@ -150,12 +150,12 @@ export const REPLICA_WORDS = {
 } as const;
 
 // The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
-// its class shows no health; the versions that the class allows; the headline of an upgrade that the model does not
-// report, and an empty plan; the step and the concurrency; what a part says of its object, of its version, of the
-// annotations of its entry, of the entry that holds it and of the class that the control plane does not name; and the
-// states of a stage. "Not read." and "not set by the topology" are those of the kinds with replicas, above.
+// its class was not read, next to those of a class below; the versions that the class allows; the headline of an
+// upgrade that the model does not report, and an empty plan; the step and the concurrency; what a part says of its
+// object, of its version, of the annotations of its entry, of the entry that holds it and of the class that the control
+// plane does not name; and the states of a stage. "Not read." and "not set by the topology" are those of the kinds with
+// replicas, above.
 export const TOPOLOGY_WORDS = {
-  classNotFound: (namespace: string) => `Not found in ${namespace}, which the view read`,
   classOutside: (namespace: string) => `This view does not read the ClusterClasses of the namespace ${namespace}.`,
   classNotRead: (namespace: string) => `The ClusterClasses of the namespace ${namespace} could not be read.`,
   allowed: "allowed by the class:",
@@ -278,8 +278,9 @@ export const MACHINE_POOL_WORDS = {
 } as const;
 
 // The words of the view of the ClusterClasses (SPEC-0012, "Words", "The list"; DESIGN.md, "Words"): why a template and a
-// class of workers is missing; the inline template of v1.15; a class that no Cluster read uses, and the Clusters that
-// were not counted, with why (P4); what the health of the Clusters of a class leaves out on this page ("What the view
+// class of workers is missing; the inline template of v1.15; a class or a template that is not there, one constant for
+// the three places that say it; a class that no Cluster read uses, and the Clusters that were not counted, with why
+// (P4); what the health of the Clusters of a class leaves out on this page ("What the view
 // reads"); the tooltip of the Condition of a class that is deleting; and the sentence of the Empty state on the feature
 // gate, which names no default, so that it holds where the gate is off unless set and where it is on (P2, fact 1).
 export const CLUSTER_CLASS_WORDS = {
@@ -287,6 +288,9 @@ export const CLUSTER_CLASS_WORDS = {
   noControlPlane: "the class names no control plane template",
   noWorkers: "the class defines no class of workers",
   inline: "inline",
+  // Of an object that is not in its namespace: the class that a Cluster names, in its section Topology, the class that
+  // the address of the details names, and the template that a class names ("The states that are not the happy one").
+  notFoundIn: (namespace: string) => `Not found in ${namespace}, which the view read`,
   noCluster: "No Cluster of the namespaces read uses this class",
   notCounted: "Not counted",
   clustersNotServed: "This cluster serves no Clusters at cluster.x-k8s.io/v1beta2.",
@@ -295,6 +299,89 @@ export const CLUSTER_CLASS_WORDS = {
   // What the mark of a class whose generation is not observed says of its Clusters (SPEC-0003, P8).
   topologiesHeld: "The topology of its Clusters is not reconciled until the class is.",
   featureGate: "Cluster API takes ClusterClasses only while its feature gate ClusterTopology is on.",
+} as const;
+
+// The words of the details of a ClusterClass (SPEC-0012, "The details of a ClusterClass", "Words", P1, P7, P8, P13,
+// P16; DESIGN.md, "Words"). Those of Deletion order and of Strategy are the words that SPEC-0009, P9 gives those rows.
+export const CLUSTER_CLASS_DETAIL_WORDS = {
+  useIt: "Use it",
+  versionsAsked: "Versions asked",
+  topology: "Topology",
+  reconciled: "reconciled",
+  notReconciled: "not",
+  unknown: "Unknown",
+  noVersionAsked: "names no version",
+  countedInTree: "counted in this tree alone",
+  countedOnPage: "The page Cluster Classes counts the Clusters of the namespaces that it read.",
+  allowed: "Allowed",
+  noVersionList:
+    "The class lists no version and names no extension for its upgrade plan, so the webhook of the Cluster checks the ceiling of the step of an upgrade.",
+  noVersionListExtension:
+    "The class lists no version and names an extension for its upgrade plan, so the extension plans the steps and the webhook of the Cluster checks no ceiling.",
+  upgradePlanFrom: "Upgrade plan from",
+  template: "Template",
+  machines: "Machines",
+  bootstrap: "Bootstrap",
+  nameTemplate: "Name template",
+  nameOfInfrastructure: "The template of the name of the infrastructure cluster object.",
+  nameOfControlPlane: "The template of the name of the control plane object, not of the names of its Machines.",
+  nameOfMachineDeployment: "The template of the name of the MachineDeployment.",
+  nameOfMachinePool: "The template of the name of the MachinePool.",
+  failureDomains: "Failure domains",
+  healthCheck: "Health check",
+  nodeStartupTimeout: "Node startup timeout",
+  nodeConditions: "Node conditions",
+  machineConditions: "Machine conditions",
+  trigger: "Trigger",
+  maxInFlight: "maxInFlight",
+  remediationTemplate: "Remediation template",
+  deletionOrder: "Deletion order",
+  strategy: "Strategy",
+  maxSurge: "max surge",
+  maxUnavailable: "max unavailable",
+  rollingUpdateNote:
+    "The controller resolves a percentage against the desired Machines, the surge rounded up and the unavailable down. It takes an unavailable of 1 when both resolve to 0, and never one above the desired Machines.",
+  onDelete: "A Machine is replaced only once it is deleted.",
+  usedBy: "Used by",
+  noClusterRead: "no Cluster read",
+  gatesNote: "A Cluster with a list of its own does not take these.",
+  noViewYet: "This kind has no view yet.",
+  noNodeOfTree: "This template is no node of this tree. It opens from the details of the class on its page.",
+  noApi: (apiVersion: string) => `the host has no API for ${apiVersion}`,
+  discovered: "Discovered",
+  inStatusAlone: "In the status alone",
+  inStatusAloneNote:
+    "VariablesReady is not True, or the status is older than the spec: a name here comes from an external patch, or is one that the spec no longer defines.",
+  name: "Name",
+  required: "Required",
+  type: "Type",
+  definedBy: "Defined by",
+  conflict: "Conflict",
+  conflictNote: "The definitions of this name differ, and the message of VariablesReady names it.",
+  fromPatch: (name: string) => `patch ${name}`,
+  notWritten: "not written",
+  noType: "the schema names no type",
+  noStatusEntry: "no entry in the status",
+  variablesNote: "Their descriptions, their defaults and what a Cluster sets them to are not read.",
+  form: "Form",
+  enabled: "Enabled",
+  appliesTo: "Applies to",
+  external: "external",
+  noForm: "neither inline nor external",
+  always: "always",
+  conditional: "conditional",
+  conditionalNote:
+    "The patch applies only when its condition holds. This extension never shows the text of a condition.",
+  controlPlanePart: "control plane",
+  infrastructureClusterPart: "infrastructure cluster",
+  machineDeploymentClasses: (names: string) => `MachineDeployment classes ${names}`,
+  machinePoolClasses: (names: string) => `MachinePool classes ${names}`,
+  patternNote:
+    "* matches every class of its kind, and a name that begins or ends with * matches every class whose name ends or begins with the rest of it.",
+  externalNote: "an external patch has no selector: its extension decides what it changes",
+  more: (count: number) => `and ${count} more`,
+  patchesOrder: "In the order in which they apply.",
+  patchesNote: "What a patch writes, its description and the text of its condition are not read.",
 } as const;
 
 // The words of the details that the kinds with replicas share (SPEC-0010, P1, P2, "Words"; DESIGN.md, "Words"): the row

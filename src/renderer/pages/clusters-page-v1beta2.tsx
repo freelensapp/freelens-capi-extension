@@ -22,7 +22,8 @@
 // clears the parameter; the page reads the same stores with the filter and without it, and says in words when it did not
 // read the namespace of the class. `details` holds `<namespace>/<name>` of the Cluster whose details are open (P6): the
 // list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (P13), and
-// closing the details clears it. The details are those of the extension, the `Drawer` of the host over the list
+// closing the details clears it. The class of a row is a button too, which opens the details of the class on the page of
+// the ClusterClasses (SPEC-0012, P9). The details are those of the extension, the `Drawer` of the host over the list
 // (P15), and never those of the host, whose menu SPEC-0001, A7 keeps away from the list. They take their Cluster from
 // the stores of the page when the page reads its namespace, and otherwise read it through stores of their own (P31);
 // the page publishes its reads while it is mounted, for the panel in the details of the host (P16).
@@ -37,6 +38,7 @@ import { classFilterSays, listedOfClass } from "../../common/views/cluster-filte
 import { clusterRowOf, contextVersions, indexContext, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
 import { isListReady, isLoaded, listNotices, namespaceRead } from "../../common/views/read-state";
+import { classReferenceOf } from "../../common/views/references";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
@@ -317,6 +319,41 @@ function CountersView({ cell, testId }: { cell: RowCells["controlPlane"]; testId
       data-testid={testId}
     >
       {cell.text}
+    </WithTooltip>
+  );
+}
+
+// The ClusterClass of a Cluster: a button of the page, which opens the details of the class on the page of the
+// ClusterClasses, whether or not this page read the class, since a class can be in a namespace that the filter does not
+// select (SPEC-0012, P9), and stops the click at it; text for a Cluster with no topology.
+function ClassView({
+  cell,
+  cluster,
+  open,
+}: {
+  cell: RowCells["clusterClass"];
+  cluster: ClusterObject;
+  open: ViewHost["openClusterClass"];
+}) {
+  const reference = classReferenceOf(cluster);
+
+  return (
+    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid="capi-cluster-class">
+      {reference === undefined ? (
+        cell.text
+      ) : (
+        <button
+          type="button"
+          className={`${styles.nameButton} ${styles.link}`}
+          data-capi-opens={`cluster-class:${detailsAddressOf(reference.namespace ?? "", reference.name)}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            open(reference.namespace ?? "", reference.name);
+          }}
+        >
+          {cell.text}
+        </button>
+      )}
     </WithTooltip>
   );
 }
@@ -691,9 +728,11 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
               </WithTooltip>
             ),
             cells === undefined ? null : (
-              <WithTooltip tooltip={cells.clusterClass.tooltip} expandable={false} data-testid="capi-cluster-class">
-                {cells.clusterClass.text}
-              </WithTooltip>
+              <ClassView
+                cell={cells.clusterClass}
+                cluster={cluster as unknown as ClusterObject}
+                open={host.openClusterClass}
+              />
             ),
             cells === undefined || cells.pending ? <Spinner /> : <ActivityView cell={cells.activity} />,
             cells === undefined || cells.pending ? <Spinner /> : <HealthView cell={cells.health} />,

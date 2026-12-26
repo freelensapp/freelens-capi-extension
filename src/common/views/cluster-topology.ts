@@ -27,7 +27,7 @@ import {
 } from "./replica-cells";
 import { addressOf } from "./tree-address";
 import { definedVariableNamesOf, overrideNamesOf, variableNamesOf } from "./variable-names";
-import { MACHINE_WORDS, REPLICA_WORDS, TOPOLOGY_WORDS } from "./words";
+import { CLUSTER_CLASS_WORDS, MACHINE_WORDS, REPLICA_WORDS, TOPOLOGY_WORDS } from "./words";
 
 import type { ClusterObject, ConditionsResult, KubeObjectData } from "../status/index";
 import type { ActivityCell, HealthCell, Mark, Time, Tone } from "./cluster-cells";
@@ -218,7 +218,7 @@ function classReadOf(reference: ClassReference, parts: ClusterParts, index: Cont
   }
   switch (clusterClass.unread) {
     case "not-found":
-      return { state: "not-found", words: TOPOLOGY_WORDS.classNotFound(namespace) };
+      return { state: "not-found", words: CLUSTER_CLASS_WORDS.notFoundIn(namespace) };
     case "kind-not-read":
       return {
         state: "not-read",

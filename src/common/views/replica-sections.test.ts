@@ -29,8 +29,8 @@ import type { TemplateFields, TemplateKind, TemplateRow } from "./replica-sectio
 // SPEC-0009 gives them, but for who sets the replicas of a MachineSet, whose function comes with its list ("Notes and
 // deviations"); the format of each row of the template, set and unset; and the words of each kind. With them the
 // instant of the row Rollout after, of a KubeadmControlPlane and of a MachineDeployment (SPEC-0011, P12; SPEC-0009,
-// P9). A value that the fixtures do not hold is written by the case. The rules under the rows, of `replica-cells.ts`,
-// are read here as the rows take them.
+// P9), and the rows of the three parts of a class (SPEC-0012, P10). A value that the fixtures do not hold is written by
+// the case. The rules under the rows, of `replica-cells.ts`, are read here as the rows take them.
 
 function objectOf(state: string, kind: string): KubeObjectData {
   const [object] = ofKind<KubeObjectData>(fixtureSet(state), kind);
@@ -44,6 +44,9 @@ const KINDS: readonly (readonly [TemplateKind, KubeObjectData])[] = [
   ["MachineSet", objectOf("healthy", "MachineSet")],
   ["MachineDeployment", objectOf("healthy", "MachineDeployment")],
 ];
+
+// The parts of a class, whose rows of a template are those of the kinds with replicas (SPEC-0012, P10).
+const CLASS_KINDS = ["ControlPlaneClass", "MachineDeploymentClass", "MachinePoolClass"] as const;
 
 function templateOf(object: KubeObjectData): Readonly<Record<string, unknown>> | undefined {
   return fieldsOf(fieldsOf(object.spec)?.template);
@@ -379,7 +382,7 @@ describe("the rows of the template (SPEC-0010, P2)", () => {
     expect(gatesOf("KubeadmControlPlane")?.note).toBe(
       "The control plane adds its own to every Machine: four, and six when it manages etcd.",
     );
-    for (const [kind] of KINDS) {
+    for (const kind of [...KINDS.map(([name]) => name), ...CLASS_KINDS]) {
       expect(gatesOf(kind)).toBeDefined();
       expect(gatesOf(kind)?.note).toBeUndefined();
     }
@@ -420,4 +423,27 @@ describe("the rows of the template (SPEC-0010, P2)", () => {
       expect(Object.keys(rows)).toEqual(["Node deletion", "Labels"]);
     },
   );
+
+  it.each(CLASS_KINDS)(
+    "hide every row of a %s that is unset, the limit of the Node deletion included (SPEC-0012, P10)",
+    (kind) => {
+      expect(rowsOf(kind, templateFieldsOf({ metadata: {}, spec: {} }))).toEqual([]);
+    },
+  );
+
+  it.each(CLASS_KINDS)("of a %s are those of the other kinds, with every field set (SPEC-0012, P10)", (kind) => {
+    const withoutNote = (rows: readonly TemplateRow[]) => rows.map(({ id, label, values }) => ({ id, label, values }));
+
+    expect(withoutNote(rowsOf(kind, templateFieldsOf(FULL)))).toEqual(
+      withoutNote(rowsOf("MachinePool", templateFieldsOf(FULL))),
+    );
+  });
+
+  it("say what follows the taints of a part of a class, and nothing for a class of MachinePools (SPEC-0012, P10)", () => {
+    const note = "Reach the Node only while the feature gate MachineTaintPropagation is on.";
+
+    expect(
+      CLASS_KINDS.map((kind) => rowsOf(kind, templateFieldsOf(FULL)).find(({ id }) => id === "taints")?.note),
+    ).toEqual([note, note, undefined]);
+  });
 });

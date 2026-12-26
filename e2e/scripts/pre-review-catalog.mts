@@ -17,10 +17,11 @@
 // panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"). A view that no
 // entry opens yet is listed as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the
 // MachineDeployments and of the MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the
-// ClusterClasses of SPEC-0012 and the entry of the sidebar of each, until the pull requests of their sessions. None of
-// M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the
-// definitions with the pull request of its sessions, which landed after it, and its entries on the demo cluster, the
-// page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
+// ClusterClasses of SPEC-0012, the entry of the sidebar of each and the panel of the ClusterClasses in the details of the
+// host, until the pull requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main`
+// before this part, its entries on the cluster of the definitions with the pull request of its sessions, which landed
+// after it, and its entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined
+// with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -621,9 +622,10 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
 // in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
 // `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
-// metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane also the sections of its page,
-// of which the Template is there for every one, with the row of its kubeadm configuration (SPEC-0011, P4, P5); and all
-// of them end with the events of their object (SPEC-0017, P1).
+// metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane and that of a ClusterClass also
+// the sections of their page, of which the Template is there for every control plane, with the row of its kubeadm
+// configuration (SPEC-0011, P4, P5), and the Clusters for every class (SPEC-0012, P7); and all of them end with the
+// events of their object (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
   if (kind === "Cluster") {
     return [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION];
@@ -634,6 +636,9 @@ export function nodePartsOf(kind: string): readonly Part[] {
       { testId: "capi-control-plane-section-template" },
       EVENTS_SECTION,
     ];
+  }
+  if (kind === "ClusterClass") {
+    return [{ testId: "capi-node-section-metadata" }, { testId: "capi-class-details-clusters" }, EVENTS_SECTION];
   }
   return [{ testId: "capi-node-section-metadata" }, EVENTS_SECTION];
 }
@@ -1843,9 +1848,9 @@ export function placeEnds(
 // of the sidebar of each are pending until the seventh pull request of SPEC-0009, which brings the sessions of its two
 // pages and their entries of the pass (SPEC-0009, "Pull requests", 7). The page of the control planes and its entry of
 // the sidebar (SPEC-0011, P6) are pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011,
-// "Pull requests", 1, 9), and the page of the ClusterClasses and its entry of the sidebar (SPEC-0012, P3) until the
-// fifth pull request of SPEC-0012, which brings their sessions and their entries of the pass (SPEC-0012, "Pull
-// requests", 5).
+// "Pull requests", 1, 9), and the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of
+// the ClusterClasses in the details of the host (SPEC-0012, P7) until the fifth pull request of SPEC-0012, which brings
+// their sessions and their entries of the pass (SPEC-0012, "Pull requests", 5).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
@@ -1861,6 +1866,7 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
   "clusterPages cluster-classes": CLUSTER_CLASSES_PENDING,
   "clusterPageMenus cluster-classes under cluster-api": CLUSTER_CLASSES_PENDING,
+  "kubeObjectDetailItems ClusterClass cluster.x-k8s.io/v1beta2": CLUSTER_CLASSES_PENDING,
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a

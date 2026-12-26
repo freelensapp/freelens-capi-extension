@@ -11,16 +11,19 @@
 //
 // Before the list, the page tells from the APIs that the host registers and from its store of definitions whether the
 // cluster serves ClusterClasses at v1beta2 (SPEC-0004, P20). It reads its stores through the subscription of the layout
-// (SPEC-0004, P19), each through one adapter of the page: the ClusterClasses, and as its one dependent store the
-// Clusters, which it counts by class (P4); it holds the read of the providers as the page of the Clusters holds it
-// (SPEC-0006, P20). It reads no template of a class until the details show their links (P13), and never a
-// KubeadmConfigTemplate or a KubeadmControlPlaneTemplate (P8), nor the variables or the patches of a class (P1).
+// (SPEC-0004, P19), each through one adapter of the page: the ClusterClasses, and as its dependent stores the Clusters,
+// which it counts by class (P4), and the templates of the providers that the classes name, each kind at the version of
+// its reference, for the links of the details (P13); it holds the read of the providers as the page of the Clusters
+// holds it (SPEC-0006, P20). It reads no definition by its name, since the references of a class carry their version, and
+// never a KubeadmConfigTemplate or a KubeadmControlPlaneTemplate (P8).
 //
 // A class is of no Cluster, so the page has no filter by Cluster: the names of the Clusters that use a class are among
 // the words of its search (P5). The number of its Clusters opens the page of the Clusters with the filter by the class,
 // its parameter `class`. The page has one parameter, `details`, `<namespace>/<name>` of the class whose details show in
-// the drawer over the list (SPEC-0004, P6, P15), minimal until the third pull request of the spec, with the events of the
-// class as its last section (SPEC-0017, P1).
+// the drawer over the list (SPEC-0004, P6, P15), with the events of the class as its last section (SPEC-0017, P1): from
+// the reads of the page for a namespace that the page reads, while it follows every kind that it reads, and through
+// stores of their own otherwise (P14; SPEC-0004, P19). While it is mounted, the page gives its reads to the panel of a
+// ClusterClass in the details of the host too (SPEC-0004, P16).
 //
 // What the lists of the kinds share is in `kind-list.tsx`: the head of a column, the four cases before the list, the
 // words of an empty list, the customizer of the header, the model of the list and the effects of its reads, and the
@@ -28,7 +31,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rowCells } from "../../common/views/cluster-class-cells";
 import { clusterClassRowOf } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
@@ -37,7 +40,8 @@ import { countReadOf, isListReady, listNotices } from "../../common/views/read-s
 import { CLUSTER_CLASS_WORDS, REPLICA_WORDS } from "../../common/views/words";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
 import { NoticeView } from "../components/notice";
-import { ClusterClassDetailsDrawer, clusterClassDrawerStateOf } from "../details/cluster-class-details-drawer";
+import { ClusterClassDetailsDrawer } from "../details/cluster-class-details-drawer";
+import { publishPageSource } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { clusterClassesKind, clusterClassPageKinds, storeOfModel } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
@@ -63,13 +67,16 @@ import type { Common } from "@freelensapp/extensions";
 
 import type { ReactNode } from "react";
 
-import type { ClusterClassObject } from "../../common/status/index";
+import type { ClusterClassObject, ClusterObject, KubeObjectData } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { ClusterClassRowCells } from "../../common/views/cluster-class-cells";
-import type { ContextObjects, KindObjects } from "../../common/views/context";
-import type { ReadsState } from "../../common/views/read-state";
+import type { ClassTemplateObjects } from "../../common/views/cluster-class-details";
+import type { ClusterClassRow, ContextIndex, ContextObjects, KindObjects } from "../../common/views/context";
+import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type { ClusterClassApi } from "../api/cluster-class/cluster-class-v1beta2";
-import type { ShownClusterClass } from "../details/cluster-class-details-drawer";
+import type { ClusterClassSource } from "../details/cluster-class-details";
+import type { ViewHost } from "../details/cluster-details-v1beta2";
+import type { DefinitionReads } from "../reads/definitions";
 import type { ClusterClassPageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
@@ -141,6 +148,11 @@ function NotListedState({ availability: state }: { availability: Exclude<Availab
 
 const NONE: KindObjects<never> = { key: undefined, items: [] };
 
+// The ClusterClasses of the store of the page, with its key.
+function classesOf(classStore: PageStore): KindObjects<ClusterClassObject> {
+  return { key: storeKey(classStore), items: classStore.items as unknown as readonly ClusterClassObject[] };
+}
+
 // The context of the page (SPEC-0012, "What the view reads"): the Clusters, which the page counts by class, and the read
 // of the providers, which the model of a class takes. Every other kind, which the page does not read, is given as not
 // served, so that the indexes build nothing of it; the rows never evaluate a Cluster with the context of its own list,
@@ -163,6 +175,75 @@ export function contextObjectsOf(
     providers: providersObjects(),
     controlPlanes: new Map(),
   };
+}
+
+// What the page keeps for its mount (`kind-list.tsx`), with what it reads beside its rows.
+export class ClusterClassListModel extends KindListModel<ClusterClass> {
+  // What the page reads beside its rows, from every ClusterClass that it read. It is read in the render: the host makes
+  // the store of a kind of a definition when it is first asked for it, which a derivation of mobx may not do.
+  kinds(): ClusterClassPageKinds {
+    return clusterClassPageKinds(this.store, this.items as unknown as readonly KubeObjectData[]);
+  }
+}
+
+// The reads of the page, as the details of the extension and the panel of a ClusterClass in the details of the host take
+// them (SPEC-0012, "The reads"; SPEC-0004, P31): the ClusterClasses and the templates of the providers that they name,
+// with what every source gives. A view tells whose reads a mounted page publishes by its members: the ClusterClasses of
+// this page are its `clusterClasses`.
+export class ClusterClassPageSource implements ClusterClassSource {
+  readonly #model: ClusterClassListModel;
+
+  constructor(model: ClusterClassListModel) {
+    this.#model = model;
+  }
+
+  get reads(): ReadsState {
+    return this.#model.reads.state;
+  }
+
+  get definitions(): DefinitionReads {
+    return this.#model.definitions;
+  }
+
+  clusters(): KindObjects<ClusterObject> {
+    return objectsOf(this.#model.kinds().clusters);
+  }
+
+  clusterClasses(): KindObjects<ClusterClassObject> {
+    return classesOf(this.#model.store);
+  }
+
+  // Each kind of template, by its version too, from its own store; with no store the host has no API for the version
+  // (P13).
+  classTemplates(): ReadonlyMap<string, ClassTemplateObjects> {
+    return new Map(
+      [...this.#model.kinds().templates].map(([key, template]) => [
+        key,
+        {
+          kind: template.kind,
+          apiVersion: template.apiVersion,
+          served: template.store !== undefined,
+          resource: template.resource,
+          objects: objectsOf(template),
+        },
+      ]),
+    );
+  }
+
+  objects(): ContextObjects {
+    return contextObjectsOf(this.reads, this.#model.kinds(), this.clusterClasses());
+  }
+
+  // The indexes that the list builds, once for each change of what they read, and not again for the details.
+  index(): ContextIndex {
+    return this.#model.indexOf(this.objects());
+  }
+
+  kinds(): (KindDescriptor & { readonly key: string })[] {
+    const { store, key } = this.#model;
+
+    return [{ ...clusterClassesKind(store), key }, ...noticeKindsOf(this.#model.kinds(), store)];
+  }
 }
 
 // The page reads no definition: a template reference of a class names its version (SPEC-0012, "What the view reads").
@@ -230,24 +311,21 @@ interface ClusterClassesListProps {
 
 // The list of the ClusterClasses, from the store of the host for ClusterClasses at v1beta2.
 const ClusterClassesList = observer(({ classStore, details, extension }: ClusterClassesListProps) => {
-  const [model] = useState(() => new KindListModel<ClusterClass>(classStore));
-  const { openClustersOfClass } = viewDoors(extension);
+  const [model] = useState(() => new ClusterClassListModel(classStore));
+  const [source] = useState(() => new ClusterClassPageSource(model));
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
   const { key, items } = model;
 
   model.shows(items.length);
 
-  const kinds = clusterClassPageKinds(classStore);
+  const kinds = model.kinds();
   const { stores } = kinds;
   // The key of the layout: the set of its stores, each by its identity (SPEC-0004, P19).
   const layoutKey = storesKey(stores);
   const rowsAdapter = model.reads.adapterOf(classStore as unknown as HostStore<ClusterClass>);
   const dependentAdapters = stores.filter((store) => store !== classStore).map((store) => model.reads.adapterOf(store));
-  const objects = contextObjectsOf(state, kinds, {
-    key,
-    items: classStore.items as unknown as readonly ClusterClassObject[],
-  });
+  const objects = contextObjectsOf(state, kinds, classesOf(classStore));
   const index = model.indexOf(objects);
   // How the Clusters were read, the same for every row.
   const clustersRead = countReadOf(state, objects.clusters?.key);
@@ -255,10 +333,12 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
 
   model.memo.sweep();
 
-  const shownOf = (clusterClass: ClusterClass): ShownClusterClass & { readonly cells: ClusterClassRowCells } => {
+  const shownOf = (
+    clusterClass: ClusterClass,
+  ): { readonly row: ClusterClassRow; readonly cells: ClusterClassRowCells } => {
     const row = clusterClassRowOf(index, clusterClass as unknown as ClusterClassObject, now, model.memo, clustersRead);
 
-    return { object: clusterClass, row, cells: rowCells(row) };
+    return { row, cells: rowCells(row) };
   };
   const rows = new Map(items.map((clusterClass) => [clusterClass.getId(), shownOf(clusterClass)] as const));
   const cellsOf = (clusterClass: ClusterClass): ClusterClassRowCells | undefined =>
@@ -274,27 +354,29 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
+  // Every way from the rows and from the details to another view (`view-doors.ts`; P4, P9); a ClusterClass opens in the
+  // page itself, through its own parameter.
+  const host: ViewHost = { ...viewDoors(extension), openClusterClass: openDetails };
   // The name of a ClusterClass in the list, which gets the focus back when its details close (SPEC-0004, P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster-class]") ?? [];
 
     [...names].find((name) => name.dataset.capiClusterClass === value)?.focus();
   };
-  const drawerState = clusterClassDrawerStateOf(address, state, key, (namespace, name) => {
-    const clusterClass = items.find((item) => (item.getNs() ?? "") === namespace && item.getName() === name);
-
-    return clusterClass === undefined ? undefined : rows.get(clusterClass.getId());
-  });
 
   useKindListReads(model, {
     layoutKey,
     referenceIds: NO_REFERENCES,
-    // The rows, the details among them, and the Clusters that each counts by their health.
+    // The rows, and the Clusters that each counts by their health.
     next: nextChangeOf(
       [...rows.values()].flatMap(({ row }) => [row.status, ...row.clusters.map(({ status }) => status)]),
       now,
     ),
   });
+
+  // The reads of the page, for the panel of a ClusterClass in the details of the host, while the page is mounted
+  // (SPEC-0012, "The reads"; SPEC-0004, P16).
+  useEffect(() => publishPageSource(source), [source]);
 
   // The sorting of the columns (SPEC-0012, "The list"; SPEC-0004, P28): a class not counted and a row whose marks of
   // state show the spinner sort after every other; a part that names no template sorts after every kind.
@@ -345,7 +427,7 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
         // (SPEC-0001, A7; SPEC-0004, P19). The menu of each row is an empty cell, as the header always has one, so that
         // the columns of the rows line up with their heads. The own key `onRemove` holds undefined, which the layout
         // spreads over its own. A click on a row opens the details of the extension, never those of the host, which
-        // have an edit and a delete (SPEC-0004, P13, P15; SPEC-0012, "Pull requests", 2).
+        // have an edit and a delete (SPEC-0004, P13, P15).
         isSelectable={false}
         renderItemMenu={() => null}
         addRemoveButtons={{ onRemove: undefined }}
@@ -405,7 +487,12 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
             </WithTooltip>,
             <NamespaceSelectBadge namespace={namespace} />,
             cells === undefined ? null : (
-              <ClustersView cell={cells.clusters} address={value} open={() => openClustersOfClass(namespace, name)} />
+              <ClustersView
+                cell={cells.clusters}
+                address={value}
+                // The page of the Clusters with the filter by the class, and no other parameter (P4).
+                open={() => host.openClustersOfClass(namespace, name)}
+              />
             ),
             cells === undefined ? null : (
               <LinesCellView cell={cells.infrastructure} testId={cellId("infrastructure")} classes={CLASSES} />
@@ -446,11 +533,10 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
           ];
         }}
       />
-      {/* The details of this pull request show the ClusterClass from the row of the page alone (SPEC-0012, "Pull
-          requests", 2). */}
       <ClusterClassDetailsDrawer
         address={address}
-        state={drawerState}
+        page={source}
+        host={host}
         close={() => details?.clear()}
         focusName={focusName}
       />
@@ -460,7 +546,7 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
 
 export interface ClusterClassesPageProps extends Common.Types.PageComponentProps {
   // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
-  // Clusters of a class.
+  // other views.
   readonly extension: Renderer.LensExtension;
 }
 

@@ -14,6 +14,7 @@
 // many kinds or references name it.
 
 import { Renderer } from "@freelensapp/extensions";
+import { classTemplateKey, providerTemplatesOf } from "../../common/views/cluster-class-details";
 import {
   contractReferenceOf,
   controlPlaneTemplateOf,
@@ -765,23 +766,81 @@ export function controlPlanePageKinds(
   };
 }
 
-// What the page of the ClusterClasses reads beside its rows (SPEC-0012, "What the view reads", "The reads"): the
-// Clusters alone, which it counts by the class that their topology names (P4), and which no model of a class takes. The
-// stores are in the order of the page, the ClusterClasses, its rows, first: the order in which they are followed past
-// the budget of its watches (SPEC-0004, P19).
+// A kind of template of a provider at the version that the references of the ClusterClasses name, with the API that the
+// host registered for the kind at that version (SPEC-0012, P13); none for a version that the host has no API for.
+export interface ClassTemplateKind extends KindDescriptor {
+  readonly apiVersion: string;
+  readonly api: ReturnType<typeof Renderer.K8sApi.apiManager.getApiByKind>;
+}
+
+// The kinds of the templates of the providers that some ClusterClasses name, by `classTemplateKey`, for the page of the
+// ClusterClasses and for the reads of the details of one class alone (SPEC-0012, P13, P14): one for each version that a
+// reference names of a kind, since the reference of a class carries its version, so that each link takes its object from
+// the version that its own reference names, and no definition is asked for. The templates of the kubeadm providers are
+// never among them (P8; `providerTemplatesOf`). The resource, for the permission of a refusal, is that of the API; with
+// no API nothing is read, and the kind in lower case stands for it.
+export function classTemplateKindsOf(classes: readonly KubeObjectData[]): Map<string, ClassTemplateKind> {
+  const kinds = new Map<string, ClassTemplateKind>();
+
+  for (const { kind, apiVersion } of classes.flatMap(providerTemplatesOf)) {
+    const key = classTemplateKey(apiVersion, kind);
+
+    if (kinds.has(key)) continue;
+
+    const api = Renderer.K8sApi.apiManager.getApiByKind(kind, apiVersion);
+
+    kinds.set(key, {
+      kind,
+      noun: `${kind} objects`,
+      feeds: "class-templates",
+      group: apiVersion.split("/")[0],
+      resource: api?.apiResource ?? kind.toLowerCase(),
+      apiVersion,
+      api,
+    });
+  }
+  return kinds;
+}
+
+// What the page of the ClusterClasses reads beside its rows (SPEC-0012, "What the view reads", "The reads"), the store
+// of each once, in the order of the page (SPEC-0004, P19):
+//
+// - the Clusters, which it counts by the class that their topology names (P4), and which no model of a class takes;
+// - the templates of the providers that the classes read name, each kind at the version of its reference (P13), for the
+//   links of their details.
+//
+// The ClusterClasses, its rows, come before both. The order is the one in which the kinds are followed past the budget
+// of the watches of a page (SPEC-0004, P19): the Clusters, which the rows count, before the templates, which the
+// details alone take.
 //
 // No MachinePool, no Machine and no control plane is among them, so the health of a Cluster is that of its own
-// conditions, which the count says; and no kind of a template: those of the providers come with the links of the details
-// (P13), and those of the kubeadm providers are never read by this page (P8).
+// conditions, which the count says; and no template of the kubeadm providers, which this page never reads (P8).
 export interface ClusterClassPageKinds {
   readonly clusters: ReadKind;
+  // The templates of the providers that the classes name, by `classTemplateKey`; a kind that the host has no API for has
+  // no store (P13).
+  readonly templates: ReadonlyMap<string, ReadKind & { readonly apiVersion: string }>;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
 
-export function clusterClassPageKinds(classStore: PageStore): ClusterClassPageKinds {
+// The classes are those that the page read, in the namespaces that it has loaded.
+export function clusterClassPageKinds(
+  classStore: PageStore,
+  classes: readonly KubeObjectData[],
+): ClusterClassPageKinds {
   const clusters = contextClustersKind("class-clusters");
-  const readKinds = [clusters];
+  const templates = new Map(
+    [...classTemplateKindsOf(classes)].map(([key, { api, ...kind }]) => [
+      key,
+      {
+        ...kind,
+        store:
+          api === undefined ? undefined : (Renderer.K8sApi.apiManager.getStore(api) as unknown as AnyStore | undefined),
+      },
+    ]),
+  );
+  const readKinds = [clusters, ...templates.values()];
 
-  return { clusters, readKinds, stores: uniqueStores([clusterClassesKind(classStore), ...readKinds]) };
+  return { clusters, templates, readKinds, stores: uniqueStores([clusterClassesKind(classStore), ...readKinds]) };
 }

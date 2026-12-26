@@ -9,17 +9,15 @@
 // (SPEC-0003, "How a view uses it"); the templates and the classes of workers are facts of the spec. No cell and no
 // word of the search reads the variables or the patches of a class (P1, P5).
 
+import { classClustersCountOf, countOfNoun, firstNames, healthCounts } from "./class-clusters";
 import { activityCell, conditionOf, headlineOf, healthCell, statusCell } from "./cluster-cells";
-import { classTemplateOf } from "./cluster-class-details";
+import { classTemplatesOf } from "./cluster-class-details";
 import { fieldsOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import { refusalLine } from "./read-state";
-import { countsOfObjects } from "./tree-rows";
 import { CLUSTER_CLASS_WORDS } from "./words";
 
 import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
 import type { ClassTemplate } from "./cluster-class-details";
 import type { ClusterClassRow } from "./context";
-import type { CountRead } from "./read-state";
 
 // The Clusters of a class (P4): the spinner while they load; Not counted, with why, when they were not read; 0, as
 // text; or their number, which opens the page of the Clusters with the filter by the class. A number from a read that
@@ -62,93 +60,31 @@ export interface ClusterClassRowCells {
   readonly pending: boolean;
 }
 
-// The permission that a read of the Clusters takes.
-const CLUSTERS = { resource: "clusters", group: "cluster.x-k8s.io" };
-
-// How many names a tooltip says before it counts the rest (P4).
-const NAMED = 3;
-
-function pluralOf(count: number, one: string, more: string): string {
-  return `${count} ${count === 1 ? one : more}`;
-}
-
-// The first names of a list, then how many more: "a", "a and b", "a, b and c", "a, b, c and 2 more".
-function namesOf(names: readonly string[]): string {
-  const parts = names.length > NAMED ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : [...names];
-  const last = parts.pop() ?? "";
-
-  return parts.length === 0 ? last : `${parts.join(", ")} and ${last}`;
-}
-
-// Where the Clusters were counted (P4): in every namespace only when the load read the whole cluster, else by the names
-// of the namespaces that the page read, which are those of the filter.
-function countedWhere(read: CountRead): string[] {
-  const { namespaces } = read;
-
-  if (read.everyNamespace) return ["counted in every namespace"];
-  if (namespaces.length === 0) return [];
-  return [
-    namespaces.length === 1
-      ? `counted in the namespace ${namespaces[0]} alone`
-      : `counted in the namespaces ${namesOf(namespaces)}`,
-  ];
-}
-
-// The namespaces whose Clusters are held back after a read that failed, in the words of SPEC-0004, P25, then the
-// message of each answer and the permission that a refused read takes.
-function notReadLines(read: CountRead): string[] {
-  const { held, failures } = read;
-
-  return [
-    ...(held.length === 0
-      ? []
-      : [
-          `The Clusters of the ${held.length === 1 ? "namespace" : "namespaces"} ${namesOf(held)} could not be read, and are held back until a load of them ends well.`,
-        ]),
-    ...failures.map((failure) => failure.message),
-    ...refusalLine(CLUSTERS, failures),
-  ];
-}
-
-// The Clusters by their health, worst first, the stale ones beside: "1 Degraded, 2 Healthy (1 stale)". Nothing while an
-// input of their marks still loads.
-function healthLines(row: ClusterClassRow): string[] {
-  const counts = countsOfObjects(row.clusters.map(({ status }) => ({ status, pending: row.pending })));
-
-  if (counts.pending) return [];
-  return [
-    counts.groups
-      .map(({ word, count, stale }) => `${count} ${word}${stale === 0 ? "" : ` (${stale} stale)`}`)
-      .join(", "),
-  ];
-}
-
 function clustersCell(row: ClusterClassRow): ClassClustersCell {
-  const { clusters, clustersRead: read, clusterClass } = row;
+  const { clusters, clusterClass } = row;
   const count = clusters.length;
-  const notCounted = (tooltip: readonly string[]): ClassClustersCell => ({
-    state: "not-counted",
-    text: CLUSTER_CLASS_WORDS.notCounted,
-    count: undefined,
-    label: undefined,
-    tooltip,
-  });
+  const counted = classClustersCountOf(row);
 
-  if (read.state === "not-served") return notCounted([CLUSTER_CLASS_WORDS.clustersNotServed]);
-  if (read.state === "loading" || read.waiting.length > 0) {
+  if (counted.state === "pending") {
     return { state: "pending", text: "", count: undefined, label: undefined, tooltip: [] };
   }
-  if (read.state === "not-counted") return notCounted(notReadLines(read));
-
-  const where = countedWhere(read);
-
-  if (count === 0) {
-    const none = [CLUSTER_CLASS_WORDS.noCluster, ...where];
-
-    // Never 0 from a read that is not whole (P4; kit, `docs/design.md`, "Status").
-    return read.state === "in-part"
-      ? notCounted([...none, ...notReadLines(read)])
-      : { state: "none", text: "0", count: 0, label: undefined, tooltip: none };
+  if (counted.state === "not-read") {
+    return {
+      state: "not-counted",
+      text: CLUSTER_CLASS_WORDS.notCounted,
+      count: undefined,
+      label: undefined,
+      tooltip: counted.why,
+    };
+  }
+  if (counted.state === "none") {
+    return {
+      state: "none",
+      text: "0",
+      count: 0,
+      label: undefined,
+      tooltip: [CLUSTER_CLASS_WORDS.noCluster, ...counted.where],
+    };
   }
 
   const own = namespaceOf(clusterClass);
@@ -157,31 +93,15 @@ function clustersCell(row: ClusterClassRow): ClassClustersCell {
 
     return namespace === own ? (nameOf(cluster) ?? "") : `${namespace}/${nameOf(cluster)}`;
   });
-  // The model notes on the health of a Cluster that it was not given its MachinePools, which this page does not read
-  // ("What the view reads").
-  const withoutPools = clusters.some(({ status }) =>
-    status.notes.some((note) => note.code === "input-not-given" && note.input === "machinePools"),
-  );
-
-  const text = read.state === "in-part" ? `at least ${count}` : String(count);
+  // Nothing while an input of their marks still loads.
+  const health = healthCounts(row);
 
   return {
     state: "counted",
-    text,
+    text: counted.atLeast ? `at least ${count}` : String(count),
     count,
-    // The label takes the place of the number for a reader of the screen, so it never says as whole a count that is not
-    // (SPEC-0012, "The states that are not the happy one", Partial).
-    label:
-      read.state === "in-part"
-        ? `Open the Clusters of the ClusterClass ${nameOf(clusterClass)}, ${text}`
-        : `Open the ${pluralOf(count, "Cluster", "Clusters")} of the ClusterClass ${nameOf(clusterClass)}`,
-    tooltip: [
-      ...healthLines(row),
-      namesOf(names),
-      ...where,
-      ...(read.state === "in-part" ? notReadLines(read) : []),
-      ...(withoutPools ? [CLUSTER_CLASS_WORDS.healthWithoutPools] : []),
-    ],
+    label: counted.label,
+    tooltip: [...(health === undefined ? [] : [health]), firstNames(names), ...counted.where],
   };
 }
 
@@ -226,14 +146,16 @@ function workersCell(workers: unknown): { readonly cell: WorkersCell; readonly n
       text:
         kinds.length === 0
           ? "0"
-          : kinds.map(({ kind, names: { length } }) => pluralOf(length, `${kind} class`, `${kind} classes`)).join(", "),
+          : kinds
+              .map(({ kind, names: { length } }) => countOfNoun(length, `${kind} class`, `${kind} classes`))
+              .join(", "),
       count: names.length,
       tooltip:
         kinds.length === 0
           ? [CLUSTER_CLASS_WORDS.noWorkers]
           : kinds.map(
               ({ kind, names: each }) =>
-                `${pluralOf(each.length, `${kind} class`, `${kind} classes`)}: ${each.join(", ")}`,
+                `${countOfNoun(each.length, `${kind} class`, `${kind} classes`)}: ${each.join(", ")}`,
             ),
     },
   };
@@ -284,24 +206,10 @@ function searchWords(cells: {
   ];
 }
 
-// The templates that a class names (P5): those of its infrastructure, of its control plane and of the Machines of it,
-// and those of its classes of workers.
-function templatesOf(spec: ReturnType<typeof fieldsOf>): (ClassTemplate | undefined)[] {
-  const workers = fieldsOf(spec?.workers);
-  const classes = [...listOf(workers?.machineDeployments), ...listOf(workers?.machinePools)].map(fieldsOf);
-
-  return [
-    classTemplateOf(spec?.infrastructure),
-    classTemplateOf(spec?.controlPlane),
-    classTemplateOf(fieldsOf(spec?.controlPlane)?.machineInfrastructure),
-    ...classes.flatMap((each) => [classTemplateOf(each?.bootstrap), classTemplateOf(each?.infrastructure)]),
-  ];
-}
-
 export function rowCells(row: ClusterClassRow): ClusterClassRowCells {
   const { clusterClass, pending } = row;
   const spec = fieldsOf(clusterClass.spec);
-  const templates = templatesOf(spec);
+  const templates = classTemplatesOf(clusterClass, false);
   const [infrastructure, controlPlane, machines] = templates;
   const workers = workersCell(spec?.workers);
   const clusters = clustersCell(row);

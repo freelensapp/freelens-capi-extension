@@ -565,6 +565,82 @@ variable (SPEC-0006, P4, P16).
   page of the Clusters matches the reason of `TopologyReconciled` of each
   Cluster too, as `ReconcileFailed`, which no column shows and which the list of
   the overview does not match (SPEC-0012, P4).
+- A count of a kind is the number and the noun, in the plural but at one, as "3
+  Clusters", "2 MachineDeployments of 2 Clusters" and "2 MachineDeployment
+  classes, 1 MachinePool class" (SPEC-0012, "Words").
+- The section Clusters of the details of a ClusterClass says "Use it", the count
+  by health of the Clusters cell, worst first, as "3 Clusters: 1 Degraded, 2
+  Healthy", whose count is the button of that cell; at 0, the words of that cell
+  with no button; and, in a line of its own, where they were counted, the first
+  three namespaces by name and every one in the tooltip. "Versions asked" gives
+  each version that those Clusters ask for with how many ask for it, the highest
+  first, one that does not parse after them, and "names no version" last.
+  "Topology" counts them by `TopologyReconciled`: "2 reconciled; 1 not:
+  ReconcileFailed 1 (<name>)", the reasons as written, each in the tone of its
+  weight, those that weigh as an issue first and with the names of their first
+  three Clusters, buttons that open their details, then "and <n> more"; and
+  Unknown for a Cluster that has not written it, or whose reason the release
+  does not define. Clusters that were not read are "Not read.", with why. In the
+  tree the section counts the Cluster of the tree alone, says "counted in this
+  tree alone" and that the page "Cluster Classes" counts the others, and holds
+  no button (SPEC-0012, "The details of a ClusterClass", 3, P7).
+- The Kubernetes versions of a class are "Allowed", in the order of its list,
+  and "Upgrade plan from", the extension that plans an upgrade. A class with no
+  list says who checks the step of an upgrade: "The class lists no version and
+  names no extension for its upgrade plan, so the webhook of the Cluster checks
+  the ceiling of the step of an upgrade.", or "The class lists no version and
+  names an extension for its upgrade plan, so the extension plans the steps and
+  the webhook of the Cluster checks no ceiling." (SPEC-0012, "The details of a
+  ClusterClass", 4).
+- The parts of a class label their references "Template", "Machines" and
+  "Bootstrap"; "Name template" shows the template of a name as written, with
+  whose name it is in the tooltip; "Health check" holds the rows of the health
+  check that the part sets. The rows of the template of a part are those of a
+  kind with replicas (SPEC-0010, P2), each left out while its field is unset,
+  since for a class an unset field decides nothing: the topology of a Cluster,
+  and then the webhook of the object, set what holds (SPEC-0012, P10). "Used by"
+  says how many MachineDeployments or MachinePools of the topologies name a
+  class of workers, as "3 MachineDeployments of 2 Clusters", or "no Cluster
+  read"; while a namespace of the Clusters is held back it begins with "at
+  least", and is "Not read." in the place of "no Cluster read". The availability
+  gates of a class say "A Cluster with a list of its own does not take these."
+  (SPEC-0012, "The details of a ClusterClass", 5 to 8).
+- The Variables of a class are a table: Name; Required, Yes or No; Type, one of
+  `object`, `array`, `string`, `integer`, `number` and `boolean`; Defined by,
+  `inline` or "patch <name>" for each definition; and Conflict, "Conflict" or
+  No. The names of the spec come first, in its order, then those that the status
+  alone holds, under "Discovered" while `VariablesReady` is `True` and the
+  status is not older than the spec, and under "In the status alone" otherwise,
+  with a line that says what the view knows and no cause. Of such a name, a
+  Required or a Type that differs between its definitions shows each value once,
+  as "Yes (inline), No (patch <name>)". What is missing is N/A, with "not
+  written", "the schema names no type" or "no entry in the status". After the
+  table stands "Their descriptions, their defaults and what a Cluster sets them
+  to are not read." (SPEC-0012, P1, P16).
+- The Patches of a class are a table, in the order in which they apply, which a
+  line says: Name; Form, "inline" or "external"; Enabled, "always", or
+  "conditional" for a patch with a condition, whose text never shows; and
+  Applies to, a line for each definition of an inline patch, its kind, its
+  `apiVersion` and the parts that it matches, "control plane", "infrastructure
+  cluster", "MachineDeployment classes <names>" and "MachinePool classes
+  <names>", the first five, then "and <n> more", with every line in the tooltip.
+  A name with `*` says in the tooltip what it matches. An external patch reads
+  N/A there, with "an external patch has no selector: its extension decides what
+  it changes". After the table stands "What a patch writes, its description and
+  the text of its condition are not read." (SPEC-0012, P1, P16).
+- In a narrow drawer the two tables keep whole the words of Required, Type,
+  Conflict, Form and Enabled, those of definitions that differ on more than one
+  line. What gives way is, in the Variables, the text of Defined by, then the
+  name, each cut and whole in its tooltip; in the Patches, the `apiVersion` of
+  each line of Applies to, which is in the tooltip alone while the box of the
+  table is narrower than 64em, as it is when the details open, then those lines,
+  then the name of the patch, cut the same way. A line of Applies to is never
+  cut, so that the names of the classes can be read: it wraps, its lines after
+  the first set in, which tells one definition from the next. As the details
+  open, at 725 px, neither table scrolls. Under the width at which the last of
+  these steps is taken, 413 px for the Variables and 574 px for the Patches, a
+  table scrolls sideways inside its own box, alone, which Tab reaches and the
+  arrow keys scroll (SPEC-0012, P16, "Notes and deviations").
 - The section Place of the details of a kind with replicas says in its row
   "Topology" whether a topology owns the object: "<name>, managed by the
   topology of its Cluster", with the name that its label holds, N/A and why
@@ -893,6 +969,15 @@ variable (SPEC-0006, P4, P16).
   its certificates and the durations of its deletion as they were said last. A
   view of one MachinePool does the same, with its own kind (SPEC-0010, "The
   states that are not the happy one").
+- A view of one ClusterClass says two of those states in words of its own: "Not
+  found in <namespace>, which the view read", for a class that its namespace
+  does not hold, and "Not read." before the namespace that the user may not
+  list, or that could not be read, with the message of the answer and the
+  permission. The row Class of the section Topology of a Cluster says a class in
+  the same words, and the details of a class each template that it names. The
+  column ClusterClass of the list of the Clusters says neither, since its button
+  opens the details, which do (SPEC-0012, P9, "The states that are not the happy
+  one").
 - The Machines of a Cluster, in its details: the row "List" of its control
   plane and of its workers holds a button, "1 Machine", "<n> Machines", or
   "Machines" while the view cannot count them, which opens the page of the
@@ -1203,16 +1288,33 @@ variable (SPEC-0006, P4, P16).
   a Machine, its owner, opens the details of the pool on that page; those from
   the details of a Cluster open its node in the tree of the Cluster, as the
   maintainer decided on 2026-11-26, and those inside the tree select it
-  (SPEC-0010, P14; SPEC-0005, P5). The parameter `details` of the page of the
-  control planes, `control-planes`, names the kind too,
-  `<group>/<Kind>/<namespace>/<name>`, since the rows of the page are of
-  several kinds, and two of them in one namespace can share a name (SPEC-0011,
-  P7). Its details are, for a KubeadmControlPlane, the metadata of the host, its
-  sections and the events, and, for a control plane of another provider, until
-  the seventh pull request of SPEC-0011 gives it its own, the metadata, the
-  owners as text, the Status section of the row and the events; those of a
-  control plane in a namespace that the page does not read say that its
-  namespace is not selected, until the sixth reads it. From the page, the
+  (SPEC-0010, P14; SPEC-0005, P5). The ClusterClasses have the page of their
+  kind, `cluster-classes`, and its parameter `details`, and their details are
+  one content in the same three places, read outside the namespaces of the page
+  the same way (SPEC-0012, P7, P14). The ClusterClass of a row of the page of
+  the Clusters is a button that opens them, whether or not that page read the
+  class, since a Cluster can name a class of a namespace that the filter does
+  not select: it departs from the rule of a link to an object that the view read
+  (SPEC-0004, P18), and the details say when the class is not there or could not
+  be read. The reference to a class from the details of a Cluster keeps opening
+  its node in the tree (SPEC-0012, P9). From the page and from the panel, the
+  count of the Clusters opens the page of the Clusters with the filter by the
+  class, and a Cluster named beside a reason its own details; in the tree the
+  count is text, and no Cluster is named. A template of a provider that a class
+  names is a link to the details of the host from the page and from the panel,
+  and in the tree a button to its node where the tree holds it, and text with
+  why otherwise. A KubeadmConfigTemplate and a KubeadmControlPlaneTemplate that
+  a class names are text, but for one that the tree holds, inside the tree, and
+  never open the details of the host (SPEC-0012, P8, "Notes and deviations").
+  The parameter `details` of the page of the control planes, `control-planes`,
+  names the kind too, `<group>/<Kind>/<namespace>/<name>`, since the rows of the
+  page are of several kinds, and two of them in one namespace can share a name
+  (SPEC-0011, P7). Its details are, for a KubeadmControlPlane, the metadata of
+  the host, its sections and the events, and, for a control plane of another
+  provider, until the seventh pull request of SPEC-0011 gives it its own, the
+  metadata, the owners as text, the Status section of the row and the events;
+  those of a control plane in a namespace that the page does not read say that
+  its namespace is not selected, until the sixth reads it. From the page, the
   Cluster of a KubeadmControlPlane, in its row, among the owners and beside who
   sets the replicas, opens its details, the template of the infrastructure
   machines is a link to the details of the host, and a name in a message is
@@ -1226,18 +1328,10 @@ variable (SPEC-0006, P4, P16).
   Machine named in a message opens there: their node in the tree, and nothing on
   the page, where they are text, until the fourth gives them their details; each
   of their buttons has the label "Open Machine <name>" (SPEC-0011, "Keyboard and
-  focus", "Notes and deviations"). The ClusterClasses have the page of
-  their kind, `cluster-classes`, and its parameter `details`; its details are,
-  until the third pull request of SPEC-0012 gives them their sections, the
-  metadata of the host, the owners as text, the Status section of the row and
-  the events, and those of a class in a namespace that the page does not read
-  say that its namespace is not selected; the ClusterClass of a row of the page
-  of the Clusters is text until then, and the reference to a class from the
-  details of a Cluster keeps opening its node in the tree (SPEC-0012, P7, P9).
-  A value that names no object has a state of its own, and reads nothing;
-  whether a value of the right form names a control plane of another provider,
-  the page says once the Clusters of its namespace are read, since they alone
-  tell it.
+  focus", "Notes and deviations"). A value that names no object has a state of
+  its own, and reads nothing; whether a value of the right form names a control
+  plane of another provider, the page says once the Clusters of its namespace
+  are read, since they alone tell it.
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -1265,8 +1359,9 @@ variable (SPEC-0006, P4, P16).
   focus after its removal, no store of the layout changed. A Cluster is of a
   class by its own reference, whose namespace is that of the Cluster when it
   names none, whether or not the page read the class. The count of the Clusters
-  in the list of the ClusterClasses opens the page with it. The overview, which
-  has a list of the Clusters too, does not take it (SPEC-0012, P4).
+  opens the page with it from the list of the ClusterClasses and from the
+  details of a class, but for those in the tree. The overview, which has a list
+  of the Clusters too, does not take it (SPEC-0012, P4, P7).
 - **The Machines of one owner.** The page of the Machines takes a third
   parameter, `owner`, `<group>/<Kind>/<namespace>/<name>`, and then lists the
   Machines that this object controls, by their owner references and never by a
@@ -1371,11 +1466,15 @@ variable (SPEC-0006, P4, P16).
 - The link opens the details of the host for the object at that version, when
   the object is in the store that the view read (SPEC-0001, A6): in the details
   of a Cluster, of a Machine, of a MachinePool and of a KubeadmControlPlane,
-  from their references, and in the tree, from the details of the
-  node (SPEC-0005, P5). A KubeadmConfig has no such link: every view opens it
-  at its node in the tree ("Navigation", "Between the objects of a Cluster").
-  A version is never guessed, and never `v1`, which the link helper of the host
-  would assume (SPEC-0001, R7.19).
+  from their references, in those of a ClusterClass, from the templates that it
+  names, and in the tree, from the details of the node (SPEC-0005, P5). The
+  reference of a class to a template carries its version, so it is resolved with
+  no definition, by the API that the host registered for the kind at that
+  version; where there is none, the template is text, with "the host has no API
+  for <apiVersion>" (SPEC-0012, P13). A KubeadmConfig has no such link: every
+  view opens it at its node in the tree ("Navigation", "Between the objects of a
+  Cluster"). A version is never guessed, and never `v1`, which the link helper
+  of the host would assume (SPEC-0001, R7.19).
 - A reference that cannot be resolved is text, `Kind name`, with its group in
   its tooltip, and the tooltip and the details say why: its definition cannot
   be read, with the permission it takes, `get` on that definition
@@ -1858,14 +1957,22 @@ the same rule in the section Template of its details (SPEC-0010, P2).
 The kubeadm configuration of a KubeadmControlPlane never shows: its details say
 so in a row of their own, "not shown", with why (SPEC-0011, P4).
 
-The details of a ClusterClass and of a Cluster show the names of the variables
-and of the patches, never their values, which can carry the fields of
-SPEC-0001, A3 and whatever a user writes there, and those of a Cluster the names
-of the variables that a part of its topology overrides. One module of
+The details of a Cluster show the names of its variables, those that a part of
+its topology overrides among them, and those of a ClusterClass the names of its
+variables and of its patches, those that its status holds among them, never
+their values, which can carry the fields of SPEC-0001, A3 and whatever a user
+writes there (SPEC-0005, P20). Beside a name, the details of a ClusterClass show
+the members that are a boolean, a word of a closed set or a name alone, as the
+maintainer decided on 2026-12-08: whether a variable is required, its type, who
+defines it and whether its definitions conflict; whether a patch is inline or
+external, whether it has a condition, and what its selectors match. A default,
+an example, a description, any other text of a schema, a JSON patch, the text of
+an `enabledIf` and a setting of an external patch are never read. One module of
 `src/common/views/`, `variable-names.ts`, reads the variables, the overrides and
-the patches, for their names alone, the names that the status of a class holds
-among them, and no other module of a view reads them, which the check of Safety
-asserts (SPEC-0005, P20; SPEC-0012, P1).
+the patches, and no other module of a view reads them; the check of Safety
+asserts both, the second by the words, and the first by a closed list of the
+members that the code of that module may name, so that any other member fails it
+without being listed (SPEC-0012, P1).
 
 The section Events never shows the message of an event whose reason is
 `FailedInitialization` or `FailedScaleUp`, whoever wrote it: with these reasons
@@ -1930,3 +2037,4 @@ where it reads the message of an event (SPEC-0014, P12; SPEC-0017, P4).
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the control planes of every provider, the KubeadmControlPlanes and the kinds of the other providers that the Clusters name, with the Clusters as the store of its list                                                                    | The kinds of the other providers are known only at run time, so that no page can be registered for each, and the question of the list, which control planes need a look, crosses the providers                                                                                                                                                                       | SPEC-0011, P1                 |
 | Restricted names what the user cannot read and the permission that it takes, and every page handles it ("States that are not the happy one")                                                     | A refusal of the read of the controllers of the providers, and what that read did not cover, is said in the part of the providers of the overview and in the details of a Cluster and of a node, and by no notice over a list or over a tree                         | It takes no row and changes no cell; it is the standing state of a user whose rights stop at some namespaces, whom a notice on every page would teach to pass over notices; and the same lack of knowledge had no notice before (SPEC-0004, P2)                                                                                                                      | SPEC-0006, P20                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfig that a Machine or a MachinePool names is a button that opens its node in the tree of their Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                | The list of the kind returns join tokens in clear, and the details of the host hold its edit, its delete and its whole content: the tree is the one view that lists it, as the maintainer decided on 2026-12-08, until SPEC-0014 gives the kind a page of its own                                                                                                    | SPEC-0010, P11                |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ClusterClass of a row of the page of the Clusters is a button that opens the details of that class, shown with no read of the class, so also for one that does not exist, which the details then say                                                             | A Cluster can name a class of a namespace that the filter does not select, which the page does not read: by the directive the reference would be text there, with no way from the Cluster to its class                                                                                                                                                               | SPEC-0012, P9                 |

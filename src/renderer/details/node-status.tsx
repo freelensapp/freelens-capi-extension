@@ -10,11 +10,11 @@
 // (SPEC-0010, P15), the phase and the deprecated failure fields. The details of a Machine show the same section
 // wherever they open, over the list of the page of the Machines, in the panel in the details of the host and in the tree
 // of its Cluster (SPEC-0008, "The details", 2; P1), and those of a MachinePool in the same three places (SPEC-0010, "The
-// details", 2; P1), and those of a KubeadmControlPlane over the list of its page and in the tree (SPEC-0011, P5), with
-// the message of each of its activities; so it stands in a module of its own, which the details of a node and those of
-// these kinds render.
-// A read of the Machines, or of the MachinePools, that failed is said in its row Freshness by the view of one of them,
-// as the details of a Cluster say theirs (SPEC-0004, P25), and by the tree in its notices alone.
+// details", 2; P1) and of a ClusterClass too (SPEC-0012, P7), and those of a KubeadmControlPlane over the list of its
+// page and in the tree (SPEC-0011, P5), with the message of each of its activities; so it stands in a module of its
+// own, which the details of a node and those of these kinds render.
+// A read of the Machines, of the MachinePools or of the ClusterClasses that failed is said in its row Freshness by the
+// view of one of them, as the details of a Cluster say theirs (SPEC-0004, P25), and by the tree in its notices alone.
 
 import { Renderer } from "@freelensapp/extensions";
 import { NOT_APPLICABLE } from "../../common/views/tree-cells";

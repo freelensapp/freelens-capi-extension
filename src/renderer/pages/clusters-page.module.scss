@@ -149,3 +149,8 @@
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
+
+// The link of the ClusterClass column, in the color of the links of the host (SPEC-0012, P9).
+.link {
+  color: var(--primary);
+}

@@ -71,6 +71,14 @@
 // TenantControlPlane. The stores of the kinds that the pool names start a step after those of the models, and stop when
 // the pool is not there any more.
 //
+// The details of a ClusterClass outside the namespaces of the filter, and the panel of the ClusterClasses in the details
+// of the host, read the same way too (SPEC-0012, P14): the name of the view is then that of a ClusterClass, and the view
+// has no Cluster of its own, whatever Cluster of the namespace has the name of the class. Such a view reads, through the
+// models, the ClusterClasses of the namespace and the Clusters, which it counts; and the templates of the providers that
+// its class names, each kind at the version that its reference carries (P13), so it asks for no definition. It reads
+// nothing else: no template of the kubeadm providers (P8), no Machine, no MachinePool and no control plane. The stores of
+// the templates start a step after those of the models, and stop when the class is not there any more.
+//
 // For a Cluster whose control plane reference names a KamajiControlPlane, while the Kamaji extension is enabled and the
 // cluster serves the kind, it reads the TenantControlPlanes of Kamaji in the namespace of the Cluster, for the row
 // Tenant alone (SPEC-0028, P16): through one more store of its own, a `ProviderObjectStore` built with the API that the
@@ -122,17 +130,20 @@ import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-
 import { MachineSet, MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
 import { DefinitionReads } from "./definitions";
 import { storeKey } from "./page-reads";
+import { classTemplateKindsOf } from "./page-stores";
 import { ProviderObjectStore } from "./provider-object-store";
 import { holdProvidersRead, providersFirstReadEnded, providersObjects, readProvidersAnew } from "./providers-read";
 import { StoreAdapter } from "./store-adapter";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type { ClusterObject, KubeObjectData, MachineObject, MachinePoolObject } from "../../common/status/index";
+import type { ClassTemplateObjects } from "../../common/views/cluster-class-details";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
 import type { KindDescriptor, KindFeeds, ReadEvent, ReadsState } from "../../common/views/read-state";
 import type { ContractReference, FollowedReference, ResolvedReference } from "../../common/views/references";
 import type { TenantObjects } from "../../common/views/tenant";
 import type { ClusterSource } from "./cluster-source";
+import type { ClassTemplateKind } from "./page-stores";
 import type { HostStore, Load, ReadStore, ReadsListener } from "./store-adapter";
 
 type HostObject = Renderer.K8sApi.KubeObject;
@@ -155,10 +166,18 @@ export interface ModelKind {
   readonly where: "cluster" | "class";
 }
 
-// The kinds that every view of the namespace reads, the others that the context of a Cluster takes, and those that the
-// tree adds.
-type EveryViewKind = "clusters" | "machines" | "machinePools" | "healthChecks";
-type ContextKind = EveryViewKind | "machineSets" | "machineDeployments" | "kubeadmControlPlanes" | "clusterClasses";
+// The kind that every view of the namespace reads, the Clusters, the others that the context of a Cluster takes, and
+// those that the tree adds.
+type EveryViewKind = "clusters";
+type ContextKind =
+  | EveryViewKind
+  | "machines"
+  | "machinePools"
+  | "healthChecks"
+  | "machineSets"
+  | "machineDeployments"
+  | "kubeadmControlPlanes"
+  | "clusterClasses";
 type TreeKind =
   | "kubeadmConfigs"
   | "kubeadmConfigTemplates"
@@ -167,16 +186,17 @@ type TreeKind =
   | "ipAddressClaims"
   | "ipAddresses";
 
-// The kinds of a view of one Cluster (SPEC-0005, P6), of one Machine (SPEC-0008, P7) or of one MachinePool (SPEC-0010,
-// "The reads"): the models that it reads, and the references that it follows to the kinds of a provider, those of its
-// Cluster alone, every one that the tree places an object by, those of its Machine with the control plane reference of
-// the Cluster of that Machine, or those of its MachinePool alone. A view of one Machine reads no ClusterClass, and a
-// view of one MachinePool no MachineSet, no MachineDeployment and no KubeadmControlPlane either, so the models of those
-// kinds are ones that a view may leave out.
+// The kinds of a view of one Cluster (SPEC-0005, P6), of one Machine (SPEC-0008, P7), of one MachinePool (SPEC-0010,
+// "The reads") or of one ClusterClass (SPEC-0012, P14): the models that it reads, and the references that it follows to
+// the kinds of a provider, those of its Cluster alone, every one that the tree places an object by, those of its Machine
+// with the control plane reference of the Cluster of that Machine, those of its MachinePool alone, or those of the
+// templates of its ClusterClass. A view of one Machine reads no ClusterClass, a view of one MachinePool no MachineSet,
+// no MachineDeployment and no KubeadmControlPlane either, and a view of one ClusterClass nothing but the ClusterClasses
+// and the Clusters, so the models of every other kind are ones that a view may leave out.
 export interface ViewKinds {
   readonly models: Readonly<Record<EveryViewKind, ModelKind>> &
     Readonly<Partial<Record<Exclude<ContextKind, EveryViewKind> | TreeKind, ModelKind>>>;
-  readonly references: "cluster" | "tree" | "machine" | "machine-pool";
+  readonly references: "cluster" | "tree" | "machine" | "machine-pool" | "cluster-class";
 }
 
 const CONTEXT_KINDS: Readonly<Record<ContextKind, ModelKind>> = {
@@ -316,6 +336,17 @@ export const MACHINE_POOL_VIEW_KINDS: ViewKinds = {
   references: "machine-pool",
 };
 
+// The kinds that the details of a ClusterClass read outside the namespaces of the filter, and the panel of the
+// ClusterClasses in the details of the host (SPEC-0012, P14): the ClusterClasses, the rows of such a view, of which it
+// shows one, and the Clusters, which it counts. The name of such a view is that of its ClusterClass.
+export const CLUSTER_CLASS_VIEW_KINDS: ViewKinds = {
+  models: {
+    clusters: { ...CONTEXT_KINDS.clusters, feeds: "class-clusters" },
+    clusterClasses: { ...CONTEXT_KINDS.clusterClasses, feeds: "rows" },
+  },
+  references: "cluster-class",
+};
+
 // The group of a model, from the first of its versions.
 function groupOfModel(model: ModelKind["model"]): string {
   return model.crd.apiVersions[0].split("/")[0];
@@ -443,6 +474,43 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return this.#modelObjects(this.viewKinds.models.machinePools);
   }
 
+  // The ClusterClasses of the namespace: for a view of one ClusterClass, its class among them (SPEC-0012, P14).
+  clusterClasses(): KindObjects<KubeObjectData> {
+    return this.#modelObjects(this.viewKinds.models.clusterClasses);
+  }
+
+  // The templates of the providers that the ClusterClass of the view names, by `classTemplateKey` (SPEC-0012, P13).
+  classTemplates(): ReadonlyMap<string, ClassTemplateObjects> {
+    return new Map(
+      [...this.#classTemplateKinds()].map(([key, { kind, apiVersion, resource, api }]) => [
+        key,
+        {
+          kind,
+          apiVersion,
+          served: api !== undefined,
+          resource,
+          objects: this.#objectsOf(api as unknown as HostApi | undefined, this.namespace),
+        },
+      ]),
+    );
+  }
+
+  // The kinds of the templates that the ClusterClass of the view names, by the function by which the page of the
+  // ClusterClasses finds them (SPEC-0012, P13); none for another view, and none until the store of the ClusterClasses
+  // holds the class, or once it holds it no more.
+  #classTemplateKinds(): ReadonlyMap<string, ClassTemplateKind> {
+    const clusterClass = this.#isOfClass()
+      ? this.clusterClasses().items.find((item) => item.metadata?.name === this.name)
+      : undefined;
+
+    return classTemplateKindsOf(clusterClass === undefined ? [] : [clusterClass]);
+  }
+
+  // Whether the name of the view is that of a ClusterClass (SPEC-0012, P14), which is of no Cluster.
+  #isOfClass(): boolean {
+    return this.viewKinds.references === "cluster-class";
+  }
+
   // The Machine of a view of one Machine, once its store holds it; none for another view.
   #machine(): MachineObject | undefined {
     return this.viewKinds.references === "machine"
@@ -479,8 +547,11 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
 
   // The Cluster of the view, once its store holds it: the one that the view names, or, for a view of one Machine or of
   // one MachinePool, the one that its object names, once the objects of that kind of the namespace are read (SPEC-0008,
-  // P7; SPEC-0010, "The reads").
+  // P7; SPEC-0010, "The reads"); none for a view of one ClusterClass, whose name a Cluster of the namespace may have too
+  // (SPEC-0012, P14).
   #own(): ClusterObject | undefined {
+    if (this.#isOfClass()) return undefined;
+
     const name = this.#isOfObject() ? this.clusterNameOf(this.namespace, this.name) : this.name;
 
     return name === undefined ? undefined : this.clusters().items.find((cluster) => cluster.metadata?.name === name);
@@ -648,9 +719,10 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return {
       reads: this.reads,
       // The Clusters, which the model of a Machine and that of a MachinePool take as their `cluster` (SPEC-0003, "What
-      // it takes and returns"): a view of one Machine or of one MachinePool gives them, as the pages of both kinds do;
-      // a view of one Cluster, whose Cluster is its row, gives none.
-      ...(this.#isOfObject() ? { clusters: this.clusters() } : {}),
+      // it takes and returns"), and which the row of a ClusterClass counts (SPEC-0012, P4): a view of one Machine, of one
+      // MachinePool or of one ClusterClass gives them, as the pages of these kinds do; a view of one Cluster, whose
+      // Cluster is its row, gives none.
+      ...(this.#isOfObject() || this.#isOfClass() ? { clusters: this.clusters() } : {}),
       machines: this.#modelObjects(models.machines),
       machineSets: this.#modelObjects(models.machineSets),
       machineDeployments: this.#modelObjects(models.machineDeployments),
@@ -765,6 +837,12 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             },
           ];
     });
+    // The templates of the class of the view, each kind at the version of its reference (SPEC-0012, P13).
+    const templates = [...this.#classTemplateKinds().values()].flatMap(({ api, apiVersion: _version, ...kind }) => {
+      const built = this.#builtOf(api as unknown as HostApi | undefined, this.namespace);
+
+      return built === undefined ? [] : [{ ...kind, key: storeKey(built.store) }];
+    });
     const tenantStore = this.#builtOf(this.#tenantApi(), this.namespace);
     const tenants =
       tenantStore === undefined
@@ -781,7 +859,9 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
           ];
     const seen = new Set<string>();
 
-    return [...models, ...providers, ...tenants].filter((kind) => !seen.has(kind.key) && Boolean(seen.add(kind.key)));
+    return [...models, ...providers, ...templates, ...tenants].filter(
+      (kind) => !seen.has(kind.key) && Boolean(seen.add(kind.key)),
+    );
   }
 
   // Whether the first loads of the view have ended (SPEC-0005, P13, as amended by SPEC-0006): the first load of its
@@ -825,7 +905,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   }
 
   // The stores that the view needs: those of its models, each on its namespace, then those of the kinds of a provider
-  // that the references that it follows name, once what names them is read and their definitions are.
+  // that the references that it follows name, once what names them is read and their definitions are, or, for the
+  // templates of a ClusterClass, whose references carry their version, with no definition (SPEC-0012, P13).
   #neededStores(): Needed[] {
     const models = Object.values(this.viewKinds.models).flatMap((kind): Needed[] => {
       const api = kind === undefined ? undefined : apiOfModel(kind.model);
@@ -848,6 +929,17 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             },
           ],
     );
+    const templates = [...this.#classTemplateKinds().values()].flatMap(({ api }): Needed[] =>
+      api === undefined
+        ? []
+        : [
+            {
+              api: api as unknown as HostApi,
+              namespace: this.namespace,
+              Store: ProviderObjectStore as unknown as Needed["Store"],
+            },
+          ],
+    );
     // The store of the TenantControlPlanes, last, and only once the first loads of the view have ended (SPEC-0028, P16).
     const tenantApiOf = this.#tenantApi();
     const tenants: Needed[] =
@@ -856,7 +948,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
         : [{ api: tenantApiOf, namespace: this.namespace, Store: ProviderObjectStore as unknown as Needed["Store"] }];
     const unique: Needed[] = [];
 
-    for (const needed of [...models, ...providers, ...tenants]) {
+    for (const needed of [...models, ...providers, ...templates, ...tenants]) {
       if (!unique.some((each) => each.api === needed.api && each.namespace === needed.namespace)) unique.push(needed);
     }
     return unique;
