@@ -90,8 +90,9 @@ export type KindFeeds =
   // The Deployments that carry the label of a provider, which the read of the providers reads for `controllers`
   // (SPEC-0006, P3, P10).
   | "deployments"
-  // The `Provider` objects of `clusterctl`, which the read of the providers reads for the overview alone, for the
-  // versions, the types and the namespaces of the providers, and never for `controllers` (SPEC-0006, P3, P10, P20).
+  // The `Provider` objects of `clusterctl`, which the read of the providers reads for the overview and for the page of
+  // the providers alone, for the versions, the types and the namespaces of the providers, and never for `controllers`
+  // (SPEC-0006, P3, P10, P20; SPEC-0016, P13).
   | "inventory"
   // The infrastructure clusters, which the details of a Cluster show, and the model of the Cluster does not take.
   | "infrastructure"
@@ -188,7 +189,11 @@ export type KindFeeds =
   | "claim-addresses"
   // The pools that the claims of that page name (SPEC-0015, P4): the link of the Pool column, and the `Ready` that says
   // why a claim waits (P2).
-  | "claim-pools";
+  | "claim-pools"
+  // The Clusters and the Machines of the page of the providers (SPEC-0016, P13): the Clusters that each provider serves,
+  // the Machines for those of the bootstrap providers alone.
+  | "provider-clusters"
+  | "provider-machines";
 
 interface RunningLoad {
   readonly id: number;
@@ -655,16 +660,35 @@ export interface Notice {
   readonly at: number | undefined;
 }
 
+// The page of the providers lists and follows the Clusters and the Machines that it counts, and gets none by its name
+// (SPEC-0016, "The reads").
+const LISTED_ALONE: readonly KindFeeds[] = ["provider-clusters", "provider-machines"];
+
+// What a permission says of a kind; what the kind feeds, where it is given, tells one that is listed alone.
+type PermissionKind = Pick<KindDescriptor, "resource" | "group"> & Partial<Pick<KindDescriptor, "feeds">>;
+
 // The permission that reading a kind takes, as every notice and every tooltip of a value that was not read says it.
-export function permissionOf(descriptor: Pick<KindDescriptor, "resource" | "group">): string {
-  return `get, list and watch on ${descriptor.resource} of ${descriptor.group}`;
+export function permissionOf({ resource, group, feeds }: PermissionKind): string {
+  const verbs = feeds !== undefined && LISTED_ALONE.includes(feeds) ? "list and watch" : "get, list and watch";
+
+  return `${verbs} on ${resource} of ${group}`;
+}
+
+// The permission that a kind that the page holds back takes, as its notice says it, for a cell that says why it has no
+// value (SPEC-0016, P11); undefined where no answer that holds it back is a refusal.
+export function refusedPermissionOf(
+  state: ReadsState,
+  descriptor: KindDescriptor & { readonly key: string },
+): string | undefined {
+  const { loadHold, refreshHold } = kindOf(state, descriptor.key);
+
+  return [loadHold, refreshHold].some((hold) => hold?.failures.some((failure) => failure.refused))
+    ? permissionOf(descriptor)
+    : undefined;
 }
 
 // The permission that a refused read takes, or no line when none of its failures is a refusal.
-export function refusalLine(
-  descriptor: Pick<KindDescriptor, "resource" | "group">,
-  failures: readonly ReadFailure[],
-): string[] {
+export function refusalLine(descriptor: PermissionKind, failures: readonly ReadFailure[]): string[] {
   return failures.some((failure) => failure.refused)
     ? [`Reading them takes ${permissionOf(descriptor)}, in those namespaces or over the whole cluster.`]
     : [];
@@ -701,6 +725,8 @@ const FEEDS_WORDS: Record<
     | "claim-machines"
     | "claim-addresses"
     | "claim-pools"
+    | "provider-clusters"
+    | "provider-machines"
   >,
   string
 > = {
@@ -790,6 +816,10 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the Address column of the ${noun} of those namespaces reads N/A, and the page cannot tell which addresses of those namespaces have no claim.`;
     case "claim-pools":
       return `Until they can be read, the pools of this kind that the ${noun} of those namespaces name are text, and the Status column does not say whether one is ready.`;
+    case "provider-clusters":
+      return "Until they can be read, the Clusters that each provider serves are not counted.";
+    case "provider-machines":
+      return "Until they can be read, the Clusters that a bootstrap provider serves, which their Machines name, are not counted.";
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }
@@ -1377,4 +1407,19 @@ export function listNoticesOfSources(
     ],
     notCounted: count === 0 && failed.length > 0,
   };
+}
+
+// The notices of the Clusters and of the Machines of the page of the providers, over its table (SPEC-0016, P11, "The
+// states that are not the happy one"): each that the page holds back, with the message of each answer and the
+// permission, and those that it read once and does not follow (SPEC-0004, P19, P34). None gives the page a row.
+export function servedClustersNotices(
+  state: ReadsState,
+  kinds: readonly (KindDescriptor & { readonly key: string })[],
+): Notice[] {
+  return [
+    ...contextNotices(state, kinds, "providers"),
+    ...[pastBudgetNotice(state, kinds), contextReadOnceNotice(state, kinds, kinds)].filter(
+      (notice): notice is Notice => notice !== undefined,
+    ),
+  ];
 }

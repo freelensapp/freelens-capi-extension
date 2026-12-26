@@ -140,6 +140,33 @@ export const PROVIDER_WORDS = {
   clustersNotServed: "The providers are read only where the cluster serves the Clusters at v1beta2.",
 } as const;
 
+// The words of the page of the providers (SPEC-0016, P5, P6, P12, "The page and its list", "The states that are not the
+// happy one"): what the title of the column Clusters says of the filter; why a cell has no value, by the column; what a
+// search that matches no provider says; and what the details say of a label with no provider, or with none any more.
+export const PROVIDERS_PAGE_WORDS = {
+  clustersNote: "The Clusters of the namespaces that the filter selects. The filter leaves out no provider.",
+  noClusterField: "No field of a Cluster names a provider of this type.",
+  noClusterServed: "No Cluster read in the namespaces selected names a kind of this provider.",
+  clustersNotServed: "This cluster serves no Cluster at v1beta2, so none is counted.",
+  machinesNotServed: "This cluster serves no Machine at v1beta2, which names the bootstrap provider of a Cluster.",
+  notCounted: (noun: string, permission: string | undefined) =>
+    `The ${noun} could not all be read in the namespaces selected${permission === undefined ? "." : `: reading them takes ${permission}.`}`,
+  inventoryNoStatus: "The inventory of clusterctl records no status.",
+  noOperatorObject: "No object of the Cluster API Operator names this provider.",
+  deleting: (kind: string) => `This ${kind} is being deleted, and has no health.`,
+  noMessage: "No condition says more, and no controller is not available.",
+  controllerNoReason: "The controller is not available, and no reason is written.",
+  noAge: "No object records this provider.",
+  noMatch: (text: string) => `No providers match ${text}`,
+  clustersNotSearched: "The names of the Clusters were not all searched, since they could not all be read.",
+  contractReported: (contract: string) => `reported ${contract}`,
+  notFound: (label: string) => `No provider ${label} was found.`,
+  gone: "This provider is not there any more.",
+  definitionsNotListed:
+    "The definitions of this cluster could not be listed, so the kinds and the contracts of the providers, and the Clusters that each serves but the core, are not known.",
+  definitionsPermission: "Listing them takes list on customresourcedefinitions of apiextensions.k8s.io.",
+} as const;
+
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
 // "Words"): the three answers of the topology of its Cluster, and, for a control plane, which is no entry of a list of
 // its topology, "no topology found" in the place of the third (SPEC-0011, P8); that of the MachineDeployment that

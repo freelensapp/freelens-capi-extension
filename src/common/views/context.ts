@@ -425,8 +425,7 @@ function providerAvailabilityOf(deployments: readonly DeploymentAvailability[]):
 // the others still give theirs, in the state `held`, so that the model notes each controller that it does not know and
 // marks nothing for it. A read that is not followed gives what it read, and its time. A context with no read
 // of the providers gives no `controllers`, which the model notes as not read.
-function controllersOf(objects: ContextObjects): Controllers {
-  const { providers } = objects;
+export function controllersOf({ providers }: Pick<ContextObjects, "providers">): Controllers {
   const record: Record<string, ControllerAvailability> = {};
 
   if (providers === undefined) return { state: "not-read", record, version: "not-read", readOnceAt: undefined };

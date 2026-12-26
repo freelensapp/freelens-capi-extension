@@ -50,9 +50,9 @@ export interface ProviderSource extends KindDescriptor {
 
 // What the read of the providers holds, for the context of every view: its sources, none until it has built its
 // stores, as while no view holds it or the cluster does not serve the Clusters at v1beta2; and, apart from them, the
-// `Provider` objects of `clusterctl`, the inventory, while the overview holds the read and the cluster serves the kind,
-// which no view takes `controllers` from, so that no function of `controllers`, of the lines of the details or of the
-// notices reads it (P3, P20).
+// `Provider` objects of `clusterctl`, the inventory, while the overview or the page of the providers holds the read
+// (SPEC-0016, P13) and the cluster serves the kind, which no view takes `controllers` from, so that no function of
+// `controllers`, of the lines of the details or of the notices reads it (P3, P20).
 export interface ProvidersObjects {
   readonly sources: readonly ProviderSource[];
   readonly inventory?: ProviderSource;

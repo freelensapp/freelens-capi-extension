@@ -53,8 +53,6 @@ import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
 import {
   clustersWords,
   contractWords,
-  controllerSourceLines,
-  controllerWhy,
   kindsWords,
   namespaceWords,
   providerRows,
@@ -65,10 +63,10 @@ import {
   versionWords,
 } from "../../common/views/provider-rows";
 import { providersVersion } from "../../common/views/providers";
-import { countReadOf, failureOf, isListReady, listNotices, listOutcome, TIME } from "../../common/views/read-state";
+import { countReadOf, isListReady, listNotices, listOutcome } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { Instant, MarkView } from "../components/marks";
+import { MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
@@ -89,11 +87,20 @@ import {
 } from "./clusters-page-v1beta2";
 import { replaceCount } from "./kind-list";
 import styles from "./overview-page.module.scss";
+import {
+  ControllerView,
+  definitionsKey,
+  definitionsOf,
+  operatorServedWords,
+  ProvidersNoticeView,
+  useDefinitionsFailure,
+  Words,
+} from "./provider-parts";
 import { viewDoors } from "./view-doors";
 
 import type { ComponentProps } from "react";
 
-import type { ClusterObject, KubeObjectData } from "../../common/status/index";
+import type { ClusterObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { RowCells } from "../../common/views/cluster-cells";
 import type { ClusterRow, ContextIndex, StatusMemo } from "../../common/views/context";
@@ -103,8 +110,8 @@ import type { ChangeRow } from "../../common/views/overview-changes";
 import type { OverviewObject, Panel, PanelKind, PanelRead } from "../../common/views/overview-counts";
 import type { FilterButton, FilterCluster } from "../../common/views/overview-filter";
 import type { ReasonGroup, Reasons } from "../../common/views/overview-reasons";
-import type { ProviderDefinitions, ProviderRow, ProvidersNotice } from "../../common/views/provider-rows";
-import type { ReadsState } from "../../common/views/read-state";
+import type { ProviderRow, ProvidersNotice } from "../../common/views/provider-rows";
+import type { ReadFailure, ReadsState } from "../../common/views/read-state";
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { PageStore, ReadKind } from "../reads/page-stores";
@@ -570,29 +577,6 @@ export function nextChangeOf(
   return next;
 }
 
-// The definitions as the part of the providers reads them (P10, P15).
-function definitionsOf(): ProviderDefinitions {
-  const store = Renderer.K8sApi.crdStore;
-
-  return store.failedLoading
-    ? { state: "not-listed" }
-    : { state: "read", items: store.items as unknown as KubeObjectData[] };
-}
-
-// What the part of the providers reads of the definitions, as one text: whether they could be listed, and the name and
-// the version of each.
-function definitionsKey(definitions: ProviderDefinitions): string {
-  return definitions.state === "not-listed"
-    ? "not-listed"
-    : definitions.items
-        .map((definition) => {
-          const metadata = definition.metadata as { readonly name?: unknown; readonly resourceVersion?: unknown };
-
-          return `${String(metadata?.name ?? "")}@${String(metadata?.resourceVersion ?? "")}`;
-        })
-        .join(",");
-}
-
 // The parts
 
 // A part of the page, inside an error boundary of its own, the one of the host, keyed by the address of the page, so
@@ -983,99 +967,6 @@ function ChangesView({
   );
 }
 
-// A notice over the table of the part of the providers (P15).
-function ProvidersNoticeView({ notice }: { notice: ProvidersNotice }) {
-  const [before, after] = notice.text.split(TIME);
-
-  return (
-    <div className={styles.providersNotice} role="status" data-testid="capi-overview-providers-notice">
-      <div>
-        {before}
-        {after === undefined ? null : (
-          <>
-            {notice.at === undefined ? null : <LocaleDate date={new Date(notice.at)} />}
-            {after}
-          </>
-        )}
-      </div>
-      {notice.messages.map((message, index) => (
-        <div key={`${notice.id}-${index}`} className={styles.message}>
-          {message}
-        </div>
-      ))}
-      {notice.permission === undefined ? null : <div>{notice.permission}</div>}
-    </div>
-  );
-}
-
-// The column Controller (P10): Available, or Not available, with the instant since when where the status gives one,
-// the reason of a controller that is not available, and the source, a line for each Deployment and for each object of the
-// operator, whose namespace tells apart two of one name (SPEC-0016, P1); "Not known", always with why.
-function ControllerView({ row }: { row: ProviderRow }) {
-  const { controller } = row;
-
-  if (controller.state === "pending") return <Spinner />;
-
-  const sources = controllerSourceLines(row).map((line) => <div key={line}>{line}</div>);
-
-  if (controller.state === "not-known") {
-    return (
-      <MarkView
-        mark={{ word: "Not known", tone: "vague" }}
-        tooltip={
-          <div className={styles.tooltip}>
-            <div>{`Not known: ${controllerWhy(controller) ?? ""}`}</div>
-            {sources}
-          </div>
-        }
-        data-testid="capi-overview-controller"
-      />
-    );
-  }
-
-  const { availability: given } = controller;
-  const word = given.available === true ? "Available" : given.available === false ? "Not available" : "Not known";
-  const since = given.since === undefined ? undefined : ({ state: "written", text: given.since } as const);
-
-  return (
-    <MarkView
-      mark={{
-        word,
-        tone: given.available === true ? "ok" : given.available === false ? "error" : "vague",
-        ...(since === undefined ? {} : { since }),
-      }}
-      tooltip={
-        <div className={styles.tooltip}>
-          <div>
-            {word}
-            {since === undefined ? null : (
-              <>
-                {", since "}
-                <Instant since={since} />
-              </>
-            )}
-            {given.available === false && given.reason !== undefined ? `: ${given.reason}` : null}
-          </div>
-          {sources}
-        </div>
-      }
-      data-testid="capi-overview-controller"
-    />
-  );
-}
-
-function Words({ text, tooltip }: { text: string; tooltip: string | readonly string[] | undefined }) {
-  const lines = tooltip === undefined ? [] : typeof tooltip === "string" ? [tooltip] : tooltip;
-
-  return lines.length === 0 ? (
-    <>{text}</>
-  ) : (
-    <WithTooltip expandable={false} tooltip={<div className={styles.tooltip}>{lines.join("\n")}</div>}>
-      {text}
-    </WithTooltip>
-  );
-}
-
 // The providers (P10): a row for each provider, the count of its Clusters a door, every cell in the words of the
 // functions that the views of the providers share, the versions and the namespaces among them (SPEC-0016, P2); the
 // notices of the read over the table (P15), each once every read that the part says has ended, in their order, so that
@@ -1097,7 +988,11 @@ function ProvidersView({
   return (
     <section className={styles.part} data-testid="capi-overview-providers" aria-label="Providers">
       <h6 className={styles.partTitle}>{`Providers (${rows.length})`}</h6>
-      {ended ? notices.map((notice) => <ProvidersNoticeView key={notice.id} notice={notice} />) : null}
+      {ended
+        ? notices.map((notice) => (
+            <ProvidersNoticeView key={notice.id} notice={notice} testId="capi-overview-providers-notice" />
+          ))
+        : null}
       {!ended ? (
         <Spinner data-testid="capi-overview-providers-spinner" />
       ) : rows.length === 0 ? (
@@ -1148,7 +1043,7 @@ function ProvidersView({
                   <Words {...contractWords(row)} />
                 </TableCell>
                 <TableCell className={styles.controller}>
-                  <ControllerView row={row} />
+                  <ControllerView row={row} testId="capi-overview-controller" />
                 </TableCell>
                 <TableCell className={styles.number}>
                   {clusters.tooltip === undefined ? (
@@ -1359,7 +1254,8 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   // The reads of the page, for the details over it and the panel in the details of the host (P11; SPEC-0004, P16).
   useEffect(() => publishPageSource(source), [source]);
 
-  // The read of the providers, with the inventory of `clusterctl`, which the overview alone needs (P3, P20).
+  // The read of the providers, with the inventory of `clusterctl`, which the overview and the page of the providers alone
+  // need (P3, P20; SPEC-0016, P13).
   useEffect(() => holdProvidersRead({ inventory: true }), []);
 
   useEffect(() => model.reads.retain(layoutKey.split(" ")), [model, layoutKey]);
@@ -1565,37 +1461,9 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   );
 });
 
-// The answer of the cluster to a list of the definitions, while the store of definitions of the host could not list
-// them: the store keeps no message, so the state asks once, for one definition, for the message of the answer and
-// whether it is a refusal (P15). Undefined while the answer has not come, null when the list was answered.
-function useDefinitionsFailure(failed: boolean): ReturnType<typeof failureOf> | null | undefined {
-  const [answer, setAnswer] = useState<ReturnType<typeof failureOf> | null | undefined>(undefined);
-
-  useEffect(() => {
-    if (!failed) return undefined;
-
-    let live = true;
-
-    setAnswer(undefined);
-    Renderer.K8sApi.crdApi.list({}, { limit: 1 }).then(
-      () => {
-        if (live) setAnswer(null);
-      },
-      (error: unknown) => {
-        if (live) setAnswer(failureOf(error));
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [failed]);
-
-  return answer;
-}
-
 // The words of definitions that could not be listed, with the message of the answer and, for a refusal, the
 // permission (P15).
-function definitionsNotListedWords(answer: ReturnType<typeof failureOf> | null | undefined): string {
+function definitionsNotListedWords(answer: ReadFailure | null | undefined): string {
   const words =
     "The definitions of this cluster could not be listed, so whether it serves the kinds of the Cluster API Operator, and its providers, are not known";
 
@@ -1623,9 +1491,7 @@ const OverviewState = observer(
             clusters: [],
             machines: [],
           });
-    const operator = Renderer.K8sApi.crdStore.items.some((definition) =>
-      definition.getName().endsWith(".operator.cluster.x-k8s.io"),
-    );
+    const operator = operatorServedWords();
 
     return (
       <div className={styles.page} data-testid="capi-overview-page">
@@ -1639,11 +1505,7 @@ const OverviewState = observer(
               {". "}
               <code>clusterctl init</code>
               {", or the Cluster API Operator, installs it."}
-              {notListed
-                ? null
-                : operator
-                  ? " This cluster serves the kinds of the Cluster API Operator."
-                  : " This cluster serves no kind of the Cluster API Operator."}
+              {operator === undefined ? null : ` ${operator}`}
             </>
           ) : null}
         </div>

@@ -22,6 +22,7 @@ import {
   clusterRowOf,
   contextVersions,
   controlledMachinesOf,
+  controllersOf,
   controlPlaneRowOf,
   deploymentSetsOf,
   indexContext,
@@ -573,6 +574,21 @@ describe("the controllers, from the read of the providers (SPEC-0006, P10, P20)"
   function controllerMarks(status: { readonly freshness: readonly { readonly cause: string }[] }) {
     return status.freshness.filter((mark) => mark.cause === "Controller not available");
   }
+
+  it("are the same from the read of the providers alone, as the page of the providers takes them (SPEC-0016, P4)", () => {
+    const down = providersOf(source("deployments", [coreDown]), source("InfrastructureProvider", [docker]));
+    const held = providersOf(source("deployments", [], { state: "held", failures: [REFUSAL] }));
+
+    for (const providers of [down, held, READ_NO_DEPLOYMENT, providersOf()]) {
+      expect(controllersOf({ providers })).toEqual(indexContext(withInfrastructure(providers)).controllers);
+    }
+    expect(controllersOf({ providers: down })).toMatchObject({
+      state: "given",
+      record: { "cluster-api": { available: false }, "infrastructure-docker": { available: false } },
+    });
+    expect(controllersOf({ providers: held }).state).toBe("held");
+    expect(controllersOf({ providers: undefined }).state).toBe("not-read");
+  });
 
   it("come from the Deployments of a provider, by the label of each, with the reason that the cluster wrote", () => {
     const { context, inputs } = contextWith(providersOf(source("deployments", [coreDown])));

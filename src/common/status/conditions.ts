@@ -19,6 +19,7 @@
 import { parseConditionMessage } from "../parsers/condition-message";
 import { parseTime } from "../parsers/time";
 import { fieldOf, readCount, readFields, readList, readText, UNREADABLE } from "./fields";
+import { shownMessage } from "./shown-message";
 
 import type { ConditionMessage } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
@@ -92,7 +93,8 @@ export interface WeightedCondition {
   // The status as written: `True`, `False`, `Unknown` or any other text, undefined when it is not text.
   readonly status: string | undefined;
   readonly reason: string | undefined;
-  // The message as written, and its lines (SPEC-0003, P27).
+  // The message as written, but for the addresses that `shownMessage` cuts in those of the kinds of the operator
+  // (SPEC-0014, P12), and its lines (SPEC-0003, P27).
   readonly message: string | undefined;
   readonly parsedMessage: ConditionMessage;
   readonly lastTransitionTime: ParsedTime;
@@ -213,7 +215,13 @@ function readCondition(
   };
   const status = textOf("status");
   const reason = textOf("reason");
-  const message = textOf("message");
+  const written = textOf("message");
+  // The message of a condition of a kind of the operator can repeat an address of its `fetchConfig`: it is cut here,
+  // before the parser, so that no view has the text as written (SPEC-0014, P12; SPEC-0016, P7).
+  const message =
+    written !== undefined && OPERATOR_KINDS.includes(rules.kind ?? "")
+      ? shownMessage({ of: "operator" }, written)
+      : written;
   const severity = textOf("severity");
   const observed = readCount(fields.observedGeneration);
   const observedGeneration = observed === UNREADABLE ? undefined : observed;

@@ -715,6 +715,84 @@ describe("the columns of the list of the IP addresses (SPEC-0015, P2; SPEC-0004,
   });
 });
 
+// The list of the providers has ten columns, three of them of state (SPEC-0016, "The page and its list"). Its rows have
+// no cell of a menu, so the room of a row here is its own: what its columns took in Freelens 2.2.0, 958 px in a window
+// 1280 px wide and 701 px in one 1024 px wide (SPEC-0016, "Notes and deviations").
+describe("the columns of the list of the providers (SPEC-0016, The page and its list; SPEC-0004, P7)", () => {
+  const sheet = readFileSync(join(RENDERER, "pages", "providers-page.module.scss"), "utf8");
+  const columns = columnsOf(sheet);
+  const page = readFileSync(join(RENDERER, "pages", "providers-page.tsx"), "utf8");
+  const room = { at1280: 958, at1024: 701 };
+  const state = ["activity", "condition", "status"];
+  const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
+
+  it("have a rule each, for the class that the page gives them", () => {
+    const head = /export const COLUMNS = \[([\s\S]*?)\n\] as const;/.exec(page)?.[1] ?? "";
+    const given = [...head.matchAll(/className: styles\.(\w+)/g)].map((match) => match[1]);
+
+    expect(given).toHaveLength(10);
+    expect([...columns.keys()].sort()).toEqual(given.sort());
+  });
+
+  it("have a minimum each, at most the basis, and all shrink but the Age", () => {
+    for (const [name, column] of columns) {
+      expect(column.minWidth, name).toBeDefined();
+      expect(pixelsOf(column.minWidth), name).toBeLessThanOrEqual(pixelsOf(column.basis));
+    }
+    for (const name of [...columns.keys()].filter((column) => column !== "age")) {
+      expect(shrinkOf(name), name).toBeGreaterThan(0);
+    }
+    expect(columns.get("age")).toMatchObject({ grow: 0, shrink: 0 });
+  });
+
+  it("give their room the namespace first and the three of state last", () => {
+    const others = [...columns.keys()].filter((column) => column !== "age" && !state.includes(column));
+
+    for (const name of others) {
+      if (name !== "namespace") expect(shrinkOf("namespace"), name).toBeGreaterThan(shrinkOf(name));
+      for (const last of state) expect(shrinkOf(last), `${last} and ${name}`).toBeLessThan(shrinkOf(name));
+    }
+  });
+
+  it("fit at their bases in a row of a window 1280 px wide, and at their smallest in one of a window 1024 px wide", () => {
+    const bases = [...columns.values()].map((column) => pixelsOf(column.basis));
+
+    expect(sumOf(bases)).toBeLessThanOrEqual(room.at1280);
+    expect(sumOf([...columns.values()].map(smallestOf))).toBeLessThanOrEqual(room.at1024);
+  });
+
+  // The bases leave some room at 1280 px, which the columns share by their grow factors. A word needs that of its letters
+  // and 16 px of the cell, and in a mark 14 px of the badge.
+  it.each([
+    ["control-plane-kubeadm", "name", 160],
+    ["infrastructure-docker", "name", 147],
+    ["Not recorded", "recordedBy", 98],
+    ["Not available", "controller", 112],
+    ["Unhealthy", "condition", 93],
+  ])('hold "%s" whole in the column %s of a window 1280 px wide, from %s px', (_word, name, pixels) => {
+    const all = [...columns.values()];
+    const left = room.at1280 - sumOf(all.map((column) => pixelsOf(column.basis)));
+    const column = columns.get(name);
+    const part = (column?.grow ?? 0) / sumOf(all.map(({ grow }) => grow));
+
+    expect(pixelsOf(column?.basis) + left * part).toBeGreaterThanOrEqual(pixels);
+  });
+
+  // The table of the host scrolls inside the page, which keeps its header and its notices in place: each box from the
+  // page to the table may shrink below its content.
+  it.each([".page", ".list"])(
+    "are in a table that scrolls in the height of %s, a flexible column that may shrink",
+    (selector) => {
+      const rule = declarationsOf(sheet, selector);
+
+      expect(rule).toMatch(/display: flex;/);
+      expect(rule).toMatch(/flex-direction: column;/);
+      expect(rule).toMatch(/min-height: 0;/);
+    },
+  );
+});
+
 // The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fill, minmax(<n>px, 1fr))`.
 function gridMinimumOf(declarations: string): number {
   const match = /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);

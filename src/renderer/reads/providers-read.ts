@@ -19,9 +19,10 @@
 //   2026-11-30;
 // - the seven kinds of the Cluster API Operator that the cluster serves, each through a store of the extension's own
 //   class built with the API that the host registered for it, with no selector;
-// - the `Provider` objects of `clusterctl`, the inventory, only while the overview holds the read, through a store of
-//   the extension's own class built with the API that the host registered for the kind, with no selector, since every
-//   object of the kind is an entry of the inventory and the one of the fixtures carries no label (SPEC-0006, P3, C1).
+// - the `Provider` objects of `clusterctl`, the inventory, only while the overview or the page of the providers holds the
+//   read (SPEC-0016, P13), through a store of the extension's own class built with the API that the host registered for
+//   the kind, with no selector, since every object of the kind is an entry of the inventory and the one of the fixtures
+//   carries no label (SPEC-0006, P3, C1).
 //   Its store starts as the first holder that needs it takes the read and stops alone as the last of them lets it go,
 //   by the same microtask; it is apart from the sources of `controllers`, which no view takes from it (P20).
 //
@@ -119,7 +120,7 @@ function inventoryDescriptor(): KindDescriptor {
 }
 
 // What a holder needs of the read beside the Deployments and the kinds of the operator, which every view needs: the
-// inventory, which the overview alone needs (P20).
+// inventory, which the overview and the page of the providers need (P20; SPEC-0016, P13).
 export interface ProvidersNeeds {
   readonly inventory?: boolean;
   // The clock of the read, for the time of a read that is not followed; the first holder gives it.
@@ -520,8 +521,9 @@ const current = observable.box<ProvidersRead | undefined>(undefined, { deep: fal
 
 // Takes the read of the providers, for an effect of a view, and returns the function that lets it go. The read is
 // built and started when no view holds it; the last holder lets it go by a microtask, which ends it only if no view
-// holds it then (H17). A holder that needs the inventory, the overview alone, says so, and the store of the inventory
-// starts as the first such holder takes the read and stops alone, by the same microtask, as the last lets it go.
+// holds it then (H17). A holder that needs the inventory, the overview or the page of the providers, says so, and the
+// store of the inventory starts as the first such holder takes the read and stops alone, by the same microtask, as the
+// last lets it go.
 export function holdProvidersRead(needs: ProvidersNeeds = {}): () => void {
   let read = current.get();
 

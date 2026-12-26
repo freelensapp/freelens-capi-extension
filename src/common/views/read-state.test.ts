@@ -18,6 +18,8 @@ import {
   pastBudgetNotice,
   permissionOf,
   reduceReads,
+  refusedPermissionOf,
+  servedClustersNotices,
   TIME,
   treeNotices,
   WATCH_BUDGET,
@@ -2430,5 +2432,101 @@ describe("the notices of the page of the IP addresses (SPEC-0015, The states tha
     }
     expect(permissionOf(context[2])).toBe("get, list and watch on ipaddresses of ipam.cluster.x-k8s.io");
     expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
+describe("the notices of the Clusters and of the Machines of the page of the providers (SPEC-0016, P11, The states that are not the happy one)", () => {
+  const served = [
+    { ...clusters, feeds: "provider-clusters" },
+    { ...machines, feeds: "provider-machines" },
+  ] as const;
+  const CLUSTERS_LEFT_OUT = "Until they can be read, the Clusters that each provider serves are not counted.";
+  const MACHINES_LEFT_OUT =
+    "Until they can be read, the Clusters that a bootstrap provider serves, which their Machines name, are not counted.";
+  const read = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"]), ...load(MACHINES, 2, ["a", "b"])]);
+
+  it("are none before the reads start, while they run and once both kinds are read and followed", () => {
+    expect(servedClustersNotices(NO_READS, served)).toEqual([]);
+    expect(servedClustersNotices(run([FILTER_AB]), served)).toEqual([]);
+    expect(servedClustersNotices(read, served)).toEqual([]);
+  });
+
+  it("say the Clusters refused in one of two namespaces, with the message of the answer, the permission and what is not counted", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], [REFUSED_B]), ...load(MACHINES, 2, ["a", "b"])]);
+
+    expect(servedClustersNotices(state, served)).toEqual([
+      {
+        id: "kind:Cluster",
+        tone: "warning",
+        title: "The Clusters could not all be read",
+        messages: [REFUSED_B.message],
+        lines: [
+          "Reading them takes list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+          CLUSTERS_LEFT_OUT,
+        ],
+        at: undefined,
+      },
+    ]);
+    expect(refusedPermissionOf(state, served[0])).toBe("list and watch on clusters of cluster.x-k8s.io");
+    expect(refusedPermissionOf(state, served[1])).toBeUndefined();
+  });
+
+  it("say the Machines alone where they failed, with no permission, since the cluster refused nothing", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"]), ...load(MACHINES, 2, ["a", "b"], [FAILED])]);
+
+    expect(servedClustersNotices(state, served)).toMatchObject([
+      { id: "kind:Machine", messages: [FAILED.message], lines: [MACHINES_LEFT_OUT] },
+    ]);
+    expect(refusedPermissionOf(state, served[1])).toBeUndefined();
+  });
+
+  it("say each kind held back once, the Clusters first, and a refresh that failed with the permission that it was refused", () => {
+    const state = run(
+      [
+        { type: "refresh-failed", kind: CLUSTERS, failure: REFUSED_A, at: 9000 },
+        { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 9001 },
+      ],
+      read,
+    );
+
+    expect(servedClustersNotices(state, served).map((notice) => [notice.id, notice.at])).toEqual([
+      ["kind:Cluster", 9000],
+      ["kind:Machine", 9001],
+    ]);
+    expect(refusedPermissionOf(state, served[0])).toBe("list and watch on clusters of cluster.x-k8s.io");
+  });
+
+  const once = (kind: string, id: number, change: Partial<Extract<ReadEvent, { type: "load-ended" }>>): ReadEvent[] => [
+    { type: "load-started", kind, id, namespaces: ["a", "b"] },
+    { type: "load-ended", kind, id, overWholeCluster: false, followed: false, at: 5000 + id, ...change },
+  ];
+
+  it("say in one notice what is read once over the whole cluster and not followed (SPEC-0004, P34)", () => {
+    const state = run([
+      { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true },
+      ...once(CLUSTERS, 1, { overWholeCluster: true }),
+      ...once(MACHINES, 2, { overWholeCluster: true }),
+    ]);
+
+    expect(servedClustersNotices(state, served)).toMatchObject([
+      {
+        id: "kinds:read-once",
+        tone: "info",
+        title: `The Clusters and the Machines were read once, at ${TIME}, over the whole cluster, and are not followed`,
+        at: 5001,
+      },
+    ]);
+  });
+
+  it("say what is past the budget of the watches of the page (SPEC-0004, P19), and none of it as the rows of the list", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"]), ...once(MACHINES, 2, { pastBudget: true })]);
+
+    expect(servedClustersNotices(state, served)).toMatchObject([
+      {
+        id: "kinds:not-followed",
+        tone: "info",
+        title: `The Machines were read once, at ${TIME}, and are not followed`,
+      },
+    ]);
   });
 });

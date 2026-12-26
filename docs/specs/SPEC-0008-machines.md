@@ -2356,3 +2356,8 @@ in a light theme; the others ran after it ("The planted runs", above).
   is a child more of the root entry, with the order 120, after the orders that
   the kinds of the rows before it in the roadmap take. The runtime extensions
   take 130 with the fourth pull request of SPEC-0015.
+- Amended by SPEC-0016, P12, with its second pull request, for P10: the page of
+  the providers takes the order 140, after those that P10 and the later specs
+  leave to the other pages of M2, and is the last child of the root entry. It
+  lists the providers and not the objects of a kind, so it is the one child that
+  stands for no kind, beside the overview.

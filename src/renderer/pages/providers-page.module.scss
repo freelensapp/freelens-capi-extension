@@ -1,0 +1,150 @@
+// The page of the providers (SPEC-0016, "The page and its list"). The view authors no color.
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--contentColor);
+}
+
+.header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1em;
+  padding: 1em;
+}
+
+// The notices over the table (SPEC-0016, P11).
+.notices {
+  flex: 0 0 auto;
+  padding: 0 1em;
+}
+
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  // The table of the host scrolls its rows under its head, in the height that the page leaves it.
+  > :global(.Table) {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  // The columns, by the method of the list of the control planes (`control-planes-page.module.scss`), the three of state
+  // shrinking last. The numbers are in em of the font of the list, 14 px. Its rows have no cell of a menu, so a row has
+  // for its ten columns 958 px in a window 1280 px wide and 701 px in one 1024 px wide: the bases add up to 63.15em,
+  // 884 px, and the minimums to 43.75em, 613 px, so that every column but the Age grows past its basis at 1280 px, and
+  // nothing scrolls sideways at 1024 px.
+  //
+  // The widths were measured in Freelens 2.2.0 while the Name had 9em, Recorded by 6.4em, the Controller 8em, the
+  // Condition 7.25em and the Status 5.5em: in the order of the columns 144, 90, 76, 95, 73, 118, 97, 107, 95 and 63 px at
+  // 1280 px, and 92, 68, 36, 67, 45, 89, 79, 95, 67 and 63 px at 1024 px, and nothing scrolled sideways. At 1280 px they
+  // cut "Not recorded" and the names "infrastructure-docker" and "control-plane-kubeadm": the Name and Recorded by took
+  // the room of those words from the Controller, which keeps that of "Not available", from the Condition and from the
+  // Status, and the sum is the same (SPEC-0016, "Notes and deviations").
+  :global(.Table) :global(.TableCell) {
+    white-space: nowrap;
+    overflow: hidden;
+
+    &.name {
+      flex: 3 1 10.2em;
+      min-width: 5em;
+    }
+
+    &.version {
+      flex: 1 0.75 6em;
+      min-width: 4.75em;
+    }
+
+    &.namespace {
+      flex: 1 2 5em;
+      min-width: 2.5em;
+    }
+
+    &.recordedBy {
+      flex: 1 1 6.65em;
+      min-width: 4em;
+    }
+
+    &.clusters {
+      flex: 0.5 1.5 5em;
+      min-width: 3em;
+    }
+
+    &.controller {
+      flex: 1 0.75 7.6em;
+      min-width: 4.75em;
+    }
+
+    &.activity {
+      flex: 1 0.5 6.5em;
+      min-width: 4.75em;
+    }
+
+    &.condition {
+      flex: 1 0.25 7.1em;
+      min-width: 6.5em;
+    }
+
+    &.status {
+      flex: 3 0.5 4.6em;
+      min-width: 4em;
+    }
+
+    &.age {
+      flex: 0 0 4.5em;
+      min-width: 4.5em;
+    }
+  }
+}
+
+// The titles of the head are cut as the cells are, with an ellipsis (`control-planes-page.module.scss`).
+.list :global(.TableHead) :global(.TableCell) > :global(.content) {
+  min-width: 0;
+}
+
+// A state in the place of the rows, or before the list.
+.state {
+  padding: 1em;
+}
+
+.title {
+  margin: 0;
+}
+
+// The count of the rows, between the title and the filter, as in the header of the lists of the host.
+.count {
+  flex: 1 0 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tooltip {
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+// The name of a row, a button that opens the details, so that the keyboard reaches them (SPEC-0004, P13).
+.nameButton {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nameButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}

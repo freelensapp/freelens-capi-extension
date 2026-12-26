@@ -319,6 +319,9 @@ object of the operator is shown, in the list as here, cut in one place of the
 code, the function `shownMessage` of `src/common/status/shown-message.ts`
 (SPEC-0014, P12), which the model calls where it reads a condition: each address
 shows its scheme, its host and its port alone, the rest as written (fact 9).
+Where an address ends, and when its scheme alone shows, was amended, as the
+maintainer decided on 2026-12-26; a part of a user or of a password can still
+show, in the cases that SPEC-0014 lists (P12, "Notes and deviations").
 
 **P8.** Proposed: "Kinds" is a table of the definitions that carry the label:
 Kind, Group, Served versions, Storage version, Contract. A kind that has a page
@@ -671,3 +674,124 @@ Decided while implementing the first pull request, under the delegation for M2:
 Not checked in the first pull request: the rows with an object of the operator in
 the running extension, since no cluster of the tests holds one before the fourth;
 the unit cases alone prove them.
+
+Decided while implementing the second pull request, under the delegation for M2:
+
+- **No Events in the details.** Every drawer of the extension that shows one
+  object has the section Events (SPEC-0017, P1). A provider is a label and no
+  object, so its drawer has none, as "Scope" here and SPEC-0017, "Scope" say;
+  nor has it the metadata of the host.
+- **A provider that serves no Cluster** ("The page and its list") reads 0 in the
+  column Clusters, and its tooltip says that no Cluster read in the namespaces
+  selected names a kind of it. The reads ended, so 0 is the answer; N/A stays
+  for what was not counted. The overview keeps the N/A of SPEC-0006, P10.
+- **One namespace held back** (P11) among those selected makes the count N/A in
+  every row, and not smaller: a number that leaves out a namespace would read as
+  the whole.
+- **The Clusters and the Machines** (P13) are read through `PageReads`, so
+  within the budget of the watches of a page (SPEC-0004, P19), the Clusters
+  first: past it, their notice says what was read once, as over any list.
+- **More than one object of the operator** (P5): of two objects whose healths
+  rank the same, the first by namespace, then by name, gives Condition and
+  Status. An activity that two of them have shows once, in the order of the
+  model, and Idle only where every object is idle, since the line of each says
+  its own.
+- **The Status that is N/A** (P5) says why. An object of the operator that is
+  being deleted has no health (SPEC-0003, P14), and the tooltip says that it is
+  being deleted. Where no condition says more and the controller is not known
+  since a source was not read whole, the tooltip gives that reason, and never
+  that no controller is not available (P11). A controller that is not available
+  and writes no reason is said to be so.
+- **No object of the operator** (P5, P11): the two sentences of P5, and that of
+  the Age, hold where the sources were read whole. While a kind of the operator
+  was refused, held back or read in some namespaces alone, and on a cluster where
+  the read does not start, Activity, Condition and Status say the sentence that
+  Recorded by says for it, after "The inventory of clusterctl records no status."
+  where an entry names the provider; the Age, and the type of a label with no
+  prefix of one, say that of the inventory too.
+- **The rows with no value** come last in the ascending sort alone, as "The page
+  and its list" asks: the host reverses the whole order for the other one, where
+  they come first.
+- **The count of the rows** has the words of the lists of the host, "<n> items"
+  or "1 item", and "Filtered: <x> / <y>" under a search; none shows while the
+  rows load, and none over a list with no row, whose sentence says what is
+  known.
+- **The definitions that could not be listed** give one notice over the table,
+  with the message of the answer and `list` on `customresourcedefinitions` of
+  `apiextensions.k8s.io`, whether the answer is a refusal or another failure.
+- **The first rows** (P13) wait, beside `providersPartEnded`, for the effect by
+  which the page takes the read. Another view can hold that read without the
+  inventory, and its state would give, for one render, rows that no entry
+  records.
+- **The APIs of the Clusters and of the Machines** (P13) come from the registry
+  of the host, as those of the read of the providers do, and not from its stores:
+  an API that the host registers before its store would be missed.
+- **Clusters for a type that is not known** ("The page and its list") says the
+  sentence of the overview, and not that no field of a Cluster names a provider
+  of this type, which nobody knows there.
+- **The Status and an empty message** (P5): a condition with a reason and an
+  empty message gives its reason, as the lists of the other kinds do (SPEC-0004,
+  P11), which P5 follows; P5 names the message alone, and an N/A would say that
+  no condition says more.
+- **The namespaces of a refusal** (P11) of the Clusters or of the Machines are
+  not named in the cells: a load of several namespaces is held back whole, and
+  its answers do not say in a field which one refused. The cell gives the noun
+  and the permission, and the notice over the table the message of each answer.
+- **The permission of the Clusters and of the Machines** is `list` and `watch`,
+  as "The reads" says, in the cells and in their notice, where the other pages
+  say `get` too: this page gets none of them by its name.
+- **The search** (P6) matches the versions and the contracts themselves, and not
+  the words "wanted", "inventory" and "reported" beside them, nor an N/A. It
+  matches a contract that an object of the operator alone reports too. It does
+  not take the focus as the page opens, as that of the tree, so that Escape
+  closes details that an address opened.
+- **A cluster that does not serve the Clusters at `v1beta2`** has no namespace
+  filter in the header, since nothing is counted there.
+- **The Age** is the component of the host for the age of an object, given the
+  oldest creation time alone.
+- **No KubeadmConfig** is named for a list by the page, its details, its cells or
+  its read of the Clusters: `src/renderer/read-only.test.ts` holds them to the
+  decision of 2026-12-08, that only the tree lists that kind.
+- **The status in the details** (1) is the Status section of a node of the tree,
+  one for each object of the operator, headed by its kind, its namespace and its
+  name when there is more than one. No second section is written.
+- **`provider-details.ts`** starts with this pull request and not with the
+  third: it holds the Contract of the Summary and what the drawer shows for a
+  label.
+- **The parameter `details`** (P12) has no form to refuse, as
+  `<namespace>/<name>` has: any text is a label, and one that no row holds is
+  not found.
+- **A row that left while its details were open** ("The states that are not the
+  happy one") is said to be gone only while every source was read whole.
+  Otherwise the source that was not could still name the provider (P11), so the
+  details say that it was not found, with the notices, over what they showed.
+- **The cut of an address** (SPEC-0014, P12) follows the rules that this pull
+  request wrote there, as the maintainer decided on 2026-12-26, with what can
+  still show. With no quote before the address it takes a full stop, a comma or
+  a closing parenthesis that a sentence puts after it too: what is lost is a
+  sign. The default port of a scheme is not shown, since the address without it
+  says the same.
+- **The widths of the list** were worked out from those of the list of the
+  control planes by the same method, then measured in Freelens 2.2.0, in windows
+  1024 px, 1280 px and 1600 px wide: nothing scrolled sideways, but at 1280 px
+  "Not recorded" and the names of two providers of Cluster API,
+  "infrastructure-docker" and "control-plane-kubeadm", were cut. The Name and
+  Recorded by took the room of those words from the Controller, which keeps that
+  of "Not available", from the Condition and from the Status, and the sum is the
+  same; what each column has now is worked out from that measure, and was not
+  measured again. "Provisioning", the activity of a provider that the operator
+  is installing, is still cut there, whole in its tooltip. The numbers stand in
+  one place, `src/renderer/pages/providers-page.module.scss`, and change there
+  alone.
+
+Looked at by hand in the second pull request, in Freelens 2.2.0, in windows of
+those three widths, in a dark theme and in a light one: the list and the Summary
+of `infrastructure-docker`, on a cluster with five providers and no object of
+the operator. Not checked: the two by a session, which comes with the fourth;
+the cells Activity, Condition and Status and the cut of an address on a cluster,
+since no cluster of the tests holds an object of the operator before then; and
+the order of the rows in the host, which the unit cases prove through the values
+that each column sorts by.
+No case holds that the rows of a cluster that does not serve the Clusters at
+`v1beta2` ignore a read of the providers that another view holds: that read has
+no source there, so there is nothing to ignore.

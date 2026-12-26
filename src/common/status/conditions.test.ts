@@ -584,3 +584,58 @@ describe("a field of the wrong type", () => {
     expect(result.state === "read" && result.conditions.some((condition) => condition.olderGeneration)).toBe(false);
   });
 });
+
+// The error of a phase of the operator, which repeats the address of its `fetchConfig` (SPEC-0016, fact 9), made up.
+describe("the message of a condition of a kind of the operator (SPEC-0014, P12; SPEC-0016, P7)", () => {
+  const MESSAGE =
+    "failed to fetch https://reader:made-up-password@git.example/made-up-path?token=made-up-query\n* once more";
+  const HIDDEN = ["reader", "made-up-password", "made-up-path", "made-up-query"];
+  const NOW = { now: Date.parse("2026-01-02T00:00:00Z") };
+  const failing = (kind: string) =>
+    ({
+      apiVersion: "operator.cluster.x-k8s.io/v1alpha2",
+      kind,
+      metadata: { name: "demo", namespace: "demo", uid: "uid-demo", resourceVersion: "1" },
+      status: {
+        conditions: ["ProviderInstalled", "ProviderUpgraded", "Ready"].map((type) => ({
+          type,
+          status: "False",
+          reason: "ComponentsFetchError",
+          message: MESSAGE,
+          lastTransitionTime: "2026-01-01T00:00:00Z",
+        })),
+      },
+    }) as KubeObjectData;
+
+  it.each([
+    "CoreProvider",
+    "BootstrapProvider",
+    "ControlPlaneProvider",
+    "InfrastructureProvider",
+    "AddonProvider",
+    "IPAMProvider",
+    "RuntimeExtensionProvider",
+  ])("is cut before the parser, so that neither the conditions nor the outcome of a %s hold it as written", (kind) => {
+    const conditions = conditionsOf(failing(kind), NOW);
+    const status = statusOf(failing(kind), NOW);
+
+    expect(conditions.state === "read" && conditions.conditions.map((condition) => condition.message)).toEqual(
+      Array.from({ length: 3 }, () => "failed to fetch https://git.example\n* once more"),
+    );
+    expect(conditions.state === "read" && conditions.conditions[0].parsedMessage).toMatchObject({
+      state: "read",
+      lines: [{ written: "failed to fetch https://git.example" }, { written: "* once more" }],
+    });
+    expect(status.health).toMatchObject({ health: "Unhealthy", issues: [{}, {}, {}] });
+    for (const hidden of HIDDEN) {
+      expect(JSON.stringify(conditions)).not.toContain(hidden);
+      expect(JSON.stringify(status)).not.toContain(hidden);
+    }
+  });
+
+  it("is that of those kinds alone: a condition of a Cluster keeps the same message as written (SPEC-0003, P27)", () => {
+    expect(conditionOf(withCondition(healthy.cluster, "Available", { message: MESSAGE }), "Available").message).toBe(
+      MESSAGE,
+    );
+  });
+});

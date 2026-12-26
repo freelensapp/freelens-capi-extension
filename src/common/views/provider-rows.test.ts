@@ -18,7 +18,7 @@ import {
   providerDeployment,
   source as readSource,
 } from "../../../test/provider-sources";
-import { statusOf } from "../status/index";
+import { conditionsOf, statusOf } from "../status/index";
 import {
   clustersWords,
   contractsDeclared,
@@ -1123,6 +1123,10 @@ describe("every object that names a provider (SPEC-0016, P1)", () => {
         namespace: "capd-system",
         createdAt: "2026-01-01T00:00:00Z",
         status: statusOf(
+          { ...object, status: { ...(object.status as object), contract: "v1beta2" } } as KubeObjectData,
+          { now: 0 },
+        ),
+        conditions: conditionsOf(
           { ...object, status: { ...(object.status as object), contract: "v1beta2" } } as KubeObjectData,
           { now: 0 },
         ),

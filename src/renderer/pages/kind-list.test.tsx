@@ -9,6 +9,7 @@ import { hostObject, serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
 import {
+  ActivityCellView,
   ClusterCellView,
   ClusterChip,
   KindChip,
@@ -294,5 +295,23 @@ describe("the cell of a text with the lines of its tooltip (SPEC-0009, P3, P4; S
 
     expect(screen.getByTestId("the-cell").textContent).toBe("None");
     expect(screen.queryByTestId("the-cell-tooltip")).toBeNull();
+  });
+});
+
+describe("the cell of the activities", () => {
+  it("adds in its tooltip, after a line for each activity, what its page gives it, and nothing with none (SPEC-0016, P5)", () => {
+    const cell = { marks: [{ word: "Idle", tone: "vague" }], sort: 0 } as const;
+
+    render(
+      <ActivityCellView cell={cell} cellTestId="a-kind">
+        <p>of each object</p>
+      </ActivityCellView>,
+    );
+    expect(screen.getByTestId("a-kind-activities").textContent).toBe("Idle");
+    expect(screen.getByTestId("a-kind-activities-tooltip").textContent).toBe("Idleof each object");
+    cleanup();
+
+    render(<ActivityCellView cell={cell} cellTestId="a-kind" />);
+    expect(screen.getByTestId("a-kind-activities-tooltip").textContent).toBe("Idle");
   });
 });

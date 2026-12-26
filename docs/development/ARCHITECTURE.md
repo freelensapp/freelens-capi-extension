@@ -26,8 +26,9 @@ else:
   counts decided under the delegation for M1 on 2026-11-30, and the kinds of
   the Cluster API Operator at `v1alpha2`, through stores of the extension's
   own, over the whole cluster, or, after a refusal there, in the namespaces of
-  the filter (`src/renderer/reads/providers-read.ts`); and, for the overview
-  alone, while it holds that read, the `Provider` objects of `clusterctl` at
+  the filter (`src/renderer/reads/providers-read.ts`); and, for the overview and
+  the page of the providers, while one of them holds that read, the `Provider`
+  objects of `clusterctl` at
   `v1alpha3`, the inventory, with no selector, in the same read, apart from
   the sources of `controllers` (SPEC-0006, P3, P20);
 - for a view of one Cluster whose namespace the page does not read, or reads
@@ -227,6 +228,14 @@ else:
   MachineHealthCheck, since no rule of the model of a claim reads one, and no
   KubeadmConfig, and it reads no Secret. It holds the read of the providers as
   the page of the Clusters does (SPEC-0006, P20);
+- for the page of the providers, whose rows are no objects of a kind but the
+  providers themselves, from the definitions and from the read of the providers
+  with its inventory, which it holds as the overview does (SPEC-0016, P1, P13):
+  the Clusters and the Machines, in the namespaces of the filter, for the
+  Clusters that each provider serves, through two stores of the extension's own,
+  built with the API that the host registered for each kind and never
+  registered, since no list layout loads them there (SPEC-0016, "The reads";
+  `src/renderer/reads/served-clusters-read.ts`);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives, and, for an IPAM pool
   whose definition carries no such label, at its storage version when it is
@@ -327,7 +336,9 @@ kubeconfig actions, which hand it only to the user who asked.
   the kinds read once. `PageReads` decides it for every page, with the pure
   functions of `src/common/views/read-state.ts`, and `listNotices` says it, or
   `listNoticesOfSources` for the page of the control planes, whose rows are of
-  several kinds: a page takes its adapters from the one and its notices from the
+  several kinds, or `servedClustersNotices` for that of the providers, to whose
+  rows the kinds that it reads give a number alone (SPEC-0016, P11): a page
+  takes its adapters from the one and its notices from the
   other, and decides nothing itself (SPEC-0004, P19, "Notes and deviations").
 - **The stores of a view of one Cluster.** The details of a Cluster, and the
   panel in the details of the host, take their Cluster and its context from the
@@ -392,15 +403,18 @@ kubeconfig actions, which hand it only to the user who asked.
   provider first, else the `Ready` of its object of the operator, so that the
   mark Controller not available reads the same on every view. A source that is
   refused or that fails is held back alone, and the model notes the
-  controllers that it does not know, with no notice over a list or a tree; the
-  details say it in one line after their notes. A read that is not followed, by
+  controllers that it does not know, with no notice over a list or a tree but on
+  the page of the providers, whose rows come from this read (SPEC-0016, P11);
+  the details say it in one line after their notes. A read that is not followed,
+  by
   the host or past those watches, keeps its marks, with its time and the notice
   of SPEC-0004, P34; the
   tree waits for the first read before it computes its expansion (SPEC-0006,
-  P3, P10, P20). A holder says what it needs: the overview alone needs the
-  `Provider` objects of `clusterctl` too, whose store starts as it takes the
-  read and stops alone, by the same microtask, as it lets it go, and which no
-  view takes `controllers` from, waits for or says in a line of the details.
+  P3, P10, P20). A holder says what it needs: the overview and the page of the
+  providers alone need the `Provider` objects of `clusterctl` too (SPEC-0016,
+  P13), whose store starts as the first of them takes the read and stops alone,
+  by the same microtask, as the last lets it go, and which no view takes
+  `controllers` from, waits for or says in a line of the details.
 - **Writes.** Each write has its own spec and a confirmation that names its
   target. A write on what a managed topology owns goes to the topology of
   the Cluster. The extension never writes a `status`, never removes a
