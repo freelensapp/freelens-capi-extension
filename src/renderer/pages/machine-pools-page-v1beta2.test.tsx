@@ -3,6 +3,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { listedRows, searchProblems } from "../../../integration/__tests__/list-search";
+import { EXPECTED_MACHINE_POOLS, MACHINE_POOL_STATES } from "../../../integration/__tests__/machine-pool-expectations";
+import { poolRowProblems } from "../../../integration/__tests__/machine-pools-checks";
+import {
+  MACHINE_POOL_LIST,
+  machinePoolDrawer,
+  machinePoolRows,
+} from "../../../integration/__tests__/machine-pools-page";
+import { locatorOf } from "../../../test/dom-locator";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -24,6 +33,8 @@ import { heldProvidersRead } from "../reads/providers-read";
 import { COLUMNS, MachinePoolPageSource, MachinePoolsPage, TABLE_ID } from "./machine-pools-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
+
+import type { Frame } from "playwright";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
@@ -90,6 +101,13 @@ const WITHOUT_MACHINES = "freelens-capi-pool-without-machines-mp-0-s48vb";
 const ORDER = [WITH_MACHINES, WITHOUT_MACHINES];
 const FIRST = `${POOLS}/${WITH_MACHINES}`;
 const FILTER = `${POOLS}/${POOLS}`;
+// The namespace of each state that a case opens.
+const NAMESPACES: Readonly<Record<string, string>> = {
+  "machine-pools": POOLS,
+  "machine-pool-without-machines": WITHOUT,
+  "no-status": NO_STATUS,
+  [MACHINE_POOL_STATES.state]: MACHINE_POOL_STATES.namespace,
+};
 const EVERY_DEFINITION = [
   ...DEFINITIONS,
   definition("machinepools.cluster.x-k8s.io", "cluster.x-k8s.io", "MachinePool"),
@@ -197,9 +215,7 @@ const refusal = (resource: string, namespace: string) =>
 // The page with the pools of machine-pools and of machine-pool-without-machines read, every store loaded, the store of
 // the infrastructure pools after the pools that name its kind; with a value of `cluster`, the page with the filter.
 async function opened(value = "", states = ["machine-pools", "machine-pool-without-machines"], filter?: string) {
-  const namespaces = states.map((state) =>
-    state === "machine-pools" ? POOLS : state === "no-status" ? NO_STATUS : WITHOUT,
-  );
+  const namespaces = states.map((state) => NAMESPACES[state]);
   const stores = serving();
   const param = detailsParam(value);
   const cluster = detailsParam(filter ?? "");
@@ -535,6 +551,127 @@ describe("the rows of the list (SPEC-0010, The list, P4, P5, P13)", () => {
     expect(within(row).getByTestId("capi-machine-pool-status-tooltip").textContent).toMatch(
       /Ready \(deprecated\): False, WaitingForReplicasReady$/,
     );
+  });
+
+  it("show the eight pools of machine-pool-states in the order of the list, each with its counters, its Nodes, its version, its activities, its health and what it rests on", async () => {
+    await opened("", [MACHINE_POOL_STATES.state]);
+
+    const props = lastLayout();
+    const textOf = (row: HTMLElement, cell: string) =>
+      within(row).queryByTestId(`capi-machine-pool-${cell}`)?.textContent ?? "N/A";
+    const names = [...props.items]
+      .map((item) => (props.sortingCallbacks.cluster(item) as string[])[1])
+      .sort((one, other) => (one < other ? -1 : 1));
+
+    expect(names).toEqual(EXPECTED_MACHINE_POOLS[MACHINE_POOL_STATES.state].map(({ name }) => name));
+    for (const expected of EXPECTED_MACHINE_POOLS[MACHINE_POOL_STATES.state]) {
+      const row = rowOf(expected.name);
+
+      expect(
+        {
+          name: expected.name,
+          replicas: textOf(row, "replicas"),
+          nodes: textOf(row, "nodes"),
+          condition: textOf(row, "health"),
+          status: textOf(row, "status"),
+        },
+        expected.name,
+      ).toEqual({
+        name: expected.name,
+        replicas: expected.replicas,
+        nodes: expected.nodes,
+        condition: expected.condition,
+        status: expected.status,
+      });
+      expect(textOf(row, "version")).toContain(expected.version);
+      expect(
+        within(row)
+          .getAllByTestId("capi-machine-pool-activity")
+          .map((mark) => expected.activities.find((word) => mark.textContent?.startsWith(word))),
+      ).toEqual(expected.activities);
+    }
+  });
+
+  it("are read by the readers of the session of the MachinePools, by the test ids and the attribute that the page writes, as the session expects them", async () => {
+    const states = Object.keys(NAMESPACES);
+
+    await opened("", states);
+
+    const page = locatorOf(document.body).getByTestId(`${MACHINE_POOL_LIST.pageTestId}-page`);
+    const rows = await machinePoolRows(page);
+    const expected = states.flatMap((state) =>
+      EXPECTED_MACHINE_POOLS[state].map((pool) => ({ namespace: NAMESPACES[state], pool })),
+    );
+
+    expect(rows).toHaveLength(expected.length);
+    for (const { namespace, pool } of expected) {
+      const read = rows.find((row) => row.namespace === namespace && row.name === pool.name);
+
+      if (read === undefined) throw new Error(`No row of ${namespace}/${pool.name}`);
+      expect(poolRowProblems(read, pool)).toEqual([]);
+      expect([read.cluster === "", read.clusterIsLink]).toEqual([false, true]);
+    }
+    // What the search of a row by its name reads of it (`rowBySearch` of `list-page.ts`).
+    expect(await page.locator(`[${MACHINE_POOL_LIST.nameAttribute}]`).count()).toBe(rows.length);
+    expect(await page.getByTestId(`${MACHINE_POOL_LIST.cellTestId}-activities`).count()).toBe(rows.length);
+  });
+
+  it("are, of the rows that the search of the name of a pool keeps, those that the wait of the session ends with, and the whole list never", async () => {
+    const states = Object.keys(NAMESPACES);
+
+    await opened("", states);
+
+    const props = lastLayout();
+    const listed = await listedRows(
+      locatorOf(document.body).getByTestId(`${MACHINE_POOL_LIST.pageTestId}-page`),
+      MACHINE_POOL_LIST.nameAttribute,
+    );
+
+    expect(listed.map((row) => row.address).sort()).toEqual(
+      props.items.map((pool) => `${pool.getNs()}/${pool.getName()}`).sort(),
+    );
+    for (const { address } of listed) {
+      const name = address.slice(address.indexOf("/") + 1);
+      // The host keeps the rows of the objects one of whose words, those of the filters of the page, holds the text.
+      const kept = props.items
+        .filter((pool) =>
+          props.searchFilters.flatMap((filter) => filter(pool)).some((word) => `${word}`.includes(name)),
+        )
+        .map((pool) => `${pool.getNs()}/${pool.getName()}`);
+
+      expect(
+        searchProblems(
+          listed.filter((row) => kept.includes(row.address)),
+          name,
+        ),
+        address,
+      ).toEqual([]);
+      expect(searchProblems(listed, name), address).not.toEqual([]);
+    }
+  });
+
+  it("open the drawer that the session finds, with the view of its details", async () => {
+    await opened(FIRST);
+
+    const drawer = machinePoolDrawer(locatorOf(document.body) as unknown as Frame);
+
+    expect(await drawer.count()).toBe(1);
+    // Where the readers of a list wait for the details (`drawerDetailsOf` of `list-page.ts`).
+    expect(await locatorOf(document.body).getByTestId(`${MACHINE_POOL_LIST.cellTestId}-details`).count()).toBe(1);
+    expect(await drawer.getByTestId(`${MACHINE_POOL_LIST.cellTestId}-details-view`).count()).toBe(1);
+  });
+
+  it("find by Unknown the seven pools of machine-pool-states of unknown health, never the one that is deleting (P13)", async () => {
+    await opened("", [MACHINE_POOL_STATES.state]);
+
+    const props = lastLayout();
+    const found = props.items
+      .filter((item) => props.searchFilters.flatMap((filter) => filter(item)).includes("Unknown"))
+      .map((item) => item.getName());
+    const { deleting, ...others } = MACHINE_POOL_STATES.pools;
+
+    expect(found.sort()).toEqual(Object.values(others).sort());
+    expect(rowNames()).toContain(deleting);
   });
 
   it("say N/A with not written yet for a pool with no status, in its Nodes and its Status, and no cell empty", async () => {

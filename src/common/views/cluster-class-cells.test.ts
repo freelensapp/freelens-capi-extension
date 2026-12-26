@@ -175,6 +175,7 @@ const EXPECTED: readonly ExpectedRow[] = [
   ["control-plane-single", "freelens-capi-control-plane-single", "1", "1 Degraded", BOTH, "Healthy", "VariablesReady"],
   ["deleting", "quick-start", "1", "1 with no health", BOTH, "Healthy", "VariablesReady"],
   ["healthy", "quick-start", "1", "1 Healthy", BOTH, "Healthy", "VariablesReady"],
+  ["machine-pool-states", "quick-start", "1", "1 Degraded", BOTH, "Healthy", "VariablesReady"],
   ["machine-pool-without-machines", "quick-start", "1", "1 Degraded", BOTH, "Healthy", "VariablesReady"],
   ["machine-pools", "quick-start", "1", "1 Degraded", BOTH, "Healthy", "VariablesReady"],
   ["machine-states", "quick-start", "1", "1 Unhealthy", BOTH, "Healthy", "VariablesReady"],

@@ -424,7 +424,7 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
   },
 };
 
-// The Machines of every set that holds some, 85 of 33 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 86 of 34 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
@@ -454,6 +454,7 @@ export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-no-status/freelens-capi-no-status-machine-0",
   "freelens-capi-paused/freelens-capi-paused-q6kg9-lsjbh",
   "freelens-capi-paused/freelens-capi-paused-md-0-vzf8f-62l5g-w9zwm",
+  "freelens-capi-pool-states/freelens-capi-pool-states-xcx9m-m5lvm",
   "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines-xcx9m-m5lvm",
   "freelens-capi-provisioning/freelens-capi-provisioning-5cqww-6fcc7",
   "freelens-capi-provisioning/freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp",

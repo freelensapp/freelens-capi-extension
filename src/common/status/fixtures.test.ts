@@ -228,6 +228,8 @@ const STATES = [
   "topology-hook-blocked",
   "topology-deferred",
   "topology-pending",
+  // The set of SPEC-0010, P12, written by hand.
+  "machine-pool-states",
 ];
 
 describe("the fixture sets", () => {
@@ -2425,6 +2427,214 @@ describe("With MachinePools only, written by hand", () => {
       issues: ["ControlPlaneMachinesReady"],
       tone: "health",
       activities: ["Idle"],
+      marks: [],
+      notes: ["machine-pools-unknown"],
+    });
+  });
+});
+
+describe("The states of a MachinePool, written by hand (SPEC-0010, P12)", () => {
+  const set = fixture("machine-pool-states");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const [controlPlaneMachine] = set.controlledBy(controlPlane, "Machine");
+  const pools = set.ofKind("MachinePool");
+  const infrastructure = set.ofKind("DevMachinePool", "infrastructure.cluster.x-k8s.io/v1beta2");
+
+  // The object of a list whose name starts with that of the pool, whose suffix the topology controller generates.
+  function named(objects: readonly KubeObject[], pool: string): KubeObject {
+    const found = objects.filter(({ metadata }) => metadata.name.startsWith(`freelens-capi-pool-states-${pool}`));
+
+    expect(found.map(name), `one object of the pool ${pool}`).toHaveLength(1);
+    return found[0];
+  }
+
+  // The desired, the current and the available replicas of a pool, and its phase, which no rule reads.
+  function countersOf(pool: KubeObject): unknown[] {
+    return [
+      path(pool, "spec", "replicas"),
+      path(pool, "status", "replicas"),
+      path(pool, "status", "availableReplicas"),
+      path(pool, "status", "phase"),
+    ];
+  }
+
+  // No pool of the set has a Machine.
+  function poolHas(pool: KubeObject, counters: readonly unknown[]): void {
+    expectReachable(cluster);
+    expect(set.controlledBy(pool, "Machine")).toEqual([]);
+    expect(countersOf(pool)).toEqual(counters);
+  }
+
+  // The activities of an object, each with its own tone, which the tone of an Unknown health does not follow.
+  function tonesAt(object: KubeObject, now: number): string[] {
+    return activitiesOf(set.statusOf(object, now)).map((activity) => `${activity.name} ${activity.tone}`);
+  }
+
+  // What the model gives a pool with no Machines and no activity, which each case changes in what it differs.
+  const RESTING = {
+    health: "Unknown",
+    issues: [],
+    tone: "health",
+    activities: ["Unknown"],
+    marks: [],
+    notes: ["no-machine"],
+  };
+
+  it("holds eight MachinePools, none with a Machine", () => {
+    expect(pools).toHaveLength(8);
+    expect(set.ofKind("Machine").map(name)).toEqual([name(controlPlaneMachine)]);
+  });
+
+  it("a MachinePool with 3 of the 5 instances asked: Scaling up in the tone of a warning, since the pool does not write its start", () => {
+    const pool = named(pools, "scaling-up");
+
+    poolHas(pool, [5, 3, 3, "ScalingUp"]);
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(pool, now))).toEqual({
+        ...RESTING,
+        activities: ["Scaling up Progressing", "Unknown"],
+      });
+      expect(tonesAt(pool, now)).toEqual(["Scaling up warning"]);
+    }
+  });
+
+  it("a MachinePool with 4 instances of 3 asked, its replicas set outside Cluster API: no Scaling down, which the project names Scaling (P30)", () => {
+    const pool = named(pools, "autoscaled");
+
+    poolHas(pool, [3, 4, 4, "Scaling"]);
+    expect(pool.metadata.annotations).toHaveProperty(["cluster.x-k8s.io/replicas-managed-by"]);
+    expect(read(set.statusOf(pool, CAPTURE))).toEqual(RESTING);
+    expect(read(set.statusOf(pool, PAST))).toEqual(RESTING);
+  });
+
+  it.each([
+    ["two-versions", [2, 2, 2, "Running"]],
+    ["many", [30, 30, 30, "Running"]],
+    ["no-machine-yet", [2, 2, 0, "Running"]],
+  ] as const)("the MachinePool %s, with no Machine: Unknown, no activity, and the note", (pool, counters) => {
+    const object = named(pools, pool);
+
+    poolHas(object, counters);
+    expect(read(set.statusOf(object, CAPTURE))).toEqual(RESTING);
+    expect(read(set.statusOf(object, PAST))).toEqual(RESTING);
+  });
+
+  it("a MachinePool that is paused: Paused since its condition says so, and stale", () => {
+    const pool = named(pools, "paused");
+    const paused = offset(transition(pool, "Paused"));
+
+    poolHas(pool, [1, 1, 1, "Running"]);
+    expectCondition(pool, "Paused", "True", "Paused");
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(pool, now))).toEqual({
+        ...RESTING,
+        activities: [`Paused Progressing since ${paused}`, "Unknown"],
+        marks: [`Paused since ${paused}`],
+      });
+    }
+  });
+
+  it("a MachinePool whose infrastructure is not provisioned: Provisioning in the tone of a warning, with no start, its replicas not written", () => {
+    const pool = named(pools, "provisioning");
+
+    poolHas(pool, [1, undefined, undefined, "Provisioning"]);
+    expect(path(pool, "status", "initialization")).toEqual({
+      bootstrapDataSecretCreated: true,
+      infrastructureProvisioned: false,
+    });
+    // The deprecated condition that mirrors the readiness of the infrastructure pool has no severity, so the summary of
+    // the controller leaves it under its True ones: the note of the model says Ready True.
+    expect(deprecatedOf(pool, "InfrastructureReady")).toMatchObject({ status: "False", reason: "NotReady" });
+    expect(deprecatedOf(pool, "InfrastructureReady")).not.toHaveProperty("severity");
+    expect(set.statusOf(pool, CAPTURE).notes[0]).toMatchObject({ deprecatedReady: { type: "Ready", status: "True" } });
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(pool, now))).toEqual({
+        ...RESTING,
+        activities: ["Provisioning Progressing", "Unknown"],
+      });
+      expect(tonesAt(pool, now)).toEqual(["Provisioning warning"]);
+    }
+  });
+
+  it("its infrastructure pool: Unhealthy with the issue of its instances, Provisioning since it was created, past its threshold later", () => {
+    const pool = named(infrastructure, "provisioning");
+    const since = offset(created(pool));
+
+    expectCondition(pool, "Ready", "False", "NotReady");
+    expectCondition(pool, "ReplicasReady", "False", "NotReady");
+    expect(read(set.statusOf(pool, CAPTURE))).toMatchObject({
+      health: "Unhealthy",
+      issues: ["ReplicasReady"],
+      activities: [`Provisioning Progressing since ${since}`],
+      marks: [],
+      notes: [],
+    });
+    expect(read(set.statusOf(pool, CAPTURE)).tone).toMatch(/^progress by Provisioning until /);
+    expect(read(set.statusOf(pool, PAST)).tone).toBe("warning by Provisioning");
+  });
+
+  it("a MachinePool that is deleting, with its infrastructure pool: no health, Deleting alone since its deletion", () => {
+    for (const object of [named(pools, "removed"), named(infrastructure, "removed")]) {
+      const since = offset(deleted(object));
+      const expected = {
+        health: "none: deleting",
+        issues: [],
+        // No mark of health to have a tone, only that of the activity.
+        tone: "health",
+        activities: [`Deleting Progressing since ${since}`],
+        marks: [],
+        notes: [],
+      };
+
+      expect(read(set.statusOf(object, CAPTURE))).toEqual(expected);
+      expect(read(set.statusOf(object, PAST))).toEqual(expected);
+      expect(tonesAt(object, CAPTURE)).toEqual(["Deleting terminated"]);
+      expect(tonesAt(object, PAST)).toEqual(["Deleting warning"]);
+    }
+    poolHas(named(pools, "removed"), [2, 2, 2, "Deleting"]);
+  });
+
+  it("the other infrastructure pools: Healthy, Idle", () => {
+    const others = infrastructure.filter((object) => !/-(provisioning|removed)/.test(name(object)));
+
+    expect(others).toHaveLength(6);
+    for (const object of others) {
+      expect(read(set.statusOf(object, CAPTURE)), name(object)).toEqual({
+        health: "Healthy",
+        issues: [],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  it("the Cluster: Degraded by its control plane alone, seven MachinePools of unknown health, Provisioning and Upgrading, held for the pool of two versions", () => {
+    expectReachable(cluster);
+    expectCondition(cluster, "Available", "True");
+    expectCondition(cluster, "ControlPlaneMachinesReady", "False");
+    expectCondition(cluster, "TopologyReconciled", "False", "ClusterUpgrading");
+    expectMachineStarting(controlPlaneMachine, true);
+
+    const upgrading = `Upgrading Progressing since ${offset(transition(cluster, "TopologyReconciled"))}`;
+    const status = set.statusOf(cluster, CAPTURE);
+
+    expect(read(status)).toEqual({
+      health: "Degraded",
+      issues: ["ControlPlaneMachinesReady"],
+      tone: `progress by Upgrading until ${offset(transition(cluster, "TopologyReconciled") + MACHINE)}`,
+      activities: [`Provisioning Progressing since ${offset(created(controlPlaneMachine))}`, upgrading],
+      marks: [],
+      notes: ["machine-pools-unknown"],
+    });
+    expect(status.notes[0]).toMatchObject({ count: 7 });
+    expect(read(set.statusOf(cluster, PAST))).toEqual({
+      health: "Degraded",
+      issues: ["ControlPlaneMachinesReady"],
+      tone: "warning by Upgrading",
+      activities: ["Provisioning Progressing", upgrading],
       marks: [],
       notes: ["machine-pools-unknown"],
     });

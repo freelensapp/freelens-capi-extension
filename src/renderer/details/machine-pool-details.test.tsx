@@ -2,6 +2,22 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  EXPECTED_MACHINE_POOLS,
+  EXPECTED_POOL_DETAILS,
+  MACHINE_POOL_STATES,
+} from "../../../integration/__tests__/machine-pool-expectations";
+import { poolDetailsProblems, poolStatusProblems } from "../../../integration/__tests__/machine-pools-checks";
+import {
+  BOOTSTRAP_HEALTH,
+  drawnNames,
+  MACHINE_POOL_SECTIONS,
+  poolSectionTestId,
+  readPoolDetails,
+  readPoolSections,
+  readPoolStatus,
+} from "../../../integration/__tests__/machine-pools-page";
+import { locatorOf } from "../../../test/dom-locator";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -39,18 +55,18 @@ import type { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import type { ViewHost } from "./cluster-details-v1beta2";
 import type { MachinePoolLinks, MachinePoolSource } from "./machine-pool-details";
 
-// The cases of SPEC-0010, "Tests", "Unit", `machine-pool-details.test.tsx`: the sections of the details of a MachinePool
-// from the pools of the fixtures, `machine-pools`, whose provider keeps Machines, `machine-pool-without-machines`,
-// whose provider keeps none, and `no-status`, and from copies of them for the states that no fixture holds, each left
-// out when it has nothing to show and inside its error boundary; the lists of names with the button that adds more, the
-// disclosure and the copy controls; the link of the infrastructure pool to the details of the host and that of a
-// KubeadmConfig to its node in the tree, never to the host, with no read and no mark of it on the page and in the panel
-// (P11); the count of the Machines, a button that opens the page of the Machines with `owner` on the page and in the
-// panel, text in the tree (P9); the shared sections of P1 equal between the page, a view with stores of its own, the
-// panel and the tree for the same pool, the row Topology among them, and the targets of their links different; and the
-// states of a view of one MachinePool. What the sections hold is the case of `machine-pool-details.test.ts`; these cases
-// render it. And those of SPEC-0017 for these details (P1, P4, P7): the section Events last, where the details have it;
-// its cases are in `events-section.test.tsx`.
+// The cases of SPEC-0010, "Tests", "Unit", `machine-pool-details.test.tsx`: the sections of the details of a
+// MachinePool from the pools of the fixtures, `machine-pools`, whose provider keeps Machines,
+// `machine-pool-without-machines`, whose provider keeps none, `no-status` and `machine-pool-states`, and from copies of
+// them for the states that no fixture holds, each left out when it has nothing to show and inside its error boundary;
+// the lists of names with the button that adds more, the disclosure and the copy controls; the link of the
+// infrastructure pool to the details of the host and that of a KubeadmConfig to its node in the tree, never to the
+// host, with no read and no mark of it on the page and in the panel (P11); the count of the Machines, a button that
+// opens the page of the Machines with `owner` on the page and in the panel, text in the tree (P9); the shared sections
+// of P1 equal between the page, a view with stores of its own, the panel and the tree for the same pool, the row
+// Topology among them, and the targets of their links different; and the states of a view of one MachinePool. What the
+// sections hold is the case of `machine-pool-details.test.ts`; these cases render it. And those of SPEC-0017 for these
+// details (P1, P4, P7): the section Events last, where the details have it; its cases are in `events-section.test.tsx`.
 
 // The function of the details of a MachinePool, as its view imports it, which a case makes give what throws.
 vi.mock("../../common/views/machine-pool-details", async (importOriginal) => {
@@ -107,10 +123,19 @@ function machinesOf(objects: readonly Writable[]): Writable[] {
   );
 }
 
-// The pool of a state with the change of the case, over the reads that the case gives.
-function viewOf(state: string, change: Change = () => undefined, options: TreeSourceOptions = {}): View {
+// The pool of a state with the change of the case, over the reads that the case gives: the one of the set, or the one of
+// the name where a set holds more.
+function viewOf(
+  state: string,
+  change: Change = () => undefined,
+  options: TreeSourceOptions = {},
+  poolName?: string,
+): View {
   const objects = structuredClone(fixtureSet(state)) as unknown as Writable[];
-  const pool = named(objects, "MachinePool");
+  const pool = named(
+    objects.filter((object) => poolName === undefined || object.metadata.name === poolName),
+    "MachinePool",
+  );
   const { name: cluster, namespace } = named(objects, "Cluster").metadata;
 
   change(objects, pool);
@@ -149,6 +174,11 @@ function viewOf(state: string, change: Change = () => undefined, options: TreeSo
 
 // The descriptors of the kinds of a page, which a view of one object takes without their stores.
 const NO_STORE = undefined as never;
+
+// One of the eight pools of the set of SPEC-0010, P12, by what it is.
+function stateView(pool: keyof typeof MACHINE_POOL_STATES.pools): View {
+  return viewOf(MACHINE_POOL_STATES.state, undefined, {}, MACHINE_POOL_STATES.pools[pool]);
+}
 
 // The reads of the page of the MachinePools over the objects of a view, whose kinds of a provider hold no KubeadmConfig,
 // which the page does not read (P11).
@@ -483,6 +513,44 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
   );
 });
 
+describe("the readers of the session of the MachinePools on the details (SPEC-0010, Tests)", () => {
+  const OPENED = [WITH_MACHINES, WITHOUT_MACHINES, NO_STATUS, MACHINE_POOL_STATES.state].flatMap((state) =>
+    EXPECTED_MACHINE_POOLS[state].map((expected) => ({ state, name: expected.name, expected })),
+  );
+
+  it.each(OPENED)(
+    "read by the test ids that the view writes the words that the session expects of $name, its Status and its sections",
+    async ({ state, name, expected }) => {
+      const { container } = page(viewOf(state, undefined, {}, name));
+      const view = locatorOf(container);
+      const { details, readyNodesLabelled } = await readPoolDetails(view);
+      const words = EXPECTED_POOL_DETAILS[name];
+      const sections = await readPoolSections(view);
+
+      expect(poolDetailsProblems(name, details, words)).toEqual([]);
+      expect(readyNodesLabelled).toBe(words.readyNodes === undefined ? undefined : true);
+      expect(poolStatusProblems(await readPoolStatus(view), expected)).toEqual([]);
+      // Every section of the view but the first, the metadata, and the last, the events (SPEC-0017, P1), which the
+      // session does not read.
+      expect(sectionIds(container).slice(1, -1)).toEqual(Object.keys(sections).map(poolSectionTestId));
+      expect(Object.keys(sections)).toEqual(MACHINE_POOL_SECTIONS.filter((section) => section in sections));
+    },
+  );
+
+  it("read the names of the Nodes and the provider IDs of a pool that the view draws, and in the tree alone the mark of its KubeadmConfig", async () => {
+    const view = stateView("many");
+    const { container, unmount } = page(view);
+    const read = locatorOf(container);
+
+    expect(await drawnNames(read, "node-names")).toHaveLength(20);
+    fireEvent.click(screen.getByTestId("capi-machine-pool-show-provider-ids"));
+    expect(await drawnNames(read, "provider-ids")).toHaveLength(20);
+    expect(await read.getByTestId(BOOTSTRAP_HEALTH).count()).toBe(0);
+    unmount();
+    expect(await locatorOf(inTree(view).container).getByTestId(BOOTSTRAP_HEALTH).count()).toBe(1);
+  });
+});
+
 // Keeps what React writes of an error that a boundary catches out of the console until the case ends.
 function quietConsole() {
   const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -711,6 +779,23 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
     expect(screen.queryByTestId("capi-details-deprecated-Ready")).toBeNull();
   });
 
+  it("shows InfrastructureReady alone of a pool that provisions, whose infrastructure pool is not ready, with the issue of that pool in its section (P15)", () => {
+    page(stateView("provisioning"));
+
+    const names = rows("status").map((row) => row.slice(0, row.indexOf(":")));
+
+    expect(names.slice(names.indexOf("Notes"))).toEqual(["Notes", "InfrastructureReady", "Phase"]);
+
+    const row = screen.getByTestId("capi-details-deprecated-InfrastructureReady");
+
+    expect(wordsOf(row)).toMatch(/^InfrastructureReadyFalse, NotReadydeprecated since /);
+    expect([...row.querySelectorAll("[data-testid='capi-details-line']")].map((line) => line.textContent)).toEqual([
+      "Waiting for the instances of the pool",
+    ]);
+    expect(rows("infrastructure").join(" ")).toMatch(/ReplicasReady.*Waiting for the instances of the pool/);
+    expect(rows("infrastructure")).toContain("Provisioned: No");
+  });
+
   it("names a Machine of the pool that is not Ready as a button to its details on the page of the Machines, and to its node in the tree (P9)", () => {
     const view = viewOf(WITH_MACHINES);
     const name = machinesOf(view.held as unknown as Writable[])[0].metadata.name as string;
@@ -794,7 +879,31 @@ describe("the sections Place and Replicas (SPEC-0010, The details, 3 and 4; P7)"
     expect(rows("replicas")[0]).toBe("Desired: 1 Machine (spinner)");
   });
 
-  it("show who sets the replicas outside the topology as text with the bounds of an autoscaler on a line of their own, and the line of a pool that is deleting", () => {
+  it.each([
+    ["scalingUp", "Desired: 5 replicas, set by the topology of its Cluster", 1],
+    ["twoVersions", "Desired: 2 replicas, not set by the topology", 0],
+    ["deleting", "Desired: 2 replicas, no entry of the topology found", 0],
+  ] as const)(
+    "show the answer of the topology for the pool %s of machine-pool-states, a button where the topology sets the replicas alone",
+    (pool, desired, links) => {
+      page(stateView(pool));
+
+      expect(rows("replicas")[0]).toBe(desired);
+      expect(targetsOf(screen.getByTestId(SECTIONS.replicas))).toHaveLength(links);
+    },
+  );
+
+  it("show the value of the annotation of a pool that an autoscaler scales, and its bounds, as text", () => {
+    page(stateView("autoscaled"));
+
+    expect(screen.getByTestId("capi-machine-pool-set-by").textContent).toMatch(
+      /set outside Cluster API: external-autoscaler/,
+    );
+    expect(screen.getByTestId("capi-machine-pool-autoscaler-bounds").textContent).toMatch(/^Autoscaler bounds: 2 to 6/);
+    expect(targetsOf(screen.getByTestId(SECTIONS.replicas))).toEqual([]);
+  });
+
+  it("show both answers of a pool that the topology and something outside Cluster API scale, with the bounds of an autoscaler on a line of their own, and the line of a pool that is deleting", () => {
     page(
       viewOf(WITH_MACHINES, (_objects, pool) => {
         pool.metadata.deletionTimestamp = at(-60);
@@ -861,6 +970,29 @@ describe("the lists of names (SPEC-0010, P8; Keyboard and focus)", () => {
     expect(entries("node-names")).toHaveLength(600);
     expect(more()).toBeNull();
     expect(document.activeElement).toBe(within(entries("node-names")[520]).getByRole("button"));
+  });
+
+  it("show the names of the pool of 30 instances in the order of its status, 20 and then the 10 left, and its provider IDs alike", () => {
+    const view = stateView("many");
+    const pool = view.held.find(
+      ({ kind, metadata }) => kind === "MachinePool" && metadata.name === view.name,
+    ) as unknown as Writable;
+    const names = pool.status.nodeRefs.map(({ name }: Writable) => `${name}copy`);
+
+    page(view);
+
+    expect(rows("nodes")[0]).toBe("Count: 30");
+    expect(entries("node-names").map((entry) => entry.textContent)).toEqual(names.slice(0, 20));
+    expect(more()?.textContent).toBe("Show 10 more");
+    fireEvent.click(more() as HTMLButtonElement);
+    expect(entries("node-names").map((entry) => entry.textContent)).toEqual(names);
+    expect(more()).toBeNull();
+
+    fireEvent.click(screen.getByTestId("capi-machine-pool-show-provider-ids"));
+    expect(entries("provider-ids").map((entry) => entry.textContent)).toEqual(
+      pool.spec.providerIDList.slice(0, 20).map((id: string) => `${id}copy`),
+    );
+    expect(screen.getByTestId("capi-machine-pool-provider-ids-more").textContent).toBe("Show 10 more");
   });
 
   it("show every name of a short list with no button, and N/A with why for a reference with no name, which counts and has no copy", () => {
@@ -981,8 +1113,9 @@ describe("the section Machines (SPEC-0010, The details, 6; P9)", () => {
     const none: Change = (objects) => {
       for (const machine of machinesOf(objects)) objects.splice(objects.indexOf(machine), 1);
     };
-    const { unmount } = page(viewOf(WITH_MACHINES, none));
+    const { unmount } = page(stateView("noMachineYet"));
 
+    expect(rows("replicas")).toContain("Ready: 0 Machines");
     expect(rows("machines")).toEqual(["Count: None yet: its provider keeps Machines for this pool, as DevMachine."]);
     expect(tooltip("capi-machine-pool-no-machines")).toMatch(/count its Machines, none yet, and read 0/);
     unmount();
@@ -1166,15 +1299,13 @@ describe("the sections Bootstrap and Infrastructure (SPEC-0010, The details, 8 a
   });
 
   it("say in the place of the bootstrap config that the user gave the data, in a Secret that the view does not read", () => {
-    page(
-      viewOf(WITH_MACHINES, (_objects, pool) => {
-        pool.spec.template.spec.bootstrap = { dataSecretName: "mine" };
-      }),
-    );
+    const secret = "freelens-capi-pool-states-provisioning-user-data";
+
+    page(stateView("provisioning"));
 
     expect(rows("bootstrap")).toEqual([
-      "Object: No bootstrap config: its bootstrap data are in the Secret mine, which the view does not read.",
-      "Data Secret: mine, not read: this extension never reads a Secret",
+      `Object: No bootstrap config: its bootstrap data are in the Secret ${secret}, which the view does not read.`,
+      `Data Secret: ${secret}, not read: this extension never reads a Secret`,
       "Data Secret created: Yes",
     ]);
     expect(targetsOf(screen.getByTestId(SECTIONS.bootstrap))).toEqual([]);
@@ -1771,6 +1902,34 @@ describe("the events of a MachinePool (SPEC-0017, P1, P4, P7)", () => {
       expect(screen.getAllByTestId("capi-event-message").map((message) => message.textContent)).toEqual(["refused"]);
     },
   );
+
+  it("change nothing that the readers of the session of the MachinePools read of the details, with the line of the newest Warning above the other sections and their own section under them (SPEC-0010, Tests)", async () => {
+    const view = viewOf(WITH_MACHINES);
+    const readOf = async (container: Element) => {
+      const details = locatorOf(container);
+
+      return {
+        details: await readPoolDetails(details),
+        status: await readPoolStatus(details),
+        sections: await readPoolSections(details),
+      };
+    };
+    const { container: withNone, unmount } = page(view);
+
+    await settle();
+    expect(screen.queryByTestId("capi-events-newest-warning")).toBeNull();
+
+    const read = await readOf(withNone);
+
+    unmount();
+    host.cluster.set("/api/v1/events", { items: [refused(view)], failures: [] });
+
+    const { container } = page(view);
+
+    await settle();
+    expect(screen.getByTestId("capi-events-newest-warning").textContent).toContain("Refused");
+    expect(await readOf(container)).toEqual(read);
+  });
 
   it("are not in the panel in the details of the host, neither the section nor the line, and it reads none", async () => {
     const view = viewOf(WITH_MACHINES);

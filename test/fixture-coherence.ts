@@ -212,24 +212,52 @@ function deploymentProblems(set: ObjectSet): string[] {
 // (core/reconcilers/machinepool/machinepool_controller_phases.go:323-329, machinepool_controller_scope.go:51-62 and
 // machinepool_controller_status.go:51-107). What is missing in its deprecated counters is unavailable
 // (machinepool_controller_noderef.go:140-142), a count that a pool with none leaves out
-// (api/core/v1beta2/machinepool_types.go:240).
+// (api/core/v1beta2/machinepool_types.go:240). A pool takes the replicas once its provider provisioned it
+// (machinepool_controller_phases.go:310-329), and counts its Nodes once it lists a provider ID, so that a pool with none
+// has no deprecated counter (machinepool_controller_noderef.go:104-107).
 function poolProblems(set: ObjectSet): string[] {
   return reporting(set, "MachinePool").flatMap((each) => {
     const reference = path(each, "spec", "template", "spec", "infrastructureRef") as Reference;
     const provided = set.named(reference.kind, reference.name);
-    const replicas = path(provided, "status", "replicas") as number | undefined;
+    const provisioned = path(each, "status", "initialization", "infrastructureProvisioned") === true;
+    const replicas = provisioned ? (path(provided, "status", "replicas") as number | undefined) : undefined;
     const desired = countersOf(each).desiredReplicas;
     const expected: Counters =
       path(provided, "status", "infrastructureMachineKind") === undefined
         ? { replicas, readyReplicas: replicas, availableReplicas: replicas, upToDateReplicas: desired }
         : { ...countersOfMachines(set.controlledBy(each, "Machine")), replicas };
-    const missing = Number(replicas) - Number(path(each, ...DEPRECATED, "availableReplicas") ?? 0);
+    const listed = ((path(each, "spec", "providerIDList") ?? []) as string[]).length > 0;
+    const missing = Number(replicas ?? 0) - Number(path(each, ...DEPRECATED, "availableReplicas") ?? 0);
 
     return [
-      ...differing(each, ["status"], { ...expected }),
-      ...differing(each, DEPRECATED, { unavailableReplicas: missing === 0 ? undefined : missing }),
+      ...differing(each, ["status"], { ...expected, phase: phaseOfPool(each, provisioned) }),
+      ...differing(
+        each,
+        DEPRECATED,
+        listed
+          ? { unavailableReplicas: missing === 0 ? undefined : missing }
+          : { readyReplicas: undefined, availableReplicas: undefined, unavailableReplicas: undefined },
+      ),
     ];
   });
+}
+
+// The phase of a MachinePool, which for a provisioned one compares the replicas that it asks with the deprecated count of
+// those ready, 0 when it is left out, and which says no direction when something outside Cluster API sets them
+// (core/reconcilers/machinepool/machinepool_controller_phases.go:53-105).
+function phaseOfPool(pool: KubeObject, provisioned: boolean): string {
+  const asked = Number(countersOf(pool).desiredReplicas);
+  const ready = Number(path(pool, ...DEPRECATED, "readyReplicas") ?? 0);
+  const managedBy = pool.metadata.annotations?.["cluster.x-k8s.io/replicas-managed-by"];
+
+  if (pool.metadata.deletionTimestamp !== undefined) return "Deleting";
+  if (!provisioned) {
+    if (path(pool, "status", "nodeRefs") !== undefined) return "Provisioned";
+    return path(pool, "status", "initialization", "bootstrapDataSecretCreated") === true ? "Provisioning" : "Pending";
+  }
+  if (asked === ready) return "Running";
+  if (managedBy !== undefined && managedBy !== "false") return "Scaling";
+  return asked > ready ? "ScalingUp" : "ScalingDown";
 }
 
 // A Cluster repeats the counters of its control plane, of whatever kind, and adds up those of its MachinePools and of

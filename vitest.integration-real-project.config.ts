@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { BaseSequencer } from "vitest/node";
-import { LAST_REAL_PROJECT_SESSION, REAL_PROJECT_SESSIONS, withSessionAt } from "./vitest.integration.config";
+import { REAL_PROJECT_SESSIONS, realProjectOrder } from "./vitest.integration.config";
 
 import type { TestSpecification } from "vitest/node";
 
@@ -10,12 +10,13 @@ import type { TestSpecification } from "vitest/node";
 // which the job of the real project of test-environment.yaml runs, on each release of Freelens of the integration
 // tests, before it takes the environment down.
 
-// The session of the Machines last, in the order that Vitest gives the others: it deletes a worker of the real project
-// and ends once the Cluster reports what it reported before, so no other session of the tier runs over its deletion
-// (SPEC-0008, "Notes and deviations").
-class MachinesLast extends BaseSequencer {
+// The sessions that write a state of the real project last, in the order that Vitest gives the others: that of the
+// MachinePools, which scales a pool and back (SPEC-0010, "With the real project"), then that of the Machines, which
+// deletes a worker of the real project. Each ends once the project is as it was before, so no other session of the tier
+// runs over the scale or over the deletion (SPEC-0008, "Notes and deviations").
+class WritersLast extends BaseSequencer {
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    return withSessionAt(await super.sort(files), LAST_REAL_PROJECT_SESSION, "last");
+    return realProjectOrder(await super.sort(files));
   }
 }
 
@@ -26,7 +27,7 @@ export default defineConfig({
     include: REAL_PROJECT_SESSIONS,
     // One app and one real project, one session at a time: each holds the lock of the state folder of the scripts.
     fileParallelism: false,
-    sequence: { sequencer: MachinesLast },
+    sequence: { sequencer: WritersLast },
     // A process of its own for each file: the scripts set their private umask, which a worker thread cannot.
     pool: "forks",
     testTimeout: 120_000,

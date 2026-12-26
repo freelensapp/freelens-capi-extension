@@ -5102,6 +5102,25 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     raw digits leave out two of its columns: the message, which shows the text of the writer of the event, whom no pin
     of the demo holds, and the count, a number of times and no quantity with a unit. The reading has a unit test,
     `pre-review-events-rows.test.ts`, on the classes of the table of the host at `v2.2.0`.
+- Amended by SPEC-0010, "The pass of SPEC-0007", with its third pull request, and decided while implementing it where
+  that section is silent, under the delegation for M2: the catalog gains the page of the MachinePools and the details of
+  a MachinePool as places, twenty entries on the cluster of the definitions and three on the demo cluster, among them
+  the page of the Machines under the chip of a pool, and the two entries, the details and the tree, that a new state
+  adds. A step, `machinePoolOf`, finds the pool of the demo by its Cluster, as `machineOf` finds a Machine. The page,
+  its entry of the sidebar and its panel leave `PENDING_VIEWS`. The places of the walk on the cluster of the
+  definitions, ten with 137 entries, keep their 15 minutes, since the limit of the step of the tests is the window of
+  the fixtures and cannot grow. They share them by the seconds that the entries of each took in the slowest of four full
+  runs in CI of 2026-12-26, and no longer by their number beside a minute, and a place has no limit of its own any more:
+  it ends at a second of the walk, after the shares of the places before it, and so has also what they left (`placeEnds`
+  of the catalog). The first run with the 137 entries, while each place had a limit of its own, did not open the last
+  entry of two places and used 489 seconds of the 900: what a place takes changes from run to run more than its own share
+  can hold, 64 seconds and 115 for the details of a Cluster in two runs of that day. None can take the share of a place
+  after it, as F7 asks. The end of each is at least one and a half times what the entries up to it take at the slowest
+  rate, and the last 30 seconds are those of the last entry. Those of the demo, eleven with 50 entries, keep their 17
+  minutes and share them by their number of entries, 19 seconds for each, in the same way: the first run with these
+  entries took 290 seconds for them, 168 for the details of the nodes, and the most that these took is 209, above, and 40
+  for the link of the section Events that the walk follows for each of its 25 entries since SPEC-0017. A unit case for
+  each of the two walks holds its ends to one and a half times those seconds.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

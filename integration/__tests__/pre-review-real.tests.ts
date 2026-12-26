@@ -35,6 +35,7 @@ import {
   entryName,
   nodeKindOf,
   nodePartsOf,
+  placeEnds,
 } from "../../e2e/scripts/pre-review-catalog.mts";
 import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import {
@@ -79,16 +80,18 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier
 // 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 1020 and the case of
 // every node 300, 2100 seconds at most, which leaves 300 to the other sessions of the real tier, the four that took 86
-// seconds in the run of `main` at `f4104c3` and the session of the Machines on the real project.
+// seconds in the run of `main` at `f4104c3` and the sessions of the Machines and of the MachinePools on the real
+// project.
 // The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
 const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 
-// The seconds that the places of the walk share, each a minute and a share of the rest by its number of entries; a
-// place opens no entry once it is 30 seconds from its limit. 17 minutes, so that the place of the details of the nodes,
-// 25 of the 47 entries in nine places since the entries of the Machines of SPEC-0008, has 315 seconds, above one and a
-// half times the 203 that it took at most in the runs of the pass (F7); every other place has 70 seconds at least, for
-// 23 at most before the Machines, the page of the Machines 80 and the details of a Machine 90.
+// The seconds that the places of the walk share, by their number of entries, each with what the places before it left
+// (`placeEnds` of the catalog), less the 30 that the last entry may take, within which the walk opens no other. 17 minutes
+// for 50 entries in eleven places since those of the MachinePools of SPEC-0010, 19 seconds for each: the first run with
+// them took 290 seconds for the places, 168 of them the details of the 25 nodes, which took 209 at most before (SPEC-0007,
+// "Notes and deviations"). A unit case holds one and a half times the most that each place took on the entries of the
+// catalog.
 const PLACES_SECONDS = 17 * 60;
 const LAST_ENTRY_SECONDS = 30;
 // The seconds of the case of every node of both trees, with a deadline of its own as a place has.
@@ -96,10 +99,7 @@ const EVERY_NODE_SECONDS = 5 * 60;
 
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "demo");
 const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
-
-function limitOf(group: readonly Entry[]): number {
-  return 60 + Math.floor(((PLACES_SECONDS - 60 * places.length) * group.length) / entries.length);
-}
+const ends = placeEnds(entries, "by number", PLACES_SECONDS, LAST_ENTRY_SECONDS);
 
 async function open(): Promise<RealProjectSession | undefined> {
   try {
@@ -123,6 +123,10 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
   let responses: ReturnType<typeof recordResponses> | undefined;
   let theme = "";
   let driving: Promise<void> = Promise.resolve();
+  // When the first place started, in milliseconds, later by each wait for the health of a Cluster: the ends of the places
+  // count from it (`placeEnds`).
+  let walkStarted: number | undefined;
+  const walkSecond = () => Math.round((Date.now() - (walkStarted ?? Date.now())) / 1000);
   // The Clusters of the demo whose health the walk has waited for (P6).
   const settled = new Set<string>();
   // Under the command (P2, P13), as in the walk on the cluster of the definitions.
@@ -296,14 +300,14 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
 
   for (const place of places) {
     const group = entries.filter((entry) => entry.place === place);
-    const limit = limitOf(group);
+    const end = ends.get(place) ?? 0;
 
     it(
-      `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2, 3; P6, P9 to P11)`,
+      `opens the entries of the place ${place}, ${group.length} of them, and checks each, before the second ${end} of the walk (2, 3; P6, P9 to P11)`,
       async ({ signal }) => {
         // Each Cluster waits for its health before the first entry of the place opens it, within its own five minutes,
-        // which the deadline of the place does not count.
-        let deadline = Date.now() + (limit - LAST_ENTRY_SECONDS) * 1000;
+        // which the walk does not count: its start moves by as much.
+        walkStarted ??= Date.now();
 
         await driving;
 
@@ -326,22 +330,22 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
               }
               break;
             }
-            if (signal.aborted || Date.now() > deadline) {
+            if (signal.aborted || walkSecond() > end) {
               problems.push(
                 ...group
                   .slice(index)
                   .map(
                     (left) =>
-                      `${entryName(left)}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`,
+                      `${entryName(left)}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s, and the walk is at its second ${walkSecond()}, past the ${end} of the place`,
                   ),
               );
-              for (const left of group.slice(index)) recordNotRun(left, "the place reached its limit");
+              for (const left of group.slice(index)) recordNotRun(left, "the place reached its end");
               break;
             }
             const settling = Date.now();
 
             await settle(entry);
-            deadline += Date.now() - settling;
+            walkStarted += Date.now() - settling;
 
             const since = Date.now();
             const errorsBefore = (await opened().session.errors()).length;
@@ -445,7 +449,9 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
             console.log(`measured: ${line}`);
             writeRecord({ type: "measured", text: line });
           }
-          console.log(`the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`);
+          console.log(
+            `the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s, to the second ${walkSecond()} of its ${end}`,
+          );
           writeRecord({
             type: "measured",
             text: `the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s`,
@@ -455,8 +461,8 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
           ended();
         }
       },
-      // The wait for the health of the two Clusters comes on top of the limit of the place.
-      limit * 1000 + 2 * SETTLE_MILLISECONDS,
+      // The wait for the health of the two Clusters comes on top of the end of the place.
+      (end + LAST_ENTRY_SECONDS) * 1000 + 2 * SETTLE_MILLISECONDS,
     );
   }
 

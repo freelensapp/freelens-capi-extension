@@ -9,6 +9,7 @@ import {
   requestLines,
   requestsBetween,
   requestsWithin,
+  scaleRequests,
   secretRequests,
   v1beta1Requests,
   waitingWatches,
@@ -172,6 +173,36 @@ describe("the requests for the KubeadmConfigs (SPEC-0008, Safety)", () => {
     [`/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmconfigsnapshots`],
   ])("finds none in %s", (path) => {
     expect(kubeadmConfigRequests([request(path)])).toEqual([]);
+  });
+});
+
+describe("the requests for the scale subresource (SPEC-0010, Safety)", () => {
+  const POOL = "/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-machine-pools/machinepools/a-pool";
+
+  it.each([
+    ["GET", `${POOL}/scale`],
+    ["PATCH", `${POOL}/scale`],
+    ["PUT", `${POOL}/scale/`],
+    ["GET", `${POOL}/scale?timeout=30s`],
+    ["GET", "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/healthy/kubeadmcontrolplanes/a-plane/scale"],
+  ])("finds %s %s", (method, path) => {
+    expect(scaleRequests([request(path, 0, method)])).toHaveLength(1);
+  });
+
+  it.each([
+    [POOL],
+    [`${POOL}/status`],
+    // An object whose name is scale, and its status.
+    ["/apis/cluster.x-k8s.io/v1beta2/namespaces/healthy/machinepools/scale"],
+    ["/apis/cluster.x-k8s.io/v1beta2/namespaces/healthy/machinepools/scale/status"],
+    // The word in a query alone.
+    ["/apis/cluster.x-k8s.io/v1beta2/machinepools?fieldSelector=metadata.name/scale"],
+    // Another group, and one that only starts as that of the project.
+    ["/apis/apps/v1/namespaces/healthy/deployments/a-deployment/scale"],
+    ["/apis/cluster.x-k8s.io.example.com/v1/namespaces/healthy/things/a-thing/scale"],
+    ["/apis/mycluster.x-k8s.io/v1/namespaces/healthy/things/a-thing/scale"],
+  ])("finds none in %s", (path) => {
+    expect(scaleRequests([request(path)])).toEqual([]);
   });
 });
 

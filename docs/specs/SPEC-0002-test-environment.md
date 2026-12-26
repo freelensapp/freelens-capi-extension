@@ -730,3 +730,14 @@ fixtures, and the jobs of CI of the two tiers.
     and its removal. It says how many sets of those checked "do not read back
     as their files, or could not be removed", each counted once, and every
     failure under it.
+- Amended by SPEC-0010, while implementing P12: one more set written by hand,
+  `machine-pool-states`, one Cluster with eight MachinePools in the namespace
+  `freelens-capi-pool-states`, which a capture of every state leaves out
+  (`HAND_WRITTEN_STATES` of the scripts), with its row in the table of the
+  states of TESTING.md, "The fixtures", and its README, which names the release
+  that it was written from and the lines of its sources. Its infrastructure
+  pools have `status.ready`, so it is a third set to write again at the move to
+  `v1.15.1`, beside the two of the entry of 2026-12-25 above. The scripts change
+  in nothing else, and the rule of `test/fixture-coherence.ts` on the counters of a
+  MachinePool tells a pool that lists no provider ID, which has no deprecated
+  counter, from one that lists some (SPEC-0010, "Notes and deviations").

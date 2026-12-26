@@ -10,15 +10,19 @@ import { describe, expect, it } from "vitest";
 import {
   CATALOG,
   clusterAddressOf,
+  DEFINITIONS_ENTRY_SECONDS,
   DEMO_CLUSTERS,
   DEMO_NODE_KINDS,
   EVERY_STATE_PLACES,
   entryName,
   everyStateProblems,
+  MACHINE_POOLS_COLUMN_IDS,
+  MACHINE_POOLS_COLUMNS,
   MACHINES_COLUMN_IDS,
   MACHINES_COLUMNS,
   MARKLESS_KINDS,
   machineAddressOf,
+  machinePoolAddressOf,
   NO_MATCH_WORDS,
   NOT_OPENED,
   nodeByRole,
@@ -30,6 +34,8 @@ import {
   oneViewByDesign,
   PENDING_UNTIL,
   PENDING_VIEWS,
+  POOL_NODE_COUNT,
+  placeEnds,
   proofProblems,
   RULES,
   registrationProblems,
@@ -38,20 +44,30 @@ import {
   shotNames,
   statesOpenedBy,
   viewName,
+  WALKED_MACHINE_POOLS,
   WALKED_MACHINES,
 } from "../e2e/scripts/pre-review-catalog.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
 import { CLUSTER_SIDEBAR } from "../integration/__tests__/extension-pages";
 import { MACHINE_STATES } from "../integration/__tests__/machine-expectations";
+import { MACHINE_POOL_STATES } from "../integration/__tests__/machine-pool-expectations";
+import {
+  MACHINE_POOL_COLUMNS,
+  MACHINE_POOL_SECTIONS,
+  MACHINE_POOLS_PAGE,
+  poolSectionTestId,
+} from "../integration/__tests__/machine-pools-page";
 import { MACHINE_COLUMNS, MACHINES_PAGE } from "../integration/__tests__/machines-page";
+import { keyboardControlsOf } from "../integration/__tests__/pre-review-walk";
 import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
 import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
-import { MACHINE_WORDS } from "../src/common/views/words";
+import { namesShown } from "../src/common/views/machine-pool-details";
+import { MACHINE_POOL_DETAIL_WORDS, MACHINE_WORDS } from "../src/common/views/words";
 import { fixtureSet, fixtureSetWithClass, ofKind } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
-import type { Entry, NotOpened, TreeRowPlace } from "../e2e/scripts/pre-review-catalog.mts";
+import type { Entry, NotOpened, Place, TreeRowPlace } from "../e2e/scripts/pre-review-catalog.mts";
 import type { KubeObjectData } from "../src/common/status/index";
 import type { ObjectNode, TreeNode } from "../src/common/views/cluster-tree";
 
@@ -105,7 +121,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(names).toContain("node-details no-status ipaddress");
   });
 
-  it("holds the entries of M1 and of the Machines on both clusters, the sidebar on the demo cluster alone, none of them a view that is pending", () => {
+  it("holds the entries of M1, of the Machines and of the MachinePools on both clusters, the sidebar on the demo cluster alone, none of them a view that is pending", () => {
     expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions", "demo"]));
     expect(new Set(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => entry.cluster))).toEqual(
       new Set(["demo"]),
@@ -211,6 +227,9 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(names).toContain("machines-every-state-1920.png");
     expect(names).toContain("machine-details-machine-states-draining.png");
     expect(names).toContain("host-details-healthy-machine.png");
+    expect(names).toContain("machine-pools-every-state-1920.png");
+    expect(names).toContain("machine-pool-details-machine-pool-states-many.png");
+    expect(names).toContain("host-details-machine-pools-machine-pool.png");
 
     const [entry] = CATALOG;
 
@@ -226,6 +245,8 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(oneViewByDesign("sidebar-demo-overview.png", "overview-demo.png")).toBe(true);
     expect(oneViewByDesign("sidebar-demo-machines.png", "machines-demo.png")).toBe(true);
     expect(oneViewByDesign("sidebar-demo-machines.png", "clusters-demo.png")).toBe(false);
+    expect(oneViewByDesign("sidebar-demo-machine-pools.png", "machine-pools-demo.png")).toBe(true);
+    expect(oneViewByDesign("sidebar-demo-machine-pools.png", "machines-demo.png")).toBe(false);
     expect(oneViewByDesign("overview-no-match.png", "overview-every-state.png")).toBe(false);
     expect(oneViewByDesign("sidebar-demo.png", "overview-demo.png")).toBe(false);
   });
@@ -249,7 +270,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
   });
 
   it("opens every state of the fixtures in every place that it lists as opened on every state", () => {
-    expect(EVERY_STATE_PLACES).toEqual(["clusters", "cluster-details", "cluster-tree", "machines"]);
+    expect(EVERY_STATE_PLACES).toEqual(["clusters", "cluster-details", "cluster-tree", "machines", "machine-pools"]);
     expect(everyStateProblems()).toEqual([]);
     expect(statesOpenedBy(CATALOG.find((entry) => entry.state === "every-state") as Entry).sort()).toEqual(
       SET_STATES.map((state) => state.name).sort(),
@@ -258,10 +279,16 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     const without = CATALOG.filter((entry) => !(entry.place === "cluster-tree" && entry.state === "kamaji-sleeping"));
 
     expect(everyStateProblems(without)).toEqual(["The place cluster-tree does not open the state kamaji-sleeping"]);
-    // The page of the Machines through its one entry of every state (SPEC-0008).
+    // The page of the Machines and that of the MachinePools, each through its one entry of every state (SPEC-0008;
+    // SPEC-0010), beside those of a filter, which open one state each.
     expect(everyStateProblems(CATALOG.filter((entry) => entryName(entry) !== "machines every-state"))).toEqual(
-      SET_STATES.filter((state) => state.name !== "machine-states").map(
+      SET_STATES.filter((state) => !["machine-states", "machine-pools"].includes(state.name)).map(
         (state) => `The place machines does not open the state ${state.name}`,
+      ),
+    );
+    expect(everyStateProblems(CATALOG.filter((entry) => entryName(entry) !== "machine-pools every-state"))).toEqual(
+      SET_STATES.filter((state) => state.name !== "machine-pool-states").map(
+        (state) => `The place machine-pools does not open the state ${state.name}`,
       ),
     );
   });
@@ -274,7 +301,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(() => clusterAddressOf("nothing")).toThrow("nothing is not a state of the fixtures");
   });
 
-  it("follows the references on healthy and deleting alone, and opens the panel of a Cluster on healthy, deleting and kamaji-healthy and that of a Machine on healthy and machine-states (P7, P10; SPEC-0008)", () => {
+  it("follows the references on healthy and deleting alone, and opens the panel of a Cluster on healthy, deleting and kamaji-healthy that of a Machine on healthy and machine-states, and that of a MachinePool on machine-pools (P7, P10; SPEC-0008; SPEC-0010)", () => {
     const withReferences = CATALOG.filter((entry) => entry.rules.includes("references")).map(entryName);
 
     expect(withReferences.sort()).toEqual(
@@ -288,8 +315,8 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
         "machine-details healthy control-plane",
         "machine-details deleting worker",
         "host-details healthy machine",
-        // On the demo cluster, the details of both Clusters, their panels and the nodes whose details the walk opens, and
-        // the details and the panel of the Machines that it opens.
+        // On the demo cluster, the details of both Clusters, their panels and the nodes whose details the walk opens,
+        // the details and the panel of the Machines that it opens, and the details of the one MachinePool.
         "cluster-details demo-md",
         "cluster-details demo-mp",
         "host-details demo-md",
@@ -301,6 +328,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
         "machine-details demo-mp worker",
         "machine-details demo-md control-plane",
         "host-details demo-md machine",
+        "machine-pool-details demo-mp pool",
       ].sort(),
     );
     const panels = (kind: string) =>
@@ -310,6 +338,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
 
     expect(panels("Cluster")).toEqual(["healthy", "deleting", "kamaji-healthy", "demo-md", "demo-mp"]);
     expect(panels("Machine")).toEqual(["machine-states", "healthy", "demo-md"]);
+    expect(panels("MachinePool")).toEqual(["machine-pools"]);
     // The resize of a column on one entry of the page of the Clusters alone (P10).
     expect(CATALOG.filter((entry) => entry.rules.includes("resize")).map((entry) => entry.state)).toEqual([
       "every-state",
@@ -330,6 +359,9 @@ const NO_CONTROL = [
   "machines empty",
   "machine-details not-found",
   "machine-details address-with-no-machine",
+  "machine-pools empty",
+  "machine-pool-details not-found",
+  "machine-pool-details address-with-no-pool",
 ];
 
 // The entries of the details of a node that draw no mark: a node that is not found has no status, and the health of
@@ -416,16 +448,24 @@ function rulesOf(entry: Entry): string[] {
   }
   if (entry.place === "cluster-tree" && ofState)
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
-  // The page of the Machines with every Machine, with the filter of P2 on a Cluster, and in the namespace of the demo,
-  // whose list draws cells and marks, with no resize, which runs on the page of the Clusters alone (SPEC-0008).
-  if (entry.place === "machines" && ["every-state", "machine-states", "demo", "demo-md"].includes(entry.state)) {
+  // The page of the Machines with every Machine, with the filter of P2 on a Cluster, with that by the MachinePool of
+  // machine-pools, and in the namespace of the demo, whose list draws cells and marks, with no resize, which runs on the
+  // page of the Clusters alone (SPEC-0008; SPEC-0010).
+  if (
+    entry.place === "machines" &&
+    ["every-state", "machine-states", "machine-pools", "demo", "demo-md"].includes(entry.state)
+  ) {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  }
+  // The page of the MachinePools, the same way (SPEC-0010).
+  if (entry.place === "machine-pools" && ["every-state", "machine-pool-states", "demo"].includes(entry.state)) {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   }
   // The overview of every state, and that of the demo, whose list and parts draw cells and marks (SPEC-0006; P17).
   if (entry.place === "overview" && ["every-state", "holds-machine", "demo"].includes(entry.state)) {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   }
-  if (["cluster-details", "host-details", "machine-details"].includes(entry.place) && ofState) {
+  if (["cluster-details", "host-details", "machine-details", "machine-pool-details"].includes(entry.place) && ofState) {
     add("empty-rows", "raw-digits", "colors", "contrast");
   }
   if (entry.place === "node-details" && ofState) {
@@ -438,27 +478,37 @@ function rulesOf(entry: Entry): string[] {
     }
   }
   if (
-    ["cluster-details", "host-details", "node-details", "machine-details"].includes(entry.place) &&
+    ["cluster-details", "host-details", "node-details", "machine-details", "machine-pool-details"].includes(
+      entry.place,
+    ) &&
     (entry.state === "healthy" || entry.state === "deleting")
   ) {
     add("references");
   }
   if (
-    ["cluster-details", "host-details", "node-details", "machine-details"].includes(entry.place) &&
+    ["cluster-details", "host-details", "node-details", "machine-details", "machine-pool-details"].includes(
+      entry.place,
+    ) &&
     entry.cluster === "demo"
   ) {
     add("references");
   }
-  // The page of the Machines with no Machine says so in words of its own, which its part finds, and not in those of
-  // the host, which the rule of the empty state reads (SPEC-0008, "Notes and deviations").
-  if ((entry.state === "empty" && entry.place !== "machines") || entry.state === "no-match") add("empty-state");
+  // The page of the Machines with no Machine, and that of the MachinePools with none, say so in words of their own,
+  // which their part finds, and not in those of the host, which the rule of the empty state reads (SPEC-0008, "Notes and
+  // deviations").
+  if ((entry.state === "empty" && !["machines", "machine-pools"].includes(entry.place)) || entry.state === "no-match") {
+    add("empty-state");
+  }
   // The keyboard path, on one entry of each place on the demo cluster, those of `freelens-capi-md`, but the sidebar and
   // the overview, whose controls P11 does not name (P11): the page of the Machines in the namespace of the demo, the
-  // details of its control plane Machine, and none on the panel of a Machine, whose place has the panel of the Cluster.
+  // details of its control plane Machine, and none on the panel of a Machine, whose place has the panel of the Cluster;
+  // the page of the MachinePools, and the details of the pool of `freelens-capi-mp` (SPEC-0010).
   if (
     entry.cluster === "demo" &&
     (entry.place === "clusters" ||
       (entry.place === "machines" && entry.state === "demo") ||
+      entry.place === "machine-pools" ||
+      entry.place === "machine-pool-details" ||
       (entry.state === "demo-md" &&
         ((["cluster-details", "host-details"].includes(entry.place) && part === undefined) ||
           (entry.place === "cluster-tree" && part === undefined) ||
@@ -470,8 +520,75 @@ function rulesOf(entry: Entry): string[] {
   return [...rules].sort();
 }
 
+describe("the end of each place in the walk (SPEC-0007, P4, F7)", () => {
+  it("divides the seconds but those of the last entry by what the entries take, each place after the ones before it", () => {
+    const entries = [{ place: "clusters" }, { place: "machines" }, { place: "clusters" }] as const;
+
+    // 80 seconds for entries that take 40: 10 of them the two of the page of the Clusters.
+    expect([...placeEnds(entries, { clusters: 5, machines: 30 }, 110, 30)]).toEqual([
+      ["clusters", 20],
+      ["machines", 80],
+    ]);
+    // The same by their number: two of the three.
+    expect([...placeEnds(entries, "by number", 120, 30)]).toEqual([
+      ["clusters", 60],
+      ["machines", 90],
+    ]);
+  });
+});
+
+describe("the ends of the places on the cluster of the definitions (SPEC-0007, P4, F7)", () => {
+  const entries = CATALOG.filter((entry) => entry.cluster === "definitions");
+  const ends = placeEnds(entries, DEFINITIONS_ENTRY_SECONDS, 15 * 60, 30);
+
+  it("give the entries up to each place one and a half times what they take at least, and the last entry its seconds", () => {
+    expect([...ends.keys()]).toEqual([...new Set(entries.map((entry) => entry.place))]);
+
+    let taken = 0;
+
+    for (const [place, end] of ends) {
+      taken +=
+        entries.filter((entry) => entry.place === place).length * (DEFINITIONS_ENTRY_SECONDS[place] ?? Number.NaN);
+      expect(end, `the end of ${place}, the entries up to it taking ${taken} s`).toBeGreaterThanOrEqual(1.5 * taken);
+    }
+    expect(Math.max(...ends.values())).toBeLessThanOrEqual(15 * 60 - 30);
+  });
+
+  it("refuse a place whose entries have no seconds", () => {
+    expect(() => placeEnds(entries, { clusters: 9 }, 15 * 60, 30)).toThrow(/^No seconds of an entry of the place /);
+  });
+});
+
+describe("the ends of the places on the demo cluster (SPEC-0007, F7; SPEC-0017)", () => {
+  const entries = CATALOG.filter((entry) => entry.cluster === "demo");
+  const ends = placeEnds(entries, "by number", 17 * 60, 30);
+
+  it("give the entries up to each place one and a half times what they took at most, the details of the nodes with the link of the events that the walk follows for each, and the last entry its seconds", () => {
+    const nodes = entries.filter((entry) => entry.place === "node-details");
+
+    // The entries that follow a link of the events: each has the section and follows its references.
+    expect(
+      nodes.filter(
+        (entry) =>
+          entry.rules.includes("references") &&
+          entry.parts.some((part) => "testId" in part && part.testId === "capi-details-section-events"),
+      ),
+    ).toEqual(nodes);
+    expect([...ends.keys()]).toEqual([...new Set(entries.map((entry) => entry.place))]);
+
+    let taken = 0;
+
+    for (const [place, end] of ends) {
+      // 209 seconds for the 25 nodes before the link, which takes 1.6 of a node, and 31 for any other place.
+      taken += place === "node-details" ? (209 / 25 + 1.6) * nodes.length : 31;
+      expect(end, `the end of ${place}, the entries up to it taking ${taken} s`).toBeGreaterThanOrEqual(1.5 * taken);
+    }
+    expect(Math.max(...ends.values())).toBeLessThanOrEqual(17 * 60 - 30);
+  });
+});
+
 describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
-  it("open a Machine of rolling-out, the IPAddressClaim of no-status and its address, the node of deleting that is not found, a Machine of remediation, the control plane of kamaji-healthy, and the draining Machine of machine-states by its address", () => {
+  it("open a Machine of rolling-out, the IPAddressClaim of no-status and its address, the node of deleting that is not found, a Machine of remediation, the control plane of kamaji-healthy, the draining Machine of machine-states by its address, and the MachinePool of machine-pool-states that scales up by its own", () => {
     expect(
       CATALOG.filter((entry) => entry.place === "node-details" && entry.window).map(
         (entry) => `${entry.state} ${JSON.stringify(entry.steps)} ${entry.shots.map((shot) => shot.part).join(" ")}`,
@@ -484,6 +601,7 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       'remediation [{"nodeOf":"Machine"}] machine',
       'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
       "machine-states [] machine-draining",
+      "machine-pool-states [] machine-pool-scaling-up",
     ]);
   });
 
@@ -536,7 +654,7 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
           entry.shots.some((shot) => shot.keep !== undefined),
       ).map(entryName),
     ).toEqual([]);
-    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry))).toHaveLength(32);
+    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry))).toHaveLength(33);
   });
 });
 
@@ -586,14 +704,11 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, the page of the MachinePools, its entry and the panel of the MachinePools, until the third pull request of SPEC-0010, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses and its entry, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
+  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses and its entry, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines and of the MachinePools, their entries of the sidebar and their panels by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
-      "clusterPages machine-pools",
-      "clusterPageMenus machine-pools under cluster-api",
-      "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2",
       "clusterPages control-planes",
       "clusterPageMenus control-planes under cluster-api",
       "clusterPages cluster-classes",
@@ -602,13 +717,6 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
     expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
       /the seventh pull request of SPEC-0009/,
-    );
-    expect(PENDING_VIEWS["clusterPages machine-pools"]).toMatch(/the third pull request of SPEC-0010/);
-    expect(PENDING_VIEWS["clusterPageMenus machine-pools under cluster-api"]).toMatch(
-      /the third pull request of SPEC-0010/,
-    );
-    expect(PENDING_VIEWS["kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2"]).toMatch(
-      /the third pull request of SPEC-0010/,
     );
     expect(PENDING_VIEWS["clusterPages control-planes"]).toMatch(/the ninth pull request of SPEC-0011/);
     expect(PENDING_VIEWS["clusterPageMenus control-planes under cluster-api"]).toMatch(
@@ -628,6 +736,10 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       new Set(["definitions", "demo"]),
     );
     expect(clustersOf("clusterPageMenus machines under cluster-api")).toEqual(new Set(["demo"]));
+    // The page of the MachinePools on both, its panel on the cluster of the definitions, its entry on the demo (SPEC-0010).
+    expect(clustersOf("clusterPages machine-pools")).toEqual(new Set(["definitions", "demo"]));
+    expect(clustersOf("kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2")).toEqual(new Set(["definitions"]));
+    expect(clustersOf("clusterPageMenus machine-pools under cluster-api")).toEqual(new Set(["demo"]));
   });
 });
 
@@ -719,6 +831,67 @@ describe("the page of the tree that an entry opens (P5)", () => {
   });
 });
 
+describe("the MachinePools in the walk (SPEC-0010, The pass of SPEC-0007)", () => {
+  // The functions of the walk, read as text: they drive Freelens, which no unit case starts.
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const count = (text: string) => walk.split(text).length - 1;
+
+  it("tell a row by its MachinePool wherever they tell one by its Machine, so that no row of that page is told by the Cluster that several share", () => {
+    const machine = count('getAttribute("data-capi-machine")');
+
+    expect(machine).toBe(6);
+    expect(count('getAttribute("data-capi-machine-pool")')).toBe(machine);
+    expect(count('querySelector("[data-capi-machine-pool]")')).toBe(count('querySelector("[data-capi-machine]")'));
+  });
+
+  it("wait for the search of every list of the host to leave no row of that list, never for the rows of a tree that the page does not hold", () => {
+    const step = walk.slice(
+      walk.indexOf('else if ("search" in step) {'),
+      walk.indexOf('else if ("searchMatching" in step)'),
+    );
+
+    expect(step).toMatch(
+      /entry\.place === "cluster-tree"\s*\? root\.locator\('\[role="row"\]\[id\]'\)\s*: root\.locator\("\.ItemListLayout \.TableRow"\)/,
+    );
+  });
+
+  it("reach by the keyboard the controls that the page and the details of a MachinePool draw, by test ids that their views write", () => {
+    const controlsOf = (place: Place) => keyboardControlsOf(CATALOG.find((entry) => entry.place === place) as Entry);
+    const [page, details] = [controlsOf("machine-pools"), controlsOf("machine-pool-details")];
+    const idsOf = (selector: string) => [...selector.matchAll(/data-testid="([^"]+)"/g)].map((match) => match[1]);
+
+    expect(idsOf(page)).toEqual([
+      "capi-machine-pool-name",
+      "capi-machine-pool-cluster-link",
+      "capi-machine-pools-cluster-chip",
+    ]);
+    expect(details.startsWith("button[data-capi-opens], ")).toBe(true);
+    // The ids that the details make of their prefix, each written in the view as `${TEST_IDS}-...`, or by the list of
+    // names, whose copy control and whose "Show n more" take its id.
+    const view = readFileSync(join(repository, "src/renderer/details/machine-pool-details.tsx"), "utf8");
+
+    expect(view).toContain('const TEST_IDS = "capi-machine-pool";');
+    expect(idsOf(details)).toEqual([
+      "capi-machine-pool-node-names-copy",
+      "capi-machine-pool-node-names-more",
+      "capi-machine-pool-show-provider-ids",
+      // Those of its events, which `events-section.tsx` writes, as in the details of every object (SPEC-0017, P4).
+      "capi-events-newest-warning",
+      "capi-events-more",
+    ]);
+    for (const written of [
+      "`${TEST_IDS}-node-names`",
+      "`${testId}-copy`",
+      "`${testId}-more`",
+      "`${TEST_IDS}-show-provider-ids`",
+      "`${TEST_IDS}-node-count`",
+    ]) {
+      expect(view, written).toContain(written);
+    }
+    expect(POOL_NODE_COUNT).toBe('[data-testid="capi-machine-pool-node-count"]');
+  });
+});
+
 describe("the keyboard path on the page of the Clusters (P11)", () => {
   // The function of the walk that runs it, read as text: it drives Freelens, which no unit case starts.
   const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
@@ -727,14 +900,16 @@ describe("the keyboard path on the page of the Clusters (P11)", () => {
     walk.indexOf("\n}\n", walk.indexOf("export async function checkKeyboard(")),
   );
   const clusters = keyboard.slice(
-    keyboard.indexOf('if ((entry.place === "clusters" || entry.place === "machines")'),
+    keyboard.indexOf("if (drawer !== undefined && controls.length > 0) {"),
     keyboard.indexOf('} else if (entry.place === "node-details")'),
   );
 
-  it("moves the focus from the name into the details before Escape, and judges that it got there, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK), on the page of the Clusters and on that of the Machines", () => {
+  it("moves the focus from the name into the details before Escape, and judges that it got there, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK), on the pages of the Clusters, of the Machines and of the MachinePools", () => {
     expect(clusters.length).toBeGreaterThan(0);
-    expect(clusters).toContain(
-      'frame.getByTestId(entry.place === "clusters" ? "capi-cluster-details" : "capi-machine-details")',
+    expect(clusters).toContain("const details = frame.getByTestId(drawer);");
+    expect(keyboard).toContain("const drawer = LIST_DRAWERS[entry.place];");
+    expect(walk).toMatch(
+      /const LIST_DRAWERS[^=]*= \{\s*clusters: "capi-cluster-details",\s*machines: "capi-machine-details",\s*"machine-pools": MACHINE_POOL_DRAWER,\s*\};/,
     );
     expect(clusters).toMatch(
       /await keyboard\.press\("Enter"\);[\s\S]*const entered = opened \? await enterDetails\(details\) : undefined;\s*await keyboard\.press\("Escape"\);[\s\S]*focusBackProblems\(where, \{[^}]*entered,/,
@@ -757,8 +932,9 @@ describe("the entries of the sidebar of the demo (P7)", () => {
     const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");
     const child = (entry: Entry) => entry.view.field === "clusterPageMenus" && entry.view.parentId !== undefined;
 
-    // The entries of the Clusters, of the overview and of the Machines under the root entry (SPEC-0008, P10).
-    expect(sidebar.filter(child)).toHaveLength(3);
+    // The entries of the Clusters, of the overview, of the Machines and of the MachinePools under the root entry
+    // (SPEC-0008, P10; SPEC-0010, P10).
+    expect(sidebar.filter(child)).toHaveLength(4);
     for (const entry of sidebar) {
       expect(
         entry.steps.some((step) => "expandParent" in step),
@@ -915,7 +1091,8 @@ describe("the section of the events of an object (SPEC-0017, P1, P7)", () => {
   // How many parts of an entry are the section of the events.
   const eventsParts = (entry: Entry) =>
     entry.parts.filter((part) => "testId" in part && part.testId === "capi-details-section-events").length;
-  const ofDetails = (entry: Entry) => ["cluster-details", "node-details", "machine-details"].includes(entry.place);
+  const ofDetails = (entry: Entry) =>
+    ["cluster-details", "node-details", "machine-details", "machine-pool-details"].includes(entry.place);
 
   it("is a part, once, of every entry of the details of an object, on the cluster of the definitions and on the demo cluster, but of those of a state with no object", () => {
     const details = CATALOG.filter(ofDetails);
@@ -931,6 +1108,8 @@ describe("the section of the events of an object (SPEC-0017, P1, P7)", () => {
       "node-details address-with-no-node",
       "machine-details not-found",
       "machine-details address-with-no-machine",
+      "machine-pool-details not-found",
+      "machine-pool-details address-with-no-pool",
     ]);
   });
 
@@ -1000,11 +1179,12 @@ describe("the search and the refresh of the tree of the demo (P7)", () => {
 describe('the entries of the page of the Machines (SPEC-0008, "Changes to the approved specs"; P7)', () => {
   const machines = CATALOG.filter((entry) => entry.place === "machines" || entry.place === "machine-details");
 
-  it("open the page with every Machine of every state, with no Machine, with a search that matches nothing and with the filter of P2 on the Cluster of machine-states, the details of the Machines of five states, the five of machine-states among them, a Machine not found and an address that names none", () => {
+  it("open the page with every Machine of every state, with no Machine, with a search that matches nothing, with the filter of P2 on the Cluster of machine-states and with that by the MachinePool of machine-pools (SPEC-0010, P3), the details of the Machines of five states, the five of machine-states among them, a Machine not found and an address that names none", () => {
     expect(machines.filter((entry) => entry.cluster === "definitions").map(entryName)).toEqual([
       "machines empty",
       "machines no-match",
       "machines machine-states filter",
+      "machines machine-pools owner",
       "machines every-state",
       "machine-details not-found",
       "machine-details address-with-no-machine",
@@ -1019,15 +1199,24 @@ describe('the entries of the page of the Machines (SPEC-0008, "Changes to the ap
       "machine-details deleting worker",
     ]);
     // The page with every state at the three widths, and each other entry at 1280.
-    expect(shotNames(machines.filter((entry) => entry.cluster === "definitions"))).toHaveLength(17);
+    expect(shotNames(machines.filter((entry) => entry.cluster === "definitions"))).toHaveLength(18);
     expect(
       CATALOG.filter((entry) => viewName(entry.view) === "clusterPages machines" && entry.cluster === "definitions")
         .length,
-    ).toBe(15);
+    ).toBe(16);
     const filter = machines.find((entry) => entryName(entry) === "machines machine-states filter");
 
     expect(filter?.way).toEqual({ page: "machines", cluster: clusterAddressOf("machine-states") });
     expect(filter?.parts).toContainEqual({ testId: "capi-machines-cluster-chip" });
+
+    const owner = machines.find((entry) => entryName(entry) === "machines machine-pools owner");
+    const [pool] = ofKind(fixtureSet("machine-pools"), "MachinePool");
+
+    expect(owner?.way).toEqual({
+      page: "machines",
+      owner: `cluster.x-k8s.io/MachinePool/${pool.metadata.namespace}/${pool.metadata.name}`,
+    });
+    expect(owner?.parts).toContainEqual({ testId: "capi-machines-owner-chip" });
     expect(machines.find((entry) => entryName(entry) === "machines every-state")?.parts).toEqual([
       { columns: MACHINES_COLUMNS },
     ]);
@@ -1146,5 +1335,159 @@ describe('the entries of the page of the Machines (SPEC-0008, "Changes to the ap
     expect(MACHINES_COLUMNS).toEqual(MACHINE_COLUMNS);
     expect(MACHINES_COLUMN_IDS).toEqual(MACHINES_COLUMNS.map((title) => title.toLowerCase()));
     expect(MACHINES_PAGE).toBe("machines");
+  });
+});
+
+describe("the entries of the page of the MachinePools (SPEC-0010, The pass of SPEC-0007)", () => {
+  const pools = CATALOG.filter((entry) => entry.place === "machine-pools" || entry.place === "machine-pool-details");
+
+  it("open the page with every MachinePool of every state, with none, with a search that matches nothing and with the filter by the Cluster of machine-pool-states, the details of the pools of three sets and of the eight of machine-pool-states, a MachinePool not found and an address that names none", () => {
+    const definitions = pools.filter((entry) => entry.cluster === "definitions");
+
+    expect(definitions.map(entryName)).toEqual([
+      "machine-pools empty",
+      "machine-pools no-match",
+      "machine-pools machine-pool-states filter",
+      "machine-pools every-state",
+      "machine-pool-details not-found",
+      "machine-pool-details address-with-no-pool",
+      "machine-pool-details machine-pools pool",
+      "machine-pool-details machine-pool-without-machines pool",
+      "machine-pool-details no-status pool",
+      "machine-pool-details machine-pool-states scaling-up",
+      "machine-pool-details machine-pool-states autoscaled",
+      "machine-pool-details machine-pool-states two-versions",
+      "machine-pool-details machine-pool-states many",
+      "machine-pool-details machine-pool-states deleting",
+      "machine-pool-details machine-pool-states paused",
+      "machine-pool-details machine-pool-states provisioning",
+      "machine-pool-details machine-pool-states no-machine-yet",
+    ]);
+    // The page with every state at the three widths, and each other entry at 1280.
+    expect(shotNames(definitions)).toHaveLength(19);
+
+    const partsOf = (name: string) => definitions.find((entry) => entryName(entry) === name)?.parts;
+
+    expect(definitions.find((entry) => entry.state === "machine-pool-states")?.way).toEqual({
+      page: "machine-pools",
+      cluster: clusterAddressOf("machine-pool-states"),
+    });
+    expect(partsOf("machine-pools machine-pool-states filter")).toContainEqual({
+      testId: "capi-machine-pools-cluster-chip",
+    });
+    expect(partsOf("machine-pools empty")).toContainEqual({ testId: "capi-machine-pools-empty" });
+    expect(partsOf("machine-pool-details not-found")).toContainEqual({ testId: "capi-details-not-found" });
+    expect(partsOf("machine-pool-details address-with-no-pool")).toEqual([{ testId: "capi-details-invalid" }]);
+  });
+
+  it("open each MachinePool of the cluster of the definitions by its address, every pool of its set, the eight of machine-pool-states those of its expectations, by a section that the details of a pool have and by its events, which end them (SPEC-0017, P1)", () => {
+    const sections = MACHINE_POOL_SECTIONS.map(poolSectionTestId);
+
+    for (const [state, named] of Object.entries(WALKED_MACHINE_POOLS)) {
+      const names = ofKind(fixtureSet(state), "MachinePool").map((pool) => pool.metadata.name);
+
+      expect(Object.values(named).sort(), state).toEqual(names.sort());
+      for (const [which, name] of Object.entries(named)) {
+        const address = machinePoolAddressOf(state, which);
+        const entry = pools.find((each) => entryName(each) === `machine-pool-details ${state} ${which}`);
+
+        expect(address).toBe(`${clusterAddressOf(state).split("/")[0]}/${name}`);
+        expect(entry?.way).toEqual({ page: "machine-pools", details: address });
+        expect(entry?.parts.slice(0, 1)).toEqual([{ text: `MachinePool: ${name}` }]);
+        for (const part of entry?.parts.slice(1, -1) ?? []) {
+          expect(sections).toContain("testId" in part ? part.testId : "");
+        }
+        expect(entry?.parts.slice(-1)).toEqual([{ testId: "capi-details-section-events" }]);
+      }
+    }
+    expect(Object.values(WALKED_MACHINE_POOLS["machine-pool-states"] ?? {}).sort()).toEqual(
+      Object.values(MACHINE_POOL_STATES.pools).sort(),
+    );
+    expect(clusterAddressOf("machine-pool-states")).toBe(
+      `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.cluster}`,
+    );
+    expect(machinePoolAddressOf("machine-pool-states", "many").split("/")[1]).toBe(MACHINE_POOL_STATES.pools.many);
+    expect(() => machinePoolAddressOf("healthy", "pool")).toThrow(
+      "The walk opens no MachinePool pool of the state healthy",
+    );
+  });
+
+  it("open the whole list of the Nodes of the pool of 30 by the button that its section draws, and photograph it from the count of that section (SPEC-0010, P8)", () => {
+    const many = pools.find((entry) => entryName(entry) === "machine-pool-details machine-pool-states many");
+    const pool = ofKind(fixtureSet("machine-pool-states"), "MachinePool").find(
+      (each) => each.metadata.name === MACHINE_POOL_STATES.pools.many,
+    );
+    const nodes = (pool?.status as { nodeRefs?: unknown[] } | undefined)?.nodeRefs ?? [];
+    const { more } = namesShown(nodes.length, 0);
+
+    expect(more).toBe(10);
+    expect(many?.steps).toEqual([{ click: { role: "button", name: MACHINE_POOL_DETAIL_WORDS.showMore(more) } }]);
+    // One press draws every name.
+    expect(namesShown(nodes.length, 1).more).toBe(0);
+    expect(many?.parts).toContainEqual({ testId: poolSectionTestId("nodes") });
+    expect(many?.shots.map((shot) => shot.keep)).toEqual([{ selector: POOL_NODE_COUNT, by: "start" }]);
+    expect(pools.filter((entry) => entry !== many && entry.shots.some((shot) => shot.keep !== undefined))).toEqual([]);
+  });
+
+  it("open the panel of a MachinePool in the details of the host from the list of the host for the MachinePools, and the pool of machine-pool-states that scales up as a node of the tree of its Cluster", () => {
+    const panel = CATALOG.filter(
+      (entry) => "hostList" in entry.way && entry.way.hostList === "machinepools.cluster.x-k8s.io",
+    );
+
+    expect(panel.map(entryName)).toEqual(["host-details machine-pools machine-pool"]);
+    expect(panel[0]?.way).toEqual({
+      hostList: "machinepools.cluster.x-k8s.io",
+      details: machinePoolAddressOf("machine-pools", "pool"),
+    });
+    expect(panel.map((entry) => viewName(entry.view))).toEqual([
+      "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2",
+    ]);
+
+    const node = CATALOG.find(
+      (entry) => entryName(entry) === "node-details machine-pool-states machine-pool-scaling-up",
+    );
+
+    expect(node?.way).toEqual({
+      page: "cluster-tree",
+      cluster: clusterAddressOf("machine-pool-states"),
+      details: `cluster.x-k8s.io/MachinePool/${MACHINE_POOL_STATES.pools.scalingUp}`,
+    });
+    expect(node?.parts).toEqual([...nodePartsOf("MachinePool"), { testId: poolSectionTestId("replicas") }]);
+    // The node is one of the tree of its Cluster.
+    expect(rowsOf("machine-pool-states").map((row) => row.id)).toContain(
+      `cluster.x-k8s.io/MachinePool/${MACHINE_POOL_STATES.pools.scalingUp}`,
+    );
+  });
+
+  it("open on the demo cluster the entry of the sidebar, the page in its namespace and the details of the pool of freelens-capi-mp by its Cluster, with the keyboard path on the page and on the details", () => {
+    const demo = CATALOG.filter((entry) => entry.cluster === "demo" && /machine-pools/.test(viewName(entry.view)));
+
+    expect(demo.map(entryName)).toEqual([
+      "sidebar demo machine-pools",
+      "machine-pools demo",
+      "machine-pool-details demo-mp pool",
+    ]);
+    expect(demo.map((entry) => entry.steps)).toEqual([
+      [{ expandParent: true }],
+      [],
+      [{ machinePoolOf: { cluster: DEMO_CLUSTERS["demo-mp"] } }],
+    ]);
+    expect(shotNames(demo)).toEqual([
+      "sidebar-demo-machine-pools.png",
+      "machine-pools-demo.png",
+      "machine-pools-demo-1024.png",
+      "machine-pools-demo-1920.png",
+      "machine-pool-details-demo-mp-pool.png",
+    ]);
+    expect(demo.filter((entry) => entry.rules.includes("keyboard")).map(entryName)).toEqual([
+      "machine-pools demo",
+      "machine-pool-details demo-mp pool",
+    ]);
+  });
+
+  it("read the columns of the page as its session reads them, by the titles and the ids of the heads of the page", () => {
+    expect(MACHINE_POOLS_COLUMNS).toEqual(MACHINE_POOL_COLUMNS);
+    expect(MACHINE_POOLS_COLUMN_IDS).toEqual(MACHINE_POOLS_COLUMNS.map((title) => title.toLowerCase()));
+    expect(MACHINE_POOLS_PAGE).toBe("machine-pools");
   });
 });

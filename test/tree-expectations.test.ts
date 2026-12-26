@@ -171,9 +171,11 @@ describe("the expectations of the sessions of the tree", () => {
           }
           // The word stale, which a cell shows after the word of a health alone.
           expect(health.mark !== undefined && health.stale.length > 0, where).toBe(expected.stale ?? false);
-          expect(health.poolsUnknown > 0 ? `${health.poolsUnknown} MachinePool of unknown health` : undefined).toBe(
-            expected.note,
-          );
+          expect(
+            health.poolsUnknown > 0
+              ? `${health.poolsUnknown} MachinePool${health.poolsUnknown === 1 ? "" : "s"} of unknown health`
+              : undefined,
+          ).toBe(expected.note);
         }
       }
     },

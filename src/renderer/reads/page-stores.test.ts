@@ -334,7 +334,7 @@ describe("the kinds of the list of the MachinePools (SPEC-0010, What the view re
   }
 
   function pools(): KubeObjectData[] {
-    return ["machine-pools", "machine-pool-without-machines"].flatMap((state) =>
+    return ["machine-pools", "machine-pool-without-machines", "machine-pool-states"].flatMap((state) =>
       ofKind<KubeObjectData>(fixtureSet(state), "MachinePool"),
     );
   }
@@ -368,8 +368,8 @@ describe("the kinds of the list of the MachinePools (SPEC-0010, What the view re
       state: "resolved",
       apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
     });
-    // The two pools each name a KubeadmConfig, whose definition resolves and whose store the host has: no kind of the
-    // page all the same (P11).
+    // The pools but one, whose bootstrap data the user gave, each name a KubeadmConfig, whose definition resolves and
+    // whose store the host has: no kind of the page all the same (P11).
     expect(kinds.objects.has(KUBEADM_CONFIG)).toBe(false);
     expect(kinds.stores).not.toContain(provider.kubeadmConfigs);
     // Each store once, in the order of the page: the rows, then the kinds in the order in which the page names them.

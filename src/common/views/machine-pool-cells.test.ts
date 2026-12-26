@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { MACHINE_POOL_STATES } from "../../../integration/__tests__/machine-pool-expectations";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, source } from "../../../test/provider-sources";
-import { at, withMetadata, withSpec, withStatus } from "../../../test/status-objects";
+import { withMetadata, withSpec, withStatus } from "../../../test/status-objects";
 import { resolved } from "../../../test/tree-sources";
 import { versionRanks } from "./cluster-cells";
 import { indexContext, machinePoolRowOf, StatusMemo } from "./context";
@@ -33,9 +34,8 @@ import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 
 // The cases of SPEC-0010, "Tests", "Unit", `machine-pool-cells.test.ts`: the cells of the list (P4, P5, P13, P16, P17,
 // "The list") from the MachinePools of the fixtures of SPEC-0002, `machine-pools`, whose provider keeps Machines,
-// `machine-pool-without-machines`, whose provider keeps none, and `no-status`, with what the status model gives them,
-// and from objects made here for the states that no fixture holds yet (the set of P12 comes with the third pull
-// request of the spec).
+// `machine-pool-without-machines`, whose provider keeps none, `no-status`, and the eight of `machine-pool-states` (P12),
+// with what the status model gives them, and from objects made here for the states that no fixture holds.
 
 const KINDS = ["Cluster", "Machine", "MachinePool", "MachineHealthCheck"];
 
@@ -102,6 +102,29 @@ const WITHOUT_MACHINES = "machine-pool-without-machines";
 const NO_STATUS = "no-status";
 const ALL = [WITH_MACHINES, WITHOUT_MACHINES, NO_STATUS];
 
+// The eight pools of the set of P12, by what each is: the row of one, and its infrastructure pool as the page read it.
+const { state: POOL_STATES, pools: STATE_POOLS } = MACHINE_POOL_STATES;
+
+type StatePool = keyof typeof STATE_POOLS;
+
+function stateRow(pool: StatePool): MachinePoolRow {
+  const row = rowsOf([POOL_STATES]).find(({ pool: { metadata } }) => metadata.name === STATE_POOLS[pool]);
+
+  if (row === undefined) throw new Error(`no MachinePool ${STATE_POOLS[pool]} in ${POOL_STATES}`);
+  return row;
+}
+
+function stateInfrastructure(pool: StatePool): InfrastructurePoolRead {
+  const spec = stateRow(pool).pool.spec as unknown as { template: { spec: { infrastructureRef: { name: string } } } };
+  const { name } = spec.template.spec.infrastructureRef;
+  const object = ofKind<KubeObjectData>(fixtureSet(POOL_STATES), "DevMachinePool").find(
+    ({ metadata }) => metadata.name === name,
+  );
+
+  if (object === undefined) throw new Error(`no DevMachinePool ${name} in ${POOL_STATES}`);
+  return { state: "found", object };
+}
+
 // A change of the pool of a set.
 function changing(change: (pool: MachinePoolObject) => KubeObjectData): (object: KubeObject) => KubeObject {
   return (object) =>
@@ -155,11 +178,6 @@ function atZero(pool: MachinePoolObject): KubeObjectData {
     upToDateReplicas: 0,
     nodeRefs: [],
   });
-}
-
-// A pool that is deleting, to which the model gives no health (P17).
-function deleting(pool: MachinePoolObject): KubeObjectData {
-  return withMetadata(pool, { deletionTimestamp: at(-60) });
 }
 
 describe("the field of P6, status.infrastructureMachineKind of the infrastructure pool", () => {
@@ -457,6 +475,33 @@ describe("the Replicas cell (The list, Replicas; P4)", () => {
     expect(replicasCell(zero, NONE).text).toBe("0/0");
   });
 
+  it("reads the counters of the pools of machine-pool-states: Machines for the one whose provider has made none yet, replicas for the others", () => {
+    const textsOf = (pool: StatePool) => {
+      const cell = replicasCell(stateRow(pool), machineKindOf(stateInfrastructure(pool)));
+
+      return [cell.text, ...cell.counters.map(({ value }) => value)];
+    };
+
+    expect(textsOf("noMachineYet")).toEqual([
+      "0/2",
+      "2 Machines",
+      "2 Machines",
+      "0 Machines",
+      "0 Machines",
+      "0 Machines",
+    ]);
+    // Its up to date copies the replicas asked, whatever it runs.
+    expect(textsOf("scalingUp")).toEqual(["3/5", "5 replicas", "3 replicas", "3 replicas", "3 replicas", "5 replicas"]);
+    expect(textsOf("provisioning")).toEqual([
+      "N/A/1",
+      "1 replica",
+      "N/A, not written yet",
+      "N/A, not written yet",
+      "N/A, not written yet",
+      "1 replica",
+    ]);
+  });
+
   it("holds who sets the replicas, for the tooltip after the desired (P7), and the row of the ready Nodes (P16)", () => {
     const row = rowOf(WITHOUT_MACHINES);
     const cell = replicasCell(row, NONE);
@@ -483,25 +528,20 @@ describe("who sets the replicas (P7)", () => {
   const unowned = withMetadata(row.pool, { labels: { "cluster.x-k8s.io/cluster-name": "c" } }) as MachinePoolObject;
 
   it("says set by the topology of its Cluster, a link, when the item of the topology sets replicas", () => {
-    expect(replicasSetBy(row.pool, row.cluster)).toEqual({
-      answers: [{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }],
-      text: "set by the topology of its Cluster",
-      tooltip: [],
-      bounds: undefined,
-      search: ["set by the topology of its Cluster"],
-      pending: false,
-    });
+    for (const each of [row, stateRow("scalingUp")]) {
+      expect(replicasSetBy(each.pool, each.cluster)).toEqual({
+        answers: [{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }],
+        text: "set by the topology of its Cluster",
+        tooltip: [],
+        bounds: undefined,
+        search: ["set by the topology of its Cluster"],
+        pending: false,
+      });
+    }
   });
 
   it("says not set by the topology when that item leaves them unset", () => {
-    const unset = rowOf(WITH_MACHINES, {
-      change: changingCluster((cluster) =>
-        withSpec(cluster, {
-          topology: { classRef: { name: "quick-start" }, workers: { machinePools: [{ class: "c", name: "mp-0" }] } },
-        }),
-      ),
-    });
-
+    const unset = stateRow("twoVersions");
     const setBy = replicasSetBy(unset.pool, unset.cluster);
 
     expect(setBy.answers).toEqual([{ text: "not set by the topology", tooltip: [] }]);
@@ -512,11 +552,8 @@ describe("who sets the replicas (P7)", () => {
     const noTopology = rowOf(WITH_MACHINES, {
       change: changingCluster((cluster) => withSpec(cluster, { topology: undefined })),
     });
-    const otherName = rowOf(WITH_MACHINES, {
-      change: changingCluster((cluster) =>
-        withSpec(cluster, { topology: { workers: { machinePools: [{ class: "c", name: "mp-1", replicas: 3 }] } } }),
-      ),
-    });
+    // The topology dropped its item, so it deletes the pool.
+    const otherName = stateRow("deleting");
     const noLabel = withMetadata(row.pool, {
       labels: { "topology.cluster.x-k8s.io/owned": "" },
     }) as MachinePoolObject;
@@ -534,7 +571,7 @@ describe("who sets the replicas (P7)", () => {
     });
     expect(replicasSetBy(otherName.pool, otherName.cluster)).toMatchObject({
       text: "no entry of the topology found",
-      tooltip: ["No item of spec.topology.workers.machinePools of its Cluster is named mp-0."],
+      tooltip: ["No item of spec.topology.workers.machinePools of its Cluster is named removed."],
     });
   });
 
@@ -559,13 +596,16 @@ describe("who sets the replicas (P7)", () => {
   });
 
   it("says set outside Cluster API for the annotation with a value, followed by the value, and with an empty one", () => {
-    expect(replicasSetBy(annotated(unowned, "an-autoscaler"), row.cluster)).toMatchObject({
+    const autoscaled = stateRow("autoscaled");
+    const setBy = replicasSetBy(autoscaled.pool, autoscaled.cluster);
+
+    expect(setBy).toMatchObject({
       tooltip: ["The number asked then follows what is observed, and is not a target."],
-      search: ["set outside Cluster API: an-autoscaler"],
+      search: ["set outside Cluster API: external-autoscaler", "Autoscaler bounds: 2 to 6"],
     });
-    expect(replicasSetBy(annotated(unowned, "an-autoscaler"), row.cluster).answers).toEqual([
+    expect(setBy.answers).toEqual([
       {
-        text: "set outside Cluster API: an-autoscaler",
+        text: "set outside Cluster API: external-autoscaler",
         tooltip: ["The number asked then follows what is observed, and is not a target."],
       },
     ]);
@@ -616,14 +656,20 @@ describe("who sets the replicas (P7)", () => {
   it("shows the bounds of an autoscaler with both annotations, with one, N/A for the other, and none with neither", () => {
     const min = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
     const max = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
-    const both = replicasSetBy(annotated(annotated(unowned, "1", min), "5", max), row.cluster);
-
-    expect(both.bounds).toEqual({
-      text: "Autoscaler bounds: 1 to 5",
+    const autoscaled = stateRow("autoscaled");
+    const bounds = {
+      text: "Autoscaler bounds: 2 to 6",
       tooltip:
         "The bounds are those that the annotations of the object give to an autoscaler. The view does not read whether one runs.",
+    };
+
+    expect(replicasSetBy(autoscaled.pool, autoscaled.cluster).bounds).toEqual(bounds);
+    // The bounds alone, with no answer on who sets the replicas.
+    expect(replicasSetBy(annotated(annotated(unowned, "2", min), "6", max), row.cluster)).toMatchObject({
+      answers: [],
+      bounds,
+      search: ["Autoscaler bounds: 2 to 6"],
     });
-    expect(both.search).toEqual(["Autoscaler bounds: 1 to 5"]);
     expect(replicasSetBy(annotated(unowned, "2", min), row.cluster).bounds?.text).toBe("Autoscaler bounds: 2 to N/A");
     expect(replicasSetBy(annotated(unowned, "9", max), row.cluster).bounds?.text).toBe("Autoscaler bounds: N/A to 9");
     expect(replicasSetBy(unowned, row.cluster).bounds).toBeUndefined();
@@ -708,7 +754,7 @@ describe("the Nodes cell (The list, Nodes; P4)", () => {
   });
 
   it("shows 0 for a status with no reference, and N/A with not written yet for a pool with no status, sorted last", () => {
-    expect(nodesCell(withStatus(pool, { nodeRefs: undefined }))).toEqual({ text: "0", tooltip: [], sort: 0 });
+    expect(nodesCell(stateRow("provisioning").pool)).toEqual({ text: "0", tooltip: [], sort: 0 });
     expect(nodesCell(rowOf(NO_STATUS).pool)).toEqual({
       text: "N/A",
       tooltip: ["not written yet"],
@@ -718,10 +764,18 @@ describe("the Nodes cell (The list, Nodes; P4)", () => {
 
   it("names the first five Nodes and how many more there are", () => {
     expect(nodesCell(references(5)).tooltip).toEqual(["n-0", "n-1", "n-2", "n-3", "n-4"]);
-    expect(nodesCell(references(12))).toEqual({
-      text: "12",
-      tooltip: ["n-0", "n-1", "n-2", "n-3", "n-4", "and 7 more"],
-      sort: 12,
+    // In the order of the status, which nothing sorts.
+    expect(nodesCell(stateRow("many").pool)).toEqual({
+      text: "30",
+      tooltip: [
+        "freelens-capi-pool-states-worker-nlnn7r",
+        "freelens-capi-pool-states-worker-wvmx8k",
+        "freelens-capi-pool-states-worker-bjlzlw",
+        "freelens-capi-pool-states-worker-xbrrm9",
+        "freelens-capi-pool-states-worker-2ncp6f",
+        "and 25 more",
+      ],
+      sort: 30,
     });
   });
 
@@ -752,6 +806,15 @@ describe("the Version cell (P5)", () => {
 
   it("shows both when the status reports another version", () => {
     expect(versionCell(reporting(["v1.36.4", 2]), "Machines").text).toBe("wanted v1.37.0, reported v1.36.4");
+  });
+
+  it("shows the two versions that a pool under an upgrade reports, with the instances of each", () => {
+    expect(versionCell(stateRow("twoVersions").pool, "replicas")).toEqual({
+      text: "wanted v1.37.0, reported v1.36.4, v1.37.0",
+      wanted: "v1.37.0",
+      reported: ["v1.36.4", "v1.37.0"],
+      tooltip: ["Wanted: v1.37.0", "Reported: v1.36.4: 1 replica, v1.37.0: 1 replica"],
+    });
   });
 
   it("shows several versions reported in the order of the status, as written, and never sorts them again", () => {
@@ -812,9 +875,18 @@ describe("the Activity cell (The list, Activity)", () => {
   });
 
   it("shows Deleting alone for a deleting pool", () => {
-    const row = rowOf(WITH_MACHINES, { change: changing(deleting) });
+    expect(poolActivityCell(stateRow("deleting").status).marks.map((mark) => mark.word)).toEqual(["Deleting"]);
+  });
 
-    expect(poolActivityCell(row.status).marks.map((mark) => mark.word)).toEqual(["Deleting"]);
+  it.each([
+    ["scalingUp", ["Scaling up", "Unknown"]],
+    // More instances than asked, set outside Cluster API: no Scaling down.
+    ["autoscaled", ["Unknown"]],
+    ["paused", ["Paused", "Unknown"]],
+    ["provisioning", ["Provisioning", "Unknown"]],
+    ["noMachineYet", ["Unknown"]],
+  ] as const)("shows Unknown after the activities of the pool %s of machine-pool-states", (pool, words) => {
+    expect(poolActivityCell(stateRow(pool).status).marks.map((mark) => mark.word)).toEqual(words);
   });
 });
 
@@ -822,6 +894,13 @@ describe("the Condition cell (The list, Condition; P4, P17)", () => {
   it("is Unknown for a pool with no Machine that is asked replicas, with the note in the sentence of its case", () => {
     const row = rowOf(WITHOUT_MACHINES);
 
+    expect(conditionCell(stateRow("noMachineYet"), machineKindOf(stateInfrastructure("noMachineYet")))).toMatchObject({
+      mark: { word: "Unknown", tone: "vague" },
+      tooltip: [
+        "This MachinePool has no Machines yet: its provider keeps Machines for it, as DevMachine, and has made none.",
+      ],
+      notePending: false,
+    });
     expect(conditionCell(row, NONE)).toMatchObject({
       mark: { word: "Unknown", tone: "vague" },
       tooltip: [
@@ -879,7 +958,7 @@ describe("the Condition cell (The list, Condition; P4, P17)", () => {
   });
 
   it("is N/A for a deleting pool, with No health: the MachinePool is deleting (P17)", () => {
-    const cell = conditionCell(rowOf(WITH_MACHINES, { change: changing(deleting) }), KIND);
+    const cell = conditionCell(stateRow("deleting"), machineKindOf(stateInfrastructure("deleting")));
 
     expect(cell.mark).toBeUndefined();
     expect(cell.none).toBe("deleting");
@@ -901,6 +980,8 @@ describe("the Condition cell (The list, Condition; P4, P17)", () => {
 
     expect(conditionCell(rowOf(WITH_MACHINES), KIND).stale).toEqual([]);
     expect(paused.stale.map((cause) => cause.cause)).toEqual(["Paused"]);
+    // The pool that its own annotation pauses, its Cluster not paused.
+    expect(conditionCell(stateRow("paused"), NONE).stale.map((cause) => cause.cause)).toEqual(["Paused"]);
     expect(stale.stale).toMatchObject([{ cause: "Controller not available", readOnce: CAPTURE }]);
     expect(rowCells(rowOf(WITH_MACHINES, { providers }), infrastructureOf(WITH_MACHINES)).search).toContain("stale");
   });
@@ -968,7 +1049,7 @@ describe("the Status cell (The list, Status; P4, P17)", () => {
   });
 
   it("is N/A for a deleting pool, with the tooltip of its Condition cell (P17)", () => {
-    const row = rowOf(WITH_MACHINES, { change: changing(deleting) });
+    const row = stateRow("deleting");
 
     expect(statusCell(row, KIND)).toEqual({
       state: "none",
@@ -1045,7 +1126,7 @@ describe("the sort orders (P13; SPEC-0004, P28)", () => {
 
   it("sorts the Activity, the Condition and the Status by the orders of SPEC-0004, P28", () => {
     const numbers = (one: number, other: number) => one - other;
-    const deletingRow = rowOf(WITH_MACHINES, { change: changing(deleting) });
+    const deletingRow = stateRow("deleting");
 
     // Provisioning, then Unknown alone; Unhealthy, then Unknown; the Status by its text.
     expect(sorted((cell) => cell.activity.sort, numbers)[0]).toBe("freelens-capi-machine-pools");
@@ -1152,6 +1233,14 @@ describe("the search (P13)", () => {
     expect(after).toContain("Unhealthy");
   });
 
+  it("finds by Unknown every pool of machine-pool-states but the one that is deleting, which has no health", () => {
+    const found = (Object.keys(STATE_POOLS) as StatePool[]).filter((pool) =>
+      rowCells(stateRow(pool), stateInfrastructure(pool)).search.includes("Unknown"),
+    );
+
+    expect(found).toEqual(["scalingUp", "autoscaled", "twoVersions", "many", "paused", "provisioning", "noMachineYet"]);
+  });
+
   it("gives no word of state while an input of the model loads", () => {
     const row = rowOf(WITH_MACHINES, { pending: ["Machine"] });
     const cells = rowCells(row, infrastructureOf(WITH_MACHINES));
@@ -1200,10 +1289,17 @@ describe("the search (P13)", () => {
 });
 
 describe("the cells of a row", () => {
-  it("are those of each column, for each pool of the three sets", () => {
-    for (const state of ALL) {
-      const row = rowOf(state);
-      const read = infrastructureOf(state);
+  // The pool of each of the three sets that hold one, and the eight of the set of P12.
+  const EACH = [
+    ...ALL.map((state) => ({ row: rowOf(state), read: infrastructureOf(state) })),
+    ...(Object.keys(STATE_POOLS) as StatePool[]).map((pool) => ({
+      row: stateRow(pool),
+      read: stateInfrastructure(pool),
+    })),
+  ];
+
+  it("are those of each column, for each pool of the sets", () => {
+    for (const { row, read } of EACH) {
       const answer = machineKindOf(read);
       const cells = rowCells(row, read);
 
@@ -1218,9 +1314,9 @@ describe("the cells of a row", () => {
     }
   });
 
-  it("show no empty cell: each text of the three sets holds a value or N/A", () => {
-    for (const state of ALL) {
-      const cells = rowCells(rowOf(state), infrastructureOf(state));
+  it("show no empty cell: each text of the sets holds a value or N/A", () => {
+    for (const { row, read } of EACH) {
+      const cells = rowCells(row, read);
 
       for (const text of [cells.cluster.text, cells.replicas.text, cells.nodes.text, cells.version.text]) {
         expect(text).not.toBe("");

@@ -2319,3 +2319,15 @@ in a light theme; the others ran after it ("The planted runs", above).
   - for the restricted identity of "Tests", which may now read the events in the
     namespaces of the fixtures, case 19 expects no list of the events refused
     (SPEC-0004, "Notes and deviations").
+- Decided while implementing the third pull request of SPEC-0010, under the
+  delegation for M2: what the readers of the page of the Machines share with
+  those of the page of the MachinePools, the opening of the page, the search of
+  a row, the scroll of the virtual list, the wait for the details and the texts
+  of their sections, moved from `integration/__tests__/machines-page.ts` to
+  `list-page.ts`, which takes the kind of the list. `machines-page.ts` keeps its
+  names, and its readers take one parameter more, `owner`, the filter of the
+  list by the pool that owns the Machines (SPEC-0010, P3). The set
+  `machine-pool-states` holds one Machine, that of its control plane, so the
+  session of the Machines expects 86 Machines of 34 sets. In the job of the real
+  project the session of the Machines still runs last, and that of the
+  MachinePools before it.

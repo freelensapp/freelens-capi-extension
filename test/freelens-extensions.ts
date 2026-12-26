@@ -775,6 +775,9 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
             "div",
             {
               key: item.getId(),
+              // The class of a row of the host, by which the readers of the sessions find it, as they find its cells
+              // by theirs.
+              className: "TableRow",
               "data-testid": "host-row",
               // A row opens the details, and stops the click as it handles it
               // (freelens:packages/core/src/renderer/components/item-object-list/content.tsx).
@@ -786,10 +789,16 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
                   }
                 : undefined,
             },
-            ...renderTableContents(item).map((cell, index) => React.createElement("div", { key: index }, cell)),
+            ...renderTableContents(item).map((cell, index) =>
+              React.createElement("div", { key: index, className: "TableCell" }, cell),
+            ),
             renderItemMenu === undefined
               ? null
-              : React.createElement("div", { key: "menu", "data-testid": "host-row-menu" }, renderItemMenu(item)),
+              : React.createElement(
+                  "div",
+                  { key: "menu", className: "TableCell menu", "data-testid": "host-row-menu" },
+                  renderItemMenu(item),
+                ),
           ),
         ),
     removal.onRemove === undefined ? null : React.createElement("button", { "data-testid": "host-remove" }, "Remove"),

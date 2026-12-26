@@ -5,8 +5,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { listedRows, searchProblems, waitForRow, writeSearch } from "../integration/__tests__/list-search";
-
-import type { Locator } from "playwright";
+import { locatorOf } from "./dom-locator";
 
 import type { ListedRow, SearchInput } from "../integration/__tests__/list-search";
 
@@ -162,13 +161,8 @@ describe("the rows of a list as a session reads them", () => {
     document.body.replaceChildren();
   });
 
-  // The document of the case as the list of a page, whose reads Playwright runs in the page.
-  const list = {
-    locator: (selector: string) => ({
-      evaluateAll: async (read: (elements: Element[], argument: unknown) => unknown, argument: unknown) =>
-        read([...document.querySelectorAll(selector)], argument),
-    }),
-  } as unknown as Locator;
+  // The document of the case as the list of a page.
+  const list = locatorOf(document.body);
 
   it("are those whose name carries an address, each with the text of all its cells", async () => {
     document.body.innerHTML = `
@@ -179,9 +173,11 @@ describe("the rows of a list as a session reads them", () => {
         <div class="TableCell"></div>
       </div>
       <div class="TableRow"><div class="TableCell">cluster-api</div></div>
-      <div class="TableRow"><div class="TableCell"><button data-capi-machine="b/one-x">one-x</button></div></div>`;
+      <div class="TableRow"><div class="TableCell"><button data-capi-machine="b/one-x">one-x</button></div></div>
+      <div class="TableRow"><div class="TableCell"><button data-capi-machine-pool="b/one-p">one-p</button></div></div>`;
 
     expect(await listedRows(list, "data-capi-cluster")).toEqual([{ address: "b/one", cells: ["one", "c/class", ""] }]);
     expect(await listedRows(list, "data-capi-machine")).toEqual([{ address: "b/one-x", cells: ["one-x"] }]);
+    expect(await listedRows(list, "data-capi-machine-pool")).toEqual([{ address: "b/one-p", cells: ["one-p"] }]);
   });
 });
