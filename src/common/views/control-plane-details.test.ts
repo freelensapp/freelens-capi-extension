@@ -13,13 +13,15 @@ import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../status/index";
 import type { MessageLineView } from "./cluster-details";
 import type { ObjectNode } from "./cluster-tree";
-import type { ControlPlaneDetails } from "./control-plane-details";
-import type { ObjectReferenceView } from "./reference-sections";
+import type { ControlPlaneDetails, ControlPlaneDetailsInput } from "./control-plane-details";
+import type { ObjectReferenceView, ReferenceResult } from "./reference-sections";
 
 // The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.ts`, for the sections of its third pull request:
 // Status, Place, Replicas, Versions, Template and Conditions of a KubeadmControlPlane, from those of the fixtures of
 // SPEC-0002, and from copies of them for the states that no fixture holds, which each case writes. The same reads give
-// the details of the page and those of its node in the tree.
+// the details of the page and those of its node in the tree. The rules of the Rollout, of the Remediation and of the
+// Certificates have their cases in `control-plane-rollout.test.ts`: here is that they are in the details, and when the
+// details change with the passing of time alone (P12).
 
 interface Writable {
   apiVersion: string;
@@ -73,18 +75,27 @@ function sourceOf(objects: readonly Writable[], options: TreeSourceOptions) {
   });
 }
 
-// The details of the control plane of a set on its page, from the reads that the case gives.
-function onPage(objects: readonly Writable[], options: TreeSourceOptions = {}): ControlPlaneDetails {
+// The details of the control plane of a set on its page, from the reads that the case gives, with what the case changes
+// of what the view hands to them.
+function onPage(
+  objects: readonly Writable[],
+  options: TreeSourceOptions = {},
+  change: (input: ControlPlaneDetailsInput) => ControlPlaneDetailsInput = (input) => input,
+): ControlPlaneDetails {
   const source = sourceOf(objects, options);
   const index = indexContext({ ...source.objects, clusters: source.clusters });
   const listed = listedControlPlanesOf(index).find(({ kind }) => kind === KIND);
 
   if (listed === undefined) throw new Error("No KubeadmControlPlane is listed");
-  return controlPlaneDetailsOf({
-    index,
-    row: controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo()),
-    kinds: source.objects.tree?.providers,
-  });
+  return controlPlaneDetailsOf(
+    change({
+      index,
+      row: controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo()),
+      kinds: source.objects.tree?.providers,
+      now: CAPTURE,
+      memo: new StatusMemo(),
+    }),
+  );
 }
 
 // The details of its node in the tree of its Cluster.
@@ -99,7 +110,8 @@ function inTree(objects: readonly Writable[], options: TreeSourceOptions = {}): 
   const memo = new StatusMemo();
   const id = addressOf(GROUP, KIND, named(objects, KIND).metadata.name);
   const node = outcome.tree.nodes.get(id) as ObjectNode;
-  const status = evaluateTree(outcome.tree, index, CAPTURE, memo).get(id);
+  const statuses = evaluateTree(outcome.tree, index, CAPTURE, memo);
+  const status = statuses.get(id);
 
   if (status === undefined) throw new Error("The control plane has no status in the tree");
 
@@ -107,6 +119,7 @@ function inTree(objects: readonly Writable[], options: TreeSourceOptions = {}): 
     status,
     conditions: memo.conditions(node.object, status.context, status.key),
     context: source.objects,
+    statusOf: (each) => statuses.get(each),
   });
 
   if (controlPlane === undefined) throw new Error("The node has no KubeadmControlPlane");
@@ -114,6 +127,9 @@ function inTree(objects: readonly Writable[], options: TreeSourceOptions = {}): 
     index: index.context,
     row: controlPlane.row,
     kinds: source.objects.tree?.providers,
+    now: CAPTURE,
+    memo,
+    statusOf: controlPlane.statusOf,
   });
 }
 
@@ -172,6 +188,24 @@ describe("every KubeadmControlPlane of the fixtures", () => {
         pending: false,
       })),
     );
+    expect(details.rollout.strategy.type).toBe(spec.rollout?.strategy?.type);
+    expect(details.rollout.upToDate.text).toBe(
+      `${status?.upToDateReplicas ?? "N/A"} of ${spec.replicas ?? "N/A"} Machines`,
+    );
+    expect(details.remediation.periods.retry).toBe(spec.remediation?.retryPeriodSeconds);
+    expect(details.remediation.last?.machine).toBe(status?.lastRemediation?.machine);
+    expect(details.certificates.threshold).toEqual(
+      spec.rollout?.before?.certificatesExpiryDays === undefined
+        ? { state: "none" }
+        : { state: "days", days: spec.rollout.before.certificatesExpiryDays },
+    );
+    for (const { state: read } of [
+      details.rollout.notUpToDate,
+      details.remediation.pending,
+      details.certificates.members,
+    ]) {
+      expect(read).toBe("read");
+    }
     expect(details.versions.noneWhy === undefined).toBe(details.versions.reported.length > 0);
     expect(details.template.infrastructure).toMatchObject({
       form: "object",
@@ -187,6 +221,70 @@ describe("every KubeadmControlPlane of the fixtures", () => {
     const objects = setOf(state);
 
     expect(inTree(objects)).toEqual(onPage(objects));
+  });
+});
+
+describe("the members of the control plane in its details (P12)", () => {
+  const REMEDIATING = "control-plane-remediating";
+  const MEMBER = "freelens-capi-control-plane-remediating-r8m2q-v5j8k";
+  const soon = CAPTURE + 60_000;
+  const later = CAPTURE + 120_000;
+
+  // The details with the changes of the control plane, of its first member and of `rollout.after`, each at an instant.
+  function changingAt(controlPlane?: number, member?: number, after?: number): number | undefined {
+    const objects = setOf(REMEDIATING, ({ spec }) => {
+      spec.rollout.after = after === undefined ? undefined : new Date(after).toISOString();
+    });
+
+    return onPage(objects, {}, (input) => {
+      const status = { ...input.row.status, changesAt: controlPlane };
+      const memberResult: ReferenceResult = { status: { ...status, changesAt: member }, pending: false };
+      const noResult: ReferenceResult = { status: { ...status, changesAt: undefined }, pending: false };
+
+      return {
+        ...input,
+        row: { ...input.row, status },
+        statusOf: (node) => (node === addressOf("cluster.x-k8s.io", "Machine", MEMBER) ? memberResult : noResult),
+      };
+    }).nextChange;
+  }
+
+  it("change with the control plane, with a member and at rollout.after, the earliest of the three", () => {
+    expect(changingAt(soon)).toBe(soon);
+    expect(changingAt(undefined, soon)).toBe(soon);
+    expect(changingAt(undefined, undefined, soon)).toBe(soon);
+    expect(changingAt(soon, later, later)).toBe(soon);
+    expect(changingAt(later, soon, later)).toBe(soon);
+    expect(changingAt(later, later, soon)).toBe(soon);
+  });
+
+  it("change no more once nothing of them depends on time", () => {
+    expect(changingAt()).toBeUndefined();
+    expect(changingAt(undefined, undefined, CAPTURE)).toBeUndefined();
+  });
+
+  it("take the state of a member from its node in the tree, and from its row on the page", () => {
+    const states = (statusOf?: ControlPlaneDetailsInput["statusOf"]) => {
+      const { pending } = onPage(setOf(REMEDIATING), {}, (input) => ({ ...input, statusOf })).remediation;
+
+      return pending.state === "read" ? pending.rows.map(({ name, state }) => [name, state]) : pending.state;
+    };
+
+    expect(states()).toEqual([[MEMBER, { word: "Progressing", tone: "info" }]]);
+    expect(
+      states((node) => {
+        const activity = {
+          name: "Remediating",
+          state: "Blocked",
+          tone: "warning",
+          condition: { type: "OwnerRemediated" },
+        };
+
+        return node === addressOf("cluster.x-k8s.io", "Machine", MEMBER)
+          ? ({ status: { activities: { state: "read", activities: [activity] } }, pending: false } as never)
+          : undefined;
+      }),
+    ).toEqual([[MEMBER, { word: "Blocked", tone: "warning" }]]);
   });
 });
 
@@ -268,6 +366,8 @@ describe("Place, the Cluster (The details, 3; P2)", () => {
       index,
       row: { ...row, cluster: { state: "not-read", label: NAMESPACE } },
       kinds: undefined,
+      now: CAPTURE,
+      memo: new StatusMemo(),
     });
 
     expect(place.cluster).toMatchObject({ name: NAMESPACE, read: "not-read", messages: [], permission: undefined });

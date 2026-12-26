@@ -29,8 +29,9 @@
 // The title is "<Kind>: <name>" (P6).
 
 import { observer } from "mobx-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
+import { StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { controlPlaneStatusSection } from "../../common/views/node-details";
@@ -47,7 +48,7 @@ import { KubeadmControlPlaneSections } from "./control-plane-details";
 import { DetailsDrawer } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
-import { clusterOwnerNameOf, MetadataView } from "./reference-sections";
+import { clusterOwnerNameOf, KeptAt, MetadataView, useClock } from "./reference-sections";
 
 import type { Renderer } from "@freelensapp/extensions";
 
@@ -297,6 +298,8 @@ function StateWords({ state }: { state: Exclude<ControlPlaneDrawerState, { state
 // details.
 interface Kept extends ShownControlPlane {
   readonly details: ControlPlaneDetails | undefined;
+  // The instant of that computation, at which a control plane that is gone says the words that follow the clock.
+  readonly at: number;
 }
 
 type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "openCluster"> & {
@@ -310,15 +313,21 @@ type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "o
 // are computed, and no index of the page holds them.
 const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps) => {
   const kept = useRef<Kept | undefined>(undefined);
+  const [memo] = useState(() => new StatusMemo());
   const providers = providersObjects();
+  const now = Date.now();
+  const there = state.state === "control-plane";
 
   if (state.state === "control-plane") {
     const { object, row } = state;
+
+    memo.sweep();
+
     const details = isKubeadmControlPlane(row.group, row.kind)
-      ? controlPlaneDetailsOf({ index, row, kinds: templates })
+      ? controlPlaneDetailsOf({ index, row, kinds: templates, now, memo })
       : undefined;
 
-    kept.current = { object, row, details };
+    kept.current = { object, row, details, at: now };
   }
 
   const gone =
@@ -328,11 +337,14 @@ const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps
         ? `No Cluster that the view read names this ${state.address.kind} any more: what it showed is kept until the details close.`
         : undefined;
   // A control plane that the page shows no more keeps what it showed, with why.
-  const shown = state.state === "control-plane" || gone !== undefined ? kept.current : undefined;
+  const shown = there || gone !== undefined ? kept.current : undefined;
+
+  // A control plane that is gone changes no more: what it showed is kept as it was, with no clock.
+  useClock(there ? shown?.details?.nextChange : undefined, there);
 
   if (shown === undefined) return state.state === "control-plane" ? null : <StateWords state={state} />;
 
-  const { object, row, details } = shown;
+  const { object, row, details, at } = shown;
   const ofProviders = { lines: providersLines(providers), readOnce: readOnceAt(providers) };
   const clusterDoor = (namespace: string, name: string): ReplicasTarget => ({
     open: () => openCluster(namespace, name),
@@ -341,43 +353,45 @@ const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps
 
   return (
     <div className={styles.details} data-testid={`${DETAILS_TEST_ID}-view`}>
-      <ObjectEvents object={row.object}>
-        {gone === undefined ? null : (
-          <div className={styles.state} role="status" data-testid="capi-details-gone">
-            {gone}
-          </div>
-        )}
-        {details === undefined ? (
-          // A control plane of another provider, whose sections come with the seventh pull request (P14).
-          <>
-            <MetadataView object={object} />
-            <NodeStatusView
-              status={controlPlaneStatusSection(row)}
-              links={NO_LINKS}
-              providers={ofProviders}
-              testId="capi-details-section-status"
-            />
-          </>
-        ) : (
-          <>
-            <Section resetKey={versionOf(details.object)}>
-              <MetadataView
-                object={object}
-                ownerName={clusterOwnerNameOf(
-                  details.place.cluster,
-                  clusterDoor(details.place.cluster.namespace, details.place.cluster.name),
-                )}
+      <KeptAt.Provider value={there ? undefined : at}>
+        <ObjectEvents object={row.object}>
+          {gone === undefined ? null : (
+            <div className={styles.state} role="status" data-testid="capi-details-gone">
+              {gone}
+            </div>
+          )}
+          {details === undefined ? (
+            // A control plane of another provider, whose sections come with the seventh pull request (P14).
+            <>
+              <MetadataView object={object} />
+              <NodeStatusView
+                status={controlPlaneStatusSection(row)}
+                links={NO_LINKS}
+                providers={ofProviders}
+                testId="capi-details-section-status"
               />
-            </Section>
-            <KubeadmControlPlaneSections
-              details={details}
-              links={{ cluster: clusterDoor, openNode: NO_LINKS.openNode, messages: NO_LINKS }}
-              inTree={false}
-              providers={ofProviders}
-            />
-          </>
-        )}
-      </ObjectEvents>
+            </>
+          ) : (
+            <>
+              <Section resetKey={versionOf(details.object)}>
+                <MetadataView
+                  object={object}
+                  ownerName={clusterOwnerNameOf(
+                    details.place.cluster,
+                    clusterDoor(details.place.cluster.namespace, details.place.cluster.name),
+                  )}
+                />
+              </Section>
+              <KubeadmControlPlaneSections
+                details={details}
+                links={{ cluster: clusterDoor, openNode: NO_LINKS.openNode, messages: NO_LINKS }}
+                inTree={false}
+                providers={ofProviders}
+              />
+            </>
+          )}
+        </ObjectEvents>
+      </KeptAt.Provider>
     </div>
   );
 });

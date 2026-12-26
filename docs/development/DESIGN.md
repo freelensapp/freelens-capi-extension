@@ -660,6 +660,44 @@ variable (SPEC-0006, P4, P16).
   the kubeadm configuration rolls the Machines out, and that of the labels, of
   the annotations or of the three limits of the deletion reaches them in place
   (SPEC-0011, P4, "The details of a KubeadmControlPlane").
+- The section Rollout of a KubeadmControlPlane has "Strategy", the type as
+  written, or N/A with "not set", and "max surge <n>", as written, or N/A in the
+  same way, with "With 1 the control plane creates a Machine before it deletes
+  one, up to one above the desired. With 0 it deletes one first."; "Rollout
+  after", hidden when unset, the instant of `spec.rollout.after`, followed by
+  "passed" once it is in the past, with "The Machines created before this
+  instant are rolled once it has passed."; "Up to date", "<n> of <m> Machines",
+  with N/A in the place of a number that is missing, "not written yet" in the
+  tooltip for <n> and "not set" for <m>, and "What holds a rollout is in the
+  messages of Scaling up and of Scaling down, which the section Status shows
+  while the control plane has one of the two."; and "Not up to date", each
+  member whose `UpToDate` is `False`, with its mark, Updating or Not up to date,
+  and the message of that condition nested. The view adds no sentence of its own
+  on what a rollout waits for (SPEC-0011, P12).
+- Its section Remediation has "Max retries", as written, or "no bound"; "Retry
+  period", a duration, or "none", with "A retry then starts at once."; "Min
+  healthy period", a duration, or "1h, the default of the controller", with "A
+  Machine that fails after that time starts a new count of the retries.";
+  "Last", the Machine that was remediated last, as text unless a member has its
+  name, the instant of its remediation, how long ago that was, and "retry <n>"
+  or "no retry", with "A retry is the remediation of a Machine that replaced a
+  remediated one.", or "none yet"; and "Pending", each member whose
+  `OwnerRemediated` is present, with the reason as written, the state that the
+  status model gives its remediation, Progressing, Blocked or Unknown, and the
+  message nested. A member that is deleting, as every one whose remediation is
+  under way, has no such state, since the model gives it its deletion alone, and
+  its row shows none. The two rows of members, "Not up to date" and "Pending",
+  are hidden when no member has one, and say "Not read." with why when the
+  Machines were not read: a row that is missing says that there is none
+  (SPEC-0011, P12, "Notes and deviations").
+- Its section Certificates has "Threshold", "rolled <n> days before", or "no
+  threshold: this control plane rolls nothing for the certificates", and then
+  each member, the earliest expiry first and one that reports no valid date
+  last, with its expiry in the words and the tone of the details of a Machine,
+  below. While the Machines load, or when they were not read, one row "Expiry"
+  stands in the place of the members, with the spinner or with why. The section
+  gives no instant at which a member will be rolled, since the project writes
+  none (SPEC-0011, P12, "Notes and deviations").
 - A version is the one that the project gives the object. A Cluster with no
   version in its topology and none copied from its control plane shows the one
   that its control plane reports, its `status.versions`, else its
@@ -733,7 +771,10 @@ variable (SPEC-0006, P4, P16).
   tone of an error once the instant has passed, whoever the control plane is,
   and no tone otherwise, with why in its tooltip: the control plane sets no
   threshold, is of another provider, or was not read. A Machine that reports
-  no date reads N/A, with why (SPEC-0008, P5).
+  no date reads N/A, with why (SPEC-0008, P5). The section Certificates of a
+  KubeadmControlPlane shows the expiry of each member through the same function
+  and the same component, so that a Machine reads the same in both places
+  (SPEC-0011, P12).
 - The stages of the deletion of a Machine are labelled by the view, in the
   order of the controller: Pre-drain hooks, Drain, Volumes, Pre-terminate
   hooks, Infrastructure, Bootstrap, Node. The reason of `Deleting`, the stage
@@ -1131,7 +1172,12 @@ variable (SPEC-0006, P4, P16).
   P5, P8, "Notes and deviations"). From the details of a Machine, the control
   plane that owns it opens at its node in the tree until the fourth moves it to
   the page; from the details of a Cluster, its control plane keeps opening where
-  it does (SPEC-0011, P11, "Pull requests"). The ClusterClasses have the page of
+  it does (SPEC-0011, P11, "Pull requests"). The members that the sections
+  Rollout, Remediation and Certificates of a KubeadmControlPlane name open what a
+  Machine named in a message opens there: their node in the tree, and nothing on
+  the page, where they are text, until the fourth gives them their details; each
+  of their buttons has the label "Open Machine <name>" (SPEC-0011, "Keyboard and
+  focus", "Notes and deviations"). The ClusterClasses have the page of
   their kind, `cluster-classes`, and its parameter `details`; its details are,
   until the third pull request of SPEC-0012 gives them their sections, the
   metadata of the host, the owners as text, the Status section of the row and

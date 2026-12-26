@@ -269,7 +269,10 @@ describe("the details of a node (P17)", () => {
                 ...(madeFromOf(plane) === undefined ? [] : ["capi-control-plane-place-made-from"]),
                 "capi-details-section-status",
                 "capi-control-plane-section-replicas",
+                "capi-control-plane-section-rollout",
+                "capi-control-plane-section-remediation",
                 "capi-control-plane-section-versions",
+                "capi-control-plane-section-certificates",
                 "capi-control-plane-section-template",
               ]),
           ...(pool !== undefined || plane !== undefined

@@ -269,6 +269,8 @@ export interface ControlPlaneOfNode {
   readonly row: ControlPlaneRow;
   // The node of the tree of the template of its infrastructure machines, where it holds it.
   readonly references: { readonly infrastructure: string | undefined };
+  // What the tree computed for a node, by its identity, for the Machines that the control plane controls (P12).
+  readonly statusOf: (node: string) => NodeStatus | undefined;
 }
 
 // The MachinePool of a node of the tree, for the sections of its details that every view of a MachinePool shares
@@ -814,6 +816,7 @@ function controlPlaneOfNode(
       controllersReadOnce: readOnceAt(inputs.context?.providers),
     },
     references: { infrastructure: heldNode(tree, controlPlaneTemplateOf(object, "v1beta2")[0]?.reference) },
+    statusOf: inputs.statusOf ?? (() => undefined),
   };
 }
 

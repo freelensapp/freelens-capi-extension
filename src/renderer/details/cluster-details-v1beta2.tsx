@@ -277,7 +277,22 @@ export function Lines({ lines, links }: { lines: readonly MessageLineView[]; lin
   );
 }
 
-function SubjectName({ kind, name, links }: { kind: string; name: string; links: MessageLinks }) {
+// The name of the subject of a message, or of a Machine that a row of the details names, as the view opens it. A row
+// gives the `label` that says what a button opens (SPEC-0011, "Keyboard and focus"), and, as `children`, the name with
+// its chances to break, which a message has none of: its words are those that the project wrote.
+export function SubjectName({
+  kind,
+  name,
+  links,
+  label,
+  children = name,
+}: {
+  kind: string;
+  name: string;
+  links: MessageLinks;
+  label?: string;
+  children?: ReactNode;
+}) {
   const target = links.target(kind, name);
 
   switch (target.form) {
@@ -286,8 +301,9 @@ function SubjectName({ kind, name, links }: { kind: string; name: string; links:
         <TextButton
           onOpen={() => links.openCluster(target.namespace, target.name)}
           opens={`cluster:${detailsAddressOf(target.namespace, target.name)}`}
+          label={label}
         >
-          {name}
+          {children}
         </TextButton>
       );
     case "machine": {
@@ -296,15 +312,16 @@ function SubjectName({ kind, name, links }: { kind: string; name: string; links:
       // The details of the Machine on its page, where the view gives the way to them, else its node (SPEC-0008,
       // "Changes to the approved specs"; SPEC-0005, P5).
       return openMachine === undefined ? (
-        <TextButton onOpen={() => links.openNode(target.node)} opens={`node:${target.node}`}>
-          {name}
+        <TextButton onOpen={() => links.openNode(target.node)} opens={`node:${target.node}`} label={label}>
+          {children}
         </TextButton>
       ) : (
         <TextButton
           onOpen={() => openMachine(target.namespace, target.name)}
           opens={`machine:${detailsAddressOf(target.namespace, target.name)}`}
+          label={label}
         >
-          {name}
+          {children}
         </TextButton>
       );
     }
@@ -312,30 +329,31 @@ function SubjectName({ kind, name, links }: { kind: string; name: string; links:
       const { openMachinePool } = links;
 
       return openMachinePool === undefined ? (
-        name
+        children
       ) : (
         <TextButton
           onOpen={() => openMachinePool(target.namespace, target.name)}
           opens={`machine-pool:${detailsAddressOf(target.namespace, target.name)}`}
+          label={label}
         >
-          {name}
+          {children}
         </TextButton>
       );
     }
     case "tree":
       return (
-        <TextButton onOpen={() => links.openNode(target.node)} opens={`node:${target.node}`}>
-          {name}
+        <TextButton onOpen={() => links.openNode(target.node)} opens={`node:${target.node}`} label={label}>
+          {children}
         </TextButton>
       );
     case "host":
       return (
         <MaybeLink to={Navigation.getDetailsUrl(target.selfLink)} onClick={(event) => event.stopPropagation()}>
-          {name}
+          {children}
         </MaybeLink>
       );
     case "text":
-      return <>{name}</>;
+      return <>{children}</>;
   }
 }
 

@@ -7,11 +7,14 @@
 // KubeadmControlPlane"): one component over the data of `src/common/views/control-plane-details.ts`, which the drawer of
 // the page of the control planes renders after the metadata, and the details of its node in the tree after the rows of
 // the place of the node. The Status is that of a node of the tree (`node-status.tsx`), Replicas, Versions and Template
-// those of the kinds with replicas (`replica-sections.tsx`; SPEC-0010, P2). What differs is what the caller gives, the
-// targets of the links, `ControlPlaneLinks`. No mark of state is derived here (SPEC-0003, "How a view uses it").
+// those of the kinds with replicas (`replica-sections.tsx`; SPEC-0010, P2), Rollout, Remediation and Certificates in
+// `control-plane-rollout.tsx` (P12). What differs is what the caller gives, the targets of the links,
+// `ControlPlaneLinks`. No mark of state is derived here (SPEC-0003, "How a view uses it").
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
+import { useState } from "react";
+import { StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
 import { versionOf } from "../../common/views/objects";
 import { templateRows } from "../../common/views/replica-sections";
@@ -19,8 +22,15 @@ import { addressOf } from "../../common/views/tree-address";
 import { CONTROL_PLANE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
 import { ConditionsView, Lines, Section } from "./cluster-details-v1beta2";
+import {
+  MemberCertificatesView,
+  OF_CONTROL_PLANE,
+  RemediationView,
+  RolloutView,
+  TEST_IDS,
+} from "./control-plane-rollout";
 import { NodeStatusView } from "./node-status";
-import { ClusterValue, duration, ReferenceValue } from "./reference-sections";
+import { ClusterValue, duration, ReferenceValue, useClock } from "./reference-sections";
 import { ReplicasSectionView, TemplateSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
 
 import type { ReactElement } from "react";
@@ -36,7 +46,6 @@ import type { ControlPlaneOfNode } from "../../common/views/node-details";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
-import type { DetailsKind } from "./reference-sections";
 import type { ReplicasTarget } from "./replica-sections";
 
 const {
@@ -44,12 +53,6 @@ const {
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
-
-// What begins the test ids of the details of a control plane.
-const TEST_IDS = "capi-control-plane";
-
-// What the parts that the details of other kinds draw too say of a control plane (`reference-sections.tsx`).
-const OF_CONTROL_PLANE: DetailsKind = { testIds: TEST_IDS, noStatus: CONTROL_PLANE_DETAIL_WORDS.noStatus };
 
 // The targets of the links of the shared sections, which the caller gives (P5): the page opens the views of the
 // extension, the tree its nodes.
@@ -219,7 +222,10 @@ export function KubeadmControlPlaneSections({
           testIds={TEST_IDS}
         />,
       )}
+      {section(<RolloutView rollout={details.rollout} links={links.messages} />)}
+      {section(<RemediationView remediation={details.remediation} links={links.messages} />)}
       {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
+      {section(<MemberCertificatesView certificates={details.certificates} links={links.messages} />)}
       {section(
         <TemplateSectionView rows={templateRows("KubeadmControlPlane", template.fields, duration)} testIds={TEST_IDS}>
           <OwnTemplateRows template={template} links={links} />
@@ -244,11 +250,26 @@ export interface NodeControlPlaneSectionsProps {
 // The shared sections for the node of a KubeadmControlPlane in the tree of its Cluster (P5; SPEC-0005, P17): its Cluster
 // is the root of the tree, when the root names it (P2), and the template of its infrastructure machines its node, where
 // the tree holds it. An observer: the kinds that the template is looked up in are read as the sections render, and no
-// index holds them.
+// index holds them. The sections follow the clock of the model for the control plane and for its Machines, and that of
+// `spec.rollout.after`.
 export const NodeControlPlaneSections = observer(
   ({ controlPlane, context, links, openNode, providers }: NodeControlPlaneSectionsProps) => {
-    const { row, references } = controlPlane;
-    const details = controlPlaneDetailsOf({ index: context.index, row, kinds: context.objects });
+    const [memo] = useState(() => new StatusMemo());
+    const { row, references, statusOf } = controlPlane;
+
+    memo.sweep();
+
+    const details = controlPlaneDetailsOf({
+      index: context.index,
+      row,
+      kinds: context.objects,
+      now: Date.now(),
+      memo,
+      statusOf,
+    });
+
+    useClock(details.nextChange);
+
     const treeLinks: ControlPlaneLinks = {
       cluster: (_namespace, name) => {
         const node = addressOf(CORE, "Cluster", name);

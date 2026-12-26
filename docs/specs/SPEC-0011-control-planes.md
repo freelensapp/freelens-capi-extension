@@ -3533,3 +3533,98 @@ while implementing under the delegation for M2, on 2026-12-26:
   the walk of the pass were not run in Freelens before the pull request. The
   session with the real project reads the summary of those details from the
   Status section, where it was, and did not change.
+
+The fifth pull request, the Rollout, the Remediation and the Certificates.
+Decided while implementing under the delegation for M2, on 2026-12-26:
+
+- **The names of the members.** Each opens what a Machine that a message names
+  opens in the same place: its node in the tree, and nothing on the page, where
+  it is text, until the fourth pull request gives the Machines of the page their
+  targets (P11). The buttons that P12 asks for come there with no change of
+  these sections. The label of each says what it opens, "Open Machine <name>"
+  ("Keyboard and focus").
+- **The Machines that are not read.** The rows Not up to date and Pending are
+  hidden when no member has one, which only a read can tell. While the Machines
+  load, each shows the spinner, and where they are not read, it says why, with
+  the message of the cluster and the permission. The settings, the counter Up to
+  date and the last remediation rest on the control plane alone, and stay.
+- **A member that is deleting.** Every remediation under way looks so: the
+  control plane deletes the Machine and then writes its `OwnerRemediated`
+  `False` with `MachineDeleting` and "Machine is deleting"
+  (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:340-366).
+  The model gives an object that is deleting its deletion alone, and no activity
+  Remediating, so the Progressing that SPEC-0003, P21 has for that reason is not
+  reached by such a Machine. The row under Pending shows the reason and the
+  message, with no mark of state: the view makes none of its own (SPEC-0003,
+  "How a view uses it").
+- **A strategy that is not written.** Without a type the row Strategy reads N/A
+  with "not set", and a surge that is not set reads "max surge N/A" beside its
+  type, with "not set" too. The webhook of the project writes the type, and a
+  surge of 1 where none is set: the view does not make them up for an object
+  that has neither.
+- **A number that is missing in Up to date.** The tooltip says why before what
+  the row means: "not written yet" for the counter, of the status, and "not set"
+  for the desired Machines, of the spec.
+- **The time of the last remediation.** The row reads "<machine>, <instant>,
+  <duration>", with no "since": a remediation is one event, and no state that
+  lasts. The duration is the one of the host, which runs on after the control
+  plane is gone, as those of the section Status do: how long ago the event was
+  stays true.
+- **A retry period of 0.** It has the tooltip of one that is unset, since a
+  retry starts at once with both.
+- **The format of a period.** One that is written shows as the host writes a
+  duration, so 3600 seconds read "60m", while the default, which P12 words,
+  reads "1h, the default of the controller".
+- **Up to date with one Machine.** The row reads "1 of 1 Machines": P12 gives
+  one form, and the view adds no singular.
+- **The Certificates with no member.** The section shows the threshold alone. A
+  member that reports no date, or a date that is no time, comes after the
+  others, and two of one instant are in the order of their names. While the
+  Machines load, or when they are not read, one row stands in the place of the
+  members, "Expiry", the label of that row in the details of a Machine.
+- **The name of a member in the Certificates.** It is the label of its row, in
+  the column of the labels, and wraps there: a style of its own lets a long name
+  break and keeps the lines of its button at the start. In the three sections
+  the name of a Machine, a button or text, has a chance to break between its
+  words, from the component that gives it to the label of a condition
+  (SPEC-0004, "Notes and deviations"), `Breakable`; the label of the button says
+  it whole.
+- **The certificates in one place.** The threshold of a KubeadmControlPlane and
+  the expiry with its tone and its reasons left the module of the details of a
+  Machine for one that the two details share (SPEC-0008, P5). The sections of a
+  Machine did not change.
+- **The Machines of a namespace outside the filter.** The words that the details
+  of a MachinePool had for them are now those of every kind with replicas
+  (SPEC-0010, P2), and these sections say them too.
+- **The members and the budget of the watches.** Past the budget the stores of
+  the page hold the Machines and the MachineHealthChecks of every namespace
+  (SPEC-0004, P19). The sections take both from the index of the context of the
+  model, as the rows of the list do, which holds the objects of the namespaces
+  that the page loaded and no other. So a Machine of another namespace is no
+  member, whatever its name and that of its control plane. Until the page loaded
+  the Machines, the rows of the members wait with the spinner, and until it
+  loaded the MachineHealthChecks so does the state of a pending remediation,
+  though the stores hold the objects from an earlier load.
+- **The instant of the rollout in one place.** Whether `spec.rollout.after` has
+  passed, with the instant while it is still to come, for the clock, is a
+  function of the module of the kinds with replicas, `rolloutAfterOf` of
+  `src/common/views/replica-sections.ts`, since a MachineDeployment has the same
+  row (SPEC-0009, P9). The words of the row stay with each kind.
+- **A value of a wrong type.** A period, a count or a strategy whose type is not
+  that of the definition reads as one that is not set, and a counter as N/A. A
+  max retry or a max surge shows as written when it is a number or a text.
+- **The clock.** The details are drawn again at the earliest instant at which
+  the model says that the result of the control plane or of a member changes, or
+  at `spec.rollout.after`. The time left of the certificates and its tone follow
+  the tick of half a minute, as in the details of a Machine. A control plane
+  that is gone has no clock: its time left stays at the instant at which the
+  sections were computed last.
+- **The unit cases of these sections.** They are beside their modules, in files
+  that "Tests" does not name: `control-plane-rollout.test.ts` and
+  `certificates.test.ts` for the data, `control-plane-rollout.test.tsx` and
+  `certificates.test.tsx` for the components.
+- **What was not run.** The session of the tree, which now also waits for the
+  three sections and selects the node of a member from the Certificates, and
+  the walk of the pass were not run in Freelens before the pull request. Nor
+  were the sections looked at there: how a long name of a member wraps in the
+  column of the labels was not seen.

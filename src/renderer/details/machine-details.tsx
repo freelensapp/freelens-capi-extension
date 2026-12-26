@@ -55,6 +55,7 @@ import { Duration, Instant, MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
+import { CertificatesExpiry } from "./certificates";
 import styles from "./cluster-details.module.scss";
 import {
   ConditionsView,
@@ -85,7 +86,7 @@ import {
 import type { ReactNode } from "react";
 
 import type { MachineObject } from "../../common/status/index";
-import type { Time, Tone } from "../../common/views/cluster-cells";
+import type { Time } from "../../common/views/cluster-cells";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { ContextIndex, KindObjects, MachineRow, ProviderKindObjects } from "../../common/views/context";
 import type {
@@ -417,53 +418,14 @@ function VersionsView({ section, links }: { section: VersionsSection; links: Mac
 
 // Certificates ("The details", 6; P5)
 
-// The time left before a date, as a duration of the host from now, "in <duration>", or "expired <duration> ago" once
-// it has passed, in the tone that P5 gives it, with why it has none in its tooltip. The view that holds it renders
-// again on its tick, so the words follow the clock; for a Machine that is not there any more they are said at the
-// instant at which the tone beside them was computed.
-function TimeLeft({ at, tone, why }: { at: Time; tone: Tone | undefined; why: string | undefined }) {
-  const keptAt = useContext(KeptAt);
-  const instant = instantOf(at);
-
-  if (instant === undefined) return null;
-
-  const left = instant - (keptAt ?? Date.now());
-  const words = left > 0 ? `in ${duration(left)}` : `expired ${duration(-left)} ago`;
-  const shown =
-    tone === undefined ? (
-      <span data-testid="capi-machine-certificates-left">{words}</span>
-    ) : (
-      <MarkView mark={{ word: words, tone }} data-testid="capi-machine-certificates-left" />
-    );
-
-  return why === undefined ? (
-    shown
-  ) : (
-    <WithTooltip tooltip={why} expandable={false} data-testid="capi-machine-certificates-why">
-      {shown}
-    </WithTooltip>
-  );
-}
-
 function CertificatesView({ section }: { section: CertificatesSection }) {
-  const { expiresAt, threshold } = section;
+  const { threshold } = section;
 
   return (
     <div data-testid="capi-machine-section-certificates">
       <DrawerTitle>Certificates</DrawerTitle>
       <DrawerItem name="Expiry" data-testid="capi-machine-certificates-expiry">
-        {expiresAt === undefined ? (
-          <WithTooltip tooltip={section.why ?? ""} expandable={false} data-testid="capi-machine-certificates-none">
-            N/A
-          </WithTooltip>
-        ) : (
-          <Marks>
-            <span>
-              <Instant since={expiresAt} />
-            </span>
-            <TimeLeft at={expiresAt} tone={section.tone} why={section.why} />
-          </Marks>
-        )}
+        <CertificatesExpiry certificates={section} testIds="capi-machine" />
       </DrawerItem>
       {threshold.state === "days" ? (
         <DrawerItem name="Threshold" data-testid="capi-machine-certificates-threshold">

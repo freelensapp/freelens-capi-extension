@@ -302,7 +302,7 @@ export function classCell(cluster: ClusterObject): ClassCell {
 }
 
 // The tone of the mark of an activity (SPEC-0003, P31).
-function activityTone(activity: Activity): Tone {
+export function activityTone(activity: Activity): Tone {
   switch (activity.tone) {
     case "progress":
       return "info";

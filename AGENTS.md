@@ -296,7 +296,10 @@ src/
                                  #   control and a disclosure (reference-sections.tsx), and over the rows that every kind
                                  #   with a template of Machines has (replica-sections.tsx; SPEC-0010, P2); the sections
                                  #   of a KubeadmControlPlane (control-plane-details.tsx; SPEC-0011, P5), one content for
-                                 #   the drawer of its page and for its node in the tree, over the same rows; the frame of
+                                 #   the drawer of its page and for its node in the tree, over the same rows, with its
+                                 #   Rollout, its Remediation and its Certificates in control-plane-rollout.tsx (P12),
+                                 #   and the expiry of the certificates of a Machine, which its own details and those of
+                                 #   its control plane share (certificates.tsx; SPEC-0008, P5); the frame of
                                  #   the drawers of the kinds (details-drawer.tsx), and on it the shell of the kinds
                                  #   whose whole details are not there yet, the MachineDeployments (SPEC-0009) and the
                                  #   ClusterClasses (SPEC-0012), from the row of their list alone
@@ -347,9 +350,11 @@ src/
                                  #   state and the sections of the details, those of a Machine in machine-details.ts
                                  #   (SPEC-0008, P1, P5, P6), those of a MachinePool in machine-pool-details.ts
                                  #   (SPEC-0010, P1), those of a KubeadmControlPlane in control-plane-details.ts
-                                 #   (SPEC-0011, P5), the section Topology of a Cluster with the stages of its upgrade
-                                 #   in cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool and a
-                                 #   KubeadmControlPlane share in reference-sections.ts and the rows of
+                                 #   (SPEC-0011, P5), with its members, its rollout and its remediation in
+                                 #   control-plane-rollout.ts (P12), the certificates of a control plane Machine in
+                                 #   certificates.ts (SPEC-0008, P5), the section Topology of a Cluster with the stages
+                                 #   of its upgrade in cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a
+                                 #   MachinePool and a KubeadmControlPlane share in reference-sections.ts and the rows of
                                  #   every kind with replicas in replica-sections.ts (SPEC-0010, P2), and the tree of a
                                  #   Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
@@ -678,9 +683,10 @@ when the cluster serves them at `v1beta2`, through their model and with no
 `get` of their definition; the control planes of the other providers that the
 Clusters read name, each kind at the version of its contract through its
 definition; the Machines and the MachineHealthChecks that the status model
-reads of a control plane; and the templates of the infrastructure machines that
-the KubeadmControlPlanes read name, each kind through its definition too. It
-holds no store of a KubeadmConfig, which the tree
+reads of a control plane, and from which the details of a KubeadmControlPlane
+take its members and their state (SPEC-0011, P12); and the templates of the
+infrastructure machines that the KubeadmControlPlanes read name, each kind
+through its definition too. It holds no store of a KubeadmConfig, which the tree
 alone lists, or of a KubeadmControlPlaneTemplate, which no page lists
 (SPEC-0011, P13), also when a Cluster names one of them as its control plane:
 of the kinds of Cluster API it follows the reference to a KubeadmControlPlane
@@ -1095,13 +1101,25 @@ the MachinePools, the headline of the status.
   template of Machines shows, its counters, who sets its replicas, its versions and its template, in
   `replica-sections.tsx`, over `src/common/views/replica-sections.ts`, which takes data and no object of a kind, and
   holds the words of the template that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing
-  (SPEC-0010, P2).
+  (SPEC-0010, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` has passed, a field that a
+  KubeadmControlPlane and a MachineDeployment both have (SPEC-0011, P12; SPEC-0009, P9).
 - The sections of a KubeadmControlPlane follow it too (SPEC-0011, P5): `KubeadmControlPlaneSections` of
   `src/renderer/details/control-plane-details.tsx`, over `src/common/views/control-plane-details.ts`, for the drawer of
   its page, and `NodeControlPlaneSections` for the details of its node in the tree, in the place of the facts of the
   node, over the shared modules above. The row of its kubeadm configuration says "not shown" and reads nothing: no
   module names the field that holds it, which the check of Safety asserts (P4). The template that the row Made from
-  names is text in the tree, as it is no node of it, and on the page until the eighth pull request of SPEC-0011.
+  names is text in the tree, as it is no node of it, and on the page until the eighth pull request of SPEC-0011. Its
+  sections Rollout, Remediation and Certificates (P12) are in `src/renderer/details/control-plane-rollout.tsx`, over
+  `src/common/views/control-plane-rollout.ts`, which reads `spec.rollout`, `spec.remediation` and
+  `status.lastRemediation` of the control plane and, once for the three, the Machines that it controls: a section takes
+  the members as pending, not read with why, or read, and never shows an empty list for Machines that were not read.
+  They name a member through `SubjectName` of `src/renderer/details/cluster-details-v1beta2.tsx`, as a message names a
+  Machine, so that the caller decides what the name opens, and draw the name with `Breakable` of
+  `src/renderer/components/breakable.tsx`, as the label of a condition, so that a long one wraps at its words. The
+  expiry of the certificates of a Machine, its tone and its reasons come from `certificatesOf` of
+  `src/common/views/certificates.ts` and are drawn by `CertificatesExpiry` of
+  `src/renderer/details/certificates.tsx`, for the details of a Machine and for those of its control plane: write no
+  second one, or a Machine reads differently in the two (SPEC-0008, P5).
 - The ways of a view to the others are the members of `ViewHost` (`src/renderer/details/cluster-details-v1beta2.tsx`),
   all required, which one function, `viewDoors` of `src/renderer/pages/view-doors.ts`, makes for every page and for
   every panel in the details of the host. One of them, `openList`, opens the page of any kind with the filter by a
@@ -1264,10 +1282,13 @@ mechanism; this is the list to check a change against.
   the budget a store can hold the objects of every namespace, so a page takes
   its rows, and the objects that name another kind that it reads, from the
   namespaces that it loaded, as `loadedOf` of `src/renderer/pages/kind-list.tsx`
-  gives them, and not from all the items of the store. A page that hands the
-  layout a store of the host, leaves out that notice, or takes all those items,
-  compiles, and works while few namespaces are selected (SPEC-0004, P19 and
-  "Notes and deviations").
+  gives them, and not from all the items of the store. The index of the context,
+  `indexContext` of `src/common/views/context.ts`, holds the objects of those
+  namespaces alone, so a section of the details that names objects of another
+  kind, as the Machines of a control plane, takes them from it. A page that
+  hands the layout a store of the host, leaves out that notice, or takes all
+  those items, compiles, and works while few namespaces are selected (SPEC-0004,
+  P19 and "Notes and deviations").
 - **A cluster page gets the extension from its registration.** The host passes
   `params` only. The type check rejects a page that requires another prop, but
   not one that declares it optional ("Renderer Components").
@@ -2092,8 +2113,8 @@ logged by either process:
   and one Back, with the address of the frame before the click, after it and
   after the Back logged; the details of a node over the page, those of the
   KubeadmControlPlane with the sections of its page in the place of the facts,
-  and the button of its infrastructure template, which selects the node of the
-  template (SPEC-0011, P5); Escape and their
+  and the buttons of its infrastructure template and of a member in its
+  Certificates, each selecting its node (SPEC-0011, P5, P12); Escape and their
   icon with the focus on the tree, and the details of the host of a DevMachine
   over them; the states that are not the happy one; Tab and the keys of P18 on
   `healthy`, each move whole in view at the first frame that names its row, the

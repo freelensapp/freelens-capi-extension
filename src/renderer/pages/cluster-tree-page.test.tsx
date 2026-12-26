@@ -1465,7 +1465,10 @@ describe("the details of a node (P15, P17)", () => {
       "capi-control-plane-place-made-from",
       "capi-details-section-status",
       "capi-control-plane-section-replicas",
+      "capi-control-plane-section-rollout",
+      "capi-control-plane-section-remediation",
       "capi-control-plane-section-versions",
+      "capi-control-plane-section-certificates",
       "capi-control-plane-section-template",
       "capi-details-section-conditions",
       // The events of the control plane, last, as those of the object of any other node (SPEC-0017, P1).
@@ -1479,6 +1482,16 @@ describe("the details of a node (P15, P17)", () => {
     );
     expect(params.details.get()).toBe(`infrastructure.cluster.x-k8s.io/DevMachineTemplate/${HEALTHY}-rclml`);
     expect(drawerTitle()).toBe(`DevMachineTemplate: ${HEALTHY}-rclml`);
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
+  it("of a KubeadmControlPlane select the node of a member from its name in the Certificates (SPEC-0011, P12)", async () => {
+    const { params } = await opened(CONTROL_PLANE);
+    const member = screen.getByTestId("capi-control-plane-certificates-member");
+
+    fireEvent.click(within(member).getByRole("button", { name: `Open Machine ${HEALTHY}-d2lgq-zqlcx` }));
+    expect(params.details.get()).toBe(`cluster.x-k8s.io/Machine/${HEALTHY}-d2lgq-zqlcx`);
+    expect(drawerTitle()).toBe(`Machine: ${HEALTHY}-d2lgq-zqlcx`);
     expect(host.navigate).not.toHaveBeenCalled();
   });
 
