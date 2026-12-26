@@ -387,6 +387,81 @@ cluster, and the deletion of a Machine with a Pod that a PodDisruptionBudget
 holds, with what the Deletion section says of it. The review makes them from
 SPEC-0008, "Manual verification", and records their result there.
 
+## Walk through the MachinePools
+
+The page of the MachinePools ([SPEC-0010](../specs/SPEC-0010-machine-pools.md))
+reads and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: machine-pools demo -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then "Machine
+   Pools", the entry before "Control Planes". Select `default` in the namespace
+   filter: the page lists the one MachinePool of the demo, that of
+   `freelens-capi-mp`.
+   Look at:
+   - the Replicas, `0/1`, the available of the desired: its tooltip gives every
+     counter, in Machines, since the development provider keeps a Machine for
+     each instance, and says that the topology of its Cluster sets the number
+     asked;
+   - the Nodes, 1, the number of its node references, with their names in the
+     tooltip, and the version;
+   - the Condition, Unhealthy, which comes from its Machine, whose Node never
+     becomes ready with no network add-on, and the Status, the count that it
+     rests on;
+   - the search, which finds a MachinePool by its name, its Cluster, one of its
+     Nodes, a provider ID or a word of its state.
+<!-- pre-review: machine-pool-details demo-mp -->
+2. **The details.** A click on the row, or Enter on the name that Tab reaches,
+   opens the details of the extension, "MachinePool: `<name>`". Look at the
+   status, with the issue of its Machine, whose name is a button to the details
+   of that Machine; the place, its Cluster and its name in the topology; the
+   replicas, each counter with what it counts in its tooltip; the Nodes, whose
+   names are text, since they are objects of the workload cluster, each with
+   its copy; the Machines, a button to the page of the Machines with those of
+   this MachinePool alone, under a chip that removes the filter; the versions,
+   wanted and reported; the bootstrap config, a button to its node in the tree
+   of the Cluster; the infrastructure pool, a link to the details of Freelens;
+   the template of its Machines; the provider IDs, closed until "Show the
+   provider IDs"; the conditions; and last the events about the MachinePool, as
+   in the details of a Cluster. Escape, the close icon, or a click outside
+   closes them, with the focus back on the name.
+<!-- pre-review: none, the page with the filter by Cluster, which the walk opens on the cluster of the definitions -->
+3. **The MachinePools of a Cluster.** In the details of `freelens-capi-mp`, on
+   the page of the Clusters, "1 MachinePool" opens this page with the
+   MachinePools of that Cluster alone, and the chip "Cluster freelens-capi-mp"
+   in its header. A click on the chip, or Enter or Space on it, removes the
+   filter; Back brings it back.
+<!-- pre-review: none, kubectl -->
+4. **The same MachinePool from kubectl.** With the kubeconfig of the demo:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   kubectl get machinepools.cluster.x-k8s.io --namespace default --output wide \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   Its Cluster, its counters and its version are those of the list and of the
+   details.
+<!-- pre-review: machine-pools every-state -->
+<!-- pre-review: machine-pool-details machine-pool-states -->
+<!-- pre-review: host-details machine-pools -->
+5. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the
+   MachinePools of every state, and in `freelens-capi-pool-states` eight in
+   states that the demo does not hold: one that scales up; one whose replicas
+   something outside Cluster API sets, with the bounds of an autoscaler; one
+   that reports two versions; one of 30 replicas, whose details list 20 Nodes
+   and then "Show 10 more"; one that is deleting, with no health; one paused by
+   its own annotation; one whose instances are not there yet, whose bootstrap
+   data the user gave in a Secret, which the view names and never reads; and
+   one whose provider keeps Machines and has made none. In
+   `freelens-capi-pool-without-machines`, a MachinePool whose provider keeps no
+   Machines, Unknown, with why. Freelens keeps its own details of the
+   MachinePools, from the definition `machinepools.cluster.x-k8s.io`, under
+   "Custom Resources", "Definitions": the panel of the extension follows the
+   metadata of Freelens in them, with no events of its own, since Freelens lists
+   them there itself.
+
 ## Walk through the Clusters of another control plane
 
 The demo runs no Kamaji. The Clusters whose control plane is a

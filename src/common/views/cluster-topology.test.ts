@@ -143,6 +143,13 @@ const SETS: Record<string, [unknown[], string | undefined, Record<string, string
   "control-plane-single": [YES, undefined, { [CONTROL_PLANE]: undefined }],
   deleting: [["No", "Deleting", "info"], undefined, REST],
   healthy: [YES, undefined, REST],
+  // Its control plane and one of its two entries are at the version asked: the upgrade is that of the pool that reports
+  // two versions. Its MachinePool that is of the topology and in no entry, and those of a user, are no parts (P11).
+  "machine-pool-states": [
+    ["No", "ClusterUpgrading", "info"],
+    "Upgrading",
+    { [CONTROL_PLANE]: "done", "scaling-up": "done", "two-versions": "in progress" },
+  ],
   "machine-pool-without-machines": [YES, undefined, { [CONTROL_PLANE]: undefined, "mp-0": undefined }],
   "machine-pools": [YES, undefined, { [CONTROL_PLANE]: undefined, "mp-0": undefined }],
   "machine-states": [YES, undefined, REST],

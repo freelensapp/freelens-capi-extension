@@ -5102,6 +5102,22 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     raw digits leave out two of its columns: the message, which shows the text of the writer of the event, whom no pin
     of the demo holds, and the count, a number of times and no quantity with a unit. The reading has a unit test,
     `pre-review-events-rows.test.ts`, on the classes of the table of the host at `v2.2.0`.
+- Amended by SPEC-0010, "The pass of SPEC-0007", with its third pull request, and decided while implementing it where
+  that section is silent, under the delegation for M2: the catalog gains the page of the MachinePools and the details of
+  a MachinePool as places, twenty entries on the cluster of the definitions and three on the demo cluster, among them
+  the page of the Machines under the chip of a pool, and the two entries, the details and the tree, that a new state
+  adds. A step, `machinePoolOf`, finds the pool of the demo by its Cluster, as `machineOf` finds a Machine. The page,
+  its entry of the sidebar and its panel leave `PENDING_VIEWS`. The places of the walk on the cluster of the
+  definitions, ten with 137 entries, keep their 15 minutes, since the limit of the step of the tests is the window of
+  the fixtures and cannot grow. They share them by the seconds that the entries of each took in the slower of two runs in
+  CI, beside 30 seconds for the last entry of each, and no longer by their number beside a minute (`placeLimits` of the
+  catalog), so that each has one and a half times what its entries take at that rate; those of the demo, eleven with 50
+  entries, keep their 17, with 30 seconds for each place too, and no longer a minute, beside its share by its number of
+  entries. The place of the details of the nodes has 375 seconds of them, more than one and a half times 249: the 209
+  that it took at most, above, and 40 for the link of the section Events that the walk follows for each of its 25
+  entries since SPEC-0017, an estimate from what a reference took in a run in CI of December 2026, 2.0 seconds on
+  `freelens-capi-md` and 1.1 on `freelens-capi-mp`. A unit case for each of the two walks holds its limits to one and a
+  half times those seconds; no run has measured either with these entries yet.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

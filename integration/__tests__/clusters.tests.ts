@@ -240,6 +240,18 @@ const EXPECTED: ExpectedRow[] = [
     stale: false,
     poolsUnknown: 1,
   },
+  // The set of SPEC-0010, P12, by the rows of `src/common/status/fixtures.test.ts`: Degraded from the Machine of its
+  // control plane, Provisioning through it and through the pool that has no Node, whose Provisioning has no start, and
+  // Upgrading, since a pool of its topology has a Node at an older version; every pool but the one that is deleting has
+  // no health to give.
+  {
+    state: "machine-pool-states",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading"],
+    stale: false,
+    poolsUnknown: 7,
+  },
   {
     state: "remediation",
     health: "Unhealthy",

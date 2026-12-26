@@ -35,6 +35,7 @@ import {
   entryName,
   nodeKindOf,
   nodePartsOf,
+  placeLimits,
 } from "../../e2e/scripts/pre-review-catalog.mts";
 import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import {
@@ -79,16 +80,19 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier
 // 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 1020 and the case of
 // every node 300, 2100 seconds at most, which leaves 300 to the other sessions of the real tier, the four that took 86
-// seconds in the run of `main` at `f4104c3` and the session of the Machines on the real project.
+// seconds in the run of `main` at `f4104c3` and the sessions of the Machines and of the MachinePools on the real
+// project.
 // The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
 const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 
-// The seconds that the places of the walk share, each a minute and a share of the rest by its number of entries; a
-// place opens no entry once it is 30 seconds from its limit. 17 minutes, so that the place of the details of the nodes,
-// 25 of the 47 entries in nine places since the entries of the Machines of SPEC-0008, has 315 seconds, above one and a
-// half times the 203 that it took at most in the runs of the pass (F7); every other place has 70 seconds at least, for
-// 23 at most before the Machines, the page of the Machines 80 and the details of a Machine 90.
+// The seconds that the places of the walk share, each the 30 seconds of its last entry, within which it opens no other,
+// and a share of the rest by its number of entries (`placeLimits` of the catalog). 17 minutes, so that the place of the
+// details of the nodes, 25 of the 50 entries in eleven places since the entries of the MachinePools of SPEC-0010, has
+// 375 seconds, above one and a half times 249: the 209 that it took at most in the runs of the pass, and 40 for the link
+// of the section Events that the walk follows for each of them since SPEC-0017, an estimate until a run measures it
+// (SPEC-0007, "Notes and deviations"). Every other place has 43 seconds at least, for 24 at most before that link. A
+// unit case holds both on the entries of the catalog.
 const PLACES_SECONDS = 17 * 60;
 const LAST_ENTRY_SECONDS = 30;
 // The seconds of the case of every node of both trees, with a deadline of its own as a place has.
@@ -96,10 +100,7 @@ const EVERY_NODE_SECONDS = 5 * 60;
 
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "demo");
 const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
-
-function limitOf(group: readonly Entry[]): number {
-  return 60 + Math.floor(((PLACES_SECONDS - 60 * places.length) * group.length) / entries.length);
-}
+const limits = placeLimits(entries, "by number", PLACES_SECONDS, LAST_ENTRY_SECONDS);
 
 async function open(): Promise<RealProjectSession | undefined> {
   try {
@@ -296,7 +297,7 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
 
   for (const place of places) {
     const group = entries.filter((entry) => entry.place === place);
-    const limit = limitOf(group);
+    const limit = limits.get(place) ?? 0;
 
     it(
       `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2, 3; P6, P9 to P11)`,

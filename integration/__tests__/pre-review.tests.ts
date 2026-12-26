@@ -29,7 +29,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
-import { CATALOG, entryName } from "../../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, DEFINITIONS_ENTRY_SECONDS, entryName, placeLimits } from "../../e2e/scripts/pre-review-catalog.mts";
 import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
@@ -76,18 +76,19 @@ const WINDOW_MINUTES = 25;
 // the one that runs the walk. The step has 1500 seconds, which is also the window of the marks of the fixtures, so it
 // cannot grow. It took 931 of them in CI before the Machines of SPEC-0008, 206 of them the places of the walk, and 890
 // on a workstation with the cases and the entries of the Machines, 243 of them the places and 311 the cases of the
-// restricted session. The places share 15 minutes, each a minute and a share of the rest by its number of entries,
-// eight places and 115 entries since the set `rollout-states`, the three sets of a control plane and the six of a managed
-// topology added their details and their trees, two entries each (SPEC-0009, P14; SPEC-0011, P16; SPEC-0012, P15). Two
-// runs in CI measured 103 of them, before the six, in December 2026, 242 seconds for the eight places together and 334:
-// the page of the Clusters 70 s, where they took 15 and 23; the details of a Cluster 195, 40 and 66; the panel 78, 17 and
-// 29; the tree 213, 84 and 98; the details of a node 92, 11 and 17; the overview 74, 23 and 27; the page of the Machines
-// 74, 36 and 47; the details of a Machine 100, 16 and 27: each limit more than one and a half times the slower, until a
-// run with the 115 is measured, whose seconds this comment then records (SPEC-0011 and SPEC-0012, "Notes and
-// deviations"). The step took 521 and 746 seconds in them. With 900 seconds for the places, the sessions before and after
-// the walk must end within 600, which those of the step no longer did together, 725 in CI before the cases 16 to 19 of
-// the restricted session: that session, the longest of them, runs in a step of its own of the workflow, which leaves it
-// out of this one, and the session of the Machines in another (SPEC-0008, "Notes and deviations";
+// restricted session. The places share 15 minutes, ten places and 137 entries since the sets `rollout-states`, the three
+// of a control plane, the six of a managed topology and `machine-pool-states` added their details and their trees, two
+// entries each (SPEC-0009, P14; SPEC-0011, P16; SPEC-0012, P15; SPEC-0010, P12), and the page of the MachinePools and its
+// details came (SPEC-0010, "The pass of SPEC-0007"). Each has the seconds of its last entry and a share of the rest by the
+// seconds that its entries take (`placeLimits`), from two runs in CI of December 2026, with 103 entries in eight places,
+// which took 242 seconds together and 334. From 63 seconds for the page of the Clusters, 53 for the details of a node, to
+// 181 for the tree, each is at least one and a half times what its entries of now take at the rate of the slower, and no
+// run has measured the 137 yet: the first of the full scope gives the seconds to write in the catalog (SPEC-0010,
+// SPEC-0011 and SPEC-0012, "Notes and deviations").
+// The step took 521 and 746 seconds in them. With 900 seconds for the places, the sessions before and after the walk
+// must end within 600, which those of the step no longer did together, 725 in CI before the cases 16 to 19 of the
+// restricted session: that session, the longest of them, runs in a step of its own of the workflow, which leaves it out
+// of this one, and the session of the Machines in another (SPEC-0008, "Notes and deviations";
 // docs/development/TESTING.md, "Continuous integration").
 const PLACES_SECONDS = 15 * 60;
 
@@ -100,11 +101,7 @@ const everyState = states.map((state) => state.namespace);
 const healthy = states.find((state) => state.name === "healthy")?.namespace ?? "freelens-capi-healthy";
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "definitions");
 const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
-
-// The limit of a place, in seconds: a minute, and its share of the rest by its number of entries.
-function limitOf(group: readonly Entry[]): number {
-  return 60 + Math.floor(((PLACES_SECONDS - 60 * places.length) * group.length) / entries.length);
-}
+const limits = placeLimits(entries, DEFINITIONS_ENTRY_SECONDS, PLACES_SECONDS, LAST_ENTRY_SECONDS);
 
 async function open(): Promise<DefinitionsSession | undefined> {
   try {
@@ -337,7 +334,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
 
   for (const place of places) {
     const group = entries.filter((entry) => entry.place === place);
-    const limit = limitOf(group);
+    const limit = limits.get(place) ?? 0;
 
     it(
       `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2; P6, P9 to P11)`,

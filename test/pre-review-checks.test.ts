@@ -1086,10 +1086,17 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-machine-more"]',
       "button[data-capi-opens]",
     ]);
+    expect(controlsOf("machine-pool-details")).toEqual([
+      ...EVENTS,
+      '[data-testid="capi-machine-pool-node-names-copy"]',
+      '[data-testid="capi-machine-pool-node-names-more"]',
+      '[data-testid="capi-machine-pool-show-provider-ids"]',
+      "button[data-capi-opens]",
+    ]);
   });
 
   it("hold no button of the events on the pages of the lists and of the tree", () => {
-    for (const place of ["clusters", "cluster-tree", "machines"] as const) {
+    for (const place of ["clusters", "cluster-tree", "machines", "machine-pools"] as const) {
       expect(
         controlsOf(place).filter((control) => EVENTS.includes(control)),
         place,

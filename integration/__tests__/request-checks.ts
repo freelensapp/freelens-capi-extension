@@ -8,12 +8,13 @@
 // which this extension sends only while the Kamaji extension is enabled (P16), and the requests that read a Secret,
 // which no view of this extension ever sends; and, for the checks of "Safety" of SPEC-0008, the requests for a kind of
 // Cluster API at `v1beta1` and those for the KubeadmConfigs, which the page of the Machines and the details of a
-// Machine never send. A session reads them in a window of its own, from a moment at which no page of the host is open
-// that asks for them itself, or in several (`requestsWithin`). And, for the budget of the watches of a page (SPEC-0004,
-// P19), once the frame is quiet after a choice of the namespace filter (`isQuiet`): the watches that wait for their
-// answer, which a page that keeps its budget has none of (`waitingWatches`), those that are open (`openWatches`), and
-// the namespaces that the watches of each kind cover (`watchedNamespaces`). Its name does not match `*.tests.ts`, so
-// Vitest does not collect it as a session.
+// Machine never send; and, for those of SPEC-0010, the requests for the `scale` subresource. A session reads them in a
+// window of its own, from a moment at which no page of the host is open that asks for them itself, or in several
+// (`requestsWithin`). And, for the budget of the watches of a page (SPEC-0004, P19), once the frame is quiet after a
+// choice of the namespace filter (`isQuiet`): the watches that wait for their answer, which a page that keeps its
+// budget has none of (`waitingWatches`), those that are open (`openWatches`), and the namespaces that the watches of
+// each kind cover (`watchedNamespaces`). Its name does not match `*.tests.ts`, so Vitest does not collect it as a
+// session.
 
 /** A request that the renderer sent, as `recordRequests` records it. */
 export interface RecordedRequest {
@@ -101,6 +102,17 @@ export function v1beta1Requests<T extends RecordedRequest>(requests: readonly T[
 export function kubeadmConfigRequests<T extends RecordedRequest>(requests: readonly T[]): T[] {
   const pattern =
     /\/apis\/bootstrap\.cluster\.x-k8s\.io\/[^/]+\/(?:namespaces\/[^/]+\/)?kubeadmconfigs(?:\/|$)|\/customresourcedefinitions\/kubeadmconfigs\.bootstrap\.cluster\.x-k8s\.io(?:\/|$)/;
+
+  return requests.filter((request) => pattern.test(pathOf(request)));
+}
+
+/**
+ * The requests for the `scale` subresource of an object of Cluster API or of a provider, of any verb, which no view
+ * sends (SPEC-0010, "Safety"): the address of an object of `cluster.x-k8s.io`, or of a group that ends with
+ * `.cluster.x-k8s.io`, with `/scale` after its name. An object whose name is `scale` is not one.
+ */
+export function scaleRequests<T extends RecordedRequest>(requests: readonly T[]): T[] {
+  const pattern = /\/apis\/(?:[a-z0-9.-]+\.)?cluster\.x-k8s\.io\/[^/]+\/namespaces\/[^/]+\/[^/]+\/[^/]+\/scale\/?$/;
 
   return requests.filter((request) => pattern.test(pathOf(request)));
 }

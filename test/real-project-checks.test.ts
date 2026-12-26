@@ -3,7 +3,9 @@
 // that they give, summed as the project sums them (SPEC-0001, R4.21, R4.22), the lists of the Clusters that the page of
 // the Sveltos extension sends without a watch, the tree that the tool prints with every row of an object shown,
 // against the tree of the extension, and the Machines that kubectl prints with `--output wide`, against the list and
-// the details of the Machines (SPEC-0008, "With the real project"). The tables of the tool are written for these cases,
+// the details of the Machines (SPEC-0008, "With the real project"), and a MachinePool as kubectl reads it with a
+// jsonpath, against its row, its Machines, its health and the end of a scale of it (SPEC-0010, "With the real project").
+// The tables of the tool are written for these cases,
 // in the layout of R4.21: the columns of R4.21, no border, and cells at least two spaces apart, each column as wide as
 // its widest cell, a cell that the tool leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Those
 // of kubectl are made below from their cells, as its printer aligns them. Every counter of a row, and of a sum, has a
@@ -18,10 +20,19 @@ import {
   countersOf,
   describedCluster,
   describedConditionType,
+  describedMachinesOf,
   describedTree,
+  desiredProblem,
+  MACHINE_POOL_PATH,
   machineDifferences,
+  machinePoolDifferences,
   objectOfNode,
+  poolHealthProblems,
+  poolMachinesDifferences,
+  printedMachinePools,
   replicaCountersOf,
+  scaleEndProblems,
+  scaleOfRow,
   summaryConditionOf,
   summaryOf,
   summedCounters,
@@ -34,7 +45,9 @@ import {
 import type {
   DetailedMachine,
   ListedMachine,
+  PoolEnd,
   ReadNode,
+  ShownMachinePool,
   WideMachine,
 } from "../integration/__tests__/real-project-checks";
 
@@ -890,5 +903,246 @@ describe("the certificates of a control plane Machine against the annotation of 
       `The annotation ${CERTIFICATES_EXPIRY} holds "next year", which is not a time`,
     );
     expect(certificatesDifference("2027-01-01T00:00:00Z", "N/A")).toBe('The row Expiry shows no instant: "N/A"');
+  });
+});
+
+describe('a MachinePool of the real project (SPEC-0010, "With the real project")', () => {
+  // Every counter of the pool has a value of its own, so that two read in each other's place fail.
+  const LINE = "freelens-capi-mp-mp-0-n4gwm|7|5|2|1|4|v1.37.0|node-b node-a|freelens-capi-mp-mp-0-tq2sl|mp-0";
+  const [printed] = printedMachinePools(LINE);
+  const shown: ShownMachinePool = {
+    name: "freelens-capi-mp-mp-0-n4gwm",
+    replicas: "1/7",
+    nodes: "2",
+    version: "v1.37.0",
+    activities: ["Scaling up"],
+    replicasLines: [
+      "Desired: 7 Machines, set by the topology of its Cluster",
+      "Current: 5 Machines",
+      "Ready: 2 Machines",
+      "Available: 1 Machine",
+      "Up to date: 4 Machines",
+      "Ready Nodes: 0 of 5 (deprecated)",
+    ],
+    nodeNames: ["node-a", "node-b"],
+  };
+
+  it("is read from the line of the jsonpath, field by field, a field that the object does not hold undefined and never 0", () => {
+    expect(printed).toEqual({
+      name: "freelens-capi-mp-mp-0-n4gwm",
+      desired: 7,
+      current: 5,
+      ready: 2,
+      available: 1,
+      upToDate: 4,
+      version: "v1.37.0",
+      nodes: ["node-b", "node-a"],
+      infrastructure: "freelens-capi-mp-mp-0-tq2sl",
+      topologyName: "mp-0",
+    });
+    expect(printedMachinePools("pool|1||0|||||| \n\n")).toEqual([
+      {
+        name: "pool",
+        desired: 1,
+        current: undefined,
+        ready: 0,
+        available: undefined,
+        upToDate: undefined,
+        version: undefined,
+        nodes: [],
+        infrastructure: undefined,
+        topologyName: undefined,
+      },
+    ]);
+    expect(printedMachinePools("")).toEqual([]);
+    expect(() => printedMachinePools("pool|1|1")).toThrow('Not a MachinePool of the jsonpath: "pool|1|1"');
+    // The path writes as many fields as a line is read with, a line for each object, and a key with its dots escaped.
+    expect(MACHINE_POOL_PATH.split('{"|"}')).toHaveLength(10);
+    expect(MACHINE_POOL_PATH.startsWith("{range .items[*]}{.metadata.name}")).toBe(true);
+    expect(MACHINE_POOL_PATH.endsWith('{.metadata.labels.topology\\.cluster\\.x-k8s\\.io/pool-name}{"\\n"}{end}')).toBe(
+      true,
+    );
+  });
+
+  it("agrees with its row when each counter, the fraction, the Nodes and the version do, and says each that does not", () => {
+    expect(machinePoolDifferences(printed, shown)).toEqual([]);
+
+    const name = printed.name;
+    const line = (index: number, text: string): ShownMachinePool => ({
+      ...shown,
+      replicasLines: shown.replicasLines.map((each, at) => (at === index ? text : each)),
+    });
+
+    expect(machinePoolDifferences(printed, line(0, "Desired: 6 Machines"))).toEqual([
+      `${name}: Desired 6 in the list, 7 in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, line(1, "Current: 7 Machines"))).toEqual([
+      `${name}: Current 7 in the list, 5 in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, line(2, "Ready: N/A, not written yet"))).toEqual([
+      `${name}: Ready N/A in the list, 2 in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, line(3, ""))).toEqual([
+      `${name}: the tooltip of its Replicas has no line Available`,
+    ]);
+    expect(machinePoolDifferences({ ...printed, upToDate: undefined }, shown)).toEqual([
+      `${name}: Up to date 4 in the list, N/A in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, { ...shown, replicas: "2/7" })).toEqual([
+      `${name}: Replicas "2/7" in the list, "1/7" in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, { ...shown, nodes: "3" })).toEqual([
+      `${name}: 3 Nodes in the list, 2 in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, { ...shown, nodeNames: ["node-a", "node-c"] })).toEqual([
+      `${name}: the Nodes node-a, node-c in the list, node-b, node-a in kubectl`,
+    ]);
+    expect(machinePoolDifferences(printed, { ...shown, version: "wanted v1.37.0, reported v1.36.4" })).toEqual([]);
+    expect(machinePoolDifferences(printed, { ...shown, version: "wanted v1.36.4, reported v1.37.0" })).toEqual([
+      `${name}: the version "wanted v1.36.4, reported v1.37.0" in the list, "v1.37.0" in kubectl`,
+    ]);
+  });
+
+  const TREE = describedTree(
+    laidOut([
+      ["Cluster default/freelens-capi-mp, v1.37.0", "2/2", "1", "1", "2", "True", "Available", "5m"],
+      [`${L}Workers`],
+      [`  ${L}MachinePool default/pool-a, v1.37.0`],
+      [`    ${L}Machine default/worker-b, v1.37.0`, "", "", "", "", "False", "NotReady", "5m"],
+      [`      ${L}MachineInfrastructure - DevMachine default/worker-b`],
+      [`    ${L}Machine default/worker-a, v1.37.0`, "", "", "", "", "False", "NotReady", "5m"],
+      [`  ${L}MachinePool default/pool-b, v1.37.0`],
+      [`    ${L}Machine default/worker-c, v1.37.0`, "", "", "", "", "False", "NotReady", "5m"],
+    ]),
+  );
+
+  it("has the Machines that clusterctl prints right under its row, and none of another MachinePool nor of a deeper row", () => {
+    expect(describedMachinesOf(TREE, "pool-a")).toEqual(["worker-b", "worker-a"]);
+    expect(describedMachinesOf(TREE, "pool-b")).toEqual(["worker-c"]);
+    expect(describedMachinesOf(TREE, "pool-c")).toBeUndefined();
+  });
+
+  it("agrees with clusterctl on its Machines when the count, the names under the chip and the kind do, and says each that does not", () => {
+    const described = ["worker-b", "worker-a"];
+    const view = {
+      count: "2 Machines: 2 Unhealthy",
+      keptAs: "kept by its provider as DevMachine",
+      listed: ["worker-a", "worker-b"],
+    };
+
+    expect(poolMachinesDifferences(described, "DevMachine", view)).toEqual([]);
+    expect(poolMachinesDifferences(undefined, "DevMachine", view)).toEqual([
+      "clusterctl prints no row of the MachinePool",
+    ]);
+    expect(poolMachinesDifferences(described, "DevMachine", { ...view, count: "1 Machine: 1 Unhealthy" })).toEqual([
+      'the section Machines says "1 Machine: 1 Unhealthy", and clusterctl prints 2',
+    ]);
+    expect(poolMachinesDifferences(described, "DevMachine", { ...view, listed: ["worker-a", "worker-c"] })).toEqual([
+      "the page of the Machines lists worker-a, worker-c under the chip, and clusterctl prints worker-b, worker-a",
+    ]);
+    expect(poolMachinesDifferences(described, "DockerMachine", view)).toEqual([
+      'the section Machines says "kept by its provider as DevMachine", and the infrastructure pool "DockerMachine"',
+    ]);
+    expect(poolMachinesDifferences(described, "", { ...view, keptAs: "" })).toEqual([
+      'the section Machines says "", and the infrastructure pool ""',
+    ]);
+    // Nothing on both sides is no agreement: the pool of the real project has a Machine.
+    expect(poolMachinesDifferences([], "DevMachine", { ...view, count: "0 Machines", listed: [] })).toEqual([
+      "clusterctl prints no Machine under the MachinePool",
+    ]);
+  });
+
+  it("is Unhealthy with an issue of its Machine that is that of the condition of the Machine, and says what is not so", () => {
+    const conditions = new Map([
+      [
+        "worker-a",
+        new Map([
+          ["Ready", "False"],
+          ["NodeReady", "Unknown"],
+          ["BootstrapConfigReady", "True"],
+        ]),
+      ],
+    ]);
+
+    expect(poolHealthProblems("Unhealthy", ["Machine worker-a: Ready False"], conditions)).toEqual([]);
+    expect(poolHealthProblems("Unhealthy", ["Machine worker-a: NodeReady Unknown"], conditions)).toEqual([]);
+    expect(poolHealthProblems("Healthy", ["Machine worker-a: Ready False"], conditions)).toEqual([
+      'the health of the MachinePool reads "Healthy", not Unhealthy',
+    ]);
+    expect(poolHealthProblems("Unhealthy", [], conditions)).toEqual(["the details of the MachinePool show no issue"]);
+    expect(poolHealthProblems("Unhealthy", ["Ready: False, NotReady"], conditions)).toEqual([
+      'the issue "Ready: False, NotReady" names no Machine with a condition',
+    ]);
+    expect(poolHealthProblems("Unhealthy", ["Machine worker-b: Ready False"], conditions)).toEqual([
+      'the issue "Machine worker-b: Ready False" names a Machine that is not of the MachinePool',
+    ]);
+    expect(poolHealthProblems("Unhealthy", ["Machine worker-a: Ready Unknown"], conditions)).toEqual([
+      'the issue "Machine worker-a: Ready Unknown": Ready is False',
+    ]);
+    expect(poolHealthProblems("Unhealthy", ["Machine worker-a: BootstrapConfigReady True"], conditions)).toEqual([
+      'the issue "Machine worker-a: BootstrapConfigReady True" is of a condition that is True',
+    ]);
+  });
+
+  it("shows Scaling up when, and only when, Current is below Desired in the tooltip read with it, and refuses a tooltip that gives neither", () => {
+    const row = (current: number, activities: string[]): ShownMachinePool => ({
+      ...shown,
+      activities,
+      replicasLines: ["Desired: 2 Machines, set by the topology of its Cluster", `Current: ${current} Machines`],
+    });
+    const name = shown.name;
+
+    expect(scaleOfRow(row(1, ["Scaling up"]))).toEqual({ desired: 2, current: 1, problem: undefined });
+    expect(scaleOfRow(row(2, []))).toEqual({ desired: 2, current: 2, problem: undefined });
+    expect(scaleOfRow(row(3, ["Scaling down"])).problem).toBeUndefined();
+    expect(scaleOfRow(row(1, ["Provisioning"])).problem).toBe(
+      `${name}: no Scaling up with Current 1 and Desired 2: Provisioning`,
+    );
+    expect(scaleOfRow(row(2, ["Scaling up"])).problem).toBe(
+      `${name}: Scaling up with Current 2 and Desired 2: Scaling up`,
+    );
+    expect(() => scaleOfRow({ ...shown, replicasLines: ["Desired: 2 Machines"] })).toThrow(
+      `${name}: the tooltip of its Replicas gives no Desired and Current: Desired: 2 Machines`,
+    );
+  });
+
+  it("is at the end of a scale when both sides read the number asked four times, under the same names, and says what is not yet so on each", () => {
+    const end = (change: Partial<PoolEnd> = {}): PoolEnd => ({
+      desired: 2,
+      current: 2,
+      nodes: ["node-a", "node-b"],
+      machines: ["worker-a", "worker-b"],
+      ...change,
+    });
+
+    expect(
+      scaleEndProblems(2, end(), end({ nodes: ["node-b", "node-a"], machines: ["worker-b", "worker-a"] })),
+    ).toEqual([]);
+    // The row alone reads no Machine, and those that the scripts read are still counted.
+    expect(scaleEndProblems(2, end(), end({ machines: undefined }))).toEqual([]);
+    expect(scaleEndProblems(2, end({ machines: ["worker-a"] }), end({ machines: undefined }))).toEqual([
+      "kubectl: Machines 1, not 2",
+    ]);
+    expect(scaleEndProblems(2, end({ desired: 1 }), end())).toEqual(["kubectl: Desired 1, not 2"]);
+    expect(scaleEndProblems(2, end(), end({ current: undefined }))).toEqual(["the view: Current N/A, not 2"]);
+    expect(scaleEndProblems(2, end(), end({ nodes: ["node-a"] }))).toEqual([
+      "the view: node references 1, not 2",
+      "the Nodes node-a in the view, node-a, node-b in kubectl",
+    ]);
+    expect(scaleEndProblems(2, end(), end({ machines: ["worker-a", "worker-c"] }))).toEqual([
+      "the Machines worker-a, worker-c in the view, worker-a, worker-b in kubectl",
+    ]);
+  });
+
+  it("says in Desired the number asked and that the topology of its Cluster sets it", () => {
+    expect(desiredProblem("Desired: 2 Machines, set by the topology of its Cluster", 2)).toBeUndefined();
+    // The row of the details, the name of the item and its value with nothing between them.
+    expect(desiredProblem("Desired1 Machine, set by the topology of its Cluster", 1)).toBeUndefined();
+    expect(desiredProblem("Desired: 1 Machine, set by the topology of its Cluster", 2)).toBe(
+      'Desired reads "Desired: 1 Machine, set by the topology of its Cluster", not 2 set by the topology of its Cluster',
+    );
+    expect(desiredProblem("Desired: 2 Machines", 2)).toBe(
+      'Desired reads "Desired: 2 Machines", not 2 set by the topology of its Cluster',
+    );
   });
 });

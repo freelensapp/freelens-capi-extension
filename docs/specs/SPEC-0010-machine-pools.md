@@ -3284,3 +3284,138 @@ details of the host has neither (SPEC-0017, P7), and the events are not one of
 the sections that P1 makes one content. Their read is no part of the stores of
 the view: one list and one watch of its own, in the namespace of the pool and by
 its `uid`, while its details are open (SPEC-0017, P2).
+
+Decided while implementing the third pull request, and not by the maintainer,
+under the delegation for M2, each for the review of the milestone:
+
+- **The session has a step of its own, in the full scope alone.** "In Freelens,
+  on the definitions and the fixtures" has it in the step of the tests, in no
+  set order. It has a configuration,
+  `vitest.integration-machine-pools.config.ts`, and a script,
+  `pnpm test:integration:machine-pools`, and runs after the session of the Machines on
+  the second apply of the fixtures, under a limit of 900 seconds. The limits of
+  the steps of the short scope already fill the window of its one apply, so no
+  pull request runs it (TESTING.md, "The scopes of the integration tests").
+- **The session on the real project runs last but one.** It writes, as that of
+  the Machines does, and that one, which deletes a worker, stays the last
+  (`vitest.integration-real-project.config.ts`). It opens the window of the
+  watches that a change of the network aborts around its scale, as that session
+  does around its deletion, and has one planted run more than its write,
+  `TEST_PLANT_FAILED_SCALE`, which fails a check once the scale is sent and
+  shows that the pool goes back to 1.
+- **One module for what the sessions read of a list.** The readers that the page
+  of the Machines and that of the MachinePools share are in
+  `integration/__tests__/list-page.ts`, and the callers of `machines-page.ts` do
+  not change.
+- **The deprecated `Ready` of the pool that is provisioning is `True`.** P12
+  expected `False`, with the reason and the message of `InfrastructureReady`.
+  That condition mirrors the `Ready` of the infrastructure pool, a condition
+  with no severity, and the mirror adds none
+  (util/conditions/deprecated/v1beta1/unstructured.go:45-76;
+  util/conditions/deprecated/v1beta1/getter.go:222-247); the summary puts a
+  `False` with no severity after a `True`, and takes the first group
+  (util/conditions/deprecated/v1beta1/merge.go:66-82, 209-231). So the details
+  of that pool show `InfrastructureReady` `False` beside a deprecated `Ready`
+  `True`, as the project writes them.
+- **The infrastructure pool that is not ready has a second condition.** P12
+  gives it `Ready` `False` alone, which is the summary, and the model never
+  takes a summary for an issue, so the issues of P15 would have none to show. It
+  has `ReplicasReady` `False` too, with the same reason and message, which are
+  made up: the development provider writes that condition only once it is `True`
+  (test/infrastructure/docker/internal/controllers/backends/docker/dockermachinepool_backend.go:130-137).
+- **The objects of the pool that is deleting.** Its infrastructure pool is
+  deleting with it, since the controller asks for both deletions and a finalizer
+  holds that one. Its KubeadmConfig has no finalizer, so a real one is gone in
+  seconds; the set keeps it, not deleting, as P12 has it, since once it is gone
+  the controller of the topology cannot read the pool and writes
+  `TopologyReconciled` `False` `ReconcileFailed`, another state of the Cluster
+  (core/reconcilers/topology/cluster/current_state.go:358-392).
+- **The Cluster of the set is Upgrading.** The older version of the pool that
+  reports two is v1.36.4. A pool of the topology whose Nodes do not all run the
+  version that it asks is one that upgrades
+  (internal/topology/check/upgrade.go:68-89), so `TopologyReconciled` of the
+  Cluster is `False` `ClusterUpgrading` and names it. P12 does not say so. The
+  counters of its workers sum the eight pools, one Node at v1.36.4 and 41 at
+  v1.37.0, and its other conditions leave the pools out
+  (core/reconcilers/cluster/cluster_controller_status.go:61-90, 208-232).
+- **The rule of the sets on the counters of a pool.** `poolProblems` of
+  `test/fixture-coherence.ts` asked every pool for the deprecated counters. A
+  pool that lists no provider ID must have none, and every other the counts that
+  differ from 0, as the controller writes them (fact 7). A pool that is not
+  provisioned takes no replicas from its infrastructure pool, whatever that one
+  says, and the rule now holds `status.phase` of every pool too, by the
+  comparison of fact 11. No other rule is loosened.
+- **The set and the next minor of Cluster API.** Its infrastructure pools carry
+  `status.ready`, as those of `machine-pools` do, which the definitions of
+  `v1.15.1` refuse (SPEC-0002, "Notes and deviations"). So the move to that
+  release writes this set again too, a third beside the two that the roadmap
+  counted on 2026-12-25, before it came.
+- **Twelve pools, not eleven.** The list with every state holds a pool that this
+  spec does not count, that of `topology-states`, which came after it with
+  SPEC-0012.
+- **The page of the Machines under the chip of a pool, in the window of the
+  KubeadmConfigs.** "Safety" leaves it out until the correction of SPEC-0008 is
+  on `main`. It is, and the session of the Machines asserts it of its page, so
+  the window of this session holds that page too. The entry of the walk under
+  that chip comes with this pull request, the second merged of the two that
+  could bring it.
+- **The cases of the restricted identity**, 20 to 24, stand in the restricted
+  session where the frame allows them: 20 to 22, which refuse no definition,
+  before the frame that may not list the definitions starts, 23 in that frame,
+  beside the cases that refuse one, and 24, of the read of the providers, after
+  that of the Machines. Case 21 refuses the Machines in both namespaces, so that
+  it reads the counters in Machines on one pool and in replicas on the other.
+- **The pool that the session deletes.** It is a copy of the pool of the set
+  whose replicas are set outside Cluster API, with copies of its Cluster, of its
+  infrastructure pool and of its KubeadmConfig, none with a finalizer, in the
+  namespace `freelens-capi-own-pool`. The copies do not name the pool as their
+  owner: the garbage collector would delete the infrastructure pool after it,
+  and the details could lose its mark before they read that the pool is gone.
+  A delete with `--cascade=orphan` would avoid that too, but it keeps the pool
+  for a moment with a deletion timestamp, and the details could keep the words
+  of a pool being deleted. Decided while implementing, under the delegation for
+  M2.
+- **The mark of the KubeadmConfig in the tree.** The shared sections are equal
+  on the page, in the panel and in the tree but for that mark, which the tree
+  alone shows, since it alone reads the KubeadmConfigs (P11). The session
+  asserts that it is in the tree and not in the panel, and leaves it out of the
+  comparison.
+- **The write of the scale.** A JSON patch of the one entry of the topology,
+  whose first operation tests the name of that entry, so that it never scales
+  another. The end of the session sets the replicas back too, when the end of
+  the case could not send that write.
+- **The entry of the sidebar in the walk.** "The pass of SPEC-0007" names it on
+  the cluster of the definitions. The walk opens the sidebar on the demo cluster
+  alone (SPEC-0007, P7), so the entry is there.
+- **The wait of the walk after a search that matches nothing.** On the page of
+  the Machines the walk counted the rows of the tree, of which that page has
+  none, so it never waited. It counts the rows of the list now, there and on the
+  page of the MachinePools.
+- **The limits of the walk.** "The pass of SPEC-0007" raises the time of the
+  places and the limit of the step together, when a place no longer fits. The
+  limit of the step is the window of the fixtures and cannot grow, so the ten
+  places share the same 15 minutes. They share them by the seconds that their
+  entries take, and no longer by their number: with a share by the number, the
+  page of the Machines, five entries of about 12 seconds in the slower run in
+  CI, would have opened no entry after 40 seconds, before its last. The first
+  run of the full scope says whether each fits (SPEC-0007, "Notes and
+  deviations").
+- **The limit of the job of the full scope.** The step of this session adds 15
+  minutes to the limits of the steps, 105 in all, so the job has 135 minutes and
+  no longer 120: it keeps the 30 that it had beside them for its setup, the
+  start of Freelens dev and the two applies.
+- **The readers of this session in the unit tests.** The session runs in the
+  full scope alone, so a pull request that changes a test id of the page or of
+  the details would not see it. The tests of both run its readers over what they
+  render, through a locator of the elements of the test (`test/dom-locator.ts`).
+- **What no run has shown.** The sessions, the cases of the restricted session,
+  the walk and their planted runs were written with no run in Freelens. The
+  first full run of `integration-tests.yaml` and the first run of
+  `test-environment.yaml` with them give the durations that TESTING.md records
+  and the limits that they may ask to change: 900 seconds for this session, 900
+  for the restricted one, 15 minutes for the places of the walk, and 40 minutes
+  for the sessions of the real tier, whose worst case the scale raises by 20:
+  the 15 of "With the real project" and the 5 of the comparison of the row after
+  the way back, which that section does not count.
+  The session of the rollout of SPEC-0009 is not on `main`, so its pull request
+  holds that limit against both.

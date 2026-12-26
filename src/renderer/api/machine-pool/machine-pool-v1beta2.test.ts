@@ -278,12 +278,12 @@ type Templated = { apiVersion: string; metadata: { name: string }; spec: { templ
 const INFRASTRUCTURE = { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachinePool", name: "p" };
 const TEMPLATE = { spec: { clusterName: "c", bootstrap: {}, infrastructureRef: INFRASTRUCTURE } };
 
-// Three of the sets that hold a MachinePool, which the cases below name; the case of the shapes reads every set, so that
-// each other set with a pool, as `topology-states`, is read too.
-const POOL_STATES = ["machine-pool-without-machines", "machine-pools", "no-status"];
+// The four sets that hold a MachinePool of a state of its own, the last of them the set of SPEC-0010, P12; the case of the
+// shapes reads every set, so that each other set with a pool, as `topology-states`, is read too.
+const POOL_STATES = ["machine-pool-without-machines", "machine-pools", "no-status", "machine-pool-states"];
 
 describe("the types of a MachinePool", () => {
-  it("find a MachinePool in each of the three sets of the fixtures that the cases name", () => {
+  it("find a MachinePool in each of the four sets of the fixtures made for one", () => {
     expect(STATES.filter((state) => ofKind(fixtureSet(state), "MachinePool").length > 0)).toEqual(
       expect.arrayContaining(POOL_STATES),
     );
@@ -385,6 +385,33 @@ describe("the types of a MachinePool", () => {
     expect(pool.status?.observedGeneration).toBe(1);
     expect(pool.status?.conditions?.map((item) => item.type)).toEqual(["Paused"]);
     expect(bare.status).toBeUndefined();
+  });
+
+  it("read the user data Secret, the annotations, the paused condition and the versions of the pools of machine-pool-states as typed", () => {
+    const pools = new Map(
+      ofKind<Fixture>(fixtureSet("machine-pool-states"), "MachinePool").map((pool) => [
+        pool.metadata.name.replace("freelens-capi-pool-states-", ""),
+        pool,
+      ]),
+    );
+    const provisioning = pools.get("provisioning");
+
+    expect(pools.size).toBe(8);
+    expect(provisioning?.spec.template.spec.bootstrap).toEqual({
+      dataSecretName: "freelens-capi-pool-states-provisioning-user-data",
+    });
+    expect(provisioning?.status?.initialization).toEqual({
+      bootstrapDataSecretCreated: true,
+      infrastructureProvisioned: false,
+    });
+    expect([provisioning?.status?.replicas, provisioning?.status?.phase]).toEqual([undefined, "Provisioning"]);
+    expect(pools.get("two-versions-b5n8k")?.status?.versions).toEqual([
+      { replicas: 1, version: "v1.36.4" },
+      { replicas: 1, version: "v1.37.0" },
+    ]);
+    expect([...pools.values()].map((pool) => pool.status?.phase).every((phase) => PHASES.includes(String(phase)))).toBe(
+      true,
+    );
   });
 
   it("reads a field that the types do not declare, a required one missing, and a value of another kind as misfits", () => {

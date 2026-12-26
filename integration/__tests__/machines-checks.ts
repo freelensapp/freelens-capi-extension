@@ -19,14 +19,48 @@ import { READ_NO_DEPLOYMENT } from "../../test/provider-sources";
 import { activityTones } from "./tree-expectations";
 
 import type { KubeObject } from "../../e2e/scripts/fixtures.mts";
-import type { ReadEvent } from "../../src/common/views/read-state";
+import type { ReadEvent, ReadsState } from "../../src/common/views/read-state";
 import type { ExpectedMachine } from "./machine-expectations";
 import type { ReadMachineRow, ReadStage } from "./machines-page";
 
+// What differs between the activities of a row and their expectation, of a Machine or of a MachinePool: their words in
+// their order, each Progressing in a tone that its word allows within the window of the session (`activityTones`), or
+// Blocked in the tone of a warning when the expectation names it so (SPEC-0003, P31).
+export function activityProblems(
+  name: string,
+  read: ReadMachineRow["activities"],
+  expected: readonly string[],
+  expectedBlocked: readonly string[] = [],
+): string[] {
+  const problems: string[] = [];
+  const shown = read.map((activity) => activity.word).join(", ");
+  const wanted = expected.join(", ");
+
+  if (shown !== wanted) {
+    problems.push(`${name}: the activities reads ${JSON.stringify(shown)}, expected ${JSON.stringify(wanted)}`);
+  }
+  for (const activity of read) {
+    const blocked = expectedBlocked.includes(activity.word);
+    const state = blocked ? "Blocked" : "";
+    const tones = blocked ? ["warning"] : activityTones(activity.word);
+
+    if (activity.state !== state) {
+      problems.push(
+        `${name}: the activity ${activity.word} is ${activity.state || "Progressing"}, expected ${state || "Progressing"}`,
+      );
+    }
+    if (!tones.includes(activity.tone)) {
+      problems.push(
+        `${name}: the activity ${activity.word} is in the tone ${JSON.stringify(activity.tone)}, expected one of ${tones.join(", ")}`,
+      );
+    }
+  }
+  return problems;
+}
+
 // What differs between a row of the list and its expectation: the Role, the Node and its mark Gone, the versions and
-// their mark, the word of the Condition, the Status where the expectation gives one, and the activities in their order,
-// each Progressing in a tone that its word allows within the window of the session (`activityTones`), or Blocked in the
-// tone of a warning when the expectation names it so (SPEC-0003, P31), as `marksProblems` of the tree decides.
+// their mark, the word of the Condition, the Status where the expectation gives one, and the activities
+// (`activityProblems`), as `marksProblems` of the tree decides.
 export function rowProblems(read: ReadMachineRow, expected: ExpectedMachine): string[] {
   const problems: string[] = [];
   const differs = (what: string, shown: unknown, wanted: unknown) => {
@@ -44,25 +78,7 @@ export function rowProblems(read: ReadMachineRow, expected: ExpectedMachine): st
   differs("the Condition", read.health, expected.condition);
   if (expected.status !== undefined) differs("the Status", read.status, expected.status);
 
-  const words = read.activities.map((activity) => activity.word);
-
-  differs("the activities", words.join(", "), expected.activities.join(", "));
-  for (const activity of read.activities) {
-    const blocked = expected.blocked?.includes(activity.word) ?? false;
-    const state = blocked ? "Blocked" : "";
-    const tones = blocked ? ["warning"] : activityTones(activity.word);
-
-    if (activity.state !== state) {
-      problems.push(
-        `${expected.name}: the activity ${activity.word} is ${activity.state || "Progressing"}, expected ${state || "Progressing"}`,
-      );
-    }
-    if (!tones.includes(activity.tone)) {
-      problems.push(
-        `${expected.name}: the activity ${activity.word} is in the tone ${JSON.stringify(activity.tone)}, expected one of ${tones.join(", ")}`,
-      );
-    }
-  }
+  problems.push(...activityProblems(expected.name, read.activities, expected.activities, expected.blocked));
   return problems;
 }
 
@@ -84,15 +100,8 @@ export interface ModelRow {
   readonly expected: ExpectedMachine;
 }
 
-// The row that the model and the cells of the list give each Machine of objects at a time (SPEC-0008, "Tests": the rows
-// "as the model and the cells say"), every kind of `ROW_KINDS` read in the namespaces of the objects and followed, and
-// no Deployment of a provider not available: the objects are those that a session read back from the cluster through
-// the scripts, or the files of a set. It is the expectation of the rows that `machine-expectations.ts` does not write by
-// hand, and it proves that the page shows what the model and the cells give the objects of the cluster, by its own
-// reads and its own cells, never that the cells are right, which their unit cases prove on the fixtures of every state
-// and the rows written by hand prove in the page. A row whose inputs the context holds back gives a problem instead.
-export function modelRows(objects: readonly KubeObject[], now: number): ModelRow[] {
-  const kinds = Object.keys(ROW_KINDS);
+// The reads of a page that read kinds in the namespaces of objects, each kind its own key, and follows them.
+export function readsOf(kinds: readonly string[], objects: readonly KubeObject[], now: number): ReadsState {
   const namespaces = [...new Set(objects.map((object) => object.metadata.namespace ?? ""))];
   const events: ReadEvent[] = [
     { type: "filter-changed", namespaces, selectedAll: false },
@@ -101,9 +110,21 @@ export function modelRows(objects: readonly KubeObject[], now: number): ModelRow
       { type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: now },
     ]),
   ];
+
+  return events.reduce(reduceReads, NO_READS);
+}
+
+// The row that the model and the cells of the list give each Machine of objects at a time (SPEC-0008, "Tests": the rows
+// "as the model and the cells say"), every kind of `ROW_KINDS` read in the namespaces of the objects and followed, and
+// no Deployment of a provider not available: the objects are those that a session read back from the cluster through
+// the scripts, or the files of a set. It is the expectation of the rows that `machine-expectations.ts` does not write by
+// hand, and it proves that the page shows what the model and the cells give the objects of the cluster, by its own
+// reads and its own cells, never that the cells are right, which their unit cases prove on the fixtures of every state
+// and the rows written by hand prove in the page. A row whose inputs the context holds back gives a problem instead.
+export function modelRows(objects: readonly KubeObject[], now: number): ModelRow[] {
   const items = (kind: string) => objects.filter((object) => object.kind === kind) as never[];
   const index = indexContext({
-    reads: events.reduce(reduceReads, NO_READS),
+    reads: readsOf(Object.keys(ROW_KINDS), objects, now),
     clusters: { key: "Cluster", items: items("Cluster") },
     machines: { key: "Machine", items: items("Machine") },
     machineSets: { key: "MachineSet", items: items("MachineSet") },
@@ -189,9 +210,10 @@ export function comparableText(text: string): string {
     .trim();
 }
 
-// What differs between the shared sections of the same Machine in two places, each section by its name: a section
-// that one place alone shows, and a section whose text differs, the targets of its controls and the durations left out
-// (`comparableText`). The section Place is left out: the tree leaves it to the place of the node (P1; SPEC-0005, P17).
+// What differs between the shared sections of the same object, a Machine or a MachinePool, in two places, each section by
+// its name: a section that one place alone shows, and a section whose text differs, the targets of its controls and the
+// durations left out (`comparableText`). The section Place is left out: the tree leaves it to the place of the node (P1;
+// SPEC-0005, P17).
 export function sharedSectionDifferences(
   page: Readonly<Record<string, string>>,
   tree: Readonly<Record<string, string>>,

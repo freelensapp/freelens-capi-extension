@@ -1228,13 +1228,36 @@ describe("the row of a MachinePool of its own list (SPEC-0010, What the view rea
   }
 
   it.each([
-    ["machine-pools", "Unhealthy"],
-    ["machine-pool-without-machines", "Unknown"],
-    ["no-status", "Unknown"],
-  ])("gives the pool of %s the same status as the part of the row of its Cluster", (state, health) => {
+    ["machine-pools", { "freelens-capi-machine-pools-mp-0-s48vb": "Unhealthy" }],
+    ["machine-pool-without-machines", { "freelens-capi-pool-without-machines-mp-0-s48vb": "Unknown" }],
+    ["no-status", { "freelens-capi-no-status-mp-0": "Unknown" }],
+    [
+      // The set of SPEC-0010, P12: no pool of it has Machines, and one is deleting, with no health.
+      "machine-pool-states",
+      {
+        "freelens-capi-pool-states-scaling-up-k7v2m": "Unknown",
+        "freelens-capi-pool-states-autoscaled": "Unknown",
+        "freelens-capi-pool-states-two-versions-b5n8k": "Unknown",
+        "freelens-capi-pool-states-many": "Unknown",
+        "freelens-capi-pool-states-removed-w4f6j": "none",
+        "freelens-capi-pool-states-paused": "Unknown",
+        "freelens-capi-pool-states-provisioning": "Unknown",
+        "freelens-capi-pool-states-no-machine-yet": "Unknown",
+      },
+    ],
+  ])("gives each pool of %s the same status as the part of the row of its Cluster", (state, healths) => {
     const objects = fixtureSet(state);
+    const pools = ofKind<MachinePoolObject>(objects as KubeObject[], "MachinePool");
+
+    expect(pools.map((pool) => pool.metadata.name).sort()).toEqual(Object.keys(healths).sort());
+    for (const pool of pools) {
+      expectAsItsPart(objects, pool, (healths as Record<string, string>)[pool.metadata.name]);
+    }
+  });
+
+  // The row of a pool of its own list, against the part of the row of its Cluster.
+  function expectAsItsPart(objects: readonly KubeObject[], pool: MachinePoolObject, health: string): void {
     const index = indexContext(poolObjects(objects, readsOf(namespacesOf(objects), { keys: EVERY_KEY })));
-    const pool = poolOf(objects);
     const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
     const row = machinePoolRowOf(index, pool, CAPTURE, new StatusMemo());
     const parts = clusterContextOf(index, cluster, CAPTURE, new StatusMemo()).parts.machinePools;
@@ -1248,7 +1271,7 @@ describe("the row of a MachinePool of its own list (SPEC-0010, What the view rea
     expect(row.inputs).toEqual({ cluster: "given", machines: "given", healthChecks: "given", controllers: "given" });
     expect(row.pending).toBe(false);
     expect(row.conditions.state).toBe("read");
-  });
+  }
 
   it("gives the pool of machine-pool-without-machines the note of the model, and the pool of machine-pools none", () => {
     const noted = (state: string) => {

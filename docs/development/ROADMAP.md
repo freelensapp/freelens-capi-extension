@@ -63,7 +63,7 @@ approval.
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------- |
 | Machines: list and details, with the Node, addresses, versions, certificate expiry, drain and deletion progress, in three pull requests: the model, the page and the list first, then the details, then the sessions in Freelens, each with the documents that it changes                                | [SPEC-0008](../specs/SPEC-0008-machines.md)                             | Done                       |
 | MachineDeployments and MachineSets: replicas, rollouts, the Machines of each                                                                                                                                                                                                                             | [SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md) | In PR, the second of seven |
-| MachinePools: list and details, with the replicas and who sets them, the Nodes, the versions, and the Machines of each pool or why it has none, in three pull requests: the model, the page and the list first, then the details, then the sessions in Freelens, each with the documents that it changes | [SPEC-0010](../specs/SPEC-0010-machine-pools.md)                        | In PR, the second of three |
+| MachinePools: list and details, with the replicas and who sets them, the Nodes, the versions, and the Machines of each pool or why it has none, in three pull requests: the model, the page and the list first, then the details, then the sessions in Freelens, each with the documents that it changes | [SPEC-0010](../specs/SPEC-0010-machine-pools.md)                        | Done                       |
 | Control planes: KubeadmControlPlanes and their templates, with the members, the health of etcd and of the components, rollouts; any other control plane through the contract                                                                                                                             | [SPEC-0011](../specs/SPEC-0011-control-planes.md)                       | In PR, the second of nine  |
 | ClusterClasses and managed topologies: variables, patches, the Clusters of a class, versions and the upgrade plan                                                                                                                                                                                        | [SPEC-0012](../specs/SPEC-0012-cluster-classes.md)                      | In PR, the fourth of five  |
 | Health checks and drain rules: MachineHealthChecks with their targets and remediations, MachineDrainRules                                                                                                                                                                                                | [SPEC-0013](../specs/SPEC-0013-health-checks-and-drain-rules.md)        | Approved                   |
@@ -172,8 +172,10 @@ official package and tried there.
   come before it, since nothing in it depends on what that release changes.
   Each fixture set names the release of Cluster API that wrote it, so that a
   move captures again only the sets that the new definitions refuse, two
-  today: `machine-pools`, and `machine-pool-without-machines`, which is
-  written by hand from it. The others stay, as proof that the extension
+  that day: `machine-pools`, and `machine-pool-without-machines`, which is
+  written by hand from it. The third pull request of SPEC-0010 added a third,
+  `machine-pool-states`, written by hand too, whose infrastructure pools have
+  the same field. The others stay, as proof that the extension
   still reads what the release before wrote (SPEC-0002, "Notes and
   deviations"). Why: SPEC-0009 to SPEC-0012 are built on the release that
   they were written against, while health checks and drain rules, the

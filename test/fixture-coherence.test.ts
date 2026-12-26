@@ -16,6 +16,7 @@ const HEALTHY = "freelens-capi-healthy";
 const UPGRADING = "freelens-capi-upgrading";
 const POOLS = "freelens-capi-machine-pools";
 const WITHOUT_MACHINES = "freelens-capi-pool-without-machines";
+const POOL_STATES = "freelens-capi-pool-states";
 const TWO_STEPS = "freelens-capi-topology-states";
 const BLOCKED = "freelens-capi-topology-hook-blocked";
 const WEIGHT = "devmachine.infrastructure.cluster.x-k8s.io/weight";
@@ -97,6 +98,8 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     ["remediation", "whose MachineHealthCheck counts one unhealthy Machine"],
     ["scaling-up-held", "whose messages name an object with its namespace"],
     ["kamaji-provisioning", "whose Cluster has no workers to count"],
+    ["machine-pool-without-machines", "whose MachinePool takes its replicas as ready"],
+    ["machine-pool-states", "one of whose MachinePools has no provider ID and another no Machine yet"],
   ])("is whole in %s, %s", (state) => {
     expect(coherenceProblems(fixtureSet(state))).toEqual([]);
   });
@@ -319,6 +322,84 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         `Cluster ${WITHOUT_MACHINES}: status.workers.desiredReplicas is 1, and should be 2`,
         `Cluster ${WITHOUT_MACHINES}: status.workers.readyReplicas is 1, and should be 0`,
       ],
+    ],
+    [
+      "a MachinePool with no provider ID that has a deprecated counter, since the controller counted no Node of it",
+      "machine-pool-states",
+      (of) => {
+        of("MachinePool", `${POOL_STATES}-provisioning`).status.deprecated.v1beta1.readyReplicas = 1;
+      },
+      [
+        `MachinePool ${POOL_STATES}-provisioning: status.deprecated.v1beta1.readyReplicas is 1, and should be undefined`,
+      ],
+    ],
+    [
+      "a MachinePool whose provider did not provision it that takes its replicas, and so its Cluster",
+      "machine-pool-states",
+      (of) => {
+        of("MachinePool", `${POOL_STATES}-provisioning`).status.replicas = 0;
+        of("MachinePool", `${POOL_STATES}-provisioning`).status.phase = "Running";
+      },
+      [
+        `MachinePool ${POOL_STATES}-provisioning: status.replicas is 0, and should be undefined`,
+        `MachinePool ${POOL_STATES}-provisioning: status.phase is "Running", and should be "Provisioning"`,
+      ],
+    ],
+    [
+      "a MachinePool with provider IDs that leaves out its deprecated counters, one of them that its phase reads",
+      "machine-pool-states",
+      (of) => {
+        const counters = of("MachinePool", `${POOL_STATES}-scaling-up-k7v2m`).status.deprecated.v1beta1;
+
+        counters.availableReplicas = undefined;
+        of("MachinePool", `${POOL_STATES}-many`).status.deprecated.v1beta1.readyReplicas = undefined;
+      },
+      [
+        `MachinePool ${POOL_STATES}-many: status.phase is "Running", and should be "ScalingUp"`,
+        `MachinePool ${POOL_STATES}-scaling-up-k7v2m: status.deprecated.v1beta1.unavailableReplicas is undefined, and should be 3`,
+      ],
+    ],
+    [
+      "a MachinePool with a wrong count of the replicas that are not available, 0 written as a number among them",
+      "machine-pool-states",
+      (of) => {
+        of("MachinePool", `${POOL_STATES}-autoscaled`).status.deprecated.v1beta1.unavailableReplicas = 1;
+        of("MachinePool", `${POOL_STATES}-paused`).status.deprecated.v1beta1.unavailableReplicas = 0;
+      },
+      [
+        `MachinePool ${POOL_STATES}-autoscaled: status.deprecated.v1beta1.unavailableReplicas is 1, and should be undefined`,
+        `MachinePool ${POOL_STATES}-paused: status.deprecated.v1beta1.unavailableReplicas is 0, and should be undefined`,
+      ],
+    ],
+    [
+      "a MachinePool with a phase of another scale: of one that something else scales, of one that asks fewer, of one deleting",
+      "machine-pool-states",
+      (of) => {
+        of("MachinePool", `${POOL_STATES}-autoscaled`).status.phase = "ScalingDown";
+        of("MachinePool", `${POOL_STATES}-paused`).status.deprecated.v1beta1.readyReplicas = 2;
+        of("MachinePool", `${POOL_STATES}-removed-w4f6j`).status.phase = "Running";
+      },
+      [
+        `MachinePool ${POOL_STATES}-autoscaled: status.phase is "ScalingDown", and should be "Scaling"`,
+        `MachinePool ${POOL_STATES}-paused: status.phase is "Running", and should be "ScalingDown"`,
+        `MachinePool ${POOL_STATES}-removed-w4f6j: status.phase is "Running", and should be "Deleting"`,
+      ],
+    ],
+    [
+      "a MachinePool whose provider did not provision it, that waits for its bootstrap data, with the phase of one that has it",
+      "machine-pool-states",
+      (of) => {
+        of("MachinePool", `${POOL_STATES}-provisioning`).status.initialization.bootstrapDataSecretCreated = undefined;
+      },
+      [`MachinePool ${POOL_STATES}-provisioning: status.phase is "Provisioning", and should be "Pending"`],
+    ],
+    [
+      "a MachinePool whose provider did not provision it, that has Nodes, with the phase of one that has none",
+      "machine-pool-states",
+      (of) => {
+        of("MachinePool", `${POOL_STATES}-provisioning`).status.nodeRefs = [{ name: "a-node" }];
+      },
+      [`MachinePool ${POOL_STATES}-provisioning: status.phase is "Provisioning", and should be "Provisioned"`],
     ],
     [
       "a Cluster that repeats other counters than those of its control plane and of its workers",

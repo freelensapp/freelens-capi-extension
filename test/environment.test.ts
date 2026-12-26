@@ -174,7 +174,8 @@ import {
   selects,
 } from "../e2e/scripts/states.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
-import { REAL_PROJECT_SESSIONS } from "../vitest.integration.config";
+import integrationConfig, { MACHINE_POOLS_SESSIONS, REAL_PROJECT_SESSIONS } from "../vitest.integration.config";
+import machinePoolsConfig from "../vitest.integration-machine-pools.config";
 
 import type {
   CapturesTier,
@@ -2489,6 +2490,7 @@ describe("the states of the fixtures", () => {
   it("hold with no capture the sets written by hand alone, which a capture of every state leaves out", () => {
     expect(HAND_WRITTEN_STATES).toEqual([
       "machine-pool-without-machines",
+      "machine-pool-states",
       "machine-states",
       "control-plane-remediating",
       "control-plane-single",
@@ -7412,6 +7414,7 @@ function shortScopeProblems(text: string): string[] {
 
   for (const name of [
     "Apply the fixtures of every state again",
+    "Run the session of the MachinePools",
     "Run the restricted session",
     "Run the session of the large management cluster",
   ]) {
@@ -7441,7 +7444,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 120 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 135 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -7791,8 +7794,33 @@ describe("the workflows of the long suites", () => {
   const workflowOf = (name: string) => readFileSync(join(root, ".github/workflows", name), "utf8");
   const integration = workflowOf("integration-tests.yaml");
 
-  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no restricted session and no large management cluster", () => {
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachinePools, no restricted session and no large management cluster", () => {
     expect(shortScopeProblems(integration)).toEqual([]);
+  });
+
+  it("run the session of the MachinePools through a config of its own, which the step of the tests leaves out, in a step with a limit, after the session of the Machines, within the window of the same apply, and before the restricted session (SPEC-0010, Tests)", () => {
+    const lines = integration.split("\n");
+    const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+    const steps = workflowSteps(jobs.get("test-integration")?.block ?? []);
+    const names = steps.map((step) => step.get("name")?.value ?? "");
+    const first = names.indexOf("Apply the fixtures of every state again");
+    const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
+
+    expect(names.slice(first, first + 4)).toEqual([
+      "Apply the fixtures of every state again",
+      "Run the session of the Machines",
+      "Run the session of the MachinePools",
+      "Run the restricted session",
+    ]);
+    expect(scriptOf(steps[first + 2])).toMatch(
+      /^timeout \d+ pnpm --color=always test:integration:machine-pools --reporter=verbose /,
+    );
+    expect(scripts["test:integration:machine-pools"]).toBe(
+      "vitest run --config vitest.integration-machine-pools.config.ts",
+    );
+    // The one config that owns the session.
+    expect(machinePoolsConfig.test?.include).toEqual(MACHINE_POOLS_SESSIONS);
+    expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(MACHINE_POOLS_SESSIONS));
   });
 
   it.each([
@@ -7812,7 +7840,7 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 120 || 30 }}", "'full' && 120 || 20 }}"),
+      (text: string) => text.replace("'full' && 135 || 30 }}", "'full' && 135 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [
@@ -7828,6 +7856,15 @@ describe("the workflows of the long suites", () => {
           "- name: Run the restricted session\n        if: ${{ !cancelled() }}",
         ),
       /the short scope runs the step Run the restricted session/,
+    ],
+    [
+      "the session of the MachinePools",
+      (text: string) =>
+        text.replace(
+          "- name: Run the session of the MachinePools\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the session of the MachinePools\n        if: ${{ !cancelled() }}",
+        ),
+      /^the short scope runs the step Run the session of the MachinePools$/,
     ],
   ])("are refused with %s in the short scope", (_case, change, error) => {
     const changed = change(integration);

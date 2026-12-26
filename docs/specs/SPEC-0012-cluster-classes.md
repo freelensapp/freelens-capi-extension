@@ -3238,10 +3238,11 @@ under the delegation for M2:
   The pull request reads in its run the time of the walk, of the step of the
   tests and of the apply of the fixtures, 35 sets where there were 29, for which
   the short scope has 180 seconds.
-- The Clusters that need a look are 23, more than the twenty rows of the list of
-  the overview, so the case of its session that reads the lines of the cells,
-  their marks and the order scrolls the list and reads every row, as SPEC-0011,
-  "Notes and deviations" asks of the set that brings one more
+- The Clusters that need a look are 23 with these sets, and 24 since that of
+  SPEC-0010, P12, more than the twenty rows of the list of the overview, so the
+  case of its session that reads the lines of the cells, their marks and the
+  order scrolls the list and reads every row, as SPEC-0011, "Notes and
+  deviations" asks of the set that brings one more
   (`integration/__tests__/overview.tests.ts`).
 - The files that differ from the list of P15, beside those above. Left as they
   are: `e2e/scripts/sets.mts`, which takes the states from `states.mts`;
