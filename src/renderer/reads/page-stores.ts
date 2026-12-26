@@ -16,6 +16,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import {
   contractReferenceOf,
+  isClusterApiKind,
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
   providerTemplateReferencesOf,
@@ -23,7 +24,8 @@ import {
 } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { ClusterClass, KubeadmControlPlane, MachineHealthCheck, MachineSet } from "../api/context/context-models";
+import { ClusterClass, MachineHealthCheck, MachineSet } from "../api/context/context-models";
+import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
@@ -364,7 +366,7 @@ export interface MachinePageKinds {
   readonly stores: readonly PageStore[];
 }
 
-// A kind of Cluster API that the page of the Machines reads through its model, with what it feeds there.
+// A kind of Cluster API that a page reads through its model, with what it feeds there.
 function modelKind(model: ContextModel, noun: string, feeds: KindFeeds): ReadKind {
   return descriptorOf(
     storeOfModel(model),
@@ -572,5 +574,91 @@ export function machineDeploymentPageKinds(
     templates,
     readKinds,
     stores: uniqueStores([machineDeploymentsKind(machineDeploymentStore), ...readKinds]),
+  };
+}
+
+// What the page of the control planes reads (SPEC-0011, "What the view reads", "The reads", P1), the store of each once,
+// in the order of the page (SPEC-0004, P19):
+//
+// - the Clusters, whose store is that of the layout, the one store that the page always has: they name the control
+//   planes of the other providers, which are rows for that alone (P1), and are the `cluster` of the model of every
+//   control plane, the target of the Cluster column (P2) and the topology that sets the replicas (P8);
+// - the KubeadmControlPlanes, each a row, whether a Cluster names it or not (P1), through their model, so with no read
+//   of their definition;
+// - the kinds of control plane of the other providers that the Clusters read name, each at the version of its contract,
+//   through its definition (SPEC-0004, P3);
+// - the Machines, of which the model of a control plane takes those that it controls (SPEC-0003, D3, P21), and the
+//   MachineHealthChecks, for the threshold of the tone of those Machines (SPEC-0003, D2).
+//
+// It names no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, which no rule of the model of a
+// control plane reads (SPEC-0003, "What it takes and returns"); no KubeadmConfig and no KubeadmConfigTemplate, which the
+// tree alone lists (decided by the maintainer on 2026-12-08), and no KubeadmControlPlaneTemplate, which no page lists
+// (P13, "Safety"), also when a Cluster names one of them as its control plane, which the API server takes: of the kinds
+// of Cluster API the KubeadmControlPlane alone is a control plane. The templates of the infrastructure machines that
+// the control planes name join with the section that links them ("Pull requests", 3).
+export interface ControlPlanePageKinds {
+  // The kinds of control plane of the other providers that the Clusters name, by `group/kind`, sorted, for the GET of
+  // the definitions that the store of definitions does not give (SPEC-0004, P3); never a kind of Cluster API.
+  readonly referenceIds: readonly string[];
+  readonly clusters: ReadKind;
+  // By `group/kind`, the KubeadmControlPlane always there and first, with no store where the cluster does not serve it
+  // at `v1beta2`.
+  readonly controlPlanes: ReadonlyMap<string, ProviderKind>;
+  readonly machines: ReadKind;
+  readonly healthChecks: ReadKind;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+// How a reference to a KubeadmControlPlane resolves on that page: the extension knows the kind by its model, reads it at
+// `v1beta2` alone, the version of the contract of its release (SPEC-0001, A2), and asks for no definition of it, so that
+// its rows and the row of a Cluster that names one give the status model the same context. The reference is that of the
+// kind, whatever object a Cluster names; the provider is the one that serves the kind (SPEC-0003, P24).
+const KUBEADM_CONTROL_PLANE: ResolvedReference = {
+  state: "resolved",
+  reference: { apiGroup: "controlplane.cluster.x-k8s.io", kind: KubeadmControlPlane.kind, name: "" },
+  apiVersion: KubeadmControlPlane.crd.apiVersions[0],
+  plural: KubeadmControlPlane.crd.plural,
+  contract: "v1beta2",
+  provider: "control-plane-kubeadm",
+};
+
+// The Clusters are those that the page read, in the namespaces that it has loaded, whatever a filter of the list shows,
+// so that a filter changes no store. The order of the kinds is the one in which they are followed past the budget of
+// the watches of a page (SPEC-0004, P19): the Clusters, which name some of the rows, and the rows, before what the
+// model of a row takes.
+export function controlPlanePageKinds(
+  clusterItems: readonly KubeObjectData[],
+  clusterStore: PageStore,
+  definitions: DefinitionReads,
+): ControlPlanePageKinds {
+  const kubeadm = modelKind(KubeadmControlPlane, "KubeadmControlPlanes", "kubeadm-control-planes");
+  const kubeadmId = `${kubeadm.group}/${kubeadm.kind}`;
+  // The kinds of the other providers alone: the KubeadmControlPlane has its model, and any other kind of Cluster API is
+  // no control plane, whatever a Cluster names ("Safety").
+  const others = [...referencesOf(clusterItems, "controlPlaneRef")].filter(
+    ([, reference]) => !isClusterApiKind(reference.apiGroup, reference.kind),
+  );
+  const clusters = clustersKind(clusterStore, "control-plane-clusters");
+  const controlPlanes = new Map<string, ProviderKind>([
+    [kubeadmId, { ...kubeadm, resolution: KUBEADM_CONTROL_PLANE }],
+    ...providerKinds(
+      others.map(([, reference]) => reference),
+      definitions,
+      "provider-control-planes",
+    ),
+  ]);
+  const machines = modelKind(Machine, "Machines", "machines");
+  const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
+  const readKinds = [clusters, ...controlPlanes.values(), machines, healthChecks];
+
+  return {
+    referenceIds: others.map(([id]) => id).sort(),
+    clusters,
+    controlPlanes,
+    machines,
+    healthChecks,
+    readKinds,
+    stores: uniqueStores(readKinds),
   };
 }

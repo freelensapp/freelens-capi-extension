@@ -25,8 +25,9 @@
 //   the namespaces of the filter, so that what the page shows stays what the filter selects. When that list fails, the
 //   namespaces of the filter are read one by one after all, and a store that the cluster refused is not asked again
 //   over the whole cluster in this mount of the page;
-// - what is read namespace by namespace past the budget is followed in the order of the layout, the rows first, while
-//   the budget lasts. The rest is read once, and the notices of the page say it (P34).
+// - what is read namespace by namespace past the budget is followed in the order of the layout, the rows first, and
+//   before them the Clusters that name some of them on the page of the control planes (SPEC-0011, P1), while the budget
+//   lasts. The rest is read once, and the notices of the page say it (P34).
 
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import {

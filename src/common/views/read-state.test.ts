@@ -4,10 +4,12 @@ import {
   failureOf,
   firstLoadsEnded,
   followedLoads,
+  isListOfSourcesReady,
   isListReady,
   isLoaded,
   isNotFollowed,
   listNotices,
+  listNoticesOfSources,
   listOutcome,
   NO_READS,
   namespaceRead,
@@ -20,7 +22,7 @@ import {
   withinBudget,
 } from "./read-state";
 
-import type { KindDescriptor, ReadEvent, ReadFailure, ReadsState } from "./read-state";
+import type { KindDescriptor, ReadEvent, ReadFailure, ReadsState, RowSource } from "./read-state";
 
 // The cases of SPEC-0004, "Tests", "Unit", `read-state.test.ts` (P25, P26, P34), on the pure state of the reads: the
 // adapters tell it what the host does, as these events say.
@@ -1528,5 +1530,549 @@ describe("the notices of the page of the MachineDeployments (SPEC-0009, The stat
     ]);
     expect(notices.notCounted).toBe(false);
     expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
+// The list of the control planes, whose rows come from several kinds: the Clusters, which name the control planes of
+// the other providers, the KubeadmControlPlanes, and each kind of another provider that a Cluster names (SPEC-0011, P1).
+
+const KUBEADM = "/apis/controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanes";
+const KAMAJI = "/apis/controlplane.cluster.x-k8s.io/v1alpha2/kamajicontrolplanes";
+
+const clusterSource: RowSource = { ...clusters, feeds: "control-plane-clusters" };
+const kubeadmSource: RowSource = {
+  key: KUBEADM,
+  kind: "KubeadmControlPlane",
+  noun: "KubeadmControlPlanes",
+  resource: "kubeadmcontrolplanes",
+  group: "controlplane.cluster.x-k8s.io",
+  feeds: "kubeadm-control-planes",
+};
+const kamajiSource: RowSource = {
+  key: KAMAJI,
+  kind: "KamajiControlPlane",
+  noun: "KamajiControlPlane objects",
+  resource: "kamajicontrolplanes",
+  group: "controlplane.cluster.x-k8s.io",
+  feeds: "provider-control-planes",
+};
+const controlPlaneSources: readonly RowSource[] = [clusterSource, kubeadmSource, kamajiSource];
+const controlPlaneRows = { kind: "control plane", noun: "control planes" };
+
+describe("the notices of a list whose rows come from several kinds (SPEC-0011, P1, The states that are not the happy one)", () => {
+  const CLUSTERS_LINE =
+    "Until they can be read, the page cannot find the control planes of other providers, which only a Cluster names, in the namespaces that could not be read, and the Cluster of a control plane is the text of its label.";
+  const LEFT_OUT = "The list holds none of those that could not be read.";
+  const HOLD_NONE = "The namespaces that could be read hold no control plane.";
+
+  const listing = (resource: string) =>
+    `Listing them takes get, list and watch on ${resource}, in those namespaces or over the whole cluster.`;
+  const noticesOf = (state: ReadsState, count: number, sources = controlPlaneSources) =>
+    listNoticesOfSources(state, controlPlaneRows, sources, [], count);
+
+  it("say nothing of kinds that were read, or whose first loads still run", () => {
+    const read = run([
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      ...load(KUBEADM, 2, ["a", "b"]),
+      ...load(KAMAJI, 3, ["a", "b"]),
+    ]);
+
+    for (const state of [read, run([FILTER_AB])]) {
+      for (const count of [0, 2]) {
+        expect(noticesOf(state, count)).toEqual({ inPlaceOfRows: undefined, overList: [], notCounted: false });
+      }
+    }
+  });
+
+  it("say each kind that could not be read over the list with a row, in the order of the kinds, each with its own id, its answers, its permission and what the list goes without", () => {
+    const state = run([
+      FILTER_AB,
+      ...load(KAMAJI, 1, ["a", "b"], [FAILED, FAILED]),
+      ...load(KUBEADM, 2, ["a", "b"], [REFUSED_A]),
+      ...load(CLUSTERS, 3, ["a", "b"], [REFUSED_A, REFUSED_B]),
+    ]);
+    const notices = noticesOf(state, 1);
+
+    expect(notices.inPlaceOfRows).toBeUndefined();
+    expect(notices.notCounted).toBe(false);
+    expect(notices.overList).toEqual([
+      {
+        id: "list:restricted:cluster.x-k8s.io/Cluster",
+        tone: "warning",
+        title: "You may not list the Clusters of the namespaces that the filter selects",
+        messages: [REFUSED_A.message, REFUSED_B.message],
+        lines: [
+          listing("clusters of cluster.x-k8s.io"),
+          "Select in the namespace filter the namespaces whose Clusters you may read.",
+          CLUSTERS_LINE,
+        ],
+        at: undefined,
+      },
+      {
+        id: "list:partial:controlplane.cluster.x-k8s.io/KubeadmControlPlane",
+        tone: "warning",
+        title: "The KubeadmControlPlanes could not all be read",
+        messages: [REFUSED_A.message],
+        lines: [listing("kubeadmcontrolplanes of controlplane.cluster.x-k8s.io"), LEFT_OUT],
+        at: undefined,
+      },
+      {
+        id: "list:failed:controlplane.cluster.x-k8s.io/KamajiControlPlane",
+        tone: "warning",
+        title: "The KamajiControlPlane objects could not be read",
+        messages: [FAILED.message, FAILED.message],
+        lines: [LEFT_OUT],
+        at: undefined,
+      },
+    ]);
+  });
+
+  it("put the first kind that could not be read in the place of the rows with none listed, and the others over the list, which is then not counted", () => {
+    const refused = [REFUSED_A, REFUSED_B];
+    const one = noticesOf(
+      run([
+        FILTER_AB,
+        ...load(CLUSTERS, 1, ["a", "b"]),
+        ...load(KUBEADM, 2, ["a", "b"], refused),
+        ...load(KAMAJI, 3, ["a", "b"]),
+      ]),
+      0,
+    );
+    const two = noticesOf(
+      run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], refused), ...load(KUBEADM, 2, ["a", "b"], refused)]),
+      0,
+    );
+
+    expect(one.inPlaceOfRows).toMatchObject({
+      title: "You may not list the KubeadmControlPlanes of the namespaces that the filter selects",
+      lines: [
+        listing("kubeadmcontrolplanes of controlplane.cluster.x-k8s.io"),
+        "Select in the namespace filter the namespaces whose KubeadmControlPlanes you may read.",
+        LEFT_OUT,
+      ],
+    });
+    expect(one.overList).toEqual([]);
+    expect(one.notCounted).toBe(true);
+    expect(two.inPlaceOfRows?.id).toBe("list:restricted:cluster.x-k8s.io/Cluster");
+    expect(two.overList.map((notice) => notice.id)).toEqual([
+      "list:restricted:controlplane.cluster.x-k8s.io/KubeadmControlPlane",
+    ]);
+    expect(two.notCounted).toBe(true);
+  });
+
+  it("say a definition that could not be read with its reason and its permission, and nothing of a kind that the cluster does not serve", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"])]);
+    const unread = {
+      messages: ["The definition kamajicontrolplanes.controlplane.cluster.x-k8s.io cannot be read."],
+      lines: ["Reading it takes get on that definition."],
+    };
+    // The KubeadmControlPlanes are not served, and the definition of the KamajiControlPlanes is refused.
+    const sources: readonly RowSource[] = [
+      clusterSource,
+      { ...kubeadmSource, key: undefined },
+      { ...kamajiSource, key: undefined, unread },
+    ];
+    const notice = {
+      id: "list:unread:controlplane.cluster.x-k8s.io/KamajiControlPlane",
+      tone: "warning",
+      title: "The KamajiControlPlane objects could not be read",
+      messages: unread.messages,
+      lines: [...unread.lines, LEFT_OUT],
+      at: undefined,
+    };
+
+    expect(noticesOf(state, 2, sources)).toEqual({ inPlaceOfRows: undefined, overList: [notice], notCounted: false });
+    expect(noticesOf(state, 0, sources)).toEqual({ inPlaceOfRows: notice, overList: [], notCounted: true });
+  });
+
+  it("say that the namespaces that could be read hold no control plane where every other kind was read in every namespace of that load", () => {
+    const others = [...load(CLUSTERS, 1, ["a", "b"]), ...load(KAMAJI, 2, ["a", "b"])];
+    const partial = load(KUBEADM, 3, ["a", "b"], [REFUSED_A]);
+    const linesOf = (events: readonly ReadEvent[], count = 0, sources = controlPlaneSources) => {
+      const { inPlaceOfRows, overList } = noticesOf(run([FILTER_AB, ...events]), count, sources);
+
+      return [...(inPlaceOfRows === undefined ? [] : [inPlaceOfRows]), ...overList].flatMap((notice) => notice.lines);
+    };
+
+    expect(linesOf([...others, ...partial])).toEqual([
+      listing("kubeadmcontrolplanes of controlplane.cluster.x-k8s.io"),
+      LEFT_OUT,
+      HOLD_NONE,
+    ]);
+    expect(
+      linesOf([
+        ...load(KUBEADM, 1, ["a", "b"]),
+        ...load(CLUSTERS, 2, ["a", "b"]),
+        ...load(KAMAJI, 3, ["a", "b"], [FAILED]),
+      ]),
+    ).toContain(HOLD_NONE);
+
+    // With a row listed, or with the failure in every namespace, there is nothing to say of the namespaces read.
+    expect(linesOf([...others, ...partial], 1)).not.toContain(HOLD_NONE);
+    expect(linesOf([...others, ...load(KUBEADM, 3, ["a", "b"], [REFUSED_A, REFUSED_B])])).not.toContain(HOLD_NONE);
+    // The Clusters failed in part: those of the namespace that could be read name the control planes of the other
+    // providers there, so that they say it too.
+    const clustersInPart = load(CLUSTERS, 1, ["a", "b"], [REFUSED_A]);
+
+    expect(linesOf([...clustersInPart, ...load(KUBEADM, 2, ["a", "b"]), ...load(KAMAJI, 3, ["a", "b"])])).toEqual([
+      listing("clusters of cluster.x-k8s.io"),
+      CLUSTERS_LINE,
+      HOLD_NONE,
+    ]);
+    // Another kind failed in part, was read in one namespace of the two alone, has no first load yet, or has no store.
+    expect(linesOf([...clustersInPart, ...load(KUBEADM, 2, ["b"]), ...load(KAMAJI, 3, ["a", "b"])])).not.toContain(
+      HOLD_NONE,
+    );
+    expect(
+      linesOf([...load(CLUSTERS, 1, ["a", "b"]), ...load(KAMAJI, 2, ["a", "b"], [FAILED]), ...partial]),
+    ).not.toContain(HOLD_NONE);
+    expect(linesOf([...load(CLUSTERS, 1, ["a", "b"]), ...load(KAMAJI, 2, ["b"]), ...partial])).not.toContain(HOLD_NONE);
+    expect(linesOf([...load(CLUSTERS, 1, ["a", "b"]), ...partial])).not.toContain(HOLD_NONE);
+    expect(
+      linesOf([...others, ...partial], 0, [clusterSource, kubeadmSource, { ...kamajiSource, key: undefined }]),
+    ).not.toContain(HOLD_NONE);
+    // A refresh that failed may have missed one in a namespace that was read (SPEC-0004, P25, P26).
+    expect(
+      linesOf([...others, ...partial, { type: "refresh-failed", kind: KUBEADM, failure: FAILED, at: 5000 }]),
+    ).not.toContain(HOLD_NONE);
+  });
+
+  it("say a refresh that failed as an event of the past, with its time, after the load of its kind that failed in part, and leave nothing out of the list for it, whose rows the host keeps (SPEC-0004, P26)", () => {
+    const events: readonly ReadEvent[] = [
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      ...load(KAMAJI, 2, ["a", "b"]),
+      ...load(KUBEADM, 3, ["a", "b"]),
+      { type: "refresh-failed", kind: KUBEADM, failure: REFUSED_B, at: 5000 },
+    ];
+    const refreshed = {
+      id: "list:refresh:controlplane.cluster.x-k8s.io/KubeadmControlPlane",
+      tone: "warning",
+      title: `The KubeadmControlPlanes could not be read again, at ${TIME}`,
+      messages: [REFUSED_B.message],
+      lines: [listing("kubeadmcontrolplanes of controlplane.cluster.x-k8s.io")],
+      at: 5000,
+    };
+
+    expect(noticesOf(run(events), 2)).toEqual({ inPlaceOfRows: undefined, overList: [refreshed], notCounted: false });
+    expect(noticesOf(run(events), 0)).toEqual({ inPlaceOfRows: refreshed, overList: [], notCounted: true });
+
+    const both = noticesOf(
+      run([
+        FILTER_AB,
+        ...load(KUBEADM, 3, ["a", "b"], [REFUSED_A]),
+        { type: "refresh-failed", kind: KUBEADM, failure: REFUSED_B, at: 5000 },
+      ]),
+      0,
+    );
+
+    expect(both.inPlaceOfRows?.id).toBe("list:partial:controlplane.cluster.x-k8s.io/KubeadmControlPlane");
+    expect(both.inPlaceOfRows?.lines).toContain(LEFT_OUT);
+    expect(both.overList).toEqual([refreshed]);
+  });
+
+  it("say of a refresh of the Clusters that failed that the Cluster of a row is text until they are read again, and not that the page cannot find the control planes that the Clusters kept still name (SPEC-0004, P25, P26)", () => {
+    const failed = run([
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      ...load(KUBEADM, 2, ["a", "b"]),
+      ...load(KAMAJI, 3, ["a", "b"]),
+      { type: "refresh-failed", kind: CLUSTERS, failure: FAILED, at: 5000 },
+    ]);
+
+    expect(noticesOf(failed, 2)).toEqual({
+      inPlaceOfRows: undefined,
+      overList: [
+        {
+          id: "list:refresh:cluster.x-k8s.io/Cluster",
+          tone: "warning",
+          title: `The Clusters could not be read again, at ${TIME}`,
+          messages: [FAILED.message],
+          lines: ["Until they can be read again, the Cluster of a control plane is the text of its label."],
+          at: 5000,
+        },
+      ],
+      notCounted: false,
+    });
+    expect(noticesOf(run([{ type: "refresh-recovered", kind: CLUSTERS }], failed), 2).overList).toEqual([]);
+  });
+
+  it("say once that the list is not followed, at the earliest time of the kinds that are not, in one notice with the controllers, and the controllers alone where every kind is", () => {
+    const all: ReadEvent = { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true };
+    const whole = (followed: boolean, at: number) => ({ overWholeCluster: true, followed, at });
+    const once = providersOf(source("deployments", [], { notFollowed: true, readAt: 5_000 }));
+    const earlier = providersOf(source("deployments", [], { notFollowed: true, readAt: 1_500 }));
+    const notFollowed = run([
+      all,
+      ...load(CLUSTERS, 1, ["a", "b"], [], whole(true, 1_000)),
+      ...load(KUBEADM, 2, ["a", "b"], [], whole(false, 3_000)),
+      ...load(KAMAJI, 3, ["a", "b"], [], whole(false, 2_000)),
+    ]);
+    const followed = run([
+      all,
+      ...controlPlaneSources.flatMap(({ key }, id) => load(key ?? "", id, ["a", "b"], [], whole(true, 1_000))),
+    ]);
+    const overListOf = (state: ReadsState, providers?: Parameters<typeof listNoticesOfSources>[5], count = 2) =>
+      listNoticesOfSources(state, controlPlaneRows, controlPlaneSources, [], count, providers).overList.map(
+        ({ id, title, at }) => ({ id, title, at }),
+      );
+    const alone = `This list was read once, at ${TIME}, over the whole cluster, and is not followed`;
+    const together = `This list and the controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`;
+
+    expect(overListOf(notFollowed)).toEqual([{ id: "list:not-followed", title: alone, at: 2_000 }]);
+    // Not a failure: with no row, it stays over the empty list, which is counted.
+    expect(overListOf(notFollowed, undefined, 0)).toEqual([{ id: "list:not-followed", title: alone, at: 2_000 }]);
+    expect(noticesOf(notFollowed, 0)).toMatchObject({ inPlaceOfRows: undefined, notCounted: false });
+    expect(overListOf(notFollowed, once)).toEqual([{ id: "list:not-followed", title: together, at: 2_000 }]);
+    expect(overListOf(notFollowed, earlier)).toEqual([{ id: "list:not-followed", title: together, at: 1_500 }]);
+    expect(overListOf(followed)).toEqual([]);
+    expect(overListOf(followed, once)).toEqual([
+      {
+        id: "providers:not-followed",
+        title: `The controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`,
+        at: 5_000,
+      },
+    ]);
+  });
+
+  // The kinds that the page reads as the context of its rows, after those that give them: with the three, five kinds.
+  const healthChecks: KindDescriptor & { key: string } = {
+    ...machines,
+    key: "/apis/cluster.x-k8s.io/v1beta2/machinehealthchecks",
+    kind: "MachineHealthCheck",
+    noun: "MachineHealthChecks",
+    resource: "machinehealthchecks",
+    feeds: "health-checks",
+  };
+  const pageContext = [machines, healthChecks];
+  const pageNoticesOf = (
+    state: ReadsState,
+    sources = controlPlaneSources,
+    providers?: ReturnType<typeof providersOf>,
+  ) => listNoticesOfSources(state, controlPlaneRows, sources, pageContext, 2, providers).overList;
+  const idsOf = (...options: Parameters<typeof pageNoticesOf>) => pageNoticesOf(...options).map(({ id }) => id);
+
+  it("name each kind that the page read once past the budget of its watches, those that give the rows among them, in the order of the page, with the numbers of the kinds that it reads, and never say it of the list, whose other kinds are followed (SPEC-0004, P19)", () => {
+    const many = Array.from({ length: 70 }, (_, index) => `ns-${index + 1}`);
+    // Every kind of the page read namespace by namespace, those from the place `first` on past the budget, each a
+    // second before the one that it follows.
+    const pastFrom = (first: number, sources = controlPlaneSources) =>
+      run([
+        { type: "filter-changed", namespaces: many, selectedAll: false },
+        ...[...sources, ...pageContext].flatMap(({ key }, place) =>
+          load(key ?? "", place + 1, many, [], { pastBudget: place >= first, at: 9_000 - 1_000 * place }),
+        ),
+      ]);
+
+    for (const count of [0, 2]) {
+      expect(listNoticesOfSources(pastFrom(2), controlPlaneRows, controlPlaneSources, pageContext, count)).toEqual({
+        inPlaceOfRows: undefined,
+        overList: [
+          {
+            id: "kinds:not-followed",
+            tone: "info",
+            title: `The KamajiControlPlane objects, the Machines and the MachineHealthChecks were read once, at ${TIME}, and are not followed`,
+            messages: [],
+            lines: [
+              "A change of them reaches this page when the namespace filter changes or the page opens again.",
+              "Freelens watches each kind in each namespace selected: 5 kinds in 70 namespaces take more watches than one page may hold open.",
+              "Select 40 namespaces or fewer to have every kind followed.",
+            ],
+            at: 5_000,
+          },
+        ],
+        notCounted: false,
+      });
+    }
+    // Every kind of the rows past the budget, the one that names the others first.
+    expect(pageNoticesOf(pastFrom(0))).toEqual([
+      expect.objectContaining({
+        id: "kinds:not-followed",
+        title: `The Clusters, the KubeadmControlPlanes, the KamajiControlPlane objects, the Machines and the MachineHealthChecks were read once, at ${TIME}, and are not followed`,
+      }),
+    ]);
+    expect(pageNoticesOf(pastFrom(5))).toEqual([]);
+
+    // A kind that the cluster does not serve, or whose definition is not read, has no store, and takes no watch.
+    const withoutStore = [clusterSource, { ...kubeadmSource, key: undefined }, kamajiSource];
+
+    expect(pageNoticesOf(pastFrom(3, [clusterSource, kamajiSource]), withoutStore)).toEqual([
+      expect.objectContaining({
+        title: `The MachineHealthChecks were read once, at ${TIME}, and are not followed`,
+        lines: [
+          expect.any(String),
+          expect.stringMatching(/: 4 kinds in 70 namespaces take /),
+          "Select 50 namespaces or fewer to have every kind followed.",
+        ],
+      }),
+    ]);
+  });
+
+  it("say once a kind of the context that the host read over the whole cluster and does not follow, over rows that it does, beside a kind of the rows that the budget leaves out, and neither beside the notice of the list nor where no kind of the rows could be read (SPEC-0004, P19, P34)", () => {
+    const whole = (followed: boolean, at = 1_000) => ({ overWholeCluster: true, followed, at });
+    // The rows read over the whole cluster and followed, and the Machines, whose load ended after the host stopped.
+    const machinesOnce = run([
+      { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true },
+      ...controlPlaneSources.flatMap(({ key }, id) => load(key ?? "", id + 1, ["a", "b"], [], whole(true))),
+      ...load(MACHINES, 4, ["a", "b"], [], whole(false, 7_000)),
+    ]);
+
+    expect(pageNoticesOf(machinesOnce)).toEqual([
+      {
+        id: "kinds:read-once",
+        tone: "info",
+        title: `The Machines were read once, at ${TIME}, over the whole cluster, and are not followed`,
+        messages: [],
+        lines: [
+          "A change of them reaches this page when the namespace filter changes or the page opens again.",
+          "Freelens follows a kind read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
+        ],
+        at: 7_000,
+      },
+    ]);
+    // A kind of the rows that the cluster refused over the whole cluster, then read namespace by namespace and once:
+    // its notice names it, and nothing else would say the Machines.
+    expect(idsOf(run(load(KAMAJI, 5, ["a", "b"], [], { pastBudget: true }), machinesOnce))).toEqual([
+      "kinds:not-followed",
+      "kinds:read-once",
+    ]);
+    // The notice of the list stands for the page.
+    expect(idsOf(run(load(KUBEADM, 5, ["a", "b"], [], whole(false)), machinesOnce))).toEqual(["list:not-followed"]);
+
+    const refused = (...kinds: string[]) =>
+      run(
+        kinds.flatMap((kind, index) => load(kind, index + 5, ["a", "b"], [REFUSED_A], { overWholeCluster: true })),
+        machinesOnce,
+      );
+
+    expect(idsOf(refused(CLUSTERS, KUBEADM))).toContain("kinds:read-once");
+    expect(idsOf(refused(CLUSTERS, KUBEADM, KAMAJI))).not.toContain("kinds:read-once");
+  });
+
+  it("say of a list read once over the whole cluster which selection is watched whole, by the kinds that the page reads and the namespaces of that read (SPEC-0004, P19)", () => {
+    const third = (count: number, sources: readonly RowSource[], widened?: boolean) => {
+      const namespaces = Array.from({ length: count }, (_, index) => `ns-${index + 1}`);
+      const state = run([
+        { type: "filter-changed", namespaces, selectedAll: widened !== true },
+        ...sources.flatMap(({ key }, id) =>
+          key === undefined
+            ? []
+            : load(key, id + 1, namespaces, [], { overWholeCluster: true, followed: false, widened }),
+        ),
+      ]);
+      const [notice, ...others] = pageNoticesOf(state, sources);
+
+      expect(others).toEqual([]);
+      return notice.lines[2];
+    };
+    const leavesOut = "A selection that leaves out a namespace is read and watched namespace by namespace.";
+    const most = (namespaces: number) =>
+      `A selection of ${namespaces} namespaces or fewer is read and watched namespace by namespace.`;
+    const withoutKamaji = [clusterSource, kubeadmSource, { ...kamajiSource, key: undefined }];
+
+    // Five kinds in 40 namespaces are the 200 watches of a page, and four in 50.
+    expect(third(41, controlPlaneSources)).toBe(leavesOut);
+    expect(third(42, controlPlaneSources)).toBe(most(40));
+    expect(third(42, withoutKamaji)).toBe(leavesOut);
+    expect(third(52, withoutKamaji)).toBe(most(50));
+    // A selection that leaves out some already, which the host stopped following as its loads ended.
+    expect(third(41, controlPlaneSources, true)).toBe(most(40));
+  });
+
+  it("say the read of the providers once, beside what the budget leaves out, and beside the notice of the list where that read was made namespace by namespace (SPEC-0006, P20)", () => {
+    const past = run([
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      ...load(KUBEADM, 2, ["a", "b"], [], { pastBudget: true, at: 6_000 }),
+    ]);
+    const list = run([
+      { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true },
+      ...load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true, followed: false, at: 6_000 }),
+    ]);
+    const whole = providersOf(source("deployments", [], { notFollowed: true, readAt: 2_000 }));
+    const byNamespace = providersOf(
+      source("deployments", [], {
+        cover: { over: "namespaces", namespaces: MANY, after: [REFUSAL] },
+        notFollowed: true,
+        readAt: 2_000,
+      }),
+    );
+    const saidOf = (state: ReadsState, providers: ReturnType<typeof providersOf>) =>
+      pageNoticesOf(state, controlPlaneSources, providers).map(({ id, at }) => [id, at]);
+
+    for (const providers of [whole, byNamespace]) {
+      expect(saidOf(past, providers)).toEqual([
+        ["kinds:not-followed", 6_000],
+        ["providers:not-followed", 2_000],
+      ]);
+    }
+    expect(saidOf(list, whole)).toEqual([["list:not-followed", 2_000]]);
+    expect(saidOf(list, byNamespace)).toEqual([
+      ["list:not-followed", 6_000],
+      ["providers:not-followed", 2_000],
+    ]);
+  });
+
+  it("say a kind of the context held back over the list, in words that name the control planes, after the kinds of the rows, with a row or with none", () => {
+    const state = run([
+      FILTER_AB,
+      ...load(MACHINES, 1, ["a", "b"], [REFUSED_A]),
+      ...load(CLUSTERS, 2, ["a", "b"]),
+      ...load(KUBEADM, 3, ["a", "b"], [REFUSED_A, REFUSED_B]),
+      ...load(KAMAJI, 4, ["a", "b"]),
+    ]);
+    const noticesWith = (count: number) =>
+      listNoticesOfSources(state, controlPlaneRows, controlPlaneSources, [machines], count);
+
+    expect(noticesWith(1).overList.map((notice) => notice.id)).toEqual([
+      "list:restricted:controlplane.cluster.x-k8s.io/KubeadmControlPlane",
+      "kind:Machine",
+    ]);
+    expect(noticesWith(1).overList[1].lines).toEqual([
+      "Reading them takes get, list and watch on machines of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the control planes of those namespaces are evaluated without them, which the status model notes: their activities read Unknown where their Machines count, never Idle.",
+    ]);
+    expect(noticesWith(0).overList.map((notice) => notice.id)).toEqual(["kind:Machine"]);
+  });
+});
+
+describe("the readiness of a list whose rows come from several kinds (SPEC-0011, P1; SPEC-0004, P19)", () => {
+  const first = [CLUSTERS, KUBEADM];
+  const started = (kind: string, id: number): ReadEvent => ({ type: "load-started", kind, id, namespaces: ["a"] });
+
+  it("waits for the first load of each kind that the page reads from its start, whatever rows it has", () => {
+    const clustersRead = run([FILTER_AB, ...load(CLUSTERS, 1, ["a"]), started(KUBEADM, 2)]);
+    const kubeadmRead = run([FILTER_AB, ...load(KUBEADM, 1, ["a"])]);
+
+    for (const state of [run([FILTER_AB]), clustersRead, kubeadmRead]) {
+      for (const rows of [0, 3]) expect(isListOfSourcesReady(state, first, [], false, rows)).toBe(false);
+    }
+    // A first load that failed has ended too.
+    expect(isListOfSourcesReady(run(load(CLUSTERS, 3, ["a"], [FAILED]), kubeadmRead), first, [], false, 0)).toBe(true);
+  });
+
+  it("shows a row while a kind that the Clusters name, or its definition, is still being read, and while a kind loads again", () => {
+    const read = run([FILTER_AB, ...load(CLUSTERS, 1, ["a"]), ...load(KUBEADM, 2, ["a"])]);
+
+    expect(isListOfSourcesReady(read, first, [KAMAJI], false, 1)).toBe(true);
+    expect(isListOfSourcesReady(run([started(KAMAJI, 3)], read), first, [KAMAJI], false, 1)).toBe(true);
+    expect(isListOfSourcesReady(read, first, [], true, 1)).toBe(true);
+    expect(isListOfSourcesReady(run([started(CLUSTERS, 4)], read), first, [], false, 1)).toBe(true);
+  });
+
+  it("never says that the list is empty before a load that may bring a row has ended", () => {
+    const read = run([FILTER_AB, ...load(CLUSTERS, 1, ["a"]), ...load(KUBEADM, 2, ["a"])]);
+    const joined = run(load(KAMAJI, 3, ["a"]), read);
+
+    expect(isListOfSourcesReady(read, first, [], false, 0)).toBe(true);
+    expect(isListOfSourcesReady(joined, first, [KAMAJI], false, 0)).toBe(true);
+    // A kind that a Cluster names has not started its first load, or runs it, or its definition is still being read.
+    expect(isListOfSourcesReady(read, first, [KAMAJI], false, 0)).toBe(false);
+    expect(isListOfSourcesReady(run([started(KAMAJI, 3)], read), first, [KAMAJI], false, 0)).toBe(false);
+    expect(isListOfSourcesReady(read, first, [], true, 0)).toBe(false);
+    // A kind loads again, as when the filter changes: one of the start of the page, or one that joined.
+    expect(isListOfSourcesReady(run([started(KUBEADM, 4)], joined), first, [KAMAJI], false, 0)).toBe(false);
+    expect(isListOfSourcesReady(run([started(KAMAJI, 5)], joined), first, [KAMAJI], false, 0)).toBe(false);
   });
 });

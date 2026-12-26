@@ -2642,8 +2642,8 @@ under the delegation for M2, each for the review of the milestone:
   it says "No health: the MachineDeployment is deleting".
 - **The order of the registrations.** The page, its entry, `customResources` and
   `PENDING_VIEWS` follow the order of the sidebar, the MachineDeployments before
-  the MachinePools, and the root entry has five children until the third pull
-  request.
+  the MachinePools, and the root entry has five children until the page of the
+  control planes of SPEC-0011, its sixth, and then the third pull request.
 - **The ids that the sessions read.** The test ids that the page gives start
   with `capi-machine-deployments`, those of the cells of a row with
   `capi-machine-deployment`, and those of the drawer with

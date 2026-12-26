@@ -19,7 +19,9 @@ import {
   clusterRowOf,
   contextVersions,
   controlledMachinesOf,
+  controlPlaneRowOf,
   indexContext,
+  listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
   poolObjectPartOf,
@@ -36,7 +38,7 @@ import type {
   OperatorProviderObject,
   StatusContext,
 } from "../status/index";
-import type { ContextIndex, ContextObjects, MachineDeploymentRow } from "./context";
+import type { ContextIndex, ContextObjects, ControlPlaneRow, MachineDeploymentRow } from "./context";
 import type { ProvidersObjects } from "./providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -1817,6 +1819,341 @@ describe("the row of a MachineDeployment of its own list (SPEC-0009, What the vi
 
       expect(row.current).toBeUndefined();
       expect(memo.computed).toBe(1);
+    });
+  });
+});
+
+describe("the rows of the list of the control planes (SPEC-0011, P1, P2, What the view reads; SPEC-0003, P15)", () => {
+  const CLUSTERS = "/apis/cluster.x-k8s.io/v1beta2/clusters";
+  // The kinds that the page of the control planes reads: the Clusters, the control planes, the Machines and the
+  // MachineHealthChecks.
+  const PAGE_KEYS = [
+    CLUSTERS,
+    KEYS.kubeadmControlPlanes,
+    KEYS.kamajiControlPlanes,
+    KEYS.machines,
+    KEYS.healthChecks,
+  ] as const;
+  const GROUP = "controlplane.cluster.x-k8s.io";
+  const FORBIDDEN: ReadFailure = { refused: true, message: "is forbidden" };
+
+  interface PageOptions {
+    readonly clustersKey?: string | undefined;
+    readonly providers?: ProvidersObjects;
+    readonly controlPlanes?: ContextObjects["controlPlanes"];
+  }
+
+  // The objects of the context as that page gives them, with the Clusters, which make the rows of the other providers
+  // and which the model of a control plane takes as its `cluster`.
+  function pageObjects(
+    objects: readonly KubeObjectData[],
+    reads: ReadsState,
+    options: PageOptions = {},
+  ): ContextObjects {
+    const context = objectsOf(objects, reads, options.providers ?? READ_NO_DEPLOYMENT);
+
+    return {
+      ...context,
+      clusters: {
+        key: "clustersKey" in options ? options.clustersKey : CLUSTERS,
+        items: objects.filter((object) => object.kind === "Cluster") as never[],
+      },
+      controlPlanes: options.controlPlanes ?? context.controlPlanes,
+    };
+  }
+
+  function indexOf(objects: readonly KubeObjectData[], options: PageOptions = {}): ContextIndex {
+    return indexContext(pageObjects(objects, readsOf(namespacesOf(objects), { keys: PAGE_KEYS }), options));
+  }
+
+  function rowsOf(index: ContextIndex, memo = new StatusMemo()): ControlPlaneRow[] {
+    return listedControlPlanesOf(index).map((listed) => controlPlaneRowOf(index, listed, CAPTURE, memo));
+  }
+
+  function rowNames(index: ContextIndex): string[] {
+    return listedControlPlanesOf(index).map(({ kind, object }) => {
+      const { namespace, name } = object.metadata;
+
+      return `${kind} ${namespace}/${name}`;
+    });
+  }
+
+  // The objects of a set with another control plane in the reference of its Cluster.
+  function naming(objects: readonly KubeObjectData[], reference: Record<string, string>): KubeObjectData[] {
+    return objects.map((object) => {
+      const spec = object.spec as { controlPlaneRef?: Record<string, string> } | undefined;
+
+      return object.kind === "Cluster"
+        ? { ...object, spec: { ...spec, controlPlaneRef: { ...spec?.controlPlaneRef, ...reference } } }
+        : object;
+    });
+  }
+
+  function clusterFrom(
+    objects: readonly KubeObjectData[],
+    metadata: Partial<KubeObjectData["metadata"]>,
+  ): KubeObjectData {
+    const [cluster] = objects.filter((object) => object.kind === "Cluster");
+
+    return { ...cluster, metadata: { ...cluster.metadata, ...metadata } };
+  }
+
+  // The context that the model receives for each object, as the memo of the results takes it.
+  class RecordingMemo extends StatusMemo {
+    readonly given = new Map<unknown, StatusContext>();
+
+    override status(...args: Parameters<StatusMemo["status"]>) {
+      this.given.set(args[0], args[1]);
+      return super.status(...args);
+    }
+  }
+
+  describe("what is a row (P1)", () => {
+    it("is every KubeadmControlPlane, one that no Cluster names too, whose Cluster is then the name of its label", () => {
+      const objects = naming(fixtureSet("healthy"), { name: "another" });
+      const index = indexOf(objects);
+      const [row] = rowsOf(index);
+
+      expect(rowNames(index)).toEqual(["KubeadmControlPlane freelens-capi-healthy/freelens-capi-healthy-d2lgq"]);
+      expect(row.cluster).toEqual({ state: "unnamed", label: "freelens-capi-healthy" });
+    });
+
+    it("is an object of another provider only while a Cluster of its namespace names it, by its group, its kind and its name", () => {
+      const objects = fixtureSet("kamaji-healthy");
+      const others: readonly Record<string, string>[] = [
+        { name: "another" },
+        { kind: "KubeadmControlPlane" },
+        { apiGroup: "controlplane.dev.example" },
+      ];
+
+      expect(rowNames(indexOf(objects))).toEqual([
+        "KamajiControlPlane freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy",
+      ]);
+      for (const reference of others) expect(rowNames(indexOf(naming(objects, reference)))).toEqual([]);
+      // A Cluster of another namespace that names the same names nothing here.
+      const elsewhere = [...naming(objects, { name: "another" }), clusterFrom(objects, { namespace: "elsewhere" })];
+
+      expect(rowNames(indexOf(elsewhere))).toEqual([]);
+    });
+
+    it("is one for a control plane that several Clusters name, with the first of them by name, and the others", () => {
+      const objects = fixtureSet("kamaji-healthy");
+      const others = ["z-last", "Z", "a-first"].map((name) => clusterFrom(objects, { name }));
+      const [row, ...more] = rowsOf(indexOf([...objects, ...others]));
+
+      expect(more).toEqual([]);
+      // The names compare as text, by their code units, so that the first is the same wherever the host runs.
+      expect(row.cluster).toMatchObject({
+        state: "named",
+        object: { metadata: { name: "Z" } },
+        others: ["a-first", "freelens-capi-kamaji-healthy", "z-last"],
+      });
+    });
+
+    it("is of the namespaces that the page has loaded alone, those of a kind whose load failed in part too", () => {
+      const objects = [...fixtureSet("healthy"), ...fixtureSet("upgrading")];
+      const rowsWith = (reads: ReadsState) => rowNames(indexContext(pageObjects(objects, reads)));
+      const healthy = "KubeadmControlPlane freelens-capi-healthy/freelens-capi-healthy-d2lgq";
+      const upgrading = "KubeadmControlPlane freelens-capi-upgrading/freelens-capi-upgrading-52g8b";
+      const pending = PAGE_KEYS.filter((key) => key !== KEYS.kubeadmControlPlanes);
+      const failures = { [KEYS.kubeadmControlPlanes]: [{ ...FORBIDDEN, namespace: "freelens-capi-upgrading" }] };
+
+      expect(rowsWith(readsOf(namespacesOf(objects), { keys: PAGE_KEYS }))).toEqual([healthy, upgrading]);
+      expect(rowsWith(readsOf(namespacesOf(objects), { keys: pending }))).toEqual([]);
+      expect(rowsWith(readsOf(["freelens-capi-healthy"], { keys: PAGE_KEYS }))).toEqual([healthy]);
+      // The store holds what a load that failed in one namespace brought from the other, which the list shows
+      // (SPEC-0004, P25).
+      expect(rowsWith(readsOf(namespacesOf(objects), { keys: PAGE_KEYS, failures }))).toEqual([healthy, upgrading]);
+    });
+
+    it("is one that a Cluster of a namespace that was read names, also while a failure elsewhere holds the Clusters back, which its status then does not take", () => {
+      const refused = "freelens-capi-kamaji-upgrading";
+      // The host empties the namespace whose list failed, and that one alone.
+      const objects = [...fixtureSet("kamaji-healthy"), ...fixtureSet("kamaji-upgrading")].filter(
+        (object) => object.kind !== "Cluster" || object.metadata.namespace !== refused,
+      );
+      const failures = { [CLUSTERS]: [{ ...FORBIDDEN, namespace: refused }] };
+      const reads = readsOf(namespacesOf(objects), { keys: PAGE_KEYS, failures });
+      const index = indexContext(pageObjects(objects, reads));
+      const memo = new RecordingMemo();
+
+      expect(rowNames(index)).toEqual(["KamajiControlPlane freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy"]);
+
+      const [row] = rowsOf(index, memo);
+
+      expect(row.cluster).toEqual({ state: "held", label: "freelens-capi-kamaji-healthy" });
+      expect(memo.given.get(row.object)).not.toHaveProperty("cluster");
+    });
+
+    it("is none of a kind that the cluster does not serve, or whose definition did not resolve", () => {
+      const objects = fixtureSet("healthy");
+      const items = objects.filter((object) => object.kind === "KubeadmControlPlane") as KubeObjectData[];
+      const rowsWith = (key: string | undefined, resolution: ResolvedReference) =>
+        rowNames(indexOf(objects, { controlPlanes: new Map([[KCP, { key, items, resolution }]]) }));
+      const { reference } = KCP_RESOLVED;
+
+      expect(rowsWith(KEYS.kubeadmControlPlanes, KCP_RESOLVED)).toHaveLength(1);
+      expect(rowsWith(undefined, KCP_RESOLVED)).toEqual([]);
+      expect(rowsWith(KEYS.kubeadmControlPlanes, { state: "pending", reference })).toEqual([]);
+    });
+  });
+
+  describe("what the model takes for it (What the view reads)", () => {
+    const STATES_WITH_ONE = STATES.filter((state) =>
+      fixtureSet(state).some(({ kind }) => kind === "KubeadmControlPlane" || kind === "KamajiControlPlane"),
+    );
+
+    it.each(STATES_WITH_ONE)(
+      "is, for the control plane of %s, what the row of its Cluster gives it as a part",
+      (state) => {
+        const objects = fixtureSet(state);
+        const index = indexOf(objects);
+        const memo = new RecordingMemo();
+        const rows = rowsOf(index, memo);
+
+        expect(rows).not.toEqual([]);
+        for (const row of rows) {
+          if (row.cluster.state !== "named") throw new Error(`no Cluster names the control plane of ${state}`);
+
+          const ofCluster = new RecordingMemo();
+          const part = clusterContextOf(index, row.cluster.object, CAPTURE, ofCluster).parts.controlPlane;
+
+          if (typeof part !== "object") throw new Error(`no control plane given: ${part}`);
+          expect(row.object).toBe(part.object);
+          expect(row.status).toEqual(part.status);
+          // The whole context too: the role, the contract and the provider of the definition of its kind, the Cluster,
+          // the Machines that it controls, the health checks and the controllers.
+          expect(memo.given.get(row.object)).toEqual(ofCluster.given.get(part.object));
+          expect(memo.given.get(row.object)).toMatchObject({
+            role: "control-plane",
+            contract: "v1beta2",
+            provider: row.kind === "KubeadmControlPlane" ? "control-plane-kubeadm" : "control-plane-kamaji",
+          });
+          expect(row).toMatchObject({ id: `${GROUP}/${row.kind}`, group: GROUP, contract: "v1beta2", pending: false });
+          expect(row.inputs).toEqual({
+            cluster: "given",
+            machines: "given",
+            healthChecks: "given",
+            controllers: "given",
+          });
+          expect(row.conditions.state).toBe("read");
+        }
+      },
+    );
+
+    it("is the contract of the definition of its kind, by whose fields the cells read it (P8)", () => {
+      const objects = fixtureSet("kamaji-healthy");
+      const items = objects.filter((object) => object.kind === "KamajiControlPlane") as KubeObjectData[];
+      const resolution = { ...KAMAJI_RESOLVED, contract: "v1beta1" } as ResolvedReference;
+      const memo = new RecordingMemo();
+      const controlPlanes = new Map([[KAMAJI, { key: KEYS.kamajiControlPlanes, items, resolution }]]);
+      const [row] = rowsOf(indexOf(objects, { controlPlanes }), memo);
+
+      expect(row.contract).toBe("v1beta1");
+      expect(memo.given.get(row.object)).toMatchObject({ contract: "v1beta1" });
+    });
+
+    it.each([
+      ["cluster", CLUSTERS],
+      ["machines", KEYS.machines],
+      ["healthChecks", KEYS.healthChecks],
+    ] as const)("is pending while the %s of its namespace load, with no mark computed without them", (input, key) => {
+      const objects = fixtureSet("scaling-up");
+      const reads = readsOf(namespacesOf(objects), { keys: PAGE_KEYS.filter((each) => each !== key) });
+      const [row] = rowsOf(indexContext(pageObjects(objects, reads)));
+
+      expect(row.pending).toBe(true);
+      expect(row.inputs[input]).toBe("pending");
+      if (input === "cluster") expect(row.cluster).toEqual({ state: "pending", label: "freelens-capi-scaling-up" });
+    });
+
+    it("is pending while the read of the providers has not answered", () => {
+      const providers = providersOf(source("deployments", [], { state: "pending" }));
+      const [row] = rowsOf(indexOf(fixtureSet("scaling-up"), { providers }));
+
+      expect(row.inputs.controllers).toBe("pending");
+      expect(row.pending).toBe(true);
+    });
+
+    it.each([
+      ["cluster", CLUSTERS],
+      ["machines", KEYS.machines],
+      ["healthChecks", KEYS.healthChecks],
+    ] as const)("is not given the %s that could not be read, which the model notes", (input, key) => {
+      const objects = fixtureSet("scaling-up");
+      const reads = readsOf(namespacesOf(objects), { keys: PAGE_KEYS, failures: { [key]: [FORBIDDEN] } });
+      const memo = new RecordingMemo();
+      const [row] = rowsOf(indexContext(pageObjects(objects, reads)), memo);
+
+      expect(row.pending).toBe(false);
+      expect(row.inputs[input]).toBe("held");
+      expect(memo.given.get(row.object)).not.toHaveProperty(input);
+      expect(row.status.notes).toContainEqual({ code: "input-not-given", input });
+      if (input === "cluster") expect(row.cluster).toEqual({ state: "held", label: "freelens-capi-scaling-up" });
+    });
+
+    it("is no Cluster for one that none names, of a namespace not selected, or of a cluster that serves none", () => {
+      const objects = fixtureSet("healthy");
+      const read = readsOf(namespacesOf(objects), { keys: PAGE_KEYS });
+      // The rows of a namespace that the filter does not select leave the page: the row is made by hand.
+      const outside = indexContext(pageObjects(objects, readsOf([], { keys: PAGE_KEYS, filter: ["elsewhere"] })));
+      const [object] = ofKind<KubeObjectData>(objects, "KubeadmControlPlane");
+      const rows = {
+        unnamed: rowsOf(indexOf(naming(objects, { name: "another" })))[0],
+        "not-read": controlPlaneRowOf(
+          outside,
+          { id: KCP, group: GROUP, kind: "KubeadmControlPlane", object },
+          CAPTURE,
+          new StatusMemo(),
+        ),
+        "not-served": rowsOf(indexContext(pageObjects(objects, read, { clustersKey: undefined })))[0],
+      };
+
+      for (const [state, row] of Object.entries(rows)) {
+        expect(row.cluster).toEqual({ state, label: "freelens-capi-healthy" });
+        expect(row.inputs.cluster).toBe("not-read");
+        expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "cluster" });
+      }
+    });
+
+    it("is no label for one that carries none, or an empty one", () => {
+      const labelled = (labels: Record<string, string> | undefined) =>
+        rowsOf(
+          indexOf(
+            naming(fixtureSet("healthy"), { name: "another" }).map((object) =>
+              object.kind === "KubeadmControlPlane" ? { ...object, metadata: { ...object.metadata, labels } } : object,
+            ),
+          ),
+        )[0].cluster;
+
+      expect(labelled(undefined)).toEqual({ state: "unnamed", label: undefined });
+      expect(labelled({ [NAMES_LABEL]: "" })).toEqual({ state: "unnamed", label: undefined });
+    });
+
+    it("keeps the result while its key holds, and computes it again when a Machine that it controls changes, or its Cluster", () => {
+      const objects = fixtureSet("scaling-up") as KubeObjectData[];
+      const memo = new StatusMemo();
+      const bumped = (which: (object: KubeObjectData) => boolean) =>
+        objects.map((object) =>
+          which(object)
+            ? ({ ...object, metadata: hostMetadata({ ...object.metadata, resourceVersion: "2" }) } as KubeObjectData)
+            : object,
+        );
+      const controlledBy = (kind: string) => (object: KubeObjectData) =>
+        object.kind === "Machine" && object.metadata.ownerReferences?.some((owner) => owner.kind === kind) === true;
+
+      expect(objects.some(controlledBy("KubeadmControlPlane"))).toBe(true);
+      expect(objects.some(controlledBy("MachineSet"))).toBe(true);
+      rowsOf(indexOf(objects), memo);
+      rowsOf(indexOf(objects), memo);
+      expect(memo.computed).toBe(1);
+      // A worker of the same Cluster is no Machine of the control plane.
+      rowsOf(indexOf(bumped(controlledBy("MachineSet"))), memo);
+      expect(memo.computed).toBe(1);
+      rowsOf(indexOf(bumped(controlledBy("KubeadmControlPlane"))), memo);
+      expect(memo.computed).toBe(2);
+      rowsOf(indexOf(bumped((object) => object.kind === "Cluster")), memo);
+      expect(memo.computed).toBe(3);
     });
   });
 });

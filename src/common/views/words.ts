@@ -112,13 +112,16 @@ export const ROLE_WORDS = {
 
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
 // "Words"): the three answers of the topology of its Cluster, and the bounds that the annotations of the object give
-// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip. Then why a value of
-// such an object is missing, and why no version is reported (SPEC-0009, "Notes and deviations"): at 0, in the word of
-// what its counters count, or with none while that word is pending; and past 0, the field that is not written.
+// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip; a control plane,
+// which is no entry of a list of its topology, has "no topology found" in the place of the third (SPEC-0011, P8). Then
+// why a value of such an object is missing, and why no version is reported (SPEC-0009, "Notes and deviations"): at 0, in
+// the word of what its counters count, or with none while that word is pending; and past 0, the field that is not
+// written.
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
   notSetByTopology: "not set by the topology",
   noTopologyEntry: "no entry of the topology found",
+  noTopology: "no topology found",
   autoscalerBounds: (min: string | undefined, max: string | undefined) =>
     `Autoscaler bounds: ${min ?? "N/A"} to ${max ?? "N/A"}`,
   autoscalerBoundsNote:
@@ -261,4 +264,23 @@ export const MACHINE_POOL_DETAIL_WORDS = {
     "The flag may follow the readiness of the infrastructure pool: No can also mean that it is not ready now.",
   noStatus: "This MachinePool has no status yet.",
   failureDomains: "Failure domains",
+} as const;
+
+// The words of the view of the control planes (SPEC-0011, "Words"; DESIGN.md, "Words"): the tooltip of the Cluster of a
+// control plane that no Cluster read names, by the label of its name or with none, and of one that several name (P2);
+// "externally managed", which the search matches, and its sentence in the tooltip of the Kind (P8, P9); why a control
+// plane has no replicas ("The list", Replicas); the three words of Initialized, which the search matches (P8, P9), and
+// why one is Unknown; the label of the issues in the tooltip of the Condition; and "No health: the <Kind> is deleting".
+export const CONTROL_PLANE_WORDS = {
+  noCluster: (namespace: string) =>
+    `No Cluster that the view read in the namespace ${namespace} names this control plane.`,
+  clusterLabel: (name: string) => `The name ${name} is that of its label cluster.x-k8s.io/cluster-name.`,
+  otherClusters: (names: readonly string[]) => `Other Clusters name this control plane too: ${names.join(", ")}.`,
+  externallyManaged: "externally managed",
+  externallyManagedNote: "externally managed: its instances are no Nodes of the workload cluster",
+  noReplicas: "a kind that keeps no replicas",
+  initialized: (word: "Yes" | "No" | "Unknown") => `Initialized: ${word}`,
+  noStatus: "no status yet",
+  issues: "Issues",
+  deleting: (kind: string) => `No health: the ${kind} is deleting`,
 } as const;

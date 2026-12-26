@@ -32,9 +32,10 @@
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`: the head of a column, the four cases before the
 // list, the chip of the filter by Cluster and the words of an empty filter, the customizer of the header, the model of
-// the list and the effects of its reads, and the cells of the Cluster, of the activities and of the health. Which
-// MachineDeployments are of a Cluster, `src/common/views/cluster-filter.ts` says (P5). The cells of this module that the
-// list of the MachineSets draws alike take the prefix of the test ids and the class names of their page, as those do.
+// the list and the effects of its reads, and the cells of the Cluster, of the activities, of the health and of the
+// status. Which MachineDeployments are of a Cluster, `src/common/views/cluster-filter.ts` says (P5). The cells of this
+// module that the list of the MachineSets draws alike take the prefix of the test ids and the class names of their page,
+// as those do.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -63,11 +64,13 @@ import {
   ClusterChip,
   head as columnHead,
   FilterEmptyWords,
+  HeadlineCellView,
   HealthCellView,
   headerWith,
   KindListModel,
   kindAvailability,
   kindAvailabilityWords,
+  MessageLines,
   PageState,
   SEARCH,
   TooltipLines,
@@ -80,7 +83,6 @@ import type { Common } from "@freelensapp/extensions";
 
 import type { KubeObjectData, MachineDeploymentObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
-import type { FlatLine } from "../../common/views/cluster-cells";
 import type { ContextObjects, KindObjects } from "../../common/views/context";
 import type {
   DeploymentHealthCell,
@@ -208,19 +210,6 @@ interface CellProps<Cell> {
   readonly classes: { readonly tooltip: string };
 }
 
-// The lines of a message of the project, one after the other, each nested by its indentation (SPEC-0004, P11).
-export function MessageLines({ lines }: { lines: readonly FlatLine[] }) {
-  return (
-    <>
-      {lines.map((line, index) => (
-        <div key={`line-${index}`} style={{ paddingLeft: `${line.indentation / 2}em` }}>
-          {line.text}
-        </div>
-      ))}
-    </>
-  );
-}
-
 // The Replicas (SPEC-0009, "The lists", Replicas): the available Machines of the desired, and in the tooltip every
 // counter in Machines, and after the desired who sets it, with why when the view cannot say it, and the bounds of an
 // autoscaler (P8). While the Clusters of an object that a topology owns load, the spinner of the host stands in the
@@ -305,23 +294,6 @@ function UpToDateView({ cell }: { cell: MachineDeploymentRowCells["upToDate"] })
 
   return (
     <WithTooltip tooltip={tooltip} expandable={false} data-testid={cellId("up-to-date")}>
-      {cell.text}
-    </WithTooltip>
-  );
-}
-
-// The Status of a MachineDeployment (SPEC-0009, "The lists", Status): the headline of the message of `Available`, its
-// reason when the message is empty (SPEC-0004, P11), the whole message nested in the tooltip; N/A, with "not written
-// yet" in the tooltip, while the MachineDeployment has no `Available`.
-function StatusView({ cell }: { cell: MachineDeploymentRowCells["status"] }) {
-  const tooltip = cell.reported ? (
-    <div className={styles.tooltip}>{cell.lines.length === 0 ? cell.text : <MessageLines lines={cell.lines} />}</div>
-  ) : (
-    REPLICA_WORDS.notWritten
-  );
-
-  return (
-    <WithTooltip tooltip={tooltip} expandable={false} data-testid={cellId("status")}>
       {cell.text}
     </WithTooltip>
   );
@@ -583,7 +555,18 @@ const MachineDeploymentsList = observer(
               ) : (
                 <ConditionView cell={cells.health} cellTestId={CELL_TEST_ID} />
               ),
-              cells === undefined || cells.pending ? <Spinner /> : <StatusView cell={cells.status} />,
+              // The headline of the message of `Available`; N/A, with "not written yet" in the tooltip, while the
+              // MachineDeployment has none (SPEC-0009, "The lists", Status).
+              cells === undefined || cells.pending ? (
+                <Spinner />
+              ) : (
+                <HeadlineCellView
+                  cell={cells.status}
+                  none={REPLICA_WORDS.notWritten}
+                  cellTestId={CELL_TEST_ID}
+                  classes={CLASSES}
+                />
+              ),
               <KubeObjectAge object={deployment} />,
             ];
           }}
