@@ -732,10 +732,13 @@ fixtures, and the jobs of CI of the two tiers.
   - `machine-pools` was captured again on the real project at `v1.15.1`, with new
     names, and the tests name the new ones. What that release writes otherwise in
     it: `status.initialization.provisioned` in place of `status.ready` in the
-    DevMachinePool; the condition `MachinesUpToDate` on the MachinePool; and, from
-    the ClusterClass of its quick start, `unhealthyExpressions` in place of the
-    two lists of unhealthy conditions in the MachineHealthCheck and in the
-    ClusterClass.
+    DevMachinePool, and its condition `Paused`; the condition `MachinesUpToDate`
+    on the MachinePool; `status.version` and
+    `status.nodeInfo.runningInUserNamespace` on its Machines; and, from the
+    ClusterClass of its quick start, `unhealthyExpressions` in place of the
+    two lists of unhealthy conditions in the check of the control plane, there
+    and in its MachineHealthCheck. The check of the MachineDeployments of that
+    class keeps the two lists.
   - `machine-pool-without-machines` was written again from that capture by the
     method that its README gives, and its README names the release. Its
     MachinePool has no `MachinesUpToDate`, which the controller removes from a

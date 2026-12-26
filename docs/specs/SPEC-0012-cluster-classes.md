@@ -3295,3 +3295,21 @@ deviations"). The error boundary of a section is the one of the host, with a
 string as its key, and the session with the real project runs on 2.2.0
 (SPEC-0001 and SPEC-0002, "Notes and deviations"). The other sentences of this
 spec stay as approved.
+
+Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+under the delegation for M2, on what `test/fixture-coherence.ts` checks:
+
+- A MachineHealthCheck with `unhealthyExpressions`, a field of `v1.15`, counts
+  as healthy each Machine whose `HealthCheckSucceeded` is `True` and that is not
+  being deleted, one on its way to unhealthy included, as the controller of that
+  release does
+  (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449).
+  The one of `v1.14.4` leaves that one out
+  (core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:385-418),
+  and a check with the lists of conditions is still counted that way. So the
+  expressions are not evaluated. A MachineHealthCheck with those lists captured
+  at `v1.15` would need the release of its set: no set has one yet, and the
+  quick start of that release still makes one for a MachineDeployment
+  (cluster-api-v1.15.1:test/infrastructure/docker/templates/clusterclass-quick-start.yaml:43-52).
+- A MachinePool that has the condition `MachinesUpToDate` has Machines, and the
+  condition is `True` when that of each Machine is.

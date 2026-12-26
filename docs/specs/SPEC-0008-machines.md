@@ -2273,3 +2273,12 @@ in a light theme; the others ran after it ("The planted runs", above).
     Machine until now, take its version, a string;
   - the session with the real project runs on 2.2.0, the one release of its
     workflow (SPEC-0002, "Notes and deviations").
+- Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+  under the delegation for M2: the types of a Machine declare two optional
+  fields that `v1.15` adds, `status.version`, the version that the Machine runs
+  (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:604-609), and
+  `status.nodeInfo.runningInUserNamespace`, beside the eleven of fact 4
+  (cluster-api-v1.15.1:core/config/crd/bases/cluster.x-k8s.io_machines.yaml:1437-1439),
+  since the Machines of `machine-pools`, captured again at that release, have
+  them and the types are checked against every fixture. No view shows either:
+  the reported version is still `status.nodeInfo.kubeletVersion`.

@@ -29,7 +29,7 @@ that no Node becomes ready. It takes its objects into the namespace
 - Its only `v1beta2` condition is `Paused`: the controller takes
   `MachinesUpToDate`, which the pool of `machine-pools` has, away from a pool
   with no Machines
-  (`core/reconcilers/machinepool/machinepool_controller_status.go:113-119`).
+  (`cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-119`).
 - The Cluster sums the counters of its MachinePools in `status.workers`
   (R2.13), which say 1 ready and available worker as the MachinePool does. Its
   conditions are those of `machine-pools`: the summary of the project leaves

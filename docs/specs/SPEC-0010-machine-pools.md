@@ -3264,3 +3264,14 @@ milestone:
   chips stand in that header as one. When a view evaluates the model again is
   one function, `nextChangeOf` of `src/common/views/next-change.ts`, for those
   pages and for the details of a pool.
+
+Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+under the delegation for M2. The set `machine-pools` was captured again at that
+release, and the sketch of the details of its pool has the new names. Its
+DevMachinePool says `status.initialization.provisioned` `true`, and no longer
+`status.ready`, which the definition of that release does not have. So the
+infrastructure pools of `machine-pool-states` (P12), which is not written yet,
+take `status.initialization.provisioned` where P12 says `status.ready`, with the
+same values, and only its pool with Machines has the condition
+`MachinesUpToDate`, which the controller removes from a pool that has none
+(cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-119).

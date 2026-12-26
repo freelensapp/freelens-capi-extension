@@ -514,7 +514,8 @@ describe("each activity from each of its sources", () => {
         });
 
         it.each<[string, boolean, Record<string, unknown>]>([
-          // The one pair that the two releases answer otherwise: v1.14.4 reads `ready` alone, and v1.15.1 the first.
+          // On the first two pairs the two releases differ: v1.14.4 reads `ready` alone, and v1.15.1 the first that is set,
+          // which the model follows.
           ["provisioned false and ready true", true, { initialization: { provisioned: false }, ready: true }],
           ["provisioned true and ready false", false, { initialization: { provisioned: true }, ready: false }],
           ["neither set", true, { initialization: {} }],
