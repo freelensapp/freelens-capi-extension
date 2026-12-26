@@ -129,6 +129,7 @@ import {
   clusterWithRolloutStates,
   customResourceDefinitions,
   definitionName,
+  definitionsToApply,
   IPAM_POOL_GROUP,
   ipamPoolDefinitions,
   KAMAJI_PROVIDER,
@@ -4334,6 +4335,46 @@ describe("the definitions of Kamaji on the first tier", () => {
     expect(() =>
       relabeledDefinitions(definition("x.example.com").replace("    cluster.x-k8s.io/provider: kamaji\n", ""), "y"),
     ).toThrow(/The definition x\.example\.com does not have one label cluster\.x-k8s\.io\/provider in its metadata/);
+  });
+});
+
+describe("the definitions that the cluster of the definitions gets", () => {
+  const definition = (name: string, labels = "") =>
+    `apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n${labels}  name: ${name}\nspec: {}\n`;
+  const kamaji = (provider: string) =>
+    definition("kamaji.example.com", `  labels:\n    cluster.x-k8s.io/provider: ${provider}\n`);
+  const sources = {
+    releases: [
+      { name: "core.yaml", text: `${definition("a.example.com")}---\n${definition("b.example.com")}` },
+      { name: "operator.yaml", text: definition("c.example.com") },
+    ],
+    kamajiProvider: kamaji("kamaji"),
+    kamajiChart: [{ name: "tenants.yaml", text: definition("d.example.com") }],
+  };
+
+  it("are those of the releases, those of Kamaji with the label of clusterctl, and the two kinds of pool (SPEC-0028, P8; SPEC-0015, P15)", () => {
+    expect(definitionsToApply(sources)).toEqual([
+      definition("a.example.com"),
+      definition("b.example.com"),
+      definition("c.example.com"),
+      kamaji("control-plane-kamaji"),
+      definition("d.example.com"),
+      ...ipamPoolDefinitions(),
+    ]);
+  });
+
+  it("are refused with a file of a release that has none, or one of the chart that has not one", () => {
+    const none = "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: x\n";
+    const chart = (text: string) => ({ ...sources, kamajiChart: [{ name: "tenants.yaml", text }] });
+
+    expect(() => definitionsToApply({ ...sources, releases: [{ name: "core.yaml", text: none }] })).toThrow(
+      "core.yaml has no definition",
+    );
+    for (const text of [none, sources.releases[0].text]) {
+      expect(() => definitionsToApply(chart(text))).toThrow(
+        "tenants.yaml of the chart of Kamaji does not hold one definition",
+      );
+    }
   });
 });
 

@@ -224,7 +224,9 @@ on any kind that writes them, a control plane of a provider included, and
 from the fields that the table under "Activity" names. An activity is
 Blocked when the project names a failure or a stop (D4); Unknown when
 the reason of its condition is `InternalError` or, on a kind of Cluster API,
-a reason this release does not define for that condition; and Progressing
+a reason this release does not define for that condition, but for the
+Provisioning of an IPAddressClaim, which three reasons of its `Ready` block
+and no reason makes Unknown (P18; SPEC-0015, P6); and Progressing
 otherwise. The reasons of a condition of a provider are an open set (R2.26,
 R2.51), so there only `InternalError` makes the state Unknown. The activity
 Unknown takes the place of Idle when a source of activity cannot be read: a
@@ -786,7 +788,7 @@ Progressing with one of these reasons, unless D4 makes it Blocked:
 R2.49 and R2.81, with `Deleting` on a MachineSet and a MachineDeployment
 (api/core/v1beta2/machineset_types.go:253;
 api/core/v1beta2/machinedeployment_types.go:229). `InternalError` and any
-other reason give the state Unknown (P1).
+other reason of these conditions give the state Unknown (P1).
 
 **D3.** Decided: the activities that the Machines of an object make, with
 no clock:
@@ -946,7 +948,10 @@ annotation of its Cluster, and not its own, as the contract of the book asks
 of its provider (docs/book/src/developer/providers/contracts/ipam.md:37-41).
 Its Cluster is the one that `spec.clusterName` names, else the one of its
 label `cluster.x-k8s.io/cluster-name`, which the same lines read and call
-deprecated (SPEC-0015, P5).
+deprecated (SPEC-0015, P5). A Cluster of another name that a view gives, as the
+tree of the Cluster of the label does when the field names another (SPEC-0005,
+P7), reads as not given, for its pause, the floor of its thresholds and its first
+provisioning.
 For the kinds of the operator there is none: no code of the operator reads
 the annotation or the field. Among the kinds of Cluster API, the annotation
 on a Cluster pauses only the Cluster (R4.57). The controllers check the
@@ -2751,11 +2756,14 @@ second, and reads `src/common/parsers/` too.
   - P19 and the note on a claim that names no Cluster: the Cluster of an
     IPAddressClaim is its field, else its label (SPEC-0015, P5), where the model
     read the field alone. A claim by label takes the pause of its Cluster, the
-    floor of its thresholds and its first provisioning.
+    floor of its thresholds and its first provisioning, and a claim takes none
+    of them from a Cluster that it does not name.
   - P1, P2, D3, P18 and P34, with the table of "Activity": an IPAddressClaim
     with no address is Provisioning from its creation, Blocked for three reasons
     (SPEC-0015, P6). The claim of `no-status` read the activity Unknown, and
-    reads Provisioning. P13 and the health of a claim do not change.
+    reads Provisioning. A `Ready` `False` with `InternalError`, or with any
+    other reason than the three, leaves it Progressing. P13 and the health of a
+    claim do not change.
   - "Freshness", "The closed sets" and the paragraph on an ExtensionConfig under
     P8: one more mark, CA not injected (SPEC-0015, P12). That paragraph said
     that nothing marks a `Discovered` that is not written, and counted among the

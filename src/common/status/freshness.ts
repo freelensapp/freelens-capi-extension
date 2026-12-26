@@ -105,6 +105,20 @@ export function namesNoCluster(rule: KindRule, object: KubeObjectData): boolean 
   return rule === IP_ADDRESS_CLAIM_RULE && claimClusterName(object) === undefined;
 }
 
+// The context of an object with no Cluster but its own: a view can give an IPAddressClaim another one, since the tree
+// holds a claim in the tree of the Cluster of its field and in that of its label, and the field wins when the two differ
+// (SPEC-0015, P5; SPEC-0005, P7). A Cluster with another name than the one that the claim names is not given, so the
+// pause, the floor and the first provisioning that need it say that it is missing. A name that is not text cannot be
+// compared, and takes the Cluster that the view gives.
+export function withOwnCluster(rule: KindRule, object: KubeObjectData, context: StatusContext): StatusContext {
+  if (rule !== IP_ADDRESS_CLAIM_RULE || context.cluster === undefined) return context;
+
+  const named = claimClusterName(object);
+
+  if (named === undefined || named === UNREADABLE) return context;
+  return fieldOf(readFields(context.cluster.metadata), "name") === named ? context : { ...context, cluster: undefined };
+}
+
 // Whether the pause of an object is requested, as its controllers honour the request: the annotation on the object
 // or `spec.paused` of its Cluster, the annotation alone, or the field or the annotation of its Cluster (P19). The
 // annotation on a Cluster pauses only the Cluster (SPEC-0001, R4.57).

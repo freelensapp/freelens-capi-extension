@@ -40,6 +40,7 @@
 // The status of each object is the model's, with the context of SPEC-0003 for its kind, under the keys of SPEC-0003
 // (`evaluateTree`), and the indexes and the tree are built once for each change of what they read (`TreeBuilds`).
 
+import { claimAddress } from "../status/index";
 import { PAUSED_ANNOTATION, UNREAD_WORDS } from "./cluster-details";
 import { clusterViewOf, holdsOf } from "./cluster-view";
 import { clusterContextOf, contextKeyOf, contextVersions, indexContext, inputStateOf } from "./context";
@@ -1146,10 +1147,10 @@ class Placer {
 
     if (node.form !== "object" || node.kind !== "IPAddressClaim") return false;
 
-    const addressRef = textOf(fieldsOf(fieldsOf(node.object.status)?.addressRef)?.name);
+    const addressRef = claimAddress(node.object).name;
     let placed = false;
 
-    if (addressRef !== undefined && addressRef !== "") {
+    if (addressRef !== undefined) {
       if (
         this.#placeOnce(
           { apiGroup: "ipam.cluster.x-k8s.io", kind: "IPAddress", name: addressRef },

@@ -13,9 +13,9 @@
 // of a Machine through the one function that leaves the KubeadmConfig out; and so do, for a MachinePool, its page, its
 // details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12): the page of
 // the MachineDeployments names no such kind for a list either, and takes the references of a MachineDeployment through
-// the one function that leaves it out. And the endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which
-// one parser names, `extension-config.ts`, checked in the two folders of the model too. The test reads the files with the modules of Node, which tests may import
-// (AGENTS.md, "Biome").
+// the one function that leaves it out. And the endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14),
+// which one parser names, `extension-config.ts`, checked in the two folders of the model too. The test reads the files
+// with the modules of Node, which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -94,8 +94,9 @@ const NAMES_MODULE = join("common", "views", "variable-names.ts");
 
 // The endpoint and the settings of an ExtensionConfig can hold a credential, in a URL, a path or a value (SPEC-0015,
 // P14): one module names the two fields, `extension-config.ts`, matched as the variables above are, but for a quoted
-// name, found wherever it stands, since the model and its parsers read a field with `fieldOf`. In that module nothing walks the values of a record,
-// and none of the parts of a URL that no view may show is named.
+// name, found wherever it stands, since the model and its parsers read a field with `fieldOf`. In that module nothing
+// walks the values of a record, none of the parts of a URL that no view may show is named, nothing writes a whole URL or
+// a text into another, and nothing throws, since the message of an error can quote a text.
 const EXTENSION_NAMES = "clientConfig|settings";
 const EXTENSION_FIELD = new RegExp(
   [
@@ -107,8 +108,16 @@ const EXTENSION_FIELD = new RegExp(
 );
 const EXTENSION_MODULE = join("common", "parsers", "extension-config.ts");
 const EXTENSION_FOLDERS = [...FOLDERS, join(SOURCES, "common", "status"), join(SOURCES, "common", "parsers")];
-const HIDDEN_PART =
-  /\bObject\s*\.\s*(?:entries|values)\b|\b(?:username|password|search|searchParams|hash|href|console)\b/;
+const HIDDEN_PART = new RegExp(
+  [
+    "\\bObject\\s*\\.\\s*(?:entries|values)\\b",
+    "\\b(?:username|password|search|searchParams|hash|href|console|throw)\\b",
+    "\\b(?:toString|toJSON|stringify|String)\\b",
+    // A template literal with a value in it, and a text joined to a value.
+    "\\$\\{",
+    "[\"'`]\\s*\\+|\\+\\s*[\"'`]",
+  ].join("|"),
+);
 
 // In that module, what a variable is set to, its `value`, and every member of a patch but its name are never named, in
 // its code; its comments are left out.
@@ -412,7 +421,7 @@ describe("the endpoint and the settings of an ExtensionConfig (SPEC-0015, P14)",
     expect(naming).toEqual([EXTENSION_MODULE]);
   });
 
-  it("are read there with no walk of a value, no hidden part of a URL and no log", () => {
+  it("are read there with no walk of a value, no hidden part of a URL, no text of a whole one, no error and no log", () => {
     const module = modules.find((each) => each.name === EXTENSION_MODULE);
 
     expect(codeOf(module?.source ?? "href")).not.toMatch(HIDDEN_PART);
@@ -877,7 +886,15 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["return url.hash;"],
     ["return url.href;"],
     ["console.error(error);"],
-  ])("finds a value, a hidden part of a URL or a log in %s", (line) => {
+    ["const whole = `${url}`;"],
+    ["const whole = JSON.stringify(url);"],
+    ["const whole = url.toString();"],
+    ["const whole = url.toJSON();"],
+    ["const whole = String(url);"],
+    ['const whole = url + "";'],
+    ['const whole = "at " + url;'],
+    ["throw new Error(text);"],
+  ])("finds a value, a hidden part of a URL, a whole URL, an error or a log in %s", (line) => {
     expect(codeOf(line)).toMatch(HIDDEN_PART);
   });
 

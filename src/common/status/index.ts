@@ -31,7 +31,7 @@ import {
   KUBEADM_CONTROL_PLANE_TEMPLATE_RULE,
 } from "./control-plane";
 import { isFields } from "./fields";
-import { freshnessOf } from "./freshness";
+import { freshnessOf, withOwnCluster } from "./freshness";
 import { deprecatedFailureOf, healthOf, identityOf, phaseOf, unknownHealth } from "./health";
 import { MACHINE_DRAIN_RULE_RULE, MACHINE_HEALTH_CHECK_RULE, remediationOf } from "./health-checks";
 import { MACHINE_DEPLOYMENT_RULE, MACHINE_POOL_RULE, MACHINE_RULE, MACHINE_SET_RULE } from "./machines";
@@ -210,9 +210,10 @@ function earliest(...instants: (number | undefined)[]): number | undefined {
 
 export function statusOf(object: KubeObjectData, given: StatusContext): ObjectStatus {
   const read = objectOf(object);
-  const context = contextOf(given);
+  const inputs = contextOf(given);
   const identity = identityOf(read);
-  const { rule, known } = ruleOf(identity, context);
+  const { rule, known } = ruleOf(identity, inputs);
+  const context = withOwnCluster(rule, read, inputs);
   const conditions: ConditionsResult = rule.hasStatus
     ? readConditions(read, conditionsKindOf(rule), context)
     : { state: "read", conditions: [], notes: [] };

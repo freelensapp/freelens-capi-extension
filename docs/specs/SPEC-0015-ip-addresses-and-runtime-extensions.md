@@ -661,13 +661,21 @@ for M2:
   `status.addressRef`, whose absence is the answer. A status, an address or a condition that cannot be read still makes
   it Unknown.
 - **A field and a label that differ**: `spec.clusterName` wins for the model (P5), while the tree reads both (SPEC-0005,
-  P7), so a claim whose label names another Cluster stays in the trees of the two. Neither rule changes here.
+  P7), so a claim whose label names another Cluster stays in the trees of the two. The tree gives the model its own
+  Cluster, so the model takes the one that it is given only when the claim names it: in the tree of the Cluster of the
+  label, the claim takes neither the pause, nor the floor, nor the first provisioning of that Cluster, and its details
+  say that its Cluster was not read. A field that is not text cannot be compared, and takes the Cluster that is given.
 - **The definitions of the two pools** carry no label `cluster.x-k8s.io/provider`, so the provider of a claim is not
   known on the fixtures, as before with `no-status`. The second pull request, which reads the definitions of the pools,
   decides whether it wants one. PrefixPool, the one with no contract label, serves `v1beta1` beside `v1alpha1`, its
   storage version, so that the storage version is not that of the highest priority, which is what P4 decides between.
 - **A `Ready` `False` with the reason `InternalError`** does not make the wait of a claim Unknown: P6 names three
-  reasons that block it, and every other reason leaves it Progressing.
+  reasons that block it, and every other reason leaves it Progressing. SPEC-0003, P1, says so.
+- **What the cluster of the definitions gets** is one list, `definitionsToApply` of `e2e/scripts/manifests.mts`, which a
+  unit case reads, the two pools included. The two definitions were not applied to a cluster yet: the first run of
+  `e2e:cluster:up:definitions` with them is that of the sessions of this pull request.
+- **The marks that the session of the tree expects** name every object of this set, and the claim of every set, held by
+  a unit case. Those of the other sets name the objects that the table of SPEC-0003 has, as before.
 - **The sentence of the mark CA not injected** is the detail of its cause, as P12 writes it. The views that exist join a
   cause and its detail with a comma, and none of them shows an ExtensionConfig: the fourth pull request, which brings
   the first, decides how the two are joined.

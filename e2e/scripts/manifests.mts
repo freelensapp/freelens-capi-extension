@@ -403,6 +403,38 @@ export function ipamPoolDefinitions(): string[] {
   ].map((definition) => stringifyDocuments([definition]));
 }
 
+// Where the definitions of the cluster of the definitions come from, each file by its name and its text: those of the
+// releases, applied as they are, the components of the Kamaji control plane provider, and the files of the chart of
+// Kamaji, one definition each.
+export interface DefinitionSources {
+  readonly releases: readonly { readonly name: string; readonly text: string }[];
+  readonly kamajiProvider: string;
+  readonly kamajiChart: readonly { readonly name: string; readonly text: string }[];
+}
+
+// The definitions that the cluster of the definitions gets, each one as its text, in the order in which they are
+// applied: those of the releases; those of the Kamaji control plane provider, with the label of the provider that
+// clusterctl gives them, and those of the TenantControlPlane and of the DataStore, as the chart of Kamaji has them
+// (SPEC-0028, P8); and the two kinds of pool of the set `ip-addresses`, which no release has (SPEC-0015, P15).
+export function definitionsToApply(sources: DefinitionSources): string[] {
+  return [
+    ...sources.releases.flatMap(({ name, text }) => {
+      const found = customResourceDefinitions(text);
+
+      ensure(found.length, `${name} has no definition`);
+      return found;
+    }),
+    ...relabeledDefinitions(sources.kamajiProvider, KAMAJI_PROVIDER.label),
+    ...sources.kamajiChart.flatMap(({ name, text }) => {
+      const found = customResourceDefinitions(text);
+
+      ensure(found.length === 1, `${name} of the chart of Kamaji does not hold one definition`);
+      return found;
+    }),
+    ...ipamPoolDefinitions(),
+  ];
+}
+
 // The definition of a kind of pool, in a namespace and with a status: every version is served, the first one is the
 // storage version. Its name is the one that the contract of an IPAM provider asks, the plural and the group.
 function poolDefinition(

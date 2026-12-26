@@ -4,7 +4,8 @@
  */
 
 // What an IPAddressClaim names, read once for the model and for the views (SPEC-0015, P5 and P6): its Cluster and the
-// IPAddress that its provider gave it.
+// IPAddress that its provider gave it. The tree alone reads the field and the label of its Cluster each for itself, since
+// it holds a claim in the trees of both (SPEC-0005, P7).
 
 import { fieldOf, readEntry, readFields, readText, UNREADABLE } from "./fields";
 

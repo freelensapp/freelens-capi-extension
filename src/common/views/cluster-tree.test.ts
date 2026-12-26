@@ -1229,6 +1229,37 @@ describe("the IPAddressClaims of a Cluster (P7, P21)", () => {
   });
 });
 
+describe("a claim whose field and whose label name two Clusters (SPEC-0015, P5; P7)", () => {
+  it("is in the tree of each, and takes the pause of the Cluster of its field alone", () => {
+    const healthy = setOf("healthy");
+    const cluster = named(healthy, "Cluster");
+    const paused = { ...structuredClone(cluster), metadata: { ...cluster.metadata, name: "other", uid: "other" } };
+    const claim = structuredClone(named(setOf("no-status"), "IPAddressClaim"));
+    const id = `ipam.cluster.x-k8s.io/IPAddressClaim/${claim.metadata.name}`;
+
+    paused.spec = { ...paused.spec, paused: true };
+    claim.metadata.namespace = HEALTHY;
+
+    const marksIn = (name: string, field: string, label: string) => {
+      claim.spec.clusterName = field;
+      claim.metadata.labels = { "cluster.x-k8s.io/cluster-name": label };
+
+      const source = treeSourceOf([...healthy, paused, claim], { cluster: { namespace: HEALTHY, name } });
+      const index = indexTree(source.clusters, source.objects);
+      const { tree } = buildTree(index, HEALTHY, name) as { tree: ClusterTree };
+
+      return evaluateTree(tree, index, CAPTURE, new StatusMemo())
+        .get(id)
+        ?.status.freshness.map((mark) => mark.cause);
+    };
+
+    expect(marksIn("other", HEALTHY, "other")).toEqual([]);
+    expect(marksIn(HEALTHY, HEALTHY, "other")).toEqual([]);
+    expect(marksIn("other", "other", HEALTHY)).toEqual(["Paused"]);
+    expect(marksIn(HEALTHY, "other", HEALTHY)).toEqual([]);
+  });
+});
+
 describe("the ClusterClass and the add-ons (P6, P7)", () => {
   const CLASSES = "freelens-capi-classes";
 

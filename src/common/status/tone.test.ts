@@ -673,6 +673,39 @@ describe("what an object takes for its tone (D2)", () => {
     expect(toneOf(claim("PoolExhausted"), context)).toMatchObject({ tone: "health", setBy: undefined });
   });
 
+  it("an IPAddressClaim nothing from a Cluster that it does not name: not its floor, not its first provisioning (SPEC-0015, P5)", () => {
+    // A claim that its provider reports not ready, 15 minutes after its creation, so past its 600 seconds.
+    const toneIn = (clusterName: string, reason: string, cluster: KubeObjectData) =>
+      toneOf(
+        withStatus(
+          withMetadata(withSpec(noStatus.ipAddressClaim, { clusterName }), {
+            creationTimestamp: "2025-12-31T23:45:00Z",
+          }),
+          {
+            conditions: [
+              { type: "Ready", status: "False", reason, message: "", lastTransitionTime: "2025-12-31T23:59:50Z" },
+            ],
+          },
+        ),
+        { cluster: cluster as never, provider: "ipam-test" },
+      );
+    // The Cluster of healthy, past its first provisioning, made 5 minutes old, so with a floor in 25 minutes.
+    const young = withMetadata(healthy.cluster, { creationTimestamp: "2025-12-31T23:55:00Z" });
+
+    expect(toneIn("freelens-capi-healthy", "WaitingForAddress", young)).toMatchObject({ tone: "progress" });
+    expect(toneIn("another", "WaitingForAddress", young)).toMatchObject({ tone: "warning" });
+
+    // Blocked, so that no activity of its own is in progress.
+    expect(toneIn("freelens-capi-provisioning", "PoolExhausted", provisioning.cluster)).toMatchObject({
+      tone: "progress",
+      setBy: { heldBy: { kind: "Cluster" } },
+    });
+    expect(toneIn("another", "PoolExhausted", provisioning.cluster)).toMatchObject({
+      tone: "health",
+      setBy: undefined,
+    });
+  });
+
   describe("nothing from a first provisioning that does not lend its tone", () => {
     // The control plane of provisioning before its first Machine, with its Cluster changed as each case says.
     const toneWith = (cluster: KubeObjectData, object: KubeObjectData = provisioning.kubeadmControlPlane) =>

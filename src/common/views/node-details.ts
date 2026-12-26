@@ -30,7 +30,7 @@
 // from `variableNamesOf`, never their values (P20).
 
 import { parseTime } from "../parsers/time";
-import { conditionsOf } from "../status/index";
+import { claimAddress, conditionsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
 import { activityCell, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
 import {
@@ -941,7 +941,7 @@ function factsOf(
       });
     }
 
-    const address = textOf(fieldsOf(fieldsOf(object.status)?.addressRef)?.name);
+    const address = claimAddress(object).name;
     const id = address === undefined ? undefined : addressOf("ipam.cluster.x-k8s.io", "IPAddress", address);
 
     if (id !== undefined && tree.nodes.has(id)) {

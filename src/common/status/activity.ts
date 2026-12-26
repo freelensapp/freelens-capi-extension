@@ -15,7 +15,8 @@
 //   object does nothing else: its deletion is what it does (D3).
 // - The state. An activity is Blocked while the object is paused, and when the project names a failure or a stop
 //   (P33, D4, P18, P21); Unknown when the reason of its condition is `InternalError` or, on a kind of Cluster API, a
-//   reason this release does not define (P1); and Progressing otherwise. The text ` is blocked because` of a scale
+//   reason this release does not define (P1); and Progressing otherwise. The wait of an IPAddressClaim is never Unknown
+//   for a reason: three block it, and any other leaves it Progressing (SPEC-0015, P6). The text ` is blocked because` of a scale
 //   stays in the message and is never read as Blocked (D4).
 // - The clock. An activity in progress, and Deleting, have a threshold (D2, P2): that of one Machine, the 30 minutes
 //   of a Cluster or the 15 minutes of a deletion, counted from the start that the project wrote, held to the creation
