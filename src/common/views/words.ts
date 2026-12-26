@@ -354,3 +354,31 @@ export const CONTROL_PLANE_WORDS = {
   issues: "Issues",
   deleting: (kind: string) => `No health: the ${kind} is deleting`,
 } as const;
+
+// The words of the details of a KubeadmControlPlane (SPEC-0011, "The details of a KubeadmControlPlane", "Words";
+// DESIGN.md, "Words"): what the project counts in each of its counters (fact 3); what follows from its pause (fact 13)
+// and from a workload cluster that it cannot reach (fact 7); the template that it was made from, which is no node of a
+// tree (P5); and the rows of its own spec in the section Template, with what a change of it does (P4; facts 8, 14).
+export const CONTROL_PLANE_DETAIL_WORDS = {
+  countsDesired: "The Machines that this control plane is asked.",
+  countsCurrent: "The Machines that it controls, those that are deleting among them.",
+  countsReady: "Its Machines whose Ready is True.",
+  countsAvailable: "Its Machines whose Available is True.",
+  countsUpToDate: "Its Machines whose UpToDate is True.",
+  noStatus: "This control plane has no status yet.",
+  nothingReconciled: "Nothing of this control plane is reconciled meanwhile, its scale and its remediation included.",
+  checksKeepLast:
+    "The checks of etcd and of the components keep their last value for the grace period of the controller.",
+  madeFrom: "Made from",
+  madeFromGroup: (group: string) => `A template of ${group}.`,
+  madeFromNoNode: "The template is no node of this tree.",
+  infrastructure: "Infrastructure",
+  machineNames: "Machine names",
+  machineNamesNote: "It names the Machines created from now on: a change of it renames none.",
+  kubeadmConfiguration: "Kubeadm configuration",
+  notShown: "not shown",
+  notShownNote: "This extension never shows it, since it can hold the content of files, passwords and tokens.",
+  gatesNote: "The control plane adds its own to every Machine: four, and six when it manages etcd.",
+  templateChange:
+    "A change of the version, of the infrastructure template or of the kubeadm configuration rolls the Machines out. A change of the labels, of the annotations or of the three limits of the deletion reaches the Machines in place.",
+} as const;

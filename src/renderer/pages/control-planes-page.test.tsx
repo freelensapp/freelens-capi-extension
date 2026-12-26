@@ -8,6 +8,7 @@ import { host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
   DEFINITIONS,
+  DEV_DEFINITIONS,
   definition,
   FakeStore,
   hostObject,
@@ -32,9 +33,11 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // KubeadmControlPlaneTemplate among them (P13); the cells (P2, P8, P9); the four cases of SPEC-0004, P20, told from the
 // Clusters, with the notice of the KubeadmControlPlanes at an older version alone; the states that are not the happy
 // one, each refusal with its permission; the budget of the watches of a page (SPEC-0004, P19); the read of the
-// providers; and the minimal details that the address of P7 opens, with the states of an address that opens none, with
-// their focus (SPEC-0004, P6, P13, P15) and the events that they end with (SPEC-0017, P1). The parameter `cluster` and
-// its chip come with the seventh pull request, and the details of a template with the eighth.
+// providers; the details that the address of P7 opens, those of a KubeadmControlPlane with its sections, which
+// `control-plane-details.test.tsx` checks, with the states of an address that opens none, with their focus (SPEC-0004,
+// P6, P13, P15) and the events that they end with (SPEC-0017, P1); and the templates of the infrastructure machines,
+// which the page reads for those sections, the part of the third pull request. The parameter `cluster` and its chip
+// come with the seventh pull request, and the details of a template with the eighth.
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
 // subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
 // would. The rows of every set of the fixtures are checked in `control-plane-cells.test.ts`, where a set with no line
@@ -84,6 +87,8 @@ const KAMAJI_ADDRESS = `${GROUP}/KamajiControlPlane/${KAMAJI}/${KAMAJI}`;
 const BOTH = ["healthy", "kamaji-healthy"];
 const EVERY_DEFINITION = [...DEFINITIONS, KAMAJI_CONTROL_PLANES];
 const LABEL = "cluster.x-k8s.io/cluster-name";
+// The kind of the infrastructure templates that the KubeadmControlPlanes of the fixtures name.
+const TEMPLATE_KIND = "DevMachineTemplate";
 
 // The parameter of the page as the host gives it, with its writes recorded.
 function detailsParam(initial = "") {
@@ -154,7 +159,10 @@ function selectAmong(known: string[], namespaces: string[]) {
 // Namespaces that a filter selects beside those that hold the objects of a case, and that hold none.
 const more = (count: number) => Array.from({ length: count }, (_, index) => `more-${index + 1}`);
 
-type Stores = Partial<Record<ApiName, FakeStore>> & { kamajiControlPlanes: FakeStore };
+type Stores = Partial<Record<ApiName, FakeStore>> & {
+  kamajiControlPlanes: FakeStore;
+  devMachineTemplates?: FakeStore;
+};
 
 // The host of a cluster that serves Cluster API and the control planes of the Kamaji provider; without the names of the
 // kinds that a case leaves out.
@@ -165,6 +173,17 @@ function serving(definitions = EVERY_DEFINITION, without: ApiName[] = []): Store
 
   host.registerApi(TREE_APIS.kamajiControlPlanes, kamajiControlPlanes);
   return { ...stores, kamajiControlPlanes };
+}
+
+// The host of that cluster with the infrastructure templates of the development provider too, which the
+// KubeadmControlPlanes of the fixtures name, those of the states in their store.
+function servingTemplates(states: string[]): Stores & { devMachineTemplates: FakeStore } {
+  const stores = serving([...EVERY_DEFINITION, ...DEV_DEFINITIONS]);
+  const devMachineTemplates = new FakeStore(TREE_APIS.devMachineTemplates);
+
+  host.registerApi(TREE_APIS.devMachineTemplates, devMachineTemplates);
+  devMachineTemplates.set(objectsOf(states, TEMPLATE_KIND));
+  return { ...stores, devMachineTemplates };
 }
 
 type Fields = Record<string, unknown>;
@@ -218,6 +237,25 @@ async function opened(value = "", states = BOTH) {
   await loadEvery(namespaces, ["KamajiControlPlane"]);
   return { stores, param, namespaces };
 }
+
+// The test ids of the sections of the details, in their order.
+function sectionsShown(): (string | null)[] {
+  return [...screen.getByTestId("capi-control-plane-details-view").querySelectorAll("[data-testid*='-section-']")].map(
+    (section) => section.getAttribute("data-testid"),
+  );
+}
+
+// The events of the control plane, which the details read as they open, come last (SPEC-0017, P1, P2).
+const KUBEADM_SECTIONS = [
+  "capi-details-section-metadata",
+  "capi-details-section-status",
+  "capi-control-plane-section-place",
+  "capi-control-plane-section-replicas",
+  "capi-control-plane-section-versions",
+  "capi-control-plane-section-template",
+  "capi-details-section-conditions",
+  "capi-details-section-events",
+];
 
 function rowNames(): string[] {
   return screen
@@ -865,7 +903,7 @@ describe("what a read that is pending shows (SPEC-0011, The states that are not 
 });
 
 describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-0004, P6, P13, P15)", () => {
-  it("make the name of a row a button, which opens the minimal details of its control plane by the address with its kind, titled with the kind, with the metadata of the host, the owners as text and the Status section, and stops at it", async () => {
+  it("make the name of a row a button, which opens the details of its control plane by the address with its kind, titled with the kind, with the metadata of the host, the Cluster among the owners a link, and the sections of a KubeadmControlPlane, and stops at it (P5)", async () => {
     const { param } = await opened();
     const name = nameOf(KUBEADM_ADDRESS);
 
@@ -878,13 +916,11 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(param.get()).toBe(KUBEADM_ADDRESS);
     expect(param.set).toHaveBeenCalledTimes(1);
     expect(title()).toBe(`KubeadmControlPlane: ${KUBEADM_PLANE}`);
-    expect(
-      [...screen.getByTestId("capi-control-plane-details-view").querySelectorAll("[data-testid*='-section-']")].map(
-        (section) => section.getAttribute("data-testid"),
-      ),
-      // The events of the control plane, which the details read as they open, come last (SPEC-0017, P1, P2).
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
+    expect(sectionsShown()).toEqual(KUBEADM_SECTIONS);
     expect(screen.getByTestId("capi-details-owners").textContent).toContain(`Cluster ${HEALTHY}`);
+    expect(within(screen.getByTestId("capi-details-owners")).getByRole("button").getAttribute("data-capi-opens")).toBe(
+      `cluster:${HEALTHY}/${HEALTHY}`,
+    );
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
     expect(screen.queryByTestId("capi-details-gone")).toBeNull();
 
@@ -895,7 +931,7 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(screen.queryByTestId("capi-control-plane-details")).toBeNull();
   });
 
-  it("open the details of a control plane of another provider on a click on its row, titled with its kind", async () => {
+  it("open the details of a control plane of another provider on a click on its row, titled with its kind, with its metadata, the owners as text, its Status and its events alone (Pull requests, 7; SPEC-0017, P1)", async () => {
     const { param } = await opened();
 
     fireEvent.click(rowOf(KAMAJI));
@@ -903,6 +939,12 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(param.get()).toBe(KAMAJI_ADDRESS);
     expect(title()).toBe(`KamajiControlPlane: ${KAMAJI}`);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(sectionsShown()).toEqual([
+      "capi-details-section-metadata",
+      "capi-details-section-status",
+      "capi-details-section-events",
+    ]);
+    expect(within(screen.getByTestId("capi-details-owners")).queryByRole("button")).toBeNull();
   });
 
   it("tell apart two rows of one namespace that share their name, each opened by its kind (P7)", async () => {
@@ -1066,8 +1108,10 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     );
   });
 
-  it("keep what the details showed of a control plane that is not there any more, and say so", async () => {
-    const { stores } = await opened(KUBEADM_ADDRESS);
+  it("keep every section of a control plane that is not there any more as it was, and say so, and nothing of it once another is opened", async () => {
+    const { stores, param } = await opened(KUBEADM_ADDRESS);
+    const shown = () => KUBEADM_SECTIONS.map((id) => screen.getByTestId(id).textContent);
+    const before = shown();
 
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
     act(() => stores.kubeadmControlPlanes?.set([]));
@@ -1077,6 +1121,13 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     );
     expect(title()).toBe(`KubeadmControlPlane: ${KUBEADM_PLANE}`);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(sectionsShown()).toEqual(KUBEADM_SECTIONS);
+    expect(shown()).toEqual(before);
+
+    // What is kept is of its address alone.
+    act(() => param.set(`${GROUP}/KubeadmControlPlane/${HEALTHY}/never-there`));
+    expect(screen.queryByTestId("capi-control-plane-details-view")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-found")).toBeDefined();
   });
 
   it("keep what the details showed of a control plane of another provider that no Cluster names any more, and say so, never that it is not there", async () => {
@@ -1239,6 +1290,85 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
   });
 });
 
+describe("the templates of the infrastructure machines that the KubeadmControlPlanes name (SPEC-0011, The reads, The details, 10)", () => {
+  const SCALING = "freelens-capi-scaling-up";
+  const KINDS = ["Cluster", "KubeadmControlPlane", "KamajiControlPlane", "Machine", "MachineHealthCheck"];
+
+  // The page over the sets given, in a cluster that serves the templates of the development provider, with what the read
+  // of these ends with.
+  async function openedWithTemplates(states: string[], failures: Error[] = []) {
+    const namespaces = states.map((state) => `freelens-capi-${state}`);
+    const stores = servingTemplates(failures.length === 0 ? states : []);
+    const templates = stores.devMachineTemplates;
+
+    hold(stores, states);
+    templates.failures = failures;
+    select(namespaces);
+    render(pageOf(detailsParam(KUBEADM_ADDRESS)));
+    await loadEvery(namespaces);
+    // The kinds that a Cluster and a control plane name join once these are read.
+    await loadEvery(namespaces, ["KamajiControlPlane", TEMPLATE_KIND]);
+    return { templates, namespaces };
+  }
+
+  const reference = () => screen.getByTestId("capi-control-plane-infrastructure-reference");
+
+  it("give one store for each kind, whatever the number of the control planes that name it, and link the template from the details", async () => {
+    const { templates } = await openedWithTemplates(["healthy", "scaling-up", "kamaji-healthy"]);
+
+    expect(rowNames()).toHaveLength(3);
+    expect(kindsOf(lastLayout())).toEqual([...KINDS, TEMPLATE_KIND]);
+    expect(templates.loadAll).toHaveBeenCalledTimes(1);
+    expect(within(reference()).getByRole("link").getAttribute("href")).toBe(
+      `?kube-details=${encodeURIComponent(`/apis/test/${TEMPLATE_KIND}/${HEALTHY}/${HEALTHY}-rclml`)}`,
+    );
+    expect(host.crdGet).not.toHaveBeenCalled();
+  });
+
+  it("give none for the control planes of another provider alone", async () => {
+    await openedWithTemplates(["kamaji-healthy"]);
+
+    expect(kindsOf(lastLayout())).toEqual(KINDS);
+  });
+
+  it("keep their store, and mount no list again, when the filter changes", async () => {
+    await openedWithTemplates(["healthy", "scaling-up"]);
+
+    const adapters = adaptersOf(lastLayout());
+    const mounts = host.layoutMounts;
+
+    act(() => select([SCALING]));
+    await loadEvery([SCALING]);
+
+    expect(rowNames()).toHaveLength(1);
+    expect(adaptersOf(lastLayout())).toEqual(adapters);
+    expect(host.layoutMounts).toBe(mounts);
+  });
+
+  it("say a refusal over the list, with the permission alone, and why in their row, and change no row of the list", async () => {
+    await openedWithTemplates(
+      ["healthy"],
+      [refusal("devmachinetemplates", HEALTHY, "infrastructure.cluster.x-k8s.io")],
+    );
+
+    const notice = screen.getByTestId(`capi-notice-kind-${TEMPLATE_KIND}`);
+    const words = `devmachinetemplates.infrastructure.cluster.x-k8s.io is forbidden: cannot list resource "devmachinetemplates" in the namespace "${HEALTHY}"`;
+
+    expect([...notice.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
+      words,
+      "Reading them takes get, list and watch on devmachinetemplates of infrastructure.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    ]);
+    expect(rowNames()).toEqual([KUBEADM_PLANE]);
+    expect(cellOf(KUBEADM_PLANE, "health")).toBe("Healthy");
+    expect(within(reference()).queryByRole("link")).toBeNull();
+    expect(reference().textContent).toBe(`${TEMPLATE_KIND} ${HEALTHY}-rclml`);
+    expect(screen.getByTestId("capi-control-plane-infrastructure-reference-unread").textContent).toBe(
+      "Not read. Its kind could not be read in the namespace of the Cluster.",
+    );
+    expect(screen.getByTestId("capi-control-plane-infrastructure").textContent).toContain(words);
+  });
+});
+
 describe("what the page never shows (SPEC-0011, P4, Safety; SPEC-0005, P20)", () => {
   it("shows no text of the kubeadm configuration of a KubeadmControlPlane, nor of the annotation in which kubectl apply copies it, in the list, in its tooltips, in the details or in the fields that the search matches", async () => {
     const marked = ["marked-content-of-a-file", "marked-hash-of-a-password", "marked-command"];
@@ -1272,6 +1402,8 @@ describe("what the page never shows (SPEC-0011, P4, Safety; SPEC-0005, P20)", ()
     // The object of the row holds them, and the details of it are open.
     expect(JSON.stringify(items[0])).toContain(marked[0]);
     expect(title()).toBe(`KubeadmControlPlane: ${KUBEADM_PLANE}`);
+    expect(sectionsShown()).toEqual(KUBEADM_SECTIONS);
+    expect(screen.getByTestId("capi-control-plane-kubeadm-configuration").textContent).toContain("not shown");
     for (const text of marked) expect(shown).not.toContain(text);
     // The annotation is said as held, by its key alone, and the metadata of the host, whose stub draws no annotation,
     // are asked for none.
@@ -1828,8 +1960,9 @@ describe("the states of the page (SPEC-0011, The states that are not the happy o
 
 // The page is bound by the budget of the watches of a page as every other (SPEC-0004, P19), with its own kinds: the
 // Clusters, the KubeadmControlPlanes, the Machines and the MachineHealthChecks from its start, which take the 200
-// watches of the budget in 50 namespaces, and each kind of another provider that a Cluster names, one of which makes
-// them 40.
+// watches of the budget in 50 namespaces; each kind of another provider that a Cluster names; and, the last that it
+// follows, each kind of infrastructure template that a KubeadmControlPlane names. One of either makes the namespaces
+// 40, and one of both, those of the fixtures here, 33.
 describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011, The reads)", () => {
   const PAUSED = "freelens-capi-paused";
   const KAMAJI_PAUSED = "freelens-capi-kamaji-paused";
@@ -1844,9 +1977,9 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
         .map((store) => [store.api.kind, store.loadAll.mock.calls.map(([options]) => options?.namespaces)]),
     );
 
-  it("reads every namespace over the whole cluster in the place of those of the filter, in every store, once a kind that a Cluster names takes the page past it, with no word of it, and lists, marks and opens nothing of a namespace that the filter does not select", async () => {
-    const stores = serving();
-    // Four kinds in 45 namespaces are 180 watches, and five 225.
+  it("reads every namespace over the whole cluster in the place of those of the filter, in every store, once the kinds that a Cluster and a control plane name take the page past it, with no word of it, and lists, marks and opens nothing of a namespace that the filter does not select", async () => {
+    const stores = servingTemplates([...BOTH, "paused", "kamaji-paused"]);
+    // Four kinds in 45 namespaces are 180 watches, and six 270.
     const filter = [HEALTHY, KAMAJI, ...more(43)];
     const known = [...filter, PAUSED, KAMAJI_PAUSED, "default"];
     const param = detailsParam();
@@ -1865,7 +1998,7 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
     selectAmong(known, filter);
     render(pageOf(param));
     await loadEvery(filter);
-    // The kind joined, and the layout mounted again, which loads every store anew.
+    // The two kinds joined, and the layout mounted again, which loads every store anew.
     await loadEvery(filter);
 
     expect(askedOf(stores)).toEqual({
@@ -1874,6 +2007,7 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
       Machine: [filter, known],
       MachineHealthCheck: [filter, known],
       KamajiControlPlane: [known],
+      DevMachineTemplate: [known],
     });
     expect(stores.kubeadmControlPlanes?.items).toHaveLength(2);
     expect(stores.kamajiControlPlanes.items).toHaveLength(2);
@@ -1897,40 +2031,89 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
     }
   });
 
-  it("reads no kind that only a Cluster of a namespace outside the filter names, though the store of the Clusters holds it", async () => {
-    const stores = serving();
-    // Four kinds in 51 namespaces are 204 watches.
-    const filter = [HEALTHY, ...more(50)];
-    const known = [...filter, KAMAJI, "default"];
+  it("counts the kind of the infrastructure templates that a KubeadmControlPlane names, which alone takes the page past it (SPEC-0011, The reads)", async () => {
+    const stores = servingTemplates(["healthy"]);
+    // Four kinds in 45 namespaces are 180 watches, and five 225.
+    const filter = [HEALTHY, ...more(44)];
+    const known = [...filter, "default"];
 
-    hold(stores, BOTH);
+    hold(stores, ["healthy"]);
     selectAmong(known, filter);
     render(pageOf());
     await loadEvery(filter);
+    await loadEvery(filter);
 
     expect(askedOf(stores)).toEqual({
-      Cluster: [known],
-      KubeadmControlPlane: [known],
-      Machine: [known],
-      MachineHealthCheck: [known],
+      Cluster: [filter, known],
+      KubeadmControlPlane: [filter, known],
+      Machine: [filter, known],
+      MachineHealthCheck: [filter, known],
+      DevMachineTemplate: [known],
     });
-    expect(stores.clusters?.items).toHaveLength(2);
-    expect(kindsOf(lastLayout())).toEqual(["Cluster", "KubeadmControlPlane", "Machine", "MachineHealthCheck"]);
     expect(rowNames()).toEqual([KUBEADM_PLANE]);
     expect(noticeIds()).toEqual([]);
   });
 
   it.each([
-    { namespaces: 45, once: ["MachineHealthCheck"], nouns: "MachineHealthChecks" },
     {
-      namespaces: 70,
-      once: ["KamajiControlPlane", "Machine", "MachineHealthCheck"],
-      nouns: "KamajiControlPlane objects, the Machines and the MachineHealthChecks",
+      naming: "a Cluster",
+      kind: "KamajiControlPlane",
+      selected: HEALTHY,
+      outside: KAMAJI,
+      kinds: ["Cluster", "KubeadmControlPlane", "Machine", "MachineHealthCheck", TEMPLATE_KIND],
+      row: KUBEADM_PLANE,
+    },
+    {
+      naming: "a KubeadmControlPlane",
+      kind: TEMPLATE_KIND,
+      selected: KAMAJI,
+      outside: HEALTHY,
+      kinds: ["Cluster", "KubeadmControlPlane", "KamajiControlPlane", "Machine", "MachineHealthCheck"],
+      row: KAMAJI,
     },
   ])(
-    "follows, in $namespaces namespaces read one by one, the kinds that fit in the order of the page, the Clusters and the KubeadmControlPlanes first, and names the others over the list, whose rows stay",
+    "reads no $kind that only $naming of a namespace outside the filter names, though the store of the page holds it",
+    async ({ kind, selected, outside, kinds, row }) => {
+      const stores = servingTemplates(BOTH);
+      // Four kinds in 51 namespaces are 204 watches.
+      const filter = [selected, ...more(50)];
+      const known = [...filter, outside, "default"];
+
+      hold(stores, BOTH);
+      selectAmong(known, filter);
+      render(pageOf());
+      await loadEvery(filter);
+      await loadEvery(filter);
+
+      expect(stores.clusters?.items).toHaveLength(2);
+      expect(stores.kubeadmControlPlanes?.items).toHaveLength(1);
+      expect(kindsOf(lastLayout())).toEqual(kinds);
+      expect(Object.keys(askedOf(stores)).sort()).toEqual([...kinds].sort());
+      // Each of them every namespace, in every load, which is what brings the one outside the filter into the stores.
+      for (const asked of Object.values(askedOf(stores)).flat()) expect(asked).toEqual(known);
+      expect(askedOf(stores)).not.toHaveProperty(kind);
+      expect(host.crdGet).not.toHaveBeenCalled();
+      expect(rowNames()).toEqual([row]);
+      expect(noticeIds()).toEqual([]);
+    },
+  );
+
+  it.each([
+    { namespaces: 40, once: [TEMPLATE_KIND], nouns: "DevMachineTemplate objects" },
+    {
+      namespaces: 45,
+      once: [TEMPLATE_KIND, "MachineHealthCheck"],
+      nouns: "MachineHealthChecks and the DevMachineTemplate objects",
+    },
+    {
+      namespaces: 70,
+      once: [TEMPLATE_KIND, "KamajiControlPlane", "Machine", "MachineHealthCheck"],
+      nouns: "KamajiControlPlane objects, the Machines, the MachineHealthChecks and the DevMachineTemplate objects",
+    },
+  ])(
+    "follows, in $namespaces namespaces read one by one, the kinds that fit in the order of the page, the Clusters and the KubeadmControlPlanes first and the infrastructure templates last, and names the others over the list, whose rows stay",
     async ({ namespaces, once, nouns }) => {
-      const stores = serving();
+      const stores = servingTemplates(BOTH);
       const filter = [HEALTHY, KAMAJI, ...more(namespaces - 2)];
 
       hold(stores, BOTH);
@@ -1945,14 +2128,15 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
       for (const adapter of adaptersOf(lastLayout())) adapter.subscribe({ abortController: new AbortController() });
 
       expect(askedOf(stores).KamajiControlPlane).toEqual([filter]);
+      expect(askedOf(stores).DevMachineTemplate).toEqual([filter]);
       expect(rowNames()).toEqual([KUBEADM_PLANE, KAMAJI]);
       // The read of the providers, which the host does not follow for that user either, has a notice of its own.
       expect(noticeIds()).toEqual(["capi-notice-kinds-not-followed", "capi-notice-providers-not-followed"]);
       expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toBe(
         `The ${nouns} were read once, at 2026-01-01T00:00:00.000Z, and are not followed` +
           "A change of them reaches this page when the namespace filter changes or the page opens again." +
-          `Freelens watches each kind in each namespace selected: 5 kinds in ${namespaces} namespaces take more watches than one page may hold open.` +
-          "Select 40 namespaces or fewer to have every kind followed.",
+          `Freelens watches each kind in each namespace selected: 6 kinds in ${namespaces} namespaces take more watches than one page may hold open.` +
+          "Select 33 namespaces or fewer to have every kind followed.",
       );
       expect(
         Object.values(stores)

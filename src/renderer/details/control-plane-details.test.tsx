@@ -1,0 +1,886 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { CAPTURE, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
+import { host, Renderer } from "../../../test/freelens-extensions";
+import { withCondition, withMetadata, withoutStatus, withSpec, withStatus } from "../../../test/status-objects";
+import { treeSourceOf } from "../../../test/tree-sources";
+import { hostObjects } from "../../../test/view-sources";
+import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
+import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "../../common/views/context";
+import { nodeDetailsOf } from "../../common/views/node-details";
+import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS } from "../../common/views/words";
+import styles from "./cluster-details.module.scss";
+import { ControlPlaneDetailsDrawer } from "./control-plane-details-drawer";
+import { ObjectDetails } from "./object-details";
+
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { TreeSourceOptions } from "../../../test/tree-sources";
+import type { KubeObjectData } from "../../common/status/index";
+import type { ObjectNode } from "../../common/views/cluster-tree";
+import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../common/views/context";
+import type { ResolvedReference } from "../../common/views/references";
+import type { MessageLinks } from "./cluster-details-v1beta2";
+import type { ShownControlPlane } from "./control-plane-details-drawer";
+
+// The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.tsx`, for the sections of the third pull request
+// (P5): Status, Place, Replicas, Versions, Template and Conditions of the KubeadmControlPlane of every set of the
+// fixtures, in the drawer of the page and in the details of its node in the tree, one content with the links that each
+// place gives; each reference and each row in its states; the row of the kubeadm configuration, which no place shows
+// (P4); and an error in a section, which leaves the others. And those of SPEC-0017 for these details (P1, P4): the line
+// of the newest Warning first and the section Events last, once each, which the details that hold the sections draw
+// around them; its cases are in `events-section.test.tsx`. The data of the sections are the cases of
+// `control-plane-details.test.ts`; the page around the drawer those of `control-planes-page.test.tsx`.
+
+const GROUP = "controlplane.cluster.x-k8s.io";
+const KIND = "KubeadmControlPlane";
+const CLUSTERS = "cluster.x-k8s.io/Cluster";
+const TEMPLATES = "infrastructure.cluster.x-k8s.io/DevMachineTemplate";
+const HEALTHY = "freelens-capi-healthy";
+const CLONED_FROM = "cluster.x-k8s.io/cloned-from";
+const NO_PROVIDERS = { lines: [], readOnce: undefined };
+
+type Change = (object: KubeObject) => KubeObject;
+
+const same: Change = (object) => object;
+const changing =
+  (kind: string, change: Change): Change =>
+  (object) =>
+    object.kind === kind ? change(object) : object;
+const changingPlane = (change: Change) => changing(KIND, change);
+const changingCluster = (change: Change) => changing("Cluster", change);
+
+interface View {
+  readonly index: ContextIndex;
+  readonly row: ControlPlaneRow;
+  readonly kinds: ReadonlyMap<string, ProviderKindObjects> | undefined;
+  readonly tree: () => React.JSX.Element;
+}
+
+const openNode = vi.fn<(node: string) => void>();
+const openCluster = vi.fn<(namespace: string, name: string) => void>();
+const TEXT_LINKS: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode };
+
+// The control plane of a set as the page reads it, with the kinds of the templates, and as the tree of its Cluster does.
+function viewOf(
+  state: string,
+  change: Change = same,
+  { extra = [], ...options }: TreeSourceOptions & { extra?: readonly KubeObject[] } = {},
+): View {
+  const set = [...structuredClone(fixtureSetWithClass(state)), ...extra].map(change);
+  const [cluster] = ofKind<KubeObject>(set, "Cluster");
+  const name = cluster.metadata.name ?? "";
+  const source = treeSourceOf(hostObjects(set) as unknown as KubeObjectData[], {
+    cluster: { namespace: name, name },
+    ...options,
+  });
+  const objects = { ...source.objects, clusters: source.clusters };
+  const index = indexTree(source.clusters, objects);
+  const memo = new StatusMemo();
+  const [listed] = listedControlPlanesOf(index.context);
+  const kinds = objects.tree?.providers;
+
+  if (listed === undefined) throw new Error(`No control plane in ${state}`);
+  return {
+    index: index.context,
+    row: controlPlaneRowOf(index.context, listed, CAPTURE, memo),
+    kinds,
+    tree: () => {
+      const outcome = buildTree(index, name, name);
+
+      if (outcome.state !== "found") throw new Error(`No tree of ${name}`);
+
+      const { tree } = outcome;
+      const statuses = evaluateTree(tree, index, CAPTURE, memo);
+      const id = `${GROUP}/${KIND}/${listed.object.metadata.name}`;
+      const node = tree.nodes.get(id) as ObjectNode;
+      const status = statuses.get(id);
+
+      if (status === undefined) throw new Error(`No status of ${id}`);
+      return (
+        <ObjectDetails
+          details={nodeDetailsOf(tree, node, {
+            status,
+            conditions: memo.conditions(node.object, status.context, status.key),
+            context: objects,
+            statusOf: (each) => statuses.get(each),
+          })}
+          links={TEXT_LINKS}
+          openNode={openNode}
+          providers={NO_PROVIDERS}
+          controlPlane={{ index: index.context, objects: kinds }}
+        />
+      );
+    },
+  };
+}
+
+// The drawer of the page over the control plane of a view.
+function drawerOf({ index, row, kinds }: View) {
+  const { namespace = "", name = "" } = row.object.metadata;
+
+  return (
+    <ControlPlaneDetailsDrawer
+      address={{ state: "object", group: row.group, kind: row.kind, namespace, name }}
+      state={{ state: "control-plane", object: row.object as unknown as ShownControlPlane["object"], row }}
+      index={index}
+      templates={kinds ?? new Map()}
+      openCluster={openCluster}
+      close={vi.fn()}
+      focusName={vi.fn()}
+    />
+  );
+}
+
+const PLACES = [
+  ["the drawer of the page", drawerOf],
+  ["the node of the tree", (view: View) => view.tree()],
+] as const;
+
+// The events of the control plane, which the details that hold the sections draw after them, in both places (SPEC-0017,
+// P1).
+const EVENTS = "capi-details-section-events";
+
+// The sections that both places share, by the ends of their test ids.
+const SHARED = [
+  "capi-details-section-status",
+  "capi-control-plane-section-replicas",
+  "capi-control-plane-section-versions",
+  "capi-control-plane-section-template",
+  "capi-details-section-conditions",
+];
+const ON_PAGE = ["capi-details-section-metadata", SHARED[0], "capi-control-plane-section-place", ...SHARED.slice(1)];
+
+function sectionIds(): (string | null)[] {
+  return [...document.querySelectorAll("[data-testid*='-section-']")].map((section) =>
+    section.getAttribute("data-testid"),
+  );
+}
+
+// The rows of an element, each by its name and its words, those of its tooltips left out.
+function rowsOf(testId: string): string[] {
+  const section = screen.getByTestId(testId).cloneNode(true) as HTMLElement;
+
+  for (const hidden of section.querySelectorAll("[hidden]")) hidden.remove();
+  return [...section.querySelectorAll("[data-drawer-item]")].map(
+    (row) =>
+      `${row.querySelector("[data-drawer-item-name]")?.textContent}: ${row.querySelector(".value")?.textContent}`,
+  );
+}
+
+const wordsOf = (testId: string) => screen.getByTestId(testId).textContent;
+const tooltipOf = (testId: string) =>
+  [...screen.getByTestId(testId).querySelectorAll(".value [hidden] > *")].map((line) => line.textContent);
+
+// What the buttons of the details say that they open.
+function doors(): (string | null)[] {
+  return [...document.querySelectorAll("[data-capi-opens]")].map((button) => button.getAttribute("data-capi-opens"));
+}
+
+const SETS = STATES.filter((state) => ofKind(fixtureSetWithClass(state), KIND).length > 0);
+
+beforeEach(() => {
+  host.reset();
+  openNode.mockClear();
+  openCluster.mockClear();
+  vi.setSystemTime(CAPTURE);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("the shared sections of a KubeadmControlPlane (SPEC-0011, P5, The details of a KubeadmControlPlane)", () => {
+  it("are checked over many sets of the fixtures", () => {
+    expect(SETS.length).toBeGreaterThan(20);
+  });
+
+  it.each(SETS)(
+    "are one content in the drawer of the page and in the node of the tree, each in its order, for the control plane of %s, with the links of each place",
+    (state) => {
+      const view = viewOf(state);
+      const { namespace = "", name = "" } = view.row.object.metadata;
+      const [cluster] = ofKind<KubeObject>(fixtureSetWithClass(state), "Cluster");
+      const template = (view.row.object.spec as Record<string, any>).machineTemplate.spec.infrastructureRef.name;
+      const owned = Object.hasOwn(view.row.object.metadata.labels ?? {}, "topology.cluster.x-k8s.io/owned");
+      const conditions = ((view.row.object.status as Record<string, any> | undefined)?.conditions ?? []).length > 0;
+      const shared = conditions ? SHARED : SHARED.slice(0, -1);
+      const { unmount } = render(drawerOf(view));
+
+      expect(sectionIds()).toEqual([...(conditions ? ON_PAGE : ON_PAGE.slice(0, -1)), EVENTS]);
+
+      const own = `cluster:${namespace}/${cluster.metadata.name}`;
+      const page = shared.map((id) => wordsOf(id));
+
+      const isOwner = (view.row.object.metadata.ownerReferences ?? []).some(({ kind }) => kind === "Cluster");
+
+      // The Cluster among the owners, that of the section Place, and the one whose topology sets the replicas.
+      expect(doors()).toEqual([...(isOwner ? [own] : []), own, ...(owned ? [own] : [])]);
+      expect(
+        within(screen.getByTestId("capi-control-plane-infrastructure-reference")).queryByRole("button"),
+      ).toBeNull();
+      unmount();
+
+      render(view.tree());
+      expect(sectionIds()).toEqual(["capi-node-section-metadata", "capi-node-section-place", ...shared, EVENTS]);
+      expect(shared.map((id) => wordsOf(id))).toEqual(page);
+
+      const children = [...screen.getByTestId("capi-node-details").children].map((child) =>
+        child.getAttribute("data-testid"),
+      );
+
+      // The rows of Place that are the object's own follow those of the node, with no title and no Cluster.
+      expect(children.slice(1, 4)).toEqual([
+        "capi-node-section-place",
+        "capi-control-plane-place-topology",
+        ...(screen.queryByTestId("capi-control-plane-place-made-from") === null
+          ? ["capi-details-section-status"]
+          : ["capi-control-plane-place-made-from"]),
+      ]);
+      expect(screen.queryByTestId("capi-control-plane-place-cluster")).toBeNull();
+
+      const held = `node:${TEMPLATES}/${template}`;
+
+      expect(doors().slice(owned ? -2 : -1)).toEqual([
+        ...(owned ? [`node:${CLUSTERS}/${cluster.metadata.name}`] : []),
+        held,
+      ]);
+      expect(name).not.toBe("");
+    },
+  );
+
+  it("give the control plane of healthy its rows, as an operator reads them", () => {
+    render(drawerOf(viewOf("healthy")));
+
+    expect(rowsOf("capi-control-plane-section-place")).toEqual([
+      `Cluster: ${HEALTHY}`,
+      "Topology: managed by the topology of its Cluster",
+      "Made from: KubeadmControlPlaneTemplate quick-start-control-plane",
+    ]);
+    expect(rowsOf("capi-control-plane-section-replicas")).toEqual([
+      "Desired: 1 Machine, set by the topology of its Cluster",
+      "Current: 1 Machine",
+      "Ready: 1 Machine",
+      "Available: 1 Machine",
+      "Up to date: 1 Machine",
+    ]);
+    expect(rowsOf("capi-control-plane-section-versions")).toEqual(["Wanted: v1.37.0", "Reported: v1.37.0: 1 Machine"]);
+    expect(rowsOf("capi-control-plane-section-template").slice(-2)).toEqual([
+      `Infrastructure: DevMachineTemplate ${HEALTHY}-rclml`,
+      "Kubeadm configuration: not shown",
+    ]);
+    expect(tooltipOf("capi-control-plane-kubeadm-configuration")).toEqual([CONTROL_PLANE_DETAIL_WORDS.notShownNote]);
+    expect(wordsOf("capi-control-plane-template-change")).toBe(CONTROL_PLANE_DETAIL_WORDS.templateChange);
+  });
+
+  it("show a control plane with no status, with N/A and why in the place of its counters and no section Conditions", () => {
+    const view = viewOf("healthy", changingPlane(withoutStatus));
+
+    for (const [, place] of PLACES) {
+      const { unmount } = render(place(view));
+
+      expect(rowsOf("capi-control-plane-section-replicas").slice(1)).toEqual([
+        "Current: N/A, not written yet",
+        "Ready: N/A, not written yet",
+        "Available: N/A, not written yet",
+        "Up to date: N/A, not written yet",
+      ]);
+      expect(rowsOf("capi-control-plane-section-versions")[1]).toBe("Reported: N/A");
+      expect(screen.queryByTestId("capi-details-section-conditions")).toBeNull();
+      unmount();
+    }
+  });
+});
+
+describe("Conditions (The details, 11)", () => {
+  it.each(PLACES)("are left out in %s of a control plane whose status holds an empty list of them", (_name, place) => {
+    render(
+      place(
+        viewOf(
+          "healthy",
+          changingPlane((plane) => withStatus(plane, { conditions: [] })),
+        ),
+      ),
+    );
+
+    expect(screen.getByTestId("capi-control-plane-section-template")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-section-conditions")).toBeNull();
+    expect(document.querySelector(".ErrorBoundary")).toBeNull();
+  });
+
+  it.each(PLACES)(
+    "give in %s the long name of one a chance to break before each of its words, in a row whose label wraps",
+    (_name, place) => {
+      render(place(viewOf("healthy")));
+
+      const row = screen
+        .getAllByTestId("capi-details-condition")
+        .find(
+          (each) => each.querySelector("[data-drawer-item-name]")?.textContent === "ControlPlaneComponentsHealthy",
+        ) as HTMLElement;
+
+      expect(row.querySelector("[data-drawer-item-name]")?.innerHTML).toBe(
+        "Control<wbr>Plane<wbr>Components<wbr>Healthy",
+      );
+      expect(row.className.split(" ")).toContain(styles.condition);
+    },
+  );
+});
+
+describe("the events of a KubeadmControlPlane (SPEC-0017, P1, P4)", () => {
+  it.each(PLACES)(
+    "are around the sections in %s, once: the line of the newest Warning first, and the section last, after the conditions",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+      const { uid, name, namespace } = view.row.object.metadata;
+
+      host.cluster.set("/api/v1/events", {
+        items: [
+          {
+            apiVersion: "v1",
+            kind: "Event",
+            metadata: { name: "unhealthy", namespace, uid: "uid-of-unhealthy" },
+            involvedObject: { kind: KIND, name, uid },
+            type: "Warning",
+            reason: "ControlPlaneUnhealthy",
+            message: "waiting for the control plane",
+          },
+        ],
+        failures: [],
+      });
+      render(place(view));
+      for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+
+      const lines = screen.getAllByTestId("capi-events-newest-warning");
+      const sections = screen.getAllByTestId(EVENTS);
+      const root = sections[0].parentElement;
+
+      expect(lines.map((line) => line.textContent)).toEqual(["Newest warning: ControlPlaneUnhealthy"]);
+      expect(sections).toHaveLength(1);
+      // Around them, at the level of the details, so that neither is inside a section nor in its error boundary.
+      expect(["capi-control-plane-details-view", "capi-node-details"]).toContain(root?.getAttribute("data-testid"));
+      expect(root?.firstElementChild).toBe(lines[0].parentElement);
+      expect(root?.lastElementChild).toBe(sections[0]);
+      expect(sectionIds().slice(-2)).toEqual(["capi-details-section-conditions", EVENTS]);
+      expect(screen.getAllByTestId("capi-event-message").map((message) => message.textContent)).toEqual([
+        "waiting for the control plane",
+      ]);
+    },
+  );
+});
+
+describe("Status (The details, 2)", () => {
+  it.each(PLACES)("says in %s what the project writes of a rollout, nested under its activity", (_name, place) => {
+    render(place(viewOf("control-plane-remediating")));
+
+    const messages = screen.getAllByTestId("capi-details-activity-message").map((message) => message.textContent);
+
+    expect(messages.some((message) => /not up-to-date/i.test(message ?? ""))).toBe(true);
+    expect(screen.queryByTestId("capi-details-activity-remark")).toBeNull();
+    expect(screen.queryByTestId("capi-details-unreachable")).toBeNull();
+  });
+
+  it.each(PLACES)("says in %s that nothing of a paused control plane is reconciled, with its form", (_name, place) => {
+    render(place(viewOf("paused")));
+
+    const row = within(screen.getByTestId("capi-details-section-status"))
+      .getAllByTestId("capi-details-activity-row")
+      .find((each) => within(each).queryByTestId("capi-details-pause") !== null) as HTMLElement;
+
+    expect(within(row).getByTestId("capi-details-activity-remark").textContent).toBe(
+      "Nothing of this control plane is reconciled meanwhile, its scale and its remediation included.",
+    );
+    expect(within(row).getByTestId("capi-details-activity-message").textContent).not.toBe("");
+  });
+
+  it.each(PLACES)(
+    "says in %s, under the mark of a workload cluster that cannot be reached, that the checks keep their last value, and under no other mark",
+    (_name, place) => {
+      // Paused too, which gives the Status a second mark of freshness.
+      const unreachable = changingCluster((cluster) =>
+        withSpec(withCondition(cluster, "RemoteConnectionProbe", { status: "False", reason: "ProbeFailed" }), {
+          paused: true,
+        }),
+      );
+
+      render(place(viewOf("healthy", unreachable)));
+
+      const marks = screen.getAllByTestId("capi-details-stale");
+      const [mark, ...others] = marks.filter((each) => each.textContent?.includes("Workload cluster unreachable"));
+
+      expect(marks).toHaveLength(2);
+      expect(others).toEqual([]);
+      expect(within(mark).getByTestId("capi-details-unreachable").textContent).toBe(
+        "The checks of etcd and of the components keep their last value for the grace period of the controller.",
+      );
+      expect(screen.getAllByTestId("capi-details-unreachable")).toHaveLength(1);
+    },
+  );
+});
+
+describe("Place (The details, 1 and 3; P2)", () => {
+  it("opens the details of the Cluster from its row, from the owner that it is and from who sets the replicas, and leaves another owner as text", () => {
+    const owners = changingPlane((plane) =>
+      withMetadata(plane, {
+        ownerReferences: [
+          { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Cluster", name: HEALTHY, uid: "a", controller: true },
+          { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Cluster", name: "another", uid: "b" },
+          { apiVersion: "example.test/v1", kind: "Cluster", name: HEALTHY, uid: "c" },
+        ],
+      }),
+    );
+
+    render(drawerOf(viewOf("healthy", owners)));
+
+    const inOwners = within(screen.getByTestId("capi-details-owners")).getAllByRole("button");
+
+    expect(inOwners.map((button) => button.textContent)).toEqual([HEALTHY]);
+    expect(wordsOf("capi-details-owners")).toContain("Cluster another");
+    for (const button of [
+      ...inOwners,
+      within(screen.getByTestId("capi-control-plane-place-cluster")).getByRole("button"),
+      within(screen.getByTestId("capi-control-plane-set-by")).getByRole("button"),
+    ]) {
+      openCluster.mockClear();
+      expect(button.getAttribute("data-capi-opens")).toBe(`cluster:${HEALTHY}/${HEALTHY}`);
+      fireEvent.click(button);
+      expect(openCluster.mock.calls).toEqual([[HEALTHY, HEALTHY]]);
+    }
+    expect(openNode).not.toHaveBeenCalled();
+  });
+
+  it("says that other Clusters name the control plane too, under the first", () => {
+    const [cluster] = ofKind<KubeObject>(fixtureSetWithClass("healthy"), "Cluster");
+    const other = withMetadata(structuredClone(cluster), { name: "z-another", uid: "another" });
+
+    render(drawerOf(viewOf("healthy", same, { extra: [other] })));
+
+    expect(within(screen.getByTestId("capi-control-plane-place-cluster")).getByRole("button").textContent).toBe(
+      HEALTHY,
+    );
+    expect(wordsOf("capi-control-plane-place-other-clusters")).toBe(
+      "Other Clusters name this control plane too: z-another.",
+    );
+  });
+
+  const refused = {
+    [CLUSTERS]: [{ refused: true, message: "clusters.cluster.x-k8s.io is forbidden" }],
+  };
+
+  it.each([
+    [
+      "no Cluster names it",
+      changingCluster((cluster) =>
+        withSpec(cluster, { controlPlaneRef: { apiGroup: GROUP, kind: KIND, name: "another" } }),
+      ),
+      {},
+      `No Cluster that the view read in the namespace ${HEALTHY} names this control plane. The name ${HEALTHY} is that of its label cluster.x-k8s.io/cluster-name.`,
+    ],
+    ["the Clusters are held back after a refusal", same, { failures: refused }, /^Not read\. ./],
+  ] as const)(
+    "shows the Cluster as the text of its label, with why, while %s, and no button anywhere",
+    (_name, change, options, why) => {
+      render(drawerOf(viewOf("healthy", change, options)));
+
+      const row = screen.getByTestId("capi-control-plane-place-cluster");
+
+      expect(row.textContent).toContain(HEALTHY);
+      expect(wordsOf("capi-control-plane-place-cluster-unread")).toEqual(
+        typeof why === "string" ? why : expect.stringMatching(why),
+      );
+      expect(doors()).toEqual([]);
+      if (typeof why !== "string") {
+        expect(row.textContent).toContain("clusters.cluster.x-k8s.io is forbidden");
+        expect(within(row).getByTestId("capi-control-plane-permission").textContent).toBe(
+          "Reading it takes get, list and watch on clusters of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+        );
+      }
+    },
+  );
+
+  it("shows the spinner beside the label while the Clusters load, and no button", () => {
+    render(drawerOf(viewOf("healthy", same, { pending: [CLUSTERS] })));
+
+    const row = screen.getByTestId("capi-control-plane-place-cluster");
+
+    expect(within(row).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(row.textContent).toContain(HEALTHY);
+    expect(screen.queryByTestId("capi-control-plane-place-cluster-unread")).toBeNull();
+    expect(doors()).toEqual([]);
+  });
+
+  it("says Made from as text in both places, with its group in the tooltip, and in the tree that it is no node of it", () => {
+    const view = viewOf("healthy");
+    const group = `A template of ${GROUP}.`;
+
+    for (const [name, place] of PLACES) {
+      const { unmount } = render(place(view));
+      const row = screen.getByTestId("capi-control-plane-place-made-from");
+
+      expect(within(row).queryByRole("button"), name).toBeNull();
+      expect(within(row).queryByRole("link"), name).toBeNull();
+      expect(tooltipOf("capi-control-plane-place-made-from"), name).toEqual(
+        place === drawerOf ? [group] : [group, "The template is no node of this tree."],
+      );
+      unmount();
+    }
+  });
+
+  it("gives a template with no group no tooltip on the page, and a control plane that names none no row", () => {
+    const annotated = (annotations: Record<string, string>) =>
+      viewOf(
+        "healthy",
+        changingPlane((plane) => withMetadata(plane, { annotations })),
+      );
+    const { unmount } = render(
+      drawerOf(annotated({ [`${CLONED_FROM}-groupkind`]: "SomeTemplate", [`${CLONED_FROM}-name`]: "some" })),
+    );
+
+    expect(rowsOf("capi-control-plane-section-place")[2]).toBe("Made from: SomeTemplate some");
+    expect(tooltipOf("capi-control-plane-place-made-from")).toEqual([]);
+    unmount();
+
+    const bare = annotated({});
+
+    for (const [, place] of PLACES) {
+      const { unmount: close } = render(place(bare));
+
+      expect(screen.queryByTestId("capi-control-plane-place-made-from")).toBeNull();
+      expect(screen.getByTestId("capi-control-plane-place-topology")).toBeDefined();
+      close();
+    }
+  });
+});
+
+describe("a control plane that the Cluster of its tree does not name (P2, P5)", () => {
+  it("says in both places that who sets its replicas is not read, with why, and is no button", () => {
+    const view = viewOf(
+      "healthy",
+      changingCluster((cluster) =>
+        withSpec(cluster, { controlPlaneRef: { apiGroup: GROUP, kind: KIND, name: "another" } }),
+      ),
+    );
+
+    for (const [name, place] of PLACES) {
+      const { unmount } = render(place(view));
+      const setBy = screen.getByTestId("capi-control-plane-set-by");
+
+      expect(setBy.textContent, name).toContain("Not read.");
+      expect(wordsOf("capi-control-plane-section-replicas"), name).toContain(
+        `No Cluster that the view read in the namespace ${HEALTHY} names this control plane.`,
+      );
+      expect(within(setBy).queryByRole("button"), name).toBeNull();
+      unmount();
+    }
+  });
+});
+
+describe("Versions (The details, 8)", () => {
+  it("labels as deprecated the version of status.version, shown while status.versions is empty, and no other", () => {
+    const view = viewOf(
+      "healthy",
+      changingPlane((plane) => withStatus(plane, { versions: undefined, version: "v1.36.4" })),
+    );
+
+    for (const [, place] of PLACES) {
+      const { unmount } = render(place(view));
+
+      expect(wordsOf("capi-control-plane-version-reported")).toBe("Reportedv1.36.4deprecated");
+      unmount();
+    }
+    render(drawerOf(viewOf("healthy")));
+    expect(wordsOf("capi-control-plane-version-reported")).not.toContain("deprecated");
+  });
+});
+
+describe("Template (The details, 10)", () => {
+  const TEMPLATE = `${HEALTHY}-rclml`;
+
+  it("links the template of the infrastructure machines to the details of the host on the page, and to its node in the tree", () => {
+    const view = viewOf("healthy");
+    const { unmount } = render(drawerOf(view));
+    const link = within(screen.getByTestId("capi-control-plane-infrastructure-reference")).getByRole("link");
+
+    expect(link.textContent).toBe(TEMPLATE);
+    expect(link.getAttribute("href")).toBe(
+      `?kube-details=${encodeURIComponent(`/apis/test/DevMachineTemplate/${HEALTHY}/${TEMPLATE}`)}`,
+    );
+    unmount();
+
+    render(view.tree());
+
+    const reference = screen.getByTestId("capi-control-plane-infrastructure-reference");
+
+    expect(within(reference).queryByRole("link")).toBeNull();
+    fireEvent.click(within(reference).getByRole("button"));
+    expect(openNode.mock.calls).toEqual([[`${TEMPLATES}/${TEMPLATE}`]]);
+
+    // The Cluster whose topology sets the replicas is the root of the tree.
+    fireEvent.click(within(screen.getByTestId("capi-control-plane-set-by")).getByRole("button"));
+    expect(openNode).toHaveBeenLastCalledWith(`${CLUSTERS}/${HEALTHY}`);
+    expect(openCluster).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["refused, with the message and the permission", "refused"],
+    ["not found in the namespace, which was read", "gone"],
+    ["of a kind whose definition was refused", "definition"],
+  ])(
+    "shows a template that is %s as text with why on the page, and in the tree as the button of its node",
+    (_name, how) => {
+      const failures = {
+        [TEMPLATES]: [{ refused: true, message: "devmachinetemplates is forbidden" }],
+      };
+      const unread = { state: "unresolved", reason: "definition-refused", plural: undefined } as unknown;
+      const view = viewOf(
+        "healthy",
+        how === "gone"
+          ? changingPlane((plane) => {
+              const { machineTemplate } = plane.spec as Record<string, any>;
+              const spec = { infrastructureRef: { ...machineTemplate.spec.infrastructureRef, name: "gone" } };
+
+              return withSpec(plane, { machineTemplate: { ...machineTemplate, spec } });
+            })
+          : same,
+        how === "refused"
+          ? { failures }
+          : how === "definition"
+            ? { resolutions: { [TEMPLATES]: unread as ResolvedReference } }
+            : {},
+      );
+      const words = {
+        refused: "Not read. Its kind could not be read in the namespace of the Cluster.",
+        gone: "No such object is in the namespace of the Cluster.",
+        definition:
+          "Not read. Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions.k8s.io, for that definition.",
+      }[how];
+
+      const { unmount } = render(drawerOf(view));
+      const row = screen.getByTestId("capi-control-plane-infrastructure");
+
+      expect(within(row).queryByRole("link")).toBeNull();
+      expect(within(row).queryByRole("button")).toBeNull();
+      expect(wordsOf("capi-control-plane-infrastructure-reference-unread")).toBe(words);
+      if (how === "refused") {
+        expect(row.textContent).toContain("devmachinetemplates is forbidden");
+        expect(within(row).getByTestId("capi-control-plane-permission").textContent).toContain(
+          "devmachinetemplates of infrastructure.cluster.x-k8s.io",
+        );
+      }
+      unmount();
+
+      // The tree holds a node for a reference that it did not read, whose own details say why (SPEC-0005, P12).
+      render(view.tree());
+      expect(
+        within(screen.getByTestId("capi-control-plane-infrastructure"))
+          .getByRole("button")
+          .getAttribute("data-capi-opens"),
+      ).toBe(`node:${TEMPLATES}/${how === "gone" ? "gone" : TEMPLATE}`);
+    },
+  );
+
+  it.each(PLACES)(
+    "nests in %s the message of a ScalingUp that is False under the template, and says none of one with no message",
+    (_name, place) => {
+      const message = "Scaling up would be blocked because DevMachineTemplate does not exist";
+      const held = viewOf(
+        "healthy",
+        changingPlane((plane) => withCondition(plane, "ScalingUp", { status: "False", message })),
+      );
+      const { unmount } = render(place(held));
+
+      expect(
+        within(screen.getByTestId("capi-control-plane-infrastructure")).getByTestId(
+          "capi-control-plane-infrastructure-message",
+        ).textContent,
+      ).toBe(message);
+      unmount();
+
+      render(place(viewOf("healthy")));
+      expect(screen.queryByTestId("capi-control-plane-infrastructure-message")).toBeNull();
+    },
+  );
+
+  it.each(PLACES)(
+    "has in %s no row Infrastructure for a control plane that names no template, and N/A over the message of a ScalingUp that is False",
+    (_name, place) => {
+      const message = "Scaling up would be blocked because DevMachineTemplate does not exist";
+      const unnamed: Change = (plane) => {
+        const { machineTemplate } = plane.spec as Record<string, any>;
+
+        return withSpec(plane, { machineTemplate: { ...machineTemplate, spec: {} } });
+      };
+      const { unmount } = render(place(viewOf("healthy", changingPlane(unnamed))));
+
+      expect(rowsOf("capi-control-plane-section-template")).toContain("Kubeadm configuration: not shown");
+      expect(screen.queryByTestId("capi-control-plane-infrastructure")).toBeNull();
+      unmount();
+
+      render(
+        place(
+          viewOf(
+            "healthy",
+            changingPlane((plane) => withCondition(unnamed(plane), "ScalingUp", { status: "False", message })),
+          ),
+        ),
+      );
+      expect(rowsOf("capi-control-plane-section-template")).toContain(`Infrastructure: N/A${message}`);
+      expect(screen.queryByTestId("capi-control-plane-infrastructure-reference")).toBeNull();
+    },
+  );
+
+  it.each(PLACES)(
+    "says in %s the words of a KubeadmControlPlane after its readiness gates and its taints, and the limit of the Node deletion of a Machine where none is set",
+    (_name, place) => {
+      const written = changingPlane((plane) => {
+        const { machineTemplate } = plane.spec as Record<string, any>;
+        const spec = {
+          infrastructureRef: machineTemplate.spec.infrastructureRef,
+          readinessGates: [{ conditionType: "Backed" }],
+          taints: [{ key: "dedicated", effect: "NoSchedule", propagation: "Always" }],
+        };
+
+        return withSpec(plane, { machineTemplate: { ...machineTemplate, spec } });
+      });
+
+      render(place(viewOf("healthy", written)));
+
+      expect(rowsOf("capi-control-plane-section-template")).toEqual(
+        expect.arrayContaining([
+          "Node deletion: not set: a Machine takes 10s when it is created",
+          `Readiness gates: Backed, polarity Positive${CONTROL_PLANE_DETAIL_WORDS.gatesNote}`,
+          `Taints: dedicated, effect NoSchedule, propagation Always${MACHINE_DETAIL_WORDS.taintsNote}.`,
+        ]),
+      );
+    },
+  );
+
+  it.each(PLACES)("shows in %s the names of the Machines where the control plane sets them", (_name, place) => {
+    const naming = "{{ .kubeadmControlPlane.name }}-{{ .random }}";
+    const { unmount } = render(
+      place(
+        viewOf(
+          "healthy",
+          changingPlane((plane) => withSpec(plane, { machineNaming: { template: naming } })),
+        ),
+      ),
+    );
+
+    expect(rowsOf("capi-control-plane-section-template").slice(-3)).toEqual([
+      `Infrastructure: DevMachineTemplate ${TEMPLATE}`,
+      `Machine names: ${naming}`,
+      "Kubeadm configuration: not shown",
+    ]);
+    expect(tooltipOf("capi-control-plane-machine-names")).toEqual([CONTROL_PLANE_DETAIL_WORDS.machineNamesNote]);
+    unmount();
+
+    render(place(viewOf("healthy")));
+    expect(screen.queryByTestId("capi-control-plane-machine-names")).toBeNull();
+  });
+});
+
+describe("the kubeadm configuration, never shown (P4, Safety)", () => {
+  it.each(PLACES)("leaves no text of it in %s, nor of the annotation that copies it, tooltips included", (_, place) => {
+    const marked = ["marked-content-of-a-file", "marked-hash-of-a-password", "marked-command"];
+    const kubeadmConfigSpec = {
+      files: [{ path: "/etc/kubernetes/some-file", content: marked[0] }],
+      users: [{ name: "some-user", passwd: marked[1] }],
+      preKubeadmCommands: [marked[2]],
+    };
+    const view = viewOf(
+      "healthy",
+      changingPlane((plane) =>
+        withMetadata(withSpec(plane, { kubeadmConfigSpec }), {
+          annotations: {
+            ...plane.metadata.annotations,
+            "kubectl.kubernetes.io/last-applied-configuration": JSON.stringify({ spec: { kubeadmConfigSpec } }),
+          },
+        }),
+      ),
+    );
+
+    render(place(view));
+
+    const shown = document.documentElement.outerHTML;
+
+    expect(JSON.stringify(view.row.object)).toContain(marked[0]);
+    expect(wordsOf("capi-control-plane-kubeadm-configuration")).toContain("not shown");
+    for (const text of marked) expect(shown).not.toContain(text);
+  });
+});
+
+describe("an error in one section (P5; SPEC-0004, P15)", () => {
+  // Makes the row of a name, or of a test id, throw as it renders, until the function that it gives is called or the
+  // case ends.
+  function breakRow(broken: string, message: string): () => void {
+    const item = Renderer.Component.DrawerItem;
+    const draw = item.getMockImplementation();
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const restore = () => {
+      if (draw !== undefined) item.mockImplementation(draw);
+    };
+
+    onTestFinished(() => {
+      restore();
+      written.mockRestore();
+    });
+    item.mockImplementation((props) => {
+      if (props.name === broken || props["data-testid"] === broken) throw new Error(message);
+      return draw?.(props) ?? null;
+    });
+    return restore;
+  }
+
+  const at = (resourceVersion: string) =>
+    viewOf(
+      "healthy",
+      changingPlane((plane) => withMetadata(plane, { uid: "the-plane", resourceVersion })),
+    );
+
+  it.each([
+    ["capi-details-section-metadata", "capi-details-namespace"],
+    ["capi-details-section-status", "Rests on"],
+    ["capi-control-plane-section-place", "Made from"],
+    ["capi-control-plane-section-replicas", "Desired"],
+    ["capi-control-plane-section-versions", "Wanted"],
+    ["capi-control-plane-section-template", "Kubeadm configuration"],
+    ["capi-details-section-conditions", "capi-details-condition"],
+  ])(
+    "shows the error view of the host in the place of %s alone in the drawer, and draws it again once the control plane has a new resourceVersion",
+    (id, broken) => {
+      const restore = breakRow(broken, "the section broke");
+      const failed = () => screen.queryAllByText("Error: the section broke").map((view) => view.className);
+      const { rerender } = render(drawerOf(at("1")));
+
+      expect(failed()).toEqual(["ErrorBoundary"]);
+      expect(sectionIds()).toEqual([...ON_PAGE.filter((each) => each !== id), EVENTS]);
+
+      restore();
+      // What made it fail is gone: the error stays at the same version of the control plane, and not at a new one.
+      rerender(drawerOf(at("1")));
+      expect(failed()).toEqual(["ErrorBoundary"]);
+      rerender(drawerOf(at("2")));
+      expect(failed()).toEqual([]);
+      expect(sectionIds()).toEqual([...ON_PAGE, EVENTS]);
+    },
+  );
+
+  it("shows it in the place of the rows Topology and Made from of the node in the tree alone, and draws them again at a new resourceVersion", () => {
+    const restore = breakRow("Topology", "the topology broke");
+    const failed = () => screen.queryAllByText("Error: the topology broke").map((view) => view.className);
+    const { rerender } = render(at("1").tree());
+
+    expect(failed()).toEqual(["ErrorBoundary"]);
+    expect(screen.queryByTestId("capi-control-plane-place-made-from")).toBeNull();
+    expect(sectionIds()).toEqual(["capi-node-section-metadata", "capi-node-section-place", ...SHARED, EVENTS]);
+
+    restore();
+    rerender(at("1").tree());
+    expect(failed()).toEqual(["ErrorBoundary"]);
+    rerender(at("2").tree());
+    expect(failed()).toEqual([]);
+    expect(screen.getByTestId("capi-control-plane-place-made-from")).toBeDefined();
+  });
+});

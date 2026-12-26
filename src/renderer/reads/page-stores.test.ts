@@ -37,7 +37,7 @@ import {
   pageKinds,
 } from "./page-stores";
 
-import type { ApiName } from "../../../test/host-stores";
+import type { ApiName, HostObject } from "../../../test/host-stores";
 import type { KubeObjectData } from "../../common/status/index";
 import type { PageStore } from "./page-stores";
 
@@ -705,7 +705,8 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
 
 // The kinds that the page of the control planes reads (SPEC-0011, P1, "What the view reads", "The reads"): the Clusters,
 // whose store is that of the layout, the KubeadmControlPlanes through their model, the control planes of the other
-// providers that the Clusters name, each at the version of its contract, the Machines and the MachineHealthChecks.
+// providers that the Clusters name, each at the version of its contract, the Machines and the MachineHealthChecks, and
+// the templates of the infrastructure machines that the KubeadmControlPlanes name.
 describe("the kinds of the list of the control planes (SPEC-0011, What the view reads, The reads, P1)", () => {
   const KUBEADM = "controlplane.cluster.x-k8s.io/KubeadmControlPlane";
   const KAMAJI = "controlplane.cluster.x-k8s.io/KamajiControlPlane";
@@ -745,8 +746,13 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
     } as KubeObjectData;
   }
 
-  function kindsFor(clusterItems: readonly KubeObjectData[], definitions = new DefinitionReads()) {
-    return controlPlanePageKinds(clusterItems, stores.clusters as unknown as PageStore, definitions);
+  // The kinds of the page over these Clusters and over the KubeadmControlPlanes given, those of its store by default.
+  function kindsFor(
+    clusterItems: readonly KubeObjectData[],
+    definitions = new DefinitionReads(),
+    kubeadmItems = (stores.kubeadmControlPlanes?.items ?? []) as unknown as readonly KubeObjectData[],
+  ) {
+    return controlPlanePageKinds(clusterItems, kubeadmItems, stores.clusters as unknown as PageStore, definitions);
   }
 
   function clustersOf(...states: readonly string[]): KubeObjectData[] {
@@ -911,6 +917,141 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       expect(store).toBeDefined();
       expect(kinds.stores).not.toContain(store);
     }
+  });
+
+  // The templates of the infrastructure machines (SPEC-0011, "The reads"), from the KubeadmControlPlanes that the page
+  // read, those of its store but where a case gives others.
+  describe("the templates of the infrastructure machines that the KubeadmControlPlanes name", () => {
+    const DEV_TEMPLATE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate";
+    const EXAMPLE_TEMPLATE = "bootstrap.dev.example/ExampleMachineTemplate";
+
+    // The host of the cases above, that serves the templates of the development provider too, and whose store of the
+    // KubeadmControlPlanes holds these.
+    function serveTemplates(controlPlanes: readonly object[], definitions = [...DEFINITIONS, ...DEV_DEFINITIONS]) {
+      const provider = serveControlPlanes();
+      const devMachineTemplates = new FakeStore(TREE_APIS.devMachineTemplates);
+
+      host.registerApi(TREE_APIS.devMachineTemplates, devMachineTemplates);
+      runInAction(() => {
+        host.crdStore.items = [...definitions, KAMAJI_CONTROL_PLANES];
+        stores.kubeadmControlPlanes?.items.replace(controlPlanes as HostObject[]);
+      });
+      return { ...provider, devMachineTemplates };
+    }
+
+    function controlPlanesOf(...states: readonly string[]): KubeObjectData[] {
+      return states.flatMap((state) => ofKind<KubeObjectData>(fixtureSet(state), "KubeadmControlPlane"));
+    }
+
+    // A KubeadmControlPlane that names a template, by the field of its contract.
+    function template(apiGroup: string, kind: string) {
+      return { spec: { machineTemplate: { spec: { infrastructureRef: { apiGroup, kind, name: "one" } } } } };
+    }
+
+    it("are kinds of the page, each once and last, at the version of their contract, with their store and with their definition among those asked", () => {
+      const provider = serveTemplates(controlPlanesOf("healthy", "upgrading"));
+      const kinds = kindsFor(clustersOf("healthy", "kamaji-healthy"));
+
+      expect(stores.kubeadmControlPlanes?.items).toHaveLength(2);
+      expect(kinds.readKinds.map((kind) => [kind.kind, kind.noun, kind.feeds])).toEqual([
+        ["Cluster", "Clusters", "control-plane-clusters"],
+        ["KubeadmControlPlane", "KubeadmControlPlanes", "kubeadm-control-planes"],
+        ["KamajiControlPlane", "KamajiControlPlane objects", "provider-control-planes"],
+        ["Machine", "Machines", "machines"],
+        ["MachineHealthCheck", "MachineHealthChecks", "health-checks"],
+        ["DevMachineTemplate", "DevMachineTemplate objects", "control-plane-templates"],
+      ]);
+      expect([...kinds.templates.keys()]).toEqual([DEV_TEMPLATE]);
+      expect(kinds.templates.get(DEV_TEMPLATE)).toMatchObject({
+        resource: "devmachinetemplates",
+        resolution: { state: "resolved", apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2" },
+      });
+      expect(kinds.stores).toEqual([
+        stores.clusters,
+        stores.kubeadmControlPlanes,
+        provider.kamajiControlPlanes,
+        stores.machines,
+        stores.healthChecks,
+        provider.devMachineTemplates,
+      ]);
+      // Sorted, those of the control planes of the other providers among them.
+      expect(kinds.referenceIds).toEqual([KAMAJI, DEV_TEMPLATE]);
+    });
+
+    it("leave out a kind of Cluster API and a kind that is no template, with no read of their definitions", () => {
+      serveTemplates([
+        template("bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate"),
+        template("controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"),
+        template("infrastructure.cluster.x-k8s.io", "DevMachine"),
+      ]);
+
+      const definitions = new DefinitionReads();
+      const asked = vi.spyOn(definitions, "readOf");
+      const kinds = kindsFor([], definitions);
+
+      expect(kinds.templates.size).toBe(0);
+      expect(kinds.referenceIds).toEqual([]);
+      expect(kinds.stores).toEqual([
+        stores.clusters,
+        stores.kubeadmControlPlanes,
+        stores.machines,
+        stores.healthChecks,
+      ]);
+      expect(asked).not.toHaveBeenCalled();
+    });
+
+    it("ask for a definition that the store of definitions does not hold, and keep the kind with no store", () => {
+      serveTemplates([
+        template("infrastructure.cluster.x-k8s.io", "DevMachineTemplate"),
+        template("bootstrap.dev.example", "ExampleMachineTemplate"),
+      ]);
+
+      const kinds = kindsFor([]);
+
+      expect(kinds.referenceIds).toEqual([EXAMPLE_TEMPLATE, DEV_TEMPLATE]);
+      expect(kinds.templates.get(EXAMPLE_TEMPLATE)).toMatchObject({
+        store: undefined,
+        resolution: { state: "unresolved", reason: "not-served" },
+      });
+      expect(kinds.readKinds.map(({ kind }) => kind).slice(-2)).toEqual([
+        "DevMachineTemplate",
+        "ExampleMachineTemplate",
+      ]);
+    });
+
+    // Past the budget of the watches of a page its stores hold the objects of the whole cluster (SPEC-0004, P19).
+    it("come from the KubeadmControlPlanes that the page read alone, whatever others their store holds", () => {
+      const read = template("infrastructure.cluster.x-k8s.io", "DevMachineTemplate");
+      const { devMachineTemplates } = serveTemplates([
+        read,
+        template("bootstrap.dev.example", "ExampleMachineTemplate"),
+      ]);
+      const kinds = kindsFor([], new DefinitionReads(), [read as unknown as KubeObjectData]);
+
+      expect(stores.kubeadmControlPlanes?.items).toHaveLength(2);
+      expect([...kinds.templates.keys()]).toEqual([DEV_TEMPLATE]);
+      expect(kinds.referenceIds).toEqual([DEV_TEMPLATE]);
+      expect(kinds.stores).toContain(devMachineTemplates);
+
+      const none = kindsFor([], new DefinitionReads(), []);
+
+      expect(none.referenceIds).toEqual([]);
+      expect(none.stores).not.toContain(devMachineTemplates);
+    });
+
+    it("are not those of the control planes of another provider, nor of a store of the KubeadmControlPlanes that the cluster does not serve", () => {
+      const provider = serveTemplates([]);
+
+      runInAction(() =>
+        provider.kamajiControlPlanes.items.replace([
+          template("infrastructure.cluster.x-k8s.io", "DevMachineTemplate") as unknown as HostObject,
+        ]),
+      );
+      expect(kindsFor(clustersOf("kamaji-healthy")).templates.size).toBe(0);
+
+      serveControlPlanes(NAMES.filter((name) => name !== "kubeadmControlPlanes"));
+      expect(kindsFor(clustersOf("healthy")).templates.size).toBe(0);
+    });
   });
 
   // The API server takes a Cluster that names either, since nothing of it checks the kind of the reference.

@@ -16,7 +16,9 @@
 // that every view of a Machine shares, those of `machine-details.tsx`, with the links of the tree; its metadata and its
 // place stay those of the node (SPEC-0008, P1; SPEC-0005, P17). The node of a MachinePool shows those that every view of
 // a MachinePool shares the same way, those of `machine-pool-details.tsx`, the row Topology, which is the pool's own,
-// after the rows of its place (SPEC-0010, P1).
+// after the rows of its place (SPEC-0010, P1). The node of a KubeadmControlPlane does the same with those of
+// `control-plane-details.tsx`, the rows Topology and Made from after the rows of its place (SPEC-0011, P5); that of a
+// control plane of another provider shows the facts of its kind.
 
 import { Renderer } from "@freelensapp/extensions";
 import { versionOf } from "../../common/views/objects";
@@ -33,6 +35,7 @@ import {
   TenantValue,
   TextButton,
 } from "./cluster-details-v1beta2";
+import { NodeControlPlaneSections } from "./control-plane-details";
 import { ObjectEvents } from "./events-section";
 import { NodeMachineSections } from "./machine-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
@@ -240,6 +243,8 @@ export interface ObjectDetailsProps {
   readonly machine?: TreeMachineContext;
   // The same, for the shared sections of a MachinePool (SPEC-0010, P1).
   readonly machinePool?: TreeMachineContext;
+  // The same, for the shared sections of a KubeadmControlPlane (SPEC-0011, P5).
+  readonly controlPlane?: TreeMachineContext;
   // What the names in a message open.
   readonly links: MessageLinks;
   // Selects a node of the tree and opens its details, in the same page (P5).
@@ -260,6 +265,7 @@ export function ObjectDetails({
   openNode,
   machine,
   machinePool,
+  controlPlane,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
   const resetKey = keyOf(details);
@@ -267,6 +273,9 @@ export function ObjectDetails({
   const ofMachine = details.machine !== undefined && machine !== undefined ? details.machine : undefined;
   // The node of a MachinePool, the same way.
   const ofPool = details.machinePool !== undefined && machinePool !== undefined ? details.machinePool : undefined;
+  // The node of a KubeadmControlPlane, the same way.
+  const ofControlPlane =
+    details.controlPlane !== undefined && controlPlane !== undefined ? details.controlPlane : undefined;
 
   return (
     <div className={styles.details} data-testid="capi-node-details">
@@ -298,6 +307,17 @@ export function ObjectDetails({
             key={details.node.id}
             machinePool={ofPool}
             context={machinePool}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofControlPlane !== undefined && controlPlane !== undefined ? (
+          // Those that every view of a KubeadmControlPlane shares, in the place of the facts of the node, keyed the
+          // same way (SPEC-0011, P5).
+          <NodeControlPlaneSections
+            key={details.node.id}
+            controlPlane={ofControlPlane}
+            context={controlPlane}
             links={links}
             openNode={openNode}
             providers={providers}

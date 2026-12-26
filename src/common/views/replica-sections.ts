@@ -3,10 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the details of a kind with replicas share (SPEC-0010, P2): a MachinePool now, and, as their specs bring their
-// details, a MachineDeployment and a MachineSet (SPEC-0009, P7), a KubeadmControlPlane (SPEC-0011) and the part of a
-// class (SPEC-0012, P10). Four groups of rows, as pure functions of plain data, each placed by the details that call
-// them, and drawn by `src/renderer/details/replica-sections.tsx`:
+// What the details of a kind with replicas share (SPEC-0010, P2): a MachinePool and a KubeadmControlPlane (SPEC-0011,
+// "The details") now, and, as their specs bring their details, a MachineDeployment and a MachineSet (SPEC-0009, P7) and
+// the part of a class (SPEC-0012, P10). Four groups of rows, as pure functions of plain data, each placed by the details
+// that call them, and drawn by `src/renderer/details/replica-sections.tsx`:
 //
 // - the counters, each with the word of what it counts and its tooltip, which the caller gives;
 // - who sets the replicas, with the answers and the bounds that the caller gives;
@@ -22,7 +22,7 @@
 import { annotationsOf } from "./annotations";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
 import { counterText, reportedVersions, versionText } from "./replica-cells";
-import { MACHINE_DETAIL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
+import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
 
 import type { KubeObjectData } from "../status/index";
 import type { CountersWord, ObjectVersions } from "./replica-cells";
@@ -70,24 +70,31 @@ export interface VersionRows {
   readonly wanted: { readonly text: string; readonly tooltip: string | undefined };
   // Each version reported with its count, the spinner of the host in the place of a word that is pending; none, with
   // why, since an object with no Machine reports none for a reason of its own (SPEC-0009, "Notes and deviations").
-  readonly reported: readonly { readonly text: string; readonly pending: boolean }[];
+  // One from a deprecated field carries the label "deprecated" (SPEC-0028, P11).
+  readonly reported: readonly { readonly text: string; readonly pending: boolean; readonly deprecated?: true }[];
   readonly noneWhy: string | undefined;
 }
 
-// The rows of the versions (SPEC-0010, "The details", 7; P5): Wanted and Reported.
-export function versionRows({ wanted, versions, word, noneWhy }: ObjectVersions): VersionRows {
+// The rows of the versions (SPEC-0010, "The details", 7; P5): Wanted and Reported. With no version in the list, the one
+// of the deprecated field, when it is written, which has no count (SPEC-0028, P11).
+export function versionRows({ wanted, versions, word, noneWhy, deprecated }: ObjectVersions): VersionRows {
   const text = written(wanted);
-  const reported = reportedVersions(versions);
+  const entries = reportedVersions(versions);
+  const alone = entries.length === 0 ? written(deprecated) : undefined;
+  const reported: VersionRows["reported"] =
+    alone === undefined
+      ? entries.map((entry) => ({
+          text: versionText(entry, word),
+          pending: word === "pending" && entry.count !== undefined,
+        }))
+      : [{ text: alone, pending: false, deprecated: true }];
 
   return {
     wanted:
       text === undefined
         ? { text: "N/A", tooltip: REPLICA_DETAIL_WORDS.noVersionWanted }
         : { text, tooltip: undefined },
-    reported: reported.map((entry) => ({
-      text: versionText(entry, word),
-      pending: word === "pending" && entry.count !== undefined,
-    })),
+    reported,
     noneWhy: reported.length === 0 ? noneWhy : undefined,
   };
 }
@@ -102,8 +109,11 @@ export interface TopologyRow {
   readonly tooltip: string | undefined;
 }
 
-export function topologyRow(owned: boolean, name: string | undefined, label: string): TopologyRow {
+// A kind that a topology names by no label, a control plane, gives no label, and its row the words alone (SPEC-0011, "The
+// details", 3).
+export function topologyRow(owned: boolean, name?: string, label?: string): TopologyRow {
   if (!owned) return { text: REPLICA_DETAIL_WORDS.notManagedByTopology, tooltip: undefined };
+  if (label === undefined) return { text: REPLICA_DETAIL_WORDS.managedByTopology, tooltip: undefined };
   return {
     text: `${name ?? "N/A"}, ${REPLICA_DETAIL_WORDS.managedByTopology}`,
     tooltip: name === undefined ? REPLICA_DETAIL_WORDS.noTopologyLabel(label) : undefined,
@@ -155,7 +165,7 @@ export function taintsOf(value: unknown): TaintView[] {
 }
 
 // The kinds whose template the rows show, each with words of its own below.
-export type TemplateKind = "MachineDeployment" | "MachineSet" | "MachinePool";
+export type TemplateKind = "MachineDeployment" | "MachineSet" | "MachinePool" | "KubeadmControlPlane";
 
 // The fields of a template that the rows show, each left out while it is unset, whatever the place where the spec of
 // the kind holds them, from which `templateFieldsOf` reads them.
@@ -209,10 +219,19 @@ export function templateFieldsOf(template: unknown): TemplateFields {
 
 // What a row of the template says for a kind (SPEC-0010, P2): the limit of the Node deletion while it is unset, whose
 // row shows for these kinds since a hidden one would hide what holds then, and hides for a kind with no words; and
-// what follows its taints, nothing for a MachinePool, whose webhook refuses them in the reviewed releases. A kind that
+// what follows its taints, nothing for a MachinePool, whose webhook refuses them in the reviewed releases; and what
+// follows its readiness gates, for a KubeadmControlPlane, which adds its own (SPEC-0011, "The details", 10). A kind that
 // joins `TemplateKind` fails the type check until its words are here.
 const WORDS_BY_KIND: Readonly<
-  Record<TemplateKind, { readonly unsetNodeDeletion: string | undefined; readonly taints: string | undefined }>
+  Record<
+    TemplateKind,
+    {
+      readonly unsetNodeDeletion: string | undefined;
+      readonly taints: string | undefined;
+      // What follows the readiness gates, for a kind that adds its own to every Machine (SPEC-0011, fact 7).
+      readonly gates?: string;
+    }
+  >
 > = {
   MachineDeployment: {
     unsetNodeDeletion: REPLICA_DETAIL_WORDS.nodeDeletionOfMachine,
@@ -223,6 +242,11 @@ const WORDS_BY_KIND: Readonly<
     taints: `${MACHINE_DETAIL_WORDS.taintsNote}.`,
   },
   MachinePool: { unsetNodeDeletion: REPLICA_DETAIL_WORDS.nodeDeletionOfPool, taints: undefined },
+  KubeadmControlPlane: {
+    unsetNodeDeletion: REPLICA_DETAIL_WORDS.nodeDeletionOfMachine,
+    taints: `${MACHINE_DETAIL_WORDS.taintsNote}.`,
+    gates: CONTROL_PLANE_DETAIL_WORDS.gatesNote,
+  },
 };
 
 // How much of a value of a label or of an annotation a row shows, the whole of a longer one in its tooltip.
@@ -287,6 +311,7 @@ export function templateRows(
       "readiness-gates",
       REPLICA_DETAIL_WORDS.readinessGates,
       (fields.readinessGates ?? []).map(({ type, polarity }) => `${type}, polarity ${polarity}`),
+      kindWords.gates,
     ),
     ...row(
       "taints",

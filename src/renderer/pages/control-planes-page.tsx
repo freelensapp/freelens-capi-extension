@@ -31,7 +31,8 @@
 // The page has one parameter, `details`, which holds `<group>/<Kind>/<namespace>/<name>` of the control plane whose
 // details are open, since two rows of a namespace can share a name (P7): the list sets it, from a click on a row or on
 // its name, which is a button that the keyboard reaches (SPEC-0004, P13), and closing the details clears it; the
-// details are a drawer over the list (SPEC-0004, P15), minimal until the third pull request of the spec. The parameter
+// details are a drawer over the list (SPEC-0004, P15), which reads the templates of the infrastructure machines that the
+// KubeadmControlPlanes name, through the same subscription; no cell of the list shows one. The parameter
 // `cluster` comes with the seventh, with its chip. The page publishes no reads: they would serve the panel in the
 // details of the host, which the sixth registers.
 //
@@ -323,6 +324,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
   const state = model.reads.state;
   const kinds = controlPlanePageKinds(
     model.items as unknown as readonly KubeObjectData[],
+    model.loadedOf(storeOfModel(KubeadmControlPlane)) as unknown as readonly KubeObjectData[],
     clusterStore,
     model.definitions,
   );
@@ -367,7 +369,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
     state,
     { kind: "control plane", noun: "control planes" },
     [...first, ...joining],
-    noticeKindsOf({ readKinds: [kinds.machines, kinds.healthChecks] }, clusterStore),
+    noticeKindsOf({ readKinds: [kinds.machines, kinds.healthChecks, ...kinds.templates.values()] }, clusterStore),
     items.length,
     providersObjects(),
   );
@@ -551,11 +553,14 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
           ];
         }}
       />
-      {/* The details of this pull request show the control plane from the row of the page alone (SPEC-0011, "Pull
-          requests", 1). */}
+      {/* The details, from the row of the page and from what it read, the templates of the infrastructure machines among
+          them, which no cell of the list shows (SPEC-0011, "The reads"). */}
       <ControlPlaneDetailsDrawer
         address={address}
         state={drawerState}
+        index={index}
+        templates={providerObjectsOf(kinds.templates)}
+        openCluster={openCluster}
         close={() => details?.clear()}
         focusName={focusName}
       />

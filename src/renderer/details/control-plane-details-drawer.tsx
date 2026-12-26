@@ -3,14 +3,15 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The details of a control plane of the first pull request of SPEC-0011 (SPEC-0011, "Pull requests", 1), in the frame
-// that the drawers of the kinds share (`details-drawer.tsx`), which the page of the control planes renders over its
-// list, open while the parameter `details` of the page names a control plane, `<group>/<Kind>/<namespace>/<name>` (P7).
-// It shows, from the row of the page alone, the metadata of the host, with the owners as text, and the Status section,
-// the one that a node of the tree and a Machine share (`node-status.tsx`), so that the later pull requests, which bring
-// the sections of "The details of a KubeadmControlPlane" and those of a control plane of another provider (P14), add to
-// this body and keep its shell. The events of the control plane, of whichever provider, are around them all: the line
-// of the newest Warning first and the section Events last, read while the details show it (SPEC-0017, P1, P2, P4).
+// The details of a control plane on the page of the control planes (SPEC-0011, "The details of a KubeadmControlPlane"),
+// in the frame that the drawers of the kinds share (`details-drawer.tsx`), which the page renders over its list, open
+// while the parameter `details` of the page names a control plane, `<group>/<Kind>/<namespace>/<name>` (P7). A
+// KubeadmControlPlane shows the metadata of the host, with the Cluster among its owners a link to its details
+// (SPEC-0004, P6, P32), and the sections that every place shares (`control-plane-details.tsx`, P5), from its row and
+// from what the page read. A control plane of another provider shows, from its row alone, the metadata, with the owners
+// as text, and the Status section (`node-status.tsx`), until the pull request that brings its own sections (P14). The
+// events of the control plane, of whichever provider, are around them all: the line of the newest Warning first and the
+// section Events last, read while the details show it (SPEC-0017, P1, P2, P4).
 //
 // A value that opens no control plane says which of the cases of P7 it is: a value of another form, for which nothing
 // is read; a kind of another provider, a KubeadmControlPlaneTemplate until its own pull request among them, that no
@@ -30,8 +31,10 @@
 import { observer } from "mobx-react";
 import { useRef } from "react";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
-import { objectAddressOf } from "../../common/views/details-address";
+import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
+import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { controlPlaneStatusSection } from "../../common/views/node-details";
+import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { isLoaded, namespaceRead, readOnceAt } from "../../common/views/read-state";
 import { isKubeadmControlPlane } from "../../common/views/references";
@@ -39,19 +42,22 @@ import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-contro
 import { storeKey } from "../reads/page-reads";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
-import { Pending } from "./cluster-details-v1beta2";
+import { Pending, Section } from "./cluster-details-v1beta2";
+import { KubeadmControlPlaneSections } from "./control-plane-details";
 import { DetailsDrawer } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
-import { MetadataView } from "./reference-sections";
+import { clusterOwnerNameOf, MetadataView } from "./reference-sections";
 
 import type { Renderer } from "@freelensapp/extensions";
 
 import type { Availability } from "../../common/views/availability";
-import type { ContextIndex, ControlPlaneRow } from "../../common/views/context";
+import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../common/views/context";
+import type { ControlPlaneDetails } from "../../common/views/control-plane-details";
 import type { ObjectAddress } from "../../common/views/details-address";
 import type { ControlPlanePageKinds, ReadKind } from "../reads/page-stores";
 import type { MessageLinks } from "./cluster-details-v1beta2";
+import type { ReplicasTarget } from "./replica-sections";
 
 const DETAILS_TEST_ID = "capi-control-plane-details";
 
@@ -165,6 +171,12 @@ export function controlPlaneDrawerStateOf(
 export interface ControlPlaneDetailsDrawerProps {
   readonly address: ObjectAddress;
   readonly state: ControlPlaneDrawerState;
+  // The indexes of the context of the page, and the kinds of the templates of the infrastructure machines that it read,
+  // by `group/kind`, which the sections of a KubeadmControlPlane take.
+  readonly index: ContextIndex;
+  readonly templates: ReadonlyMap<string, ProviderKindObjects>;
+  // Opens the details of a Cluster, on the page of the Clusters (SPEC-0004, P6).
+  readonly openCluster: (namespace: string, name: string) => void;
   // Clears the parameter of the page.
   readonly close: () => void;
   // Gives the focus to the name of a control plane in the list, by its address.
@@ -176,28 +188,13 @@ function titleOf(address: ObjectAddress): string {
   return address.state === "invalid" ? "Control plane" : "";
 }
 
-// The messages of the details of this pull request open nothing: a name in them is text (the links come with the
-// fourth pull request, SPEC-0011, "Pull requests").
+// The names in the messages of these details open nothing yet: each is text (the links come with the fourth pull
+// request, SPEC-0011, P11, "Pull requests").
 const NO_LINKS: MessageLinks = {
   target: () => ({ form: "text" }),
   openCluster: () => undefined,
   openNode: () => undefined,
 };
-
-// The Status section of a control plane, from its row, with what its health needs of the read of the providers
-// (SPEC-0006, P20), as the details of a Machine show theirs.
-const StatusSectionView = observer(({ row }: { row: ControlPlaneRow }) => {
-  const providers = providersObjects();
-
-  return (
-    <NodeStatusView
-      status={controlPlaneStatusSection(row)}
-      links={NO_LINKS}
-      providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-      testId="capi-details-section-status"
-    />
-  );
-});
 
 // The words of a state with no control plane, with the test id of each. Of the sentences on an address that names none,
 // three are those of P7, as the spec writes them; the fourth, on a kind of Cluster API that a Cluster names and that is
@@ -296,52 +293,114 @@ function StateWords({ state }: { state: Exclude<ControlPlaneDrawerState, { state
   );
 }
 
-export const ControlPlaneDetailsDrawer = observer(
-  ({ address, state, close, focusName }: ControlPlaneDetailsDrawerProps) => {
-    const key = address.state === "object" ? objectAddressOf(address) : undefined;
-    // The last control plane shown, kept while the details stay open on its address, for one that is not there any more
-    // or that no Cluster names any more.
-    const kept = useRef<({ readonly key: string } & ShownControlPlane) | undefined>(undefined);
+// What the body kept of the last control plane that it showed: the object, its row, and, for a KubeadmControlPlane, its
+// details.
+interface Kept extends ShownControlPlane {
+  readonly details: ControlPlaneDetails | undefined;
+}
 
-    if (state.state === "control-plane" && key !== undefined) {
-      kept.current = { key, object: state.object, row: state.row };
-    }
-    if (key === undefined || kept.current?.key !== key) kept.current = undefined;
+type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "openCluster"> & {
+  readonly state: Exclude<ControlPlaneDrawerState, { state: "closed" }>;
+};
 
-    // A control plane that the page shows no more keeps what it showed, with why.
-    const shown = state.state === "control-plane" ? state : kept.current;
-    const gone =
-      state.state === "not-found"
-        ? `This ${state.address.kind} is not there any more: what it showed is kept until the details close.`
-        : state.state === "unnamed"
-          ? `No Cluster that the view read names this ${state.address.kind} any more: what it showed is kept until the details close.`
-          : undefined;
+// What the drawer holds for its address. The details are computed here, inside the error boundary of the drawer, so that
+// an error in them leaves the list, and the last ones are kept here, since the body stays mounted while the details are
+// open on one address, its key: for a control plane that is not there any more, or that no Cluster names any more ("The
+// states that are not the happy one"). An observer: the templates of the infrastructure machines are read as the details
+// are computed, and no index of the page holds them.
+const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps) => {
+  const kept = useRef<Kept | undefined>(undefined);
+  const providers = providersObjects();
 
-    return (
-      <DetailsDrawer
-        testId={DETAILS_TEST_ID}
-        open={address.state !== "closed"}
-        title={titleOf(address)}
-        address={key}
-        close={close}
-        focusName={focusName}
-      >
-        {shown !== undefined && (state.state === "control-plane" || gone !== undefined) ? (
-          <div className={styles.details} data-testid={`${DETAILS_TEST_ID}-view`}>
-            <ObjectEvents object={shown.row.object}>
-              {gone === undefined ? null : (
-                <div className={styles.state} role="status" data-testid="capi-details-gone">
-                  {gone}
-                </div>
-              )}
-              <MetadataView object={shown.object} />
-              <StatusSectionView row={shown.row} />
-            </ObjectEvents>
+  if (state.state === "control-plane") {
+    const { object, row } = state;
+    const details = isKubeadmControlPlane(row.group, row.kind)
+      ? controlPlaneDetailsOf({ index, row, kinds: templates })
+      : undefined;
+
+    kept.current = { object, row, details };
+  }
+
+  const gone =
+    state.state === "not-found"
+      ? `This ${state.address.kind} is not there any more: what it showed is kept until the details close.`
+      : state.state === "unnamed"
+        ? `No Cluster that the view read names this ${state.address.kind} any more: what it showed is kept until the details close.`
+        : undefined;
+  // A control plane that the page shows no more keeps what it showed, with why.
+  const shown = state.state === "control-plane" || gone !== undefined ? kept.current : undefined;
+
+  if (shown === undefined) return state.state === "control-plane" ? null : <StateWords state={state} />;
+
+  const { object, row, details } = shown;
+  const ofProviders = { lines: providersLines(providers), readOnce: readOnceAt(providers) };
+  const clusterDoor = (namespace: string, name: string): ReplicasTarget => ({
+    open: () => openCluster(namespace, name),
+    opens: `cluster:${detailsAddressOf(namespace, name)}`,
+  });
+
+  return (
+    <div className={styles.details} data-testid={`${DETAILS_TEST_ID}-view`}>
+      <ObjectEvents object={row.object}>
+        {gone === undefined ? null : (
+          <div className={styles.state} role="status" data-testid="capi-details-gone">
+            {gone}
           </div>
-        ) : state.state === "closed" || state.state === "control-plane" ? null : (
-          <StateWords state={state} />
         )}
-      </DetailsDrawer>
-    );
-  },
-);
+        {details === undefined ? (
+          // A control plane of another provider, whose sections come with the seventh pull request (P14).
+          <>
+            <MetadataView object={object} />
+            <NodeStatusView
+              status={controlPlaneStatusSection(row)}
+              links={NO_LINKS}
+              providers={ofProviders}
+              testId="capi-details-section-status"
+            />
+          </>
+        ) : (
+          <>
+            <Section resetKey={versionOf(details.object)}>
+              <MetadataView
+                object={object}
+                ownerName={clusterOwnerNameOf(
+                  details.place.cluster,
+                  clusterDoor(details.place.cluster.namespace, details.place.cluster.name),
+                )}
+              />
+            </Section>
+            <KubeadmControlPlaneSections
+              details={details}
+              links={{ cluster: clusterDoor, openNode: NO_LINKS.openNode, messages: NO_LINKS }}
+              inTree={false}
+              providers={ofProviders}
+            />
+          </>
+        )}
+      </ObjectEvents>
+    </div>
+  );
+});
+
+export function ControlPlaneDetailsDrawer({
+  address,
+  state,
+  close,
+  focusName,
+  ...reads
+}: ControlPlaneDetailsDrawerProps) {
+  const key = address.state === "object" ? objectAddressOf(address) : undefined;
+
+  return (
+    <DetailsDrawer
+      testId={DETAILS_TEST_ID}
+      open={address.state !== "closed"}
+      title={titleOf(address)}
+      address={key}
+      close={close}
+      focusName={focusName}
+    >
+      {state.state === "closed" ? null : <DrawerBody key={key} state={state} {...reads} />}
+    </DetailsDrawer>
+  );
+}

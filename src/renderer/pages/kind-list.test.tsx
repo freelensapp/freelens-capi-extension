@@ -5,7 +5,7 @@ import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
 import { host } from "../../../test/freelens-extensions";
-import { serve } from "../../../test/host-stores";
+import { hostObject, serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { ClusterChip, KindChip, KindListModel, useKindListReads } from "./kind-list";
@@ -82,6 +82,30 @@ describe("the reads of the page of a list", () => {
 
     needs({ layoutKey: storesKey([clusters, machines]) });
     expect(states()).toEqual(["read", "read", "pending"]);
+  });
+
+  it("give of each store of the page the objects of the namespaces that it loaded of that kind alone, though the store holds those of others, and none for a kind with no store (SPEC-0004, P19)", async () => {
+    const stores = serve();
+    const { clusters, machines } = stores as unknown as Record<ApiName, PageStore>;
+    const inNamespaces = (kind: string) =>
+      ["one", "two"].map((namespace) => hostObject({ kind, metadata: { name: `of-${namespace}`, namespace } }));
+
+    select(["one", "two"]);
+    stores.clusters?.set(inNamespaces("Cluster"));
+    stores.machines?.set(inNamespaces("Machine"));
+
+    const { model } = mounted(machines);
+    const namespacesOf = (store: PageStore | undefined) => model.loadedOf(store).map((object) => object.getNs());
+
+    expect(namespacesOf(machines)).toEqual([]);
+
+    await model.reads.adapterOf(machines).loadAll({ namespaces: ["one"] });
+    await model.reads.adapterOf(clusters).loadAll({ namespaces: ["two"] });
+
+    expect(namespacesOf(machines)).toEqual(["one"]);
+    expect(model.items.map((machine) => machine.getNs())).toEqual(["one"]);
+    expect(namespacesOf(clusters)).toEqual(["two"]);
+    expect(namespacesOf(undefined)).toEqual([]);
   });
 
   it("render the page again once, at the time that a result names, and not at one that it named before", () => {

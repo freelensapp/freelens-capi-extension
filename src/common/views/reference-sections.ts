@@ -111,6 +111,15 @@ export function clusterRefusal(index: ContextIndex, read: MachineClusterInput, n
   };
 }
 
+// The Cluster of an object, in the namespace of the object, with how the view read it: the row Cluster of the section
+// Place of every kind. For Clusters held back after a read that failed, the message of each answer and, after a refusal,
+// the permission that the read takes (SPEC-0004, P25).
+export interface ClusterPlace extends Refused {
+  readonly namespace: string;
+  readonly name: string;
+  readonly read: MachineClusterInput;
+}
+
 // The object whose details name another one: its Cluster as its row was given it, with the words of the Cluster of its
 // section Place when the view did not read it, and its namespace, where the objects that it names are.
 export interface ReferenceSubject {

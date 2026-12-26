@@ -47,7 +47,7 @@ import { detailsAddressOf, parseDetailsAddress } from "../../common/views/detail
 import { rowCells } from "../../common/views/machine-cells";
 import { nextChangeOf } from "../../common/views/next-change";
 import { controlledBy, ownerChipWords, ownerEmptyWords, parseOwnerAddress } from "../../common/views/owner-address";
-import { isListReady, isLoaded, listNotices, namespaceRead } from "../../common/views/read-state";
+import { isListReady, listNotices, namespaceRead } from "../../common/views/read-state";
 import { MACHINE_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
@@ -244,15 +244,7 @@ export class MachineListModel extends KindListModel<Machine> {
   // The Clusters of the namespaces that the page has loaded, whose control plane references name the kinds of control
   // plane that the page reads (SPEC-0004, P3, P19).
   clustersRead(): readonly ClusterObject[] {
-    const store = storeOfModel(Cluster);
-
-    if (store === undefined) return [];
-
-    const key = storeKey(store);
-
-    return (store.items as unknown as Cluster[]).filter((cluster) =>
-      isLoaded(this.reads.state, key, cluster.getNs() ?? ""),
-    ) as unknown as readonly ClusterObject[];
+    return this.loadedOf<Cluster>(storeOfModel(Cluster)) as unknown as readonly ClusterObject[];
   }
 
   // What the page reads beside its rows, from every Machine that it read, whatever the filters show of them, so that a

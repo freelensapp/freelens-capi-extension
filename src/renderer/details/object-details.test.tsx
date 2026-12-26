@@ -22,6 +22,7 @@ import { treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, objectsOfStates } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
+import { madeFromOf } from "../../common/views/control-plane-details";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
@@ -128,13 +129,21 @@ interface Rendered {
 }
 
 // The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
-// for the sections that every view of a Machine, or of a MachinePool, shares (SPEC-0008, P1; SPEC-0010, P1).
+// for the sections that every view of a Machine, of a MachinePool or of a KubeadmControlPlane shares (SPEC-0008, P1;
+// SPEC-0010, P1; SPEC-0011, P5).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
   const shared = view === undefined ? undefined : { index: view.context, objects: view.objects.tree?.providers };
   const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode };
   const { unmount } = render(
-    <ObjectDetails details={details} links={links} openNode={openNode} machine={shared} machinePool={shared} />,
+    <ObjectDetails
+      details={details}
+      links={links}
+      openNode={openNode}
+      machine={shared}
+      machinePool={shared}
+      controlPlane={shared}
+    />,
   );
 
   return { openNode, unmount };
@@ -201,6 +210,7 @@ describe("the details of a node (P17)", () => {
       let count = 0;
       let machines = 0;
       let pools = 0;
+      let controlPlanes = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
@@ -231,6 +241,9 @@ describe("the details of a node (P17)", () => {
                 infrastructure: details.machinePool.infrastructure,
                 statusOf: details.machinePool.statusOf,
               });
+        // And the node of a KubeadmControlPlane the rows Topology and Made from, after the rows of its place, and the
+        // sections that every view of one shares, with no section Place of the control plane (SPEC-0011, P5).
+        const plane = details.controlPlane === undefined ? undefined : details.controlPlane.row.object;
 
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
@@ -249,7 +262,17 @@ describe("the details of a node (P17)", () => {
                 "capi-machine-pool-section-template",
                 ...(pool.providerIds === undefined ? [] : ["capi-machine-pool-section-provider-ids"]),
               ]),
-          ...(pool !== undefined
+          ...(plane === undefined
+            ? []
+            : [
+                "capi-control-plane-place-topology",
+                ...(madeFromOf(plane) === undefined ? [] : ["capi-control-plane-place-made-from"]),
+                "capi-details-section-status",
+                "capi-control-plane-section-replicas",
+                "capi-control-plane-section-versions",
+                "capi-control-plane-section-template",
+              ]),
+          ...(pool !== undefined || plane !== undefined
             ? []
             : shared === undefined
               ? [
@@ -280,6 +303,11 @@ describe("the details of a node (P17)", () => {
           expect(details.status === undefined || pool !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
           if (pool !== undefined) pools++;
+        }
+        if (node.form === "object" && node.kind === "KubeadmControlPlane") {
+          expect(details.status === undefined || plane !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (plane !== undefined) controlPlanes++;
         }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
@@ -320,6 +348,10 @@ describe("the details of a node (P17)", () => {
       );
       expect(pools, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachinePool").length,
+      );
+      expect(controlPlanes, state).toBe(
+        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "KubeadmControlPlane")
+          .length,
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },
@@ -415,6 +447,25 @@ describe("the details of a node (P17)", () => {
     expect(screen.queryByTestId("capi-node-section-status")).toBeNull();
     expect(valueOf("capi-machine-version-wanted")).toBe("v1.37.0");
     expect(valueOf("capi-machine-node-name")).toBe(WORKER);
+  });
+
+  it("make the template of the infrastructure machines of a KubeadmControlPlane and the Cluster whose topology sets its replicas buttons that open their nodes, and the template that it was made from text (SPEC-0011, P5; SPEC-0005, P5)", () => {
+    const view = stateView("healthy");
+    const { openNode } = rendered(
+      detailsOf(view, `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${HEALTHY}-d2lgq`),
+      view,
+    );
+    const press = (testId: string) => fireEvent.click(within(screen.getByTestId(testId)).getByRole("button"));
+
+    press("capi-control-plane-infrastructure-reference");
+    expect(openNode).toHaveBeenLastCalledWith(`infrastructure.cluster.x-k8s.io/DevMachineTemplate/${HEALTHY}-rclml`);
+    press("capi-control-plane-set-by");
+    expect(openNode).toHaveBeenLastCalledWith(`cluster.x-k8s.io/Cluster/${HEALTHY}`);
+    expect(within(screen.getByTestId("capi-control-plane-place-made-from")).queryByRole("button")).toBeNull();
+    expect(screen.queryByTestId("capi-control-plane-section-place")).toBeNull();
+    expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
+    expect(screen.queryByTestId("capi-node-section-status")).toBeNull();
+    expect(host.navigate).not.toHaveBeenCalled();
   });
 
   it("show the node of a Machine with no context of the tree as any node, its status and its conditions, and a node of another kind as before, whatever the context", () => {

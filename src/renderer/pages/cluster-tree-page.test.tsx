@@ -1453,6 +1453,35 @@ describe("the details of a node (P15, P17)", () => {
     expect(screen.queryByTestId("capi-details-open-tree")).toBeNull();
   });
 
+  it("of a KubeadmControlPlane show the sections of its own page after those of its node, each object that they name its node, the template that it was made from text, and no fact of their own (SPEC-0011, P5)", async () => {
+    const { params } = await opened(CONTROL_PLANE);
+    const details = screen.getByTestId("capi-node-details");
+    const parts = [...details.querySelectorAll('[data-testid*="-section-"], [data-testid*="-place-"]')];
+
+    expect(parts.map((part) => part.getAttribute("data-testid"))).toEqual([
+      "capi-node-section-metadata",
+      "capi-node-section-place",
+      "capi-control-plane-place-topology",
+      "capi-control-plane-place-made-from",
+      "capi-details-section-status",
+      "capi-control-plane-section-replicas",
+      "capi-control-plane-section-versions",
+      "capi-control-plane-section-template",
+      "capi-details-section-conditions",
+      // The events of the control plane, last, as those of the object of any other node (SPEC-0017, P1).
+      "capi-details-section-events",
+    ]);
+    expect(within(details).queryByTestId("capi-node-fact")).toBeNull();
+    expect(within(within(details).getByTestId("capi-control-plane-place-made-from")).queryByRole("button")).toBeNull();
+
+    fireEvent.click(
+      within(within(details).getByTestId("capi-control-plane-infrastructure-reference")).getByRole("button"),
+    );
+    expect(params.details.get()).toBe(`infrastructure.cluster.x-k8s.io/DevMachineTemplate/${HEALTHY}-rclml`);
+    expect(drawerTitle()).toBe(`DevMachineTemplate: ${HEALTHY}-rclml`);
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
   it("of a MachinePool show the sections of its own page after those of its node, its Machines as text, its KubeadmConfig with its mark, each object that they name its node, and no fact of their own (SPEC-0010, P1, P9, P11)", async () => {
     const pool = `cluster.x-k8s.io/MachinePool/${POOLS}-mp-0-s48vb`;
     const config = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-wl6nx`;
