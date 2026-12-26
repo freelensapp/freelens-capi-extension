@@ -106,10 +106,10 @@ export function namesNoCluster(rule: KindRule, object: KubeObjectData): boolean 
 }
 
 // The context of an object with no Cluster but its own: a view can give an IPAddressClaim another one, since the tree
-// holds a claim in the tree of the Cluster of its field and in that of its label, and the field wins when the two differ
-// (SPEC-0015, P5; SPEC-0005, P7). A Cluster with another name than the one that the claim names is not given, so the
-// pause, the floor and the first provisioning that need it say that it is missing. A name that is not text cannot be
-// compared, and takes the Cluster that the view gives.
+// holds a claim in the tree of the Cluster of its field and in that of its label, and the field wins when the two
+// differ (SPEC-0015, P5; SPEC-0005, P7). A Cluster with another name than the one that the claim names is not given, so
+// the pause, the floor and the first provisioning that need it say that it is missing. A name that is not text cannot
+// be compared, and takes the Cluster that the view gives.
 export function withOwnCluster(rule: KindRule, object: KubeObjectData, context: StatusContext): StatusContext {
   if (rule !== IP_ADDRESS_CLAIM_RULE || context.cluster === undefined) return context;
 
