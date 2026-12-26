@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind, STATES } from "../../../../test/fixture-sets";
+import {
+  CONDITIONS,
+  DELETION_ORDER,
+  fields,
+  LABEL_SELECTOR,
+  MACHINE_NAMING,
+  misfits,
+  V1BETA1_CONDITIONS,
+  VERSIONS,
+} from "../../../../test/type-shapes";
 import { MachineDeployment } from "./machine-deployment-v1beta2";
 
 import type { MachineDeploymentObject } from "../../../common/status/index";
-import type {
-  Condition,
-  LabelSelector,
-  LabelSelectorRequirement,
-  MachineNamingSpec,
-  StatusVersion,
-  V1Beta1Condition,
-} from "../types";
+import type { MachineNamingSpec } from "../types";
 import type {
   MachineDeploymentDeletionSpec,
   MachineDeploymentDeprecatedStatus,
@@ -43,34 +46,6 @@ describe("the model of a MachineDeployment at v1beta2", () => {
   });
 });
 
-// The shape of an interface, checked against it by the type check: every key of the interface, each required as the
-// interface makes it, and the kind of its value. The test reads the MachineDeployments of the fixtures against it: a
-// field that the interface does not declare, a required one missing, or a value of another kind fails it. The same
-// helpers as `machine-v1beta2.test.ts` and `machine-pool-v1beta2.test.ts` have, with a number or a percentage, and an
-// object that another test reads.
-type Shape =
-  | "string"
-  | "number"
-  | "boolean"
-  | "number or percentage"
-  // An object that another test reads whole.
-  | "object"
-  | { readonly list: Shape }
-  | { readonly map: "string" }
-  | { readonly union: readonly string[] }
-  | { readonly fields: Readonly<Record<string, { readonly required: boolean; readonly value: Shape }>> };
-
-type ShapeOf<T> = {
-  readonly [K in keyof T]-?: { readonly required: {} extends Pick<T, K> ? false : true; readonly value: Shape };
-};
-
-function fields<T>(shape: ShapeOf<T>): Shape {
-  return { fields: shape as Readonly<Record<string, { readonly required: boolean; readonly value: Shape }>> };
-}
-
-const listOf = (value: Shape): Shape => ({ list: value });
-const STATUS: Shape = { union: ["True", "False", "Unknown"] };
-
 // The spec (api/core/v1beta2/machinedeployment_types.go:236-420). Its template is `MachineTemplateSpec`, the one of a
 // MachinePool, whose test reads the template of every MachineDeployment of the fixtures against it.
 const spec = fields<MachineDeploymentSpec>({
@@ -95,27 +70,9 @@ const spec = fields<MachineDeploymentSpec>({
       },
     }),
   },
-  selector: {
-    required: true,
-    value: fields<LabelSelector>({
-      matchLabels: { required: false, value: { map: "string" } },
-      matchExpressions: {
-        required: false,
-        value: listOf(
-          fields<LabelSelectorRequirement>({
-            key: { required: true, value: "string" },
-            operator: { required: true, value: "string" },
-            values: { required: false, value: listOf("string") },
-          }),
-        ),
-      },
-    }),
-  },
+  selector: { required: true, value: LABEL_SELECTOR },
   template: { required: true, value: "object" },
-  machineNaming: {
-    required: false,
-    value: fields<MachineNamingSpec>({ template: { required: false, value: "string" } }),
-  },
+  machineNaming: { required: false, value: MACHINE_NAMING },
   remediation: {
     required: false,
     value: fields<MachineDeploymentRemediationSpec>({
@@ -124,43 +81,21 @@ const spec = fields<MachineDeploymentSpec>({
   },
   deletion: {
     required: false,
-    value: fields<MachineDeploymentDeletionSpec>({
-      order: { required: false, value: { union: ["Random", "Newest", "Oldest"] } },
-    }),
+    value: fields<MachineDeploymentDeletionSpec>({ order: { required: false, value: DELETION_ORDER } }),
   },
   paused: { required: false, value: "boolean" },
 });
 
 // The status (api/core/v1beta2/machinedeployment_types.go:424-556; api/core/v1beta2/common_types.go:271-282).
 const status = fields<MachineDeploymentStatus>({
-  conditions: {
-    required: false,
-    value: listOf(
-      fields<Condition>({
-        type: { required: true, value: "string" },
-        status: { required: true, value: STATUS },
-        observedGeneration: { required: false, value: "number" },
-        lastTransitionTime: { required: true, value: "string" },
-        reason: { required: true, value: "string" },
-        message: { required: true, value: "string" },
-      }),
-    ),
-  },
+  conditions: { required: false, value: CONDITIONS },
   observedGeneration: { required: false, value: "number" },
   selector: { required: false, value: "string" },
   replicas: { required: false, value: "number" },
   readyReplicas: { required: false, value: "number" },
   availableReplicas: { required: false, value: "number" },
   upToDateReplicas: { required: false, value: "number" },
-  versions: {
-    required: false,
-    value: listOf(
-      fields<StatusVersion>({
-        version: { required: true, value: "string" },
-        replicas: { required: false, value: "number" },
-      }),
-    ),
-  },
+  versions: { required: false, value: VERSIONS },
   phase: { required: false, value: { union: ["ScalingUp", "ScalingDown", "Running", "Failed", "Unknown"] } },
   deprecated: {
     required: false,
@@ -168,19 +103,7 @@ const status = fields<MachineDeploymentStatus>({
       v1beta1: {
         required: false,
         value: fields<MachineDeploymentV1Beta1DeprecatedStatus>({
-          conditions: {
-            required: false,
-            value: listOf(
-              fields<V1Beta1Condition>({
-                type: { required: true, value: "string" },
-                status: { required: true, value: "string" },
-                severity: { required: false, value: "string" },
-                lastTransitionTime: { required: true, value: "string" },
-                reason: { required: false, value: "string" },
-                message: { required: false, value: "string" },
-              }),
-            ),
-          },
+          conditions: { required: false, value: V1BETA1_CONDITIONS },
           updatedReplicas: { required: false, value: "number" },
           readyReplicas: { required: false, value: "number" },
           availableReplicas: { required: false, value: "number" },
@@ -190,45 +113,6 @@ const status = fields<MachineDeploymentStatus>({
     }),
   },
 });
-
-// What of a value does not fit a shape, by its path.
-function misfits(value: unknown, shape: Shape, path: string): string[] {
-  if (shape === "string" || shape === "number" || shape === "boolean") {
-    return typeof value === shape ? [] : [`${path}: ${typeof value}, not ${shape}`];
-  }
-  if (shape === "number or percentage") {
-    return typeof value === "number" || (typeof value === "string" && /^\d+%$/.test(value))
-      ? []
-      : [`${path}: ${String(value)}, not a number or a percentage`];
-  }
-  if (typeof shape !== "string" && "union" in shape)
-    return shape.union.includes(value as string) ? [] : [`${path}: ${String(value)} is not in the union`];
-  if (typeof shape !== "string" && "list" in shape) {
-    return Array.isArray(value)
-      ? value.flatMap((item, index) => misfits(item, shape.list, `${path}[${index}]`))
-      : [`${path}: not a list`];
-  }
-
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: not an object`];
-  if (shape === "object") return [];
-
-  const record = value as Record<string, unknown>;
-
-  if ("map" in shape) return Object.entries(record).flatMap(([key, item]) => misfits(item, "string", `${path}.${key}`));
-
-  return [
-    ...Object.keys(record)
-      .filter((key) => !(key in shape.fields))
-      .map((key) => `${path}.${key}: not declared`),
-    ...Object.entries(shape.fields).flatMap(([key, field]) =>
-      record[key] === undefined
-        ? field.required
-          ? [`${path}.${key}: required and missing`]
-          : []
-        : misfits(record[key], field.value, `${path}.${key}`),
-    ),
-  ];
-}
 
 type Fixture = {
   apiVersion: string;

@@ -35,8 +35,8 @@
 //
 // The kinds that have a page of their own have a door to it, with the filter by the Cluster, in the row List: that of
 // the Machines in the Control plane and in the Workers (SPEC-0008, P2), and after it, in the Workers, those of the
-// MachineDeployments and of the MachinePools (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"). The details
-// of the root of the tree have no such row: the tree shows the objects of its Cluster itself.
+// MachineDeployments, of the MachineSets and of the MachinePools (SPEC-0009, P5; SPEC-0010, "The page and its sidebar
+// entry"). The details of the root of the tree have no such row: the tree shows the objects of its Cluster itself.
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -173,6 +173,9 @@ export interface ViewHost {
   // SPEC-0004, P6).
   readonly openMachine: (namespace: string, name: string) => void;
   readonly openMachinePool: (namespace: string, name: string) => void;
+  // Opens the details of a MachineDeployment on the page of the MachineDeployments, through its parameter `details`
+  // (SPEC-0009, P4, P11).
+  readonly openMachineDeployment: (namespace: string, name: string) => void;
   // Opens the page of a kind with the filter by a Cluster, through its parameter `cluster` (SPEC-0008, P2; SPEC-0009,
   // P5; SPEC-0010, "The page and its sidebar entry").
   readonly openList: (page: ListPage, namespace: string, cluster: string) => void;
@@ -190,11 +193,21 @@ export function viewHostOf({
   openTree,
   openMachine,
   openMachinePool,
+  openMachineDeployment,
   openList,
   openOwnedMachines,
   openClustersOfClass,
 }: ViewHost): ViewHost {
-  return { openCluster, openTree, openMachine, openMachinePool, openList, openOwnedMachines, openClustersOfClass };
+  return {
+    openCluster,
+    openTree,
+    openMachine,
+    openMachinePool,
+    openMachineDeployment,
+    openList,
+    openOwnedMachines,
+    openClustersOfClass,
+  };
 }
 
 // What a button of the details opens, which it says in its attribute `data-capi-opens`, as the name of a row of the

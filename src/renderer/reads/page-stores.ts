@@ -26,11 +26,12 @@ import {
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
-import { MachineHealthCheck, MachineSet } from "../api/context/context-models";
+import { MachineHealthCheck } from "../api/context/context-models";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
+import { MachineSet } from "../api/machine-set/machine-set-v1beta2";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type { KubeObjectData } from "../../common/status/index";
@@ -118,6 +119,18 @@ export function machineDeploymentsKind(store: AnyStore): ReadKind & { readonly s
     feeds: "rows",
     group: "cluster.x-k8s.io",
     resource: MachineDeployment.crd.plural,
+  };
+}
+
+// The MachineSets as the rows of their page (SPEC-0009, "The lists").
+export function machineSetsKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: MachineSet.kind,
+    noun: "MachineSets",
+    feeds: "rows",
+    group: "cluster.x-k8s.io",
+    resource: MachineSet.crd.plural,
   };
 }
 
@@ -555,6 +568,14 @@ export interface MachineDeploymentPageKinds {
   readonly stores: readonly PageStore[];
 }
 
+// The kinds of a template of a provider that the references of the rows of a page name, each once, by `group/kind`:
+// each page takes the references itself, from the function that leaves out a template of Cluster API (SPEC-0009, P12).
+function templateKindsOf(
+  references: readonly { readonly reference: ContractReference }[],
+): Map<string, ContractReference> {
+  return new Map(references.map(({ reference }) => [`${reference.apiGroup}/${reference.kind}`, reference]));
+}
+
 // The MachineDeployments are those that the page read, in the namespaces that it has loaded, whatever a filter of the
 // list shows of them, so that a filter changes no store.
 export function machineDeploymentPageKinds(
@@ -562,16 +583,7 @@ export function machineDeploymentPageKinds(
   machineDeploymentStore: PageStore,
   definitions: DefinitionReads,
 ): MachineDeploymentPageKinds {
-  // The kinds of a template of a provider that the references of the MachineDeployments name, each once, by
-  // `group/kind`; never one of Cluster API (SPEC-0009, P12).
-  const references = new Map<string, ContractReference>();
-
-  for (const deployment of items) {
-    for (const { reference } of providerTemplateReferencesOf(deployment)) {
-      references.set(`${reference.apiGroup}/${reference.kind}`, reference);
-    }
-  }
-
+  const references = templateKindsOf(items.flatMap((deployment) => providerTemplateReferencesOf(deployment)));
   const clusters = contextClustersKind("deployment-clusters");
   const machineSets = modelKind(MachineSet, "MachineSets", "deployment-sets");
   const machines = modelKind(Machine, "Machines", "machines");
@@ -588,6 +600,60 @@ export function machineDeploymentPageKinds(
     templates,
     readKinds,
     stores: uniqueStores([machineDeploymentsKind(machineDeploymentStore), ...readKinds]),
+  };
+}
+
+// What the page of the MachineSets reads beside its rows (SPEC-0009, "What the view reads", "The reads"), the store of
+// each once, in the order of the page (SPEC-0004, P19):
+//
+// - the Clusters, as the context of the model of a MachineSet, for its pause, and for the link of the Cluster column;
+// - the MachineDeployments, for the column MachineDeployment and its link, and for the revision that tells the current
+//   MachineSet of each from the old ones (SPEC-0009, P4); no model of a MachineSet takes one (SPEC-0003, "What it takes
+//   and returns");
+// - the Machines, of which the model of a MachineSet takes those that it controls;
+// - the MachineHealthChecks, for the threshold of the tone of those Machines;
+// - the templates of a provider that the MachineSets read name, each kind at the version of its contract (SPEC-0004,
+//   P3), for the links of their details (SPEC-0009, P12).
+//
+// No KubeadmConfigTemplate is among them, which the tree alone lists (SPEC-0009, P12), and no MachinePool, no control
+// plane and no ClusterClass, which no rule of the model of a MachineSet reads (SPEC-0003, "What it takes and returns").
+export interface MachineSetPageKinds {
+  // The kinds of a provider that the references of the MachineSets name, by `group/kind`, sorted, for the GET of the
+  // definitions that the store of definitions does not give (SPEC-0004, P3).
+  readonly referenceIds: readonly string[];
+  readonly clusters: ReadKind;
+  readonly machineDeployments: ReadKind;
+  readonly machines: ReadKind;
+  readonly healthChecks: ReadKind;
+  readonly templates: ReadonlyMap<string, ProviderKind>;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+// The MachineSets are those that the page read, in the namespaces that it has loaded, whatever a filter of the list
+// shows of them, so that a filter changes no store.
+export function machineSetPageKinds(
+  items: readonly KubeObjectData[],
+  machineSetStore: PageStore,
+  definitions: DefinitionReads,
+): MachineSetPageKinds {
+  const references = templateKindsOf(items.flatMap((set) => providerTemplateReferencesOf(set)));
+  const clusters = contextClustersKind("set-clusters");
+  const machineDeployments = modelKind(MachineDeployment, "MachineDeployments", "set-owners");
+  const machines = modelKind(Machine, "Machines", "machines");
+  const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
+  const templates = providerKinds([...references.values()], definitions, "deployment-templates");
+  const readKinds = [clusters, machineDeployments, machines, healthChecks, ...templates.values()];
+
+  return {
+    referenceIds: [...references.keys()].sort(),
+    clusters,
+    machineDeployments,
+    machines,
+    healthChecks,
+    templates,
+    readKinds,
+    stores: uniqueStores([machineSetsKind(machineSetStore), ...readKinds]),
   };
 }
 

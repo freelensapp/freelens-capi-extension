@@ -8,16 +8,26 @@ import { host } from "../../../test/freelens-extensions";
 import { hostObject, serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
-import { ClusterChip, KindChip, KindListModel, useKindListReads } from "./kind-list";
+import {
+  ClusterCellView,
+  ClusterChip,
+  KindChip,
+  KindListModel,
+  LinesCellView,
+  ReferenceCellView,
+  useKindListReads,
+} from "./kind-list";
 
 import type { ApiName } from "../../../test/host-stores";
 import type { PageStore } from "../reads/page-stores";
 
 // What a page of a list does with its reads while it is mounted, the part that no case of the pages holds: it follows
 // the namespace filter of the host, forgets what a store that leaves its layout loaded, and evaluates its rows again at
-// the time that a result of the status model names. The read of the providers and that of the definitions, which the
-// same hook starts, and what the lists draw alike, are cases of the pages, but the chip of a filter, which is here too
-// for the two kinds that it names (SPEC-0008, P2; SPEC-0012, P4).
+// the time that a result of the status model names. And three of the parts that the lists draw alike, each of which
+// takes what is of a kind from its page: the chip of a filter, for the two kinds that it names (SPEC-0008, P2;
+// SPEC-0012, P4), the cell of an object that a row names, whose Cluster is one, and the cell of a text with the lines
+// of its tooltip. The read of the providers and that of the definitions, which the same hook starts, and what else the
+// lists draw alike, are cases of the pages.
 
 type Needs = Parameters<typeof useKindListReads>[1];
 
@@ -162,5 +172,99 @@ describe("the chip of a filter by an object of one kind (SPEC-0008, P2; SPEC-001
     chip().focus();
     fireEvent.click(chip());
     expect(onRemove.mock.calls).toEqual([[false], [true]]);
+  });
+});
+
+describe("the cell of an object that a row names (SPEC-0004, P6, P18)", () => {
+  const CLASSES = { nameButton: "name-button", link: "link" };
+
+  it("is a link, a button in the color of the links, that opens the object and stops the click, so that the row opens nothing", () => {
+    const open = vi.fn();
+    const onRow = vi.fn();
+
+    render(
+      <div onClick={onRow}>
+        <ReferenceCellView
+          cell={{ text: "md-0", link: true, tooltip: "the whole name" }}
+          open={open}
+          testId="the-owner"
+          classes={CLASSES}
+        />
+      </div>,
+    );
+
+    const link = screen.getByTestId("the-owner-link");
+
+    expect(link.tagName).toBe("BUTTON");
+    expect(link.getAttribute("type")).toBe("button");
+    expect(link.className).toBe("name-button link");
+    expect(link.textContent).toBe("md-0");
+    expect(screen.getByTestId("the-owner-tooltip").textContent).toBe("the whole name");
+    fireEvent.click(link);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(onRow).not.toHaveBeenCalled();
+  });
+
+  it("is text, with why in the tooltip, for an object that the view did not read", () => {
+    render(
+      <ReferenceCellView
+        cell={{ text: "md-0", link: false, tooltip: "still loading" }}
+        open={vi.fn()}
+        testId="the-owner"
+        classes={CLASSES}
+      />,
+    );
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("the-owner").textContent).toContain("md-0");
+    expect(screen.getByTestId("the-owner-tooltip").textContent).toBe("still loading");
+  });
+
+  it("has the test ids of the column Cluster in the cells of a row for the Cluster", () => {
+    render(
+      <ClusterCellView
+        cell={{ text: "c", link: true, tooltip: undefined }}
+        open={vi.fn()}
+        cellTestId="capi-kind"
+        classes={CLASSES}
+      />,
+    );
+
+    expect(screen.getByTestId("capi-kind-cluster")).toBeDefined();
+    expect(screen.getByTestId("capi-kind-cluster-link").textContent).toBe("c");
+    expect(screen.queryByTestId("capi-kind-cluster-tooltip")).toBeNull();
+  });
+});
+
+describe("the cell of a text with the lines of its tooltip (SPEC-0009, P3, P4; SPEC-0011, P8; SPEC-0012, The list)", () => {
+  const CLASSES = { tooltip: "tooltip" };
+
+  it("shows its text, or the link that the list gives in its place, with each line on a line of its own in the tooltip", () => {
+    const cell = { text: "3", tooltip: ["2 Healthy", "1 Unknown"] };
+    const { unmount } = render(<LinesCellView cell={cell} testId="the-cell" classes={CLASSES} />);
+    const lines = () =>
+      [...screen.getByTestId("the-cell-tooltip").querySelectorAll(".tooltip > div")].map((line) => line.textContent);
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("the-cell").firstChild?.textContent).toBe("3");
+    expect(lines()).toEqual(["2 Healthy", "1 Unknown"]);
+
+    unmount();
+    render(
+      <LinesCellView cell={cell} testId="the-cell" classes={CLASSES}>
+        <button type="button">3 of them</button>
+      </LinesCellView>,
+    );
+
+    expect(screen.getByRole("button").textContent).toBe("3 of them");
+    expect(screen.getByTestId("the-cell").firstChild).toBe(screen.getByRole("button"));
+    expect(lines()).toEqual(["2 Healthy", "1 Unknown"]);
+  });
+
+  it("gives the host no tooltip when it has no line, so that the host shows its text whole", () => {
+    render(<LinesCellView cell={{ text: "None", tooltip: [] }} testId="the-cell" classes={CLASSES} />);
+
+    expect(screen.getByTestId("the-cell").textContent).toBe("None");
+    expect(screen.queryByTestId("the-cell-tooltip")).toBeNull();
   });
 });

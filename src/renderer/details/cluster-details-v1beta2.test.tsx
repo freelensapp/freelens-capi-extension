@@ -24,7 +24,7 @@ import { conditionsOf } from "../../common/status/index";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
 import { TOPOLOGY_WORDS } from "../../common/views/words";
-import { MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE } from "../pages/page-ids";
+import { MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINE_SETS_PAGE, MACHINES_PAGE } from "../pages/page-ids";
 import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
@@ -50,10 +50,10 @@ import type { ViewHost } from "./cluster-details-v1beta2";
 // and the name in a message of a Machine, which open its details on that page, each beside or in the place of the
 // links to the tree as the spec says, and the tree, which keeps its nodes. And those of SPEC-0009 (P5, P10) and of
 // SPEC-0010 for them ("The page and its sidebar entry", P14): the doors of the workers to the pages of the
-// MachineDeployments and of the MachinePools with the filter by the Cluster, after the link to the Machines, while a
-// reference to one pool keeps its node of the tree. And those of SPEC-0012 (P11, P12): the section Topology, over the
-// fixtures and from sections made by hand, with the rows of an upgrade that come and go with it. And those of SPEC-0017
-// for these details (P1, P7): the section Events last, where the details have it; its cases are in
+// MachineDeployments, of the MachineSets and of the MachinePools with the filter by the Cluster, after the link to the
+// Machines, while a reference to one pool keeps its node of the tree. And those of SPEC-0012 (P11, P12): the section
+// Topology, over the fixtures and from sections made by hand, with the rows of an upgrade that come and go with it. And
+// those of SPEC-0017 for these details (P1, P7): the section Events last, where the details have it; its cases are in
 // `events-section.test.tsx`.
 
 const SECTIONS = [
@@ -988,7 +988,9 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       expect(door.textContent).toBe(words);
       expect(door.getAttribute("aria-label")).toBe(`Open the ${words} of Cluster ${cluster}`);
       expect(door.getAttribute("data-capi-opens")).toBe(`machine-deployments:${cluster}/${cluster}`);
-      expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(`2 Machines, ${words}`);
+      expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(
+        `2 Machines, ${words}, 1 MachineSet`,
+      );
       expect(valueOf(item("List", screen.getByTestId("capi-details-section-control-plane")))).toBe("1 Machine");
       fireEvent.click(door);
       expect(openList.mock.calls).toEqual([[MACHINE_DEPLOYMENTS_PAGE, cluster, cluster]]);
@@ -1009,36 +1011,68 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(doors.openList.mock.calls).toEqual([[MACHINE_DEPLOYMENTS_PAGE, "a-namespace", cluster]]);
   });
 
-  it("leave the door to the MachineDeployments out for a Cluster that has none, with the link to the Machines alone on its line (SPEC-0009, P5)", () => {
+  it("show the door n MachineSets of the workers after that of the MachineDeployments, on its line, a button with a label that opens the page of the MachineSets with the filter by the Cluster alone (SPEC-0009, P5, P10)", () => {
+    for (const [state, line, words] of [
+      ["healthy", "2 Machines, 1 MachineDeployment", "1 MachineSet"],
+      // The new one and the old one of a rollout.
+      ["rolling-out", "3 Machines, 1 MachineDeployment", "2 MachineSets"],
+      ["rollout-states", "5 Machines, 3 MachineDeployments", "4 MachineSets"],
+    ]) {
+      const cluster = `freelens-capi-${state}`;
+      const doors = viewHostOfMocks();
+      const { openList, ...others } = doors;
+      const objects = objectsOfStates([state]);
+      const { unmount } = viewOf(sourceOf(objects), clusterOf(objects), { doors });
+      const door = screen.getByTestId("capi-details-workers-machine-sets-link");
+
+      expect(door.tagName).toBe("BUTTON");
+      expect(door.closest("a")).toBeNull();
+      expect(door.textContent).toBe(words);
+      expect(door.getAttribute("aria-label")).toBe(`Open the ${words} of Cluster ${cluster}`);
+      expect(door.getAttribute("data-capi-opens")).toBe(`machine-sets:${cluster}/${cluster}`);
+      expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(`${line}, ${words}`);
+      fireEvent.click(door);
+      expect(openList.mock.calls).toEqual([[MACHINE_SETS_PAGE, cluster, cluster]]);
+      for (const open of Object.values(others)) expect(open).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it("leave the doors to the MachineDeployments and to the MachineSets out for a Cluster that has none, with the link to the Machines alone on its line (SPEC-0009, P5)", () => {
     // The Machines of the set alone: its MachinePool has a door of its own on the same line (SPEC-0010).
     const objects = objectsOfStates(["machine-pools"]).filter((object) => object.kind !== "MachinePool");
 
     viewOf(sourceOf(objects), clusterOf(objects));
 
     expect(screen.queryByTestId("capi-details-workers-machine-deployments-link")).toBeNull();
+    expect(screen.queryByTestId("capi-details-workers-machine-sets-link")).toBeNull();
     expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toMatch(/^\d+ Machines?$/);
   });
 
-  it("show the door as MachineDeployments, with no number, while they load and when the view did not read them (SPEC-0009, P5)", () => {
-    const cluster = "freelens-capi-healthy";
-    const objects = objectsOfStates(["healthy"]);
+  it.each([
+    ["machineDeployments", "machine-deployments", "MachineDeployments", "2 Machines, MachineDeployments, 1 MachineSet"],
+    ["machineSets", "machine-sets", "MachineSets", "2 Machines, 1 MachineDeployment, MachineSets"],
+  ] as const)(
+    "show the door to the %s as their name, with no number, while they load and when the view did not read them (SPEC-0009, P5)",
+    (kind, page, noun, line) => {
+      const cluster = "freelens-capi-healthy";
+      const objects = objectsOfStates(["healthy"]);
 
-    for (const options of [
-      { pending: ["machineDeployments"] },
-      { failures: { machineDeployments: [{ refused: true, message: "forbidden" }] } },
-    ] satisfies SourceOptions[]) {
-      const { unmount } = viewOf(sourceOf(objects, options), clusterOf(objects));
-      const door = screen.getByTestId("capi-details-workers-machine-deployments-link");
+      for (const options of [
+        { pending: [kind] },
+        { failures: { [kind]: [{ refused: true, message: "forbidden" }] } },
+      ] satisfies SourceOptions[]) {
+        const { unmount } = viewOf(sourceOf(objects, options), clusterOf(objects));
+        const door = screen.getByTestId(`capi-details-workers-${page}-link`);
 
-      expect(door.textContent).toBe("MachineDeployments");
-      expect(door.getAttribute("aria-label")).toBe(`Open the MachineDeployments of Cluster ${cluster}`);
-      expect(door.getAttribute("data-capi-opens")).toBe(`machine-deployments:${cluster}/${cluster}`);
-      expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(
-        "2 Machines, MachineDeployments",
-      );
-      unmount();
-    }
-  });
+        expect(door.textContent).toBe(noun);
+        expect(door.getAttribute("aria-label")).toBe(`Open the ${noun} of Cluster ${cluster}`);
+        expect(door.getAttribute("data-capi-opens")).toBe(`${page}:${cluster}/${cluster}`);
+        expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(line);
+        unmount();
+      }
+    },
+  );
 
   it("show the door to the MachinePools of the Cluster in the row List of the workers, after the link to the Machines: a button that opens their page with the filter by the Cluster, with a label that says so (SPEC-0010, The page and its sidebar entry)", () => {
     const cluster = "freelens-capi-machine-pools";
@@ -1117,7 +1151,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     for (const open of Object.values(others)) expect(open).not.toHaveBeenCalled();
   });
 
-  it("keep the nodes of the tree in the details of its root: no link to the page of the Machines, nor to that of the MachineDeployments, and a Machine among the parts or in a message opens its node (SPEC-0008, P2; SPEC-0009, P5; SPEC-0005, P5)", () => {
+  it("keep the nodes of the tree in the details of its root: no link to the page of the Machines, nor to that of the MachineDeployments or of the MachineSets, and a Machine among the parts or in a message opens its node (SPEC-0008, P2; SPEC-0009, P5; SPEC-0005, P5)", () => {
     const doors = viewHostOfMocks();
     const { openTree, openMachine, openList } = doors;
     const cluster = "freelens-capi-without-node";
@@ -1140,6 +1174,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(screen.queryByTestId("capi-details-control-plane-machines-link")).toBeNull();
     expect(screen.queryByTestId("capi-details-workers-machines-link")).toBeNull();
     expect(screen.queryByTestId("capi-details-workers-machine-deployments-link")).toBeNull();
+    expect(screen.queryByTestId("capi-details-workers-machine-sets-link")).toBeNull();
     expect(screen.queryByTestId("capi-details-part-tree")).toBeNull();
     expect(document.querySelector('[data-capi-opens^="machine"]')).toBeNull();
 
@@ -1275,7 +1310,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
           expect(openTree, `${state}: ${opens}`).toHaveBeenCalledWith(cluster.getNs(), cluster.getName(), target);
         } else if (what === "machine") {
           expect(openMachine, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
-        } else if ([MACHINES_PAGE, MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE].includes(what)) {
+        } else if ([MACHINES_PAGE, MACHINE_DEPLOYMENTS_PAGE, MACHINE_SETS_PAGE, MACHINE_POOLS_PAGE].includes(what)) {
           expect(target, `${state}: ${opens}`).toBe(`${cluster.getNs()}/${cluster.getName()}`);
           expect(openList, `${state}: ${opens}`).toHaveBeenCalledWith(what, ...target.split("/"));
         } else {
@@ -1290,12 +1325,14 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     }
     // Each form that the details give a button was read, the name of a Cluster in a message among them, those of the
     // page of the Machines, the link of a part and a Machine named in a message (SPEC-0008, P2), and the doors to the
-    // pages of the MachineDeployments (SPEC-0009, P5) and of the MachinePools (SPEC-0010, "The pass of SPEC-0007").
+    // pages of the MachineDeployments and of the MachineSets (SPEC-0009, P5) and of the MachinePools (SPEC-0010, "The
+    // pass of SPEC-0007").
     expect([...forms].sort()).toEqual([
       "cluster",
       "machine",
       "machine-deployments",
       "machine-pools",
+      "machine-sets",
       "machines",
       "node",
       "tree",

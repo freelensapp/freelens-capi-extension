@@ -16,6 +16,7 @@ export function viewHostOfMocks() {
     openTree: vi.fn<ViewHost["openTree"]>(),
     openMachine: vi.fn<ViewHost["openMachine"]>(),
     openMachinePool: vi.fn<ViewHost["openMachinePool"]>(),
+    openMachineDeployment: vi.fn<ViewHost["openMachineDeployment"]>(),
     openList: vi.fn<ViewHost["openList"]>(),
     openOwnedMachines: vi.fn<ViewHost["openOwnedMachines"]>(),
     openClustersOfClass: vi.fn<ViewHost["openClustersOfClass"]>(),

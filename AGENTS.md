@@ -268,30 +268,32 @@ src/
   main/index.ts                  # Main entry (Main.LensExtension)
   renderer/index.tsx             # Renderer entry (Renderer.LensExtension): every registration
   renderer/api/                  # The models: Cluster at v1beta2 (cluster/), Machine at v1beta2 (machine/),
-                                 #   MachineDeployment at v1beta2 (machine-deployment/), MachinePool at v1beta2
-                                 #   (machine-pool/), KubeadmControlPlane at v1beta2 (kubeadm-control-plane/),
-                                 #   ClusterClass at v1beta2 (cluster-class/), the kinds that the view of Clusters reads
-                                 #   as the context of the status model and those that the tree of a Cluster adds, and
-                                 #   the Deployments of the providers and the `Provider` of `clusterctl` that the read
-                                 #   of the providers reads (context/), and their shared types, the spec of a Machine
-                                 #   and the template of the Machines of a kind with replicas among them
+                                 #   MachineDeployment at v1beta2 (machine-deployment/), MachineSet at v1beta2
+                                 #   (machine-set/), MachinePool at v1beta2 (machine-pool/), KubeadmControlPlane at
+                                 #   v1beta2 (kubeadm-control-plane/), ClusterClass at v1beta2 (cluster-class/), the
+                                 #   kinds that the view of Clusters reads as the context of the status model and those
+                                 #   that the tree of a Cluster adds, and the Deployments of the providers and the
+                                 #   `Provider` of `clusterctl` that the read of the providers reads (context/), and
+                                 #   their shared types, the spec of a Machine and the template of the Machines of a
+                                 #   kind with replicas among them
   renderer/pages/                # The page of the Clusters and its list (SPEC-0004), the page of the tree of a
                                  #   Cluster (SPEC-0005), the overview of a management cluster, its parts and the
                                  #   list of its Clusters (SPEC-0006), the page of the Machines and its list
-                                 #   (SPEC-0008), the page of the MachineDeployments and its list (SPEC-0009), the page
-                                 #   of the MachinePools and its list (SPEC-0010), the page of the control planes of
-                                 #   every provider and its list (SPEC-0011), and the page of the ClusterClasses and its
-                                 #   list (SPEC-0012), with what the lists of the kinds of a Cluster share, in one
-                                 #   module (kind-list.tsx), and every way from a view to another, in one module too
-                                 #   (view-doors.ts)
+                                 #   (SPEC-0008), the pages of the MachineDeployments and of the MachineSets and their
+                                 #   lists (SPEC-0009), on one body (replica-list.tsx), the page of the MachinePools and
+                                 #   its list (SPEC-0010), the page of the control planes of every provider and its list
+                                 #   (SPEC-0011), and the page of the ClusterClasses and its list (SPEC-0012), with what
+                                 #   the lists of the kinds of a Cluster share, in one module (kind-list.tsx), and every
+                                 #   way from a view to another, in one module too (view-doors.ts)
   renderer/details/              # The details of a Cluster (SPEC-0004): the drawer that the page opens over its list,
                                  #   the view of one Cluster and the panel in the details of the host; the details of
                                  #   a node of the tree, in the drawer that its page opens over the tree (SPEC-0005);
                                  #   and the details of a Machine (SPEC-0008): its sections, one content
                                  #   (machine-details.tsx) for the drawer that its page opens over its list, for the
                                  #   panel in the details of the host and for the details of its node in the tree (P1),
-                                 #   with the Status section that a node of the tree, a Machine and a MachineDeployment
-                                 #   share (node-status.tsx); the details of a MachinePool (SPEC-0010), its sections one
+                                 #   with the Status section that a node of the tree, a Machine, a MachineDeployment, a
+                                 #   MachineSet, a MachinePool, a control plane and a ClusterClass share
+                                 #   (node-status.tsx); the details of a MachinePool (SPEC-0010), its sections one
                                  #   content too (machine-pool-details.tsx) for the same three places (P1), over what
                                  #   they share with those of a Machine, the metadata of the host, a reference, a copy
                                  #   control and a disclosure (reference-sections.tsx), and over the rows that every kind
@@ -302,8 +304,8 @@ src/
                                  #   and the expiry of the certificates of a Machine, which its own details and those of
                                  #   its control plane share (certificates.tsx; SPEC-0008, P5); the frame of
                                  #   the drawers of the kinds (details-drawer.tsx), and on it the shell of the kinds
-                                 #   whose whole details are not there yet, the MachineDeployments (SPEC-0009) and the
-                                 #   ClusterClasses (SPEC-0012), from the row of their list alone
+                                 #   whose whole details are not there yet, the MachineDeployments and the MachineSets
+                                 #   (SPEC-0009) and the ClusterClasses (SPEC-0012), from the row of their list alone
                                  #   (kind-details-drawer.tsx), and the drawer of a control plane of any provider
                                  #   (SPEC-0011), from the row of its list too, with those sections for a
                                  #   KubeadmControlPlane (control-plane-details-drawer.tsx); how the drawers close and
@@ -321,9 +323,9 @@ src/
                                  #   of the providers, one for the frame, which every view holds, with the inventory of
                                  #   `clusterctl` while the overview holds it (SPEC-0006, P3, P20); the kinds of both
                                  #   lists of the Clusters, the page of the Clusters and the overview, and of the lists
-                                 #   of the Machines, of the MachineDeployments, of the MachinePools, of the control
-                                 #   planes and of the ClusterClasses, in page-stores.ts; and the read of the events of
-                                 #   one object (events-read.ts; SPEC-0017, P2)
+                                 #   of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools,
+                                 #   of the control planes and of the ClusterClasses, in page-stores.ts; and the read of
+                                 #   the events of one object (events-read.ts; SPEC-0017, P2)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
@@ -337,9 +339,10 @@ src/
                                  #   and the Clusters of the ClusterClass of one (cluster-filter.ts; SPEC-0009, P5;
                                  #   SPEC-0012, P4), when a view evaluates the model again
                                  #   (next-change.ts), the cells of a list, what the kinds with replicas share of who sets
-                                 #   them, of their counters and of their versions (replica-cells.ts; SPEC-0009, P3, P8;
-                                 #   SPEC-0010, P4, P5, P7), the cells of a MachineDeployment
-                                 #   (machine-deployment-cells.ts; SPEC-0009, P2, P6), those of a MachinePool with
+                                 #   them, of their counters, of their versions and of their state (replica-cells.ts;
+                                 #   SPEC-0009, P3, P6, P8; SPEC-0010, P4, P5, P7), the cells of a MachineDeployment
+                                 #   (machine-deployment-cells.ts; SPEC-0009, P2, P6), those of a MachineSet
+                                 #   (machine-set-cells.ts; SPEC-0009, P4, P6), those of a MachinePool with
                                  #   what the one field that the view reads of its infrastructure pool answers
                                  #   (machine-pool-cells.ts; SPEC-0010, P4, P6), those of a control plane of any
                                  #   provider (control-plane-cells.ts; SPEC-0011, P2, P8) and those of a ClusterClass
@@ -380,6 +383,8 @@ test/host-stores.ts              # Stores and APIs of the host on the stub, for 
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
 test/provider-sources.ts         # What the read of the providers holds, as plain data, for the unit tests (SPEC-0006)
 test/tree-sources.ts             # The reads of the tree of a Cluster over a set of objects, for the tests of the tree
+test/type-shapes.ts              # The shape of an interface of a model, against which the tests of the models of a
+                                 #   MachineDeployment and of a MachineSet read the fixtures
 test/environment.test.ts         # Unit tests of the scripts of the test environment
 test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
                                  #   (SPEC-0028, P6)
@@ -439,12 +444,13 @@ sidebar entry, the panel of the Clusters in the details of the host, the page
 of the tree of a Cluster of SPEC-0005, with no entry of its own, the overview
 of SPEC-0006, the first child of the root entry, the page of the Machines
 of SPEC-0008, its third child, with the panel of the Machines in the details of
-the host, the page of the MachineDeployments of SPEC-0009, its child with the
-order 40, with no panel yet, the page of the MachinePools of SPEC-0010, its
-child with the order 60, with the panel of the MachinePools in the details of
-the host, the page of the control planes of SPEC-0011, its child with the order
-70, and the page of the ClusterClasses of SPEC-0012, its child with the order
-80, neither with a panel yet; each feature adds its files with its spec.
+the host, the pages of the MachineDeployments and of the MachineSets of
+SPEC-0009, its children with the orders 40 and 50, with no panel yet, the page
+of the MachinePools of SPEC-0010, its child with the order 60, with the panel of
+the MachinePools in the details of the host, the page of the control planes of
+SPEC-0011, its child with the order 70, and the page of the ClusterClasses of
+SPEC-0012, its child with the order 80, neither with a panel yet; each feature
+adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -455,11 +461,11 @@ The models of this extension follow the pattern of
 freelensapp/freelens-example-extension: the model of Cluster at `v1beta2`, the
 model of Machine at `v1beta2`, which SPEC-0008 gives the kind in the place of
 the model of the context that SPEC-0004 gave it (SPEC-0004, P1), the models of
-MachineDeployment, of MachinePool, of KubeadmControlPlane and of ClusterClass at
-`v1beta2`, which SPEC-0009, SPEC-0010, SPEC-0011 and SPEC-0012 give their kinds
-the same way, and the models that SPEC-0004 gives the other kinds that the view
-of Clusters reads only as the context of the status model, with those that
-SPEC-0005 adds for the tree of a Cluster (SPEC-0005, P6).
+MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane and of
+ClusterClass at `v1beta2`, which SPEC-0009, SPEC-0010, SPEC-0011 and SPEC-0012
+give their kinds the same way, and the models that SPEC-0004 gives the other
+kinds that the view of Clusters reads only as the context of the status model,
+with those that SPEC-0005 adds for the tree of a Cluster (SPEC-0005, P6).
 
 A model is a subclass of `Renderer.K8sApi.LensExtensionKubeObject`, one file
 per API version: `src/renderer/api/cluster/cluster-v1beta2.ts`, exporting a
@@ -475,11 +481,12 @@ template, `MachineTemplateSpec`, is in `src/renderer/api/types.ts` too, with
 the metadata of the template, its labels and its annotations, since a
 MachineSet and a MachineDeployment carry the same template (SPEC-0010, "The
 model of a MachinePool");
-`src/renderer/api/machine-deployment/machine-deployment-v1beta2.ts`, exporting a
-class named `MachineDeployment`, with the whole types of its spec and of its
-status, whose naming of the Machines, `MachineNamingSpec`, is in
-`src/renderer/api/types.ts` too, since a MachineSet carries it as well
-(SPEC-0009, "The models of the two kinds");
+`src/renderer/api/machine-deployment/machine-deployment-v1beta2.ts` and
+`src/renderer/api/machine-set/machine-set-v1beta2.ts`, exporting a class named
+`MachineDeployment` and one named `MachineSet`, each with the whole types of its
+spec and of its status, whose naming of the Machines, `MachineNamingSpec`, is in
+`src/renderer/api/types.ts` too, since the two kinds carry it (SPEC-0009, "The
+models of the two kinds");
 `src/renderer/api/kubeadm-control-plane/kubeadm-control-plane-v1beta2.ts`,
 exporting a class named `KubeadmControlPlane`, with the whole types of its
 status and of its spec but one field, `kubeadmConfigSpec`, the kubeadm
@@ -493,10 +500,10 @@ ClusterClass"). The name stays inside its module and those that import it:
 `Renderer.K8sApi` exports a model named `Cluster` for another group (SPEC-0001,
 R7.20). The models of the context are in
 `src/renderer/api/context/context-models.ts`, one class for each kind, which
-imports the models of Machine, of MachineDeployment, of MachinePool, of
-KubeadmControlPlane and of ClusterClass from their own modules, since the status
-model still reads the objects of the five kinds as the context of a Cluster
-(SPEC-0003).
+imports the models of Machine, of MachineDeployment, of MachineSet, of
+MachinePool, of KubeadmControlPlane and of ClusterClass from their own modules,
+since the status model still reads the objects of the six kinds as the context
+of a Cluster (SPEC-0003).
 
 The host reads the model's metadata from the class, through `static readonly`
 properties. The objects it hands to the extension, in a list, a details panel
@@ -620,11 +627,12 @@ no KubeadmConfigTemplate and no KubeadmConfig, since it takes its references
 from `providerTemplateReferencesOf` of `src/common/views/references.ts`, which
 leaves out every kind of Cluster API; the cases of its reads prove it, and
 `src/renderer/read-only.test.ts` checks it in the module of the page, in
-`kind-list.tsx`, in the module of its drawer, in that of the shell of the
-drawers, and in `machineDeploymentPageKinds` and `providerKinds` of
-`page-stores.ts`. It holds no store of a MachinePool, a control plane or a
-ClusterClass, which no rule of the model of a MachineDeployment reads, and it
-holds the read of the providers. `machineDeploymentRowOf` of
+`replica-list.tsx`, in `kind-list.tsx`, in the module of its drawer, in that of
+its model, in that of the shell of the drawers, and in
+`machineDeploymentPageKinds` and `providerKinds` of `page-stores.ts`. It holds
+no store of a MachinePool, a control plane or a ClusterClass, which no rule of
+the model of a MachineDeployment reads, and it holds the read of the providers.
+`machineDeploymentRowOf` of
 `src/common/views/context.ts` finds the MachineSets that a MachineDeployment
 controls and their Machines by their owner references, with the function that
 gives a Cluster its parts, so that a MachineDeployment reads the same on its
@@ -637,6 +645,30 @@ section of the row of the page and the events of the MachineDeployment
 (SPEC-0017, P1), the page publishes no reads, and a MachineDeployment outside
 the namespaces of the filter is read by no store of its own: its drawer says
 that its namespace is not selected.
+
+The page of the MachineSets reads the same way (`machineSetPageKinds` of
+`src/renderer/reads/page-stores.ts`): the Clusters, the Machines and the
+MachineHealthChecks that the status model reads of a MachineSet; the
+MachineDeployments, which the model of a MachineSet does not take, for the name,
+the link and the revision of the one that controls it (SPEC-0009, P4); and the
+kinds of the templates of a provider that its MachineSets name, by the rule of
+the page of the MachineDeployments, so that it lists no KubeadmConfigTemplate
+and no KubeadmConfig, which the cases of its reads prove and
+`src/renderer/read-only.test.ts` checks in its module, in that of its drawer, in
+that of its model, in `machineSetPageKinds` and in what the two pages share. It
+holds the read of the providers. `machineSetRowOf` of
+`src/common/views/context.ts` gives a MachineSet the Machines that it controls,
+as its Cluster gives them, and
+`machineDeploymentRowOf` reads the current MachineSet of a MachineDeployment
+through it, so that one function evaluates a MachineSet for the two pages. The
+MachineDeployment is no input of the row: while the MachineDeployments load, or
+when they were not read, the name is text with why and the revision carries no
+word, and the marks of state do not wait for them. Until the fifth pull request
+of SPEC-0009 the details of a MachineSet are what those of a MachineDeployment
+are until the fourth: a drawer with the metadata of the host, the Status section
+of the row and the events of the MachineSet, no published reads, and no store
+for a MachineSet outside the namespaces of the filter, whose drawer says that
+its namespace is not selected.
 
 The page of the MachinePools reads through the stores of the host too, as
 dependent stores of its list (`machinePoolPageKinds` of
@@ -806,22 +838,22 @@ lists, `owner`, the object whose Machines alone it lists, a MachinePool of
 `cluster.x-k8s.io` and no other kind yet (SPEC-0009, P10; SPEC-0010, P3), and
 `details` (SPEC-0008, P2), whose entry is the third child,
 "Machines", text only, with the order 30; each kind that M2 gives a page takes
-the next child, by tens (SPEC-0008, P10). The page of the MachineDeployments,
-`machine-deployments`, takes `cluster` and `details`, and its entry, "Machine
-Deployments", text only, has the order 40 (SPEC-0009, "The pages and their
-sidebar entries"). The page of the MachinePools,
+the next child, by tens (SPEC-0008, P10). The pages of the MachineDeployments,
+`machine-deployments`, and of the MachineSets, `machine-sets`, take the same two
+parameters, and their entries, "Machine Deployments" and "Machine Sets", text
+only, have the orders 40 and 50 (SPEC-0009, "The pages and their sidebar
+entries"). The page of the MachinePools,
 `machine-pools`, takes the same two parameters, and its entry, "Machine Pools",
-text only, has the order 60, which leaves 50 to the page of the MachineSets of
-SPEC-0009 (SPEC-0010, P10). The page of the control planes, `control-planes`,
-takes the parameter `details` alone, whose value names the kind too,
-`<group>/<Kind>/<namespace>/<name>`, since its rows are of several kinds; the
-parameter `cluster` comes with the seventh pull request of SPEC-0011. Its entry,
-"Control Planes", text only, has the order 70, after that of the MachinePools
-(SPEC-0011, P6, P7). The page of the ClusterClasses, `cluster-classes`, takes
-`details` alone, and its entry, "Cluster Classes", text only, has the order 80,
-the last (SPEC-0012, P2, P3). The page of the Clusters takes, beside `details`,
-`class`, `<namespace>/<name>` of the ClusterClass whose Clusters alone it lists
-(SPEC-0012, P4).
+text only, has the order 60 (SPEC-0010, P10). The page of the control planes,
+`control-planes`, takes the parameter `details` alone, whose value names the
+kind too, `<group>/<Kind>/<namespace>/<name>`, since its rows are of several
+kinds; the parameter `cluster` comes with the seventh pull request of SPEC-0011.
+Its entry, "Control Planes", text only, has the order 70, after that of the
+MachinePools (SPEC-0011, P6, P7). The page of the ClusterClasses,
+`cluster-classes`, takes `details` alone, and its entry, "Cluster Classes", text
+only, has the order 80, the last (SPEC-0012, P2, P3). The page of the Clusters
+takes, beside `details`, `class`, `<namespace>/<name>` of the ClusterClass whose
+Clusters alone it lists (SPEC-0012, P4).
 The details panel and the menu
 items of a kind are registered (`kubeObjectDetailItems`,
 `kubeObjectMenuItems`) with `Renderer.K8sApi.detailsFor` and
@@ -836,11 +868,12 @@ registration: the page renders them over its list while its parameter
 P15), as the page of the tree renders the details of a node over the tree
 (SPEC-0005, P17), the page of the Machines those of a Machine over its list
 (SPEC-0008), the page of the MachineDeployments those of a MachineDeployment
-over its list (SPEC-0009), the page of the MachinePools those of a MachinePool
-over its list (SPEC-0010), the page of the control planes those of a control
-plane over its list (SPEC-0011), and the page of the ClusterClasses those of a
-ClusterClass over its list (SPEC-0012); neither a MachineDeployment, nor a
-KubeadmControlPlane, nor a ClusterClass has a panel in the details of the host
+and the page of the MachineSets those of a MachineSet, each over its list
+(SPEC-0009), the page of the MachinePools those of a MachinePool over its list
+(SPEC-0010), the page of the control planes those of a control plane over its
+list (SPEC-0011), and the page of the ClusterClasses those of a ClusterClass
+over its list (SPEC-0012); a MachineDeployment, a MachineSet, a
+KubeadmControlPlane and a ClusterClass have no panel in the details of the host
 yet.
 The page of a kind of the template is made by `createAvailableVersionPage`
 from the list pages of its versions, newest first: it renders the first one
@@ -855,22 +888,22 @@ list that the cluster serves the KubeadmControlPlanes at `v1beta1` alone, when
 it does (SPEC-0011, "The page and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
-of MachinePool, of KubeadmControlPlane and of ClusterClass at `v1beta2`, the
-kinds that have a page (SPEC-0001, A7). The host reads the group and plural from
-the class's `crd`, and while the extension is enabled it leaves each resource
-out of the Custom Resources tree of the cluster sidebar, where it would
-otherwise be listed a second time next to the "Workload Clusters", "Machines",
-"Machine Deployments", "Machine Pools", "Control Planes" and "Cluster Classes"
-pages. The definition stays in the Definitions list, and the host's own list and
-details stay reachable by URL and from the command palette. A model the
-extension only reads or decorates, with no page of its own, such as the models
-of the context, stays out of the field: registered, it would leave the tree with
-nothing in its place. The kinds of the control planes of the other providers,
-which are known only at run time, stay in the tree too, and so does the
-KubeadmControlPlaneTemplate, which has no page (SPEC-0011, P6). The host rejects
-an entry it cannot read (no `kind`, no `crd` or `apiBase`, a core-group
-resource) with an error in the log, and the resource stays in the tree (contract
-C6 of `api.md`).
+of MachineSet, of MachinePool, of KubeadmControlPlane and of ClusterClass at
+`v1beta2`, the kinds that have a page (SPEC-0001, A7). The host reads the group
+and plural from the class's `crd`, and while the extension is enabled it leaves
+each resource out of the Custom Resources tree of the cluster sidebar, where it
+would otherwise be listed a second time next to the "Workload Clusters",
+"Machines", "Machine Deployments", "Machine Sets", "Machine Pools", "Control
+Planes" and "Cluster Classes" pages. The definition stays in the Definitions
+list, and the host's own list and details stay reachable by URL and from the
+command palette. A model the extension only reads or decorates, with no page of
+its own, such as the models of the context, stays out of the field: registered,
+it would leave the tree with nothing in its place. The kinds of the control
+planes of the other providers, which are known only at run time, stay in the
+tree too, and so does the KubeadmControlPlaneTemplate, which has no page
+(SPEC-0011, P6). The host rejects an entry it cannot read (no `kind`, no `crd`
+or `apiBase`, a core-group resource) with an error in the log, and the resource
+stays in the tree (contract C6 of `api.md`).
 
 The page is an `observer`. `getStore()` reads the host's API registry, which
 is observable, and the host registers a CRD's APIs only after the cluster
@@ -906,16 +939,17 @@ A new kind, or a new version of a kind, takes the same set of files as
      `MachinePoolStatus`, in its model, and gave `MachineTemplateSpec`, in
      `src/renderer/api/types.ts`, the metadata of the template, and as
      SPEC-0009 gave the MachineDeployment its whole `MachineDeploymentSpec`
-     and `MachineDeploymentStatus`, in its model, with `MachineNamingSpec` in
-     `src/renderer/api/types.ts`, since a MachineSet carries it too, and as
-     SPEC-0011 gave the KubeadmControlPlane its whole
-     `KubeadmControlPlaneStatus` and, but for one field, its whole
-     `KubeadmControlPlaneSpec`, in its model. SPEC-0012 gave the ClusterClass
-     its whole types but for one more exception: the fields of its variables and
-     of its patches, of its spec and of its status, are not declared, nor are
-     the structs that they alone reach, from `ClusterClassVariable` and
-     `JSONSchemaProps` to `ClusterClassPatch` and `ClusterClassStatusVariable`
-     (SPEC-0012, P1, "The model of a ClusterClass"). The specs of a
+     and `MachineDeploymentStatus` and the MachineSet its whole `MachineSetSpec`
+     and `MachineSetStatus`, each in its model, with `MachineNamingSpec`, which
+     the two carry, in `src/renderer/api/types.ts`, and as SPEC-0011 gave the
+     KubeadmControlPlane its whole `KubeadmControlPlaneStatus` and, but for one
+     field, its whole `KubeadmControlPlaneSpec`, in its model. SPEC-0012 gave
+     the ClusterClass its whole types but for one more exception: the fields of
+     its variables and of its patches, of its spec and of its status, are not
+     declared, nor are the structs that they alone reach, from
+     `ClusterClassVariable` and `JSONSchemaProps` to `ClusterClassPatch` and
+     `ClusterClassStatusVariable` (SPEC-0012, P1, "The model of a
+     ClusterClass"). The specs of a
      KubeadmControlPlane and of a KubeadmConfig hold fields that SPEC-0001, A3
      never reads: of a KubeadmConfig and of its template no field of the spec is
      typed, and of a KubeadmControlPlane every field is but `kubeadmConfigSpec`,
@@ -965,8 +999,8 @@ A new kind, or a new version of a kind, takes the same set of files as
    registered once in `clusterPages` and `clusterPageMenus`. A page that reads
    one version alone tells itself whether the cluster serves it, as the pages
    of the Clusters, of the Machines, of the MachineDeployments, of the
-   MachinePools, of the control planes and of the ClusterClasses do (SPEC-0004,
-   P20; "CRD KubeObject Pattern").
+   MachineSets, of the MachinePools, of the control planes and of the
+   ClusterClasses do (SPEC-0004, P20; "CRD KubeObject Pattern").
 4. **The details panel** per version in `src/renderer/details/`, registered in
    `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor` and the version's
    model class.
@@ -997,19 +1031,27 @@ The examples of this section name the classes and files of the first view, the
 Clusters of SPEC-0004, with their list and their details. The page of the
 Machines of SPEC-0008 is made the same way: its component created once, given
 the extension from its registration, its list the layout of the host, and its
-details the `Drawer` of the host over its list. So are the page of the
-MachineDeployments of SPEC-0009, the page of the MachinePools of SPEC-0010, the
-page of the control planes of SPEC-0011 and the page of the ClusterClasses of
-SPEC-0012. The five share one module, `src/renderer/pages/kind-list.tsx`, so
-that a change of what it holds is made once: the cases before the list, the head
-of a column, the header of the list with the chip of a filter, that by Cluster
-among them, on the pages that have that filter, whose one component and one
-stylesheet (`filter-chip.module.scss`) are those of the chip by class of the
-page of the Clusters too, and the words of an empty filter; the model that a
-page keeps of its reads for its mount, and what the page does with them from its
-effects; and the cells that the lists draw alike, the Cluster, but for a
-ClusterClass, which is of none, the activities and the health, and, for all but
-the MachinePools, the headline of the status.
+details the `Drawer` of the host over its list. So are the pages of the
+MachineDeployments and of the MachineSets of SPEC-0009, the page of the
+MachinePools of SPEC-0010, the page of the control planes of SPEC-0011 and the
+page of the ClusterClasses of SPEC-0012. The six share one module,
+`src/renderer/pages/kind-list.tsx`, so that a change of what it holds is made
+once: the cases before the list, the head of a column, the header of the list
+with the chip of a filter, that by Cluster among them, on the pages that have
+that filter, whose one component and one stylesheet (`filter-chip.module.scss`)
+are those of the chip by class of the page of the Clusters too, and the words of
+an empty filter; the model that a page keeps of its reads for its mount, and
+what the page does with them from its effects; and the cells that the lists draw
+alike, the Cluster, but for a ClusterClass, which is of none, the activities and
+the health, for all but the MachinePools the headline of the status, and a text
+with the lines of its tooltip, as the Revision of a MachineSet, the Kind of a
+control plane and the Workers of a ClusterClass. The two pages of SPEC-0009
+share the whole page too, `ReplicaPage` of
+`src/renderer/pages/replica-list.tsx`, with the body of its list, `ReplicaList`:
+each gives it one object with what is its own, its kind and its words, its
+columns, its reads, its rows with their cells, and its drawer. That object is a
+constant of the module of the page, never one made inside a render: a drawer
+made there is another component at each render, and would mount again.
 
 - Pages and details panels are `observer` components from `mobx-react`, which the build maps to the host's copy.
 - The host renders every component the extension registers inside an error boundary of its own, from Freelens 2.2 on
@@ -1073,22 +1115,25 @@ the MachinePools, the headline of the status.
   they name, an owner, a template or a name in a message, selects its node and opens its details in the same drawer
   (SPEC-0005, P5, P17). The page of the Machines renders the details of a Machine the same way, over its list, and
   gives the focus back to the name that opened them as the drawer of the Clusters does (SPEC-0008; SPEC-0004, P15).
-  The pages of the MachineDeployments and of the MachinePools render the details of their kind the same way, each over
-  its list (`src/renderer/details/machine-deployment-details-drawer.tsx`,
-  `src/renderer/details/machine-pool-details-drawer.tsx`), in one frame, `DetailsDrawer` of
-  `src/renderer/details/details-drawer.tsx`: the title, "MachineDeployment: <name>" or "MachinePool: <name>", the error
-  boundary keyed by the address, the words of a value that names no object, and the focus given back. The drawer of the
-  MachinePools holds the view of one MachinePool (SPEC-0010). That of the MachineDeployments shows from the row of its
-  page alone, in a shell over the frame, `KindDetailsDrawer` of `src/renderer/details/kind-details-drawer.tsx`, the
-  metadata of the host, the owners as text, the Status section, the events, and what it says when it has no object to
-  show, until the fourth pull request of SPEC-0009 gives the kind its sections (SPEC-0009, "Pull requests", 2, 4). That
-  of the ClusterClasses, `src/renderer/details/cluster-class-details-drawer.tsx`, is the same shell, until the third
-  pull request of SPEC-0012 (SPEC-0012, "Pull requests", 2, 3). The page of the control planes has its drawer in the
-  same frame (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the object, as
+  The pages of the MachineDeployments, of the MachineSets and of the MachinePools render the details of their kind the
+  same way, each over its list (`src/renderer/details/machine-deployment-details-drawer.tsx`,
+  `src/renderer/details/machine-set-details-drawer.tsx`, `src/renderer/details/machine-pool-details-drawer.tsx`), in one
+  frame, `DetailsDrawer` of `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as
+  "MachineSet: <name>", the error boundary keyed by the address, the words of a value that names no object, and the
+  focus given back. The drawer of the MachinePools holds the view of one MachinePool (SPEC-0010). Those of the two kinds
+  of SPEC-0009 show from the row of their page alone, in a shell over the frame, `KindDetailsDrawer` of
+  `src/renderer/details/kind-details-drawer.tsx`, the metadata of the host, the owners as text, the Status section, the
+  events, and what they say when they have no object to show, until the fourth and the fifth pull request of SPEC-0009
+  give the two kinds their sections (SPEC-0009, "Pull requests", 2 to 5). That of the ClusterClasses,
+  `src/renderer/details/cluster-class-details-drawer.tsx`, is the same shell, until the third pull request of SPEC-0012
+  (SPEC-0012, "Pull requests", 2, 3). The page of the control planes has its drawer in the same frame
+  (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the object, as
   "KubeadmControlPlane: <name>", with words of its own for an object that it does not show, since a control plane of
   another provider is found through its Cluster. It shows the sections of a KubeadmControlPlane after its metadata, and,
   for a control plane of another provider, the same parts from the row of its page, until the seventh pull request of
-  SPEC-0011 gives it its sections (SPEC-0011, "Pull requests", 3, 7).
+  SPEC-0011 gives it its sections (SPEC-0011, "Pull requests", 3, 7). A Status section drawn from the row of a page is
+  one component, `RowStatusView` of the module of the shell, for the kinds of the shell and for a control plane of
+  another provider.
   The drawers share how they close and when they give the focus back, `useDrawerClose` and `focusBackLater` of
   `src/renderer/details/drawer-focus.ts`, so that a change of that rule is made once. The sections of a Machine are
   one component, `MachineSections` of `src/renderer/details/machine-details.tsx`, over the pure functions of
@@ -1131,7 +1176,9 @@ the MachinePools, the headline of the status.
   all required, which one function, `viewDoors` of `src/renderer/pages/view-doors.ts`, makes for every page and for
   every panel in the details of the host. One of them, `openList`, opens the page of any kind with the filter by a
   Cluster, by the id of the page, so that a new list adds its id to `ListPage` of
-  `src/common/views/cluster-details.ts`, and its door to the table beside it, and no way of its own. Each way opens
+  `src/common/views/cluster-details.ts`, and its door to the table beside it, and no way of its own. The details of an
+  object have one way for each kind that a view opens, as `openMachineDeployment`, which the list of the MachineSets
+  takes: a link to a kind with no way yet adds its member there, and never navigates by itself. Each way opens
   its page with the one parameter that it names, so that it clears a filter and the details that were open there; a
   page puts its own way in the place of the one that it opens in itself, as the page of the MachinePools opens the
   details of a pool with its own parameter and keeps its filter (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, P3, P9,
@@ -1874,8 +1921,10 @@ logged by either process:
   list and the details of a Cluster whose namespace the page does not read, with
   no reload, also in a namespace that the filter adds; and that the Custom
   Resources tree of the host has no entry for the Clusters, the Machines, the
-  MachineDeployments, the MachinePools, the KubeadmControlPlanes and the
-  ClusterClasses. It records the
+  MachineDeployments, the MachineSets, the MachinePools, the
+  KubeadmControlPlanes and the ClusterClasses, while the entries of the
+  MachineHealthChecks and of the KubeadmControlPlaneTemplates, which have no
+  page, show that the group of each is there. It records the
   requests of the renderer, and fails when one to the groups that the view reads
   is not a GET, or when an object of the fixtures has another version after the
   session than before, or than the one that the answer to the last write of the
@@ -2176,7 +2225,7 @@ logged by either process:
   Freelens, on the definitions and the fixtures"), at 1280 by 900 CSS pixels,
   on the cluster of the definitions with the namespaces of every state
   selected, against `overview-expectations.ts`, whose expectations of each
-  state it adds up: the root entry and its seven children, the overview active,
+  state it adds up: the root entry and its eight children, the overview active,
   its title and the namespace filter of the host, whose choice the requests of
   the frame show, with no watch that waits with no answer and one watch over the
   whole cluster for each kind of the list, which it checks again before the

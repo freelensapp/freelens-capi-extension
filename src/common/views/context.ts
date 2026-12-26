@@ -186,6 +186,9 @@ export interface ContextIndex {
   readonly machinesByController: ReadonlyMap<string, readonly MachineObject[]>;
   readonly machineSetsByController: ReadonlyMap<string, readonly MachineSetObject[]>;
   readonly machineSetsByCluster: ReadonlyMap<string, readonly MachineSetObject[]>;
+  // The MachineDeployments by `<namespace>/<name>`, which the controller reference of a MachineSet names in its
+  // namespace (SPEC-0009, fact 3).
+  readonly deployments: ReadonlyMap<string, MachineDeploymentObject>;
   readonly deploymentsByCluster: ReadonlyMap<string, readonly MachineDeploymentObject[]>;
   readonly poolsByCluster: ReadonlyMap<string, readonly MachinePoolObject[]>;
   readonly checksByNamespace: ReadonlyMap<string, readonly MachineHealthCheckObject[]>;
@@ -453,6 +456,7 @@ export function indexContext(objects: ContextObjects): ContextIndex {
   const { reads } = objects;
   const machines = readItems(reads, objects.machines);
   const machineSets = readItems(reads, objects.machineSets);
+  const machineDeployments = readItems(reads, objects.machineDeployments);
   const controlPlanes = byKindAndName(reads, objects.controlPlanes);
 
   const checksByNamespace = new Map<string, MachineHealthCheckObject[]>();
@@ -477,6 +481,10 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     if (reference !== undefined) push(clustersByClass, scoped(reference.namespace, reference.name), item);
   }
 
+  const deployments = new Map<string, MachineDeploymentObject>();
+
+  for (const item of machineDeployments) deployments.set(scoped(namespaceOf(item), nameOf(item) ?? ""), item);
+
   return {
     objects,
     clusters,
@@ -485,7 +493,8 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     machinesByController: byController(machines),
     machineSetsByController: byController(machineSets),
     machineSetsByCluster: byClusterLabel(machineSets),
-    deploymentsByCluster: byClusterLabel(readItems(reads, objects.machineDeployments)),
+    deployments,
+    deploymentsByCluster: byClusterLabel(machineDeployments),
     poolsByCluster: byClusterLabel(readItems(reads, objects.machinePools)),
     checksByNamespace,
     classes,
@@ -643,9 +652,9 @@ export function inputStateOf(reads: ReadsState, key: string | undefined, namespa
 
 // The Machines that an owner controls in its namespace, by the owner reference with `controller` set and never by a
 // label, whose value can be a hash of a name longer than 63 characters (SPEC-0001, R3.6), or how they are not given;
-// none for a cluster that serves no Machines. The parts of a Cluster, the row of a MachinePool, or of a control plane, of
-// its own list and the Machines section of the details of a MachinePool find them here, so that one object has the same
-// Machines in each (SPEC-0010, SPEC-0011, "What the view reads"; SPEC-0010, P9).
+// none for a cluster that serves no Machines. The parts of a Cluster, the row of a MachinePool, of a MachineSet, or of a
+// control plane, of its own list and the Machines section of the details of a MachinePool find them here, so that one
+// object has the same Machines in each (SPEC-0009, SPEC-0010, SPEC-0011, "What the view reads"; SPEC-0010, P9).
 export function controlledMachinesOf(
   index: ContextIndex,
   owner: KubeObjectData,
@@ -1019,8 +1028,8 @@ export interface MachineRow {
   readonly controllersReadOnce: number | undefined;
 }
 
-// The Cluster that `spec.clusterName` of an object names in its namespace, a Machine (SPEC-0008, fact 2) or a
-// MachinePool (SPEC-0010, "The list", Cluster), from the index.
+// The Cluster that `spec.clusterName` of an object names in its namespace, a Machine (SPEC-0008, fact 2), a MachinePool
+// (SPEC-0010, "The list", Cluster), a MachineDeployment or a MachineSet (SPEC-0009, fact 2), from the index.
 function clusterOfNamed(index: ContextIndex, object: KubeObjectData, namespace: string): MachineClusterInput {
   const state = inputStateOf(index.objects.reads, index.objects.clusters?.key, namespace);
 
@@ -1060,12 +1069,12 @@ interface GivenByReference {
   readonly of: Pick<StatusContext, "role" | "contract" | "provider">;
 }
 
-// The context of the status model for one object of a list, a Machine, a MachineDeployment, a MachinePool or a control
-// plane (SPEC-0003, "What it takes and returns"): `now`, its Cluster, the MachineHealthChecks of its namespace and the
-// controllers, and, for a kind with replicas, the Machines that it counts, each given when read, else marked and never
-// given empty, so that the model notes what it was not given. The result and the conditions come through the memo under
-// the key of `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How a view uses it"). The
-// row is pending while one of its inputs is still loading (SPEC-0004, P19).
+// The context of the status model for one object of a list, a Machine, a MachineSet, a MachineDeployment, a MachinePool
+// or a control plane (SPEC-0003, "What it takes and returns"): `now`, its Cluster, the MachineHealthChecks of its
+// namespace and the controllers, and, for a kind with replicas, the Machines that it counts, each given when read, else
+// marked and never given empty, so that the model notes what it was not given. The result and the conditions come
+// through the memo under the key of `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How
+// a view uses it"). The row is pending while one of its inputs is still loading (SPEC-0004, P19).
 function rowResultOf(
   index: ContextIndex,
   object: KubeObjectData,
@@ -1157,6 +1166,68 @@ export function machinePoolRowOf(
   return { pool, ...rowResultOf(index, pool, now, memo, { machines }) };
 }
 
+// The MachineDeployment that controls a MachineSet of the list, as the view read it (SPEC-0009, P4, P11): none for a
+// MachineSet that no MachineDeployment controls, the object read, or how it is not given, with its name, which the
+// owner reference holds: the MachineDeployments still loading, held back (SPEC-0004, P25), not read in its namespace
+// (P19), not served by the cluster, or none of that name in the namespace, which was read.
+export type MachineSetOwner =
+  | { readonly state: "stand-alone" }
+  | { readonly state: "given"; readonly name: string; readonly object: MachineDeploymentObject }
+  | { readonly state: Exclude<InputState, "given"> | "not-served" | "not-found"; readonly name: string };
+
+function machineSetOwnerOf(index: ContextIndex, set: MachineSetObject, namespace: string): MachineSetOwner {
+  const controller = ownersOf(set).find(
+    (owner) => owner.controller && owner.group === "cluster.x-k8s.io" && owner.kind === "MachineDeployment",
+  );
+
+  if (controller === undefined) return { state: "stand-alone" };
+
+  const { name } = controller;
+  const { reads, machineDeployments } = index.objects;
+  const state = inputStateOf(reads, machineDeployments.key, namespace);
+
+  if (state !== "given") return { state, name };
+
+  const object = index.deployments.get(scoped(namespace, name));
+
+  return object === undefined ? { state: "not-found", name } : { state, name, object };
+}
+
+// A MachineSet of the list with what the model computes for it (SPEC-0009, "What the view reads", "The lists";
+// SPEC-0003, "What it takes and returns": a MachineSet takes its Cluster, the Machines that it controls, the
+// MachineHealthChecks of its namespace and the controllers).
+export interface MachineSetRow {
+  readonly set: MachineSetObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // An input of the model is not loaded yet: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  readonly cluster: MachineClusterInput;
+  readonly inputs: Readonly<Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>>>;
+  // The time of a read of the providers that is not followed (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+  // The MachineDeployment that controls it, for the columns MachineDeployment and Revision (SPEC-0009, P4). It is no
+  // input of the model, which takes none for a MachineSet, so the row does not wait for it.
+  readonly owner: MachineSetOwner;
+}
+
+// The row of one MachineSet of the list, and what the row of its MachineDeployment says of the current one: beside what
+// every row takes, the Machines that it controls, not given while they are not read, never given empty, so that its
+// activity reads Unknown and never Idle (SPEC-0009, "The states that are not the happy one", Restricted; SPEC-0003,
+// P1). It is the context that the details of its Cluster give a MachineSet that the Cluster owns (`ownedSetsOf`), and
+// that the tree gives every one, so that a MachineSet reads on its page as it reads there.
+export function machineSetRowOf(
+  index: ContextIndex,
+  set: MachineSetObject,
+  now: number,
+  memo: StatusMemo,
+): MachineSetRow {
+  const namespace = namespaceOf(set) ?? "";
+  const machines = controlledMachinesOf(index, set, "cluster.x-k8s.io", namespace);
+
+  return { set, ...rowResultOf(index, set, now, memo, { machines }), owner: machineSetOwnerOf(index, set, namespace) };
+}
+
 // A MachineDeployment of the list with what the model computes for it (SPEC-0009, "What the view reads", "The lists";
 // SPEC-0003, "What it takes and returns": a MachineDeployment takes its Cluster, the Machines of the MachineSets that it
 // controls, the MachineHealthChecks of its namespace and the controllers).
@@ -1206,12 +1277,7 @@ export function machineDeploymentRowOf(
   return {
     deployment,
     ...result,
-    current:
-      current === undefined
-        ? undefined
-        : rowResultOf(index, current, now, memo, {
-            machines: controlledMachinesOf(index, current, "cluster.x-k8s.io", namespace),
-          }).status,
+    current: current === undefined ? undefined : machineSetRowOf(index, current, now, memo).status,
   };
 }
 

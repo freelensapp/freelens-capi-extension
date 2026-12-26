@@ -34,6 +34,8 @@ import {
   machinePageKinds,
   machinePoolPageKinds,
   machinePoolsKind,
+  machineSetPageKinds,
+  machineSetsKind,
   pageKinds,
 } from "./page-stores";
 
@@ -486,58 +488,59 @@ describe("the kinds of the list of the MachinePools (SPEC-0010, What the view re
   });
 });
 
+// The templates that the MachineDeployments and the MachineSets of their pages name (SPEC-0009, "The reads", P12).
+const DEV_TEMPLATE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate";
+const KUBEADM_TEMPLATE = "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate";
+const OTHER_TEMPLATE = "bootstrap.cluster.x-k8s.io/ExampleConfigTemplate";
+
+// The definition of the KubeadmConfigTemplates, with the labels of the release, so that the kind resolves and has a
+// store: neither page reads it all the same (P12).
+const KUBEADM_TEMPLATES = definition(
+  "kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io",
+  "bootstrap.cluster.x-k8s.io",
+  "KubeadmConfigTemplate",
+  {
+    "cluster.x-k8s.io/v1beta1": "v1beta1",
+    "cluster.x-k8s.io/v1beta2": "v1beta2",
+    "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+  },
+);
+
+// The template of the bootstrap config of a provider other than kubeadm, a kind made for the tests as that config is.
+const OTHER_TEMPLATE_API = {
+  ...OTHER_BOOTSTRAP_API,
+  kind: "ExampleConfigTemplate",
+  apiBase: "/apis/bootstrap.cluster.x-k8s.io/v1beta2/exampleconfigtemplates",
+};
+const OTHER_TEMPLATES = definition(
+  "exampleconfigtemplates.bootstrap.cluster.x-k8s.io",
+  "bootstrap.cluster.x-k8s.io",
+  "ExampleConfigTemplate",
+  { "cluster.x-k8s.io/v1beta2": "v1beta2" },
+);
+
+// The host of a cluster that serves the templates of the development provider, the KubeadmConfigTemplates and a
+// bootstrap template of another provider too, with their definitions.
+function serveTemplates(definitions = [...DEFINITIONS, ...DEV_DEFINITIONS, KUBEADM_TEMPLATES, OTHER_TEMPLATES]) {
+  const provider = {
+    kubeadmConfigTemplates: new FakeStore(TREE_APIS.kubeadmConfigTemplates),
+    devMachineTemplates: new FakeStore(TREE_APIS.devMachineTemplates),
+    others: new FakeStore(OTHER_TEMPLATE_API),
+  };
+
+  host.reset();
+  stores = serve(undefined, definitions);
+  host.registerApi(TREE_APIS.kubeadmConfigTemplates, provider.kubeadmConfigTemplates);
+  host.registerApi(TREE_APIS.devMachineTemplates, provider.devMachineTemplates);
+  host.registerApi(OTHER_TEMPLATE_API, provider.others);
+  return provider;
+}
+
 // The kinds that the page of the MachineDeployments reads beside its rows (SPEC-0009, "What the view reads", "The
 // reads", P12; SPEC-0004, P3, P19): the Clusters, the MachineSets, the Machines and the MachineHealthChecks, for the
 // status model, and the kinds of template of a provider that the MachineDeployments read name, each store once, but the
 // KubeadmConfigTemplate, which the tree alone lists.
 describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the view reads, The reads, P12)", () => {
-  const DEV_TEMPLATE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate";
-  const KUBEADM_TEMPLATE = "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate";
-  const OTHER_TEMPLATE = "bootstrap.cluster.x-k8s.io/ExampleConfigTemplate";
-
-  // The definition of the KubeadmConfigTemplates, with the labels of the release, so that the kind resolves and has a
-  // store: the page reads it all the same for no MachineDeployment (P12).
-  const KUBEADM_TEMPLATES = definition(
-    "kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io",
-    "bootstrap.cluster.x-k8s.io",
-    "KubeadmConfigTemplate",
-    {
-      "cluster.x-k8s.io/v1beta1": "v1beta1",
-      "cluster.x-k8s.io/v1beta2": "v1beta2",
-      "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
-    },
-  );
-
-  // The template of the bootstrap config of a provider other than kubeadm, a kind made for the tests as that config is.
-  const OTHER_TEMPLATE_API = {
-    ...OTHER_BOOTSTRAP_API,
-    kind: "ExampleConfigTemplate",
-    apiBase: "/apis/bootstrap.cluster.x-k8s.io/v1beta2/exampleconfigtemplates",
-  };
-  const OTHER_TEMPLATES = definition(
-    "exampleconfigtemplates.bootstrap.cluster.x-k8s.io",
-    "bootstrap.cluster.x-k8s.io",
-    "ExampleConfigTemplate",
-    { "cluster.x-k8s.io/v1beta2": "v1beta2" },
-  );
-
-  // The host of a cluster that serves the templates of the development provider, the KubeadmConfigTemplates and a
-  // bootstrap template of another provider too, with their definitions.
-  function serveDeployments(definitions = [...DEFINITIONS, ...DEV_DEFINITIONS, KUBEADM_TEMPLATES, OTHER_TEMPLATES]) {
-    const provider = {
-      kubeadmConfigTemplates: new FakeStore(TREE_APIS.kubeadmConfigTemplates),
-      devMachineTemplates: new FakeStore(TREE_APIS.devMachineTemplates),
-      others: new FakeStore(OTHER_TEMPLATE_API),
-    };
-
-    host.reset();
-    stores = serve(undefined, definitions);
-    host.registerApi(TREE_APIS.kubeadmConfigTemplates, provider.kubeadmConfigTemplates);
-    host.registerApi(TREE_APIS.devMachineTemplates, provider.devMachineTemplates);
-    host.registerApi(OTHER_TEMPLATE_API, provider.others);
-    return provider;
-  }
-
   function deployments(): KubeObjectData[] {
     return ["healthy", "rolling-out"].flatMap((state) =>
       ofKind<KubeObjectData>(fixtureSet(state), "MachineDeployment"),
@@ -549,7 +552,7 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
   }
 
   it("are the Clusters, the MachineSets, the Machines, the MachineHealthChecks and the infrastructure machine templates that the MachineDeployments name, at the version of their contract, each store once, with what each feeds, and no kind and no store of the KubeadmConfigTemplate that each names", () => {
-    const provider = serveDeployments();
+    const provider = serveTemplates();
     const kinds = deploymentKindsOf(deployments());
 
     expect(kinds.readKinds.map((kind) => [kind.kind, kind.feeds])).toEqual([
@@ -602,7 +605,7 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
   });
 
   it("add the bootstrap template of another provider that a MachineDeployment names, at the version of its contract, and sort the names that ask for a definition", () => {
-    const provider = serveDeployments();
+    const provider = serveTemplates();
     const [first, ...others] = deployments();
     const named = structuredClone(first) as unknown as {
       spec: { template: { spec: { bootstrap: { configRef: object } } } };
@@ -627,7 +630,7 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
   });
 
   it("name no template while no MachineDeployment is read", () => {
-    serveDeployments();
+    serveTemplates();
 
     const kinds = deploymentKindsOf([]);
 
@@ -667,7 +670,7 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
 
   it("give a template whose definition is pending, or names no version of the contract, no store, and keep its resolution", () => {
     // The store of definitions has not answered yet: the kind is pending.
-    serveDeployments();
+    serveTemplates();
     runInAction(() => {
       host.crdStore.isLoaded = false;
       host.crdStore.items = [];
@@ -686,7 +689,7 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
     ]);
 
     // A definition with no contract label names no version that the extension knows.
-    serveDeployments([
+    serveTemplates([
       ...DEFINITIONS,
       definition(
         "devmachinetemplates.infrastructure.cluster.x-k8s.io",
@@ -1078,6 +1081,134 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       expect(asked.mock.calls).toEqual([["controlplane.cluster.x-k8s.io", "KamajiControlPlane"]]);
     },
   );
+});
+
+// The kinds that the page of the MachineSets reads beside its rows (SPEC-0009, "What the view reads", "The reads", P4,
+// P12): the Clusters, the Machines and the MachineHealthChecks, for the status model, the MachineDeployments, for the
+// two columns of the rollout, and the kinds of template of a provider that the MachineSets read name, each store once,
+// but the KubeadmConfigTemplate, which the tree alone lists.
+describe("the kinds of the list of the MachineSets (SPEC-0009, What the view reads, The reads, P12)", () => {
+  function sets(): KubeObjectData[] {
+    return ["healthy", "rolling-out"].flatMap((state) => ofKind<KubeObjectData>(fixtureSet(state), "MachineSet"));
+  }
+
+  function setKindsOf(items: readonly KubeObjectData[]) {
+    return machineSetPageKinds(items, stores.machineSets as unknown as PageStore, new DefinitionReads());
+  }
+
+  // The stores of the page while no template is read, in its order.
+  const withoutTemplates = () => [
+    stores.machineSets,
+    stores.clusters,
+    stores.machineDeployments,
+    stores.machines,
+    stores.healthChecks,
+  ];
+
+  it("are the Clusters, the MachineDeployments, the Machines, the MachineHealthChecks and the infrastructure machine templates that the MachineSets name, at the version of their contract, each store once, with what each feeds, and no KubeadmConfigTemplate", () => {
+    const provider = serveTemplates();
+    const kinds = setKindsOf(sets());
+
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.feeds])).toEqual([
+      ["Cluster", "set-clusters"],
+      ["MachineDeployment", "set-owners"],
+      ["Machine", "machines"],
+      ["MachineHealthCheck", "health-checks"],
+      ["DevMachineTemplate", "deployment-templates"],
+    ]);
+    expect(kinds.clusters.store).toBe(stores.clusters);
+    expect(kinds.machineDeployments.store).toBe(stores.machineDeployments);
+    expect(kinds.machines.store).toBe(stores.machines);
+    expect(kinds.healthChecks.store).toBe(stores.healthChecks);
+    expect(kinds.referenceIds).toEqual([DEV_TEMPLATE]);
+    expect([...kinds.templates.keys()]).toEqual([DEV_TEMPLATE]);
+    expect(kinds.templates.get(DEV_TEMPLATE)?.store).toBe(provider.devMachineTemplates);
+    expect(kinds.templates.get(DEV_TEMPLATE)?.resolution).toMatchObject({
+      state: "resolved",
+      apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+    });
+    // Each MachineSet names a KubeadmConfigTemplate, whose definition resolves and whose store the host has: no kind of
+    // the page all the same (P12).
+    expect(kinds.templates.has(KUBEADM_TEMPLATE)).toBe(false);
+    // The rows first, then the kinds in the order in which the page names them, and no kind that no rule of the model
+    // of a MachineSet reads.
+    expect(kinds.stores).toEqual([...withoutTemplates(), provider.devMachineTemplates]);
+  });
+
+  it("are the MachineSets themselves as the rows, under their group and their resource", () => {
+    expect(machineSetsKind(stores.machineSets as unknown as PageStore)).toEqual({
+      store: stores.machineSets,
+      kind: "MachineSet",
+      noun: "MachineSets",
+      feeds: "rows",
+      group: "cluster.x-k8s.io",
+      resource: "machinesets",
+    });
+  });
+
+  it("add the bootstrap template of another provider that a MachineSet names, and sort the names that ask for a definition", () => {
+    const provider = serveTemplates();
+    const [first, ...others] = sets();
+    const named = structuredClone(first) as unknown as {
+      spec: { template: { spec: { bootstrap: { configRef: object } } } };
+    };
+
+    named.spec.template.spec.bootstrap.configRef = {
+      apiGroup: "bootstrap.cluster.x-k8s.io",
+      kind: "ExampleConfigTemplate",
+      name: "example",
+    };
+
+    const kinds = setKindsOf([named as unknown as KubeObjectData, ...others]);
+
+    expect(kinds.referenceIds).toEqual([OTHER_TEMPLATE, DEV_TEMPLATE]);
+    expect(kinds.templates.get(OTHER_TEMPLATE)).toMatchObject({
+      feeds: "deployment-templates",
+      resolution: { state: "resolved", apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2" },
+    });
+    expect(kinds.templates.get(OTHER_TEMPLATE)?.store).toBe(provider.others);
+    expect(kinds.stores).not.toContain(provider.kubeadmConfigTemplates);
+  });
+
+  it("name no template while no MachineSet is read", () => {
+    serveTemplates();
+
+    const kinds = setKindsOf([]);
+
+    expect(kinds.referenceIds).toEqual([]);
+    expect(kinds.templates.size).toBe(0);
+    expect(kinds.stores).toEqual(withoutTemplates());
+  });
+
+  it("give a kind that the cluster does not serve no store, and keep it among the kinds, so that the context says it as not served", () => {
+    host.reset();
+    stores = serve(["machineSets"], [...DEFINITIONS, ...DEV_DEFINITIONS]);
+
+    const kinds = setKindsOf(sets());
+
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.store])).toEqual([
+      ["Cluster", undefined],
+      ["MachineDeployment", undefined],
+      ["Machine", undefined],
+      ["MachineHealthCheck", undefined],
+      ["DevMachineTemplate", undefined],
+    ]);
+    expect(kinds.stores).toEqual([stores.machineSets]);
+  });
+
+  it("give a template whose definition is pending no store, and keep its resolution", () => {
+    serveTemplates();
+    runInAction(() => {
+      host.crdStore.isLoaded = false;
+      host.crdStore.items = [];
+    });
+
+    const pending = setKindsOf(sets());
+
+    expect(pending.templates.get(DEV_TEMPLATE)?.store).toBeUndefined();
+    expect(pending.templates.get(DEV_TEMPLATE)?.resolution).toMatchObject({ state: "pending" });
+    expect(pending.stores).toEqual(withoutTemplates());
+  });
 });
 
 describe("the kinds of the list of the ClusterClasses (SPEC-0012, What the view reads, The reads, P4, P8, P13)", () => {

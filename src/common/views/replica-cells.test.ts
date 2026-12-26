@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { fixtureSet, ofKind } from "../../../test/fixture-sets";
-import { withMetadata, withSpec, withStatus } from "../../../test/status-objects";
+import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { contextOf, withCondition, withMetadata, withSpec, withStatus } from "../../../test/status-objects";
+import { conditionsOf, statusOf } from "../status/index";
 import {
   clusterCell,
   countersOf,
   fractionOf,
   MACHINE_DEPLOYMENT_WORKERS,
   NOT_WRITTEN,
+  replicaHealthCell,
+  replicasSetByOwner,
   replicasSetByTopology,
+  replicasStatusCell,
   versionCell,
 } from "./replica-cells";
 import { REPLICA_WORDS } from "./words";
@@ -16,9 +20,9 @@ import type { ClusterObject, KubeObjectData } from "../status/index";
 import type { MachineClusterInput } from "./context";
 
 // The cases of the cells that the kinds with replicas share (SPEC-0009, "Tests", "Unit", P3, P8; SPEC-0010, P5, P7), on
-// the MachineDeployments of the fixtures of SPEC-0002, and on objects that a case changes for what no set holds. The
-// same cells on a MachinePool, with the unit that its field gives and "set outside Cluster API", are in
-// `machine-pool-cells.test.ts`.
+// the MachineDeployments and the MachineSets of the fixtures of SPEC-0002, and on objects that a case changes for what
+// no set holds. The same cells on a MachinePool, with the unit that its field gives and "set outside Cluster API", are
+// in `machine-pool-cells.test.ts`, and those of each MachineSet of the fixtures in `machine-set-cells.test.ts`.
 
 const HEALTHY = "freelens-capi-healthy";
 
@@ -177,6 +181,48 @@ describe("who sets the replicas (P8)", () => {
       search: ["set by the topology of its Cluster", "Autoscaler bounds: a few to 5"],
     });
     expect(setBy(deployment, { object: cluster }).bounds).toBeUndefined();
+  });
+});
+
+// The one MachineSet of a set.
+function setOf(state: string): KubeObjectData {
+  const [set, ...others] = ofKind<KubeObjectData>(fixtureSet(state), "MachineSet");
+
+  if (set === undefined || others.length > 0) throw new Error(`not one MachineSet in ${state}`);
+  return set;
+}
+
+describe("who sets the replicas of a MachineSet (P8)", () => {
+  const min = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
+  const max = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
+  const annotated = (annotations: Record<string, string>) => withMetadata(setOf("healthy"), { annotations });
+
+  it("says set by its MachineDeployment while one controls it, and no bounds, whatever its annotations", () => {
+    for (const set of [setOf("healthy"), annotated({ [min]: "1", [max]: "5" })]) {
+      expect(replicasSetByOwner(set, true)).toEqual({
+        answers: [{ text: "set by its MachineDeployment", tooltip: [], target: "controller" }],
+        text: "set by its MachineDeployment",
+        tooltip: [],
+        bounds: undefined,
+        search: ["set by its MachineDeployment"],
+        pending: false,
+      });
+    }
+  });
+
+  it("gives no answer while none controls it, with the bounds of its own annotations, each as written", () => {
+    const none = { answers: [], text: undefined, tooltip: [], pending: false };
+
+    expect(replicasSetByOwner(setOf("no-status"), false)).toEqual({ ...none, bounds: undefined, search: [] });
+    expect(replicasSetByOwner(annotated({ [min]: "1", [max]: "5" }), false)).toMatchObject({
+      ...none,
+      bounds: { text: "Autoscaler bounds: 1 to 5" },
+      search: ["Autoscaler bounds: 1 to 5"],
+    });
+    expect(replicasSetByOwner(annotated({ [min]: "a few" }), false).bounds?.text).toBe(
+      "Autoscaler bounds: a few to N/A",
+    );
+    expect(replicasSetByOwner(annotated({ [max]: "5" }), false).bounds?.text).toBe("Autoscaler bounds: N/A to 5");
   });
 });
 
@@ -369,5 +415,79 @@ describe("the Cluster cell (The lists, Cluster)", () => {
       expect(cell).toMatchObject({ text: "N/A", link: false, tooltip: "spec.clusterName is not set" });
       expect(cell.sort[0] > "zzz").toBe(true);
     }
+  });
+});
+
+describe("the Condition of an object that is deleting (The lists, Condition)", () => {
+  const rowOf = (object: KubeObjectData) => ({
+    status: statusOf(object, { now: CAPTURE }),
+    conditions: conditionsOf(object, { now: CAPTURE }),
+    controllersReadOnce: undefined,
+  });
+
+  it("names the kind that the caller gives while Deleting has no message, else the first line of that message", () => {
+    const deleting = setOf("deleting");
+    const silent = withCondition(deleting, "Deleting", { message: "" });
+    const said = withCondition(deleting, "Deleting", { message: "Deleting 2 Machines\n* Machine one" });
+
+    for (const kind of ["MachineDeployment", "MachineSet"]) {
+      expect(replicaHealthCell(kind, rowOf(silent)).lines).toEqual([`No health: the ${kind} is deleting`]);
+      expect(replicaHealthCell(kind, rowOf(said)).lines).toEqual(["Deleting 2 Machines"]);
+      // An object with a health has none of these lines.
+      expect(replicaHealthCell(kind, rowOf(setOf("healthy"))).lines).toEqual([]);
+    }
+  });
+});
+
+describe("the Status of an object whose health rests on its replicas (The lists, Status; SPEC-0005, P10)", () => {
+  // Every input of the model of a MachineSet given, so that its notes are those of the object alone.
+  const context = contextOf({ cluster, machines: [], healthChecks: [] });
+  const cellOf = (object: KubeObjectData) =>
+    replicasStatusCell(statusOf(object, context), conditionsOf(object, context));
+  const flat = (...texts: readonly string[]) => texts.map((text) => ({ indentation: 0, text }));
+
+  it("counts the available of those asked, N/A in the place of a count that is not written", () => {
+    const set = setOf("healthy");
+
+    expect(cellOf(set).text).toBe("2 of 2 Machines available");
+    expect(cellOf(withStatus(set, { availableReplicas: undefined })).text).toBe("N/A of 2 Machines available");
+    expect(cellOf(withSpec(set, { replicas: undefined })).text).toBe("2 of N/A Machines available");
+    expect(cellOf(set).reported).toBe(true);
+  });
+
+  it("has MachinesReady with its message under the text, for the conditions that the caller gives alone", () => {
+    const set = setOf("healthy");
+    const text = "2 of 2 Machines available";
+    const failing = withCondition(set, "MachinesReady", { status: "False", reason: "NotReady", message: "* one" });
+
+    expect(cellOf(set).lines).toEqual(flat(text, "MachinesReady: True, Ready"));
+    expect(cellOf(failing).lines).toEqual(flat(text, "MachinesReady: False, NotReady", "* one"));
+    expect(cellOf(withStatus(set, { conditions: undefined })).lines).toEqual(flat(text));
+    expect(replicasStatusCell(statusOf(failing, context), undefined).lines).toEqual(flat(text));
+  });
+
+  it("is N/A with why for an object with no health: one that is deleting, and one of a kind with no status", () => {
+    const template = {
+      apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+      kind: "KubeadmConfigTemplate",
+      metadata: { name: "a-template", namespace: "default" },
+    } as KubeObjectData;
+
+    expect(cellOf(setOf("deleting"))).toEqual({
+      text: "N/A",
+      lines: flat("No health: it is deleting. The stage of its deletion is in its details."),
+      reported: true,
+    });
+    expect(cellOf(template)).toEqual({ text: "N/A", lines: flat("Its kind has no status."), reported: true });
+  });
+
+  it("is N/A with the note of the model for one whose status is of the wrong type, on which no health rests", () => {
+    const wrong = { ...setOf("healthy"), status: "text" } as unknown as KubeObjectData;
+
+    expect(cellOf(wrong)).toEqual({
+      text: "N/A",
+      lines: flat("The field status holds a value of the wrong type, read as unknown."),
+      reported: true,
+    });
   });
 });

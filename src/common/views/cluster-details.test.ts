@@ -29,8 +29,8 @@ import type { ClusterDetails } from "./cluster-details";
 // subject whatever the number of its kind, the parts and their counters, and the reads that failed in the namespace of
 // the Cluster; and what they say of the Machines for the page of their kind (SPEC-0008, P2, "Changes to the approved
 // specs"): the count of each link "n Machines", the rows that are Machines, and a Machine named in a message; and of
-// the MachineDeployments and the MachinePools, for the doors of the Workers to the pages of theirs (SPEC-0009, P5;
-// SPEC-0010, "The page and its sidebar entry").
+// the MachineDeployments, the MachineSets and the MachinePools, for the doors of the Workers to the pages of theirs
+// (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
 
 type Fields = Record<string, any>;
 
@@ -55,20 +55,32 @@ function detailsOf(states: string[], change?: (cluster: Fields) => void, options
   );
 }
 
-// The doors of the workers of the Cluster of `healthy` (SPEC-0009, P5), whose view read more objects beside its own.
-function doorsOf(more: readonly KubeObject[] = [], options: SourceOptions = {}, served = true) {
-  const objects = hostObjects([...fixtureSet("healthy"), ...more]);
+// The doors of the workers of the Cluster of `healthy` (SPEC-0009, P5), whose view read the objects of its set, or
+// these.
+function doorsOf(
+  given: readonly KubeObject[] = fixtureSet("healthy"),
+  options: SourceOptions = {},
+  notServed: readonly ("machineDeployments" | "machineSets")[] = [],
+) {
+  const objects = hostObjects([...given]);
   const cluster = objects.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
-  const read = sourceOf(objects, options).objects();
-  const index = indexContext(served ? read : { ...read, machineDeployments: { key: undefined, items: [] } });
+  const none = { key: undefined, items: [] };
+  const index = indexContext({
+    ...sourceOf(objects, options).objects(),
+    ...(notServed.includes("machineDeployments") ? { machineDeployments: none } : {}),
+    ...(notServed.includes("machineSets") ? { machineSets: none } : {}),
+  });
 
   return clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []).workers?.doors;
 }
 
-// A MachineDeployment beside that of `healthy`, a copy of it with a name of its own, changed by a function.
-function anotherDeployment(change: (deployment: Fields) => void = () => undefined): KubeObject {
-  const [deployment] = ofKind<KubeObject>(fixtureSet("healthy"), "MachineDeployment");
-  const copy = structuredClone(deployment) as unknown as Fields;
+// An object of a kind beside that of `healthy`, a copy of it with a name of its own, changed by a function.
+function anotherOf(
+  kind: "MachineDeployment" | "MachineSet",
+  change: (object: Fields) => void = () => undefined,
+): KubeObject {
+  const [object] = ofKind<KubeObject>(fixtureSet("healthy"), kind);
+  const copy = structuredClone(object) as unknown as Fields;
 
   copy.metadata.name = "freelens-capi-healthy-md-1";
   change(copy);
@@ -460,58 +472,107 @@ describe("the sections of the details", () => {
     }
   });
 
-  // The doors of the Workers to the pages of the kinds (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
-  it("count the MachineDeployments of the Cluster, those that the page of theirs lists under the filter by the Cluster, for the door of the workers (SPEC-0009, P5)", () => {
-    const door = {
-      page: "machine-deployments",
-      kind: "MachineDeployment",
-      noun: "MachineDeployments",
-      namespace: "freelens-capi-healthy",
-      cluster: "freelens-capi-healthy",
-    };
+  // The doors of the Workers to the pages of the kinds (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the
+  // page of each with its count, in their order.
+  const countsOf = (doors: ReturnType<typeof doorsOf>) => doors?.map(({ page, count }) => [page, count]);
 
-    expect(doorsOf()).toEqual([{ ...door, count: 1 }]);
-    expect(doorsOf([anotherDeployment()])).toEqual([{ ...door, count: 2 }]);
-    expect(detailsOf(["rollout-states"]).workers?.doors.map(({ count }) => count)).toEqual([3]);
+  it("count the MachineDeployments of the Cluster, then its MachineSets, those that the page of each lists under the filter by the Cluster, for the doors of the workers (SPEC-0009, P5)", () => {
+    const own = { namespace: "freelens-capi-healthy", cluster: "freelens-capi-healthy" };
+    const deployments = { page: "machine-deployments", kind: "MachineDeployment", noun: "MachineDeployments", ...own };
+    const sets = { page: "machine-sets", kind: "MachineSet", noun: "MachineSets", ...own };
+    const doorsWith = (...more: readonly KubeObject[]) => doorsOf([...fixtureSet("healthy"), ...more]);
+
+    expect(doorsOf()).toEqual([
+      { ...deployments, count: 1 },
+      { ...sets, count: 1 },
+    ]);
+    expect(doorsWith(anotherOf("MachineDeployment"))).toEqual([
+      { ...deployments, count: 2 },
+      { ...sets, count: 1 },
+    ]);
+    expect(doorsWith(anotherOf("MachineSet"))).toEqual([
+      { ...deployments, count: 1 },
+      { ...sets, count: 2 },
+    ]);
 
     // One of another namespace that names the same Cluster, and one that carries the label of the Cluster and names
     // another, are not of it.
-    const elsewhere = anotherDeployment((deployment) => {
-      deployment.metadata.namespace = "freelens-capi-rolling-out";
-    });
-    const labelled = anotherDeployment((deployment) => {
-      deployment.spec.clusterName = "freelens-capi-rolling-out";
-    });
+    for (const kind of ["MachineDeployment", "MachineSet"] as const) {
+      const elsewhere = anotherOf(kind, (object) => {
+        object.metadata.namespace = "freelens-capi-rolling-out";
+      });
+      const labelled = anotherOf(kind, (object) => {
+        object.spec.clusterName = "freelens-capi-rolling-out";
+      });
 
-    expect(labelled.metadata.labels?.["cluster.x-k8s.io/cluster-name"]).toBe("freelens-capi-healthy");
-    expect(doorsOf([elsewhere, labelled])).toEqual([{ ...door, count: 1 }]);
+      expect(labelled.metadata.labels?.["cluster.x-k8s.io/cluster-name"]).toBe("freelens-capi-healthy");
+      expect(countsOf(doorsWith(elsewhere, labelled))).toEqual([
+        ["machine-deployments", 1],
+        ["machine-sets", 1],
+      ]);
+    }
   });
 
-  it("leave the door to the MachineDeployments out of the workers of a Cluster that has none, once they were read (SPEC-0009, P5)", () => {
+  it.each([
+    ["rolling-out", 1, 2],
+    // One that its Cluster owns, and no MachineDeployment, among them.
+    ["machine-without-node", 1, 2],
+    ["rollout-states", 3, 4],
+  ])(
+    "count every MachineSet of the Cluster of %s, whatever controls it: %d and %d (SPEC-0009, P5)",
+    (state, deployments, sets) => {
+      expect(countsOf(detailsOf([state]).workers?.doors)).toEqual([
+        ["machine-deployments", deployments],
+        ["machine-sets", sets],
+      ]);
+    },
+  );
+
+  it("leave the door to a kind out of the workers of a Cluster that has none of it, once that kind was read (SPEC-0009, P5)", () => {
     const { workers } = detailsOf(["machine-pools"]);
+    const without = (kind: string) => doorsOf(fixtureSet("healthy").filter((object) => object.kind !== kind));
 
     expect(workers?.rows.map((row) => row.kind)).toContain("MachinePool");
+    // The MachinePool of the set has a door of its own (SPEC-0010).
     expect(workers?.doors.map(({ page }) => page)).toEqual(["machine-pools"]);
+    expect(countsOf(without("MachineDeployment"))).toEqual([["machine-sets", 1]]);
+    expect(countsOf(without("MachineSet"))).toEqual([["machine-deployments", 1]]);
   });
 
-  it("give the door to the MachineDeployments no count while they load and when the view did not read them (SPEC-0009, P5)", () => {
-    for (const doors of [
-      doorsOf([], { pending: ["machineDeployments"] }),
-      doorsOf([], { failures: { machineDeployments: [{ refused: true, message: "forbidden" }] } }),
-    ]) {
-      expect(doors?.map(({ page, count }) => [page, count])).toEqual([["machine-deployments", undefined]]);
+  it("give the door to a kind no count while it loads and when the view did not read it (SPEC-0009, P5)", () => {
+    for (const [kind, expected] of [
+      [
+        "machineDeployments",
+        [
+          ["machine-deployments", undefined],
+          ["machine-sets", 1],
+        ],
+      ],
+      [
+        "machineSets",
+        [
+          ["machine-deployments", 1],
+          ["machine-sets", undefined],
+        ],
+      ],
+    ] as const) {
+      const refused = { failures: { [kind]: [{ refused: true, message: "forbidden" }] } };
+
+      expect(countsOf(doorsOf(undefined, { pending: [kind] }))).toEqual(expected);
+      expect(countsOf(doorsOf(undefined, refused))).toEqual(expected);
     }
     // A namespace that the namespace filter does not select is not read (SPEC-0004, P19), whatever the kind.
-    expect(
-      doorsOf([], { loaded: ["freelens-capi-healthy"], filter: [] })?.map(({ page, count }) => [page, count]),
-    ).toEqual([
+    expect(countsOf(doorsOf(undefined, { loaded: ["freelens-capi-healthy"], filter: [] }))).toEqual([
       ["machine-deployments", undefined],
+      ["machine-sets", undefined],
       ["machine-pools", undefined],
     ]);
   });
 
-  it("give no door to the MachineDeployments on a cluster that serves none, whose page has no list to open", () => {
-    expect(doorsOf([], {}, false)).toEqual([]);
+  it("give no door to a kind on a cluster that serves none of it, whose page has no list to open", () => {
+    expect(countsOf(doorsOf(undefined, {}, ["machineDeployments"]))).toEqual([["machine-sets", 1]]);
+    expect(countsOf(doorsOf(undefined, {}, ["machineSets"]))).toEqual([["machine-deployments", 1]]);
+    expect(doorsOf(undefined, {}, ["machineDeployments", "machineSets"])).toEqual([]);
   });
 
   const POOLS_DOOR = {
@@ -551,7 +612,7 @@ describe("the sections of the details", () => {
     const none = detailsOf(["healthy"]);
 
     expect(none.workers?.rows.length).toBeGreaterThan(0);
-    expect(none.workers?.doors.map(({ page }) => page)).toEqual(["machine-deployments"]);
+    expect(none.workers?.doors.map(({ page }) => page)).toEqual(["machine-deployments", "machine-sets"]);
   });
 
   it("count for the door the MachinePools that the page lists under its chip, by spec.clusterName in the namespace of the Cluster, and never one of another Cluster or of another namespace", () => {

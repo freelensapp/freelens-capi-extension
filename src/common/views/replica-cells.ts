@@ -3,27 +3,31 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The cells that the lists of the kinds with replicas share (SPEC-0009, "The lists", P3, P8; SPEC-0010, "The list",
-// P5, P7), and the rules under them, which the rows of their details read too (`replica-sections.ts`; SPEC-0010, P2),
-// so that an object reads alike in both. They are pure functions of the plain data of an object and of how the view
-// read its Cluster: the counters, a number of a desired one, who sets the replicas, from the topology of the Cluster,
-// with the bounds of an autoscaler, the version wanted with the versions reported, and the Cluster of the object. They
-// are facts of the spec and of the status, never a state: no health, no activity and no tone comes from here
-// (SPEC-0003, "How a view uses it"). What a kind alone has stays with its own cells, as the field that gives the word
-// of the counters of a MachinePool and "set outside Cluster API" do (`machine-pool-cells.ts`).
+// The cells that the lists of the kinds with replicas share (SPEC-0009, "The lists", P3, P6, P8; SPEC-0010, "The
+// list", P5, P7), and the rules under them, which the rows of their details read too (`replica-sections.ts`; SPEC-0010,
+// P2), so that an object reads alike in both. They are pure functions of the plain data of an object and of how the
+// view read its Cluster: the counters, a number of a desired one, who sets the replicas, the topology of the Cluster or
+// the MachineDeployment of a MachineSet, with the bounds of an autoscaler, the version wanted with the versions
+// reported, and the Cluster of the object. They are facts of the spec and of the status, never a state. The marks of
+// state of a row come from what the status model returns for its object, and from nothing else (SPEC-0003, "How a view
+// uses it"): the Condition with the words of a deletion, the Status of an object whose health rests on its replicas,
+// which the tree shares too, and the words that the search matches. What a kind alone has stays with its own cells, as
+// the field that gives the word of the counters of a MachinePool and "set outside Cluster API" do
+// (`machine-pool-cells.ts`).
 
-import { countIn } from "./cluster-cells";
+import { conditionLines, conditionOf, countIn, headlineOf, healthCell } from "./cluster-cells";
+import { noBasisWords } from "./cluster-details";
 import { clusterLinkWords } from "./machine-cells";
 import { annotationOf, countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import { MACHINE_WORDS, REPLICA_WORDS } from "./words";
+import { MACHINE_WORDS, NO_HEALTH_WORDS, REPLICA_WORDS } from "./words";
 
-import type { KubeObjectData } from "../status/index";
-import type { CountedUnit } from "./cluster-cells";
-import type { MachineClusterInput } from "./context";
+import type { ConditionsResult, KubeObjectData, ObjectStatus } from "../status/index";
+import type { ActivityCell, CountedUnit, FlatLine, HealthCell, StatusCell } from "./cluster-cells";
+import type { MachineClusterInput, MachineRow } from "./context";
 import type { ClusterCell } from "./machine-cells";
 
 // A name that sorts after every name, for a cell with none (SPEC-0004, P28).
-const LAST = "\uffff";
+export const LAST = "\uffff";
 
 // The label that a topology gives what it owns (SPEC-0001, R4.50 to R4.52), and the two annotations of the bounds of an
 // autoscaler (api/core/v1beta2/common_types.go:33, 195, 205).
@@ -169,6 +173,16 @@ export function replicasSetByTopology(
   return setByOf(object, topologyAnswer(object, cluster, workers));
 }
 
+// Who sets the replicas of a MachineSet (SPEC-0009, P8): its MachineDeployment, while one controls it, by the owner
+// reference alone, whether the view read that MachineDeployment or not, and then with no bounds, since the MachineSet
+// carries the annotations of its MachineDeployment as a copy (fact 5); while none controls it, no answer, and the
+// bounds that its own annotations give.
+export function replicasSetByOwner(object: KubeObjectData, controlled: boolean): ReplicasSetBy {
+  return controlled
+    ? setByAnswers(undefined, [{ text: REPLICA_WORDS.setByOwner, tooltip: [], target: "controller" }])
+    : setByOf(object, undefined);
+}
+
 // The counters (SPEC-0004, P8; SPEC-0009, "The lists"; SPEC-0010, "The list", Replicas)
 
 // The word of what the counters of an object count (SPEC-0010, P4), or that its read is pending, when the spinner of
@@ -220,6 +234,27 @@ export function fractionOf(
   return {
     text: part === undefined && desired === undefined ? "N/A" : `${part ?? "N/A"}/${desired ?? "N/A"}`,
     sort: [part ?? Number.POSITIVE_INFINITY, desired ?? Number.POSITIVE_INFINITY],
+  };
+}
+
+// The Replicas of an object whose counters count one unit that the view knows (SPEC-0009, "The lists", Replicas): the
+// available of the desired, as `2/3`; every counter for the tooltip, each in that unit; and who sets the desired, with
+// the bounds of an autoscaler (P8).
+export interface ReplicasCell {
+  readonly text: string;
+  readonly sort: readonly [number, number];
+  readonly counters: readonly { readonly label: string; readonly value: string }[];
+  readonly setBy: ReplicasSetBy;
+}
+
+export function replicasCell(object: KubeObjectData, unit: CountedUnit, setBy: ReplicasSetBy): ReplicasCell {
+  const counters = countersOf(object, unit);
+  const [desired, , , available] = counters;
+
+  return {
+    ...fractionOf(available.count, desired.count),
+    counters: counters.map(({ label, value }) => ({ label, value })),
+    setBy,
   };
 }
 
@@ -349,4 +384,77 @@ export function clusterCell(object: KubeObjectData, cluster: MachineClusterInput
     tooltip: unset ? "spec.clusterName is not set" : clusterLinkWords(cluster, name, namespaceOf(object) ?? ""),
     sort: [unset ? LAST : name, nameOf(object) ?? ""],
   };
+}
+
+// The Condition and the Status (SPEC-0009, "The lists")
+
+// The Condition of an object: the health as `healthCell` gives it, and the lines of the tooltip of its N/A while it is
+// deleting, to which the model gives no health ("The lists", Condition).
+export interface ReplicaHealthCell extends HealthCell {
+  readonly lines: readonly string[];
+}
+
+// The lines are the first of the message of `Deleting` (SPEC-0009, fact 10), or, for an object that is deleting with no
+// message of it yet, that it is.
+export function replicaHealthCell(
+  kind: string,
+  row: Pick<MachineRow, "status" | "conditions" | "controllersReadOnce">,
+): ReplicaHealthCell {
+  const health = healthCell(row.status, row.controllersReadOnce);
+
+  if (health.none !== "deleting") return { ...health, lines: [] };
+
+  const message = conditionOf(row.conditions, "Deleting")?.parsedMessage;
+  const headline = message?.state === "read" ? headlineOf(message) : undefined;
+
+  return { ...health, lines: [headline === undefined || headline === "" ? REPLICA_WORDS.deleting(kind) : headline] };
+}
+
+function flat(text: string): FlatLine {
+  return { indentation: 0, text };
+}
+
+// The Status of an object that no condition sums up and whose health rests on its replicas, as that of a MachineSet
+// does (SPEC-0009, "The lists", Status; SPEC-0005, P10): how many of its Machines are available of those that its spec
+// asks, N/A in the place of a count that is not written; in the tooltip that text, then `MachinesReady` with its
+// message, for the conditions that the caller gives. N/A with why for an object with no health, and for one whose
+// health rests on nothing, since a field of it is of the wrong type. The tree, the list of the MachineSets and the
+// section Status of its details take it from here, so that one MachineSet reads alike in the three.
+export function replicasStatusCell(status: ObjectStatus, conditions: ConditionsResult | undefined): StatusCell {
+  const { health, notes } = status;
+
+  if (health.health === "none") return { text: "N/A", lines: [flat(NO_HEALTH_WORDS[health.because])], reported: true };
+  if (health.restsOn.form !== "replicas") return { text: "N/A", lines: noBasisWords(notes).map(flat), reported: true };
+
+  const { available, replicas } = health.restsOn;
+  const text = `${available ?? "N/A"} of ${replicas ?? "N/A"} Machines available`;
+  const ready = conditionOf(conditions, "MachinesReady");
+
+  return { text, lines: [flat(text), ...(ready === undefined ? [] : conditionLines(ready))], reported: true };
+}
+
+// The search (SPEC-0009, P6)
+
+// The words of a row that the columns of every kind of the spec show, which the search matches next to the fields that
+// `getSearchFields()` of the host gives: the Cluster, the version wanted and the versions reported, the health, stale,
+// each activity with its state, and the text of the Status cell; never the N/A of a cell that has no value. The columns
+// of state of a row whose inputs are still loading give no word.
+export function replicaSearchWords(cells: {
+  readonly cluster: { readonly text: string };
+  readonly version: ReplicaVersionCell;
+  readonly state:
+    | { readonly health: HealthCell; readonly activity: ActivityCell; readonly status: StatusCell }
+    | undefined;
+}): string[] {
+  const { state } = cells;
+
+  return [
+    ...(cells.cluster.text === "N/A" ? [] : [cells.cluster.text]),
+    ...(cells.version.wanted === undefined ? [] : [cells.version.wanted]),
+    ...cells.version.reported,
+    ...(state?.health.mark === undefined ? [] : [state.health.mark.word]),
+    ...(state !== undefined && state.health.stale.length > 0 ? ["stale"] : []),
+    ...(state?.activity.marks ?? []).flatMap((mark) => [mark.word, ...(mark.state === undefined ? [] : [mark.state])]),
+    ...(state?.status.reported === true && state.status.text !== "N/A" ? [state.status.text] : []),
+  ];
 }

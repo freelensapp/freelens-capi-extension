@@ -5,6 +5,7 @@ import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-pl
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
+import { MachineSet } from "../machine-set/machine-set-v1beta2";
 import * as contextModels from "./context-models";
 import {
   AddonProvider,
@@ -22,7 +23,6 @@ import {
   KubeadmConfig,
   KubeadmConfigTemplate,
   MachineHealthCheck,
-  MachineSet,
   OPERATOR_MODELS,
   ProviderDeployment,
   RuntimeExtensionProvider,
@@ -36,7 +36,6 @@ import type {
   KubeadmConfigObject,
   KubeObjectData,
   MachineHealthCheckObject,
-  MachineSetObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
 import type { ProviderSource } from "../../../common/views/providers";
@@ -126,7 +125,7 @@ describe("the models of the context (P1)", () => {
     },
   );
 
-  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass each from its own module (SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012)", () => {
+  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine, the MachineSet, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass each from its own module (SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012)", () => {
     expect(CONTEXT_MODELS.map((model) => model.kind)).toEqual([
       "Machine",
       "MachineSet",
@@ -145,22 +144,22 @@ describe("the models of the context (P1)", () => {
     ]);
   });
 
-  it("hold the Machine, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass of the modules of their views, and export a model of none of the five (SPEC-0008; SPEC-0009, SPEC-0010, SPEC-0011, Changes to the approved specs; SPEC-0012, The model of a ClusterClass)", () => {
+  it("hold the Machine, the MachineSet, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass of the modules of their views, and export a model of none of the six (SPEC-0008; SPEC-0009, SPEC-0010, SPEC-0011, Changes to the approved specs; SPEC-0012, The model of a ClusterClass)", () => {
     expect(CONTEXT_MODELS[0]).toBe(Machine);
+    expect(CONTEXT_MODELS[1]).toBe(MachineSet);
     expect(CONTEXT_MODELS[2]).toBe(MachineDeployment);
     expect(CONTEXT_MODELS[3]).toBe(MachinePool);
     expect(CONTEXT_MODELS[4]).toBe(KubeadmControlPlane);
     expect(CONTEXT_MODELS[6]).toBe(ClusterClass);
     expect(
       Object.keys(contextModels).filter((name) =>
-        /^(?:Machine(?:Deployment|Pool)?|KubeadmControlPlane|ClusterClass)(?:Api|Store)?$/.test(name),
+        /^(?:Machine(?:Set|Deployment|Pool)?|KubeadmControlPlane|ClusterClass)(?:Api|Store)?$/.test(name),
       ),
     ).toEqual([]);
   });
 
-  it("fit the input of the rule of each in SPEC-0003, those of the Machine, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass checked with their own models", () => {
+  it("fit the input of the rule of each in SPEC-0003, those of the Machine, the MachineSet, the MachineDeployment, the MachinePool, the KubeadmControlPlane and the ClusterClass checked with their own models", () => {
     const inputs = [
-      (object: MachineSet): MachineSetObject => object,
       (object: MachineHealthCheck): MachineHealthCheckObject => object,
       (object: CoreProvider): OperatorProviderObject => object,
       (object: BootstrapProvider): OperatorProviderObject => object,
@@ -171,7 +170,7 @@ describe("the models of the context (P1)", () => {
       (object: RuntimeExtensionProvider): OperatorProviderObject => object,
     ];
 
-    expect(inputs).toHaveLength(9);
+    expect(inputs).toHaveLength(8);
   });
 });
 

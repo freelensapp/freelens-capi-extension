@@ -24,7 +24,7 @@
 //
 // What the lists of the kinds share is in `kind-list.tsx`: the head of a column, the four cases before the list, the
 // words of an empty list, the customizer of the header, the model of the list and the effects of its reads, and the
-// cells of the activities, of the health and of the headline of the status.
+// cells of the activities, of the health, of the headline of the status, and of a text with the lines of its tooltip.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -53,15 +53,15 @@ import {
   KindListModel,
   kindAvailability,
   kindAvailabilityWords,
+  LinesCellView,
   PageState,
-  TooltipLines,
   useKindListReads,
 } from "./kind-list";
 import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { ClusterClassObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
@@ -173,33 +173,6 @@ function cellId(cell: string): string {
   return `${CELL_TEST_ID}-${cell}`;
 }
 
-// A cell of one line of text, with the lines of its tooltip.
-function LinesCell({
-  id,
-  tooltip,
-  children,
-}: {
-  id: string;
-  tooltip: readonly string[];
-  children: string | ReactElement;
-}) {
-  return (
-    <WithTooltip
-      tooltip={
-        tooltip.length === 0 ? undefined : (
-          <div className={styles.tooltip}>
-            <TooltipLines lines={tooltip} />
-          </div>
-        )
-      }
-      expandable={false}
-      data-testid={cellId(id)}
-    >
-      {children}
-    </WithTooltip>
-  );
-}
-
 // The Clusters of a class (SPEC-0012, P4): their number, a button that opens the page of the Clusters with the filter by
 // the class; 0 and Not counted, as text; the spinner of the host while the Clusters load. The tooltip says their health,
 // the first names, and where they were counted, or why they were not.
@@ -216,8 +189,8 @@ function ClustersView({
 }) {
   if (cell.state === "pending") return <Spinner data-testid={cellId("clusters-pending")} />;
   return (
-    <LinesCell id="clusters" tooltip={cell.tooltip}>
-      {cell.state === "counted" ? (
+    <LinesCellView cell={cell} testId={cellId("clusters")} classes={CLASSES}>
+      {cell.state !== "counted" ? undefined : (
         <button
           type="button"
           className={`${styles.nameButton} ${styles.link}`}
@@ -231,10 +204,8 @@ function ClustersView({
         >
           {cell.text}
         </button>
-      ) : (
-        cell.text
       )}
-    </LinesCell>
+    </LinesCellView>
   );
 }
 
@@ -437,19 +408,13 @@ const ClusterClassesList = observer(({ classStore, details, extension }: Cluster
               <ClustersView cell={cells.clusters} address={value} open={() => openClustersOfClass(namespace, name)} />
             ),
             cells === undefined ? null : (
-              <LinesCell id="infrastructure" tooltip={cells.infrastructure.tooltip}>
-                {cells.infrastructure.text}
-              </LinesCell>
+              <LinesCellView cell={cells.infrastructure} testId={cellId("infrastructure")} classes={CLASSES} />
             ),
             cells === undefined ? null : (
-              <LinesCell id="control-plane" tooltip={cells.controlPlane.tooltip}>
-                {cells.controlPlane.text}
-              </LinesCell>
+              <LinesCellView cell={cells.controlPlane} testId={cellId("control-plane")} classes={CLASSES} />
             ),
             cells === undefined ? null : (
-              <LinesCell id="workers" tooltip={cells.workers.tooltip}>
-                {cells.workers.text}
-              </LinesCell>
+              <LinesCellView cell={cells.workers} testId={cellId("workers")} classes={CLASSES} />
             ),
             cells === undefined || cells.pending ? (
               <Spinner />

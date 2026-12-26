@@ -664,7 +664,6 @@ describe("the words of the view (Words)", () => {
       upToDate: "Up to date",
       currentMachineSet: "Current MachineSet",
       rolloutPaused: "paused by spec.paused",
-      deleting: "No health: the MachineDeployment is deleting",
     });
   });
 });

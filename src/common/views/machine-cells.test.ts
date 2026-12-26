@@ -10,6 +10,7 @@ import {
   conditionCell,
   machineVersionCell,
   nodeCell,
+  referenceWords,
   roleCell,
   roleOf,
   rowCells,
@@ -190,6 +191,22 @@ describe("the Cluster column (P3)", () => {
       ["freelens-capi-without-node", "0", "freelens-capi-without-node-glvg7-tjzjx"],
       ["freelens-capi-without-node", "1", "freelens-capi-without-node-md-0-glbqj-j9nhm-whkkn"],
       ["freelens-capi-without-node", "1", WITHOUT_NODE],
+    ]);
+  });
+});
+
+describe("why an object that another names is text and no link (SPEC-0004, P18; SPEC-0009, P11)", () => {
+  it("is said by its kind, its plural, its name and its namespace, for each way in which the view does not have it", () => {
+    const words = (["pending", "held", "not-read", "not-found", "not-served"] as const).map((state) =>
+      referenceWords("MachineDeployment", "MachineDeployments", state, "md-0", "a-namespace"),
+    );
+
+    expect(words).toEqual([
+      "The MachineDeployments of this namespace are still loading.",
+      "The MachineDeployments of this namespace could not be read, and are held back until a load of them ends well.",
+      "The MachineDeployments of the namespace a-namespace are not read: it is not selected in the namespace filter.",
+      "No MachineDeployment named md-0 in the namespace a-namespace, which was read.",
+      "This cluster serves no MachineDeployment at cluster.x-k8s.io/v1beta2.",
     ]);
   });
 });
