@@ -1285,10 +1285,16 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-machine-pool-show-provider-ids"]',
       "button[data-capi-opens]",
     ]);
+    // The boxes of the tables of the details of a ClusterClass are stops of Tab too (SPEC-0012, P16).
+    expect(controlsOf("cluster-class-details")).toEqual([
+      '[data-testid="capi-class-details-table-box"]',
+      ...EVENTS,
+      "button[data-capi-opens]",
+    ]);
   });
 
   it("hold no button of the events on the pages of the lists and of the tree", () => {
-    for (const place of ["clusters", "cluster-tree", "machines", "machine-pools"] as const) {
+    for (const place of ["clusters", "cluster-tree", "machines", "machine-pools", "cluster-classes"] as const) {
       expect(
         controlsOf(place).filter((control) => EVENTS.includes(control)),
         place,

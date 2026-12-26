@@ -2,37 +2,50 @@
 // with no cluster: the row of a Cluster that `clusterctl describe cluster` prints, the counters of the details, the row
 // that they give, summed as the project sums them (SPEC-0001, R4.21, R4.22), the lists of the Clusters that the page of
 // the Sveltos extension sends without a watch, the tree that the tool prints with every row of an object shown,
-// against the tree of the extension, and the Machines that kubectl prints with `--output wide`, against the list and
-// the details of the Machines (SPEC-0008, "With the real project"), and a MachinePool as kubectl reads it with a
-// jsonpath, against its row, its Machines, its health and the end of a scale of it (SPEC-0010, "With the real project").
-// The tables of the tool are written for these cases,
-// in the layout of R4.21: the columns of R4.21, no border, and cells at least two spaces apart, each column as wide as
-// its widest cell, a cell that the tool leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Those
-// of kubectl are made below from their cells, as its printer aligns them. Every counter of a row, and of a sum, has a
-// value of its own, so that two counters read in each other's place fail.
+// against the tree of the extension, the Machines that kubectl prints with `--output wide`, against the list and the
+// details of the Machines (SPEC-0008, "With the real project"), a MachinePool as kubectl reads it with a jsonpath,
+// against its row, its Machines, its health and the end of a scale of it (SPEC-0010, "With the real project"), and what
+// kubectl and the tool print of a ClusterClass and of the topologies, against its row, its details and the section
+// Topology (SPEC-0012, "With the real project"). The tables of the tool are written for these cases, in the layout of
+// R4.21: the columns of R4.21, no border, and cells at least two spaces apart, each column as wide as its widest cell,
+// a cell that the tool leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Those of kubectl are
+// made below from their cells, as its printer aligns them. Every counter of a row, and of a sum, has a value of its
+// own, so that two counters read in each other's place fail.
 
 import { describe, expect, it } from "vitest";
 import {
+  ageBounds,
   CERTIFICATES_EXPIRY,
+  CLASS_REFERENCES_PATH,
   certificatesDifference,
+  clusterClassDifferences,
   clusterListsBetween,
+  clustersOfClass,
   countersDifferences,
   countersOf,
   describedCluster,
   describedConditionType,
   describedMachinesOf,
   describedTree,
+  describedVersion,
   desiredProblem,
   MACHINE_POOL_PATH,
   machineDifferences,
   machinePoolDifferences,
+  namesDifferences,
   objectOfNode,
+  partPath,
+  partsDifferences,
   poolHealthProblems,
   poolMachinesDifferences,
+  printedClusterClasses,
   printedMachinePools,
+  printedNames,
+  printedParts,
   replicaCountersOf,
   scaleEndProblems,
   scaleOfRow,
+  shownVersions,
   summaryConditionOf,
   summaryOf,
   summedCounters,
@@ -46,8 +59,10 @@ import type {
   DetailedMachine,
   ListedMachine,
   PoolEnd,
+  PrintedPart,
   ReadNode,
   ShownMachinePool,
+  ShownPart,
   WideMachine,
 } from "../integration/__tests__/real-project-checks";
 
@@ -1144,5 +1159,266 @@ describe('a MachinePool of the real project (SPEC-0010, "With the real project")
     expect(desiredProblem("Desired: 2 Machines", 2)).toBe(
       'Desired reads "Desired: 2 Machines", not 2 set by the topology of its Cluster',
     );
+  });
+});
+
+describe("the ClusterClasses that kubectl prints, against the list (SPEC-0012, With the real project)", () => {
+  // As the printer of kubectl aligns them, at least three spaces apart, a cell with no value empty.
+  const printed = (...rows: string[]) => ["NAME          VARIABLES READY   AGE", ...rows, ""].join("\n");
+  const row = { name: "quick-start", variablesReady: "True", age: "42m" };
+  const listed = { name: "quick-start", health: "Healthy", age: "42m" };
+
+  it("are read by the columns that the header names, a cell with no value undefined", () => {
+    expect(
+      printedClusterClasses(printed("quick-start   True              42m", "other                           5d3h")),
+    ).toEqual([row, { name: "other", variablesReady: undefined, age: "5d3h" }]);
+    // The column Paused, of a priority above 0, which --output wide alone prints.
+    expect(
+      printedClusterClasses(
+        "NAME          PAUSED   VARIABLES READY   AGE\nquick-start   False    True              42m\n",
+      ),
+    ).toEqual([row]);
+  });
+
+  it("are none in a namespace with none, and are refused with the header of another version of the definition", () => {
+    expect(printedClusterClasses("")).toEqual([]);
+    expect(() => printedClusterClasses("NAME          AGE\nquick-start   42m\n")).toThrow(
+      "The table of kubectl has no column VARIABLES READY: NAME          AGE",
+    );
+  });
+
+  it.each([
+    ["45s", [45, 46]],
+    ["9m12s", [552, 553]],
+    ["42m", [2520, 2580]],
+    ["3h", [10800, 14400]],
+    ["3h20m", [12000, 12060]],
+    ["2d5h", [190800, 194400]],
+    ["30d", [2592000, 2678400]],
+  ])("have an age of %s from its first second up to its last unit", (text, bounds) => {
+    expect(ageBounds(text)).toEqual(bounds);
+  });
+
+  it.each([[""], ["N/A"], ["<unknown>"], ["42"], ["m"], ["-3m"], ["42 m"], ["42m ago"]])(
+    'have no age in the text "%s"',
+    (text) => {
+      expect(ageBounds(text)).toBeUndefined();
+    },
+  );
+
+  it("agree with a row of the same Condition and of an age that both texts may stand for, whatever the unit at which each is cut", () => {
+    expect(clusterClassDifferences(row, listed)).toEqual([]);
+    expect(clusterClassDifferences(row, { ...listed, health: "Degraded" })).toEqual([]);
+    expect(clusterClassDifferences({ ...row, variablesReady: "False" }, { ...listed, health: "Unhealthy" })).toEqual(
+      [],
+    );
+    expect(clusterClassDifferences({ ...row, variablesReady: undefined }, { ...listed, health: "Unknown" })).toEqual(
+      [],
+    );
+    expect(clusterClassDifferences({ ...row, age: "9m59s" }, { ...listed, age: "9m59s" })).toEqual([]);
+    expect(clusterClassDifferences({ ...row, age: "3h" }, { ...listed, age: "3h20m" })).toEqual([]);
+  });
+
+  it.each([
+    ["Healthy", "False", "the Condition of quick-start is Healthy, and kubectl prints Variables Ready False"],
+    ["Unhealthy", "True", "the Condition of quick-start is Unhealthy, and kubectl prints Variables Ready True"],
+    ["Healthy", undefined, "the Condition of quick-start is Healthy, and kubectl prints Variables Ready with no value"],
+    ["", "True", "the Condition of quick-start is , and kubectl prints Variables Ready True"],
+  ])("differ from a row whose Condition is %s with Variables Ready %s", (health, variablesReady, problem) => {
+    expect(clusterClassDifferences({ ...row, variablesReady }, { ...listed, health })).toEqual([problem]);
+  });
+
+  it.each([["43m"], ["41m"], ["42s"], ["N/A"], [""]])('differ from a row whose Age is "%s"', (age) => {
+    expect(clusterClassDifferences(row, { ...listed, age })).toEqual([
+      `the Age of quick-start is "${age}", and kubectl prints "42m"`,
+    ]);
+  });
+
+  it("differ from the row of another class, and when kubectl prints no age", () => {
+    expect(clusterClassDifferences(row, { ...listed, name: "other" })).toEqual([
+      "the row is of other, and kubectl prints quick-start",
+    ]);
+    expect(clusterClassDifferences({ ...row, age: undefined }, listed)).toEqual([
+      'the Age of quick-start is "42m", and kubectl prints ""',
+    ]);
+  });
+});
+
+describe("the Clusters of a ClusterClass by their class references (SPEC-0012, P4)", () => {
+  const references = [
+    "default|freelens-capi-md||quick-start",
+    "default|freelens-capi-mp|default|quick-start",
+    "other|elsewhere||quick-start",
+    "other|shared|default|quick-start",
+    "default|of-another|other|quick-start",
+    "default|without-topology||",
+    "default|longer||quick-start-2",
+    "",
+  ].join("\n");
+
+  it("are those whose reference names it, in the namespace of the Cluster when it names none, never by the name alone", () => {
+    expect(clustersOfClass(references, "default", "quick-start")).toEqual([
+      "default/freelens-capi-md",
+      "default/freelens-capi-mp",
+      "other/shared",
+    ]);
+    expect(clustersOfClass(references, "other", "quick-start")).toEqual(["other/elsewhere", "default/of-another"]);
+    expect(clustersOfClass("", "default", "quick-start")).toEqual([]);
+  });
+
+  it("are refused from a line that is not a reference, as of an output cut short", () => {
+    for (const line of ["default|freelens-capi-md", "default|freelens-capi-md||quick-start|more", "|a||b", "error"]) {
+      expect(() => clustersOfClass(line, "default", "quick-start"), line).toThrow(
+        `"${line}" is not the class reference of a Cluster`,
+      );
+    }
+  });
+
+  it("are asked with the reference alone, never with the object whole", () => {
+    expect([...CLASS_REFERENCES_PATH.matchAll(/\{(\.[^}]+)\}/g)].map(([, path]) => path)).toEqual([
+      ".metadata.namespace",
+      ".metadata.name",
+      ".spec.topology.classRef.namespace",
+      ".spec.topology.classRef.name",
+    ]);
+    // The end of the line, as the jsonpath of kubectl writes it.
+    expect(CLASS_REFERENCES_PATH.endsWith('{"\\n"}{end}')).toBe(true);
+  });
+});
+
+describe("the names of the variables and of the patches (SPEC-0012, With the real project)", () => {
+  it("are read one on each line", () => {
+    expect(printedNames("imageRepository\netcdImageTag\n")).toEqual(["imageRepository", "etcdImageTag"]);
+    expect(printedNames("")).toEqual([]);
+  });
+
+  it("agree in their order, and differ by a name of one side, by the order, and when kubectl prints none", () => {
+    expect(namesDifferences("Patches", ["a", "b"], ["a", "b"])).toEqual([]);
+    expect(namesDifferences("Patches", ["a", "b"], ["a", "c"])).toEqual([
+      "the table of the Patches lacks b",
+      "the table of the Patches shows c, which kubectl does not print",
+    ]);
+    expect(namesDifferences("Patches", ["a", "b"], ["b", "a"])).toEqual([
+      "the table of the Patches reads b, a, and kubectl prints a, b",
+    ]);
+    expect(namesDifferences("Patches", ["a"], ["a", "a"])).toEqual([
+      "the table of the Patches reads a, a, and kubectl prints a",
+    ]);
+    expect(namesDifferences("Patches", [], [])).toEqual(["kubectl prints no name of the Patches"]);
+  });
+});
+
+describe("the version on the row of a Cluster of clusterctl describe cluster (R4.25; SPEC-0012, With the real project)", () => {
+  // The prefix of the tree at one level, and the row of a part with a version of its own.
+  const rows = (cluster: string) =>
+    table(
+      `${cluster.padEnd(43)}2/2       2          2      2           True    Available  5m`,
+      "\u2514\u2500KubeadmControlPlane default/workload-a, v0.0.9  1/1       1          1      1           True    Available  5m",
+    );
+
+  it("is that of its topology, and none on the row of a Cluster with no topology, with no row, or of another namespace", () => {
+    expect(describedVersion(rows("Cluster default/workload-a, v0.0.2"), "default", "workload-a")).toBe("v0.0.2");
+    expect(describedVersion(rows("Cluster default/workload-a"), "default", "workload-a")).toBeUndefined();
+    expect(describedVersion(rows("Cluster default/workload-a, v0.0.2"), "default", "workload")).toBeUndefined();
+    expect(describedVersion(rows("Cluster other/workload-a, v0.0.2"), "default", "workload-a")).toBeUndefined();
+    expect(describedVersion("", "default", "workload-a")).toBeUndefined();
+  });
+});
+
+describe("the parts of a topology that kubectl reads, against the section Topology (SPEC-0012, P11, P12)", () => {
+  const PLANE: PrintedPart = { kind: "KubeadmControlPlane", name: "md-x1", version: "v2", reported: ["v2"] };
+  const WORKERS: PrintedPart = { kind: "MachineDeployment", name: "md-0", version: "v2", reported: ["v2"] };
+  const shown = (part: PrintedPart, change: Partial<ShownPart> = {}): ShownPart => ({
+    kind: part.kind,
+    name: part.name,
+    versions: part.version,
+    stage: undefined,
+    ...change,
+  });
+
+  it("are read from their lines, with each version that they report, and none before the project writes them", () => {
+    expect(printedParts("MachineDeployment", "md-0|v2|v1 v2 \nmd-1|v2|\n")).toEqual([
+      { kind: "MachineDeployment", name: "md-0", version: "v2", reported: ["v1", "v2"] },
+      { kind: "MachineDeployment", name: "md-1", version: "v2", reported: [] },
+    ]);
+    expect(printedParts("MachinePool", "")).toEqual([]);
+    for (const line of ["|v2|v2", "md-0||v2", "md-0|v2", "md-0|v2|v2|more"]) {
+      expect(() => printedParts("MachinePool", line), line).toThrow(`"${line}" is not a part of the kind MachinePool`);
+    }
+    expect(partPath(".metadata.name", ".spec.version")).toBe(
+      '{range .items[*]}{.metadata.name}{"|"}{.spec.version}{"|"}{range .status.versions[*]}{.version}{" "}{end}{"\\n"}{end}',
+    );
+  });
+
+  it("read a cell Versions with the version asked alone, or with those reported without their counts", () => {
+    expect(shownVersions("v2")).toEqual({ wanted: "v2", reported: undefined });
+    expect(shownVersions("wanted v2, reported v1: 1, v2: 2")).toEqual({ wanted: "v2", reported: ["v1", "v2"] });
+    expect(shownVersions("wanted v2, reported v1")).toEqual({ wanted: "v2", reported: ["v1"] });
+  });
+
+  it("agree with the versions of their objects, with no stage, or with the stage that their versions give while an upgrade is on", () => {
+    expect(partsDifferences("v2", [PLANE, WORKERS], [shown(PLANE), shown(WORKERS)])).toEqual([]);
+    expect(
+      partsDifferences("v2", [PLANE, WORKERS], [shown(PLANE, { stage: "done" }), shown(WORKERS, { stage: "done" })]),
+    ).toEqual([]);
+    // Nothing reported yet.
+    expect(partsDifferences("v2", [{ ...WORKERS, reported: [] }], [shown(WORKERS)])).toEqual([]);
+
+    const upgrading = { ...WORKERS, reported: ["v1", "v2"] };
+
+    expect(
+      partsDifferences(
+        "v2",
+        [upgrading],
+        [shown(upgrading, { versions: "wanted v2, reported v1: 1, v2: 1", stage: "in progress" })],
+      ),
+    ).toEqual([]);
+
+    const waiting = { ...WORKERS, version: "v1", reported: ["v1"] };
+
+    expect(partsDifferences("v2", [waiting], [shown(waiting, { stage: "not yet" })])).toEqual([]);
+    expect(partsDifferences("v3", [WORKERS], [shown(WORKERS, { stage: "at the step v2" })])).toEqual([]);
+    // The control plane by its own activity.
+    expect(partsDifferences("v2", [PLANE], [shown(PLANE, { stage: "in progress" })])).toEqual([]);
+  });
+
+  it("differ by a part of one side alone, by its kind too", () => {
+    expect(
+      partsDifferences("v2", [PLANE, WORKERS], [shown(PLANE), shown({ ...WORKERS, kind: "MachinePool" })]),
+    ).toEqual([
+      "the section shows the part MachinePool md-0, which kubectl does not read",
+      "the section lacks the part MachineDeployment md-0",
+    ]);
+  });
+
+  it("differ by the version asked, by those reported, and by one reported that the section does not show", () => {
+    expect(partsDifferences("v2", [WORKERS], [shown(WORKERS, { versions: "v1" })])).toEqual([
+      "the part MachineDeployment md-0 asks v1, and its object v2",
+    ]);
+
+    const upgrading = { ...WORKERS, reported: ["v1", "v2"] };
+
+    for (const versions of ["v2", "wanted v2, reported v1: 2", "wanted v2, reported v2: 1, v1: 1"]) {
+      expect(partsDifferences("v2", [upgrading], [shown(upgrading, { versions })]), versions).toEqual([
+        `the part MachineDeployment md-0 shows "${versions}", and its object reports v1, v2`,
+      ]);
+    }
+    expect(partsDifferences("v2", [WORKERS], [shown(WORKERS, { versions: "wanted v2, reported v1: 1" })])).toEqual([
+      'the part MachineDeployment md-0 shows "wanted v2, reported v1: 1", and its object reports v2',
+    ]);
+  });
+
+  it("differ by a stage that their versions do not give", () => {
+    const stage = (part: PrintedPart, word: string, versions = part.version) =>
+      partsDifferences("v2", [part], [shown(part, { stage: word, versions })]);
+
+    expect(stage(WORKERS, "in progress")).toEqual([
+      'the stage of the part MachineDeployment md-0 is "in progress", and its object asks v2 of v2 and reports v2',
+    ]);
+    expect(stage(WORKERS, "not yet")).toHaveLength(1);
+    expect(stage({ ...WORKERS, version: "v1", reported: ["v1"] }, "done")).toHaveLength(1);
+    expect(stage({ ...WORKERS, reported: ["v1"] }, "done", "wanted v2, reported v1: 1")).toHaveLength(1);
+    expect(stage(PLANE, "not yet")).toHaveLength(1);
+    expect(stage(PLANE, "")).toHaveLength(1);
   });
 });

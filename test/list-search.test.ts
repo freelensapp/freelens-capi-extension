@@ -174,10 +174,12 @@ describe("the rows of a list as a session reads them", () => {
       </div>
       <div class="TableRow"><div class="TableCell">cluster-api</div></div>
       <div class="TableRow"><div class="TableCell"><button data-capi-machine="b/one-x">one-x</button></div></div>
-      <div class="TableRow"><div class="TableCell"><button data-capi-machine-pool="b/one-p">one-p</button></div></div>`;
+      <div class="TableRow"><div class="TableCell"><button data-capi-machine-pool="b/one-p">one-p</button></div></div>
+      <div class="TableRow"><div class="TableCell"><button data-capi-cluster-class="b/one-c">one-c</button></div></div>`;
 
     expect(await listedRows(list, "data-capi-cluster")).toEqual([{ address: "b/one", cells: ["one", "c/class", ""] }]);
     expect(await listedRows(list, "data-capi-machine")).toEqual([{ address: "b/one-x", cells: ["one-x"] }]);
     expect(await listedRows(list, "data-capi-machine-pool")).toEqual([{ address: "b/one-p", cells: ["one-p"] }]);
+    expect(await listedRows(list, "data-capi-cluster-class")).toEqual([{ address: "b/one-c", cells: ["one-c"] }]);
   });
 });

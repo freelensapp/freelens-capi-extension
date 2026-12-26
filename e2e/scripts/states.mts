@@ -764,7 +764,7 @@ function startWorkload(project: RealProject, namespace: string, options: Workloa
 
 export const MINUTES_TO_HEALTHY = 20;
 
-async function healthyWorkload(
+export async function healthyWorkload(
   project: RealProject,
   namespace: string,
   options: WorkloadOptions,
@@ -777,7 +777,7 @@ async function healthyWorkload(
   });
 }
 
-function patchCluster(project: RealProject, namespace: string, type: "merge" | "json", patch: unknown): void {
+export function patchCluster(project: RealProject, namespace: string, type: "merge" | "json", patch: unknown): void {
   project.kubectl([
     "patch",
     CLUSTER,

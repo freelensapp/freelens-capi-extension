@@ -3717,3 +3717,144 @@ the MachinePools (SPEC-0010) and the page of the MachineSets (SPEC-0009):
   SPEC-0014, P10, still say that the one function reads the class too. What they
   ask holds: `variable-names.ts` alone reads them, and the check of Safety
   asserts it.
+
+Decided while implementing the fifth pull request, the sessions, under the
+delegation for M2 and not by the maintainer, each for the review of the
+milestone:
+
+- **The session shares an apply.** "In Freelens, on the definitions and the
+  fixtures" and "Pull requests", 5, give it a step of its own after an apply of
+  its own. It has the step, in the full scope of the integration workflow alone,
+  and runs on the apply made for the session of the Machines, after that session
+  and that of the MachinePools: the marks of an apply hold for 25 minutes, the
+  session writes nothing, and it fails at its start when they are older. It has
+  a configuration, `vitest.integration-cluster-classes.config.ts`, and a script,
+  `pnpm test:integration:cluster-classes`. Its limit of 900 seconds is an
+  estimate, that of the session of the Machines, until a run measures it, and
+  ends inside those 25 minutes: the apply and the two sessions before took 430
+  seconds at most in CI.
+- **The walk has a step of its own.** With the entries of this spec beside those
+  of the MachinePools (SPEC-0010, "The pass of SPEC-0007"), one and a half times
+  what the entries take, by the seconds that four runs in CI measured for each
+  place and by the estimate below for those of this spec, is more than the 900
+  seconds that its places shared in the step of the tests, and that step cannot
+  grow. So the walk left it, in the full scope, for a step of its own after an
+  apply of its own, under a limit of 1500 seconds, the window of the marks: a
+  session moves and the limit of the step of the tests stays, as "Pull requests"
+  asks. Its twelve places share 1100 of them, each after the shares of those
+  before it (SPEC-0007, "Notes and deviations"): the window counts from the
+  start of the apply, 311 seconds at most in CI, and the walk opens its first
+  entry about 15 after its own start. No run has measured the two places of a
+  class: an entry of the page counts 4.3 seconds, as one of the page of the
+  MachinePools, and one of the details 3, until a run measures them.
+- **The walk on the demo cluster** keeps its 17 minutes, which its thirteen
+  places share by the number of their entries, and the step of the sessions of
+  the real tier its 40: with the three entries of this spec the end of each
+  place is still one and a half times what the entries up to it took at most, or
+  later, which a unit case holds.
+- **The entry of the sidebar in the walk.** "The pass of SPEC-0007" names it on
+  the cluster of the definitions. The walk opens the sidebar on the demo cluster
+  alone (SPEC-0007, P7), so the entry is there, as those of the views before it.
+- **The Clusters of `upgrading` and of the sets of P15 in the walk.** The walk
+  opens the details of the Cluster of every state already, so none of them gets
+  a second entry: theirs gain the section Topology among the parts that they
+  wait for (`TOPOLOGY_STATES` of the catalog).
+- **The numbers of the cases of the restricted identity** are 25 to 29, since
+  those of SPEC-0010 are 20 to 24. The line of the section Clusters with no
+  right to list the namespaces (P4) is no case of its own: case 14, the one with
+  that identity, checks it. The step of that session keeps its 1200 seconds, one
+  and a half times the 638 of its first run with cases 20 to 24 and about 22 for
+  each of these five.
+- **The reference to a KubeadmControlPlaneTemplate** is asserted by no session
+  of this pull request, neither as text nor as a button: the session of
+  SPEC-0011 asserts the button ("In Freelens, on the definitions and the
+  fixtures").
+- **The upgrade to follow by hand** is one command of five steps,
+  `pnpm e2e:upgrade <start|defer|ask|resume|end>`, and not one that waits
+  between them, so that the reviewer looks at the view for as long as it takes.
+  Its workload cluster and its namespace are `freelens-capi-upgrade`, none of a
+  capture, which `end` deletes and `pnpm e2e:cluster:down` too. `defer` is a
+  step before `ask`: an annotation set once the control plane is done could come
+  after the MachineDeployment has started.
+- **One module for what the sessions read of a list.** The readers of the page
+  of the ClusterClasses call `integration/__tests__/list-page.ts`, which takes
+  the kind of the list, with one member more, `drawerTestId`: the test ids of
+  the cells and of the sections of a class start with `capi-class`, and its
+  drawer has the name that the drawers of the other kinds have,
+  `capi-cluster-class-details`.
+- **The floor of the two tables** is read from the page, from the `min-width`
+  that the browser computed, and must be the one measured in Freelens above, 413
+  px for the Variables and 574 px for the Patches, which `TABLE_FLOORS` of
+  `cluster-class-expectations.ts` holds: a change of a column that moves a floor
+  fails the session, and a unit case on the styles, until this section and that
+  constant record another.
+- **The search by the kind of a template** is by DevMachinePoolTemplate, which
+  five classes of the fixtures do not name. A kind that every class names would
+  keep the whole list, which the page also shows before the search applies.
+- **The lists and the marked texts.** Beside the details, the session reads for
+  the marked texts of "Safety" the list of the ClusterClasses with the namespace
+  of `topology-states` alone, so that it draws every row of it, and the page of
+  the Clusters under the class `topology-full`. What a tooltip and a search hold
+  is left to the unit cases.
+- **The planted runs of the session** are six, one for each of its checks of
+  "Safety": `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`,
+  `TEST_PLANT_V1BETA1_READ`, `TEST_PLANT_DEFINITION_READ`,
+  `TEST_PLANT_TEMPLATE_READ` and `TEST_PLANT_MARKED_TEXT`; and
+  `TEST_PLANT_CLUSTER_CLASSES_GRANTED` is that of the five cases of the
+  restricted identity: it grants what cases 25 to 27 and 29 refuse, and refuses
+  what case 28 grants, since that case checks what a grant shows.
+- **What each step of the command refuses.** `start` refuses a namespace that is
+  there, `ask` a topology that is not at the version of `start`, and `defer` and
+  `resume` a topology with another number of entries of MachineDeployments than
+  one, and an entry that has the annotation, or lacks it, already. Every step
+  makes first the checks that a capture makes.
+- **How the session finds a class.** Most sets name their class `quick-start`,
+  and the search reads names of templates that no cell shows, so the session
+  searches the namespace of a class and takes the row by its address.
+- **The two kubeadm templates in the check of "Safety".** The tree reads them,
+  so the session looks for their requests only in the windows in which the frame
+  shows the page of the ClusterClasses or the details of the host of a class.
+  The Secrets, `v1beta1` and the definitions of the templates are looked for
+  from the moment at which the frame first showed the page.
+- **The steps of P16 between the floors.** The session reads the two tables at
+  three widths more, between 725 px and the wider of the two floors, and checks
+  the order of the steps by the width of the column that gives way first,
+  Defined by or Applies to: a Name may be cut only once that column has the
+  least width that the session read of it. A line of Applies to, whose names
+  wrap (above), may be cut at no width.
+- **The class of the panel and of the tree** is `topology-full`, the one with
+  every section; and `ClusterUpgrading` is searched also under the chip of that
+  class, which two Clusters use, where the search has one to leave out.
+- **The restricted identity reads two templates more**, the DevClusterTemplates
+  and the DevMachinePoolTemplates, since the classes of the fixtures name both.
+  Cases 25 and 26 select the namespace of `paused` too: its class stays listed
+  while that of `healthy` is refused, and with the Clusters of `healthy` refused
+  it counts "at least 1".
+- **What the session on the real project compares.** An age is compared as the
+  interval that its text stands for, since kubectl and the list each cut it at a
+  unit. A True of Variables Ready agrees with Healthy and with Degraded, which
+  another condition of the class may give. The stage of a part is compared while
+  an upgrade is on alone, which the two Clusters of the project do not reach by
+  themselves, so the unit cases hold that rule.
+- **What no run has shown.** The sessions, the cases of the restricted identity,
+  the entries of the walk, the command and every planted run were written with
+  no run in Freelens and none on a real project. The first full run of
+  `integration-tests.yaml` and the first run of `test-environment.yaml` with
+  them give the durations that TESTING.md records, and may ask for other limits.
+
+Decided while joining the fifth pull request on 2026-12-26, under the delegation
+for M2 and not by the maintainer, with those that landed before it, the sessions
+of the MachinePools (SPEC-0010), the page of the MachineSets (SPEC-0009) and the
+third pull request of this spec:
+
+- **The class of `machine-pool-states`.** The set that came with the sessions of
+  the MachinePools holds a class, `quick-start` in `freelens-capi-pool-states`,
+  so the list with every state has one row more than when this pull request was
+  written. Its expectation is that of the other classes of that name.
+- **The limit of the job of the full scope** is 176 minutes: the limits of its
+  seven steps, 145, three applies of the fixtures of 311 seconds, the slowest in
+  CI, and 15 minutes for its setup and the start of Freelens dev. A unit case
+  adds them up from the workflow.
+- **The order on the real project.** The session of the ClusterClasses writes
+  nothing there, and runs before the two that write a state of the project, that
+  of the MachinePools and that of the Machines, the last.

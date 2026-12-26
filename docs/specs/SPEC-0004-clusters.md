@@ -3428,3 +3428,24 @@ No question is open.
     list that the details of the host send for the namespace of the Deployments
     of the session of the controllers, once the filter selects it, in case 15,
     which waits for that refusal (SPEC-0006, "Notes and deviations").
+- Amended by SPEC-0012, as its "Changes to the approved specs" says, which holds
+  the whole of each change:
+  - for P6 and "The list", the page of the Clusters has a second parameter,
+    `class`, with its chip, and the words of a class whose namespace the filter
+    does not select; and the ClusterClass column is a button to the details of
+    the class, on the page of the ClusterClasses (SPEC-0012, P4, P9);
+  - for P18, that button has no read of its target: the details that it opens
+    say when the class is not there or could not be read (SPEC-0012, P9);
+  - for P14, the search of the page reads the reason of `TopologyReconciled` of
+    each Cluster too (SPEC-0012, P4);
+  - for "The details", 5, the section Topology has the rows of SPEC-0012, P11
+    and, while an upgrade is on, those of its P12: the control plane is the first
+    of the parts, and a number of replicas that the topology leaves unset reads
+    "not set by the topology";
+  - for P23, with the fifth pull request of SPEC-0012 ("Tests" there): the
+    restricted session has five cases more, 25 to 29, on the page of the
+    ClusterClasses, and its identity may `get`, `list` and `watch` the
+    DevClusterTemplates and the DevMachinePoolTemplates too, two kinds that no
+    case before them read; and its case 14 opens the details of a class as well
+    (SPEC-0012, "Notes and deviations"). The limit of the step of that session
+    does not change, and no run has measured it with these cases yet.

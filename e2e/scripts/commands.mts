@@ -18,6 +18,8 @@
 //   fixtures-up     applies the fixtures of states to the cluster of the definitions
 //   fixtures-down   removes the fixtures of states from it, or all of them
 //   fixtures-check  applies the fixtures of each state, reads them back and compares them with their files
+//   upgrade         takes a step of the upgrade of a workload cluster of its own on the real project, for a reviewer to
+//                   follow in the app
 //   up-kamaji       the cluster of the captures of SPEC-0028: a kind cluster that mounts the socket of Docker,
 //                   Cluster API, MetalLB, Kamaji and the Kamaji control plane provider, on Linux on amd64 alone
 //   capture-kamaji  brings workload clusters of the cluster of the captures into the states of the Kamaji
@@ -123,6 +125,7 @@ import {
 import { isKamajiState, SET_STATES, statesOf } from "./sets.mts";
 import { changedFiles, fingerprints, kubeconfigFiles, preparePrivateFolder, stateFolder, takeLock } from "./state.mts";
 import { FIXTURE_STATES, fixtureReadme, PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK, readNamespace } from "./states.mts";
+import { takeUpgradeStep, UPGRADE_NAMESPACE, upgradeStepOf } from "./upgrade.mts";
 import { parseDocuments } from "./yaml.mts";
 import type { SpawnSyncReturns } from "node:child_process";
 
@@ -133,6 +136,7 @@ import type { RepositoryProvider } from "./manifests.mts";
 import type { ClusterApiAsset, Pins, WorkflowPins } from "./pins.mts";
 import type { SetState } from "./sets.mts";
 import type { Captured, NamespaceReader, ReadmeVersions, RealProject } from "./states.mts";
+import type { UpgradeStep } from "./upgrade.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const STATE = stateFolder(process.env, homedir());
@@ -216,8 +220,14 @@ const CAPTURE_WORKLOADS: readonly WorkloadName[] = FIXTURE_STATES.filter((state)
 // The workload clusters of the trial of S7, a test of the real tier: only the first has an infrastructure, and so
 // containers, but a run that was killed leaves nothing either way.
 const S7_WORKLOADS: readonly WorkloadName[] = [{ name: S7.infrastructureOnly }, { name: S7.controlPlaneOnly }];
-// The workload clusters whose containers `down` deletes: those of `up`, of the captures and of the trial of S7.
-export const DOWN_WORKLOADS: readonly WorkloadName[] = [...WORKLOADS, ...CAPTURE_WORKLOADS, ...S7_WORKLOADS];
+// The workload clusters whose containers `down` deletes: those of `up`, of the captures, of the trial of S7 and of the
+// command `upgrade`, whose cluster is there until its step `end` (SPEC-0012, "Manual verification").
+export const DOWN_WORKLOADS: readonly WorkloadName[] = [
+  ...WORKLOADS,
+  ...CAPTURE_WORKLOADS,
+  ...S7_WORKLOADS,
+  { name: UPGRADE_NAMESPACE },
+];
 // The workload clusters of the cluster of the captures of SPEC-0028, each in the namespace of its name, the helper
 // Cluster of `kamaji-provisioning` among them, whose containers `down` deletes when the state folder records that
 // cluster.
@@ -1607,15 +1617,14 @@ export function namespaceReader(target: Tier): NamespaceReader {
   };
 }
 
-// Brings workload clusters of the real project into the states of the fixtures, at most CAPTURES_AT_ONCE at a
-// time, each in its own namespace, writes the objects of each one into its fixture set, and deletes them. A
-// capture that fails is reported after the others, and makes the command fail; its fixture set stays as it
-// was.
-async function capture(states: readonly SetState[]): Promise<void> {
+// The cluster of the real project for the commands that make workload clusters on it beside those of `up`, `capture` and
+// `upgrade`, after the checks of the machine, of the target, and of its providers against the pins: a target that is not
+// that of the scripts is refused before any write, and before any read of the workload clusters.
+async function checkedRealProject(): Promise<RealProject> {
   const { pins, workflow } = readPins(ROOT);
   const { version, workloadKubernetesVersion, workloadKubernetesUpgradeFrom } = pins.clusterApi;
 
-  // The workload clusters of the captures need what those of `up` need, the limits of inotify above all,
+  // The workload clusters that they make need what those of `up` need, the limits of inotify above all,
   // which a Linux system sets back to its own at every boot.
   preflight(workflow, pins.managementKubernetes.version, REAL_PROJECT_NEEDS);
   raiseInotifyLimits();
@@ -1634,7 +1643,7 @@ async function capture(states: readonly SetState[]): Promise<void> {
   const kindnet = kindnetManifest(
     (await pinnedContent(sourceFile(pins, DOWNLOADS, "test/e2e/data/cni/kindnet/kindnet.yaml"))).toString("utf8"),
   );
-  const project: RealProject = {
+  return {
     ...namespaceReader(MANAGEMENT),
     apply: (manifest) => {
       kubectl(MANAGEMENT, ["apply", "--server-side", "--field-manager", FIELD_MANAGER, "--filename", "-"], {
@@ -1660,6 +1669,15 @@ async function capture(states: readonly SetState[]): Promise<void> {
     upgradeFromKubernetesVersion: workloadKubernetesUpgradeFrom,
     clusterApiVersion: version,
   };
+}
+
+// Brings workload clusters of the real project into the states of the fixtures, at most CAPTURES_AT_ONCE at a
+// time, each in its own namespace, writes the objects of each one into its fixture set, and deletes them. A
+// capture that fails is reported after the others, and makes the command fail; its fixture set stays as it
+// was.
+async function capture(states: readonly SetState[]): Promise<void> {
+  const { version, workloadKubernetesVersion, workloadKubernetesUpgradeFrom } = readPins(ROOT).pins.clusterApi;
+  const project = await checkedRealProject();
   const failures: string[] = [];
 
   // The states of the captures of Kamaji are captured by capture-kamaji alone, on the cluster of the captures.
@@ -2324,6 +2342,13 @@ function fixturesCheck(states: readonly SetState[]): void {
   console.log(`The ${states.length} fixture sets read back as their files`);
 }
 
+// Takes a step of the upgrade of a workload cluster of its own on the real project, for a reviewer to follow in the app
+// (SPEC-0012, "Manual verification"), after the checks that `capture` makes of the environment.
+async function upgradeCommand(step: UpgradeStep | undefined): Promise<void> {
+  ensure(step, "upgrade takes a step");
+  await takeUpgradeStep(step, checkedRealProject, removeCapture);
+}
+
 export const COMMAND_NAMES = [
   "up",
   "up-definitions",
@@ -2337,6 +2362,7 @@ export const COMMAND_NAMES = [
   "fixtures-up",
   "fixtures-down",
   "fixtures-check",
+  "upgrade",
 ] as const;
 
 type CommandName = (typeof COMMAND_NAMES)[number];
@@ -2348,6 +2374,8 @@ export interface ParsedCommand {
   name: CommandName;
   states: SetState[];
   kamajiStates: KamajiState[];
+  // The step of the upgrade that `upgrade` takes (SPEC-0012, "Manual verification"); undefined for every other command.
+  upgradeStep?: UpgradeStep;
 }
 
 // Each command, whether `main` checks Docker for it first, and the states it takes: none, at least one, or, when none
@@ -2360,7 +2388,7 @@ const COMMANDS: Record<
   {
     run: (parsed: ParsedCommand) => void | Promise<void>;
     docker: boolean;
-    states: "none" | "required" | "optional" | "kamaji";
+    states: "none" | "required" | "optional" | "kamaji" | "upgrade";
   }
 > = {
   up: { run: up, docker: true, states: "none" },
@@ -2375,6 +2403,7 @@ const COMMANDS: Record<
   "fixtures-up": { run: (parsed) => fixturesUp(parsed.states), docker: true, states: "required" },
   "fixtures-down": { run: (parsed) => fixturesDown(parsed.states), docker: true, states: "optional" },
   "fixtures-check": { run: (parsed) => fixturesCheck(parsed.states), docker: true, states: "optional" },
+  upgrade: { run: (parsed) => upgradeCommand(parsed.upgradeStep), docker: true, states: "upgrade" },
 };
 
 // The command of the arguments, which must be one of the commands, and the states that follow it, which must be
@@ -2396,6 +2425,9 @@ export function parseCommand(argv: readonly string[]): ParsedCommand {
     (command.states !== "required" && command.states !== "kamaji") || rest.length,
     `${usage}: ${name} takes the states of the fixtures`,
   );
+  if (command.states === "upgrade") {
+    return { name: name as CommandName, states: [], kamajiStates: [], upgradeStep: upgradeStepOf(rest) };
+  }
   if (command.states === "kamaji") {
     return { name: name as CommandName, states: [], kamajiStates: kamajiStatesOf(rest) };
   }

@@ -3,12 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The readers that the pages of the lists of the extension share, whatever their kind (SPEC-0008; SPEC-0010): they open
-// a page by its address and wait for the head of its list, read every row that the virtual list of the host draws by
-// scrolling it, find a row by a search of its name, wait for the details that a drawer shows, and read the sections of
-// the details by their test ids. `machines-page.ts` and `machine-pools-page.ts` give them what is of their kind. They
-// wait on content, never on a time, and change nothing. Its name does not match `*.tests.ts`, so Vitest does not collect
-// it as a session.
+// The readers that the pages of the lists of the extension share, whatever their kind (SPEC-0008; SPEC-0010; SPEC-0012):
+// they open a page by its address and wait for the head of its list, read every row that the virtual list of the host
+// draws by scrolling it, find a row by a search of its name, wait for the details that a drawer shows, and read the
+// sections of the details by their test ids. `machines-page.ts`, `machine-pools-page.ts` and `cluster-classes-page.ts`
+// give them what is of their kind. They wait on content, never on a time, and change nothing. Its name does not match
+// `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { navigateCluster } from "./extension-helpers";
 import { listedRows, waitForRow, writeSearch } from "./list-search";
@@ -33,6 +33,9 @@ export interface ListKind {
   readonly cellTestId: string;
   // The attribute that the button of a name carries with the address of its object, `data-capi-machine`.
   readonly nameAttribute: NameAttribute;
+  // The test id of the drawer of its details, when the drawer is not named after the cells: that of its view is the same
+  // with `-view` after it, for every kind.
+  readonly drawerTestId?: string;
 }
 
 /** A row that a reader keeps once, by its namespace and its name. */
@@ -184,13 +187,14 @@ export async function rowBySearch(page: Locator, list: ListKind, name: string): 
  * gives the view.
  */
 export async function drawerDetailsOf(frame: Frame, list: ListKind, name: string): Promise<Locator> {
-  const drawer = frame.getByTestId(`${list.cellTestId}-details`);
+  const drawerTestId = list.drawerTestId ?? `${list.cellTestId}-details`;
+  const drawer = frame.getByTestId(drawerTestId);
 
   await until(`the details of the ${list.kind} ${name}, titled "${list.kind}: ${name}"`, async () => {
     return (await titleOf(drawer)) === `${list.kind}: ${name}`;
   });
 
-  const view = drawer.getByTestId(`${list.cellTestId}-details-view`);
+  const view = drawer.getByTestId(`${drawerTestId}-view`);
 
   await view
     .getByTestId("capi-details-section-status")

@@ -73,7 +73,8 @@ export interface ListedRow {
 }
 
 /** The attribute with which the name of a row carries the address of its object, one for the list of each kind. */
-export type NameAttribute = "data-capi-cluster" | "data-capi-machine" | "data-capi-machine-pool";
+export type NameAttribute =
+  "data-capi-cluster" | "data-capi-machine" | "data-capi-machine-pool" | "data-capi-cluster-class";
 
 /** The rows that a list draws, by the attribute with which their names carry the address of their object. */
 export function listedRows(list: Locator, attribute: NameAttribute): Promise<ListedRow[]> {

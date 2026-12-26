@@ -18,6 +18,8 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/machines-real.tests.ts",
   // The MachinePool of the real project, with a scale of it to 2 replicas and back (SPEC-0010, "With the real project").
   "integration/__tests__/machine-pools-real.tests.ts",
+  // The ClusterClass of the real project and the topologies of its two Clusters (SPEC-0012, "With the real project").
+  "integration/__tests__/cluster-classes-real.tests.ts",
 ];
 
 // The session of the real tier that runs after all but the last (`LAST_REAL_PROJECT_SESSION`): the one that scales the
@@ -61,14 +63,20 @@ export const LARGE_SESSIONS = ["integration/__tests__/overview-large.tests.ts"];
 // The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
 // the cluster of the definitions in a step of its own of the integration workflow, after the step of the tests, and in
 // the full scope after an apply of the fixtures of every state again too, through vitest.integration-machines.config.ts:
-// in the step of the tests of the full scope it would bring that step near its limit, which is also the window of the
-// marks of the fixtures, and the Machine that its case of P7 deletes and applies again harms no session after it there.
+// there it reads its rows inside the window of the marks of the fixtures, whatever the sessions of the step of the tests
+// took, and the Machine that its case of P7 deletes and applies again harms no session of that step.
 export const MACHINES_SESSIONS = ["integration/__tests__/machines.tests.ts"];
 
 // The session of the MachinePools (SPEC-0010, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
 // the cluster of the definitions in a step of its own of the full scope of the integration workflow, after the session of
 // the Machines and inside the window of the same apply, through vitest.integration-machine-pools.config.ts.
 export const MACHINE_POOLS_SESSIONS = ["integration/__tests__/machine-pools.tests.ts"];
+
+// The session of the ClusterClasses and of the topologies (SPEC-0012, "Tests", "In Freelens, on the definitions and the
+// fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
+// workflow, after the session of the MachinePools and inside the window of the same apply, through
+// vitest.integration-cluster-classes.config.ts.
+export const CLUSTER_CLASSES_SESSIONS = ["integration/__tests__/cluster-classes.tests.ts"];
 
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
@@ -89,7 +97,13 @@ export default defineConfig({
     name: "integration",
     environment: "node",
     include: ["integration/__tests__/**/*.tests.ts"],
-    exclude: [...REAL_PROJECT_SESSIONS, ...LARGE_SESSIONS, ...MACHINES_SESSIONS, ...MACHINE_POOLS_SESSIONS],
+    exclude: [
+      ...REAL_PROJECT_SESSIONS,
+      ...LARGE_SESSIONS,
+      ...MACHINES_SESSIONS,
+      ...MACHINE_POOLS_SESSIONS,
+      ...CLUSTER_CLASSES_SESSIONS,
+    ],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.
     fileParallelism: false,
