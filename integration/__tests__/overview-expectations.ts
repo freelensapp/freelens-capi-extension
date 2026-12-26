@@ -4,6 +4,8 @@
 // expectation. The unit tests of the functions of the overview read them, and the sessions of the overview in Freelens
 // will read them with the page, as `tree-expectations.ts` serves both.
 
+import { byCodeUnits } from "../../e2e/scripts/fixtures.mts";
+
 // The rows of "What is changing" (SPEC-0006, P9).
 //
 // For each state, the rows of its Cluster at the capture and 30 minutes and one second after it, past every threshold,
@@ -945,6 +947,55 @@ export function summedPanel(kind: string, states: readonly string[]): PanelGroup
 
     return sum === undefined ? [] : [{ words, ...sum }];
   });
+}
+
+// What the start of an activity of a Cluster is read from, on the cluster of a session.
+export interface ChangingCluster {
+  readonly metadata: { readonly creationTimestamp?: string };
+  readonly status?: {
+    readonly conditions?: readonly { readonly type: string; readonly lastTransitionTime?: string }[];
+  };
+}
+
+// The rows of the activities that are Blocked over several states, the first of "What is changing", in the order in
+// which the page draws them on a cluster (SPEC-0006, P9): the oldest start first, and those of the same second by the
+// namespace of their Cluster and then by its name. No set has two on one Cluster, which the page would draw in the order
+// of the closed set. The start is not the offset that the rows of the capture write, but what the model reads on the
+// cluster, from the Cluster as `read` gives it by its id: the time of the condition that the row names, held to the
+// creation of the Cluster (SPEC-0003, P34). The API server writes the creation at the apply, and the apply moves every
+// time of a set to its own moment, so a condition that the capture found older than the apply is older than its Cluster.
+export function blockedChanges(
+  states: readonly string[],
+  read: (cluster: string) => ChangingCluster,
+): { cluster: string; activity: string; since: string }[] {
+  return states
+    .flatMap((state) => {
+      const expected = EXPECTED_CHANGES[state];
+
+      if (expected === undefined) throw new Error(`No changes expected for ${state}`);
+      return expected.capture
+        .map((row) => row.split(" | "))
+        .filter(([, activity]) => activity.endsWith(" Blocked"))
+        .map(([cluster, activity, , , through]) => {
+          const type = /^N\/A From its condition (\S+)$/.exec(through)?.[1];
+          const { metadata, status } = read(cluster);
+          const condition = status?.conditions?.find((each) => each.type === type);
+          const start = Math.max(
+            Date.parse(metadata.creationTimestamp ?? ""),
+            Date.parse(condition?.lastTransitionTime ?? ""),
+          );
+
+          if (Number.isNaN(start)) throw new Error(`No start on the cluster for ${cluster} | ${activity} | ${through}`);
+          return { cluster, activity, start };
+        });
+    })
+    .sort((one, other) => {
+      const [namespace, name] = one.cluster.split("/");
+      const [otherNamespace, otherName] = other.cluster.split("/");
+
+      return one.start - other.start || byCodeUnits(namespace, otherNamespace) || byCodeUnits(name, otherName);
+    })
+    .map(({ cluster, activity, start }) => ({ cluster, activity, since: new Date(start).toISOString() }));
 }
 
 // The groups of "Why" over several states, each `<kind> | <group> | <rests on> | <objects> | <Clusters>`, those of the

@@ -348,8 +348,9 @@ test/extension-cards.test.ts     # Unit tests of what the sessions read on the c
 test/frame-recovery.test.ts      # Unit tests of the wait of a second load of a cluster frame for its host, of the limit
                                  #   of a step that a load does without, and of the watch of the shared memory
                                  #   (SPEC-0007)
-test/list-search.test.ts         # Unit tests of how the sessions write the search of a list of the host: filled again
-                                 #   until the input holds the text alone (SPEC-0004, "Notes and deviations")
+test/list-search.test.ts         # Unit tests of how the sessions write the search of a list of the host, filled again
+                                 #   until the input holds the text alone, and of their wait for the row that it was
+                                 #   written for (SPEC-0004 and SPEC-0012, "Notes and deviations")
 test/reported-errors.test.ts     # Unit tests of the errors of a session, and of those that each check of a session
                                  #   whose cases share one application gives, each error to one check (SPEC-0008)
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
@@ -2488,15 +2489,22 @@ reads of a definition, with the jsonpath that asks kubectl for them alone and
 not for the whole definition, with its schema, in `definition-fields.ts`, the
 wait of a second load of a cluster frame for its host, the limit of a step that
 a load does without and the watch of the shared memory in `frame-recovery.ts`,
-the write of the search of a list of the host in `list-search.ts`, and the
-errors that a check of a session gives, all of them or those that no check had,
-in `reported-errors.ts`, each apart from the app, with unit cases. A session
+the write of the search of a list of the host and the wait for its row in
+`list-search.ts`, and the errors that a check of a session gives, all of them or
+those that no check had, in `reported-errors.ts`, each apart from the app, with
+unit cases. A session
 writes such a search with `writeSearch` and never with a `fill` alone: a page of
 the extension mounts its list again a moment after it opens, the new input of
 the search takes back the search that the host keeps and takes the focus, and a
 text that `fill` inserts just then lands after that search, so the list shows no
-row (SPEC-0004, "Notes and deviations"). No name of these matches `*.tests.ts`,
-so Vitest does not collect them.
+row (SPEC-0004, "Notes and deviations"). It finds the row of an object with
+`waitForRow` and never by waiting for rows of that name alone: the search keeps
+every row that holds the name in any of its words, as the class of a Cluster,
+which may be in the namespace of another one. It takes the order and the start
+of what is changing from the cluster and never from the offsets of the fixtures:
+an activity starts at the creation of its object when its condition is older, and
+the apply creates the sets seconds apart (SPEC-0012, "Notes and deviations"). No
+name of these matches `*.tests.ts`, so Vitest does not collect them.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,
 because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`

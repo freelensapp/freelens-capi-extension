@@ -58,7 +58,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { writeSearch } from "./list-search";
+import { listedRows, waitForRow, writeSearch } from "./list-search";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { TENANT_NOT_ENABLED } from "./tree-expectations";
 
@@ -793,16 +793,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   // The row of a Cluster, found by a search of its name, once the list shows only the rows that the search keeps and
   // the marks of the row no longer show the spinner. The search of the host filters the list 250 ms after its input
   // changes (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41): until then the row is where
-  // the whole list has it, and a hover or a click there lands on nothing once the row moves to the top.
+  // the whole list has it, and a hover or a click there lands on nothing once the row moves to the top. The search keeps
+  // the rows that hold the name in any of their cells: that of the Cluster whose class is in the namespace of
+  // `topology-states` stays beside the row of that one (P14; SPEC-0012, P15).
   async function rowOf(page: Locator, name: string): Promise<Locator> {
     await writeSearch(page.locator('input[placeholder^="Search"]'), name);
-    await expect
-      .poll(async () => {
-        const names = await page.getByTestId("capi-cluster-name").allTextContents();
-
-        return names.length > 0 && names.every((listed) => listed.includes(name));
-      }, viewTimeout)
-      .toBe(true);
+    await waitForRow(() => listedRows(page, "data-capi-cluster"), name);
 
     const row = rowNamed(page, name);
 

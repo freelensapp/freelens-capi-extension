@@ -12,8 +12,18 @@
 // has a new input a moment after its page opens. `fill` of Playwright selects the text of the input and then inserts
 // its own, in two steps: when the new input comes between them, the text lands in it after the search that it took
 // back, nothing selected, and the input then holds both, which no row matches. So a session writes a search through
-// `writeSearch`, which reads the input after each fill and fills again until it holds the text alone. Its name does
-// not match `*.tests.ts`, so Vitest does not collect it as a session.
+// `writeSearch`, which reads the input after each fill and fills again until it holds the text alone.
+//
+// The row that a search was written for is there once `waitForRow` returns. The host filters the list 250 ms after its
+// input changes (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41): until then the row is
+// where the whole list has it, and a hover or a click there lands on nothing once the row moves to the top. The search
+// matches every word of a row and not its name alone (SPEC-0004, P14), so the name of an object keeps other rows too:
+// the Cluster of `topology-shared-class`, whose class is in the namespace of `topology-states`, is listed under the name
+// of the Cluster of that set (SPEC-0012, P15).
+//
+// The name of this file does not match `*.tests.ts`, so Vitest does not collect it as a session.
+
+import type { Locator } from "playwright";
 
 /** The input of a search, as a session reaches it: the two members of a `Locator` of Playwright that the write uses. */
 export interface SearchInput {
@@ -21,9 +31,9 @@ export interface SearchInput {
   inputValue(): Promise<string>;
 }
 
-/** How long a write of a search may last, and the clock that it reads. */
+/** How long a write of a search, or a wait for its row, may last, and the clock that it reads. */
 export interface SearchWrite {
-  /** The milliseconds that the write may last, from its first fill. */
+  /** The milliseconds that it may last, from its first fill or its first read. */
   timeout: number;
   /** The time now, in milliseconds. */
   now: () => number;
@@ -51,5 +61,77 @@ export async function writeSearch(
     if (now() - started >= timeout) {
       throw new Error(`The search holds "${held}" after ${fills} fills with "${text}"`);
     }
+  }
+}
+
+/** A row that a list of the extension draws, as a session reads it. */
+export interface ListedRow {
+  /** The address of its object, `<namespace>/<name>`, which its name carries. */
+  address: string;
+  /** The text of each of its cells. */
+  cells: readonly string[];
+}
+
+/** The rows that a list draws, by the attribute with which their names carry the address of their object. */
+export function listedRows(list: Locator, attribute: "data-capi-cluster" | "data-capi-machine"): Promise<ListedRow[]> {
+  return list.locator(`.TableRow:has([${attribute}])`).evaluateAll(
+    (rows, name) =>
+      rows.map((row) => ({
+        address: row.querySelector(`[${name}]`)?.getAttribute(name) ?? "",
+        cells: [...row.querySelectorAll(".TableCell")].map((cell) => (cell.textContent ?? "").trim()),
+      })),
+    attribute,
+  );
+}
+
+/**
+ * What tells the rows of a list from those that the search of the name of an object keeps, nothing once the list is
+ * filtered: the row of the object is there, once, and every other row holds the name too, in one of its cells or in a
+ * word that the search reads and the list has no column for, which `unseen` gives by the address of the row. The object
+ * is asked by its name, or by `<namespace>/<name>` when two namespaces hold that name.
+ */
+export function searchProblems(
+  rows: readonly ListedRow[],
+  object: string,
+  unseen: Readonly<Record<string, string>> = {},
+): string[] {
+  const name = object.slice(object.indexOf("/") + 1);
+  const asked = rows.filter(({ address }) => address === object || address.endsWith(`/${object}`));
+  const others = rows.filter(
+    ({ address, cells }) => ![...cells, unseen[address] ?? ""].some((words) => words.includes(name)),
+  );
+
+  return [
+    ...(asked.length === 1
+      ? []
+      : [`${asked.length} rows of ${object}${asked.map(({ address }) => `, ${address}`).join("")}`]),
+    ...others.map(({ address }) => `the row of ${address}, which does not hold ${name}`),
+  ];
+}
+
+/**
+ * Waits until a list whose search holds the name of an object shows the rows that this search keeps, that of the object
+ * among them, and fails with what is wrong with the rows of the last read once the time is over. A read that fails, as
+ * one of a frame that loads again, is read again within that time.
+ */
+export async function waitForRow(
+  read: () => Promise<readonly ListedRow[]>,
+  object: string,
+  unseen: Readonly<Record<string, string>> = {},
+  { timeout, now }: SearchWrite = DEFAULT_WRITE,
+): Promise<void> {
+  const started = now();
+
+  for (;;) {
+    const problems = await read().then(
+      (rows) => searchProblems(rows, object, unseen),
+      (error: unknown) => [`no row read: ${error instanceof Error ? error.message : String(error)}`],
+    );
+
+    if (problems.length === 0) return;
+    if (now() - started >= timeout) {
+      throw new Error(`The search of ${object} left the list with ${problems.join("; ")}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }

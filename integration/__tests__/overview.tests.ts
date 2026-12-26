@@ -28,9 +28,10 @@
 //    `control-plane-kamaji` and of `control-plane-kubeadm`, each writing `show` and moving the focus to the button of
 //    the filter, in view; whether the page could bring the header of the list into view there, which it records; and
 //    the same doors by the keyboard (P8, P10, P14);
-// 6. what is changing: the rows of the expectations in the order of P9, the button that shows every Cluster that is
-//    changing; the name of a Cluster opening its details at 480 px of the frame, Escape closing them with the focus
-//    back on the name, and the part of the column Through opening the tree at its node (P9, P11);
+// 6. what is changing: the rows of the expectations in the order of P9, those that are Blocked with the start that the
+//    objects of the cluster give them, the button that shows every Cluster that is changing; the name of a Cluster
+//    opening its details at 480 px of the frame, Escape closing them with the focus back on the name, and the part of
+//    the column Through opening the tree at its node (P9, P11);
 // 7. the providers: the five rows in their order, `infrastructure-docker` with the inventory of `no-status`, the others
 //    N/A with why, their types, and Not known with why in the column Controller; the inventory read whatever the
 //    filter selects (P3, P10);
@@ -85,8 +86,9 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { entryBeforeOpening, extensionPageAddress, ROOT_ENTRY } from "./extension-pages";
-import { writeSearch } from "./list-search";
+import { listedRows, waitForRow, writeSearch } from "./list-search";
 import {
+  blockedChanges,
   EXPECTED_CHANGES,
   EXPECTED_LOOKS,
   EXPECTED_REASONS,
@@ -105,6 +107,7 @@ import type { Frame, Locator, Page } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
 import type { AppSession, SentRequest } from "./extension-helpers";
+import type { ChangingCluster } from "./overview-expectations";
 import type { MeasuredMarksCell } from "./tree-checks";
 
 const viewTimeout = { timeout: 60 * 1000 };
@@ -214,6 +217,13 @@ function stateOfCluster(id: string): string {
   if (found === undefined) throw new Error(`No state has the Cluster ${id}`);
   return found;
 }
+
+// The class of a Cluster that takes it from the namespace of another state, by the id of the Cluster: the search of the
+// list reads it, as that of the page of the Clusters does, and the list has no column for it (SPEC-0004, P7, P14;
+// SPEC-0012, P15).
+const CLASSES_ELSEWHERE: Readonly<Record<string, string>> = {
+  [clusterOf("topology-shared-class").id]: `${clusterOf("topology-states").namespace}/topology-full`,
+};
 
 // The Clusters that need a look over every state, by their ids, sorted.
 const LOOKS = STATES.flatMap((state) => EXPECTED_LOOKS[state] ?? []).sort();
@@ -1163,16 +1173,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
   // The row of a Cluster in the list, found once the search of the host keeps only the rows that match its name: until
   // the search has filtered, a hover or a click lands where the whole list has the row (AGENTS.md, "Workflows"). The
   // name of a Cluster of the fixtures may be in another, as `freelens-capi-scaling-up` in `freelens-capi-scaling-up-held`,
-  // so the rows kept are those whose address holds the name.
+  // or in the class of another, so the rows kept are those that hold the name, and the row is the one of the id.
   async function rowOfCluster(overview: Locator, id: string): Promise<Locator> {
-    const name = id.slice(id.indexOf("/") + 1);
-
-    await search(overview, name);
-    await until(`the rows of the search of ${name}`, async () => {
-      const ids = await rowIds(overview);
-
-      return ids.includes(id) && ids.every((each) => each.includes(name));
-    });
+    await search(overview, id.slice(id.indexOf("/") + 1));
+    await waitForRow(() => listedRows(listOf(overview), "data-capi-cluster"), id, CLASSES_ELSEWHERE);
     return rowsOf(overview).filter({ has: opened().frame.locator(`[data-capi-cluster="${id}"]`) });
   }
 
@@ -1515,24 +1519,29 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       }
 
       // The rows of the activities that are Blocked, in the tone of a warning when every other is within its threshold: the
-      // first of the panel, the oldest of them first (P9), minutes apart from one another.
-      const blocked = [
-        { cluster: clusterOf("topology-deferred").id, activity: "Upgrading Blocked" },
-        { cluster: clusterOf("topology-hook-blocked").id, activity: "Upgrading Blocked" },
-        { cluster: clusterOf("control-plane-single").id, activity: "Remediating Blocked" },
-      ];
+      // first of the panel, the oldest of them first (P9), each with the start that the model gives it from what the
+      // cluster holds of its Cluster now (`blockedChanges`). The start is the creation of the Cluster where the condition
+      // is older than it, as the conditions of these sets are, and the apply creates the sets one after the other: a page
+      // that read the time of the condition alone would show other starts, in the reverse of this order.
+      const blocked = blockedChanges(STATES, (id) => {
+        const [namespace, name] = id.split("/");
 
-      expect(
-        expected
-          .map((line) => line.split(" | "))
-          .filter(([, activity]) => activity?.endsWith(" Blocked"))
-          .map(([cluster, activity]) => `${cluster} | ${activity}`)
-          .sort(),
-      ).toEqual(blocked.map(({ cluster, activity }) => `${cluster} | ${activity}`).sort());
-      for (const [place, { cluster, activity }] of blocked.entries()) {
-        expect(rows[place]?.cluster).toBe(cluster);
-        expect(rows[place]?.cells[1]).toMatch(new RegExp(`^${activity}\\b`));
-      }
+        return JSON.parse(
+          cluster.kubectl([
+            ...["get", "clusters.v1beta2.cluster.x-k8s.io", name],
+            ...["--namespace", namespace, "--output", "json"],
+          ]),
+        ) as ChangingCluster;
+      });
+      // What a row shows of its activity, without the time since its start that follows the words, and its start, whatever
+      // the time zone in which the host writes it, or its words when it has none.
+      const shownOf = ([, activity = "", since = ""]: readonly string[]) =>
+        `${activity.replace(/ \d.*$/, "")} | ${Number.isNaN(Date.parse(since)) ? since : new Date(since).toISOString()}`;
+
+      expect(blocked.length, "the activities that are Blocked, whose order the step checks").toBeGreaterThan(1);
+      expect(rows.slice(0, blocked.length).map(({ cluster: id, cells }) => `${id} | ${shownOf(cells)}`)).toEqual(
+        blocked.slice(0, rows.length).map(({ cluster: id, activity, since }) => `${id} | ${activity} | ${since}`),
+      );
 
       const pausedAt = rows.findIndex((row) => (row.cells[1] ?? "").startsWith("Paused"));
 

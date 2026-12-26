@@ -3132,14 +3132,15 @@ point is stated once, in the spec that owns it, and cited by the other:
 Decided while implementing the first pull request, the fixture sets of P15,
 under the delegation for M2:
 
-- The sixth set: the inference of P15 holds for the sessions and not for the
-  unit support. No session and no expectation changes its shape for
-  `topology-shared-class`; its tree, the first of a set whose class is in
-  another namespace, is first opened in Freelens by the run of the integration
-  tests of the pull request. The unit support gains one helper,
-  `fixtureSetWithClass` of `test/fixture-sets.ts`: the objects of a set with the
-  class that its Cluster names in another namespace, taken from the set of that
-  namespace. What expects the class of a Cluster reads a set through it:
+- The sixth set: the inference of P15 holds for what the sessions expect and
+  not for the unit support. No expectation changes its shape for
+  `topology-shared-class`, and the sessions change for it only in how they
+  search a list by a name, the last point of this list; its tree, the first of
+  a set whose class is in another namespace, is first opened in Freelens by the
+  run of the integration tests of the pull request. The unit support gains one
+  helper, `fixtureSetWithClass` of `test/fixture-sets.ts`: the objects of a set
+  with the class that its Cluster names in another namespace, taken from the set
+  of that namespace. What expects the class of a Cluster reads a set through it:
   `test/tree-read-rows.ts`, `test/tree-expectations.test.ts`,
   `test/pre-review-catalog.test.ts`, `test/fixture-coherence.test.ts`,
   `src/common/views/cluster-tree.test.ts`, `src/common/views/context.test.ts`,
@@ -3255,6 +3256,34 @@ under the delegation for M2:
   `src/renderer/api/machine-pool/machine-pool-v1beta2.test.ts` and
   `test/status-objects.ts`, for their comments; and AGENTS.md and SPEC-0009, for
   their counts.
+- Two sessions were red at the same place in three runs in CI out of three. Each
+  held an assumption of its own that these sets are the first to break; the
+  views were right, and none changes:
+  - the session of the Clusters found the row of a Cluster by a search of its
+    name and waited until every row listed had that name. The search also
+    matches the class, with its namespace when it is another (SPEC-0004, P7,
+    P14), so the name of the Cluster of `topology-states` keeps the row of
+    `topology-shared-class` too, and the wait never ended. The wait is now
+    `waitForRow` of `integration/__tests__/list-search.ts`: the row asked, by
+    its name or its address, is there once, and every other row holds the name
+    in one of its cells. The sessions of the Machines and of the overview, which
+    had the same wait, take it too. The list of the overview searches the class
+    and has no column for it, so that session names the class of the one Cluster
+    that takes it from the namespace of another;
+  - the session of the overview expected the three rows that are Blocked in the
+    order of the times of their conditions. The start of an activity is never
+    before the creation of its object (SPEC-0003, P34), the API server writes
+    the creation at the apply, and the conditions of a set are older than its
+    apply, so on the cluster of the session the order is that of the apply,
+    which creates the sets one after the other: `control-plane-single`,
+    `topology-hook-blocked`, `topology-deferred`, the reverse of what the unit
+    case reads at the capture. The session now reads the creation and the
+    condition of each of the three on the cluster, expects the later of the two
+    as the start that the row shows, and the rows in the order of those starts,
+    two of the same second by the namespace and then by the name of their
+    Cluster, as the page orders them (SPEC-0006, P9). A unit case holds that
+    expectation against the rows of the page, with every set applied two seconds
+    after the one before, and all in the same second.
 
 For the review of M2:
 
