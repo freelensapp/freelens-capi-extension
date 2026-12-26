@@ -29,8 +29,8 @@ import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
 import { readFailuresOf } from "../../common/views/cluster-details";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
-import { machinePoolRowOf, machineRowOf, StatusMemo } from "../../common/views/context";
-import { namespaceRead, treeNotices } from "../../common/views/read-state";
+import { clusterClassRowOf, machinePoolRowOf, machineRowOf, StatusMemo } from "../../common/views/context";
+import { countReadOf, namespaceRead, treeNotices } from "../../common/views/read-state";
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
 import { ClusterClassStore } from "../api/cluster-class/cluster-class-v1beta2";
@@ -50,6 +50,7 @@ import { MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
 import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1beta2";
 import {
+  CLUSTER_CLASS_VIEW_KINDS,
   CLUSTER_VIEW_KINDS,
   ClusterNamespaceRead,
   MACHINE_POOL_VIEW_KINDS,
@@ -61,8 +62,9 @@ import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { StubApi } from "../../../test/freelens-extensions";
 import type { HostObject } from "../../../test/host-stores";
-import type { MachineObject, MachinePoolObject } from "../../common/status/index";
+import type { ClusterClassObject, MachineObject, MachinePoolObject } from "../../common/status/index";
 import type { ClusterTree, TreeNode } from "../../common/views/cluster-tree";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ViewKinds } from "./cluster-namespace-read";
@@ -2836,5 +2838,293 @@ describe("the read of one MachinePool outside the namespaces of the filter (SPEC
     } finally {
       unpublish();
     }
+  });
+});
+
+describe("the read of one ClusterClass outside the namespaces of the filter (SPEC-0012, P13, P14)", () => {
+  const CLASS = "quick-start";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io";
+  const DEV_CLUSTER = `${INFRASTRUCTURE}/v1beta2/DevClusterTemplate`;
+  const DEV_MACHINE = `${INFRASTRUCTURE}/v1beta2/DevMachineTemplate`;
+  const DEV_POOL = `${INFRASTRUCTURE}/v1beta2/DevMachinePoolTemplate`;
+  // The kinds of the view: its models, and the templates of the provider that the class of the set names.
+  const MODEL_KINDS = ["Cluster", "ClusterClass"];
+  const TEMPLATE_KINDS = ["DevClusterTemplate", "DevMachinePoolTemplate", "DevMachineTemplate"];
+  const SET = fixtureSet("healthy");
+
+  const templateApi = (group: string, version: string, kind: string): StubApi => {
+    const plural = `${kind.toLowerCase()}s`;
+
+    return {
+      kind,
+      apiVersionWithGroup: `${group}/${version}`,
+      apiBase: `/apis/${group}/${version}/${plural}`,
+      apiResource: plural,
+      isNamespaced: true,
+    };
+  };
+  const DEV_CLUSTER_API = templateApi(INFRASTRUCTURE, "v1beta2", "DevClusterTemplate");
+  // Every kind of template that a class of the fixtures names, those of the kubeadm providers too, so that a store that
+  // the read does not build is one that it chose not to build.
+  const TEMPLATE_APIS = [
+    DEV_CLUSTER_API,
+    TREE_APIS.devMachineTemplates,
+    templateApi(INFRASTRUCTURE, "v1beta2", "DevMachinePoolTemplate"),
+    TREE_APIS.kubeadmConfigTemplates,
+    templateApi("controlplane.cluster.x-k8s.io", "v1beta2", "KubeadmControlPlaneTemplate"),
+  ];
+
+  // The class of the set with this name and this version in the reference of its infrastructure.
+  function classNaming(name: string, apiVersion = `${INFRASTRUCTURE}/v1beta2`): KubeObject {
+    const copy = structuredClone(ofKind<KubeObject>(SET, "ClusterClass")[0]) as KubeObject & {
+      spec: { infrastructure: { templateRef: { apiVersion: string } } };
+    };
+
+    copy.metadata.name = name;
+    copy.spec.infrastructure.templateRef.apiVersion = apiVersion;
+    return copy;
+  }
+
+  function serveClass(
+    objects: readonly KubeObject[],
+    { apis = TEMPLATE_APIS, failures = {} }: { apis?: StubApi[]; failures?: Partial<Record<string, unknown[]>> } = {},
+  ) {
+    const items = hostObjects(objects);
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+
+    for (const api of apis) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...TEMPLATE_APIS, ...apis]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind && object.apiVersion === api.apiVersionWithGroup),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: NAMESPACE, error })),
+      });
+    }
+    return stores;
+  }
+
+  it("reads the class, the Clusters and the templates of the provider that the class names in its namespace alone, each through a store of its own, never registered, and nothing else, with no definition asked for", async () => {
+    // A second class of the namespace names a kind that the class of the view does not, a version that the host serves.
+    const other = templateApi(INFRASTRUCTURE, "v1beta1", "DevClusterTemplate");
+    const stores = serveClass([...SET, classNaming("another", `${INFRASTRUCTURE}/v1beta1`)], {
+      apis: [...TEMPLATE_APIS, other],
+    });
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_CLASS_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+
+    expect([...kinds.keys()].sort()).toEqual([...MODEL_KINDS, ...TEMPLATE_KINDS].sort());
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .sort(),
+    ).toEqual([...kinds.keys()].sort());
+    expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
+    expect(kinds.get("ClusterClass")).toBeInstanceOf(ClusterClassStore);
+    for (const kind of TEMPLATE_KINDS) expect(kinds.get(kind), kind).toBeInstanceOf(ProviderObjectStore);
+    expect(kinds.get("DevClusterTemplate")?.api).toBe(DEV_CLUSTER_API);
+    // The reference of a class carries its version: no definition is resolved, and none is asked for (P13).
+    expect(definitionsAsked).not.toHaveBeenCalled();
+    expect(host.crdGet).not.toHaveBeenCalled();
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[NAMESPACE]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+    }
+    expect(read.reads.filter?.namespaces).toEqual([NAMESPACE]);
+    expect(host.registerStore).not.toHaveBeenCalled();
+    for (const store of Object.values(stores)) expect(store?.loadAll).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("gives its class, the Clusters that the row of the class counts, and the templates by the version of their reference, each kind with what it feeds and the resource of its API", async () => {
+    serveClass(SET);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_CLASS_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.clusterClasses().items.map((item) => item.metadata?.name)).toEqual([CLASS]);
+
+    const templates = read.classTemplates();
+
+    expect([...templates.keys()].sort()).toEqual([DEV_CLUSTER, DEV_POOL, DEV_MACHINE].sort());
+    expect(templates.get(DEV_CLUSTER)).toMatchObject({
+      kind: "DevClusterTemplate",
+      apiVersion: `${INFRASTRUCTURE}/v1beta2`,
+      served: true,
+      resource: "devclustertemplates",
+      objects: { key: storeKey(byKind(read).get("DevClusterTemplate") as never) },
+    });
+    expect(templates.get(DEV_CLUSTER)?.objects.items.map((item) => item.metadata?.name)).toEqual([
+      "quick-start-cluster",
+    ]);
+
+    // The row of the class, as the page builds it, counts its one Cluster.
+    const index = read.index();
+    const [clusterClass] = read.clusterClasses().items;
+    const row = clusterClassRowOf(
+      index,
+      clusterClass as ClusterClassObject,
+      CAPTURE,
+      new StatusMemo(),
+      countReadOf(read.reads, read.clusters().key),
+    );
+
+    expect(row.clusters.map(({ cluster }) => cluster.metadata?.name)).toEqual([NAME]);
+    expect(read.objects().clusters?.items).toHaveLength(1);
+    expect(Object.fromEntries(read.kinds().map((kind) => [kind.kind, kind.feeds]))).toEqual({
+      Cluster: "class-clusters",
+      ClusterClass: "rows",
+      DevClusterTemplate: "class-templates",
+      DevMachinePoolTemplate: "class-templates",
+      DevMachineTemplate: "class-templates",
+    });
+    expect(read.kinds().find(({ kind }) => kind === "DevMachineTemplate")).toEqual({
+      key: storeKey(byKind(read).get("DevMachineTemplate") as never),
+      kind: "DevMachineTemplate",
+      noun: "DevMachineTemplate objects",
+      feeds: "class-templates",
+      group: INFRASTRUCTURE,
+      resource: "devmachinetemplates",
+    });
+    stop();
+  });
+
+  it("has no Cluster of its own: a Cluster with the name of the class gives it no control plane, no infrastructure cluster and no definition to ask for", async () => {
+    const objects = SET.map((object) =>
+      object.kind === "ClusterClass"
+        ? classNaming(NAME)
+        : object.kind === "Cluster"
+          ? { ...object, metadata: { ...object.metadata, name: NAME } }
+          : object,
+    );
+
+    serveClass(objects);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, CLUSTER_CLASS_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.clusters().items.map((item) => item.metadata.name)).toEqual([NAME]);
+    expect([...read.objects().controlPlanes.keys()]).toEqual([]);
+    expect([...(read.objects().infrastructures ?? new Map()).keys()]).toEqual([]);
+    expect(definitionsAsked).not.toHaveBeenCalled();
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, ...TEMPLATE_KINDS].sort());
+    stop();
+  });
+
+  it("says a kind of template that the host has no API for as not served, and reads it once the host registers its API, at the version of the reference alone", async () => {
+    serveClass([classNaming(CLASS), ...SET.filter(({ kind }) => kind !== "ClusterClass")], {
+      apis: [templateApi(INFRASTRUCTURE, "v1beta1", "DevClusterTemplate")],
+    });
+
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_CLASS_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.classTemplates().get(DEV_CLUSTER)).toMatchObject({
+      served: false,
+      objects: { key: undefined, items: [] },
+    });
+    expect([...byKind(read).keys()].sort()).toEqual(MODEL_KINDS);
+
+    act(() => host.registerApi(DEV_CLUSTER_API));
+    await settle();
+
+    expect(read.classTemplates().get(DEV_CLUSTER)).toMatchObject({ served: true });
+    expect(read.classTemplates().get(DEV_CLUSTER)?.objects.items).toHaveLength(1);
+    expect(byKind(read).get("DevClusterTemplate")?.loadAll).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("is empty of templates for a view of another kind of the same name", async () => {
+    serveClass(SET);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.clusterClasses().items.map((item) => item.metadata?.name)).toEqual([CLASS]);
+    expect(read.classTemplates().size).toBe(0);
+    stop();
+  });
+
+  it("ends the row of a ClusterClass that is deleted, in a namespace that stays read, and stops and forgets the stores of the templates that it named", async () => {
+    serveClass(SET);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_CLASS_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const before = byKind(read);
+    const classes = before.get("ClusterClass") as unknown as { items: { replace(items: unknown[]): void } };
+
+    act(() => classes.items.replace([]));
+    await settle();
+
+    expect(read.clusterClasses().items).toEqual([]);
+    expect(namespaceRead(read.reads, read.clusterClasses().key ?? "", NAMESPACE).state).toBe("read");
+    expect([...byKind(read).keys()].sort()).toEqual(MODEL_KINDS);
+    for (const kind of TEMPLATE_KINDS) {
+      expect(before.get(kind)?.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(true);
+    }
+    for (const [kind, store] of byKind(read)) {
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(false);
+    }
+    stop();
+  });
+
+  it("folds a refusal of a kind of template into the reads of the view alone, with the class and the other templates read", async () => {
+    const message = `devclustertemplates.${INFRASTRUCTURE} is forbidden in "${NAMESPACE}"`;
+    const refused = new Error(`Failed to load ${DEV_CLUSTER_API.apiBase}`, {
+      cause: { kind: "Status", code: 403, message },
+    });
+
+    serveClass(SET, { failures: { DevClusterTemplate: [refused] } });
+
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_CLASS_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const key = read.classTemplates().get(DEV_CLUSTER)?.objects.key ?? "";
+
+    expect(read.reads.kinds[key]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+    expect(read.clusterClasses().items).toHaveLength(1);
+    expect(read.classTemplates().get(DEV_MACHINE)?.objects.items.length).toBeGreaterThan(0);
+    stop();
+  });
+
+  it("leaves one read running when the effect runs twice, and ends every subscription when the view closes", async () => {
+    serveClass(SET);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, CLASS, CLUSTER_CLASS_VIEW_KINDS);
+
+    read.start()();
+
+    const stop = read.start();
+
+    await settle();
+
+    const open = (store: OwnStore) =>
+      store.subscribe.mock.calls.filter(([opts]) => !(opts.abortController as AbortController).signal.aborted);
+
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, ...TEMPLATE_KINDS].sort());
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toHaveLength(1);
+    stop();
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toEqual([]);
   });
 });

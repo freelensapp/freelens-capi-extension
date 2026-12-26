@@ -174,19 +174,29 @@ else:
   providers name and the TenantControlPlanes with the seventh, and the read of
   one KubeadmControlPlaneTemplate by its name with the eighth;
 - for the page of the ClusterClasses, through the stores of the host as the
-  dependent stores of its list, in the namespaces of the filter, the Clusters
-  alone, which give the count of the Clusters of each class, by the one rule by
-  which a class reference finds its class, and nothing else (SPEC-0012, P4,
+  dependent stores of its list, in the namespaces of the filter, the Clusters,
+  which give the count of the Clusters of each class, by the one rule by which a
+  class reference finds its class, and the templates of the providers that the
+  classes name, which the links of the details alone take (SPEC-0012, P4, P13,
   "The reads"). The status model takes of each of those Clusters the Cluster and
   its class: the page reads no MachinePool, no Machine and no control plane, so
-  the model leaves out of that health the MachinePools and notes it. No template
-  of a provider is read: the cells show the kind and the name that the class
-  holds, and the links to the templates come with the third pull request of
-  SPEC-0012 (SPEC-0012, P13), with the sections of the details and the stores of
-  the details outside the namespaces of the filter (SPEC-0012, P14). The page
-  holds the read of the providers as the page of the Clusters does (SPEC-0006,
-  P20). The list returns each class whole, and the extension types no field that
-  holds what a variable is set to or what a patch writes (SPEC-0012, P1);
+  the model leaves out of that health the MachinePools and notes it. A template
+  is read through the API that the host registered for its kind at the version
+  that the class writes, one store for each version that the classes name, with
+  no definition; where the host has no such API it has no store, and the details
+  say so. No KubeadmConfigTemplate and no KubeadmControlPlaneTemplate is listed
+  (SPEC-0012, P8, P13). What the words of the count and of the section Clusters
+  of the details share, the names, where the Clusters were counted and why they
+  were not, is `src/common/views/class-clusters.ts`. The page holds the read of
+  the providers as the page of the Clusters does (SPEC-0006, P20). The list
+  returns each class whole, and the extension types no field that holds what a
+  variable is set to or what a patch writes (SPEC-0012, P1);
+- for the details of a ClusterClass whose namespace the page does not read, or
+  reads with a kind that is read once and not followed (SPEC-0004, P19, P34), the
+  same kinds in the namespace of the class alone, through stores that the host
+  never holds: the ClusterClasses, the Clusters and the templates of the
+  providers that this class names, and no other kind (SPEC-0012, P14;
+  `src/renderer/reads/cluster-namespace-read.ts`);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,
@@ -296,12 +306,17 @@ kubeconfig actions, which hand it only to the user who asked.
   follow it for one pool, from the reads that the page of the MachinePools
   publishes under the same two conditions, or through the same read with the
   kinds of SPEC-0010, "The reads", named after the pool, whose Cluster it finds
-  the same way. A view of one Cluster takes the reads of a mounted page only
+  the same way. The details of a ClusterClass follow it for one class, from the
+  reads that the page of the ClusterClasses publishes, under the same two
+  conditions, or through the same read with the kinds of SPEC-0012, P14, named
+  after the class, which has no Cluster of its own and follows no reference of
+  the contract. A view of one Cluster takes the reads of a mounted page only
   when they are those of a list of Clusters, since the context of the page of
   the Machines and that of the page of the MachinePools hold no ClusterClass and
-  no infrastructure cluster, and a view of one Machine or of one MachinePool
+  no infrastructure cluster, and that of the page of the ClusterClasses no
+  Machine, and a view of one Machine, of one MachinePool or of one ClusterClass
   only when they are those of a list of its own kind (SPEC-0008, P7, "Notes and
-  deviations"; SPEC-0010, "Notes and deviations").
+  deviations"; SPEC-0010, "Notes and deviations"; SPEC-0012, P14).
 - **Another extension.** The extension knows that another extension is there
   from `Common.App.getEnabledExtensions()` of the extension API, the names of
   the packages of the enabled extensions, which is observable: a view reads it

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureSet, STATES } from "../../../test/fixture-sets";
 import {
   classReferenceOf,
+  classTemplateRuleOf,
   clusterNamesOf,
   clusterReferencesOf,
   contractReferenceOf,
@@ -736,5 +737,24 @@ describe("the references of a MachinePool whose objects its page and its details
       ["PoolTemplate", "infrastructure-machine-pool"],
       ["ConfigTemplate", "bootstrap-config"],
     ]);
+  });
+});
+
+describe("the rule of a template that a class names (SPEC-0012, P8)", () => {
+  it.each([
+    ["infrastructure.cluster.x-k8s.io/v1beta2", "DevClusterTemplate", "provider"],
+    ["remediation.example.com/v1", "RebootRemediationTemplate", "provider"],
+    ["controlplane.cluster.x-k8s.io/v1alpha2", "KamajiControlPlaneTemplate", "provider"],
+    ["bootstrap.cluster.x-k8s.io/v1beta2", "KubeadmConfigTemplate", "bootstrap-template"],
+    ["bootstrap.cluster.x-k8s.io/v1beta1", "KubeadmConfigTemplate", "bootstrap-template"],
+    ["controlplane.cluster.x-k8s.io/v1beta2", "KubeadmControlPlaneTemplate", "control-plane-template"],
+    ["cluster.x-k8s.io/v1beta2", "MachineSet", "cluster-api"],
+    ["controlplane.cluster.x-k8s.io/v1beta2", "KubeadmControlPlane", "cluster-api"],
+    // The kinds of the same names in another group are of a provider.
+    ["bootstrap.example.com/v1", "KubeadmConfigTemplate", "provider"],
+    ["controlplane.example.com/v1", "KubeadmControlPlaneTemplate", "provider"],
+    ["infrastructure.cluster.x-k8s.io/v1beta2", "KubeadmConfigTemplate", "provider"],
+  ])("of a %s %s is %s", (apiVersion, kind, rule) => {
+    expect(classTemplateRuleOf(apiVersion, kind)).toBe(rule);
   });
 });

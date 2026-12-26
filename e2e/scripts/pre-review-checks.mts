@@ -617,6 +617,20 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} with the owner ${opened.params.owner || "none"}, the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}, not the Machines of the owner ${target}`,
             ];
+      // The details of that ClusterClass over the list of its page, by their title, and no parameter of another page of
+      // the extension left set (SPEC-0012, P9, "Keyboard and focus").
+      case "cluster-class": {
+        const others = ["class", "cluster", "owner"].filter((param) => (opened.params[param] ?? "") !== "");
+
+        return opened.page === "cluster-classes" &&
+          opened.params.details === target &&
+          opened.title === `ClusterClass: ${target.split("/")[1]}` &&
+          others.length === 0
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with ${others.length === 0 ? "no other parameter" : `the parameter ${others.join(", ")}`}, not the ClusterClass ${target}`,
+            ];
+      }
       // The page of the Clusters with the filter by that ClusterClass, by its parameter, and no details over its list
       // (SPEC-0012, P4, "Keyboard and focus").
       case "class":

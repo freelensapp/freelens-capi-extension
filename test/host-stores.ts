@@ -36,6 +36,7 @@ function api(kind: string, group: string, version: string, plural: string): Stub
     kind,
     apiVersionWithGroup: `${group}/${version}`,
     apiBase: `/apis/${group}/${version}/${plural}`,
+    apiResource: plural,
     isNamespaced: true,
   };
 }

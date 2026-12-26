@@ -602,6 +602,45 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the details of the ClusterClass that a button named, over the list of its page, and fail on another class, on no details, on another title, on a parameter of another page and on another page (SPEC-0012, P9)", () => {
+    const target = "freelens-capi-healthy/quick-start";
+    const button = { tag: "button" as const, text: "quick-start", opens: `cluster-class:${target}` };
+    const page: Opened = {
+      page: "cluster-classes",
+      params: { details: target, kubeDetails: "" },
+      title: "ClusterClass: quick-start",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, title: string, details: string, others = "no other parameter") =>
+      `${WHERE}: the reference "quick-start" opened ${opened} "${title}" at ${details} with ${others}, not the ClusterClass ${target}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "cluster-class", target });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is not set.
+    expect(openedProblems(WHERE, button, { ...page, params: { details: target, class: "", cluster: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { details: "a/quick-start" } })).toEqual([
+      problem("cluster-classes", page.title, "a/quick-start"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {}, title: "" })).toEqual([
+      problem("cluster-classes", "", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, title: "Cluster: quick-start" })).toEqual([
+      problem("cluster-classes", "Cluster: quick-start", target),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { details: target, class: target } })).toEqual([
+      problem("cluster-classes", page.title, target, "the parameter class"),
+    ]);
+    // The page of the Clusters, from which the button is followed, with the same value in its own parameter.
+    expect(openedProblems(WHERE, button, { ...page, page: "clusters" })).toEqual([
+      problem("clusters", page.title, target),
+    ]);
+    // The details that it opens hold references to objects that are not found, as any other.
+    expect(openedProblems(WHERE, button, { ...page, notFound: 1 })).toEqual([
+      `${WHERE}: the reference "quick-start" met 1 GET answered 404`,
+    ]);
+  });
+
   it("hold on the page of the Clusters with the filter by the ClusterClass that a button named, and fail on another class, on no filter, on details over the list and on another page (SPEC-0012, P4)", () => {
     const target = "freelens-capi-upgrading/quick-start";
     const button = { tag: "button" as const, text: "1", opens: `class:${target}` };

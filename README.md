@@ -70,9 +70,28 @@ lists. The count is of the Clusters of the namespaces that the filter selects:
 its tooltip says where they were counted, how many are of each health and the
 first of their names, and a click on it opens "Workload Clusters" with the
 Clusters of that class alone, under a chip in the header that takes the filter
-away. A count that could not be made says so, never 0. The page reads neither
-the variables nor the patches of a class: a name of one shows only where a
+away. A count that could not be made says so, never 0. The list reads neither
+the variables nor the patches of a class: a name of one shows there only where a
 message of a condition of the class holds it.
+
+A click on a row, or Enter on its name, opens the details of the class: its
+state; the Clusters that use it, with the versions that they ask for and how
+many of them have their topology reconciled; the Kubernetes versions that it
+allows; the templates of its infrastructure, of its control plane and of each
+class of workers, with what the class sets for each part and how many
+MachineDeployments or MachinePools use it; its variables and its patches, each a
+table; its conditions; and the events about it. Of a variable the table shows
+the name, whether it is required, its type, who defines it and whether its
+definitions conflict; of a patch the name, whether it is inline or external,
+whether a condition enables it and the parts that it applies to. No value,
+default or description of a variable is read, nor what a patch writes or the
+text of its condition; the message of a condition of the class shows as it was
+written. The same details, but for the events, which Freelens lists there
+itself, show in the details that Freelens opens for a ClusterClass, after its
+metadata. The node of the class in the tree of a Cluster has them too, with the
+events, and counts that Cluster alone. The class of a row of "Workload Clusters"
+opens them as well, whether or not the filter selects the namespace of the
+class.
 
 ## Requirements
 
@@ -131,16 +150,16 @@ and `watch` on its resources in those namespaces, or over the whole cluster:
 Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
-details of a MachinePool and the pages of the control planes and of the
-ClusterClasses, also reads, over the whole cluster and whatever namespaces the
-filter selects, what tells whether the controller of each provider runs: the
-Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
-the label and the availability alone, and the objects of the Cluster API
-Operator; and the overview, for the versions, the types and the namespaces of
-the providers, the `Provider` objects of `clusterctl`, the inventory that
-`clusterctl` writes as it installs them, which no other view reads. It reads
-them once for all the views of a cluster, and keeps of a Deployment its name,
-its namespace, its `uid`, its
+details of a MachinePool, the pages of the control planes and of the
+ClusterClasses, and the details of a ClusterClass, also reads, over the whole
+cluster and whatever namespaces the filter selects, what tells whether the
+controller of each provider runs: the Deployments that carry the label
+`cluster.x-k8s.io/provider`, of which it reads the label and the availability
+alone, and the objects of the Cluster API Operator; and the overview, for the
+versions, the types and the namespaces of the providers, the `Provider` objects
+of `clusterctl`, the inventory that `clusterctl` writes as it installs them,
+which no other view reads. It reads them once for all the views of a cluster,
+and keeps of a Deployment its name, its namespace, its `uid`, its
 `resourceVersion`, its `selfLink`, its labels, and of its status its `Available`
 condition and the counts of its replicas. Each needs `list` and `watch` over the
 whole cluster:
@@ -346,13 +365,17 @@ of them as its control plane.
 
 The page of the ClusterClasses reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
-more of them than a page watches one by one (below), each needing `get`, `list`
-and `watch` there:
+more of them than a page watches one by one (below). The details of a
+ClusterClass take them from that page while it is open, reads the namespace of
+the class and follows every one of these kinds, and otherwise read them in that
+namespace alone, whatever namespaces the filter selects. Each needs `get`,
+`list` and `watch` there:
 
-| Read                                                             | Group              | Resources        |
-| ---------------------------------------------------------------- | ------------------ | ---------------- |
-| The ClusterClasses, the rows of the page                         | `cluster.x-k8s.io` | `clusterclasses` |
-| The Clusters that use each class, for their count, by its health | `cluster.x-k8s.io` | `clusters`       |
+| Read                                                                                    | Group                      | Resources                                                                                |
+| --------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------- |
+| The ClusterClasses, the rows of the page                                                | `cluster.x-k8s.io`         | `clusterclasses`                                                                         |
+| The Clusters that use each class, for their count, by its health                        | `cluster.x-k8s.io`         | `clusters`                                                                               |
+| The templates of the providers that a class names, for the links to them in its details | the group of each provider | the plural of each kind, but `kubeadmconfigtemplates` and `kubeadmcontrolplanetemplates` |
 
 The page counts the Clusters of the namespaces selected alone, and says where it
 counted them, since a Cluster of another namespace can use a class too. Of the
@@ -361,10 +384,20 @@ not its MachinePools, which the tooltip of the count says. Without the Clusters,
 the list keeps every row, and the count of each reads "Not counted", with the
 message of the cluster and the permission; a load that failed for one namespace
 counts none of its namespaces, and the count of the others then reads as "at
-least 2". The page reads none of the templates that its classes name, whose
-kinds and names a class holds itself. The list of the ClusterClasses returns
-each class whole, the values of its variables and its patches included: the page
-reads none of those.
+least 2". The page reads the kinds of the last row that its classes name, and
+the details of a class those that this class names, each kind at the version
+that the class writes, with no definition; every cell of the list stays as it is
+without them, since a class holds the kinds and the names of its templates
+itself, and the page says over its list which it could not read. In the details
+such a template is text, with why. Of a template the two read whether it is
+there, and what its link needs. Neither lists the KubeadmConfigTemplates or the
+KubeadmControlPlaneTemplates, whose lists return, in clear, the content of the
+files that the spec of each holds: the details show them as text. The details of
+a class that do not take the reads of the page, as those of a class in a
+namespace that the filter does not select, count the Clusters of the namespace
+of the class alone, and say so. The list of the ClusterClasses returns each
+class whole, the values of its variables and its patches included: the views
+read none of those.
 
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
@@ -445,6 +478,9 @@ control plane of that kind, and says why. It reads the same way the definition
 of the kind of each template of the infrastructure machines that the
 KubeadmControlPlanes name; without it, every cell of the list stays as it is,
 and the details of a KubeadmControlPlane show the template as text and say why.
+The page of the ClusterClasses and the details of a ClusterClass read no
+definition for the templates that a class names, since the class writes the
+version of each.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

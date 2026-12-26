@@ -518,3 +518,16 @@ export function targetReadOf(
   if (kindRead.state !== "read") return { state: "pending" };
   return { state: "unread", reason: "not-found", failures: [] };
 }
+
+// How a view shows a template that a class names, by its group and its kind (SPEC-0012, P8): a link to the details of
+// the host for a kind of a provider, text for the two kinds of the kubeadm providers, each with words of its own, and
+// text for any other kind of Cluster API.
+export type ClassTemplateRule = "provider" | "bootstrap-template" | "control-plane-template" | "cluster-api";
+
+export function classTemplateRuleOf(apiVersion: string, kind: string): ClassTemplateRule {
+  const group = groupOf(apiVersion);
+
+  if (group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfigTemplate") return "bootstrap-template";
+  if (group === KUBEADM_CONTROL_PLANE_GROUP && kind === "KubeadmControlPlaneTemplate") return "control-plane-template";
+  return isClusterApiKind(group, kind) ? "cluster-api" : "provider";
+}

@@ -18,10 +18,12 @@
 // a MachinePool shares the same way, those of `machine-pool-details.tsx`, the row Topology, which is the pool's own,
 // after the rows of its place (SPEC-0010, P1). The node of a KubeadmControlPlane does the same with those of
 // `control-plane-details.tsx`, the rows Topology and Made from after the rows of its place (SPEC-0011, P5); that of a
-// control plane of another provider shows the facts of its kind.
+// control plane of another provider shows the facts of its kind. The node of a ClusterClass shows those that every view
+// of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the tree alone (SPEC-0012, P7).
 
 import { Renderer } from "@freelensapp/extensions";
 import { versionOf } from "../../common/views/objects";
+import { NodeClusterClassSections } from "./cluster-class-details";
 import styles from "./cluster-details.module.scss";
 import {
   AnnotationsRow,
@@ -276,6 +278,8 @@ export function ObjectDetails({
   // The node of a KubeadmControlPlane, the same way.
   const ofControlPlane =
     details.controlPlane !== undefined && controlPlane !== undefined ? details.controlPlane : undefined;
+  // The node of a ClusterClass, whose sections take nothing of the read of the tree but its row.
+  const ofClass = details.clusterClass;
 
   return (
     <div className={styles.details} data-testid="capi-node-details">
@@ -318,6 +322,16 @@ export function ObjectDetails({
             key={details.node.id}
             controlPlane={ofControlPlane}
             context={controlPlane}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofClass !== undefined ? (
+          // Those that every view of a ClusterClass shares, keyed the same way (SPEC-0012, P7).
+          <NodeClusterClassSections
+            key={details.node.id}
+            row={ofClass}
+            templateNode={details.classTemplateNode ?? (() => undefined)}
             links={links}
             openNode={openNode}
             providers={providers}

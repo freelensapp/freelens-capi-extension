@@ -28,8 +28,8 @@
 //    transition, a mark of an older generation, and its message, nested.
 //
 // The pool of an IPAddressClaim and the remediation template of a MachineHealthCheck are text: the tree reads neither,
-// nor the definitions of their kinds (P8, P17). The names of the variables of a ClusterClass and of its patches come
-// from `variableNamesOf`, never their values (P20).
+// nor the definitions of their kinds (P8, P17). The node of a ClusterClass has no fact of its own: its variables and its
+// patches are in the sections that every view of a class shares, with nothing of them but what SPEC-0012, P1 lists.
 
 import { parseTime } from "../parsers/time";
 import { conditionsOf } from "../status/index";
@@ -48,9 +48,10 @@ import { pausedByAnnotation, unreadWords } from "./cluster-tree";
 import { clusterLabelOf } from "./context";
 import { summaryTypeOf } from "./control-plane-cells";
 import { poolActivityCell, statusCell as poolStatusCell } from "./machine-pool-cells";
-import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
+import { countOf, fieldsOf, groupOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { readOnceAt } from "./read-state";
 import {
+  classReferenceOf,
   contractReferenceOf,
   controlPlaneTemplateOf,
   isClusterApiKind,
@@ -70,11 +71,11 @@ import {
   treeCellsOf,
 } from "./tree-cells";
 import { VIRTUAL_NAMES } from "./tree-rows";
-import { variableNamesOf } from "./variable-names";
 import { CONTROL_PLANE_DETAIL_WORDS, ROLE_WORDS } from "./words";
 
 import type {
   Activity,
+  ClusterClassObject,
   ClusterObject,
   ConditionsResult,
   Issue,
@@ -262,6 +263,11 @@ export interface NodeDetails {
   readonly machinePool?: MachinePoolOfNode;
   // For the node of a KubeadmControlPlane that the tree read and evaluated, in the same place (SPEC-0011, P5).
   readonly controlPlane?: ControlPlaneOfNode;
+  // For the node of a ClusterClass that the tree read and evaluated: its row, whose Clusters are the one of the tree,
+  // which the shared sections of its details take (SPEC-0012, P7).
+  readonly clusterClass?: ClusterClassRow;
+  // The node of the tree of a template that the class names, in the namespace of the class, when the tree holds it (P8).
+  readonly classTemplateNode?: (apiVersion: string, kind: string, name: string) => string | undefined;
 }
 
 // The KubeadmControlPlane of a node of the tree, for the sections of its details that every view of one shares
@@ -839,6 +845,59 @@ function controlPlaneOfNode(
   };
 }
 
+// The ClusterClass of a node (SPEC-0012, P7): its row, whose Clusters are the one of the tree, when that Cluster names
+// the class, whatever other Clusters of the namespace the read of the tree holds, with the status that the tree gave
+// its root. While that status waits for an input, the Clusters of the row read as loading, so that the section shows
+// the spinner in the place of their counts by health. None when the caller gives no status of the root: the node then
+// shows its status and its conditions as any node, never that no Cluster uses the class.
+function clusterClassOfNode(
+  tree: ClusterTree,
+  node: ObjectNode,
+  status: NodeStatus,
+  conditions: ConditionsResult,
+  inputs: NodeDetailsInputs,
+): ClusterClassRow | undefined {
+  const cluster = tree.root.object as ClusterObject;
+  const reference = classReferenceOf(cluster);
+  const named = reference?.name === node.name && reference.namespace === namespaceOf(node.object);
+  const ofRoot = inputs.statusOf?.(tree.root.id);
+
+  if (named && ofRoot === undefined) return undefined;
+
+  const namespace = namespaceOf(cluster);
+
+  return {
+    clusterClass: node.object as ClusterClassObject,
+    status: status.status,
+    conditions,
+    pending: status.pending,
+    clusters: named && ofRoot !== undefined ? [{ cluster, status: ofRoot.status }] : [],
+    clustersRead: {
+      state: named && ofRoot?.pending ? "loading" : "read",
+      everyNamespace: false,
+      namespaces: namespace === undefined ? [] : [namespace],
+      held: [],
+      waiting: [],
+      failures: [],
+    },
+    controllersReadOnce: readOnceAt(inputs.context?.providers),
+  };
+}
+
+// The node of a template that a class names (SPEC-0012, P8): the tree holds the templates of the namespace of its
+// Cluster, so a template of that kind and that name is the one of a class of the same namespace alone.
+function nodeOfTemplate(
+  tree: ClusterTree,
+  classNamespace: string | undefined,
+  apiVersion: string,
+  kind: string,
+  name: string,
+): string | undefined {
+  const id = addressOf(groupOf(apiVersion), kind, name);
+
+  return classNamespace === namespaceOf(tree.root.object) && tree.nodes.has(id) ? id : undefined;
+}
+
 // Facts (P17)
 
 function fieldAt(object: KubeObjectData, path: string): unknown {
@@ -1122,12 +1181,6 @@ function factsOf(
 
     if (namers.length > 0) facts.push({ name: "Named by", form: "links", links: namers });
   }
-  if (isCore && node.kind === "ClusterClass") {
-    const names = variableNamesOf(object);
-
-    if (names.variableNames.length > 0) facts.push({ name: "Variables", form: "list", items: names.variableNames });
-    if (names.patchNames.length > 0) facts.push({ name: "Patches", form: "list", items: names.patchNames });
-  }
   return facts;
 }
 
@@ -1232,6 +1285,13 @@ export function nodeDetailsOf(
     // Of another group than the two above, so by its own test.
     ...(isKubeadmControlPlane(node.group, node.kind) && given !== undefined
       ? { controlPlane: controlPlaneOfNode(tree, node, given.status, given.conditions, inputs) }
+      : {}),
+    ...(node.kind === "ClusterClass" && evaluated !== undefined
+      ? {
+          clusterClass: clusterClassOfNode(tree, node, evaluated.status, evaluated.conditions, inputs),
+          classTemplateNode: (apiVersion: string, kind: string, name: string) =>
+            nodeOfTemplate(tree, namespaceOf(node.object), apiVersion, kind, name),
+        }
       : {}),
   };
 }

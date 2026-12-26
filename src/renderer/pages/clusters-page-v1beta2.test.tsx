@@ -24,6 +24,7 @@ import { clusterViewOf } from "../../common/views/cluster-view";
 import { indexContext } from "../../common/views/context";
 import markStyles from "../components/marks.module.scss";
 import { heldProvidersRead } from "../reads/providers-read";
+import styles from "./clusters-page.module.scss";
 import { ClustersPage, COLUMNS, TABLE_ID } from "./clusters-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
@@ -1532,6 +1533,69 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     expect(store.loadAll).not.toHaveBeenCalled();
     expect(store.subscribe).not.toHaveBeenCalled();
     expect(host.registerStore).not.toHaveBeenCalled();
+  });
+});
+
+describe("the ClusterClass column (SPEC-0012, P9)", () => {
+  const HEALTHY = "freelens-capi-healthy";
+  const SHARED = "freelens-capi-topology-shared-class";
+  const KAMAJI = "freelens-capi-kamaji-healthy";
+
+  // The page with the Clusters of these states read, and with no ClusterClass at all.
+  async function opened(states: readonly string[]) {
+    const stores = serve();
+    const namespaces = states.map((state) => `freelens-capi-${state}`);
+    const param = detailsParam();
+
+    hold(stores, [...states]);
+    stores.clusterClasses?.set([]);
+    select(namespaces);
+    render(pageOf(param));
+    await loadEvery(namespaces);
+    return param;
+  }
+
+  const cellOf = (namespace: string, testId = "capi-cluster-class") => {
+    const index = lastLayout().items.findIndex((cluster) => cluster.getNs() === namespace);
+
+    return within(screen.getAllByTestId("host-row")[index]).getByTestId(testId);
+  };
+  const buttonOf = (namespace: string) => within(cellOf(namespace)).queryByRole("button") as HTMLButtonElement | null;
+
+  it("is a button of the page that opens the details of the class on its page, with that parameter alone, stops the click, and says what it opens, for a class that the page did not read, of another namespace too", async () => {
+    const param = await opened(["healthy", "topology-shared-class"]);
+    const own = buttonOf(HEALTHY) as HTMLButtonElement;
+    const shared = buttonOf(SHARED) as HTMLButtonElement;
+
+    expect(own.type).toBe("button");
+    expect(own.className.split(" ")).toContain(styles.link);
+    // The text and the tooltip of the cell are what they were (SPEC-0004, "The list").
+    expect(cellOf(HEALTHY).textContent).toBe("quick-start");
+    expect(own.dataset.capiOpens).toBe(`cluster-class:${HEALTHY}/quick-start`);
+    expect(shared.textContent).toBe("freelens-capi-topology-states/topology-full");
+    expect(cellOf(SHARED, "capi-cluster-class-tooltip").textContent).toBe(
+      "In the namespace freelens-capi-topology-states",
+    );
+    expect(shared.dataset.capiOpens).toBe("cluster-class:freelens-capi-topology-states/topology-full");
+
+    fireEvent.click(own);
+    fireEvent.click(shared);
+
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["cluster-classes", { details: `${HEALTHY}/quick-start` }],
+      ["cluster-classes", { details: "freelens-capi-topology-states/topology-full" }],
+    ]);
+    // The row, whose click opens the details of the Cluster, did not get it.
+    expect(param.set).not.toHaveBeenCalled();
+  });
+
+  it("is text for a Cluster with no topology", async () => {
+    await opened(["kamaji-healthy"]);
+
+    expect(cellOf(KAMAJI).textContent).toBe("N/A");
+    expect(cellOf(KAMAJI, "capi-cluster-class-tooltip").textContent).toBe("This Cluster has no managed topology");
+    expect(buttonOf(KAMAJI)).toBeNull();
+    expect(cellOf(KAMAJI).querySelector("[data-capi-opens]")).toBeNull();
   });
 });
 

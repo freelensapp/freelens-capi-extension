@@ -704,7 +704,7 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the pages of the MachineDeployments and of the MachineSets and the entry of the sidebar of each, until the seventh pull request of SPEC-0009, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses and its entry, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines and of the MachinePools, their entries of the sidebar and their panels by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010)", () => {
+  it("list as pending the pages of the MachineDeployments and of the MachineSets and the entry of the sidebar of each, until the seventh pull request of SPEC-0009, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses, its entry and the panel of the ClusterClasses, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines and of the MachinePools, their entries of the sidebar and their panels by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
@@ -715,6 +715,7 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       "clusterPageMenus control-planes under cluster-api",
       "clusterPages cluster-classes",
       "clusterPageMenus cluster-classes under cluster-api",
+      "kubeObjectDetailItems ClusterClass cluster.x-k8s.io/v1beta2",
     ]);
     expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
     expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
@@ -729,6 +730,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       /the ninth pull request of SPEC-0011/,
     );
     expect(PENDING_VIEWS["clusterPages cluster-classes"]).toMatch(/the fifth pull request of SPEC-0012/);
+    expect(PENDING_VIEWS["kubeObjectDetailItems ClusterClass cluster.x-k8s.io/v1beta2"]).toMatch(
+      /the fifth pull request of SPEC-0012/,
+    );
     expect(PENDING_VIEWS["clusterPageMenus cluster-classes under cluster-api"]).toMatch(
       /the fifth pull request of SPEC-0012/,
     );
@@ -1056,7 +1060,7 @@ describe("the node of a kind that the details of an entry of the demo open (P12)
 });
 
 describe("the parts of the details of a node (P9)", () => {
-  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, on that of a KubeadmControlPlane for the Template of its shared sections too, and on any other for the metadata of the details of an object", () => {
+  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, on that of a KubeadmControlPlane for the Template of its shared sections too, on that of a ClusterClass for the Clusters of its own, and on any other for the metadata of the details of an object", () => {
     const nodes = CATALOG.filter((entry) => entry.place === "node-details");
 
     for (const entry of nodes) {
@@ -1080,6 +1084,11 @@ describe("the parts of the details of a node (P9)", () => {
     expect(nodePartsOf("KubeadmControlPlane")).toEqual([
       { testId: "capi-node-section-metadata" },
       { testId: "capi-control-plane-section-template" },
+      { testId: "capi-details-section-events" },
+    ]);
+    expect(nodePartsOf("ClusterClass")).toEqual([
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-class-details-clusters" },
       { testId: "capi-details-section-events" },
     ]);
     expect(nodePartsOf("KamajiControlPlane")).toEqual([

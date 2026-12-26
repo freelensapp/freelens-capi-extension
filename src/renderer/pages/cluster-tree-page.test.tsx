@@ -1495,6 +1495,38 @@ describe("the details of a node (P15, P17)", () => {
     expect(host.navigate).not.toHaveBeenCalled();
   });
 
+  it("of a ClusterClass show the sections of its own page after those of its node, its Cluster counted alone and as text, and no fact of their own (SPEC-0012, P7)", async () => {
+    const TOPOLOGY = "freelens-capi-topology-states";
+
+    serveTree(objectsOfStates(["topology-states"]));
+    render(pageOf(paramsOf(`${TOPOLOGY}/${TOPOLOGY}`, "cluster.x-k8s.io/ClusterClass/topology-full")));
+    await settle();
+
+    const details = screen.getByTestId("capi-node-details");
+
+    expect([...details.children].map((part) => part.getAttribute("data-testid"))).toEqual([
+      "capi-node-section-metadata",
+      "capi-node-section-place",
+      "capi-details-section-status",
+      "capi-class-details-clusters",
+      "capi-class-details-versions",
+      "capi-class-details-infrastructure",
+      "capi-class-details-control-plane",
+      "capi-class-details-workers",
+      "capi-class-details-availability-gates",
+      "capi-class-details-variables",
+      "capi-class-details-patches",
+      "capi-details-section-conditions",
+      "capi-details-section-events",
+    ]);
+    expect(within(details).queryByTestId("capi-node-fact")).toBeNull();
+    expect(within(details).getByTestId("capi-class-details-use-it").textContent).toMatch(
+      /1 Cluster: 1 .*counted in this tree alone/,
+    );
+    // No button of the tree opens another page.
+    expect(details.querySelectorAll('[data-capi-opens^="class:"], [data-capi-opens^="cluster:"], a')).toHaveLength(0);
+  });
+
   it("of a MachinePool show the sections of its own page after those of its node, its Machines as text, its KubeadmConfig with its mark, each object that they name its node, and no fact of their own (SPEC-0010, P1, P9, P11)", async () => {
     const pool = `cluster.x-k8s.io/MachinePool/${POOLS}-mp-0-s48vb`;
     const config = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${POOLS}-mp-0-wl6nx`;

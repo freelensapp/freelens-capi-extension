@@ -3,10 +3,11 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the details of a kind with replicas share (SPEC-0010, P2): a MachinePool and a KubeadmControlPlane (SPEC-0011,
-// "The details") now, and, as their specs bring their details, a MachineDeployment and a MachineSet (SPEC-0009, P7) and
-// the part of a class (SPEC-0012, P10). Four groups of rows, as pure functions of plain data, each placed by the details
-// that call them, and drawn by `src/renderer/details/replica-sections.tsx`:
+// What the details of a kind with replicas share (SPEC-0010, P2): a MachinePool, a KubeadmControlPlane (SPEC-0011, "The
+// details") and the parts of a ClusterClass, which take the rows of the template alone (SPEC-0012, P10), now, and, as
+// their specs bring their details, a MachineDeployment and a MachineSet (SPEC-0009, P7). Four groups of rows, as pure
+// functions of plain data, each placed by the details that call them, and drawn by
+// `src/renderer/details/replica-sections.tsx`:
 //
 // - the counters, each with the word of what it counts and its tooltip, which the caller gives;
 // - who sets the replicas, with the answers and the bounds that the caller gives;
@@ -190,7 +191,16 @@ export function taintsOf(value: unknown): TaintView[] {
 }
 
 // The kinds whose template the rows show, each with words of its own below.
-export type TemplateKind = "MachineDeployment" | "MachineSet" | "MachinePool" | "KubeadmControlPlane";
+export type TemplateKind =
+  | "MachineDeployment"
+  | "MachineSet"
+  | "MachinePool"
+  | "KubeadmControlPlane"
+  // The parts of a class (SPEC-0012, P10): its control plane, a class of MachineDeployments and one of MachinePools. An
+  // unset field of a class decides nothing, so every row of them hides while its field is unset.
+  | "ControlPlaneClass"
+  | "MachineDeploymentClass"
+  | "MachinePoolClass";
 
 // The fields of a template that the rows show, each left out while it is unset, whatever the place where the spec of
 // the kind holds them, from which `templateFieldsOf` reads them.
@@ -272,6 +282,9 @@ const WORDS_BY_KIND: Readonly<
     taints: `${MACHINE_DETAIL_WORDS.taintsNote}.`,
     gates: CONTROL_PLANE_DETAIL_WORDS.gatesNote,
   },
+  ControlPlaneClass: { unsetNodeDeletion: undefined, taints: `${MACHINE_DETAIL_WORDS.taintsNote}.` },
+  MachineDeploymentClass: { unsetNodeDeletion: undefined, taints: `${MACHINE_DETAIL_WORDS.taintsNote}.` },
+  MachinePoolClass: { unsetNodeDeletion: undefined, taints: undefined },
 };
 
 // How much of a value of a label or of an annotation a row shows, the whole of a longer one in its tooltip.

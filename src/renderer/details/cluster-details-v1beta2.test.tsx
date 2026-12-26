@@ -23,7 +23,7 @@ import { parseConditionMessage } from "../../common/parsers/condition-message";
 import { conditionsOf } from "../../common/status/index";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
-import { TOPOLOGY_WORDS } from "../../common/views/words";
+import { CLUSTER_CLASS_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import { MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINE_SETS_PAGE, MACHINES_PAGE } from "../pages/page-ids";
 import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
@@ -1925,7 +1925,7 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
     const unread = () => screen.getByTestId("capi-details-topology-class-unread");
     const button = () => within(screen.getByTestId("capi-details-class")).getByRole("button");
 
-    viewSection(withRead({ state: "not-found", words: TOPOLOGY_WORDS.classNotFound("classes") }));
+    viewSection(withRead({ state: "not-found", words: CLUSTER_CLASS_WORDS.notFoundIn("classes") }));
     expect(unread().textContent).toBe("Not found in classes, which the view read");
     expect(button().textContent).toBe("classes/one");
     cleanup();
@@ -2673,6 +2673,7 @@ describe("the panel in the details of the host (P16, P31)", () => {
   it.each([
     ["Machines", "machines", "SPEC-0008, P7"],
     ["MachinePools", "machinePools", "SPEC-0010, The reads"],
+    ["ClusterClasses", "clusterClasses", "SPEC-0012, P14"],
   ])(
     "reads with stores of its own when the page that is mounted published the reads of a list of %s, its member %s, which hold no context of a Cluster (%s)",
     async (_kind, member) => {

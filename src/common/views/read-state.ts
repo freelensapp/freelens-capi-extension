@@ -173,7 +173,10 @@ export type KindFeeds =
   | "provider-control-planes"
   // The Clusters that use the ClusterClasses of their page, counted by class (SPEC-0012, P4): no model of a class takes
   // one.
-  | "class-clusters";
+  | "class-clusters"
+  // The templates of the providers that the ClusterClasses name (SPEC-0012, P13): the links of the details open them,
+  // and no model takes one.
+  | "class-templates";
 
 interface RunningLoad {
   readonly id: number;
@@ -681,6 +684,7 @@ const FEEDS_WORDS: Record<
     | "kubeadm-control-planes"
     | "provider-control-planes"
     | "class-clusters"
+    | "class-templates"
   >,
   string
 > = {
@@ -758,6 +762,9 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     // the search (P4, P5).
     case "class-clusters":
       return `Until they can be read, the Clusters of those namespaces that use the ${noun} are not counted, and the search does not find a ClusterClass by them.`;
+    // SPEC-0012, P13: the templates of the providers that the classes name.
+    case "class-templates":
+      return `Until they can be read, the details of the ${noun} of those namespaces show a template of this kind as text, with the reason.`;
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }

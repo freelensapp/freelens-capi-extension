@@ -185,6 +185,9 @@ export interface ViewHost {
   // Opens the page of the Clusters with the filter by a ClusterClass, through its parameter `class`, alone (SPEC-0012,
   // P4).
   readonly openClustersOfClass: (namespace: string, name: string) => void;
+  // Opens the details of a ClusterClass on the page of the ClusterClasses, through its parameter `details` (SPEC-0012,
+  // P9).
+  readonly openClusterClass: (namespace: string, name: string) => void;
 }
 
 // What a panel in the details of the host gives its view, out of its props, which hold those of the host too.
@@ -197,6 +200,7 @@ export function viewHostOf({
   openList,
   openOwnedMachines,
   openClustersOfClass,
+  openClusterClass,
 }: ViewHost): ViewHost {
   return {
     openCluster,
@@ -207,6 +211,7 @@ export function viewHostOf({
     openList,
     openOwnedMachines,
     openClustersOfClass,
+    openClusterClass,
   };
 }
 
@@ -226,6 +231,10 @@ export type Opens =
   | `machine-pool:${string}`
   | `${ListPage}:${string}`
   | `owner:${string}`
+  // The details of a ClusterClass, and the page of the Clusters with the filter by a class, each with the address of
+  // the class (SPEC-0012, P4, P9).
+  | `cluster-class:${string}`
+  | `class:${string}`
   | "page";
 
 // A button of the details that opens something of the extension: underlined, as the links of the details are, and a
@@ -1789,6 +1798,11 @@ export interface ViewKindWords {
   readonly kind: string;
   readonly plural: string;
   readonly permission: string;
+  // The words of a kind whose spec has its own for two of the states: that the object is not in its namespace, in the
+  // place of the sentence of a view of one Cluster, and what stands before why it was not read (SPEC-0012, "The states
+  // that are not the happy one").
+  readonly notFoundIn?: (namespace: string) => string;
+  readonly notRead?: string;
 }
 
 const CLUSTER_VIEW: ViewKindWords = { kind: "Cluster", plural: "Clusters", permission: CLUSTERS_PERMISSION };
@@ -1808,12 +1822,14 @@ export function ViewState({ namespace, name, view, of = CLUSTER_VIEW }: ViewStat
   if (view.state === "not-found") {
     return (
       <div className={styles.state} role="status" data-testid="capi-details-not-found">
-        {`No ${of.kind} ${detailsAddressOf(namespace, name)} is in the namespace ${namespace}, which was read.`}
+        {of.notFoundIn?.(namespace) ??
+          `No ${of.kind} ${detailsAddressOf(namespace, name)} is in the namespace ${namespace}, which was read.`}
       </div>
     );
   }
   return (
     <div className={styles.state} role="status" data-testid="capi-details-not-read">
+      {of.notRead === undefined ? null : <div>{of.notRead}</div>}
       {view.refused && view.refresh === undefined ? (
         <div>{`The namespace ${namespace} cannot be read: you may not list its ${of.plural}.`}</div>
       ) : (
@@ -2012,11 +2028,12 @@ const OwnClusterView = observer((props: Omit<ClusterViewProps, "source">) => {
 
 // Whether the reads that a page published are those of a list of Clusters. The page of the Machines publishes its own
 // too, for the panel of a Machine (SPEC-0008, P7), and so does the page of the MachinePools, for the panel of a pool
-// (SPEC-0010, "The reads"), and they hold the context of their rows, with no ClusterClass and no infrastructure cluster:
-// a view of one Cluster reads none of it, and tells such a source by the Machines, or by the MachinePools, that it
-// gives beside the members of every source.
+// (SPEC-0010, "The reads"), and the page of the ClusterClasses, for the panel of a class (SPEC-0012, P14). They hold
+// the context of their rows, with no infrastructure cluster, and no Machine on the page of the ClusterClasses: a view
+// of one Cluster reads none of it, and tells such a source by the Machines, by the MachinePools or by the
+// ClusterClasses that it gives beside the members of every source.
 function isSourceOfClusters(source: ClusterSource): boolean {
-  return !("machines" in source) && !("machinePools" in source);
+  return !("machines" in source) && !("machinePools" in source) && !("clusterClasses" in source);
 }
 
 // The view of one Cluster from the reads of a page when that page reads the namespace of the Cluster and follows every

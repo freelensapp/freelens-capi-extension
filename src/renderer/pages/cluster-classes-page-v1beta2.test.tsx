@@ -9,24 +9,28 @@ import { host, Renderer } from "../../../test/freelens-extensions";
 import { APIS, DEFINITIONS, definition, FakeStore, hostObject, serve, TREE_APIS } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { withMetadata, withSpec } from "../../../test/status-objects";
+import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
-import { ClusterClassesPage, COLUMNS, TABLE_ID } from "./cluster-classes-page-v1beta2";
+import { ClusterClassesPage, ClusterClassPageSource, COLUMNS, TABLE_ID } from "./cluster-classes-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { StubApi } from "../../../test/freelens-extensions";
 import type { ApiName, HostObject } from "../../../test/host-stores";
 
-// The cases of SPEC-0012, "Tests", "Unit", `cluster-classes-page-v1beta2.test.tsx`, the part of the second pull
-// request: the props that the layout of the host gets, the reads through the adapters of the page, the ClusterClasses
-// and the Clusters alone, with no template of the kubeadm providers and no definition read (P8, P13), the rows of the
+// The cases of SPEC-0012, "Tests", "Unit", `cluster-classes-page-v1beta2.test.tsx`: the props that the layout of the
+// host gets, the reads through the adapters of the page, the ClusterClasses, the Clusters and the templates of the
+// providers, with no template of the kubeadm providers and no definition read (P8, P13), the rows of the
 // fixtures in the default order of P5, the Clusters cell with its door to the page of the Clusters (P4), the four cases
 // of SPEC-0004, P20 for the kind ClusterClass, the states that are not the happy one, with the words of the Empty state
 // on the feature gate, the Clusters refused, the spinner in the place of what a read that is pending would say, the
 // time that a result of the status model names, the budget of the watches of the page (SPEC-0004, P19), the read of the
-// providers, and the details that the name opens, from the row of the page, with their states and their focus (SPEC-0004,
-// P6, P13, P15) and with the events of the class (SPEC-0017, P1). The values of the cells have their cases in
-// `cluster-class-cells.test.ts`, on every set of the fixtures.
+// providers, the details that the name opens, with their states, their focus (SPEC-0004, P6, P13, P15) and the events of
+// the class (SPEC-0017, P1), the links of their templates (P13), those of a class outside the namespaces of the filter,
+// or over a page that does not follow every kind that it reads, through stores of their own (P14; SPEC-0004, P19), and
+// the reads that the page publishes. The values of the cells have their cases in `cluster-class-cells.test.ts`, and the
+// sections of the details theirs in `cluster-class-details.test.tsx`, on every set of the fixtures.
 //
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
 // subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
@@ -183,6 +187,39 @@ function hold(stores: Stores, states: readonly string[], change: Change = (objec
   }
 }
 
+const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io";
+
+// The API of a kind of template at one version, as the host registers it, and the templates of these states in a store
+// of the host for each API.
+const templateApi = (group: string, version: string, kind: string): StubApi => {
+  const plural = `${kind.toLowerCase()}s`;
+
+  return {
+    kind,
+    apiVersionWithGroup: `${group}/${version}`,
+    apiBase: `/apis/${group}/${version}/${plural}`,
+    apiResource: plural,
+    isNamespaced: true,
+  };
+};
+const DEV_CLUSTERS_API = templateApi(INFRASTRUCTURE, "v1beta2", "DevClusterTemplate");
+
+function holdTemplates(apis: readonly StubApi[], states: readonly string[]): FakeStore[] {
+  const objects = states.flatMap((state) => fixtureSetWithClass(state));
+
+  return apis.map((api) => {
+    const store = new FakeStore(api);
+
+    store.set(
+      ofKind<KubeObject>(objects, api.kind)
+        .filter(({ apiVersion }) => apiVersion === api.apiVersionWithGroup)
+        .map((object) => hostObject(object as unknown as Record<string, unknown>)),
+    );
+    host.registerApi(api, store);
+    return store;
+  });
+}
+
 const refusal = (resource: string, namespace: string, group = "cluster.x-k8s.io") =>
   new Error(`Failed to load /apis/${group}/v1beta2/${resource}`, {
     cause: {
@@ -252,6 +289,32 @@ function nameOf(address: string): HTMLButtonElement {
 
 function title(): string | null {
   return within(screen.getByTestId("capi-cluster-class-details")).getByTestId("host-drawer-title").textContent;
+}
+
+// The sections that the details of a class show, in their order, by the last word of the test id of each.
+const SECTIONS = [
+  "capi-details-section-metadata",
+  "capi-details-section-status",
+  ...[
+    "clusters",
+    "versions",
+    "infrastructure",
+    "control-plane",
+    "workers",
+    "availability-gates",
+    "variables",
+    "patches",
+  ].map((section) => `capi-class-details-${section}`),
+  "capi-details-section-conditions",
+  "capi-details-section-events",
+];
+
+function sectionsShown(): string[] {
+  return [
+    ...screen.getByTestId("capi-cluster-class-details-view").querySelectorAll<HTMLElement>("[data-testid]"),
+  ].flatMap(({ dataset: { testid = "" } }) =>
+    SECTIONS.includes(testid) ? [testid.replace(/^capi-(details-section|class-details)-/, "")] : [],
+  );
 }
 
 const headerText = () => screen.getByTestId("host-header").textContent;
@@ -329,9 +392,9 @@ describe("the list layout of the page (SPEC-0012, The list; SPEC-0004, P5, P19)"
     }
   });
 
-  it("gets as its stores the adapters of the ClusterClasses and of the Clusters alone, no template of the kubeadm providers or of another among them, reads no definition by its name, and loads nothing itself (The reads, P8, P13)", async () => {
-    // Every kind that the classes of the two sets name has a definition with the labels of the release and a store: the
-    // page reads none of them.
+  it("gets as its stores the adapters of the ClusterClasses, of the Clusters and, once the classes are read, of the templates of the providers that they name, no template of the kubeadm providers among them, reads no definition by its name, and loads nothing itself (The reads, P8, P13)", async () => {
+    // Three of the kinds that the classes of the two sets name have a definition with the labels of the release and a
+    // store: the page reads that of the infrastructure provider alone.
     const templates = [
       ["kubeadmconfigtemplates", "bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate", "bootstrap-kubeadm"],
       [
@@ -376,10 +439,11 @@ describe("the list layout of the page (SPEC-0012, The list; SPEC-0004, P5, P19)"
 
     const mounts = host.layoutMounts;
 
-    await loadEvery([HEALTHY, TOPOLOGY]);
     expect(kindsOf(adaptersOf(lastLayout()))).toEqual(["ClusterClass", "Cluster"]);
-    // No kind joins once the classes are read: the layout mounts once.
-    expect(host.layoutMounts).toBe(mounts);
+    await loadEvery([HEALTHY, TOPOLOGY]);
+    expect(kindsOf(adaptersOf(lastLayout()))).toEqual(["ClusterClass", "Cluster", "DevMachineTemplate"]);
+    // The set of the stores is the key of the layout, which mounts again with the kind that joined (SPEC-0004, P19).
+    expect(host.layoutMounts).toBe(mounts + 1);
     expect(rowNames()).toEqual(ORDER);
     for (const store of others) {
       expect(store.loadAll).not.toHaveBeenCalled();
@@ -659,8 +723,8 @@ describe("the clock of the page (SPEC-0003, What it takes and returns)", () => {
   });
 });
 
-describe("the details of the extension (SPEC-0012, Pull requests, 2; SPEC-0004, P6, P13, P15)", () => {
-  it("make the name of a row a button, which opens the details of its class, titled as the host writes the kind, with the metadata of the host, the Status section and the events alone, and stops at it", async () => {
+describe("the details of the extension (SPEC-0012, The details of a ClusterClass; SPEC-0004, P6, P13, P15)", () => {
+  it("make the name of a row a button, which opens the details of its class, titled as the host writes the kind, with the metadata of the host, every section that the class has something for, in the order of the spec, and the events, and stops at it", async () => {
     const { param } = await opened();
     const name = nameOf(FIRST);
 
@@ -674,12 +738,20 @@ describe("the details of the extension (SPEC-0012, Pull requests, 2; SPEC-0004, 
     // Once, by the button, and not again by its row.
     expect(param.set).toHaveBeenCalledTimes(1);
     expect(title()).toBe("ClusterClass: quick-start");
-    expect(
-      [...screen.getByTestId("capi-cluster-class-details-view").querySelectorAll("[data-testid*='-section-']")].map(
-        (section) => section.getAttribute("data-testid"),
-      ),
+    expect(sectionsShown()).toEqual([
+      "metadata",
+      "status",
+      "clusters",
+      "versions",
+      "infrastructure",
+      "control-plane",
+      "workers",
+      "variables",
+      "patches",
+      "conditions",
       // The events of the class, which the details read as they open, come last (SPEC-0017, P1, P2).
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
+      "events",
+    ]);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
     expect(screen.queryByTestId("capi-details-phase")).toBeNull();
 
@@ -737,15 +809,15 @@ describe("the details of the extension (SPEC-0012, Pull requests, 2; SPEC-0004, 
     expect(document.body.textContent).not.toContain(HELD);
   });
 
-  it("hold no value, no schema and no patch of the class, whose texts the model does not type (P1)", async () => {
+  it("hold the names of the class and no value, no schema and no patch of it, nor does its row (P1)", async () => {
     await opened({ details: FULL });
 
-    const texts = `${screen.getByTestId("capi-cluster-class-details").textContent}${rowOf("topology-full").textContent}`;
+    const drawn = `${screen.getByTestId("capi-cluster-class-details").outerHTML}${rowOf("topology-full").outerHTML}`;
 
-    expect(texts).toContain("Healthy");
-    expect(texts).not.toMatch(
-      /registryMirror|nodeProfile|controlPlanePort|nodeBanner|audit-policy|jsonPatches|openAPI/,
-    );
+    expect(drawn).toContain("registryMirror");
+    expect(drawn).not.toMatch(/never-shown-|jsonPatches|openAPIV3Schema/);
+    // The row holds no name of them either.
+    expect(rowOf("topology-full").outerHTML).not.toMatch(/registryMirror|nodeProfile/);
   });
 
   it("give the focus back to the name on the close icon, on Escape, and on a click outside that leaves the focus on the body", async () => {
@@ -778,15 +850,9 @@ describe("the details of the extension (SPEC-0012, Pull requests, 2; SPEC-0004, 
     expect(document.activeElement).toBe(nameOf(FIRST));
   });
 
-  it("say that the namespace of a class outside the namespaces of the filter is not selected, that a value that is not <namespace>/<name> names no ClusterClass, and that one not found in a namespace read is not there", async () => {
-    const { param } = await opened({ details: "freelens-capi-paused/quick-start" });
+  it("say that a value that is not <namespace>/<name> names no ClusterClass, and that one not found in a namespace read is not there", async () => {
+    const { param } = await opened({ details: "no-slash" });
 
-    expect(title()).toBe("ClusterClass: quick-start");
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      "The namespace freelens-capi-paused is not selected in the namespace filter, so the page has not read it.",
-    );
-
-    act(() => param.set("no-slash"));
     expect(title()).toBe("ClusterClass");
     expect(screen.getByTestId("capi-details-invalid").textContent).toBe(
       'The address names no ClusterClass: the value of details is "no-slash", which is not <namespace>/<name>.',
@@ -794,25 +860,28 @@ describe("the details of the extension (SPEC-0012, Pull requests, 2; SPEC-0004, 
 
     act(() => param.set(`${HEALTHY}/gone`));
     expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
-      `No ClusterClass ${HEALTHY}/gone is in the namespace ${HEALTHY}, which was read.`,
+      `Not found in ${HEALTHY}, which the view read`,
     );
   });
 
-  it("show the spinner while the ClusterClasses of the namespace load, and say that they are held back after a load that failed there", async () => {
+  it("show the spinner while the ClusterClasses of the namespace load, and say that they may not be listed after a refusal there, with the permission", async () => {
     const stores = serving();
 
     hold(stores, ["topology-states"]);
     select([HEALTHY, TOPOLOGY]);
     render(pageOf(detailsParam(FIRST)));
 
-    expect(within(screen.getByTestId("capi-cluster-class-details")).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(within(screen.getByTestId("capi-cluster-class-details")).getByTestId("capi-details-loading")).toBeDefined();
 
     stores.clusterClasses && (stores.clusterClasses.failures = [refusal("clusterclasses", HEALTHY)]);
     await loadEvery([HEALTHY, TOPOLOGY]);
 
-    expect(screen.queryByTestId("capi-details-spinner")).toBeNull();
-    expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
-      `The ClusterClasses of the namespace ${HEALTHY} could not be read, and are held back until a load of them ends well.`,
+    expect(screen.queryByTestId("capi-details-loading")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-read").textContent).toContain(
+      `Not read.The namespace ${HEALTHY} cannot be read: you may not list its ClusterClasses.`,
+    );
+    expect(screen.getByTestId("capi-details-not-read").textContent).toContain(
+      "get, list and watch on clusterclasses of cluster.x-k8s.io, in that namespace or over the whole cluster",
     );
   });
 
@@ -894,6 +963,294 @@ describe("the details of the extension (SPEC-0012, Pull requests, 2; SPEC-0004, 
 
     expect(drawer().queryByText("TypeError: the metadata failed")).toBeNull();
     expect(drawer().getByTestId("capi-cluster-class-details-view")).toBeDefined();
+  });
+});
+
+describe("the templates of the providers that a class names, in its details on the page (SPEC-0012, P8, P13)", () => {
+  // The page with the classes of these states and the templates that a case serves, the details of a class open.
+  async function openedWith(
+    apis: readonly StubApi[],
+    {
+      states = ["healthy"],
+      details = FIRST,
+      change,
+      prepare,
+    }: Opening & { prepare?: (stores: FakeStore[]) => void } = {},
+  ) {
+    const namespaces = states.map((state) => `freelens-capi-${state}`);
+    const stores = serving();
+    const templates = holdTemplates(apis, states);
+
+    hold(stores, states, change);
+    prepare?.(templates);
+    select(namespaces);
+    render(pageOf(detailsParam(details)));
+    await loadEvery(namespaces);
+    // The layout mounted again with the kinds of the templates, which it now loads.
+    await loadEvery(
+      namespaces,
+      apis.map(({ kind }) => kind),
+    );
+    return { stores, templates, namespaces };
+  }
+
+  const infrastructure = () => screen.getByTestId("capi-class-details-infrastructure");
+  const linkOf = (section: HTMLElement) => section.querySelector("a")?.getAttribute("href");
+  const hostDetails = (kind: string, name: string) =>
+    `?kube-details=${encodeURIComponent(`/apis/test/${kind}/${HEALTHY}/${name}`)}`;
+
+  it("are links to the details of the host for an object that is there, and text with why for one that is not, for a kind that was refused and for one that the host has no API for", async () => {
+    await openedWith([DEV_CLUSTERS_API]);
+    expect(infrastructure().textContent).toContain("DevClusterTemplate quick-start-cluster");
+    expect(linkOf(infrastructure())).toBe(hostDetails("DevClusterTemplate", "quick-start-cluster"));
+    // The Machines of the control plane, whose kind has no API, name what they name with why.
+    expect(linkOf(screen.getByTestId("capi-class-details-control-plane"))).toBeUndefined();
+    expect(screen.getByTestId("capi-class-details-control-plane").textContent).toContain(
+      `the host has no API for ${INFRASTRUCTURE}/v1beta2`,
+    );
+    cleanup();
+
+    await openedWith([DEV_CLUSTERS_API], { prepare: ([store]) => store.set([]) });
+    expect(linkOf(infrastructure())).toBeUndefined();
+    expect(infrastructure().textContent).toContain(`Not found in ${HEALTHY}, which the view read`);
+    cleanup();
+
+    await openedWith([DEV_CLUSTERS_API], {
+      prepare: ([store]) => {
+        store.failures = [refusal("devclustertemplates", HEALTHY, INFRASTRUCTURE)];
+      },
+    });
+    expect(linkOf(infrastructure())).toBeUndefined();
+    expect(infrastructure().textContent).toContain("Not read.");
+    expect(infrastructure().textContent).toContain(`get, list and watch on devclustertemplates of ${INFRASTRUCTURE}`);
+    // The notice over the list says the same kind, and what the details show meanwhile.
+    expect(
+      screen
+        .queryAllByRole("status")
+        .filter((notice) => notice.dataset.testid?.startsWith("capi-notice-"))
+        .map((notice) => notice.textContent),
+    ).toEqual([
+      expect.stringContaining(
+        "the details of the ClusterClasses of those namespaces show a template of this kind as text",
+      ),
+    ]);
+  });
+
+  it("link each class to the object at the version of its own reference, a version that is not the listed one among them, with a store for each version", async () => {
+    const older = templateApi(INFRASTRUCTURE, "v1beta1", "DevClusterTemplate");
+    const change: Change = (object) => {
+      if (object.kind !== "ClusterClass" || object.metadata.name !== "topology-conflict") return object;
+
+      const copy = structuredClone(object) as KubeObject & {
+        spec: { infrastructure: { templateRef: { apiVersion: string; name: string } } };
+      };
+
+      copy.spec.infrastructure.templateRef.apiVersion = `${INFRASTRUCTURE}/v1beta1`;
+      return copy;
+    };
+    const at = (version: string) => (store: FakeStore) =>
+      store.set([
+        hostObject({
+          apiVersion: `${INFRASTRUCTURE}/${version}`,
+          kind: "DevClusterTemplate",
+          metadata: {
+            name: "topology-full-cluster",
+            namespace: TOPOLOGY,
+            selfLink: `/apis/${INFRASTRUCTURE}/${version}/devclustertemplates/topology-full-cluster`,
+          },
+        }),
+      ]);
+    const prepare = ([newerStore, olderStore]: FakeStore[]) => {
+      at("v1beta2")(newerStore);
+      at("v1beta1")(olderStore);
+    };
+    const linkAt = (version: string) =>
+      `?kube-details=${encodeURIComponent(`/apis/${INFRASTRUCTURE}/${version}/devclustertemplates/topology-full-cluster`)}`;
+
+    await openedWith([DEV_CLUSTERS_API, older], {
+      states: ["topology-states"],
+      details: `${TOPOLOGY}/topology-conflict`,
+      change,
+      prepare,
+    });
+
+    expect(
+      lastLayout()
+        .dependentStores.map(({ api }) => api.apiBase)
+        .sort(),
+    ).toEqual([APIS.clusters.apiBase, DEV_CLUSTERS_API.apiBase, older.apiBase].sort());
+    expect(linkOf(infrastructure())).toBe(linkAt("v1beta1"));
+    cleanup();
+
+    await openedWith([DEV_CLUSTERS_API, older], { states: ["topology-states"], details: FULL, change, prepare });
+    expect(linkOf(infrastructure())).toBe(linkAt("v1beta2"));
+  });
+
+  it("are links with the list of the definitions refused, from the APIs that the host registers from the discovery, and no definition is asked for", async () => {
+    await openedWith([DEV_CLUSTERS_API], {
+      prepare: () =>
+        runInAction(() => {
+          host.crdStore.items = [];
+          host.crdStore.isLoaded = false;
+          host.crdStore.failedLoading = true;
+        }),
+    });
+
+    expect(linkOf(infrastructure())).toBe(hostDetails("DevClusterTemplate", "quick-start-cluster"));
+    expect(host.crdGet).not.toHaveBeenCalled();
+  });
+
+  it("become links once the host registers the API of their version, which the layout then reads", async () => {
+    const { namespaces } = await openedWith([]);
+
+    expect(linkOf(infrastructure())).toBeUndefined();
+    act(() => {
+      holdTemplates([DEV_CLUSTERS_API], ["healthy"]);
+    });
+    expect(kindsOf(adaptersOf(lastLayout()))).toEqual(["ClusterClass", "Cluster", "DevClusterTemplate"]);
+    await loadEvery(namespaces, ["DevClusterTemplate"]);
+    expect(linkOf(infrastructure())).toBe(hostDetails("DevClusterTemplate", "quick-start-cluster"));
+  });
+});
+
+describe("the details of a ClusterClass outside the namespaces of the filter (SPEC-0012, P14)", () => {
+  interface OwnStore {
+    readonly api: { kind: string };
+    readonly loadAll: ReturnType<typeof vi.fn>;
+    readonly subscribe: ReturnType<typeof vi.fn>;
+    readonly items: HostObject[] & { replace(items: HostObject[]): void };
+  }
+
+  const settle = async () => {
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+  };
+
+  // The page with the namespace of topology-states alone in the filter, and the cluster holding the objects of healthy
+  // too, which the stores of a view of its own read, through every API that the host registered.
+  async function openedOutside(value: string) {
+    const built = host.builtStores.length;
+    const stores = serving();
+    const param = detailsParam(value);
+    const objects = fixtureSetWithClass("healthy").map((object) =>
+      hostObject(object as unknown as Record<string, unknown>),
+    );
+    const apis = [DEV_CLUSTERS_API, ...Object.values(TREE_APIS)];
+
+    for (const api of apis) host.registerApi(api, new FakeStore(api));
+    for (const api of [...Object.values(APIS), ...apis]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    hold(stores, ["topology-states"]);
+    select([TOPOLOGY]);
+    render(pageOf(param));
+    await loadEvery([TOPOLOGY]);
+    await settle();
+    return { stores, param, own: () => host.builtStores.slice(built) as unknown as OwnStore[] };
+  }
+
+  it("read the class, the Clusters and the templates of the providers that it names through stores of their own, in its namespace alone, and show its sections as those of any class, with the count of that namespace and its door", async () => {
+    const { own } = await openedOutside(FIRST);
+    const kinds = ["Cluster", "ClusterClass", "DevClusterTemplate", "DevMachineTemplate"];
+
+    expect(title()).toBe("ClusterClass: quick-start");
+    expect(screen.queryByTestId("capi-details-outside")).toBeNull();
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(sectionsShown()).toContain("workers");
+    expect(screen.getAllByTestId("capi-class-details-counted-where").map((line) => line.textContent)).toContain(
+      `counted in the namespace ${HEALTHY} alone`,
+    );
+    expect(screen.getByTestId("capi-class-details-infrastructure").querySelector("a")?.textContent).toBe(
+      "quick-start-cluster",
+    );
+
+    const read = own().filter((store) => kinds.includes(store.api.kind) && store.loadAll.mock.calls.length > 0);
+
+    expect(read.map((store) => store.api.kind).sort()).toEqual(kinds);
+    for (const store of read) {
+      expect(
+        store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces),
+        store.api.kind,
+      ).toEqual([[HEALTHY]]);
+      expect(store.subscribe, store.api.kind).toHaveBeenCalledTimes(1);
+    }
+    // No template of the kubeadm providers, no Machine and no control plane, whose APIs the host registered all the same.
+    expect(
+      own()
+        .map((store) => store.api.kind)
+        .filter((kind) => /^Kubeadm|^Machine/.test(kind)),
+    ).toEqual([]);
+    expect(host.crdGet).not.toHaveBeenCalled();
+    expect(rowNames()).toEqual(ORDER.slice(1));
+
+    // The count opens the page of the Clusters with the filter by the class, which says what it did not read (P4).
+    fireEvent.click(screen.getByTestId("capi-class-details-open-clusters"));
+    expect(host.navigateExtension.mock.calls).toEqual([["clusters", { class: FIRST }]]);
+  });
+
+  it("keep what they showed when that class is deleted, its links too, and say so, and say of an address that names none that its namespace, which was read, holds none", async () => {
+    const { param, own } = await openedOutside(FIRST);
+    const link = () => screen.getByTestId("capi-class-details-infrastructure").querySelector("a")?.textContent;
+    const classes = own().find((store) => store.api.kind === "ClusterClass" && store.items.length > 0);
+
+    expect(link()).toBe("quick-start-cluster");
+    act(() => classes?.items.replace([]));
+    await settle();
+
+    expect(screen.getByTestId("capi-details-gone").textContent).toBe(
+      "This ClusterClass is not there any more: what it showed is kept until the details close.",
+    );
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(link()).toBe("quick-start-cluster");
+
+    act(() => param.set(`${HEALTHY}/no-such-class`));
+    await settle();
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `Not found in ${HEALTHY}, which the view read`,
+    );
+  });
+});
+
+describe("the reads that the page publishes (SPEC-0012, The reads; SPEC-0004, P16)", () => {
+  it("are published while the page is mounted, with its ClusterClasses, the Clusters and the templates that the classes name, a kind with no API among them, and withdrawn as it unmounts", async () => {
+    expect(mountedPageSource()).toBeUndefined();
+
+    const stores = serving();
+
+    holdTemplates([DEV_CLUSTERS_API], ["healthy"]);
+    hold(stores, ["healthy"]);
+    select([HEALTHY]);
+    render(pageOf());
+    await loadEvery([HEALTHY]);
+
+    const source = mountedPageSource() as ClusterClassPageSource;
+
+    expect(source).toBeInstanceOf(ClusterClassPageSource);
+    expect(source.reads.filter?.namespaces).toEqual([HEALTHY]);
+    expect(source.clusterClasses().items.map((item) => item.metadata.name)).toEqual(["quick-start"]);
+    expect(source.clusters().items.map((item) => item.metadata.name)).toEqual([HEALTHY]);
+    expect(source.clusterClasses().key).toBe(source.kinds()[0].key);
+    expect(source.kinds().map(({ kind, feeds }) => [kind, feeds])).toEqual([
+      ["ClusterClass", "rows"],
+      ["Cluster", "class-clusters"],
+      ["DevClusterTemplate", "class-templates"],
+    ]);
+
+    const templates = source.classTemplates();
+    const read = templates.get(`${INFRASTRUCTURE}/v1beta2/DevClusterTemplate`);
+
+    expect(read).toMatchObject({
+      served: true,
+      resource: "devclustertemplates",
+      objects: { key: source.kinds()[2].key },
+    });
+    expect(read?.objects.items.map((item) => item.metadata?.name)).toEqual(["quick-start-cluster"]);
+    expect(templates.get(`${INFRASTRUCTURE}/v1beta2/DevMachineTemplate`)).toMatchObject({
+      served: false,
+      objects: { key: undefined, items: [] },
+    });
+
+    cleanup();
+    expect(mountedPageSource()).toBeUndefined();
   });
 });
 
@@ -1091,44 +1448,76 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34; SPEC-0012, The 
 
   it("read the context of the frame from the one store that the frame builds for it, also when the page mounts twice, and never load, register or subscribe it (P34)", () => {
     serving();
-    render(<StrictMode>{pageOf()}</StrictMode>);
-    cleanup();
     render(pageOf());
+    cleanup();
 
-    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20), and those of
-    // the events are of the details that the cases before this one opened (SPEC-0017, P2). A test file is one frame:
-    // every case above and below shares this one store.
-    const frameStores = (
+    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20). A test file is
+    // one frame: every case above and below shares the store that its first page built, before those of the events of
+    // the details that the cases before this one opened (SPEC-0017, P2) and those of the details outside the namespaces
+    // of the filter (P14).
+    const stores = () =>
       withoutProvidersRead(host.builtStores) as {
         api: { kind?: string };
         loadAll: ReturnType<typeof vi.fn>;
         subscribe: ReturnType<typeof vi.fn>;
-      }[]
-    ).filter(({ api }) => api.kind !== "Event");
+      }[];
+    const [frameStore, ...others] = stores();
 
-    expect(frameStores.map(({ api }) => api.kind)).toEqual(["Cluster"]);
-    expect(frameStores[0].loadAll).not.toHaveBeenCalled();
-    expect(frameStores[0].subscribe).not.toHaveBeenCalled();
+    render(<StrictMode>{pageOf()}</StrictMode>);
+    cleanup();
+    render(pageOf());
+
+    expect(stores()).toEqual([frameStore, ...others]);
+    expect(frameStore.api.kind).toBe("Cluster");
+    expect(frameStore.loadAll).not.toHaveBeenCalled();
+    expect(frameStore.subscribe).not.toHaveBeenCalled();
     expect(host.registerStore).not.toHaveBeenCalled();
   });
 });
 
-// The page is bound by the budget of the watches of a page as every other (SPEC-0004, P19), with the two kinds of its
-// own, the ClusterClasses first, whose rows it shows, and the Clusters after them: they take the 200 watches of the
-// budget in 100 namespaces.
+// The page is bound by the budget of the watches of a page as every other (SPEC-0004, P19), with the kinds of its own in
+// their order: the ClusterClasses, whose rows it shows, the Clusters, which the rows count, and the templates of the
+// providers that the classes name, which the details alone take. The first two take the 200 watches of the budget in 100
+// namespaces, and the three, with one kind of template, in 66.
 describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0012, The reads)", () => {
   const noticeIds = () =>
     [...document.querySelectorAll('[data-testid^="capi-notice-"]')].map((notice) => notice.getAttribute("data-testid"));
 
   // The namespaces that each store of the page was asked, load by load, for the stores that were asked any.
-  const askedOf = (stores: Stores) =>
+  const askedOf = (stores: readonly { api: { kind: string }; loadAll: ReturnType<typeof vi.fn> }[]) =>
     Object.fromEntries(
-      Object.values(stores)
+      stores
         .filter((store) => store.loadAll.mock.calls.length > 0)
-        .map((store) => [store.api.kind, store.loadAll.mock.calls.map(([options]) => options?.namespaces)]),
+        .map((store) => [
+          store.api.kind,
+          store.loadAll.mock.calls.map(([options]) => (options as { namespaces?: string[] } | undefined)?.namespaces),
+        ]),
     );
 
-  it("reads every namespace over the whole cluster in the place of those of the filter past it, with no word of it, lists, counts and opens nothing of a namespace that the filter does not select, and never says that it counted in every namespace", async () => {
+  // The stores that a view builds for itself once it opens, of those that it loads (P14).
+  async function ownStoresOf(open: () => void) {
+    const built = host.builtStores.length;
+
+    act(open);
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+    return (host.builtStores.slice(built) as { api: { kind: string }; loadAll: ReturnType<typeof vi.fn> }[]).filter(
+      ({ api }) => api.kind !== "Event",
+    );
+  }
+
+  // What the cluster answers to a view that reads a namespace through stores of its own.
+  function answer(states: readonly string[]) {
+    const objects = states.flatMap((state) => fixtureSetWithClass(state)) as unknown as Record<string, unknown>[];
+
+    for (const api of [...Object.values(APIS), DEV_CLUSTERS_API]) {
+      host.cluster.set(api.apiBase, {
+        items: objects.filter(({ kind }) => kind === api.kind).map((object) => hostObject(object)),
+        failures: [],
+      });
+    }
+  }
+
+  it("reads every namespace over the whole cluster in the place of those of the filter past it, with no word of it, lists and counts nothing of a namespace that the filter does not select, whose class opens from stores of its own, and never says that it counted in every namespace", async () => {
     const stores = serving();
     // Two kinds in 101 namespaces are 202 watches.
     const filter = [HEALTHY, TOPOLOGY, ...more(99)];
@@ -1144,14 +1533,17 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0012,
     // The cells but for the names of the namespaces counted, one fewer here than past the budget.
     const within100 = rows().map((html) => html.replaceAll("97 more", "98 more"));
 
-    expect(askedOf(stores)).toEqual({ ClusterClass: [filter.slice(0, -1)], Cluster: [filter.slice(0, -1)] });
+    expect(askedOf(Object.values(stores))).toEqual({
+      ClusterClass: [filter.slice(0, -1)],
+      Cluster: [filter.slice(0, -1)],
+    });
     cleanup();
     for (const store of Object.values(stores)) store.loadAll.mockClear();
     selectAmong(known, filter);
     render(pageOf(param));
     await loadEvery(filter);
 
-    expect(askedOf(stores)).toEqual({ ClusterClass: [known], Cluster: [known] });
+    expect(askedOf(Object.values(stores))).toEqual({ ClusterClass: [known], Cluster: [known] });
     // The stores of the page hold the class of provisioning and the Cluster of topology-shared-class, which names a class
     // of the filter: the page shows neither, and counts the Cluster in no row.
     expect(stores.clusterClasses?.items.map((item) => item.getNs())).toContain(PROVISIONING);
@@ -1166,36 +1558,108 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0012,
     expect(document.body.textContent).not.toContain("in every namespace");
     expect(noticeIds()).toEqual([]);
 
-    act(() => param.set(`${PROVISIONING}/quick-start`));
+    // The class that the store of the page holds of a namespace that the filter does not select is not the page's to
+    // give: its details read that namespace themselves (SPEC-0012, P14).
+    answer(["provisioning"]);
+
+    const own = await ownStoresOf(() => param.set(`${PROVISIONING}/quick-start`));
+
     expect(title()).toBe("ClusterClass: quick-start");
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      `The namespace ${PROVISIONING} is not selected in the namespace filter, so the page has not read it.`,
+    expect(askedOf(own)).toEqual({ ClusterClass: [[PROVISIONING]], Cluster: [[PROVISIONING]] });
+    expect(screen.getAllByTestId("capi-class-details-counted-where").map((line) => line.textContent)).toContain(
+      `counted in the namespace ${PROVISIONING} alone`,
     );
   });
+
+  it("reads the templates that the classes name over the whole cluster as the rest past it, and gives the details of a class the template of its own namespace from the page, which follows every kind", async () => {
+    const stores = serving();
+    const [templates] = holdTemplates([DEV_CLUSTERS_API], ["healthy", "provisioning"]);
+    const filter = [HEALTHY, ...more(100)];
+    const known = [...filter, PROVISIONING, "default"];
+
+    hold(stores, ["healthy", "provisioning"]);
+    selectAmong(known, filter);
+
+    const param = detailsParam();
+
+    render(pageOf(param));
+    await loadEvery(filter);
+    // The layout mounted again with the kind of the templates, last of the three.
+    expect(kindsOf(adaptersOf(lastLayout()))).toEqual(["ClusterClass", "Cluster", "DevClusterTemplate"]);
+    await loadEvery(filter, ["DevClusterTemplate"]);
+
+    expect(askedOf([...Object.values(stores), templates])).toEqual({
+      ClusterClass: [known],
+      Cluster: [known],
+      DevClusterTemplate: [known],
+    });
+    expect(templates.items.map((item) => item.getNs()).sort()).toEqual([HEALTHY, PROVISIONING]);
+    expect(noticeIds()).toEqual([]);
+
+    await expect(ownStoresOf(() => param.set(FIRST))).resolves.toEqual([]);
+    expect(screen.getByTestId("capi-class-details-infrastructure").querySelector("a")?.getAttribute("href")).toBe(
+      `?kube-details=${encodeURIComponent(`/apis/test/DevClusterTemplate/${HEALTHY}/quick-start-cluster`)}`,
+    );
+  });
+
+  const LIST_ONCE =
+    "This list was read once, at 2026-01-01T00:00:00.000Z, namespace by namespace, and is not followed" +
+    "A change reaches it when the namespace filter changes or the page opens again.";
+  const KINDS_ONCE = "A change of them reaches this page when the namespace filter changes or the page opens again.";
 
   it.each([
     {
       namespaces: 120,
+      apis: [],
       followed: ["ClusterClass"],
       notice: "capi-notice-kinds-not-followed",
-      words:
-        "The Clusters were read once, at 2026-01-01T00:00:00.000Z, and are not followed" +
-        "A change of them reaches this page when the namespace filter changes or the page opens again.",
+      words: `The Clusters were read once, at 2026-01-01T00:00:00.000Z, and are not followed${KINDS_ONCE}`,
+      kinds: 2,
+      select: 100,
     },
     {
       namespaces: 201,
+      apis: [],
       followed: [],
       notice: "capi-notice-list-not-followed",
-      words:
-        "This list was read once, at 2026-01-01T00:00:00.000Z, namespace by namespace, and is not followed" +
-        "A change reaches it when the namespace filter changes or the page opens again." +
-        "The Clusters were read once too, and are not followed either.",
+      words: `${LIST_ONCE}The Clusters were read once too, and are not followed either.`,
+      kinds: 2,
+      select: 100,
+    },
+    // The templates are the first to give way: the Clusters, which the rows count, stay followed where two kinds fit.
+    {
+      namespaces: 100,
+      apis: [DEV_CLUSTERS_API],
+      followed: ["ClusterClass", "Cluster"],
+      notice: "capi-notice-kinds-not-followed",
+      words: `The DevClusterTemplate objects were read once, at 2026-01-01T00:00:00.000Z, and are not followed${KINDS_ONCE}`,
+      kinds: 3,
+      select: 66,
+    },
+    {
+      namespaces: 120,
+      apis: [DEV_CLUSTERS_API],
+      followed: ["ClusterClass"],
+      notice: "capi-notice-kinds-not-followed",
+      words: `The Clusters and the DevClusterTemplate objects were read once, at 2026-01-01T00:00:00.000Z, and are not followed${KINDS_ONCE}`,
+      kinds: 3,
+      select: 66,
+    },
+    {
+      namespaces: 201,
+      apis: [DEV_CLUSTERS_API],
+      followed: [],
+      notice: "capi-notice-list-not-followed",
+      words: `${LIST_ONCE}The Clusters and the DevClusterTemplate objects were read once too, and are not followed either.`,
+      kinds: 3,
+      select: 66,
     },
   ])(
-    "follows, in $namespaces namespaces read one by one, the kinds that fit, the ClusterClasses first, and names the others over the list, whose rows and whose counts stay",
-    async ({ namespaces, followed, notice, words }) => {
+    "follows, in $namespaces namespaces read one by one, those of its $kinds kinds that fit, the ClusterClasses first and the templates last, and names the others over the list, whose rows and whose counts stay",
+    async ({ namespaces, apis, followed, notice, words, kinds, select: fits }) => {
       const stores = serving();
       const filter = [HEALTHY, TOPOLOGY, ...more(namespaces - 2)];
+      const every = [...Object.values(stores), ...holdTemplates(apis, ["healthy", "topology-states"])];
 
       hold(stores, ["healthy", "topology-states"]);
       selectAmong([...filter, "default"], filter);
@@ -1205,24 +1669,63 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0012,
       });
       render(pageOf());
       await loadEvery(filter);
+      // The layout mounts again with the kinds of the templates that the classes read name, and loads every store anew.
+      for (const store of every) store.loadAll.mockClear();
+      await loadEvery(filter);
       for (const adapter of adaptersOf(lastLayout())) adapter.subscribe({ abortController: new AbortController() });
 
-      expect(askedOf(stores)).toEqual({ ClusterClass: [filter], Cluster: [filter] });
+      expect(askedOf(every)).toEqual(
+        Object.fromEntries(
+          ["ClusterClass", "Cluster", ...apis.map(({ kind }) => kind)].map((kind) => [kind, [filter]]),
+        ),
+      );
       expect(rowNames()).toEqual(ORDER);
       expect(textOf("topology-full", "clusters-link")).toBe("1");
       // The read of the providers, which the host does not follow for that user either, has a notice of its own.
       expect(noticeIds()).toEqual([notice, "capi-notice-providers-not-followed"]);
       expect(screen.getByTestId(notice).textContent).toBe(
-        `${words}Freelens watches each kind in each namespace selected: 2 kinds in ${namespaces} namespaces take more watches than one page may hold open.` +
-          "Select 100 namespaces or fewer to have every kind followed.",
+        `${words}Freelens watches each kind in each namespace selected: ${kinds} kinds in ${namespaces} namespaces take more watches than one page may hold open.` +
+          `Select ${fits} namespaces or fewer to have every kind followed.`,
       );
       expect(
-        Object.values(stores)
-          .filter((store) => store.subscribe.mock.calls.length > 0)
-          .map((store) => store.api.kind),
+        kindsOf(adaptersOf(lastLayout())).filter((kind) =>
+          every.some((store) => store.api.kind === kind && store.subscribe.mock.calls.length > 0),
+        ),
       ).toEqual(followed);
     },
   );
+
+  it("gives its reads to no details of a class while it does not follow the templates that the classes name: they read the namespace of the class, its Clusters and its templates through stores of their own (SPEC-0004, P16, P19; SPEC-0012, P14)", async () => {
+    const stores = serving();
+    const filter = [HEALTHY, ...more(99)];
+    const param = detailsParam();
+
+    holdTemplates([DEV_CLUSTERS_API], ["healthy"]);
+    hold(stores, ["healthy"]);
+    answer(["healthy"]);
+    selectAmong([...filter, "default"], filter);
+    runInAction(() => {
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf(param));
+    await loadEvery(filter);
+    await loadEvery(filter);
+    // The page follows its classes and their Clusters.
+    expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toMatch(
+      /^The DevClusterTemplate objects were read once, at \S+, and are not followed.*3 kinds in 100 namespaces/,
+    );
+
+    const own = await ownStoresOf(() => param.set(FIRST));
+
+    expect(askedOf(own)).toEqual({
+      ClusterClass: [[HEALTHY]],
+      Cluster: [[HEALTHY]],
+      DevClusterTemplate: [[HEALTHY]],
+    });
+    expect(screen.getByTestId("capi-class-details-infrastructure").querySelector("a")?.textContent).toBe(
+      "quick-start-cluster",
+    );
+  });
 });
 
 describe("the read of the providers on the page (SPEC-0006, P20)", () => {

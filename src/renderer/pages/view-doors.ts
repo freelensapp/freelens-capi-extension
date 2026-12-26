@@ -16,7 +16,14 @@
 import { detailsAddressOf } from "../../common/views/details-address";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { treeParams } from "../../common/views/tree-address";
-import { CLUSTERS_PAGE, MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, TREE_PAGE } from "./page-ids";
+import {
+  CLUSTER_CLASSES_PAGE,
+  CLUSTERS_PAGE,
+  MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_POOLS_PAGE,
+  MACHINES_PAGE,
+  TREE_PAGE,
+} from "./page-ids";
 
 import type { Renderer } from "@freelensapp/extensions";
 
@@ -47,5 +54,8 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // The page of the Clusters with the filter by a ClusterClass (SPEC-0012, P4).
     openClustersOfClass: (namespace, name) =>
       void extension.navigate(CLUSTERS_PAGE, { class: detailsAddressOf(namespace, name) }),
+    // The details of a ClusterClass on the page of the ClusterClasses (SPEC-0012, P9).
+    openClusterClass: (namespace, name) =>
+      void extension.navigate(CLUSTER_CLASSES_PAGE, { details: detailsAddressOf(namespace, name) }),
   };
 }

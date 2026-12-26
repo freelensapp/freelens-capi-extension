@@ -11,6 +11,7 @@ import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
+import { ClusterClassPanel } from "./details/cluster-class-details";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { MachinePanel } from "./details/machine-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
@@ -74,8 +75,8 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // the page of each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its
   // sidebar entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details
   // of the extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16,
-  // S5). Those of a MachinePool at v1beta2 too (SPEC-0010, "The details", P1). The three open the other views as the
-  // pages do (`view-doors.ts`).
+  // S5). Those of a MachinePool at v1beta2 too (SPEC-0010, "The details", P1), and those of a ClusterClass (SPEC-0012,
+  // "The details of a ClusterClass"). The four open the other views as the pages do (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -88,6 +89,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(MachinePool, {
       priority: 250,
       Details: (props) => <MachinePoolPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(ClusterClass, {
+      priority: 250,
+      Details: (props) => <ClusterClassPanel {...props} {...viewDoors(this)} />,
     }),
   ];
 
@@ -179,7 +184,8 @@ export default class CapiRenderer extends Renderer.LensExtension {
     // The page of the ClusterClasses, with one parameter, `details`, the address of the ClusterClass whose details are
     // open over its list (SPEC-0012, "The page and its sidebar entry"; SPEC-0004, P6): a class is of no Cluster, so its
     // list has no filter by one. The number of the Clusters of a class opens the page of the Clusters with the filter by
-    // that class (SPEC-0012, P4); its panel in the details of the host comes with the third pull request of the spec.
+    // that class (SPEC-0012, P4), and the ClusterClass column of that page opens this one at the details of the class
+    // (P9).
     {
       id: CLUSTER_CLASSES_PAGE,
       params: { details: "" },

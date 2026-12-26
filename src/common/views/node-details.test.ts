@@ -50,7 +50,7 @@ import type {
   MachineDeploymentRow,
   MachineSetRow,
 } from "./context";
-import type { ControlPlaneOfNode, Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
+import type { ControlPlaneOfNode, Fact, MachinePoolOfNode, NodeDetails, NodeDetailsInputs } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
 
@@ -125,7 +125,7 @@ function stateView(state: string, options: TreeSourceOptions = {}): View {
   return viewOf(setOf(state), TREE_CLUSTERS[state], options);
 }
 
-function detailsOf(view: View, id: string): NodeDetails {
+function detailsOf(view: View, id: string, statusOf?: NodeDetailsInputs["statusOf"]): NodeDetails {
   const node = view.tree.nodes.get(id);
 
   if (node === undefined || (node.form !== "object" && node.form !== "reference")) throw new Error(`No node ${id}`);
@@ -136,7 +136,17 @@ function detailsOf(view: View, id: string): NodeDetails {
       ? undefined
       : view.memo.conditions(node.object, status.context, status.key);
 
-  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, { status, conditions, context: view.objects });
+  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, {
+    status,
+    conditions,
+    context: view.objects,
+    ...(statusOf === undefined ? {} : { statusOf }),
+  });
+}
+
+// With the statuses that the tree computed for every node, as its page gives them.
+function detailsWithStatuses(view: View, id: string): NodeDetails {
+  return detailsOf(view, id, (each) => view.statuses.get(each));
 }
 
 function sections(details: NodeDetails): string[] {
@@ -1419,24 +1429,82 @@ describe("the facts of each kind (P17)", () => {
     });
   });
 
-  it("of the ClusterClass: the names of its variables and of its patches, and none of their values", () => {
-    const details = detailsOf(view, "cluster.x-k8s.io/ClusterClass/quick-start");
-    const variables = factOf(details, "Variables");
-    const patches = factOf(details, "Patches");
-    const clusterClass = named(setOf("healthy"), "ClusterClass");
+  it("of the ClusterClass: none, and its row, with the Cluster of the tree as its only Cluster (SPEC-0012, P7)", () => {
+    const objects = setOf("healthy");
+    const other = structuredClone(named(objects, "Cluster"));
 
-    expect(variables).toEqual({
-      name: "Variables",
-      form: "list",
-      items: clusterClass.spec.variables.map((variable: { name: string }) => variable.name),
+    // A second Cluster of the class in the namespace of the tree, which the tree does not count.
+    Object.assign(other.metadata, { name: "other", uid: "other" });
+
+    const of = viewOf([...objects, other], HEALTHY);
+    const details = detailsWithStatuses(of, "cluster.x-k8s.io/ClusterClass/quick-start");
+
+    expect(details.facts).toEqual([]);
+    expect(details.clusterClass).toMatchObject({
+      clusterClass: { metadata: { name: "quick-start" } },
+      pending: false,
+      clustersRead: { state: "read", everyNamespace: false, namespaces: [HEALTHY], held: [], failures: [] },
     });
-    expect(patches).toEqual({
-      name: "Patches",
-      form: "list",
-      items: clusterClass.spec.patches.map((patch: { name: string }) => patch.name),
-    });
-    // No value of a variable, and nothing of a patch but its name.
-    expect(JSON.stringify(details.facts)).not.toMatch(/"openAPIV3Schema"|"definitions"|"jsonPatches"|"valueFrom"/);
+    expect(details.clusterClass?.status).toBe(of.statuses.get("cluster.x-k8s.io/ClusterClass/quick-start")?.status);
+    expect(details.clusterClass?.clusters.map(({ cluster }) => cluster.metadata?.name)).toEqual([HEALTHY]);
+    // With the status that the tree gave its root.
+    expect(details.clusterClass?.clusters[0].status).toBe(of.statuses.get(of.tree.root.id)?.status);
+  });
+
+  it("of the ClusterClass: its Cluster still loading while the status of the root waits, and none for a Cluster that names another class", () => {
+    const id = "cluster.x-k8s.io/ClusterClass/quick-start";
+    const root = view.tree.root.id;
+    const waiting = new Map(view.statuses);
+    const status = view.statuses.get(root);
+
+    if (status === undefined) throw new Error("No status of the root");
+    waiting.set(root, { ...status, pending: true });
+
+    const ofWaiting = detailsWithStatuses({ ...view, statuses: waiting }, id).clusterClass;
+
+    expect(ofWaiting?.clustersRead.state).toBe("loading");
+    expect(ofWaiting?.clusters).toHaveLength(1);
+    // With no status of the root, no count of its Clusters can be right: no shared section.
+    expect(detailsOf(view, id).clusterClass).toBeUndefined();
+
+    const cluster = structuredClone(view.tree.root.object) as Writable;
+
+    for (const classRef of [{ name: "another" }, { name: "quick-start", namespace: "freelens-capi-classes" }]) {
+      cluster.spec.topology.classRef = classRef;
+
+      const tree = { ...view.tree, root: { ...view.tree.root, object: cluster as KubeObjectData } };
+
+      expect(detailsWithStatuses({ ...view, tree }, id).clusterClass?.clusters, JSON.stringify(classRef)).toEqual([]);
+    }
+  });
+
+  it("of the ClusterClass: the node of a template of its namespace, when the tree holds it (SPEC-0012, P8)", () => {
+    const objects = setOf("healthy");
+    const { apiVersion, metadata } = named(objects, "KubeadmConfigTemplate", undefined);
+    const nodeOf = (of: View, id: string) =>
+      detailsOf(of, id).classTemplateNode?.(apiVersion, "KubeadmConfigTemplate", metadata.name);
+    const held = viewOf(objects, HEALTHY);
+    const node = `bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/${metadata.name}`;
+
+    expect(held.tree.nodes.has(node)).toBe(true);
+    expect(nodeOf(held, "cluster.x-k8s.io/ClusterClass/quick-start")).toBe(node);
+    expect(
+      detailsOf(held, "cluster.x-k8s.io/ClusterClass/quick-start").classTemplateNode?.(
+        apiVersion,
+        "KubeadmConfigTemplate",
+        "no-such",
+      ),
+    ).toBeUndefined();
+
+    // A class of another namespace names templates of that one, which a template of the same name here is not.
+    named(objects, "Cluster").spec.topology.classRef.namespace = "freelens-capi-classes";
+    named(objects, "ClusterClass").metadata.namespace = "freelens-capi-classes";
+    expect(
+      nodeOf(
+        viewOf(objects, HEALTHY, { classNamespace: "freelens-capi-classes" }),
+        "cluster.x-k8s.io/ClusterClass/freelens-capi-classes/quick-start",
+      ),
+    ).toBeUndefined();
   });
 });
 

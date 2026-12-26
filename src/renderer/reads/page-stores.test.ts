@@ -39,6 +39,8 @@ import {
   pageKinds,
 } from "./page-stores";
 
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { StubApi } from "../../../test/freelens-extensions";
 import type { ApiName, HostObject } from "../../../test/host-stores";
 import type { KubeObjectData } from "../../common/status/index";
 import type { PageStore } from "./page-stores";
@@ -1212,11 +1214,67 @@ describe("the kinds of the list of the MachineSets (SPEC-0009, What the view rea
 });
 
 describe("the kinds of the list of the ClusterClasses (SPEC-0012, What the view reads, The reads, P4, P8, P13)", () => {
-  it("are the Clusters alone, counted by class, and no template, with a store of the kubeadm templates there to be read", () => {
-    host.registerApi(TREE_APIS.kubeadmConfigTemplates, new FakeStore(TREE_APIS.kubeadmConfigTemplates));
-    host.registerApi(TREE_APIS.devMachineTemplates, new FakeStore(TREE_APIS.devMachineTemplates));
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io";
+  const DEV_CLUSTER = `${INFRASTRUCTURE}/v1beta2/DevClusterTemplate`;
+  const DEV_MACHINE = `${INFRASTRUCTURE}/v1beta2/DevMachineTemplate`;
+  const DEV_POOL = `${INFRASTRUCTURE}/v1beta2/DevMachinePoolTemplate`;
+  const REMEDIATION = "remediation.example.com/v1/RebootRemediationTemplate";
 
-    const kinds = clusterClassPageKinds(stores.clusterClasses as unknown as PageStore);
+  // The API of a kind of template at one version, with the plural that the host takes from its base.
+  const templateApi = (group: string, version: string, kind: string, plural: string): StubApi => ({
+    kind,
+    apiVersionWithGroup: `${group}/${version}`,
+    apiBase: `/apis/${group}/${version}/${plural}`,
+    apiResource: plural,
+    isNamespaced: true,
+  });
+  const served = (api: StubApi) => {
+    const store = new FakeStore(api);
+
+    host.registerApi(api, store);
+    return store;
+  };
+
+  // The stores of every kind of template that the classes of the fixtures name, those of the kubeadm providers too.
+  const serveTemplates = () => ({
+    devClusters: served(templateApi(INFRASTRUCTURE, "v1beta2", "DevClusterTemplate", "devclustertemplates")),
+    devMachines: served(TREE_APIS.devMachineTemplates),
+    devPools: served(templateApi(INFRASTRUCTURE, "v1beta2", "DevMachinePoolTemplate", "devmachinepooltemplates")),
+    kubeadmConfigs: served(TREE_APIS.kubeadmConfigTemplates),
+    kubeadmControlPlanes: served(
+      templateApi(
+        "controlplane.cluster.x-k8s.io",
+        "v1beta2",
+        "KubeadmControlPlaneTemplate",
+        "kubeadmcontrolplanetemplates",
+      ),
+    ),
+  });
+
+  const classesOf = (state: string, name?: string) =>
+    ofKind<KubeObject>(fixtureSet(state), "ClusterClass").filter(
+      ({ metadata }) => name === undefined || metadata.name === name,
+    ) as unknown as KubeObjectData[];
+
+  // A class with this version, or this kind, in the reference of its infrastructure.
+  const classNaming = (reference: { apiVersion?: string; kind?: string }, name = "another"): KubeObjectData => {
+    const copy = structuredClone(classesOf("healthy")[0]) as unknown as {
+      metadata: { name: string };
+      spec: { infrastructure: { templateRef: object } };
+    };
+
+    copy.metadata.name = name;
+    Object.assign(copy.spec.infrastructure.templateRef, reference);
+    return copy as unknown as KubeObjectData;
+  };
+
+  const kindsOf = (classes: readonly KubeObjectData[]) =>
+    clusterClassPageKinds(stores.clusterClasses as unknown as PageStore, classes);
+
+  it("are the Clusters alone, counted by class, while no class is read", () => {
+    serveTemplates();
+
+    const kinds = kindsOf([]);
 
     expect(kinds.readKinds).toEqual([kinds.clusters]);
     expect(kinds.clusters).toMatchObject({
@@ -1227,14 +1285,91 @@ describe("the kinds of the list of the ClusterClasses (SPEC-0012, What the view 
       resource: "clusters",
     });
     expect(kinds.clusters.store).toBe(stores.clusters);
+    expect(kinds.templates.size).toBe(0);
     expect(kinds.stores).toEqual([stores.clusterClasses, stores.clusters]);
+  });
+
+  it("add each kind of template of a provider that the classes name, once, at the version of its reference, with the store of the host for its API, and none of the kubeadm providers, whose stores are there to be read", () => {
+    const templates = serveTemplates();
+    const kinds = kindsOf([...classesOf("healthy"), ...classesOf("topology-states", "topology-call-failed")]);
+
+    expect([...kinds.templates.keys()].sort()).toEqual([DEV_CLUSTER, DEV_POOL, DEV_MACHINE].sort());
+    expect(kinds.templates.get(DEV_CLUSTER)).toEqual({
+      kind: "DevClusterTemplate",
+      noun: "DevClusterTemplate objects",
+      feeds: "class-templates",
+      group: INFRASTRUCTURE,
+      resource: "devclustertemplates",
+      apiVersion: `${INFRASTRUCTURE}/v1beta2`,
+      store: templates.devClusters,
+    });
+    expect(kinds.templates.get(DEV_MACHINE)?.store).toBe(templates.devMachines);
+    expect(kinds.templates.get(DEV_POOL)?.store).toBe(templates.devPools);
+    expect(kinds.readKinds).toEqual([kinds.clusters, ...kinds.templates.values()]);
+    // Each store once, the rows and the Clusters first.
+    expect(kinds.stores.slice(0, 2)).toEqual([stores.clusterClasses, stores.clusters]);
+    expect(kinds.stores).toHaveLength(5);
+    expect(new Set(kinds.stores)).toEqual(
+      new Set([
+        stores.clusterClasses,
+        stores.clusters,
+        templates.devClusters,
+        templates.devMachines,
+        templates.devPools,
+      ]),
+    );
+    expect(kinds.stores).not.toContain(templates.kubeadmConfigs);
+    expect(kinds.stores).not.toContain(templates.kubeadmControlPlanes);
+  });
+
+  it("take the resource of the permission from the API that the host registered, for the remediation template of another group too", () => {
+    // A plural that no rule makes from the kind.
+    const store = served(templateApi("remediation.example.com", "v1", "RebootRemediationTemplate", "reboots"));
+    const kinds = kindsOf(classesOf("topology-states", "topology-full"));
+
+    expect(kinds.templates.get(REMEDIATION)).toMatchObject({ group: "remediation.example.com", resource: "reboots" });
+    expect(kinds.templates.get(REMEDIATION)?.store).toBe(store);
+  });
+
+  it("key a kind that two classes name at two versions by its version too, each with the store of its own version", () => {
+    const newer = served(templateApi(INFRASTRUCTURE, "v1beta2", "DevClusterTemplate", "devclustertemplates"));
+    const older = served(templateApi(INFRASTRUCTURE, "v1beta1", "DevClusterTemplate", "devclustertemplates"));
+    const kinds = kindsOf([...classesOf("healthy"), classNaming({ apiVersion: `${INFRASTRUCTURE}/v1beta1` })]);
+
+    expect(kinds.templates.get(DEV_CLUSTER)?.store).toBe(newer);
+    expect(kinds.templates.get(`${INFRASTRUCTURE}/v1beta1/DevClusterTemplate`)?.store).toBe(older);
+    expect(kinds.stores).toContain(newer);
+    expect(kinds.stores).toContain(older);
+  });
+
+  it("keep a kind that the host has no API for at the version of its reference, with no store, whatever version it has another for", () => {
+    served(templateApi(INFRASTRUCTURE, "v1beta1", "DevClusterTemplate", "devclustertemplates"));
+
+    const kinds = kindsOf(classesOf("healthy"));
+
+    // Nothing says the plural of the kind: its name in lower case stands for it.
+    expect(kinds.templates.get(DEV_CLUSTER)).toMatchObject({ store: undefined, resource: "devclustertemplate" });
+    expect(kinds.stores).toEqual([stores.clusterClasses, stores.clusters]);
+  });
+
+  it("find the same kinds with the list of the definitions refused, from the APIs that the host registers, and ask for no definition (P13)", () => {
+    const templates = serveTemplates();
+
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.isLoaded = false;
+      host.crdStore.failedLoading = true;
+    });
+
+    expect(kindsOf(classesOf("healthy")).templates.get(DEV_CLUSTER)?.store).toBe(templates.devClusters);
+    expect(host.crdGet).not.toHaveBeenCalled();
   });
 
   it("give the Clusters no store on a cluster that serves none, and keep the kind, so that the page says it", () => {
     host.reset();
     stores = serve(["clusterClasses"]);
 
-    const kinds = clusterClassPageKinds(stores.clusterClasses as unknown as PageStore);
+    const kinds = kindsOf([]);
 
     expect(kinds.clusters).toMatchObject({ kind: "Cluster", store: undefined, feeds: "class-clusters" });
     expect(kinds.stores).toEqual([stores.clusterClasses]);

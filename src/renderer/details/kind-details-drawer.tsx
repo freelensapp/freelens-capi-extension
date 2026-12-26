@@ -4,16 +4,16 @@
  */
 
 // The shell of the details of an object that its page shows from the row of its list alone, for a kind whose whole
-// details are not there yet, the MachineDeployments and the MachineSets (SPEC-0009, "Pull requests", 2, 3) and the
-// ClusterClasses (SPEC-0012, "Pull requests", 2), in the frame that the drawers of the kinds share
-// (`details-drawer.tsx`). It holds what the address shows, the words of each state and the metadata of the host, with
-// the owners as text (SPEC-0004, P32), and the events of the object, under the line of the newest Warning and after
-// every other section (SPEC-0017, P1, P4). The sections of the kind are its children, a function of what the page
-// showed of the object; the Status section, which every such kind draws alike from the row, is `RowStatusView`.
+// details are not there yet, the MachineDeployments and the MachineSets (SPEC-0009, "Pull requests", 2, 3), in the frame
+// that the drawers of the kinds share (`details-drawer.tsx`). It holds what the address shows, the words of each state
+// and the metadata of the host, with the owners as text (SPEC-0004, P32), and the events of the object, under the line
+// of the newest Warning and after every other section (SPEC-0017, P1, P4). The sections of the kind are its children, a
+// function of what the page showed of the object; the Status section, which every such kind draws alike from the row, is
+// `RowStatusView`.
 //
 // An object of a namespace that the filter does not select is said so, and nothing is read for it. An object that is
 // not there any more keeps what it showed, with a line that says so, until the details close (SPEC-0009, SPEC-0010,
-// SPEC-0012, "The states that are not the happy one").
+// "The states that are not the happy one").
 
 import { observer } from "mobx-react";
 import { useRef } from "react";
@@ -115,7 +115,8 @@ function StateWords({
 
 // The names in the messages of details that have no links yet open nothing: each is text. The links come with the
 // sections of each kind (SPEC-0009, P11), and for the control planes, whose drawer takes these too, with the fourth
-// pull request of their spec (SPEC-0011, P11, "Pull requests").
+// pull request of their spec (SPEC-0011, P11, "Pull requests"). The details of a ClusterClass take them to stay, since
+// what a class names opens from its rows (SPEC-0012, P8).
 export const NO_LINKS: MessageLinks = {
   target: () => ({ form: "text" }),
   openCluster: () => undefined,
