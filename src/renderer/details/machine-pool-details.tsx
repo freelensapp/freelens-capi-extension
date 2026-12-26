@@ -860,15 +860,10 @@ function isSourceOfMachinePools(source: ClusterSource): source is MachinePoolSou
   return "machinePools" in source && "providerObjects" in source;
 }
 
-// Whether the reads of a page of MachinePools cover a namespace for a view of one pool: by the rule of a view of one
-// Cluster, for a read of its MachinePools or of its Machines too that the host does not follow (SPEC-0004, P16, P34).
-function readsMachinePools(source: MachinePoolSource, namespace: string): boolean {
-  return readsNamespace(source, namespace, [source.machinePools().key, source.objects().machines.key]);
-}
-
 // The view of one MachinePool from the reads of the page of the MachinePools when that page reads the namespace of the
-// pool, and otherwise from stores of its own: the details of the extension take the reads of their page, and the panel
-// in the details of the host those of the page that is mounted, when one is and its rows are MachinePools.
+// pool and follows every kind that it reads (SPEC-0004, P19, P34), and otherwise from stores of its own: the details of
+// the extension take the reads of their page, and the panel in the details of the host those of the page that is
+// mounted, when one is and its rows are MachinePools.
 export const SourcedMachinePoolView = observer(
   (props: Omit<MachinePoolViewProps, "source"> & { page?: MachinePoolSource }) => {
     const { page, ...view } = props;
@@ -879,7 +874,7 @@ export const SourcedMachinePoolView = observer(
     // disclosures among it, never passes to the pool that the same drawer or the same panel shows next.
     const key = detailsAddressOf(view.namespace, view.name);
 
-    if (source !== undefined && readsMachinePools(source, view.namespace)) {
+    if (source !== undefined && readsNamespace(source, view.namespace)) {
       return <MachinePoolView key={key} {...view} source={source} />;
     }
     return <OwnMachinePoolView key={key} {...view} />;

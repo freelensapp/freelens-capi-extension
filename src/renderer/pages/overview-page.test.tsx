@@ -1079,6 +1079,35 @@ describe("the reads of the page (P3, P20)", () => {
     expect(lastLayout().dependentStores.map((adapter) => adapter.api.apiBase)).toEqual(overview);
   });
 
+  it("say over the parts which kinds the page read once and does not follow, past the budget of its watches, and what the user can do about it, with every part drawn (SPEC-0004, P19, P34)", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const filter = ["freelens-capi-healthy", ...Array.from({ length: 25 }, (_, index) => `more-${index + 1}`)];
+
+    hold(stores, ["healthy"]);
+    select(filter);
+    // A user who may not watch the whole cluster, for whom the page reads the namespaces of the filter one by one.
+    runInAction(() => {
+      const known = host.context.allNamespaces;
+
+      host.context.isLoadingAll = (asked) => known.every((namespace) => asked.includes(namespace));
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf());
+    await loadEvery(filter);
+    // The DevClusters, which the Clusters name, join the stores of the list, and the host loads every store again.
+    await loadEvery(filter);
+    await runSlices();
+
+    expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toBe(
+      "The ClusterClasses and the DevCluster objects were read once, at 2026-01-01T00:00:00.000Z, and are not followed" +
+        "A change of them reaches this page when the namespace filter changes or the page opens again." +
+        "Freelens watches each kind in each namespace selected: 9 kinds in 26 namespaces take more watches than one page may hold open." +
+        "Select 22 namespaces or fewer to have every kind followed.",
+    );
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (1)");
+    expect(screen.getByTestId("capi-overview-panel-Machine-title").textContent).toBe("Machines (3)");
+  });
+
   it("say a refusal of the read of the providers in the part of the providers alone, the other parts drawn, never over the page", async () => {
     const refusal = new Error("Failed to load /apis/apps/v1/deployments", {
       cause: {

@@ -302,7 +302,8 @@ src/
                                  #   one MachinePool (SPEC-0010, "The reads") reads outside the page, with the kinds of
                                  #   that view, the details or the tree, the
                                  #   reads that a mounted page publishes for such a view, what a view reads of the host
-                                 #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16), and the read
+                                 #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16), the budget
+                                 #   of the watches that a page holds open (page-reads.ts; SPEC-0004, P19), and the read
                                  #   of the providers, one for the frame, which every view holds, with the inventory of
                                  #   `clusterctl` while the overview holds it (SPEC-0006, P3, P20); the kinds of both
                                  #   lists of the Clusters, the page of the Clusters and the overview, and of the lists
@@ -379,7 +380,9 @@ test/overview-expectations.test.ts # Unit tests of what the session of the overv
 test/controllers-deployments.test.ts # Unit tests of the Deployments of the session of the controllers (SPEC-0006, P21)
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety"), those at
-                                 #   `v1beta1` and those for the KubeadmConfigs (SPEC-0008, "Safety")
+                                 #   `v1beta1` and those for the KubeadmConfigs (SPEC-0008, "Safety"), and the
+                                 #   watches that wait, those that are open, and the namespaces that they cover, for
+                                 #   the budget of a page (SPEC-0004, P19, "Notes and deviations")
 test/definition-fields.test.ts   # Unit tests of what the sessions read of a definition, with a jsonpath and no schema
 test/pre-review-*.test.ts        # Unit tests of the walk of the pass before a milestone review (SPEC-0007): its
                                  #   catalog, the functions that judge what it reads, and that its modules write nothing
@@ -508,8 +511,8 @@ the API of Clusters that the host registered, and never loads, registers or
 subscribes it; of it, the page reads the public getter `context` alone, the one
 way in which the extension API tells whether the host follows a list that it
 reads over the whole cluster (SPEC-0004, P34). The view of one Cluster whose
-namespace the page does not read, or reads over the whole cluster with no watch
-(P34), in the details of the page or in the panel in the details of the host,
+namespace the page does not read, or reads with a kind not followed (P19, P34),
+in the details of the page or in the panel in the details of the host,
 builds one store of the model's class for each kind that it reads, the Cluster
 included, and one `ProviderObjectStore` for each kind of a provider that the
 Cluster names, each with the API that the host registered for its kind; it loads
@@ -554,8 +557,8 @@ KubeadmConfig among them, which the cases of its reads prove and
 publishes its reads while it is mounted, as the page of the Clusters does; a
 view of one Cluster takes the reads of a mounted page only when they are those
 of a list of Clusters, and a view of one Machine only when they are those of a
-list of Machines that reads the namespace of the Machine and follows its
-Machines and its Clusters (`src/renderer/details/machine-details.tsx`).
+list of Machines that reads the namespace of the Machine and follows every kind
+that it reads (`src/renderer/details/machine-details.tsx`).
 
 The page of the MachineDeployments reads through the stores of the host too, as
 dependent stores of its list (`machineDeploymentPageKinds` of
@@ -611,7 +614,7 @@ status of an object of a provider, and the field gives the word of the counters
 of a pool, Machines or replicas, never a health, which stays the status
 model's (SPEC-0010, P4). The page publishes its reads while it is mounted, and a
 view of one MachinePool takes them when they read the namespace of the pool and
-the host follows their MachinePools, their Clusters and their Machines
+follow every kind that they read, as a view of one Machine does
 (`src/renderer/details/machine-pool-details.tsx`). Otherwise that view passes a
 fourth set of kinds to the read of one Cluster, `MACHINE_POOL_VIEW_KINDS`
 (SPEC-0010, "The reads"): the read is then named after the pool, finds its
@@ -647,7 +650,11 @@ kind at `v1alpha3` and no selector, starts as the first such holder takes the
 read and stops alone, by the same microtask, as the last lets it go; it stands
 apart from the sources of `controllers`, as `inventory` of what the read holds,
 so that no view takes `controllers` from it, waits for it or says it in a line
-of the details. Its model, `ClusterctlProvider` of
+of the details. Read namespace by namespace, its stores are followed in the
+order of the sources, the Deployments first, whichever is refused first over the
+whole cluster, as far as 25 watches go, the share of that read in what the
+browser holds open, and the others are read once (SPEC-0006, "Notes and
+deviations"). The model of that inventory, `ClusterctlProvider` of
 `src/renderer/api/context/context-models.ts`, types `providerName`, `type` and
 `version`, which stand beside the metadata of the object, and has no status.
 The model of those Deployments,
@@ -1062,6 +1069,18 @@ mechanism; this is the list to check a change against.
   a later try succeeds it calls nothing, and its error leaves its `loadErrors`.
   A view that waits for `isLoading` or for a call goes on saying that the kind
   could not be read (SPEC-0004, P25 and "Notes and deviations").
+- **A page keeps its watches within a budget.** The browser of the host holds
+  256 streams open at most for the frame of a cluster, a few of them for the
+  frame itself, and the host opens one watch for each store and each namespace
+  selected, so ten stores pass them with 25 namespaces. A watch past them gets
+  no answer and no error: its kind stops following the cluster, and what the
+  frame asks for next waits behind it. A page gives its list layout the adapters
+  of `PageReads`, which keeps the budget (`src/renderer/reads/page-reads.ts`),
+  and shows the notices of `listNotices`, or that of `pastBudgetNotice` where it
+  builds its own, which say what was read once
+  (`src/common/views/read-state.ts`). A page that hands the layout a store of
+  the host, or leaves out that notice, compiles, and works while few namespaces
+  are selected (SPEC-0004, P19 and "Notes and deviations").
 - **A cluster page gets the extension from its registration.** The host passes
   `params` only. The type check rejects a page that requires another prop, but
   not one that declares it optional ("Renderer Components").
@@ -1679,7 +1698,11 @@ logged by either process:
   the page over the whole cluster with no watch of every resource of the core
   group, the notice of a list that the host reads once and does not follow, and
   with one namespace none, and a label that it sets with a merge patch found by
-  a search that showed no row before; and S2 last, with the definitions refused:
+  a search that showed no row before, then the namespaces of every state chosen
+  one by one, with no watch of the frame that waits, the kinds within the budget
+  of the page watched in each of them and the notice that names the others, and
+  the last 20 of them, with no such notice (SPEC-0004, P19, "Notes and
+  deviations"); and S2 last, with the definitions refused:
   the infrastructure cluster a link when the identity may get its definition by
   its name, and text with its reason and the permission when it may not, and the
   control plane of the Cluster of `kamaji-healthy`, a KamajiControlPlane, a link
@@ -1909,8 +1932,11 @@ logged by either process:
   selected, against `overview-expectations.ts`, whose expectations of each
   state it adds up: the root entry and its five children, the overview active,
   its title and the namespace filter of the host, whose choice the requests of
-  the frame show, and no row of its list drawn while the counts of its filter
-  wait, which an observer of the DOM records; the numbers as charts, each badge
+  the frame show, with no watch that waits with no answer and one watch over the
+  whole cluster for each kind of the list, which it checks again before the
+  write below (SPEC-0004, P19, "Notes and deviations"), and no row of its list
+  drawn while the counts of its filter wait, which an observer of the DOM
+  records; the numbers as charts, each badge
   of a legend in the value of the token of its group, and as cards, picked in
   the preferences of the root frame by the tile `overview-style-cards` with no
   load of the frame, Charts again at its end, and 1024 px wide in fewer
@@ -2536,7 +2562,10 @@ against the model, the cells and the sections on the files of the sets. What a
 session decides of the requests of the renderer, those that ask for something
 of `kamaji.clastix.io`, those that read a Secret, those for a kind of Cluster
 API or of a provider at `v1beta1` and those for the KubeadmConfigs, in one
-window or in several, is in `request-checks.ts`, the fields that a session
+window or in several, and of its watches, those that wait, those that are open,
+the namespaces that they cover and whether the frame is quiet, for which
+`untilQuiet` of `extension-helpers.ts` waits, is in `request-checks.ts`, the
+fields that a session
 reads of a definition, with the jsonpath that asks kubectl for them alone and
 not for the whole definition, with its schema, in `definition-fields.ts`, the
 wait of a second load of a cluster frame for its host, the limit of a step that

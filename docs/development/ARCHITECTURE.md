@@ -30,9 +30,10 @@ else:
   alone, while it holds that read, the `Provider` objects of `clusterctl` at
   `v1alpha3`, the inventory, with no selector, in the same read, apart from
   the sources of `controllers` (SPEC-0006, P3, P20);
-- for a view of one Cluster whose namespace the page does not read, the same
-  kinds in that namespace alone, through stores of the extension's own class,
-  one for each kind, which the host never holds (SPEC-0004, P31);
+- for a view of one Cluster whose namespace the page does not read, or reads
+  with a kind that is read once and not followed, the same kinds in that
+  namespace alone, through stores of the extension's own class, one for each
+  kind, which the host never holds (SPEC-0004, P19, P31, P34);
 - for the tree of a Cluster, always through stores of its own, those kinds and
   the bootstrap configs and their templates, the ClusterResourceSets and their
   bindings, and the IPAddressClaims and the IPAddresses, in the namespace of the
@@ -62,9 +63,10 @@ else:
   writes, whose kind is then read as the control plane or the infrastructure
   cluster that the Cluster names; the page holds the read of the providers as
   the page of the Clusters does (SPEC-0006, P20);
-- for the details of a Machine whose namespace the page does not read, the
-  same in that namespace alone, through stores of the extension's own, which
-  the host never holds: the Machines, the Clusters, the three kinds that own a
+- for the details of a Machine whose namespace the page does not read, or reads
+  with a kind that is read once and not followed, the same in that namespace
+  alone, through stores of the extension's own, which the host never holds: the
+  Machines, the Clusters, the three kinds that own a
   Machine, the KubeadmControlPlanes and the MachineHealthChecks, the control
   plane of another provider that the Cluster of the Machine names, and the
   bootstrap object and the infrastructure machine that this Machine alone
@@ -117,11 +119,12 @@ else:
   it holds, for the same word; the list of the kind returns each object whole,
   and the extension types no field of it. The page holds the read of the
   providers as the page of the Clusters does (SPEC-0006, P20);
-- for the details of a MachinePool whose namespace the page does not read, the
-  same in that namespace alone, through stores of the extension's own, which
+- for the details of a MachinePool whose namespace the page does not read, or
+  reads with a kind that is read once and not followed (SPEC-0004, P19, P34),
+  the same in that namespace alone, through stores of the extension's own, which
   the host never holds: the MachinePools, the Clusters, the Machines and the
-  MachineHealthChecks, and the infrastructure pool and the bootstrap config of
-  a provider that this pool alone names; no KubeadmConfig, no MachineSet, no
+  MachineHealthChecks, and the infrastructure pool and the bootstrap config of a
+  provider that this pool alone names; no KubeadmConfig, no MachineSet, no
   MachineDeployment, no control plane, no ClusterClass, no infrastructure
   cluster and no TenantControlPlane (SPEC-0010, "The reads";
   `src/renderer/reads/cluster-namespace-read.ts`);
@@ -183,35 +186,49 @@ kubeconfig actions, which hand it only to the user who asked.
   registers or subscribes it: its public `context` is the one way in which the
   extension API tells whether the host follows a list that it reads over the
   whole cluster, which the page says when it does not (SPEC-0004, P34).
+- **The budget of the watches.** The host opens one watch for each store and
+  each namespace of a load, and the browser holds 256 streams open at most for
+  the frame of a cluster: a watch past them waits until another ends, with no
+  error, and what the frame asks for next waits behind it. So a page has a
+  budget of 200 watches, its stores times the namespaces of the load. Past it,
+  where the host may read and follow the whole cluster, its stores are given
+  every namespace that the frame knows, one list and one watch each, while the
+  page goes on showing the namespaces of the filter; elsewhere its stores are
+  followed in the order of the layout while the budget lasts, and a notice names
+  the kinds read once. `PageReads` decides it for every page, with the pure
+  functions of `src/common/views/read-state.ts`, and `listNotices` says it: a
+  page takes its adapters from the one and its notices from the other, and
+  decides nothing itself (SPEC-0004, P19, "Notes and deviations").
 - **The stores of a view of one Cluster.** The details of a Cluster, and the
-  panel in the details of the host, take their Cluster and its context from
-  the stores of the page when the filter of the page selects the namespace of
-  the Cluster. Otherwise they read that namespace through stores of their own:
-  one of the class of the model of each kind, and one of a generic class for
-  each kind of a provider that the Cluster names, each built with the API that
-  the host registered for its kind, never registered, loaded once on that
-  namespace and then watched, until the view closes (SPEC-0004, P31). The page
-  of the tree of a Cluster reads through such stores always, with the kinds of
-  the tree, the kinds of the providers that the references of what it read name
-  and its ClusterClass, as one read whose kinds are a parameter; it shows the
-  tree once the first load of each has ended, and its refresh loads every store
-  again, keeping what they hold until each answers (SPEC-0005, P6, P13, P23).
-  The details of a Machine follow the same rule for one Machine: the page of
-  the Machines publishes its reads while it is mounted, with its Machines and
-  the objects of the providers that they name, and a view of one Machine whose
-  namespace those reads do not cover, or cover with a list of the Machines or
-  of the Clusters that the host does not follow (SPEC-0004, P34), reads through
-  the same read with the kinds of SPEC-0008, P7, named after the Machine, which
-  finds its Cluster from `spec.clusterName` once the Machines of the namespace
-  are read, and only then reads what the Machine and its Cluster name. The
-  details of a MachinePool follow it for one pool, from the reads that the page
-  of the MachinePools publishes, or through the same read with the kinds of
-  SPEC-0010, "The reads", named after the pool, whose Cluster it finds the same
-  way. A view of one Cluster takes the reads of a mounted page only when they
-  are those of a list of Clusters, since the context of the page of the Machines
-  and that of the page of the MachinePools hold no ClusterClass and no
-  infrastructure cluster, and a view of one Machine or of one MachinePool only
-  when they are those of a list of its own kind (SPEC-0008, P7, "Notes and
+  panel in the details of the host, take their Cluster and its context from the
+  stores of the page when the filter of the page selects the namespace of the
+  Cluster and every kind of the page is followed (SPEC-0004, P19, P34).
+  Otherwise they read that namespace through stores of their own: one of the
+  class of the model of each kind, and one of a generic class for each kind of a
+  provider that the Cluster names, each built with the API that the host
+  registered for its kind, never registered, loaded once on that namespace and
+  then watched, until the view closes (SPEC-0004, P31). The page of the tree of
+  a Cluster reads through such stores always, with the kinds of the tree, the
+  kinds of the providers that the references of what it read name and its
+  ClusterClass, as one read whose kinds are a parameter; it shows the tree once
+  the first load of each has ended, and its refresh loads every store again,
+  keeping what they hold until each answers (SPEC-0005, P6, P13, P23). The
+  details of a Machine follow the same rule for one Machine: the page of the
+  Machines publishes its reads while it is mounted, with its Machines and the
+  objects of the providers that they name, and a view of one Machine whose
+  namespace those reads do not cover, or cover with a kind that is read once and
+  not followed (SPEC-0004, P19, P34), reads through the same read with the kinds
+  of SPEC-0008, P7, named after the Machine, which finds its Cluster from
+  `spec.clusterName` once the Machines of the namespace are read, and only then
+  reads what the Machine and its Cluster name. The details of a MachinePool
+  follow it for one pool, from the reads that the page of the MachinePools
+  publishes under the same two conditions, or through the same read with the
+  kinds of SPEC-0010, "The reads", named after the pool, whose Cluster it finds
+  the same way. A view of one Cluster takes the reads of a mounted page only
+  when they are those of a list of Clusters, since the context of the page of
+  the Machines and that of the page of the MachinePools hold no ClusterClass and
+  no infrastructure cluster, and a view of one Machine or of one MachinePool
+  only when they are those of a list of its own kind (SPEC-0008, P7, "Notes and
   deviations"; SPEC-0010, "Notes and deviations").
 - **Another extension.** The extension knows that another extension is there
   from `Common.App.getEnabledExtensions()` of the extension API, the names of
@@ -231,13 +248,16 @@ kubeconfig actions, which hand it only to the user who asked.
   the Deployments that carry the label of a provider and the kinds of the
   Cluster API Operator, over the whole cluster whatever the filter selects, or,
   after a refusal there, in the namespaces of the filter, which it then
-  follows. `controllers` of every context comes from it, the Deployments of a
+  follows, the Deployments first, as far as 25 watches go, its share of what the
+  browser holds open.
+  `controllers` of every context comes from it, the Deployments of a
   provider first, else the `Ready` of its object of the operator, so that the
   mark Controller not available reads the same on every view. A source that is
   refused or that fails is held back alone, and the model notes the
   controllers that it does not know, with no notice over a list or a tree; the
-  details say it in one line after their notes. A read that the host does not
-  follow keeps its marks, with its time and the notice of SPEC-0004, P34; the
+  details say it in one line after their notes. A read that is not followed, by
+  the host or past those watches, keeps its marks, with its time and the notice
+  of SPEC-0004, P34; the
   tree waits for the first read before it computes its expansion (SPEC-0006,
   P3, P10, P20). A holder says what it needs: the overview alone needs the
   `Provider` objects of `clusterctl` too, whose store starts as it takes the

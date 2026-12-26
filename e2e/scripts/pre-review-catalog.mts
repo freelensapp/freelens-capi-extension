@@ -1521,7 +1521,7 @@ export const NOT_OPENED: readonly NotOpened[] = [
   },
   {
     state: "Failed, a refresh that failed, Stale, Not followed",
-    why: "They need an API server that fails, or a list that the host does not follow",
+    why: "They need an API server that fails, or a list that is not followed",
     proofs: [
       {
         file: "src/renderer/pages/clusters-page-v1beta2.test.tsx",

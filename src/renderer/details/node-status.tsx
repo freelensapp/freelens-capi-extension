@@ -52,7 +52,7 @@ const PAUSE_WORDS: Readonly<Record<NodePause, string>> = {
 };
 
 // What the details of a node say of the read of the providers (SPEC-0006, P20): its lines, and the time of a read of
-// it that the host does not follow.
+// it that is not followed.
 export interface ProvidersOfNode {
   readonly lines: readonly ProvidersLine[];
   readonly readOnce: number | undefined;

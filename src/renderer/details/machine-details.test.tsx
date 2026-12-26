@@ -17,6 +17,7 @@ import { nodeDetailsOf } from "../../common/views/node-details";
 import { ownersOf } from "../../common/views/objects";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
+import { clustersKind, machinesKind } from "../reads/page-stores";
 import { MachinePanel, MachineSections, MachineView, SourcedMachineView } from "./machine-details";
 import { ObjectDetails } from "./object-details";
 import { ReferenceSectionView } from "./reference-sections";
@@ -138,6 +139,9 @@ function machineOf(view: View, name: string): { row: MachineRow; details: Machin
   return { row, details: machineDetailsOf(view.context, row, CAPTURE, view.objects.tree?.providers) };
 }
 
+// The descriptors of the kinds of a page, which a view of one object takes without their stores.
+const NO_STORE = undefined as never;
+
 // The reads of a page of Machines over the objects of a view: the Clusters given to the context, as the page of the
 // Machines gives them, and the kinds of P8 by `group/kind`, with the KubeadmConfigs among them, which the page no longer
 // reads (decided by the maintainer on 2026-12-08), so that a case shows that a view given them links none to the
@@ -160,7 +164,10 @@ function sourceOf(view: View, reads: ReadsState = view.objects.reads): MachineSo
     clusters: () => view.clusters,
     objects: () => objects,
     index: () => index,
-    kinds: () => [],
+    kinds: () => [
+      { ...machinesKind(NO_STORE), key: objects.machines.key ?? "" },
+      { ...clustersKind(NO_STORE, "clusters"), key: view.clusters.key ?? "" },
+    ],
     machines: () => objects.machines,
     providerObjects: () => providers,
   };
