@@ -4010,3 +4010,11 @@ healthy and rolling out, or unhealthy and provisioning.
     (freelens:packages/core/src/renderer/components/table/table-cell.tsx:100-117
     at `v2.2.0`): a user sees the same with either, and the sessions find those
     titles by the test ids that the lists set.
+- Amended by SPEC-0015, with its first pull request, on 2026-12-26: R2.37 counts
+  the time while the registry warms up among those when the status of an
+  ExtensionConfig is not written. With `RuntimeSDK` on, the warm-up itself
+  copies the CA of every ExtensionConfig, calls its discovery and writes its
+  status, a paused one included; it tries again every 2 seconds for 60 seconds,
+  and when one still fails the manager ends
+  (core/reconcilers/extensionconfig/warmup.go; SPEC-0015, fact 10). The two
+  other cases of R2.37 stand.

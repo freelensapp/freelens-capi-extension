@@ -343,10 +343,12 @@ test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for V
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
 test/fixture-coherence.ts        # What the objects of one set say of each other, their counters, the words and the times
-                                 #   that they repeat and the steps of an upgrade, held against the lines of the
-                                 #   controllers (SPEC-0012, P15)
-test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology, with the words
-                                 #   of their messages, and on a set with one thing wrong for each rule
+                                 #   that they repeat, the steps of an upgrade, held against the lines of the
+                                 #   controllers (SPEC-0012, P15), and the claims and the addresses of an IPAM provider
+                                 #   (SPEC-0015, P15)
+test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology and the one of
+                                 #   the IP addresses, with the words of their messages, and on a set with one thing
+                                 #   wrong for each rule
 test/host-stores.ts              # Stores and APIs of the host on the stub, for the unit tests of the pages
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
 test/provider-sources.ts         # What the read of the providers holds, as plain data, for the unit tests (SPEC-0006)

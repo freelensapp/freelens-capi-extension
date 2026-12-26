@@ -12,8 +12,9 @@ of that release: `ipam` is
 `docs/book/src/developer/providers/contracts/ipam.md`, `claim-types` is
 `api/ipam/v1beta2/ipaddressclaim_types.go`, and `address-types` is
 `api/ipam/v1beta2/ipaddress_types.go`. The two files of types, the schemas of
-the two definitions and the webhooks of the two kinds are the same at `v1.14.4`,
-so the set holds nothing that one of the two releases alone accepts.
+the two definitions and the checks of the webhooks of the two kinds are the same
+at `v1.14.4`, so the set holds nothing that one of the two releases alone
+accepts.
 
 ## The Cluster
 
@@ -40,7 +41,7 @@ Their kinds are of the test environment, in the group
 write their definitions (`ipamPoolDefinitions` of `e2e/scripts/manifests.mts`),
 AddressPool with the label of the contract `v1beta2` and PrefixPool without it,
 and the cluster of the definitions alone has them. The contract asks a condition
-`Ready` of a pool (`ipam:21-22`), so the reasons and the messages here are made
+`Ready` of a pool (`ipam:20-21`), so the reasons and the messages here are made
 up.
 
 | Pool                     | State                                                  |
@@ -73,15 +74,15 @@ but where the table says another thing.
 
 - An infrastructure provider makes a claim for its machine, with that machine as
   controller owner, and one claim for each of two families of addresses
-  (`ipam:9`, `67-72`). The development provider makes none: `fulfilled` and
+  (`ipam:65`, `67-71`). The development provider makes none: `fulfilled` and
   `fulfilled-v6` have the DevMachine as such a provider would write it, and the
   addresses in the status of the Machine and of the DevMachine stay those of
   `without-topology`. The other claims have no owner.
 - `Ready` and the three reasons of its `False` are those of the types
-  (`claim-types:24-42`). The contract asks of the provider the address alone
+  (`claim-types:25-41`). The contract asks of the provider the address alone
   (`ipam:46`), so `no-condition` is a whole claim.
 - The provider leaves a claim as it is while its Cluster is not found
-  (`ipam:33-38`).
+  (`ipam:34-38`).
 - `deprecated-ready` is what the API server keeps of a claim whose provider
   writes at `v1beta1` (`api/ipam/v1beta1/conversion.go:53-81`). Its reason and
   its message are made up.

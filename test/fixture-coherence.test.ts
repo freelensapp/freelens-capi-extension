@@ -7,7 +7,8 @@ import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 
 // The cases of the agreement inside a fixture set (SPEC-0012, P15): sets captured from the real project, on which a
 // rule that finds something is wrong; the six sets of a managed topology and the one of the IP addresses (SPEC-0015,
-// P15), written by hand, with the words of their messages; and each rule with a copy of a set that a case changes, and every line that the change gives.
+// P15), written by hand, with the words of their messages; and each rule with a copy of a set that a case changes, and
+// every line that the change gives.
 
 // An object of a set, which a case changes.
 type Writable = Record<string, any>;

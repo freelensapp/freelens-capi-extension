@@ -684,6 +684,18 @@ for M2:
   object of the set names a missing one. The tone that its claims take past the 600 seconds is proved by the unit tests
   on the times of the files, since on a cluster every object is created by the run, and within the 30 minutes of its
   Cluster no claim that names it has outlasted its threshold (SPEC-0003, D2).
+- **The times of `fulfilled` and `fulfilled-v6`** are those of the DevMachine that owns them, not of the claims that
+  wait: an infrastructure provider makes the claims for its machine and waits for their addresses before it goes on
+  (fact 3). `test/fixture-coherence.ts` gains one rule: the address in the status of a claim is in the set and names
+  that claim, and an address whose claim is in the set has the pool of that claim.
+- **Two tones on a claim that waits**: progress, and the warning past the threshold, are the tone of the mark of its
+  Provisioning. The mark of its health keeps the tone of its health, Unknown, or error on `exhausted` (SPEC-0003, D2).
+- **An address that cannot be read** is noted by the activity of the claim, which reads it with a `Ready` too, and no
+  longer by its health, which reads it only with none (SPEC-0003, P13). The health is the same.
+- **Where SPEC-0003 changes**: the row of the IPAddressClaim in its table "The rule of each kind" is as it was, since
+  the health is, and P13, under it, says that the wait is an activity. The three reasons that block it are in P18, which
+  lists what D4 counts.
+- **R2.37 of SPEC-0001** is amended with this pull request, which corrects the same words in SPEC-0003.
 - **The walk of the pass** opens 117 entries with the details and the tree of this set, so a run with the 117 takes the
   place of the run with the 115 that the notes of SPEC-0011 and SPEC-0012 wait for (TESTING.md, "The walk of the pass
   before a milestone review").

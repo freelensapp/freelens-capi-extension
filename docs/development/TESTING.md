@@ -552,12 +552,15 @@ minutes before the time of the set. Beside them it holds:
 - three pools, one ready, one not and one with no status, of the two kinds that
   the cluster of the definitions alone serves ("The definitions alone").
 
-Its README names the lines of the sources behind each state. A claim that waits
-is Provisioning since its creation (SPEC-0003, "Activity"), its mark in the tone
-of a warning past 600 seconds, or past the 30 minutes of its Cluster when they
-end later: on the first tier, where every object is created at the apply, a
-session within the 25 minutes of the times of the fixtures reads the claims of
-the Cluster in the tone of progress.
+Its README names the lines of the sources behind each state, and
+`test/fixture-coherence.ts` checks that its claims and its addresses name each
+other. A claim that waits is Provisioning since its creation (SPEC-0003,
+"Activity"). The mark of that activity is a warning at once on `exhausted`,
+whose Provisioning is Blocked; on the others it turns to a warning past 600
+seconds, or past the 30 minutes of their Cluster when they end later: on the
+first tier, where every object is created at the apply, a session within the 25
+minutes of the times of the fixtures reads it in the tone of progress on every
+other claim of the Cluster that waits.
 
 ### On the first tier
 
@@ -1120,10 +1123,10 @@ outside the window. P12 lists those screenshots.
   its number of entries, each limit more than one and a half times what the
   place took in the slower of the two runs in CI that measured 103 entries,
   fourteen fewer than the 117 of the walk since the set of the IP addresses, 334
-  seconds for the eight together, and 242 in the other, until a
-  run with the 117 is measured (SPEC-0011, SPEC-0012 and SPEC-0015, "Notes and
-  deviations"); with them the other sessions of the step
-  have 600 seconds, which is why the restricted session runs in a step of its
+  seconds for the eight together, and 242 in the other, until a run with the 117
+  is measured (SPEC-0011, SPEC-0012 and SPEC-0015, "Notes and deviations"); with
+  them the other sessions of the step have 600 seconds, which is why the
+  restricted session runs in a step of its
   own ("Continuous integration"): a place opens no entry once it is 30 seconds
   from its limit, names those that it did not open, and fails, and one place at
   a time drives the frame.
