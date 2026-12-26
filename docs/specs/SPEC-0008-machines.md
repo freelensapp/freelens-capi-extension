@@ -2351,3 +2351,8 @@ in a light theme; the others ran after it ("The planted runs", above).
   since the Machines of `machine-pools`, captured again at that release, have
   them and the types are checked against every fixture. No view shows either:
   the reported version is still `status.nodeInfo.kubeletVersion`.
+- Amended by SPEC-0015, in its second pull request, as its "Changes to the
+  approved specs" says, for P10: the page of the IP addresses, "IP Addresses",
+  is a child more of the root entry, with the order 120, after the orders that
+  the kinds of the rows before it in the roadmap take. The runtime extensions
+  take 130 with the fourth pull request of SPEC-0015.

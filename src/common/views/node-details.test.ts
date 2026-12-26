@@ -4,7 +4,7 @@ import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, REFUSAL, source } from "../../../test/provider-sources";
 import { at, withCondition, withMetadata } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
-import { hostObjects, sourceOf } from "../../../test/view-sources";
+import { hostObjects, ipamObjectsOf, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
 import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
@@ -13,6 +13,7 @@ import {
   clusterClassRowOf,
   controlPlaneRowOf,
   indexContext,
+  ipAddressClaimRowOf,
   listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
@@ -24,6 +25,7 @@ import { machineKindOf } from "./machine-pool-cells";
 import {
   clusterClassStatusSection,
   controlPlaneStatusSection,
+  ipAddressClaimStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
   machineSetStatusSection,
@@ -2059,4 +2061,83 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
       if (section.health.none !== "deleting") expect(section.summary).toEqual(node?.summary);
     },
   );
+});
+
+describe("the Status section of an IPAddressClaim, from its row (SPEC-0015, P7, Status)", () => {
+  function sectionOf(
+    name: string,
+    change: (objects: readonly Writable[]) => void = () => {},
+    options: Parameters<typeof ipamObjectsOf>[1] = {},
+  ) {
+    const objects = setOf("ip-addresses");
+
+    change(objects);
+
+    const index = indexContext(ipamObjectsOf(objects as unknown as KubeObjectData[], options));
+    const claim = index.ipam?.claims.find((each) => each.metadata.name === name);
+
+    if (claim === undefined) throw new Error(`no claim ${name}`);
+    return ipAddressClaimStatusSection(ipAddressClaimRowOf(index, claim, CAPTURE, new StatusMemo()));
+  }
+
+  it("says that the health rests on Ready, with its message as the summary, and gives no phase", () => {
+    const section = sectionOf("exhausted");
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark?.word).toBe("Unhealthy");
+    expect(section.restsOn).toEqual({ text: "Ready: False", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "Ready", status: "False", reason: "PoolExhausted" });
+    expect(section.summary?.lines.map((line) => line.text)).toEqual(["No free address in AddressPool ready"]);
+    expect(section.activities).toMatchObject([
+      { name: "Provisioning", since: { state: "written", text: "2025-12-31T23:40:00Z" } },
+    ]);
+    expect(section.phase).toBeUndefined();
+  });
+
+  it("says, with no Ready, that the health rests on the IPAddress that the claim names, or that there is none yet", () => {
+    const named = sectionOf("no-condition");
+    const waiting = sectionOf("waiting");
+
+    expect([named.health.mark?.word, named.restsOn.text, named.summary]).toEqual([
+      "Healthy",
+      "IPAddress no-condition",
+      undefined,
+    ]);
+    expect([waiting.health.mark?.word, waiting.restsOn.text]).toEqual(["Unknown", "No address yet"]);
+  });
+
+  it("notes that the definition of the pool names no provider only when it was read, else that the provider was not read", () => {
+    const noProvider =
+      "The definition of its pool names no provider, so whether the controller of that provider is available is not known.";
+    const notRead = "Not read, so not given to the status model: the provider of its definition.";
+
+    expect(sectionOf("waiting").notes).toEqual([noProvider]);
+    expect(sectionOf("fulfilled").notes).toEqual([noProvider]);
+    // RetiredPool has no definition.
+    expect(sectionOf("no-kind").notes).toEqual([notRead]);
+    expect(
+      sectionOf("waiting", undefined, {
+        definitions: { AddressPool: { state: "failed", failure: { refused: true, message: "refused" } } },
+      }).notes,
+    ).toEqual([notRead]);
+  });
+
+  it("gives a deleting claim no health, and says of a claim whose Cluster is paused that the pause is that of its Cluster", () => {
+    // A claim that has its `Ready` still while it is deleted, which no fixture holds.
+    const deleting = sectionOf("deleting", (objects) => {
+      const claim = named(objects, "IPAddressClaim", "deleting") as { status?: unknown };
+
+      claim.status = { conditions: [{ type: "Ready", status: "True", reason: "Ready", message: "" }] };
+    });
+    const paused = sectionOf("by-label", (objects) => {
+      const cluster = named(objects, "Cluster") as { spec?: Record<string, unknown> };
+
+      cluster.spec = { ...cluster.spec, paused: true };
+    });
+
+    expect([deleting.health.none, deleting.restsOn.text]).toEqual(["deleting", "N/A"]);
+    expect(deleting.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
+    expect(deleting.summary).toMatchObject({ type: "Ready", status: "True" });
+    expect(paused.activities.map((activity) => [activity.name, activity.pause])).toContainEqual(["Paused", "cluster"]);
+  });
 });

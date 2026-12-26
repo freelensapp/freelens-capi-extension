@@ -16,6 +16,7 @@ import {
   namespaceRead,
   PROVIDERS_WATCH_BUDGET,
   pastBudgetNotice,
+  permissionOf,
   reduceReads,
   TIME,
   treeNotices,
@@ -2343,6 +2344,91 @@ describe("the notices of the page of the ClusterClasses (SPEC-0012, The states t
     ]);
     // The rows are counted, and stand in their place.
     expect(notices.notCounted).toBe(false);
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
+describe("the notices of the page of the IP addresses (SPEC-0015, The states that are not the happy one)", () => {
+  const IPAM = "ipam.cluster.x-k8s.io";
+  const CLAIMS = `/apis/${IPAM}/v1beta2/ipaddressclaims`;
+  const claimRows: KindDescriptor & { key: string } = {
+    key: CLAIMS,
+    kind: "IPAddressClaim",
+    noun: "IPAddressClaims",
+    resource: "ipaddressclaims",
+    group: IPAM,
+    feeds: "rows",
+  };
+
+  it("say Restricted with the noun IPAddressClaims and the permission on ipaddressclaims of ipam.cluster.x-k8s.io", () => {
+    const restricted = listNotices(
+      run([FILTER_AB, ...load(CLAIMS, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      claimRows,
+      [],
+      0,
+    );
+
+    expect(restricted.inPlaceOfRows?.title).toBe(
+      "You may not list the IPAddressClaims of the namespaces that the filter selects",
+    );
+    expect(restricted.inPlaceOfRows?.lines[0]).toBe(
+      "Listing them takes get, list and watch on ipaddressclaims of ipam.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    );
+  });
+
+  it("say of the Clusters, the Machines, the IPAddresses and a kind of pool held back what the rows leave out", () => {
+    const context: (KindDescriptor & { key: string })[] = [
+      { ...clusters, feeds: "claim-clusters" },
+      { ...machines, feeds: "claim-machines" },
+      {
+        key: `/apis/${IPAM}/v1beta2/ipaddresses`,
+        kind: "IPAddress",
+        noun: "IPAddresses",
+        resource: "ipaddresses",
+        group: IPAM,
+        feeds: "claim-addresses",
+      },
+      {
+        key: "/apis/ipam.example.test/v1/examplepools",
+        kind: "ExamplePool",
+        noun: "ExamplePool objects",
+        resource: "examplepools",
+        group: "ipam.example.test",
+        feeds: "claim-pools",
+      },
+    ];
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(CLAIMS, 9, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, claimRows, context, 2);
+
+    expect(notices.overList.map(({ title, lines }) => [title, lines[1]])).toEqual([
+      [
+        "The Clusters could not all be read",
+        "Until they can be read, the IPAddressClaims of those namespaces are evaluated without them, which the status model notes: their pause and the first provisioning of their Cluster are not read, and the Cluster column is text.",
+      ],
+      [
+        "The Machines could not all be read",
+        "Until they can be read, the Machine column of the IPAddressClaims of those namespaces shows their owner as text.",
+      ],
+      [
+        "The IPAddresses could not all be read",
+        "Until they can be read, the Address column of the IPAddressClaims of those namespaces reads N/A, and the page cannot tell which addresses of those namespaces have no claim.",
+      ],
+      [
+        "The ExamplePool objects could not all be read",
+        "Until they can be read, the pools of this kind that the IPAddressClaims of those namespaces name are text, and the Status column does not say whether one is ready.",
+      ],
+    ]);
+    // Each with its permission, in the words that a tooltip of a value not read has too.
+    for (const [index, descriptor] of context.entries()) {
+      expect(notices.overList[index].lines[0]).toBe(
+        `Reading them takes ${permissionOf(descriptor)}, in those namespaces or over the whole cluster.`,
+      );
+    }
+    expect(permissionOf(context[2])).toBe("get, list and watch on ipaddresses of ipam.cluster.x-k8s.io");
     expect(notices.inPlaceOfRows).toBeUndefined();
   });
 });

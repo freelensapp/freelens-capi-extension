@@ -14,6 +14,7 @@ import {
   DEV_DEFINITIONS,
   definition,
   FakeStore,
+  hostObject,
   KAMAJI_CONTROL_PLANES,
   OLDER_KUBEADM_CONTROL_PLANES_API,
   OTHER_BOOTSTRAP_API,
@@ -23,12 +24,15 @@ import {
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { POOL_DEFINITIONS, POOL_GROUP } from "../../../test/view-sources";
 import { resolveReference } from "../../common/views/references";
 import { DefinitionReads } from "./definitions";
 import {
   clusterClassesKind,
   clusterClassPageKinds,
   controlPlanePageKinds,
+  ipAddressClaimsKind,
+  ipAddressPageKinds,
   machineDeploymentPageKinds,
   machineDeploymentsKind,
   machinePageKinds,
@@ -1384,5 +1388,171 @@ describe("the kinds of the list of the ClusterClasses (SPEC-0012, What the view 
       group: "cluster.x-k8s.io",
       resource: "clusterclasses",
     });
+  });
+});
+
+describe("the kinds of the page of the IP addresses (SPEC-0015, What the views read, P4)", () => {
+  const ADDRESS_POOL = `${POOL_GROUP}/AddressPool`;
+  const PREFIX_POOL = `${POOL_GROUP}/PrefixPool`;
+  const poolApi = (kind: string, version = "v1alpha1") => ({
+    kind,
+    apiVersionWithGroup: `${POOL_GROUP}/${version}`,
+    apiBase: `/apis/${POOL_GROUP}/${version}/${kind.toLowerCase()}s`,
+    isNamespaced: true,
+  });
+  // A kind of pool with no namespace, whose definition carries no contract label.
+  const GLOBAL_POOLS = hostObject({
+    ...POOL_DEFINITIONS.AddressPool,
+    metadata: { name: `globalpools.${POOL_GROUP}`, namespace: undefined, labels: {} },
+    spec: {
+      group: POOL_GROUP,
+      names: { kind: "GlobalPool", plural: "globalpools" },
+      scope: "Cluster",
+      versions: [{ name: "v1alpha1", served: true, storage: true }],
+    },
+  });
+
+  // The host of a cluster that serves the kinds of the page and three kinds of pool, with, to see that the page reads
+  // none of them, the KubeadmConfigs and the Secrets.
+  function serveIpam() {
+    const added = {
+      claims: new FakeStore(TREE_APIS.ipAddressClaims),
+      addresses: new FakeStore(TREE_APIS.ipAddresses),
+      addressPools: new FakeStore(poolApi("AddressPool")),
+      prefixPools: new FakeStore(poolApi("PrefixPool")),
+      globalPools: new FakeStore(poolApi("GlobalPool")),
+      kubeadmConfigs: new FakeStore(TREE_APIS.kubeadmConfigs),
+      secrets: new FakeStore({
+        kind: "Secret",
+        apiVersionWithGroup: "v1",
+        apiBase: "/api/v1/secrets",
+        isNamespaced: true,
+      }),
+    };
+
+    host.reset();
+    stores = serve(undefined, [
+      ...DEFINITIONS,
+      hostObject(POOL_DEFINITIONS.AddressPool as unknown as Record<string, unknown>),
+      hostObject(POOL_DEFINITIONS.PrefixPool as unknown as Record<string, unknown>),
+      GLOBAL_POOLS,
+    ]);
+    for (const store of Object.values(added)) host.registerApi(store.api, store);
+    return added;
+  }
+
+  function claiming(apiGroup: string, kind: string, name = "blue"): KubeObjectData {
+    return {
+      kind: "IPAddressClaim",
+      metadata: { name },
+      spec: { poolRef: { apiGroup, kind, name } },
+    } as KubeObjectData;
+  }
+
+  function kindsFor(claims: readonly KubeObjectData[], added: ReturnType<typeof serveIpam>) {
+    return ipAddressPageKinds(claims, added.claims as unknown as PageStore, new DefinitionReads());
+  }
+
+  const claimsOfSet = () => ofKind<KubeObjectData>(fixtureSet("ip-addresses"), "IPAddressClaim");
+
+  it("are the Clusters, the IPAddresses, the Machines and the kinds of pool that the claims name, with what each feeds, the store of the claims first and each store once", () => {
+    const added = serveIpam();
+    const kinds = kindsFor(claimsOfSet(), added);
+
+    expect(ipAddressClaimsKind(added.claims as unknown as PageStore)).toMatchObject({
+      kind: "IPAddressClaim",
+      noun: "IPAddressClaims",
+      feeds: "rows",
+      group: "ipam.cluster.x-k8s.io",
+      resource: "ipaddressclaims",
+    });
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.noun, kind.feeds, kind.group, kind.resource])).toEqual([
+      ["Cluster", "Clusters", "claim-clusters", "cluster.x-k8s.io", "clusters"],
+      ["IPAddress", "IPAddresses", "claim-addresses", "ipam.cluster.x-k8s.io", "ipaddresses"],
+      ["Machine", "Machines", "claim-machines", "cluster.x-k8s.io", "machines"],
+      ["AddressPool", "AddressPool objects", "claim-pools", POOL_GROUP, "addresspools"],
+      ["PrefixPool", "PrefixPool objects", "claim-pools", POOL_GROUP, "prefixpools"],
+      ["RetiredPool", "RetiredPool objects", "claim-pools", POOL_GROUP, "retiredpool"],
+    ]);
+    expect(kinds.stores).toEqual([
+      added.claims,
+      stores.clusters,
+      added.addresses,
+      stores.machines,
+      added.addressPools,
+      added.prefixPools,
+    ]);
+    expect(kinds.referenceIds).toEqual([ADDRESS_POOL, PREFIX_POOL, `${POOL_GROUP}/RetiredPool`]);
+    // By its contract label, and by its storage version, with no contract.
+    expect([kinds.pools.get(ADDRESS_POOL)?.resolution, kinds.pools.get(PREFIX_POOL)?.resolution]).toMatchObject([
+      { state: "resolved", apiVersion: `${POOL_GROUP}/v1alpha1`, contract: "v1beta2" },
+      { state: "resolved", apiVersion: `${POOL_GROUP}/v1alpha1`, contract: undefined },
+    ]);
+    expect(kinds.pools.get(`${POOL_GROUP}/RetiredPool`)).toMatchObject({
+      store: undefined,
+      resolution: { state: "unresolved", reason: "not-served" },
+    });
+  });
+
+  it("have no pool with no claim, and none for a claim whose reference has an empty group", () => {
+    const added = serveIpam();
+
+    for (const claims of [[], [claiming("", "AddressPool")]]) {
+      const kinds = kindsFor(claims, added);
+
+      expect([kinds.pools.size, kinds.referenceIds]).toEqual([0, []]);
+      expect(kinds.stores).toEqual([added.claims, stores.clusters, added.addresses, stores.machines]);
+    }
+  });
+
+  it("read no pool of a kind with no namespace, which is resolved by its definition alone", () => {
+    const added = serveIpam();
+    const kinds = kindsFor([claiming(POOL_GROUP, "GlobalPool")], added);
+
+    expect(kinds.pools.get(`${POOL_GROUP}/GlobalPool`)).toMatchObject({
+      store: undefined,
+      resolution: { state: "resolved", apiVersion: `${POOL_GROUP}/v1alpha1`, plural: "globalpools", namespaced: false },
+    });
+    expect(kinds.stores).not.toContain(added.globalPools);
+  });
+
+  it("never read a MachineHealthCheck, a Secret, a KubeadmConfig or another kind of Cluster API, whatever a claim names (Safety)", () => {
+    const added = serveIpam();
+    const kinds = kindsFor(
+      [
+        ...claimsOfSet(),
+        claiming("bootstrap.cluster.x-k8s.io", "KubeadmConfig"),
+        claiming("cluster.x-k8s.io", "MachineHealthCheck"),
+        claiming("", "Secret"),
+      ],
+      added,
+    );
+
+    for (const store of [added.kubeadmConfigs, added.secrets, stores.healthChecks, stores.machineSets]) {
+      expect(kinds.stores).not.toContain(store);
+    }
+    expect([...kinds.pools.keys()]).toEqual([ADDRESS_POOL, PREFIX_POOL, `${POOL_GROUP}/RetiredPool`]);
+    expect(kinds.referenceIds).toHaveLength(3);
+  });
+
+  it("keep a kind of pool whose definition loads, with no store, and a kind of Cluster API that is not served", () => {
+    const added = serveIpam();
+
+    runInAction(() => {
+      host.crdStore.isLoaded = false;
+      host.crdStore.items = [];
+    });
+    expect(kindsFor(claimsOfSet(), added).pools.get(ADDRESS_POOL)).toMatchObject({
+      store: undefined,
+      resolution: { state: "pending" },
+    });
+
+    host.reset();
+    stores = serve(["clusters"]);
+
+    const without = kindsFor([], added);
+
+    expect([without.addresses.store, without.machines.store]).toEqual([undefined, undefined]);
+    expect(without.stores).toEqual([added.claims, stores.clusters]);
   });
 });

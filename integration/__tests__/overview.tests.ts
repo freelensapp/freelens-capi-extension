@@ -8,7 +8,7 @@
 // namespaces of every state selected in the filter of the page, the root page 1280 by 900 CSS pixels. It reads what it
 // expects from `overview-expectations.ts`, written by hand, added up over the states that it selects:
 //
-// 1. the entry and the page: the eight children of the root entry, text only, the overview first, marked active with
+// 1. the entry and the page: the nine children of the root entry, text only, the overview first, marked active with
 //    the root entry; the title and the namespace filter of the host in the header, whose choice loads the list again
 //    and brings the Cluster of the namespace that it adds, read from the requests of the frame and from the filter of
 //    the page; no watch of the frame waiting with no answer once it is quiet, each kind of the list with one watch
@@ -141,8 +141,9 @@ const DRAWER_LEFT = 480;
 const LIST_ROWS = 20;
 
 const OVERVIEW = extensionPageAddress("overview");
-// The entries of the sidebar: the root entry of the extension and its eight children (P1; SPEC-0008, P10; SPEC-0009,
-// "The pages and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, "The page and its sidebar entry").
+// The entries of the sidebar: the root entry of the extension and its nine children (P1; SPEC-0008, P10; SPEC-0009,
+// "The pages and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, "The page and its sidebar entry";
+// SPEC-0015, "Two pages").
 const ROOT_ITEM = entryBeforeOpening(OVERVIEW) as string;
 const OVERVIEW_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}overview`;
 const CLUSTERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}clusters`;
@@ -161,6 +162,8 @@ const CONTROL_PLANES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}control-pl
 // The eighth child of the root entry, the page of the ClusterClasses, with the order 80 (SPEC-0012, "The page and its
 // sidebar entry").
 const CLUSTER_CLASSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-classes`;
+// The last child of the root entry, the page of the IP addresses, with the order 120 (SPEC-0015, "Two pages").
+const IP_ADDRESSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}ip-addresses`;
 
 // The panels of P4, by the kind in their test ids, with their nouns.
 const PANELS: readonly (readonly [kind: string, noun: string])[] = [
@@ -743,8 +746,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           [MACHINE_POOLS_ITEM, "Machine Pools"],
           [CONTROL_PLANES_ITEM, "Control Planes"],
           [CLUSTER_CLASSES_ITEM, "Cluster Classes"],
+          [IP_ADDRESSES_ITEM, "IP Addresses"],
         ]);
-        expect((await children()).map((child) => child.icons)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+        expect((await children()).map((child) => child.icons)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
         // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
         // counts of the filter show the spinner of the host meanwhile (P12).

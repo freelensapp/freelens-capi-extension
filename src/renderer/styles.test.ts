@@ -140,6 +140,13 @@ describe("the stylesheets of the view", () => {
     },
   );
 
+  // The chip is one component of every list, `FilterChip` of `pages/kind-list.tsx`, which takes it from this sheet.
+  it("draw the chip of a filter in one of them alone, for every page that has one (SPEC-0008, P2; SPEC-0012, P4)", () => {
+    const drawing = files.filter((file) => /\.chip\b/.test(readFileSync(file, "utf8")));
+
+    expect(drawing.map((file) => relative(RENDERER, file))).toEqual([join("pages", "filter-chip.module.scss")]);
+  });
+
   it("see a color written out", () => {
     expect(colorsOf(".a {\n  color: #fff;\n  border: 1px solid red;\n  background: rgb(0 0 0);\n}")).toEqual([
       "#fff",
@@ -650,6 +657,61 @@ describe("the columns of the list of the control planes (SPEC-0011, The list; SP
 
     if (condition === undefined) throw new Error("No rule for the column condition");
     expect(smallestOf(condition)).toBeGreaterThanOrEqual(90.5);
+  });
+});
+
+// The list of the IP addresses has ten columns, which share the width of a row as those of the control planes do
+// (SPEC-0015, P2; SPEC-0004, P7). The pixels from which a word is whole are those of the list of the control planes, for
+// the state of a claim that waits those of a measure of this list in the app (SPEC-0015, "Notes and deviations", the
+// widths of the list), and of an address its characters, 7.2 px each, with the 16 px of padding of its cell.
+describe("the columns of the list of the IP addresses (SPEC-0015, P2; SPEC-0004, P7)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "ip-addresses-page.module.scss"), "utf8"));
+  const page = readFileSync(join(RENDERER, "pages", "ip-addresses-page-v1beta2.tsx"), "utf8");
+  const besideThem = 16 + 16 + 55;
+  const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
+
+  it("have a rule each, for the class that the page gives them", () => {
+    const given = [...page.matchAll(/className: styles\.(\w+) \}/g)].map((match) => match[1]);
+
+    expect(given).toHaveLength(10);
+    expect([...columns.keys()].sort()).toEqual(given.sort());
+  });
+
+  it("all shrink but the Age, the namespace the most, and the Activity, the Condition and the Address less than the others", () => {
+    expect(columns.get("age")).toMatchObject({ grow: 0, shrink: 0 });
+    for (const name of [...columns.keys()].filter((column) => column !== "namespace")) {
+      expect(shrinkOf("namespace"), name).toBeGreaterThan(shrinkOf(name));
+    }
+    for (const name of ["name", "namespace", "cluster", "machine", "pool"]) {
+      for (const kept of ["activity", "condition", "address"]) {
+        expect(shrinkOf(kept), `${kept} and ${name}`).toBeLessThan(shrinkOf(name));
+        expect(shrinkOf(kept), kept).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("fit at their bases in a row of a window 1280 px wide, and at their smallest in one 1016 px wide, so that the list does not scroll sideways", () => {
+    expect(sumOf([...columns.values()].map((column) => pixelsOf(column.basis))) + besideThem).toBeLessThanOrEqual(973);
+    expect(sumOf([...columns.values()].map(smallestOf)) + besideThem).toBeLessThanOrEqual(709);
+  });
+
+  it.each([
+    ["Unhealthy", "condition", 93],
+    ["Provisioning", "activity", 108],
+    ["10.10.0.11/24", "address", 110],
+  ])('hold "%s" whole at the basis of the column %s, from %s px', (_word, name, pixels) => {
+    expect(pixelsOf(columns.get(name)?.basis)).toBeGreaterThanOrEqual(pixels);
+  });
+
+  it("leave the list half of the page whatever the notices over it hold, which scroll (P9)", () => {
+    const notices = declarationsOf(
+      readFileSync(join(RENDERER, "pages", "ip-addresses-page.module.scss"), "utf8"),
+      ".notices",
+    );
+
+    expect(notices).toMatch(/max-height: 50%;/);
+    expect(notices).toMatch(/overflow-y: auto;/);
   });
 });
 

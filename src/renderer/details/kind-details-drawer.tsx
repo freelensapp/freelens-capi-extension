@@ -5,11 +5,11 @@
 
 // The shell of the details of an object that its page shows from the row of its list alone, for a kind whose whole
 // details are not there yet: the MachineSets, until the fifth pull request of their spec (SPEC-0009, "Pull requests", 3,
-// 5), in the frame that the drawers of the kinds share (`details-drawer.tsx`). It holds what the address shows, the
-// words of each state and the metadata of the host, with the owners as text (SPEC-0004, P32), and the events of the
-// object, under the line of the newest Warning and after every other section (SPEC-0017, P1, P4). The sections of the
-// kind are its children, a function of what the page showed of the object; the Status section, drawn from the row, is
-// `RowStatusView`.
+// 5), and the IPAddressClaims, until the third of theirs (SPEC-0015, "Pull requests", 2, 3), in the frame that the
+// drawers of the kinds share (`details-drawer.tsx`). It holds what the address shows, the words of each state and the
+// metadata of the host, with the owners as text (SPEC-0004, P32), and the events of the object, under the line of the
+// newest Warning and after every other section (SPEC-0017, P1, P4). The sections of the kind are its children, a
+// function of what the page showed of the object; the Status section, drawn from the row, is `RowStatusView`.
 //
 // An object of a namespace that the filter does not select is said so, and nothing is read for it. An object that is
 // not there any more keeps what it showed, with a line that says so, until the details close (SPEC-0009, "The states
@@ -125,7 +125,7 @@ export const NO_LINKS: MessageLinks = {
 };
 
 // The Status section of an object from its row, with the lines of the read of the providers, which the page holds
-// (SPEC-0006, P20): that of the kind of this shell, and of a control plane of another provider, whose drawer is
+// (SPEC-0006, P20): that of the kinds of this shell, and of a control plane of another provider, whose drawer is
 // `control-plane-details-drawer.tsx`.
 export const RowStatusView = observer(({ section }: { section: NodeStatusSection }) => {
   const providers = providersObjects();

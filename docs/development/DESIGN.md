@@ -149,6 +149,10 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   The list of the ClusterClasses, of ten columns too, takes its widths from
   that of the MachineDeployments by the same method, and a measure of its own
   in the app changed none (SPEC-0012, "Notes and deviations").
+  The list of the IP addresses, of ten columns too, has widths worked out by
+  the same method, and a measure of its own in the app gave the Activity the
+  room of "Provisioning", from the Cluster and from the Machine (SPEC-0015,
+  "Notes and deviations", the widths of the list).
   Each cell is one line: the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the
@@ -208,8 +212,10 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     Machines the view did not read, the reason,
     "Not read, so not given to the status model: its Machines."; for a
     MachineHealthCheck, `<healthy> of <expected> targets healthy`; for an
-    IPAddressClaim that writes no `Ready`, the name of the IPAddress of
-    `status.addressRef`; for a ClusterResourceSet, the headline of
+    IPAddressClaim that writes no `Ready`, in the tree, the name of the
+    IPAddress of `status.addressRef`, and, in the list of the IP addresses,
+    whose column Address shows it, why the claim waits, or N/A ("Words"); for a
+    ClusterResourceSet, the headline of
     `ResourcesApplied`; and N/A, with the tooltip that the kind has no status,
     for a template, a binding and an IPAddress (SPEC-0005, P10).
   - Counts: a row that holds other objects, as a node of the tree, counts them
@@ -366,7 +372,8 @@ variable (SPEC-0006, P4, P16).
   the first line of the message of `Deleting`, or, with no message, "No health:
   the MachineDeployment is deleting", or the MachineSet (SPEC-0009, "The
   lists"); in the list of the ClusterClasses it says "No health: the
-  ClusterClass is deleting". A MachinePool that is deleting is the exception,
+  ClusterClass is deleting", and in that of the IP addresses "No health: the
+  IPAddressClaim is deleting". A MachinePool that is deleting is the exception,
   since the project writes no stage for a pool: in its list, the cells Condition
   and Status read N/A with "No health: the MachinePool is deleting", and on its
   node in the tree with "No health: it is deleting.", neither with a word of
@@ -939,6 +946,39 @@ variable (SPEC-0006, P4, P16).
   stands in the place of the members, with the spinner or with why. The section
   gives no instant at which a member will be rolled, since the project writes
   none (SPEC-0011, P12, "Notes and deviations").
+- The list of the IP addresses says, for a value that a claim does not have,
+  which one is missing (SPEC-0015, P2): N/A with "This claim names no Cluster",
+  with "No controller owner" and with "No address yet", or "IPAddress <name> not
+  found" when the claim names one that is not there. The Machine of a claim is
+  the one whose infrastructure machine is the controller owner of the claim; with
+  none, the cell shows the kind and the name of the owner as text, with "No
+  Machine names the owner of this claim" (SPEC-0015, P5). A value that rests on a
+  kind that could not be read never says that it is not there: the address of a
+  claim then reads N/A, and its Cluster, its owner and its pool stay as text. The
+  address and the owner say "Not read." with the permission, the pool says "Not
+  read." with why and the message of the cluster, and the Cluster says what the
+  list of the Machines says of it.
+- The Status of a claim in that list is the first of these that holds, the
+  first, the third and the fourth only while the claim waits for an address:
+  "Cluster <name> not found: the provider does not serve this claim"; the
+  headline of its `Ready`, or the reason when it has no message; "Pool <name> not
+  found"; "Pool <name> not ready: " with the headline of the `Ready` of the pool,
+  or its reason. Else N/A, with "No Ready condition on this claim". A paused
+  Cluster and a controller that is not available show in Activity and in
+  Condition, never here (SPEC-0015, P2).
+- The details of a claim whose pool has a definition that names no provider say
+  so among the notes of the Status section: "The definition of its pool names no
+  provider, so whether the controller of that provider is available is not
+  known." (SPEC-0015, "Notes and deviations").
+- The notice over that list counts the addresses that no row shows, "<n>
+  addresses with no claim", or "1 address with no claim", and says of each, after
+  the address with its prefix, "claim <name> not found", "claim <name> has
+  another address", "claim <name> names IPAddress <other>, not found", when the
+  one that the claim names is not there, or "claim <name> does not own it". It
+  shows five, then a
+  button, "Show all <n>", which says whether it is open. It follows the search
+  and the filter by Cluster of the list, and says nothing of a namespace whose
+  claims or whose addresses were not read (SPEC-0015, P9).
 - A version is the one that the project gives the object. A Cluster with no
   version in its topology and none copied from its control plane shows the one
   that its control plane reports, its `status.versions`, else its
@@ -1171,6 +1211,12 @@ variable (SPEC-0006, P4, P16).
   that are not the happy one"; SPEC-0009, P15).
 - The list of the control planes with no row says "No control planes in the
   selected namespaces" (SPEC-0011, "The states that are not the happy one").
+- The list of the IP addresses with no row says "No IPAddressClaims in the
+  selected namespaces", and under the filter by Cluster "No IPAddressClaims of
+  <cluster> in <namespace>"; for a namespace that the page did not read, and for
+  a value that names no Cluster, it says what the list of the Machines says, with
+  its own kind. Its filter shows as the chip of that list (SPEC-0015, "The states
+  that are not the happy one").
 - An address of the page of the control planes that opens no details says which
   of four it is (SPEC-0011, P7, "Notes and deviations"): "The address names no
   control plane: the value of details is "<value>", which is not
@@ -1277,6 +1323,9 @@ variable (SPEC-0006, P4, P16).
   P3). The page of the control planes, whose rows are of several kinds, has the
   role for its title, "Control Planes", and its details the kind of their
   object, "KubeadmControlPlane: <name>" (SPEC-0011, P6).
+  The page of the IPAddressClaims is titled "IP Addresses", after what an
+  operator looks for, and its details "IPAddressClaim: <name>" (SPEC-0015, "Two
+  pages").
 - A notice says what was looked for, what could not be read, the message of
   the answer as the cluster wrote it, and the permission it takes.
 
@@ -1296,9 +1345,12 @@ variable (SPEC-0006, P4, P16).
   the MachineSets, "Machine Sets", the fifth, with 50 (SPEC-0009, "The pages and
   their sidebar entries"), the page of the MachinePools, "Machine Pools", the
   sixth, with 60 (SPEC-0010, P10), the page of the control planes, "Control
-  Planes", the seventh, with 70 (SPEC-0011, P6), and the page of the
-  ClusterClasses, "Cluster Classes", the eighth and the last, with 80
-  (SPEC-0012, P3). The target of the root entry stays the page of the Clusters,
+  Planes", the seventh, with 70 (SPEC-0011, P6), the page of the
+  ClusterClasses, "Cluster Classes", the eighth, with 80 (SPEC-0012, P3), and
+  the page of the IP addresses, "IP Addresses", the ninth and the last, with
+  120, the orders between the two left to the kinds whose rows of the roadmap
+  come before (SPEC-0015, "Two pages").
+  The target of the root entry stays the page of the Clusters,
   which no user sees: a click on an entry with children only expands or
   collapses it, and it is active while one of its children is, whatever its
   target (SPEC-0006, P1).
@@ -1317,7 +1369,8 @@ variable (SPEC-0006, P4, P16).
   id of a list is a qualified literal, as `clusterApiClustersTable`,
   `clusterApiMachinesTable`, `clusterApiMachineDeploymentsTable`,
   `clusterApiMachineSetsTable`, `clusterApiMachinePoolsTable`,
-  `clusterApiControlPlanesTable` and `clusterApiClusterClassesTable`, since the
+  `clusterApiControlPlanesTable`, `clusterApiClusterClassesTable` and
+  `clusterApiIPAddressClaimsTable`, since the
   host keeps the sort of every list by its id in one place that every extension
   shares (SPEC-0004, P5). A list sorts at first by the column that its spec
   names, the Machines by their Cluster, whose order is the Cluster, the Role,
@@ -1328,8 +1381,12 @@ variable (SPEC-0006, P4, P16).
   read together (SPEC-0009, P6), the MachineDeployments, the MachinePools and
   the control planes by their Cluster, then the name (SPEC-0009, P6; SPEC-0010,
   P13; SPEC-0011, P9), and the ClusterClasses, which belong to no Cluster, by
-  their name, then the namespace (SPEC-0012, P5); a sort that the user changed
-  stays, by the id of the list. One page lists objects of several kinds, the
+  their name, then the namespace (SPEC-0012, P5). The IPAddressClaims sort by
+  their Activity instead, since the first question of their page is who waits:
+  those that wait for an address first, the oldest first, then the others by
+  their activity, their Cluster and their name (SPEC-0015, P2). A sort that the
+  user changed stays, by the id of the list.
+  One page lists objects of several kinds, the
   control planes of every provider: the KubeadmControlPlanes, by their kind, and
   the control planes of the other providers that the Clusters name, since only
   the reference of a Cluster tells the kind of one, at run time. The store of
@@ -1484,6 +1541,12 @@ variable (SPEC-0006, P4, P16).
   names no object has a state of its own, and reads nothing; whether a value of
   the right form names a control plane of another provider, the page says once
   the Clusters of its namespace are read, since they alone tell it.
+  The parameter `details` of the page of the IP addresses, `ip-addresses`, is
+  `<namespace>/<name>` of an IPAddressClaim, whose details are, until the third
+  pull request of SPEC-0015 gives them their sections, the metadata of the host,
+  the owners as text, the Status section of the row and the events; and an
+  IPAddress has details of its own, under a value of three parts, which names no
+  object until then (SPEC-0015, "Two pages", P7).
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -1503,7 +1566,10 @@ variable (SPEC-0006, P4, P16).
   MachinePools takes the same parameter by the same rules, for the
   MachinePools of one Cluster, with the same chip, and the details of a Cluster
   open it from the row "List" of the workers (SPEC-0010, "The page and its
-  sidebar entry").
+  sidebar entry"). The page of the IP addresses takes it too, with the same
+  chip, for the claims whose field `spec.clusterName`, or else whose label
+  `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
+  open it from the third pull request of SPEC-0015 on (SPEC-0015, P1, P5, P13).
 - **The Clusters of a ClusterClass.** The page of the Clusters takes a second
   parameter, `class`, `<namespace>/<name>` of a ClusterClass, and then lists the
   Clusters that name that class alone, counted in its header, by the rules of
@@ -1585,7 +1651,8 @@ variable (SPEC-0006, P4, P16).
   (SPEC-0005, P5). An owner that the tree does not hold stays text, its kind and
   its name: one of Cluster API, whose details of the host hold their menu
   (SPEC-0001, A7), and one of a provider whose kind the tree does not read, such
-  as an IPAM pool, which has no version for a link (SPEC-0001, A2); the
+  as an IPAM pool, which has no version for a link (SPEC-0001, A2), until the
+  third pull request of SPEC-0015 reads the definition of a pool there; the
   namespace stays the namespace badge (SPEC-0004, P32). A KubeadmConfig, the
   bootstrap object of a Machine or of a MachinePool, opens its node in the tree
   of its Cluster from every view, and never the details of the host, until
@@ -1628,7 +1695,21 @@ variable (SPEC-0006, P4, P16).
   the parser of SPEC-0003, and to the plural of that definition (SPEC-0001,
   A2; SPEC-0003, "Contract label"). The definition comes from the store of
   definitions of the host when it holds it, and otherwise from a GET of that
-  one definition by its name (SPEC-0004, P3).
+  one definition by its name (SPEC-0004, P3). The kind of an IPAM pool alone may
+  have a definition with no contract label, which the contract of its provider
+  does not ask for: its version is then the one that the definition stores, when
+  it is served, else the served version of the highest priority (SPEC-0015, P4).
+- The pool of an IPAddressClaim is such a link on the page of the IP addresses,
+  its text the kind and the name, its group first in the tooltip. A pool whose
+  kind has no namespace is a link by its definition alone, and the tooltip says
+  so: "Its kind has no namespace: the link rests on its definition, and the page
+  does not read the pool." One whose reference names no group is text, with "Its
+  reference names no API group, and so no kind."; one that names a kind of
+  Cluster API is text, with "It names a kind of Cluster API, which is no pool:
+  the page does not read it."; and one that is not there is text, with "Pool
+  <name> not found" (SPEC-0015, P4, "Notes and deviations"). In
+  the tree the pool is text until the third pull request of SPEC-0015, and it is
+  no node there.
 - The link opens the details of the host for the object at that version, when
   the object is in the store that the view read (SPEC-0001, A6): in the details
   of a Cluster, of a Machine, of a MachinePool and of a KubeadmControlPlane,
@@ -2197,7 +2278,7 @@ where it reads the message of an event (SPEC-0014, P12; SPEC-0017, P4).
 | Stale keeps the last data, with their time ("States that are not the happy one")                                                                                                                 | The page of the tree has no mark of a cluster that cannot be reached                                                                                                                                                                                                 | The host draws that mark in the header of its list layout alone, from a dependency that the extension API does not give, and the tree has no list layout                                                                                                                                                                                                             | SPEC-0005, P19                |
 | A list inside an ad hoc view is still the list of the host ("Ad hoc views"); a list stays live through the subscription of the layout of the host, not a reader of the extension's own ("Lists") | The tree is the `Table` of the host, not its list layout, and stays live through the reads of a view of one Cluster, stores of its own that it loads and watches                                                                                                     | A tree of many kinds is no list of one kind: the store, the sort and the search of the layout would reorder and cut the hierarchy; the reads of SPEC-0004, P31 say every refusal and failure of their loads, and the refresh of the tree reads again what a watch can lose                                                                                           | SPEC-0005, P6, P9, P23        |
 | Live data are polled at an interval that the panel shows, with a manual refresh ("Interaction and performance")                                                                                  | The tree follows the watches of its stores, with no interval, and has a manual refresh in its header                                                                                                                                                                 | The stores of the tree, its own, bring each change through their watches, as the stores of every view of the extension do; the refresh reads again what a watch can lose, as the reload after a 410 does                                                                                                                                                             | SPEC-0005, P23                |
-| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The IPAM pool of an IPAddressClaim and the remediation template of a MachineHealthCheck are text: their kind, their name and their group, and the role of the pool                                                                                                   | The tree reads neither, nor the definitions of their kinds, so it can tell neither whether they exist nor the version of a link, until the view of the pools in M2 and that of the remediations, SPEC-0013                                                                                                                                                           | SPEC-0005, P17                |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | In the tree, the IPAM pool of an IPAddressClaim and the remediation template of a MachineHealthCheck are text: their kind, their name and their group, and the role of the pool                                                                                      | The tree reads neither, nor the definitions of their kinds, so it can tell neither whether they exist nor the version of a link, until the third pull request of SPEC-0015, which links the pool there as the page of the IP addresses does, and the view of the remediations, SPEC-0013                                                                             | SPEC-0005, P17                |
 | Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a node of the tree are words of its cell Condition, and no control: the row is the door, which opens its details or expands it                                                                                                                         | A count that opened something else would be a second target inside a row; the search of the tree keeps the nodes whose health is the word searched                                                                                                                                                                                                                   | SPEC-0005, P11                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The tenant of a KamajiControlPlane, which the Kamaji extension of the organization shows, is text while that extension is not enabled                                                                                                                                | Its view is the panel of the Kamaji extension in the details of the host; without it, nothing of this extension needs the tenant, and no permission on a kind of Kamaji is asked                                                                                                                                                                                     | SPEC-0028, P17                |
 | A form the project has deprecated is shown with a label that says so ("Status")                                                                                                                  | The version that a control plane reports in `status.version` has the label "deprecated" in the details and in the tooltip of the cell of a list, not in the cell                                                                                                     | In a cell of one line the label would read as a word on the version, which is the version that the control plane runs                                                                                                                                                                                                                                                | SPEC-0028, P11                |
@@ -2205,6 +2286,7 @@ where it reads the message of an event (SPEC-0014, P12; SPEC-0017, P4).
 | Every tile and every mark is a door ("Ad hoc views")                                                                                                                                             | A row of the providers in the overview opens no view of its provider; the count of the Clusters that it serves opens them                                                                                                                                            | The objects of the inventory are of Cluster API, which get no details of the host (SPEC-0001, A7), and the view of the providers is SPEC-0016                                                                                                                                                                                                                        | SPEC-0006, P10                |
 | Live data are polled at an interval that the panel shows, with a manual refresh ("Interaction and performance")                                                                                  | The overview follows the watches of its list, and those of the read of the providers where that read is followed, with no interval and no refresh                                                                                                                    | Its reads are those of a list, through the subscription of the host, which reloads a watch that expired, and stores of its own that the host watches; the adapters of the stores report a refresh that failed, and the page says it; an interval would read the same objects again                                                                                   | SPEC-0006, P13                |
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the control planes of every provider, the KubeadmControlPlanes and the kinds of the other providers that the Clusters name, with the Clusters as the store of its list                                                                    | The kinds of the other providers are known only at run time, so that no page can be registered for each, and the question of the list, which control planes need a look, crosses the providers                                                                                                                                                                       | SPEC-0011, P1                 |
+| One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the IPAddressClaims and the IPAddresses: the address of a claim is in its row, and those with no claim are in a notice over the list                                                                                                      | A claim and its address are a request and its answer, so one row answers who holds an address and who waits for one; the IPAddress, with no page, stays in the Custom Resources tree of the host                                                                                                                                                                     | SPEC-0015, P1                 |
 | Restricted names what the user cannot read and the permission that it takes, and every page handles it ("States that are not the happy one")                                                     | A refusal of the read of the controllers of the providers, and what that read did not cover, is said in the part of the providers of the overview and in the details of a Cluster and of a node, and by no notice over a list or over a tree                         | It takes no row and changes no cell; it is the standing state of a user whose rights stop at some namespaces, whom a notice on every page would teach to pass over notices; and the same lack of knowledge had no notice before (SPEC-0004, P2)                                                                                                                      | SPEC-0006, P20                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfig that a Machine or a MachinePool names is a button that opens its node in the tree of their Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                | The list of the kind returns join tokens in clear, and the details of the host hold its edit, its delete and its whole content: the tree is the one view that lists it, as the maintainer decided on 2026-12-08, until SPEC-0014 gives the kind a page of its own                                                                                                    | SPEC-0010, P11                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfigTemplate that a MachineDeployment names is a button that opens its node in the tree of its Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                 | The list of the kind returns, in clear, the content of the files that the spec of each holds, and a page would list it over every namespace of the filter to draw one link: the tree, which reads it in the namespace of one Cluster, is the one view that lists it, until SPEC-0014 gives the kind a view                                                           | SPEC-0009, P12                |

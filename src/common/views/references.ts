@@ -19,9 +19,9 @@
 // One function, `followedReferencesOf`, says what an object names, for the reads of the tree and for the tree, and
 // `followedObjectsOf` gives the reads the objects of a Cluster by which the tree places what they name.
 
-import { parseContractLabel } from "../parsers/contract-label";
+import { CONTRACT_LABELS, compareApiVersions, parseContractLabel } from "../parsers/contract-label";
 import { CLUSTER_NAME_LABEL } from "../status/index";
-import { fieldsOf, groupOf, namespaceOf, textOf } from "./objects";
+import { fieldsOf, groupOf, listOf, namespaceOf, textOf } from "./objects";
 
 import type { ContractVersion } from "../parsers/contract-label";
 import type { KubeObjectData, ProviderRole } from "../status/index";
@@ -45,6 +45,16 @@ export interface DefinitionData {
   readonly kind: string;
   readonly plural: string;
   readonly labels: Readonly<Record<string, unknown>> | undefined;
+  // The versions of the kind, in the order of the definition, for the version of a pool alone (SPEC-0015, P4).
+  readonly versions: readonly DefinitionVersion[];
+  // Whether the objects of the kind have a namespace (SPEC-0015, P4, "Notes and deviations").
+  readonly namespaced: boolean;
+}
+
+export interface DefinitionVersion {
+  readonly name: string;
+  readonly served: boolean;
+  readonly storage: boolean;
 }
 
 // The read of the definition of the kind that a reference names.
@@ -76,6 +86,22 @@ export type ResolvedReference =
       readonly failure: ReadFailure | undefined;
     };
 
+// The resolution of the reference to a pool (SPEC-0015, P4): that of any other reference, but that its definition may
+// carry no contract label, and then gives no contract, or no version at all when the cluster serves none of its versions,
+// and that its kind may have no namespace.
+export type ResolvedPool =
+  | Exclude<ResolvedReference, { readonly state: "resolved" }>
+  | {
+      readonly state: "unresolved";
+      readonly reference: ContractReference;
+      readonly reason: "version-not-served";
+      readonly failure: undefined;
+    }
+  | (Omit<Extract<ResolvedReference, { readonly state: "resolved" }>, "contract"> & {
+      readonly contract: ContractVersion | undefined;
+      readonly namespaced: boolean;
+    });
+
 // A definition, from the object that the host or a GET hands the view; undefined for one that it cannot read.
 export function definitionOf(object: KubeObjectData): DefinitionData | undefined {
   const spec = fieldsOf(object.spec);
@@ -86,7 +112,20 @@ export function definitionOf(object: KubeObjectData): DefinitionData | undefined
   const plural = textOf(names?.plural);
 
   if (name === undefined || group === undefined || kind === undefined || plural === undefined) return undefined;
-  return { name, group, kind, plural, labels: fieldsOf(fieldsOf(object.metadata)?.labels) };
+  return {
+    name,
+    group,
+    kind,
+    plural,
+    labels: fieldsOf(fieldsOf(object.metadata)?.labels),
+    versions: listOf(spec?.versions).flatMap((entry) => {
+      const version = fieldsOf(entry);
+      const name = textOf(version?.name);
+
+      return name === undefined ? [] : [{ name, served: version?.served === true, storage: version?.storage === true }];
+    }),
+    namespaced: spec?.scope !== "Cluster",
+  };
 }
 
 // The definition of a group and a kind among those of the store of definitions.
@@ -451,16 +490,69 @@ export function resolveReference(reference: ContractReference, read: DefinitionR
     return { state: "unresolved", reference, reason: "no-known-version", failure: undefined };
   }
 
-  const provider = definition.labels === undefined ? undefined : textOf(definition.labels[PROVIDER_LABEL]);
-
   return {
     state: "resolved",
     reference,
     apiVersion: `${definition.group}/${contract.version}`,
     plural: definition.plural,
     contract: contract.contract,
-    provider: provider === "" ? undefined : provider,
+    provider: providerOf(definition),
   };
+}
+
+function providerOf(definition: DefinitionData): string | undefined {
+  const provider = definition.labels === undefined ? undefined : textOf(definition.labels[PROVIDER_LABEL]);
+
+  return provider === "" ? undefined : provider;
+}
+
+// The reference of an IPAddressClaim or of an IPAddress to its pool, whose objects the page of the IP addresses reads;
+// undefined for one with an empty group, which names no kind (SPEC-0015, P4, fact 6).
+export function poolReferenceOf(object: KubeObjectData): ContractReference | undefined {
+  return contractReferenceOf(fieldsOf(object.spec)?.poolRef);
+}
+
+// The version and the plural of the kind of a pool, from the read of its definition: by its contract label, as every
+// other reference, and, for a definition that carries none, its storage version when it is served, else the served
+// version of the highest priority (SPEC-0015, P4). The rule reaches no kind but a pool.
+export function resolvePool(reference: ContractReference, read: DefinitionRead): ResolvedPool {
+  if (read.state !== "read" || hasContractLabel(read.definition)) {
+    const resolution = resolveReference(reference, read);
+
+    return resolution.state === "resolved"
+      ? { ...resolution, namespaced: read.state !== "read" || read.definition.namespaced }
+      : resolution;
+  }
+
+  const { definition } = read;
+  const served = definition.versions.filter((version) => version.served);
+  const [version] = [
+    ...served.filter((each) => each.storage),
+    ...served.toSorted((one, other) => compareApiVersions(one.name, other.name)),
+  ];
+
+  if (version === undefined) {
+    return { state: "unresolved", reference, reason: "version-not-served", failure: undefined };
+  }
+  return {
+    state: "resolved",
+    reference,
+    apiVersion: `${definition.group}/${version.name}`,
+    plural: definition.plural,
+    contract: undefined,
+    provider: providerOf(definition),
+    namespaced: definition.namespaced,
+  };
+}
+
+// Whether a definition carries a contract label that the parser reads: one that is empty is none there, and so is the
+// label of any other contract (SPEC-0003, P26).
+function hasContractLabel(definition: DefinitionData): boolean {
+  return Object.values(CONTRACT_LABELS).some((label) => {
+    const value = definition.labels?.[label];
+
+    return value !== undefined && value !== "";
+  });
 }
 
 // The ClusterClass of a Cluster with a managed topology: its name, and its namespace, that of the Cluster when the
@@ -505,7 +597,7 @@ export type TargetRead =
 // of the Cluster, which is `not-served` for a kind with no store, the failures that hold that kind back there, and
 // whether the object is in the store.
 export function targetReadOf(
-  resolution: ResolvedReference | undefined,
+  resolution: ResolvedReference | ResolvedPool | undefined,
   kindRead: NamespaceRead | "not-served",
   held: readonly ReadFailure[],
   found: boolean,

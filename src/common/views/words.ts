@@ -147,8 +147,9 @@ export const PROVIDER_WORDS = {
 // and N/A for the one that is missing, with their tooltip. Then why a value of such an object is missing, and why no
 // version is reported (SPEC-0009, "Notes and deviations"): at 0, in the word of what its counters count, or with none
 // while that word is pending; and past 0, the field that is not written. Last, the tooltip of the Condition of an object
-// that is deleting, alone while its `Deleting` has no message (SPEC-0009, "The lists", Condition), and over the reason
-// and the message of that condition for a control plane (SPEC-0011, "The list", Condition).
+// that is deleting, alone while its `Deleting` has no message (SPEC-0009, "The lists", Condition) and for an
+// IPAddressClaim (SPEC-0015, P2), and over the reason and the message of that condition for a control plane (SPEC-0011,
+// "The list", Condition).
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
   notSetByTopology: "not set by the topology",
@@ -627,6 +628,40 @@ export const CONTROL_PLANE_MEMBER_WORDS = {
     "Its Machines carry no readiness gate of etcd, which a KubeadmControlPlane sets only when it manages etcd.",
   noMachines: "0 Machines",
   counted: "The Machines that this control plane controls, by their owner references.",
+} as const;
+
+// The words of the view of the IP addresses (SPEC-0015, P2, P4, P9; DESIGN.md, "Words"): why a claim has no Cluster, no
+// Machine and no address, in the tooltip of each cell; the lines of its Status, with why it is N/A; why a pool is text,
+// or a link that rests on its definition alone, and what the details say when that definition names no provider; and the
+// notice of the addresses with no claim, with why of each.
+export const IP_ADDRESS_WORDS = {
+  noCluster: "This claim names no Cluster",
+  noOwner: "No controller owner",
+  noMachine: "No Machine names the owner of this claim",
+  notRead: "Not read.",
+  readingTakes: (permission: string) => `Reading them takes ${permission}.`,
+  notSelected: (noun: string, namespace: string) =>
+    `The ${noun} of the namespace ${namespace} are not read: it is not selected in the namespace filter.`,
+  notServed: (kind: string, apiVersion: string) => `This cluster serves no ${kind} at ${apiVersion}.`,
+  noAddress: "No address yet",
+  addressNotFound: (name: string) => `IPAddress ${name} not found`,
+  noReady: "No Ready condition on this claim",
+  clusterNotFound: (name: string) => `Cluster ${name} not found: the provider does not serve this claim`,
+  poolNotFound: (name: string) => `Pool ${name} not found`,
+  poolNotReady: (name: string, why: string) => `Pool ${name} not ready: ${why}`,
+  poolNoGroup: "Its reference names no API group, and so no kind.",
+  poolKindNotRead: "Its kind could not be read in the namespace of the claim.",
+  poolNotServed: "Its definition gives no version of this kind that this cluster serves.",
+  poolOfClusterApi: "It names a kind of Cluster API, which is no pool: the page does not read it.",
+  poolNoProvider:
+    "The definition of its pool names no provider, so whether the controller of that provider is available is not known.",
+  poolNoNamespace: "Its kind has no namespace: the link rests on its definition, and the page does not read the pool.",
+  unclaimed: (count: number) => (count === 1 ? "1 address with no claim" : `${count} addresses with no claim`),
+  claimNotFound: (name: string) => `claim ${name} not found`,
+  claimHasAnother: (name: string) => `claim ${name} has another address`,
+  claimNamesMissing: (name: string, address: string) => `claim ${name} names IPAddress ${address}, not found`,
+  claimNotOwner: (name: string) => `claim ${name} does not own it`,
+  showAll: (count: number) => `Show all ${count}`,
 } as const;
 
 // The sentence of the mark CA not injected of an ExtensionConfig, with the Secret as its annotation names it

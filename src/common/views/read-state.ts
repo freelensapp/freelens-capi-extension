@@ -176,7 +176,19 @@ export type KindFeeds =
   | "class-clusters"
   // The templates of the providers that the ClusterClasses name (SPEC-0012, P13): the links of the details open them,
   // and no model takes one.
-  | "class-templates";
+  | "class-templates"
+  // The Clusters among the kinds of the page of the IP addresses (SPEC-0015, "What the views read"): the `cluster` of
+  // the model of a claim, its pause and the floor of its wait, and the target of the link of the Cluster column (P5).
+  | "claim-clusters"
+  // The Machines of that page, whose infrastructure machine is the owner of a claim (SPEC-0015, P5): no model of a claim
+  // takes them.
+  | "claim-machines"
+  // The IPAddresses of that page, joined in the rows of their claims and held by the notice of those with no claim
+  // (SPEC-0015, P8, P9).
+  | "claim-addresses"
+  // The pools that the claims of that page name (SPEC-0015, P4): the link of the Pool column, and the `Ready` that says
+  // why a claim waits (P2).
+  | "claim-pools";
 
 interface RunningLoad {
   readonly id: number;
@@ -643,7 +655,8 @@ export interface Notice {
   readonly at: number | undefined;
 }
 
-function permissionOf(descriptor: Pick<KindDescriptor, "resource" | "group">): string {
+// The permission that reading a kind takes, as every notice and every tooltip of a value that was not read says it.
+export function permissionOf(descriptor: Pick<KindDescriptor, "resource" | "group">): string {
   return `get, list and watch on ${descriptor.resource} of ${descriptor.group}`;
 }
 
@@ -685,6 +698,9 @@ const FEEDS_WORDS: Record<
     | "provider-control-planes"
     | "class-clusters"
     | "class-templates"
+    | "claim-machines"
+    | "claim-addresses"
+    | "claim-pools"
   >,
   string
 > = {
@@ -706,6 +722,9 @@ const FEEDS_WORDS: Record<
     "their activities read Unknown where their Machines count, never Idle, since their Machines are found through their MachineSets",
   // The same, of the page of the MachineSets, with the Clusters refused.
   "set-clusters": "their pause is not read, and the Cluster column is text",
+  // SPEC-0015, "The states that are not the happy one", Partial: with the Clusters refused.
+  "claim-clusters":
+    "their pause and the first provisioning of their Cluster are not read, and the Cluster column is text",
 };
 
 // What a kind that cannot be read leaves out of a list and of the model, as its value of `KindFeeds` says (P25), for
@@ -765,6 +784,12 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     // SPEC-0012, P13: the templates of the providers that the classes name.
     case "class-templates":
       return `Until they can be read, the details of the ${noun} of those namespaces show a template of this kind as text, with the reason.`;
+    case "claim-machines":
+      return `Until they can be read, the Machine column of the ${noun} of those namespaces shows their owner as text.`;
+    case "claim-addresses":
+      return `Until they can be read, the Address column of the ${noun} of those namespaces reads N/A, and the page cannot tell which addresses of those namespaces have no claim.`;
+    case "claim-pools":
+      return `Until they can be read, the pools of this kind that the ${noun} of those namespaces name are text, and the Status column does not say whether one is ready.`;
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }
