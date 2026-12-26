@@ -447,6 +447,10 @@ describe("the status (P11)", () => {
     expect(statusCell(rowOf("upgrading").conditions).text).toBe(
       "ControlPlaneAvailable: 1 of 2 Machines has healthy control plane components, at least 1 required",
     );
+    // A line of words that ends with a colon, as v1.15 writes this one, is not a subject alone.
+    expect(statusCell(rowOf("machine-pool-states").conditions).text).toBe(
+      "TopologyReconciled: Cluster is upgrading to v1.37.0:",
+    );
   });
 
   it("skips the subjects with no words of their own under the first line, and keeps the subject alone when none has", () => {

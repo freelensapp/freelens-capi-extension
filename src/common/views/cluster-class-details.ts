@@ -231,6 +231,8 @@ export interface ClassHealthCheck {
   readonly nodeStartupTimeoutSeconds: number | undefined;
   readonly nodeConditions: number;
   readonly machineConditions: number;
+  // The expressions that v1.15 adds to a check, which can stand in the place of the two lists.
+  readonly expressions: number;
   // The trigger, each member as written with its name.
   readonly trigger: readonly string[];
   readonly maxInFlight: string | undefined;
@@ -503,6 +505,7 @@ function healthCheckOf(part: Fields | undefined): ClassHealthCheck | undefined {
     nodeStartupTimeoutSeconds: countOf(checks?.nodeStartupTimeoutSeconds),
     nodeConditions: listOf(checks?.unhealthyNodeConditions).length,
     machineConditions: listOf(checks?.unhealthyMachineConditions).length,
+    expressions: listOf(checks?.unhealthyExpressions).length,
     trigger: ["unhealthyLessThanOrEqualTo", "unhealthyInRange"].flatMap((member) => {
       const amount = amountOf(triggerIf?.[member]);
 

@@ -17,9 +17,10 @@
 // module of the view, read or declared (SPEC-0005, "Notes and deviations", the names of the variables and of the
 // patches).
 //
-// The inline template of v1.15, which stands beside the reference to a template, is not typed either: it is read as
-// plain data by `classTemplateOf` (src/common/views/cluster-class-details.ts), until the extension moves to that
-// release.
+// From v1.15 on a part of a class has a reference to its template or an inline template, never both, so that neither is
+// required (cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:156-171, 1554-1620, 1670-1687); the schema of
+// v1.14.4 requires the reference. The views read the two as plain data, through `classTemplateOf`
+// (src/common/views/cluster-class-details.ts).
 //
 // The host hands the extension objects of its own store, instances of its `KubeObject`, so the class has no method of
 // its own (AGENTS.md, "CRD KubeObject Pattern"). The status of a ClusterClass is the status model's (SPEC-0003, P4): the
@@ -40,6 +41,7 @@ import type {
   MachineSetDeletionOrder,
   MachineTaint,
   ObjectMeta,
+  UnhealthyExpression,
   UnhealthyMachineCondition,
   UnhealthyNodeCondition,
   V1Beta1Condition,
@@ -63,9 +65,17 @@ export interface ClusterClassTemplateReference {
   apiVersion: string;
 }
 
+// An inline template, its version and its kind alone (cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:
+// 1670-1687).
+export interface ClusterClassTemplate {
+  apiVersion: string;
+  kind: string;
+}
+
 // The infrastructure cluster of the Clusters of the class (api/core/v1beta2/clusterclass_types.go:157-165, 400-413).
 export interface InfrastructureClass {
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
   naming?: InfrastructureClassNamingSpec;
 }
 
@@ -76,7 +86,8 @@ export interface InfrastructureClassNamingSpec {
 // The control plane (api/core/v1beta2/clusterclass_types.go:168-239, 384-397, 1524-1528).
 export interface ControlPlaneClass {
   metadata?: ObjectMeta;
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
   machineInfrastructure?: ControlPlaneClassMachineInfrastructureTemplate;
   healthCheck?: ControlPlaneClassHealthCheck;
   naming?: ControlPlaneClassNamingSpec;
@@ -86,14 +97,16 @@ export interface ControlPlaneClass {
 }
 
 export interface ControlPlaneClassMachineInfrastructureTemplate {
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
 }
 
 export interface ControlPlaneClassNamingSpec {
   template?: string;
 }
 
-// The health check of the Machines of the control plane (api/core/v1beta2/clusterclass_types.go:242-354).
+// The health check of the Machines of the control plane (api/core/v1beta2/clusterclass_types.go:242-354), with the
+// expressions of v1.15 (cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:322-330).
 export interface ControlPlaneClassHealthCheck {
   checks?: ControlPlaneClassHealthCheckChecks;
   remediation?: ControlPlaneClassHealthCheckRemediation;
@@ -103,6 +116,7 @@ export interface ControlPlaneClassHealthCheckChecks {
   nodeStartupTimeoutSeconds?: number;
   unhealthyNodeConditions?: UnhealthyNodeCondition[];
   unhealthyMachineConditions?: UnhealthyMachineCondition[];
+  unhealthyExpressions?: UnhealthyExpression[];
 }
 
 export interface ControlPlaneClassHealthCheckRemediation {
@@ -146,18 +160,21 @@ export interface MachineDeploymentClass {
 }
 
 export interface MachineDeploymentClassBootstrapTemplate {
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
 }
 
 export interface MachineDeploymentClassInfrastructureTemplate {
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
 }
 
 export interface MachineDeploymentClassNamingSpec {
   template?: string;
 }
 
-// The health check of its Machines (api/core/v1beta2/clusterclass_types.go:530-660).
+// The health check of its Machines (api/core/v1beta2/clusterclass_types.go:530-660), with the expressions of v1.15
+// (cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:620-628).
 export interface MachineDeploymentClassHealthCheck {
   checks?: MachineDeploymentClassHealthCheckChecks;
   remediation?: MachineDeploymentClassHealthCheckRemediation;
@@ -167,6 +184,7 @@ export interface MachineDeploymentClassHealthCheckChecks {
   nodeStartupTimeoutSeconds?: number;
   unhealthyNodeConditions?: UnhealthyNodeCondition[];
   unhealthyMachineConditions?: UnhealthyMachineCondition[];
+  unhealthyExpressions?: UnhealthyExpression[];
 }
 
 export interface MachineDeploymentClassHealthCheckRemediation {
@@ -218,11 +236,13 @@ export interface MachinePoolClass {
 }
 
 export interface MachinePoolClassBootstrapTemplate {
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
 }
 
 export interface MachinePoolClassInfrastructureTemplate {
-  templateRef: ClusterClassTemplateReference;
+  templateRef?: ClusterClassTemplateReference;
+  template?: ClusterClassTemplate;
 }
 
 export interface MachinePoolClassNamingSpec {

@@ -1,14 +1,14 @@
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:37Z"
+  creationTimestamp: "2025-12-31T23:57:58Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
     cluster.x-k8s.io/cluster-name: freelens-capi-pool-without-machines
     topology.cluster.x-k8s.io/owned: ""
     topology.cluster.x-k8s.io/pool-name: mp-0
-  name: freelens-capi-pool-without-machines-mp-0-s48vb
+  name: freelens-capi-pool-without-machines-mp-0-th24z
   namespace: freelens-capi-pool-without-machines
   ownerReferences:
   - apiVersion: cluster.x-k8s.io/v1beta2
@@ -17,7 +17,7 @@ metadata:
 spec:
   clusterName: freelens-capi-pool-without-machines
   providerIDList:
-  - docker:////freelens-capi-pool-without-machines-worker-c6khcq
+  - docker:////freelens-capi-pool-without-machines-worker-bpnyd0
   replicas: 1
   template:
     metadata:
@@ -30,20 +30,20 @@ spec:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
           kind: KubeadmConfig
-          name: freelens-capi-pool-without-machines-mp-0-wl6nx
-        dataSecretName: freelens-capi-pool-without-machines-mp-0-wl6nx
+          name: freelens-capi-pool-without-machines-mp-0-p8zd8
+        dataSecretName: freelens-capi-pool-without-machines-mp-0-p8zd8
       clusterName: freelens-capi-pool-without-machines
       deletion:
         nodeDeletionTimeoutSeconds: 10
       infrastructureRef:
         apiGroup: infrastructure.cluster.x-k8s.io
         kind: DevMachinePool
-        name: freelens-capi-pool-without-machines-mp-0-6cl2n
+        name: freelens-capi-pool-without-machines-mp-0-j85p6
       version: v1.37.0
 status:
   availableReplicas: 1
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:38Z"
+  - lastTransitionTime: "2025-12-31T23:57:59Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -52,19 +52,19 @@ status:
   deprecated:
     v1beta1:
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         reason: WaitingForReplicasReady
         severity: Info
         status: "False"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         reason: WaitingForReplicasReady
         severity: Info
         status: "False"
@@ -76,8 +76,8 @@ status:
   nodeRefs:
   - apiVersion: v1
     kind: Node
-    name: freelens-capi-pool-without-machines-worker-c6khcq
-    uid: cfe4ae92-25e6-469d-a9dd-28b4c25cb1b3
+    name: freelens-capi-pool-without-machines-worker-bpnyd0
+    uid: c8b30035-f27b-49ee-afa3-0057eb77a344
   observedGeneration: 1
   phase: ScalingUp
   readyReplicas: 1

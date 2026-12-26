@@ -155,13 +155,13 @@ const LINES: Readonly<Record<string, readonly string[]>> = {
     "freelens-capi-kamaji-version-refused | freelens-capi-kamaji-version-refused | KamajiControlPlane | 1/1 | wanted v1.38.0, reported v1.36.4 | Yes | Upgrading, Unknown | Degraded, stale, TenantControlPlaneCreated | Available",
   ],
   "machine-pool-states": [
-    "freelens-capi-pool-states-xcx9m | freelens-capi-pool-states | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
+    "freelens-capi-pool-states-ft5nz | freelens-capi-pool-states | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
   ],
   "machine-pool-without-machines": [
-    "freelens-capi-pool-without-machines-xcx9m | freelens-capi-pool-without-machines | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
+    "freelens-capi-pool-without-machines-ft5nz | freelens-capi-pool-without-machines | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
   ],
   "machine-pools": [
-    "freelens-capi-machine-pools-xcx9m | freelens-capi-machine-pools | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
+    "freelens-capi-machine-pools-ft5nz | freelens-capi-machine-pools | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
   ],
   "machine-states": [
     "freelens-capi-machine-states-x7k2p | freelens-capi-machine-states | KubeadmControlPlane | 2/3, set by the topology of its Cluster | v1.37.0 | Yes | Rolling out, Scaling up | Healthy | Available",

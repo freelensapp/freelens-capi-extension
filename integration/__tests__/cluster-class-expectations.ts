@@ -242,6 +242,8 @@ const ASKED = "v1.37.0";
 const BEFORE = "v1.36.4";
 const TWO_BEFORE = "v1.35.2";
 
+// The first line of the message of an upgrade, as v1.14 writes it, which wrote every set whose upgrade stands below: v1.15
+// ends it with a colon (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:228).
 const UPGRADING = `Cluster is upgrading to ${ASKED}`;
 
 // The control plane of a topology, which names no class.

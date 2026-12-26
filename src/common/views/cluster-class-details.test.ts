@@ -521,10 +521,21 @@ describe("the parts of a class (SPEC-0012, The details of a ClusterClass, 5 to 8
       nodeStartupTimeoutSeconds: 600,
       nodeConditions: 2,
       machineConditions: 2,
+      expressions: 0,
       trigger: ["unhealthyLessThanOrEqualTo: 1"],
       maxInFlight: undefined,
       remediation: undefined,
     });
+  });
+
+  it("count the expressions of a health check too, which the quick start of v1.15 gives its control plane in the place of the two lists", () => {
+    const { controlPlane, workers } = detailsOf({
+      change: () => ofKind<KubeObjectData>(fixtureSet("machine-pools"), "ClusterClass")[0],
+    });
+
+    expect(controlPlane?.healthCheck).toMatchObject({ nodeConditions: 0, machineConditions: 0, expressions: 2 });
+    // Its class of MachineDeployments keeps the lists.
+    expect(workers[0].healthCheck).toMatchObject({ nodeConditions: 2, machineConditions: 2, expressions: 0 });
   });
 
   it("have a control plane with no more than its template, and none for a class that names none", () => {

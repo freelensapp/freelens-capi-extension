@@ -1236,8 +1236,8 @@ describe("the row of a MachinePool of its own list (SPEC-0010, What the view rea
   }
 
   it.each([
-    ["machine-pools", { "freelens-capi-machine-pools-mp-0-s48vb": "Unhealthy" }],
-    ["machine-pool-without-machines", { "freelens-capi-pool-without-machines-mp-0-s48vb": "Unknown" }],
+    ["machine-pools", { "freelens-capi-machine-pools-mp-0-th24z": "Unhealthy" }],
+    ["machine-pool-without-machines", { "freelens-capi-pool-without-machines-mp-0-th24z": "Unknown" }],
     ["no-status", { "freelens-capi-no-status-mp-0": "Unknown" }],
     [
       // The set of SPEC-0010, P12: no pool of it has Machines, and one is deleting, with no health.

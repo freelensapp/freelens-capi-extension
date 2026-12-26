@@ -1340,9 +1340,9 @@ describe("the Empty state with the filter by Cluster (SPEC-0008, The states that
 
 describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10, P15)", () => {
   const POOLS = "freelens-capi-machine-pools";
-  const POOL = "freelens-capi-machine-pools-mp-0-s48vb";
+  const POOL = "freelens-capi-machine-pools-mp-0-th24z";
   // The one Machine that the pool controls; the other of its Cluster is of its control plane.
-  const WORKER = "worker-c6khcq";
+  const WORKER = "worker-bpnyd0";
   const OWNER = `cluster.x-k8s.io/MachinePool/${POOLS}/${POOL}`;
   const CLUSTER = `${POOLS}/${POOLS}`;
   const NAMESPACES = [HEALTHY, POOLS];
@@ -1433,7 +1433,7 @@ describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10
     expect(cluster.clear).not.toHaveBeenCalled();
     expect(ownerChip()).toBeNull();
     expect(chip()).not.toBeNull();
-    expect(rowNames().sort()).toEqual(["freelens-capi-machine-pools-xcx9m-m5lvm", WORKER]);
+    expect(rowNames().sort()).toEqual(["freelens-capi-machine-pools-ft5nz-q58rs", WORKER]);
 
     act(() => owner.set(OWNER));
     fireEvent.click(chip() as HTMLButtonElement);
@@ -1514,7 +1514,7 @@ describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10
 
   it("says that an owner with no Machine has none, by its kind and its name, whatever other Machines its Cluster has", async () => {
     const namespace = "freelens-capi-pool-without-machines";
-    const name = `${namespace}-mp-0-s48vb`;
+    const name = `${namespace}-mp-0-th24z`;
     const { stores } = await openedOf(`cluster.x-k8s.io/MachinePool/${namespace}/${name}`, {
       states: ["machine-pool-without-machines"],
       namespaces: [namespace],
@@ -1680,9 +1680,9 @@ describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10
 
 describe("the filter by a control plane, and the control plane that owns a Machine (SPEC-0011, P11)", () => {
   const POOLS = "freelens-capi-machine-pools";
-  const NAME = `${POOLS}-xcx9m`;
+  const NAME = `${POOLS}-ft5nz`;
   // The one Machine that the control plane controls; the other of its Cluster is of its MachinePool.
-  const MACHINE = `${NAME}-m5lvm`;
+  const MACHINE = `${NAME}-q58rs`;
   const NAMESPACES = [HEALTHY, POOLS];
   const KUBEADM = { group: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" };
   const OTHER = { group: "controlplane.dev.example", kind: "ExampleControlPlane" };
