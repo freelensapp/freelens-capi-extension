@@ -15,7 +15,10 @@ code builds them, each counter as it counts them, with two feature gates on that
 are off by default: `RuntimeSDK`, for the handlers that the classes name, and
 `MachineTaintPropagation`, without which the webhooks refuse the taints of a
 class (`feature/feature.go:43-46`, `88-91`, `109-111`;
-`internal/util/taints/validation.go:33-37`).
+`internal/util/taints/validation.go:33-37`). One object is not of that release:
+the DevMachinePool, whose status is the one that the development provider of
+`v1.15.1` writes, since the definition of that release has no `status.ready`,
+which `v1.14.4` writes, and the API server refuses it ("The MachinePool").
 
 The lines named below are those of the sources of that release, with these short
 forms: `class/` is `core/reconcilers/clusterclass/`, `cluster/` is
@@ -236,6 +239,14 @@ MachinePool has neither, since no selector of the patch takes its class.
 - `ReplicasReady` of the DevMachinePool stays `True`, since nothing turns it to
   `False` (`docker/dockermachinepool_backend.go:130-137`). Its DevMachines have
   the mounts of its spec, and no failure domain (`573-611`).
+- The DevMachinePool says that it is provisioned by
+  `status.initialization.provisioned`, and has the condition `Paused`, as the
+  provider of `v1.15.1` writes them
+  (`cluster-api-v1.15.1:test/infrastructure/docker/reconcilers/backends/docker/dockermachinepool_backend.go:132`;
+  `cluster-api-v1.15.1:test/infrastructure/docker/reconcilers/devmachinepool_reconciler.go:180-181`).
+  That of `v1.14.4` writes `status.ready` and neither of the two. The
+  MachinePool stays as `v1.14.4` writes it: the controller of `v1.15.1` would
+  add the condition `MachinesUpToDate` to it.
 - The rows of the class are on the MachinePool and on its template
   (`desired/desired_state.go:1313-1382`, `1390-1413`). A Machine of a pool takes
   the labels and the annotations of the template, and no other row

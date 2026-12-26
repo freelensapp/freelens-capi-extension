@@ -362,7 +362,9 @@ The README of each set names the release of Cluster API that wrote it, or, for
 a set written by hand, the one that it was written from, and keeps it when the
 pins move (SPEC-0002, "Notes and deviations"). `machine-pools` and
 `machine-pool-without-machines` are at `v1.15.1`, and every other set is at
-`v1.14.4`, as proof that the extension still reads what that release wrote.
+`v1.14.4`, as proof that the extension still reads what that release wrote. One
+object of those is of `v1.15.1`, the DevMachinePool of `topology-states`, whose
+status the definition of that release refused, as its README says.
 `test/environment.test.ts` takes the versions of a captured set from its README,
 and the rest of that text is still the one that the scripts write; it accepts
 the release of the pins or an earlier one, refuses a later one, and holds the
@@ -391,6 +393,9 @@ sets before committing it.
 A move of the pins to another release of Cluster API captures again only the
 sets that the new definitions refuse, which `pnpm e2e:fixtures:check` reports,
 and no other: every new capture gives new names to objects that the tests name.
+A set written by hand that they refuse is written again from the new capture of
+the set that it starts from, or, where it starts from none, in the objects that
+they refuse, which its README then names.
 
 A workload cluster is healthy, for `healthy` and for the states that start from
 it, when its Cluster reports `Available` `True`, every Machine has a Node,

@@ -12,6 +12,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { CAPTURE_TIME, isTime, objectKey } from "../e2e/scripts/fixtures.mts";
+import { compareReleases } from "../e2e/scripts/pins.mts";
 import { selects } from "../e2e/scripts/states.mts";
 import { CONTROL_PLANE, conditionOf, nameOf, ObjectSet, path } from "./status-views";
 
@@ -389,13 +390,15 @@ function remediationsAllowed(trigger: Trigger | undefined, checked: number, unhe
 // succeeded, but one being deleted or on its way to unhealthy, by a condition of the Machine that the check names (the
 // same controller file, 262-285, and machinehealthcheck_targets.go:297-306, 344-362, 385-418). v1.15 counts the one on
 // its way to unhealthy too, until its time has passed and the check fails
-// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449): a check with
-// `unhealthyExpressions`, a field of v1.15, was counted by it, and its expressions need not be read here.
-function healthCheckProblems(set: ObjectSet): string[] {
+// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449), so the release of the
+// set says which of the two rules counted it, and the expressions of a check, of v1.15, need not be read here.
+function healthCheckProblems(set: ObjectSet, release: string): string[] {
+  const countsTheLikely = compareReleases(release, "v1.15.0") >= 0;
+
   return reporting(set, "MachineHealthCheck").flatMap((check) => {
     const { selector, checks, remediation } = check.spec as {
       selector: LabelSelector;
-      checks?: { unhealthyMachineConditions?: readonly Condition[]; unhealthyExpressions?: readonly unknown[] };
+      checks?: { unhealthyMachineConditions?: readonly Condition[] };
       remediation?: { triggerIf?: Trigger };
     };
     const targets = set.ofKind("Machine").filter((machine) => selects(selector, machine.metadata.labels));
@@ -403,7 +406,7 @@ function healthCheckProblems(set: ObjectSet): string[] {
       (machine) =>
         isTrue(machine, "HealthCheckSucceeded") &&
         machine.metadata.deletionTimestamp === undefined &&
-        (checks?.unhealthyExpressions !== undefined ||
+        (countsTheLikely ||
           !checks?.unhealthyMachineConditions?.some(
             ({ type, status }) => conditionOf(machine, type)?.status === status,
           )),
@@ -659,10 +662,10 @@ const RULES = [
   timeProblems,
 ];
 
-// One line for each disagreement of the objects of a set, none when they agree. A Cluster whose class is in another
-// namespace is read with it (`fixtureSetWithClass`).
-export function coherenceProblems(objects: readonly KubeObject[]): string[] {
+// One line for each disagreement of the objects of a set, none when they agree, by the release of Cluster API that its
+// README names. A Cluster whose class is in another namespace is read with it (`fixtureSetWithClass`).
+export function coherenceProblems(objects: readonly KubeObject[], release: string): string[] {
   const set = new ObjectSet("", objects);
 
-  return RULES.flatMap((rule) => rule(set));
+  return RULES.flatMap((rule) => rule(set, release));
 }

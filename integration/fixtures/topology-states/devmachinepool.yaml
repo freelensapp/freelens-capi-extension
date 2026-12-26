@@ -46,6 +46,13 @@ status:
     reason: Ready
     status: "True"
     type: ReplicasReady
+  - lastTransitionTime: "2025-12-31T23:48:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
   infrastructureMachineKind: DevMachine
-  ready: true
+  initialization:
+    provisioned: true
   replicas: 2

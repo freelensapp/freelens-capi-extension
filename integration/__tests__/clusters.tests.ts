@@ -28,8 +28,8 @@
 // API of the host: the runs that show those two checks failing once.
 //
 // Step 1 holds while the fixtures are young: the first change of the words of a row of the fixtures comes 28 minutes
-// after their times, when three states end their Provisioning (SPEC-0004, "Notes and deviations"). The session fails
-// at its start, saying so, when the Clusters of the fixtures were created more than 25 minutes before it.
+// after their times, when the two sets of MachinePools end their Provisioning (SPEC-0002, "Notes and deviations"). The
+// session fails at its start, saying so, when the Clusters of the fixtures were created more than 25 minutes before it.
 
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

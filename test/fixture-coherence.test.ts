@@ -34,7 +34,12 @@ function linesOf(state: string, change: (of: (kind: string, name?: string) => Wr
     if (found === undefined) throw new Error(`No ${kind} ${name ?? ""} in ${state}`);
     return found;
   });
-  return coherenceProblems(objects as KubeObject[]);
+  return coherenceProblems(objects as KubeObject[], releaseOf(state));
+}
+
+// The release of Cluster API that the README of a set names.
+function releaseOf(state: string): string {
+  return fixtureRelease(readFileSync(join(import.meta.dirname, "../integration/fixtures", state, "README.md"), "utf8"));
 }
 
 function condition(object: Writable, type: string): Writable {
@@ -87,12 +92,14 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
   it.each(["healthy", "without-topology", "machine-pools"])(
     "is whole in %s, captured from the real project at rest",
     (state) => {
-      expect(coherenceProblems(fixtureSet(state))).toEqual([]);
+      expect(coherenceProblems(fixtureSet(state), releaseOf(state))).toEqual([]);
     },
   );
 
   it("is whole in machine-pool-without-machines, derived from machine-pools by hand", () => {
-    expect(coherenceProblems(fixtureSet("machine-pool-without-machines"))).toEqual([]);
+    const state = "machine-pool-without-machines";
+
+    expect(coherenceProblems(fixtureSet(state), releaseOf(state))).toEqual([]);
   });
 
   // The controller writes the condition from v1.15 on, on a pool with Machines (the rule of a MachinePool).
@@ -100,13 +107,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     const read = STATES.flatMap((state) =>
       fixtureSet(state)
         .filter((each) => each.kind === "MachinePool" && each.status !== undefined)
-        .map((each) => [
-          state,
-          fixtureRelease(
-            readFileSync(join(import.meta.dirname, "../integration/fixtures", state, "README.md"), "utf8"),
-          ),
-          condition(each, "MachinesUpToDate")?.status,
-        ]),
+        .map((each) => [state, releaseOf(state), condition(each, "MachinesUpToDate")?.status]),
     );
 
     expect(read).toEqual([
@@ -125,7 +126,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     ["scaling-up-held", "whose messages name an object with its namespace"],
     ["kamaji-provisioning", "whose Cluster has no workers to count"],
   ])("is whole in %s, %s", (state) => {
-    expect(coherenceProblems(fixtureSet(state))).toEqual([]);
+    expect(coherenceProblems(fixtureSet(state), releaseOf(state))).toEqual([]);
   });
 
   it.each([
@@ -136,7 +137,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     "topology-pending",
     "topology-shared-class",
   ])("is whole in %s, written by hand", (state) => {
-    expect(coherenceProblems(fixtureSetWithClass(state))).toEqual([]);
+    expect(coherenceProblems(fixtureSetWithClass(state), releaseOf(state))).toEqual([]);
   });
 
   // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
@@ -542,11 +543,25 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     ],
     [
       // The Node of the one Machine of the control plane is not ready yet, and its check has not failed.
-      "a Machine on its way to unhealthy that a check with expressions, of v1.15, does not count as healthy",
+      "a Machine on its way to unhealthy that a check with expressions does not count as healthy, in a set of v1.15",
       "machine-pools",
       (of) => {
         expect(condition(of("Machine", `${POOLS}-ft5nz-q58rs`), "NodeReady").status).toBe("False");
         of("MachineHealthCheck").status.currentHealthy = 0;
+      },
+      [`MachineHealthCheck ${POOLS}-ft5nz: status.currentHealthy is 0, and should be 1`],
+    ],
+    [
+      // The check that the quick start of v1.15.1 gives a MachineDeployment has the lists, and no expressions.
+      "a Machine on its way to unhealthy that a check with conditions does not count as healthy, in a set of v1.15",
+      "machine-pools",
+      (of) => {
+        const check = of("MachineHealthCheck");
+
+        check.spec.checks = {
+          unhealthyMachineConditions: [{ type: "NodeReady", status: "False", timeoutSeconds: 300 }],
+        };
+        check.status.currentHealthy = 0;
       },
       [`MachineHealthCheck ${POOLS}-ft5nz: status.currentHealthy is 0, and should be 1`],
     ],

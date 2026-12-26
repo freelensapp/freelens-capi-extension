@@ -85,6 +85,7 @@ import {
   HOST_BOOT_ID,
   HOST_CAPACITY,
   HOST_KERNEL,
+  holdsHostCapacity,
   isTime,
   KAMAJI_RESOURCES,
   PROBE_TIME_WORDS,
@@ -1955,6 +1956,9 @@ describe("the cleaning of a captured object", () => {
     // A template that its controller has not reconciled yet has no capacity, and gets none.
     expect(cleanObject(template(), 0).object.status).toBeUndefined();
     expect(cleanObject(template({}), 0).object.status).toEqual({});
+    // A kind that the development provider no longer has.
+    expect(holdsHostCapacity(template())).toBe(true);
+    expect(holdsHostCapacity({ ...template(), kind: "DockerMachineTemplate" })).toBe(false);
   });
 
   it("keeps the finalizers of the project, without the one of the scripts", () => {
@@ -3414,6 +3418,9 @@ describe("the objects that a session applies to a namespace of its own", () => {
 
 describe("the fixture sets of the repository", () => {
   const setsFolder = join(root, FIXTURES_FOLDER);
+  // The versions of Kubernetes of the objects of a set, asked and reported.
+  const versionsOf = (objects: readonly KubeObject[]) =>
+    objects.flatMap(({ spec, status }) => [spec?.version, status?.version]).filter((each) => each !== undefined);
 
   it.each(SET_STATES.map((state) => [state.name, state]))(
     "%s is written as the scripts write it, in its namespace, with every owner and nothing that a capture leaves out",
@@ -3465,6 +3472,29 @@ describe("the fixture sets of the repository", () => {
     ].map((match) => match[1]);
 
     expect(readme).toBe(fixtureReadme(state, readFixtureSet(folder), leftOut, versions));
+    // The text alone gives the versions above, so the objects hold them: each is that of one of them.
+    expect(versionsOf(readFixtureSet(folder))).toEqual(
+      expect.arrayContaining(
+        Object.entries(readmeVersions(readme)).flatMap(([of, it]) => (of === "clusterApi" ? [] : [it])),
+      ),
+    );
+  });
+
+  // The definitions of the pins are not in the repository, and `e2e:fixtures:check` is what asks them of every field:
+  // this holds the one field of the sets that those of v1.15 no longer have, which stops the apply at its set.
+  it("has no DevMachinePool with status.ready, which the definition of v1.15 refuses (SPEC-0002, Notes and deviations)", () => {
+    const pools = SET_STATES.flatMap((state) =>
+      readFixtureSet(join(setsFolder, state.name))
+        .filter((object) => object.kind === "DevMachinePool")
+        .map((object) => [state.name, object.status && "ready" in object.status]),
+    );
+
+    expect(pools.sort()).toEqual([
+      ["machine-pool-without-machines", false],
+      ["machine-pools", false],
+      ["no-status", undefined],
+      ["topology-states", false],
+    ]);
   });
 
   it("names in the README of every set the release that wrote it, that of the pins or an earlier one, never a later one", () => {
@@ -3495,7 +3525,15 @@ describe("the fixture sets of the repository", () => {
       const readme = fixtureReadme(state, readFixtureSet(join(setsFolder, name)), [], given);
       const { upgradeFrom, ...others } = given;
 
-      expect(readmeVersions(readme)).toEqual(name === "upgrading" ? { ...others, upgradeFrom } : others);
+      const read = name === "upgrading" ? { ...others, upgradeFrom } : others;
+
+      expect(readmeVersions(readme)).toEqual(read);
+      // What comes before the release says how the state is reached, and may name another Kubernetes.
+      expect(
+        readmeVersions(
+          `From one made at Kubernetes \`v1.0.1\`, upgrading to \`v1.1.1\`, at Kubernetes \`v1.1.1\`.\n\n${readme}`,
+        ),
+      ).toEqual(read);
       expect(() => readmeVersions(readme.replace("`v1.2.3`", "at a release"))).toThrow(
         "The README names no release of Cluster API",
       );
@@ -3525,6 +3563,7 @@ describe("the fixture sets of the repository", () => {
       // The run and the row are records of the capture, which the README alone holds.
       const run = /Captured by the run (\S+) of the workflow/.exec(readme.replace(/\n(?!\n|- )/g, " "))?.[1];
 
+      expect(versionsOf(objects)).toContain(kamajiReadmeVersions(readme).tenant);
       expect(run).toMatch(
         /^https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/actions\/runs\/\d+\/attempts\/\d+$/,
       );

@@ -175,7 +175,8 @@ official package and tried there.
   today: `machine-pools`, and `machine-pool-without-machines`, which is
   written by hand from it. The others stay, as proof that the extension
   still reads what the release before wrote (SPEC-0002, "Notes and
-  deviations"). Why: SPEC-0009 to SPEC-0012 are built on the release that
+  deviations", which has a third, `topology-states`, that the count of that
+  day did not hold). Why: SPEC-0009 to SPEC-0012 are built on the release that
   they were written against, while health checks and drain rules, the
   subjects of SPEC-0013, are among what `v1.15` changes; at the end of M2
   the move would find five more specs built on a release about to be left;

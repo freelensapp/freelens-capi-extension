@@ -1371,7 +1371,7 @@ them:
   are all `Ready` and too few is Unhealthy with no issue, and its
   `InfrastructureReady` `False` is the word of the project on why; the pool of
   `machine-pools`, which has a Machine, writes `ReplicasReady` `False`
-  (`integration/fixtures/machine-pools/machinepool.yaml:67-71`).
+  (`integration/fixtures/machine-pools/machinepool.yaml:73-77`).
   `InfrastructureReady` mirrors the readiness of the infrastructure pool with
   its message, and `ReplicasReady` is set `False` `WaitingForReplicasReady`
   when the controller counts the Nodes and `status.replicas`, the deprecated

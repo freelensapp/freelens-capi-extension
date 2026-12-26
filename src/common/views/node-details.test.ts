@@ -1094,6 +1094,31 @@ describe("the facts of each kind (P17)", () => {
     },
   );
 
+  it.each([
+    ["with initialization.provisioned alone", { initialization: { provisioned: true }, ready: undefined }, "No"],
+    ["with ready alone", { initialization: undefined, ready: true }, "Yes"],
+    ["with the pair that differs at v1beta2", { initialization: { provisioned: false }, ready: true }, "Yes"],
+  ])(
+    "of an infrastructure machine pool of a provider at the contract v1beta1 %s: ready by status.ready alone (SPEC-0003, P17)",
+    (_words, status, answer) => {
+      const objects = setOf("machine-pools");
+      const pool = named(objects, "DevMachinePool");
+      const id = "infrastructure.cluster.x-k8s.io/DevMachinePool";
+      const resolution = { ...resolved(id, "infrastructure-docker"), contract: "v1beta1" } as ResolvedReference;
+
+      Object.assign(pool.status, status);
+      expect(
+        factOf(
+          detailsOf(
+            viewOf(objects, TREE_CLUSTERS["machine-pools"], { resolutions: { [id]: resolution } }),
+            `${id}/${pool.metadata.name}`,
+          ),
+          "Ready by its contract",
+        ),
+      ).toMatchObject({ answer: { answer }, field: "status.ready" });
+    },
+  );
+
   it("of an object of a provider: the link to the details of the host by its self link, and none for an object of Cluster API", () => {
     const objects = setOf("healthy");
     const link = (kind: string) => `/apis/example/${kind}/${WORKER}`;
