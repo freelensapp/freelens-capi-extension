@@ -43,10 +43,11 @@ import {
   UNREAD_WORDS,
 } from "./cluster-details";
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
+import { summaryTypeOf } from "./control-plane-cells";
 import { poolActivityCell, statusCell as poolStatusCell } from "./machine-pool-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { readOnceAt } from "./read-state";
-import { contractReferenceOf, isClusterApiKind, objectReferenceOf } from "./references";
+import { contractReferenceOf, isClusterApiKind, isKubeadmControlPlane, objectReferenceOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import {
@@ -75,7 +76,7 @@ import type { ShownAnnotations } from "./annotations";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
-import type { ContextObjects, MachineDeploymentRow, MachinePoolRow, MachineRow } from "./context";
+import type { ContextObjects, ControlPlaneRow, MachineDeploymentRow, MachinePoolRow, MachineRow } from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer, PoolStatusCell } from "./machine-pool-cells";
 import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
@@ -272,7 +273,7 @@ function hidesAnnotations(node: ObjectNode): boolean {
   return (
     (node.group === "bootstrap.cluster.x-k8s.io" &&
       (node.kind === "KubeadmConfig" || node.kind === "KubeadmConfigTemplate")) ||
-    (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
+    isKubeadmControlPlane(node.group, node.kind) ||
     (node.group === CORE && (node.kind === "ClusterClass" || node.kind === "Cluster"))
   );
 }
@@ -358,8 +359,8 @@ function placeView(tree: ClusterTree, node: ObjectNode | ReferenceNode): PlaceVi
 
 // Status (P17)
 
-// The object whose status a section shows: a node of the tree, or the object of a row, a Machine, a MachineDeployment or
-// a MachinePool.
+// The object whose status a section shows: a node of the tree, or the object of a row, a Machine, a MachineDeployment, a
+// MachinePool or a control plane.
 interface Subject {
   readonly group: string;
   readonly kind: string;
@@ -603,6 +604,20 @@ function heldNode(tree: ClusterTree, value: unknown): string | undefined {
   return id !== undefined && tree.nodes.has(id) ? id : undefined;
 }
 
+// The Status section of a control plane of the list, from its row (SPEC-0011, "The details of a KubeadmControlPlane",
+// 2): that of a node of the tree, with the condition that sums it up, `Available`, or `Ready` for one of another
+// provider that writes that one alone, and with the pause of the Cluster that names it (P2). It has no phase: a
+// KubeadmControlPlane writes none, and that of another provider is no field of the contract.
+export function controlPlaneStatusSection(row: ControlPlaneRow): NodeStatusSection {
+  const { group, kind, object, cluster } = row;
+
+  return rowStatusSection(
+    { group, kind, name: nameOf(object) ?? "", object },
+    { ...row, cluster: cluster.state === "named" ? { object: cluster.object } : "not-found" },
+    summaryTypeOf(row),
+  );
+}
+
 // The Machine of a node, with what the tree computed for it (SPEC-0008, P1): its row, and the nodes of the tree of the
 // objects that it names.
 function machineOfNode(
@@ -808,12 +823,10 @@ function factsOf(
   const spec = fieldsOf(object.spec);
   const facts: Fact[] = [];
   const isCore = node.group === CORE;
-  const controlPlane =
-    (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
-    node.role === "control-plane";
+  const kubeadm = isKubeadmControlPlane(node.group, node.kind);
+  const controlPlane = kubeadm || node.role === "control-plane";
 
   if (controlPlane || (isCore && ["MachineDeployment", "MachineSet"].includes(node.kind))) {
-    const kubeadm = node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane";
     const unit = controlPlane ? controlPlaneNodeUnit(node) : "Machines";
 
     facts.push({

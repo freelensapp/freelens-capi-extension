@@ -15,10 +15,11 @@
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
 // adds ("Changes to the approved specs"). A view that no entry opens yet is listed as pending, with the pull request
 // that brings it (`PENDING_VIEWS`): the page of the MachineDeployments of SPEC-0009, the page of the MachinePools of
-// SPEC-0010, the entry of the sidebar of each and the panel of the MachinePools in the details of the host, until the
-// pull requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part,
-// its entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
-// entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
+// SPEC-0010, the page of the control planes of SPEC-0011, the entry of the sidebar of each and the panel of the
+// MachinePools in the details of the host, until the pull requests of their sessions. None of M1 is: the page of the
+// overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions with the pull
+// request of its sessions, which landed after it, and its entries on the demo cluster, the page and its entry of the
+// sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -1434,11 +1435,13 @@ export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-detail
 // and their entries of the pass (SPEC-0009, "Pull requests", 7). The page of the MachinePools, its entry of the sidebar
 // (SPEC-0010, P10) and the panel of the MachinePools in the details of the host (SPEC-0010, P1) are pending until the
 // third pull request of SPEC-0010, which brings their sessions and their entries of the pass (SPEC-0010, "Pull
-// requests", 1; "The pass of SPEC-0007").
+// requests", 1; "The pass of SPEC-0007"). The page of the control planes and its entry of the sidebar (SPEC-0011, P6)
+// are pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 9).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const MACHINE_DEPLOYMENTS_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
 const MACHINE_POOLS_PENDING = "the third pull request of SPEC-0010, the sessions of the page of the MachinePools";
+const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the sessions of the page of the control planes";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-deployments": MACHINE_DEPLOYMENTS_PENDING,
@@ -1446,6 +1449,8 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-pools": MACHINE_POOLS_PENDING,
   "clusterPageMenus machine-pools under cluster-api": MACHINE_POOLS_PENDING,
   "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2": MACHINE_POOLS_PENDING,
+  "clusterPages control-planes": CONTROL_PLANES_PENDING,
+  "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a

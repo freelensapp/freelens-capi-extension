@@ -216,6 +216,33 @@ export const KAMAJI_CONTROL_PLANES = definition(
   { "cluster.x-k8s.io/v1beta2": "v1alpha2", "cluster.x-k8s.io/provider": "control-plane-kamaji" },
 );
 
+// The API of the KubeadmControlPlanes of a cluster that serves them at `v1beta1` alone, those of an older Cluster API,
+// which a view tells and never reads (SPEC-0001, A2; SPEC-0011, P1): a case registers it in the place of the one of
+// `APIS`, with a store or without.
+export const OLDER_KUBEADM_CONTROL_PLANES_API = api(
+  "KubeadmControlPlane",
+  "controlplane.cluster.x-k8s.io",
+  "v1beta1",
+  "kubeadmcontrolplanes",
+);
+
+// A control plane at the contract `v1beta1`, which no fixture holds (SPEC-0011, fact 15, P8): a kind made for the tests,
+// in a group of its own, with its API at the version that its contract label gives, and its definition with that label
+// alone and the label of its provider.
+export const OTHER_CONTROL_PLANE_API = api(
+  "ExampleControlPlane",
+  "controlplane.dev.example",
+  "v1alpha3",
+  "examplecontrolplanes",
+);
+
+export const OTHER_CONTROL_PLANE_DEFINITION = definition(
+  "examplecontrolplanes.controlplane.dev.example",
+  "controlplane.dev.example",
+  "ExampleControlPlane",
+  { "cluster.x-k8s.io/v1beta1": "v1alpha3", "cluster.x-k8s.io/provider": "control-plane-example" },
+);
+
 // The API that the host registers for the TenantControlPlanes of Kamaji, at their one version (SPEC-0028, K10, P16), and
 // their definition as the chart of Kamaji has it: no label of a contract, and `v1alpha1` served and stored.
 export const TENANT_API = api("TenantControlPlane", "kamaji.clastix.io", "v1alpha1", "tenantcontrolplanes");

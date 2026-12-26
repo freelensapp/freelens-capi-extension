@@ -8,7 +8,7 @@
 // namespaces of every state selected in the filter of the page, the root page 1280 by 900 CSS pixels. It reads what it
 // expects from `overview-expectations.ts`, written by hand, added up over the states that it selects:
 //
-// 1. the entry and the page: the five children of the root entry, text only, the overview first, marked active with
+// 1. the entry and the page: the six children of the root entry, text only, the overview first, marked active with
 //    the root entry; the title and the namespace filter of the host in the header, whose choice loads the list again
 //    and brings the Cluster of the namespace that it adds, read from the requests of the frame and from the filter of
 //    the page; no watch of the frame waiting with no answer once it is quiet, each kind of the list with one watch
@@ -141,8 +141,8 @@ const DRAWER_LEFT = 480;
 const LIST_ROWS = 20;
 
 const OVERVIEW = extensionPageAddress("overview");
-// The entries of the sidebar: the root entry of the extension and its five children (P1; SPEC-0008, P10; SPEC-0009, "The
-// pages and their sidebar entries"; SPEC-0010, P10).
+// The entries of the sidebar: the root entry of the extension and its six children (P1; SPEC-0008, P10; SPEC-0009, "The
+// pages and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6).
 const ROOT_ITEM = entryBeforeOpening(OVERVIEW) as string;
 const OVERVIEW_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}overview`;
 const CLUSTERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}clusters`;
@@ -153,6 +153,8 @@ const MACHINES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machines`;
 const MACHINE_DEPLOYMENTS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-deployments`;
 // The fifth child of the root entry, the page of the MachinePools, with the order 60 (SPEC-0010, P10).
 const MACHINE_POOLS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-pools`;
+// The sixth child of the root entry, the page of the control planes, with the order 70 (SPEC-0011, P6).
+const CONTROL_PLANES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}control-planes`;
 
 // The panels of P4, by the kind in their test ids, with their nouns.
 const PANELS: readonly (readonly [kind: string, noun: string])[] = [
@@ -732,8 +734,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           [MACHINES_ITEM, "Machines"],
           [MACHINE_DEPLOYMENTS_ITEM, "Machine Deployments"],
           [MACHINE_POOLS_ITEM, "Machine Pools"],
+          [CONTROL_PLANES_ITEM, "Control Planes"],
         ]);
-        expect((await children()).map((child) => child.icons)).toEqual([0, 0, 0, 0, 0]);
+        expect((await children()).map((child) => child.icons)).toEqual([0, 0, 0, 0, 0, 0]);
 
         // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
         // counts of the filter show the spinner of the host meanwhile (P12).

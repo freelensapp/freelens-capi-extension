@@ -53,6 +53,7 @@ import {
   contractReferenceOf,
   followedReferencesOf,
   isClusterApiKind,
+  isKubeadmControlPlane,
   isTemplateKind,
 } from "./references";
 import { addressOf } from "./tree-address";
@@ -463,10 +464,7 @@ function readItems(reads: ReadsState, objects: KindObjects | undefined): KubeObj
 
 // An object of a control plane: a KubeadmControlPlane, or an object of a provider that a reference names as one.
 function isControlPlaneNode(node: ObjectNode): boolean {
-  return (
-    (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
-    node.role === "control-plane"
-  );
+  return isKubeadmControlPlane(node.group, node.kind) || node.role === "control-plane";
 }
 
 // The references that the tree follows from the objects of the namespaces read, which give the kinds of a provider

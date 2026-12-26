@@ -256,8 +256,9 @@ export interface ObjectVersions {
 // Why no version is reported (SPEC-0009, "Notes and deviations"), told by Current, `status.replicas`: not written yet
 // while the project has written no Current; at 0, that nothing of what the counters count reports one, since the project
 // computes no version from no Machine (internal/util/version/version.go:65-68); past 0, that the field is not written,
-// and never that no Machine reports one, since before Cluster API v1.14 the status has no such field.
-function noVersionWords(object: KubeObjectData, word: CountersWord): string {
+// and never that no Machine reports one, since before Cluster API v1.14 the status has no such field. The list of the
+// control planes says it by the same rule (SPEC-0011, "Notes and deviations").
+export function noVersionWords(object: KubeObjectData, word: CountersWord): string {
   const current = countOf(fieldsOf(object.status)?.replicas);
 
   if (current === undefined) return REPLICA_WORDS.notWritten;
@@ -279,6 +280,8 @@ export function versionsOf(object: KubeObjectData, word: CountersWord): ObjectVe
 // count of each is in the tooltip, in the word of the counters, the number alone while that word is pending, and with
 // no version reported the tooltip says why. It carries no mark of `UpToDate`. N/A with "not set" when no version is
 // wanted. The lists sort on the version wanted, through `versionRanks` of `cluster-cells.ts`.
+// The versions come as the caller holds them: the version wanted of a control plane is a field of its own spec
+// (SPEC-0011, P8).
 export interface ReplicaVersionCell {
   readonly text: string;
   readonly wanted: string | undefined;
@@ -286,7 +289,7 @@ export interface ReplicaVersionCell {
   readonly tooltip: readonly string[];
 }
 
-function versionCellOf({ wanted: written, versions, word, noneWhy }: ObjectVersions): ReplicaVersionCell {
+export function versionCellOf({ wanted: written, versions, word, noneWhy }: ObjectVersions): ReplicaVersionCell {
   const wanted = textOf(written) || undefined;
   const entries = reportedVersions(versions);
   const reported = entries.map((entry) => entry.version);

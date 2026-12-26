@@ -3075,6 +3075,351 @@ For a later spec or the review of M2:
 - For the review of M2: how far a rollout that changes no version has gone,
   which the list shows in a tooltip alone ("The list").
 
+The first pull request: the model of KubeadmControlPlane (P3) in the place of
+the model of the context, the page with its parameter `details` (P7), its
+sidebar entry (P6), the list of the control planes of every provider with its
+columns, sorts and search (P1, P2, P8, P9), the reads of the page and the read
+of the providers, the states that are not the happy one and the drawer of "Pull
+requests", 1, with the row of the README and its "Permissions", AGENTS.md,
+ARCHITECTURE.md and DESIGN.md, and the page and its sidebar entry among the
+pending registrations of `PENDING_VIEWS`. Decided while implementing, and not by
+the maintainer, under the delegation for M2, each for the review of the
+milestone:
+
+- **A row is an object that the page read.** P1 gives a row to every control
+  plane of another provider that a Cluster names. One that the page did not read
+  has none: when its kind was refused or its load failed, the notice of that
+  kind says so, and when no such object is there, nothing on this page does, and
+  the details of that Cluster say it. So no Status cell shows the reason that
+  "The list" gives to a control plane that the view could not read. A kind whose
+  load failed in part gives the rows of the namespaces that could be read
+  (SPEC-0004, P25), and so do the Clusters, which name those of the other
+  providers. A load of them that failed in one namespace holds them back in
+  every namespace of that load, and a refresh that failed in every namespace of
+  the last one, while the load empties exactly the namespaces whose list failed
+  and the refresh none, so a Cluster in the store proves that its namespace was
+  read, and after a refresh that failed is as it was last read (SPEC-0004,
+  "Notes and deviations", a view of one Cluster whose store holds it, and the
+  move to Freelens 2.2). The rows, the kinds of the other providers and the
+  details take the Clusters of every namespace that the page has loaded, as the
+  page of the Clusters lists them, and only the namespaces whose list failed in
+  a load go without those rows. The Clusters stay held back, as on the pages of
+  the Machines and of the MachinePools, where a control plane needs the one that
+  names it: the `cluster` of the status model, the cell Cluster and who sets the
+  replicas.
+- **The resolution of the KubeadmControlPlanes.** They stand among the control
+  planes of the context with a fixed resolution, at `v1beta2`, with the plural
+  of their model and the provider that serves the kind, and with no `get` of
+  their definition, which the page of the Clusters reads as that of every other
+  control plane. So the page lists them whether a Cluster names one or not, and
+  before any definition is read.
+- **The status of a control plane on its page.** One function of
+  `src/common/views/context.ts`, `controlPlaneRowOf`, gives the status model
+  what the row of its Cluster gives it for the same object as a part: its role,
+  the contract and the provider of its kind, its Cluster, the Machines that it
+  controls, the health checks of its namespace and the controllers. So a control
+  plane reads on its page as it reads in the row of its Cluster whenever the
+  page read that Cluster. One that no Cluster read names is evaluated with no
+  Cluster given, which the model notes, as when the Clusters could not be read.
+- **When the list is ready.** The rows come from several kinds, where SPEC-0004,
+  P19 has one. The list shows nothing before the first load of the Clusters and,
+  when the cluster serves them, of the KubeadmControlPlanes has ended. With a
+  row it then shows, and the rows of the kinds that still load join it; with
+  none, it says that it is empty only when nothing can still bring the first
+  one: no load of the Clusters or of a kind of control plane is running or has
+  yet to end for the first time, and no definition by which such a kind is found
+  is still being read (`isListOfSourcesReady` of
+  `src/common/views/read-state.ts`).
+- **While the host registers the API of the KubeadmControlPlanes.** The page
+  takes from the registry of the host and from its store of definitions whether
+  the cluster serves them, in the cases of SPEC-0004, P20. While the case is
+  "still checking", the definitions loading, or the definition there and its API
+  not registered yet, a list with no row shows the spinner of the host and not
+  the words of its Empty state, since the kind may still bring the first row,
+  and the details of a KubeadmControlPlane show the spinner too.
+- **The notices of a list whose rows come from several kinds.** They have a
+  function of their own, `listNoticesOfSources`, beside `listNotices` in the
+  same module, with the same words for the same failure and, after them, what
+  the list goes without: for the Clusters, "Until they can be read, the page
+  cannot find the control planes of other providers, which only a Cluster names,
+  in the namespaces that could not be read, and the Cluster of a control plane
+  is the text of its label.", and for a kind of control plane, "The list holds
+  none of those that could not be read.". Neither is said of a refresh that
+  failed, after which the list keeps its rows: the notice of a kind of control
+  plane then says when and why, with the permission that a refused read takes,
+  and no more, and that of the Clusters, which the page holds back, adds "Until
+  they can be read again, the Cluster of a control plane is the text of its
+  label.". With a row, every notice is over the list; with none, the first of
+  them, in the order of the Clusters, the KubeadmControlPlanes and the kinds of
+  the other providers, is in the place of the rows and the others are over the
+  list. The id of each ends with the group and the kind that it is about, so
+  that a test tells them apart. "The namespaces that could be read hold no
+  control plane." is said in the notice of a kind that failed in part, the
+  Clusters or a kind of control plane, when there is no row, no refresh of that
+  kind has failed since, and every other of these kinds read those namespaces,
+  since one that did not may hold a control plane there, or, for the Clusters,
+  name one.
+- **The budget of the watches of the page.** A page holds 200 watches open at
+  most, one for each kind in each namespace of the filter (SPEC-0004, P19,
+  "Notes and deviations", the entry of 2026-12-25), and this one keeps to it as
+  every page whose stores `PageReads` reads. Its kinds, in the order in which
+  they are followed: the Clusters, the store of the layout, which name the rows
+  of the other providers; the KubeadmControlPlanes; each kind of another
+  provider that the Clusters name; the Machines; and the MachineHealthChecks. So
+  four kinds are followed in 50 namespaces chosen one by one, five in 40 and six
+  in 33. A kind joins once the Clusters that name it are read, and can take the
+  page past the budget: the layout then mounts again with the new set of stores
+  (SPEC-0004, P19), and every kind is read again by the rule of the new number.
+  Past the budget, over the whole cluster, the rows, the kinds that the Clusters
+  name, the Cluster of a row and the details come from the namespaces of the
+  filter alone, though the stores hold those of every other. Where the page
+  reads the namespaces one by one, it names each kind that it read once, those
+  that give the rows among them, and does not say it of the list, which can hold
+  the rows of a kind that is followed beside those of one that is not: "The
+  MachineHealthChecks were read once, at <time>, and are not followed". A list
+  that the host read once over the whole cluster has one notice, as that of
+  every page (SPEC-0004, P34), at the earliest time of the kinds of its rows
+  that were read so, and the number of namespaces that it says counts every kind
+  of the page. `listNotices` and `listNoticesOfSources` take these notices from
+  one function, `notFollowedNotices` of `src/common/views/read-state.ts`, so
+  that a page of one kind and this one follow the same rules. The details show
+  the row of the page also where the page does not follow a kind, under its
+  notice, as those of a MachineDeployment do, until the sixth pull request gives
+  them a read of their own.
+- **A kind of another provider that the cluster does not serve.** A Cluster can
+  name a kind whose definition was read and which the cluster does not serve at
+  the version that the contract label of that definition names. The notice of
+  the kind and the details say so in the words that the details of a Cluster
+  have for such a reference (SPEC-0004, P18; `UNREAD_WORDS` of
+  `src/common/views/cluster-details.ts`), as they say why a definition could not
+  be read. The notice stays for as long as a Cluster names the kind, since the
+  page has no row to say it in.
+- **The KubeadmControlPlanes served at an older version alone.** The notice over
+  the list has the words of the "older" case of SPEC-0004, P20, for this kind
+  and its group. With the kind not installed the page says nothing: a management
+  cluster that runs another control plane provider alone lacks nothing.
+- **The words of the search of the host.** The page gives the layout the name
+  "Control Planes" for its resource (`resourceName`), without which the host
+  words its search from the kind of the store of the layout, that of the
+  Clusters (P1).
+- **The Cluster of a row while the Clusters are not there.** P2 words the cell
+  for a control plane that no Cluster read names. While the Clusters load, and
+  when they could not be read, the cell shows the same label, and its tooltip
+  says which of the two it is. Who sets the replicas of a control plane that a
+  topology owns reads "Not read.", with the same reason, when the Clusters could
+  not be read, and shows the spinner of the host while they load, as in the list
+  of the MachinePools (SPEC-0010, "Notes and deviations", who sets the replicas,
+  while the Clusters load). It reads "Not read." too, with the words of P2, when
+  no Cluster that the view read names the control plane: P8 words the case of a
+  Cluster that was not read, and here too the view has no topology to look at.
+- **The tooltip of a link to a Cluster** (P2). When other Clusters name the
+  control plane too, it starts with the name of the Cluster of the link, which
+  the cell may cut, and then names the others. With no other Cluster the link
+  has the tooltip that the host gives a cell, its own text.
+- **The tooltips of Kind, of Initialized and of a deletion.** That of Kind
+  starts with the kind, "<Kind> of <group>", so that a kind that its column cuts
+  is whole there. That of Initialized is the word that the search matches, and a
+  field that holds anything but true reads No on an object with a status. The
+  reason and the message that the tooltip of the Condition gives a control plane
+  that is deleting come from the activity Deleting of the model, which leaves
+  out a condition `Deleting` that is still `False`, written before the deletion.
+- **A control plane that writes no replicas.** "The list" gives N/A alone, with
+  "a kind that keeps no replicas", to a control plane that has neither
+  `spec.replicas` nor a counter. The view says it of a control plane of another
+  provider alone: a KubeadmControlPlane keeps its replicas, so for one that has
+  not written them each number is "not written yet".
+- **The form of an address.** P7 tells a value of another form by the four parts
+  of `<group>/<Kind>/<namespace>/<name>` and does not say what each may hold.
+  The view takes what the API server takes: a DNS-1123 subdomain for the group,
+  a DNS-1123 label for the namespace, for the kind a DNS-1035 label in mixed
+  case, and for the name what SPEC-0004, P6 takes for that of a Cluster
+  (`parseObjectAddress` of `src/common/views/details-address.ts`). The function
+  names no control plane, so that the page of the ClusterClasses can take it
+  ("Pull requests", what both views need comes once).
+- **The minimal details.** The Status section of the drawer is the one that a
+  node of the tree and a Machine share (`src/renderer/details/node-status.tsx`),
+  from the row of the page, so that the third pull request adds sections and
+  changes none. The drawer is titled "<Kind>: <name>" for every kind (P6), and
+  "Control plane" for a value of another form, which names no kind.
+- **A control plane of another provider that its Cluster stops naming** while
+  its details are open leaves the list (P1), though its object is there. Its
+  details keep what they showed, with a line that says so, as those of a control
+  plane that is not there any more.
+- **The events of a control plane.** SPEC-0017 gives the section Events to every
+  drawer of the extension that shows one object, and to those of this spec with
+  the pull request that draws them (SPEC-0017, "Changes to the approved specs").
+  So the minimal details of a KubeadmControlPlane and of a control plane of
+  another provider start with the line of the newest Warning, when their events
+  hold one, and end with that section, after the Status: `ObjectEvents` of
+  `src/renderer/details/events-section.tsx` is around the two parts, and around
+  the line that says that a control plane is not there any more, or that no
+  Cluster names it any more. In those two cases the section stays live, since
+  the events outlive their object (SPEC-0017, P1, P4, P6). With no event it says
+  that Cluster API writes none about a kind of another provider, and that the
+  events of a KubeadmControlPlane are kept for a limited time. The two reasons
+  whose message is not shown, since it can repeat the kubeadm configuration that
+  "Safety" keeps out of every view, are of the controller of the
+  KubeadmControlPlanes (SPEC-0017, P4, E10): a case of this page holds that the
+  details show none of it. The read of the events is one list and one watch of
+  its own while the details are open, in the namespace of the control plane and
+  by its `uid` (SPEC-0017, P2), and no part of the stores of the page. The pull
+  requests that add sections to the details add them inside `ObjectEvents`, and
+  the panel in the details of the host, which the sixth brings, has neither the
+  line nor the section (SPEC-0017, P7).
+- **The search by "Unknown".** The Unknown of the Activity column is a word of
+  the search, as in the list of the Clusters. The list of the MachinePools
+  leaves it out, since every pool that is not deleting reads so there
+  (SPEC-0010, "Notes and deviations", the search by a word of state); here it
+  tells rows apart, the control planes whose activities the view cannot know.
+- **The module of the page**, `src/renderer/pages/control-planes-page.tsx`, has
+  no version in its name, unlike those of the Clusters, of the Machines, of the
+  MachineDeployments and of the MachinePools: the control planes of the other
+  providers are each read at the version of their contract.
+- **The parameter `cluster`** of the page waits for the seventh pull request
+  with its chip, as "Pull requests" says, where the page of the MachinePools
+  brought its own with its first (SPEC-0010, "Notes and deviations"): no view
+  opens the page with it.
+- **The widths of the list**, measured on 2026-12-25 in Freelens 2.1.0 on the
+  fixtures of every state, 29 control planes, at windows 1024, 1280 and 1600 px
+  wide, as "The list" asks of this pull request. The numbers first computed
+  from the measure of the list of the Machines (SPEC-0008, "Notes and
+  deviations", the widths of the list), bases of 63.25em and minimums of
+  43.75em, scrolled sideways at no size, but at 1280 px they cut "Unhealthy" to
+  "Unhealt" in the 91 px of the Condition, the headline "Available" in the
+  70 px of the Status, and the title "Initialized" in 64 px. By the widths
+  measured of the words, with the padding of the cell and the badge of a mark,
+  the three are whole from 93 px, 73 px and 75.5 px: "Unhealthy" was whole in
+  the 101.5 px that it has in the list of the MachineDeployments (SPEC-0009),
+  measured the same day, and the two others at 1600 px. At 1024 px a version
+  such as `v1.37.0` was whole, in 63 px. So the three columns take wider bases,
+  their room coming from the name, from the Cluster and from the Kind, which
+  are cut at 1280 px either way. The eleven columns, `flex` and `min-width`:
+  name `3 1 7.5em` and `4.25em`, namespace `1 2 4em` and `2.5em`, Cluster
+  `2 1 7em` and `4.25em`, Kind `1 1 5.25em` and `3.25em`, Replicas
+  `0.5 1.5 5.25em` and `3em`, Version `0.5 0.25 5em` and `4.75em`, Initialized
+  `0.5 1.5 5.4em` and `3em`, Activity `1 0.5 6.5em` and `4.75em`, Condition
+  `1 0.25 7.25em` and `6.5em`, Status `3 1 5.5em` and `4em`, Age `0 0 4.5em` and
+  `4.5em`. The bases add up to 63.15em, 884 px, for the 886 px that a row of a
+  list that scrolls has at 1280 px, and the minimums to 44.75em, 626.5 px,
+  for the 630 px that it has at 1024 px. By the rules of a flex line, which gave
+  for the first numbers the widths measured in the rows to the pixel, the
+  columns have 105, 56, 98, 74, 74, 70, 76, 91, 102, 77 and 63 px at 1280 px,
+  and 60, 35, 60, 46, 42, 67, 42, 70, 91, 56 and 63 px at 1024 px, where
+  "Healthy", "Unknown" and "Degraded", which is whole from 90.5 px, are whole in
+  the Condition, and "Unhealthy" loses its last two letters. With the `6em` that
+  the minimum of the Condition had at first, the column had 90 px there, and
+  "Degraded" was cut for half a pixel. Still to be looked at in the app: the
+  list with these widths. `src/renderer/styles.test.ts` holds the two sums,
+  which columns shrink, the room of the three words and that of "Degraded".
+  Decided while implementing, under the delegation for M2; no rule of this spec
+  changes (`src/renderer/pages/control-planes-page.module.scss`; DESIGN.md, "The
+  status model in lists and details").
+- **What the lists and the drawers share.** The page takes from
+  `src/renderer/pages/kind-list.tsx` what the lists of the kinds of a Cluster
+  share: the cases before the list, the model of the reads of a page, and the
+  views of the cells Cluster, Activity and Condition. The view of the Status
+  cell, which it has in common with the pages of the Machines and of the
+  MachineDeployments, moves there too, the Status of a pool being another cell
+  (SPEC-0010, "The list"). The way to the details of a Cluster is that of
+  `src/renderer/pages/view-doors.ts`, and when the page evaluates the model
+  again comes from `src/common/views/next-change.ts`. The drawer is in the frame
+  of the drawers of the kinds, `DetailsDrawer` of
+  `src/renderer/details/details-drawer.tsx`, with the metadata of the host of
+  `src/renderer/details/reference-sections.tsx`. The drawer does not take the
+  shell over that frame, `KindDetailsDrawer` of
+  `src/renderer/details/kind-details-drawer.tsx`, which the MachineDeployments
+  use: the shell takes an address `<namespace>/<name>`, and its words for an
+  object that it does not show know nothing of the Cluster that names a control
+  plane. The pages keep their words and their test ids. The versions of a
+  control plane come from the function of those of a pool and of a
+  MachineDeployment, `versionCellOf` of `src/common/views/replica-cells.ts`,
+  with its "not set". Three copies stay as they were, outside what this pull
+  request changes: the views of the cells of the page of the Clusters; the
+  metadata of the host in the details of a Cluster, `MetadataView` of
+  `src/renderer/details/cluster-details-v1beta2.tsx`; and the test of a
+  KubeadmControlPlane by its group and its kind in
+  `src/common/views/machine-details.ts`, which `isKubeadmControlPlane` of
+  `src/common/views/references.ts` now gives the other modules of the views.
+- **Why no version is reported.** P8 takes the versions by the rule of
+  SPEC-0010, P5, and does not word a control plane that reports none. The
+  tooltip says why as that of a MachineDeployment and of a pool does (SPEC-0009,
+  "Notes and deviations"), by `status.replicas`: "not written yet" while that
+  count is not written; at 0, "no Machine reports a version", or "no replica
+  reports a version", in the word of the counters; and past 0, "status.versions
+  is not written".
+- **The sentences that the spec describes and does not word.** They are in
+  `CONTROL_PLANE_WORDS` of `src/common/views/words.ts`. In the tooltip of the
+  Cluster cell (P2): "No Cluster that the view read in the namespace <namespace>
+  names this control plane.", "The name <name> is that of its label
+  cluster.x-k8s.io/cluster-name." and "Other Clusters name this control plane
+  too: <names>.". In that of Initialized for an object with no status: "no
+  status yet". In that of the Condition: "Issues", before the types of the
+  issues (P9), and "No health: the <Kind> is deleting" for a control plane that
+  is deleting.
+- **The sentences of the minimal details**, beside the three of P7 on an address
+  that names none, are in the module of the drawer,
+  `src/renderer/details/control-plane-details-drawer.tsx`. For a namespace
+  outside the filter: "The namespace <namespace> is not selected in the
+  namespace filter, so the page has not read it.". For a load that failed: "The
+  <kinds> of the namespace <namespace> could not be read, and are held back
+  until a load of them ends well.", and for the Clusters ", which name the
+  control planes of other providers," after the namespace. For a cluster that
+  does not serve the KubeadmControlPlanes at `v1beta2`: "This cluster serves no
+  KubeadmControlPlane at controlplane.cluster.x-k8s.io/v1beta2.". For a kind
+  whose definition could not be read, or that is not served: "The <Kind> <name>
+  of the namespace <namespace>, which a Cluster names as its control plane,
+  could not be read.", then the message of the answer, where there is one, and
+  why. For a control plane that leaves while its details are open: "This <Kind>
+  is not there any more: what it showed is kept until the details close.", or,
+  when its Cluster stops naming it, "No Cluster that the view read names this
+  <Kind> any more: what it showed is kept until the details close.". The
+  sentence on a load that failed is said unless the store of the kind holds an
+  object of the namespace and the page counts the namespace as loaded, which
+  together prove that it was read: the details then say which of the cases of P7
+  the address is. The store of the host keeps the objects of a namespace that
+  the filter drops, so the details of a control plane of such a namespace say
+  that sentence while a hold over it lasts, until the next load of the kind
+  ends, and then that the namespace is not selected. The sentence on a cluster
+  that does not serve the KubeadmControlPlanes is said also when the definitions
+  could not be read, as the page says of the Clusters then (SPEC-0004, P20): the
+  host registers the kinds that the discovery of the cluster lists.
+- **A Cluster whose reference names another kind of Cluster API.** The API
+  server takes any kind in `spec.controlPlaneRef` of a Cluster: the definition
+  asks for a kind, a name and a group of a valid form, and the webhook for this
+  reference, that of the infrastructure or a topology to be set
+  (cluster-api:api/core/v1beta2/common_types.go:391-417,
+  core/webhooks/admission/cluster.go:183-192). So a Cluster can name a
+  KubeadmControlPlaneTemplate or a KubeadmConfig there. This page takes no kind
+  of Cluster API from a reference but the KubeadmControlPlane, and so lists
+  neither: the list of the templates is the one that "Safety" allows in no view,
+  and that of the KubeadmConfigs is the tree's alone. P7 says that no Cluster
+  names a template as its control plane; of an object that one does name so, the
+  details say: "The address names no control plane: a Cluster of the namespace
+  <namespace> names <Kind> <name> as its control plane, but a <Kind> is none, so
+  the page does not read it.". The views of M1 and the page of the Machines
+  follow the reference whatever its kind: a point for the review of M2, whether
+  they leave these kinds out too.
+- **The check of Safety.** The rule that keeps the KubeadmConfigs to the tree
+  covers the module of this page, that of its drawer and `controlPlanePageKinds`
+  of `src/renderer/reads/page-stores.ts`, as it covers those of the Machines and
+  of the MachinePools. The rule on the KubeadmControlPlaneTemplates comes with
+  the eighth pull request ("Pull requests"); until then the unit cases of the
+  reads and of the page hold that the page builds no store of the kind, also
+  when a Cluster names a template as its control plane.
+- **Cases that "Tests" does not give this pull request.** The marked texts of
+  "Safety", the content of a file, the hash of a password and a command, have
+  their case here too, in `src/renderer/pages/control-planes-page.test.tsx`: the
+  list, its tooltips, its search and the metadata of the minimal details already
+  show an object that holds them, and the annotation of `kubectl apply` that
+  copies them. The case over the sections comes with the sections. The same file
+  holds that an error in the details leaves the list, and that the tone of a row
+  turns at the time that its result names.
+- **What was not run.** The two sessions that this pull request changes, the
+  six children of the root entry and the Custom Resources tree with no entry for
+  the KubeadmControlPlanes, were type-checked and not run in Freelens before the
+  pull request: the integration workflow runs both in its short scope, on every
+  pull request (TESTING.md, "The scopes of the integration tests").
+
 Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
 decision of the maintainer apart from what was decided while implementing it), as
 SPEC-0009 is: a pull request of this spec that reads the time of the walk, of
@@ -3092,7 +3437,11 @@ keeps what the store holds, so the list keeps its rows, under the words of a
 refresh that failed, where "Stale" has a list that the reload emptied, and the
 details read through stores of their own (P15) are expected to say it in their
 Status, as those of a Machine do (SPEC-0004 and SPEC-0008, "Notes and
-deviations"). The error boundary of a section is the one of the host, with a
-string as its key, and the session with the real project runs on 2.2.0
-(SPEC-0001 and SPEC-0002, "Notes and deviations"). The other sentences of this
-spec stay as approved.
+deviations"). The drawer of the first pull request shows a control plane as it
+was last read and says nothing of the reload itself, as that of the first pull
+request of SPEC-0010 did (SPEC-0010, "Notes and deviations"): it opens over the
+page alone and shows none outside the namespaces of the filter, which the notice
+of the page covers. The error boundary of a section is the one of the host, with
+a string as its key, that of this drawer with the address of the control plane,
+and the session with the real project runs on 2.2.0 (SPEC-0001 and SPEC-0002,
+"Notes and deviations"). The other sentences of this spec stay as approved.

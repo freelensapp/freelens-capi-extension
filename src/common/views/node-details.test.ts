@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
-import { providerDeployment, providersOf, REFUSAL, source } from "../../../test/provider-sources";
+import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
+import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, REFUSAL, source } from "../../../test/provider-sources";
+import { at, withCondition, withMetadata } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
+import { hostObjects, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
 import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
-import { indexContext, machineDeploymentRowOf, machinePoolRowOf, StatusMemo } from "./context";
+import {
+  controlPlaneRowOf,
+  indexContext,
+  listedControlPlanesOf,
+  machineDeploymentRowOf,
+  machinePoolRowOf,
+  StatusMemo,
+} from "./context";
 import { machineKindOf } from "./machine-pool-cells";
 import {
+  controlPlaneStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
   machineStatusSection,
@@ -17,10 +27,11 @@ import {
   subjectNodes,
 } from "./node-details";
 
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData, MachineDeploymentObject, MachinePoolObject } from "../status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
-import type { ContextObjects, MachineDeploymentRow } from "./context";
+import type { ContextObjects, ControlPlaneRow, MachineDeploymentRow } from "./context";
 import type { Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -1296,4 +1307,125 @@ describe("the subjects of a message (P5)", () => {
       ["DevMachines other", undefined],
     ]);
   });
+});
+
+// The Status section of a control plane of the list (SPEC-0011, "The details of a KubeadmControlPlane", 2), from its row:
+// that of its node in the tree, with what its health rests on and the condition that sums it up said as those of a
+// Machine are.
+describe("the Status section of a control plane, from its row (SPEC-0011, The details of a KubeadmControlPlane, 2)", () => {
+  const rowOf = (objects: readonly unknown[]): ControlPlaneRow => {
+    const index = sourceOf(hostObjects(objects as readonly KubeObject[])).index();
+    const [listed] = listedControlPlanesOf(index);
+
+    if (listed === undefined) throw new Error("No control plane in the set");
+    return controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo());
+  };
+  const isControlPlane = ({ kind }: { readonly kind: string }) =>
+    kind === "KubeadmControlPlane" || kind === "KamajiControlPlane";
+
+  it("says what the health of that of healthy rests on, Available with its status, which is its summary too, and no phase", () => {
+    const section = controlPlaneStatusSection(rowOf(setOf("healthy")));
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Healthy" });
+    expect(section.restsOn).toEqual({ text: "Available: True", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "Available", status: "True", reason: "Available", lines: [] });
+    expect(section.issues).toEqual([]);
+    expect(section.phase).toBeUndefined();
+  });
+
+  it("nests every line of the message of Available, and lists the issues, for that of control-plane-remediating", () => {
+    const section = controlPlaneStatusSection(rowOf(setOf("control-plane-remediating")));
+
+    expect(section.health.mark).toMatchObject({ word: "Degraded" });
+    expect(section.summary?.lines).toHaveLength(2);
+    expect(section.issues.map((issue) => (issue.form === "condition" ? issue.type : issue.form))).toEqual([
+      "EtcdClusterHealthy",
+      "ControlPlaneComponentsHealthy",
+      "MachinesReady",
+    ]);
+  });
+
+  it("keeps Available for a deleting one, to which the model gives no health, with the stage of its deletion among its activities", () => {
+    // healthy, its control plane deleting, with the Deleting that the controller writes while the workers are there.
+    const objects = (fixtureSet("healthy") as KubeObject[]).map((object) =>
+      object.kind === "KubeadmControlPlane"
+        ? withCondition(withMetadata(object, { deletionTimestamp: at(-30) }), "Deleting", {
+            status: "True",
+            reason: "WaitingForWorkersDeletion",
+          })
+        : object,
+    );
+    const section = controlPlaneStatusSection(rowOf(objects));
+
+    expect(section.health.mark).toBeUndefined();
+    expect(section.health.none).toBe("deleting");
+    expect(section.restsOn.text).toBe("N/A");
+    expect(section.summary).toMatchObject({ type: "Available", status: "True" });
+    expect(section.activities.map((activity) => [activity.name, activity.stage?.reason])).toEqual([
+      ["Deleting", "WaitingForWorkersDeletion"],
+    ]);
+  });
+
+  it("sums a KamajiControlPlane up by Available, and by Ready where it writes that one alone", () => {
+    const objects = setOf("kamaji-healthy");
+    const available = controlPlaneStatusSection(rowOf(objects));
+
+    expect(available.restsOn.text).toBe("Available: True");
+    expect(available.summary).toMatchObject({ type: "Available", status: "True" });
+    for (const condition of named(objects, "KamajiControlPlane").status.conditions) {
+      if (condition.type === "Available") condition.type = "Ready";
+    }
+
+    const ready = controlPlaneStatusSection(rowOf(objects));
+
+    expect(ready.restsOn.text).toBe("Ready: True");
+    expect(ready.summary).toMatchObject({ type: "Ready", status: "True" });
+
+    // Deleting, with no health to take the condition from.
+    named(objects, "KamajiControlPlane").metadata = {
+      ...named(objects, "KamajiControlPlane").metadata,
+      deletionTimestamp: at(-30),
+    } as Writable["metadata"];
+    expect(controlPlaneStatusSection(rowOf(objects)).summary).toMatchObject({ type: "Ready", status: "True" });
+  });
+
+  it("says the form that pauses it: the Cluster that names it, its own annotation, or both", () => {
+    const objects = setOf("paused");
+    const { metadata } = named(objects, "KubeadmControlPlane");
+    const pauses = () =>
+      controlPlaneStatusSection(rowOf(objects)).activities.map((activity) => [activity.name, activity.pause]);
+
+    expect(pauses()).toEqual([["Paused", "cluster"]]);
+    metadata.annotations = { ...metadata.annotations, "cluster.x-k8s.io/paused": "" };
+    expect(pauses()).toEqual([["Paused", "both"]]);
+    named(objects, "Cluster").spec.paused = false;
+    expect(pauses()).toEqual([["Paused", "own"]]);
+  });
+
+  it("says that Available is not written yet for that of no-status, with no summary", () => {
+    const section = controlPlaneStatusSection(rowOf(setOf("no-status")));
+
+    expect(section.restsOn.text).toBe("Available, not written yet");
+    expect(section.summary).toBeUndefined();
+  });
+
+  it.each(STATES.filter((state) => fixtureSet(state).some(isControlPlane)))(
+    "is, for the control plane of %s, the section of its node in the tree but for what its health rests on, and for the summary of a deleting one",
+    (state) => {
+      const row = rowOf(setOf(state));
+      // The read of the providers of both sources: read, with no Deployment.
+      const view = stateView(state, { providers: READ_NO_DEPLOYMENT });
+      const node = detailsOf(view, `${row.group}/${row.kind}/${row.object.metadata.name}`).status;
+      const section = controlPlaneStatusSection(row);
+
+      expect(node).toBeDefined();
+      expect({ ...section, restsOn: undefined, summary: undefined }).toEqual({
+        ...node,
+        restsOn: undefined,
+        summary: undefined,
+      });
+      if (section.health.none !== "deleting") expect(section.summary).toEqual(node?.summary);
+    },
+  );
 });

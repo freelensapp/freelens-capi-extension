@@ -579,7 +579,7 @@ delegation for M2, and not by the maintainer:
 | P6     | No button reads the events again                                                                                                          | The store tries a watch again by itself, and opening the details again reads anew                                                  |
 | P6     | Not followed is said of a watch that the cluster answers with 403, and of no other answer                                                 | The store of the host ends a watch answered with 401 or 404, and tells no view; it tries again after any other                     |
 | P6     | The states come from the reducer of the reads and the adapter of the stores that every view has (SPEC-0004, P25)                          | A failure is read in one way; the value `events` of `KindFeeds` comes with the tree (P12)                                          |
-| P6     | The events of an object that is gone stay in the details of a Machine, of a MachineDeployment and of a MachinePool                        | Those are the drawers that keep their sections; the others say in their place that the object is not there                         |
+| P6     | The events of an object that is gone stay in the details of a Machine, a MachineDeployment, a MachinePool and a control plane             | Those are the drawers that keep their sections; the others say in their place that the object is not there                         |
 | P6     | A watch that the cluster refuses is ended in `eventsStoreOf`                                                                              | The read of the tree, which is to use it, takes the same rule with no code of its own                                              |
 | P5     | The error boundary of the section and of the first line resets on the version of every event                                              | A count and a newest event can stay the same while the event that failed changes                                                   |
 | Safety | The case names the group `events.k8s.io`, `EventStore` and `KubeEventData` too                                                            | A module could reach the Events of the host by each of them                                                                        |
@@ -593,7 +593,11 @@ Cluster and of a Machine do, so its panel has neither (P7); and the shell of the
 kinds whose whole details are not there yet
 (`src/renderer/details/kind-details-drawer.tsx`) takes them once for all of
 these kinds, the MachineDeployments today. A pull request that gives one of them
-a view of its own adds `ObjectEvents` there.
+a view of its own adds `ObjectEvents` there. The drawer of the control planes,
+which the first pull request of SPEC-0011 draws outside that shell, takes them
+itself, for a KubeadmControlPlane and for a control plane of another provider,
+and keeps them for one that is not there any more and for one that no Cluster
+names any more (SPEC-0011, "Notes and deviations").
 
 The tests that compare the sections of a Machine or of a MachinePool in their
 three places leave the events out, which the panel has not (P7), and those that

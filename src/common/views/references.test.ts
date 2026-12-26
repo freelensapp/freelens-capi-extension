@@ -11,6 +11,7 @@ import {
   followedObjectsOf,
   followedReferencesOf,
   isClusterApiKind,
+  isKubeadmControlPlane,
   isTemplateKind,
   machinePoolObjectReferencesOf,
   machineReferencesOf,
@@ -316,6 +317,24 @@ describe("the kinds of Cluster API (SPEC-0005, P5)", () => {
     ["operator.cluster.x-k8s.io", "Machine"],
   ])("%s %s is of a provider, whatever its group", (group, kind) => {
     expect(isClusterApiKind(group, kind)).toBe(false);
+  });
+});
+
+// The test on the kind of the control plane that the project writes itself, one for the counters of the Clusters and of
+// the tree, the details of a node, the rows of the control planes and their cells (SPEC-0011, P1, P8).
+describe("the KubeadmControlPlane (SPEC-0011, P1)", () => {
+  it("is the kind of that name in its group", () => {
+    expect(isKubeadmControlPlane("controlplane.cluster.x-k8s.io", "KubeadmControlPlane")).toBe(true);
+  });
+
+  it.each([
+    // The same kind of another group, the template, and the control plane of another provider in the same group.
+    ["controlplane.dev.example", "KubeadmControlPlane"],
+    ["cluster.x-k8s.io", "KubeadmControlPlane"],
+    ["controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"],
+    ["controlplane.cluster.x-k8s.io", "KamajiControlPlane"],
+  ])("is not %s %s", (group, kind) => {
+    expect(isKubeadmControlPlane(group, kind)).toBe(false);
   });
 });
 

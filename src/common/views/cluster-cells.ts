@@ -10,7 +10,7 @@
 
 import { compareKubernetesVersions, parseKubernetesVersion } from "../parsers/kubernetes-version";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
-import { classReferenceOf, contractReferenceOf } from "./references";
+import { classReferenceOf, contractReferenceOf, isKubeadmControlPlane } from "./references";
 import { ACTIVITY_ORDER } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
@@ -82,8 +82,6 @@ export function countIn(count: number, unit: CountedUnit): string {
 export type ControlPlaneOfRow =
   { readonly object: KubeObjectData } | "given" | "pending" | "held" | "not-read" | undefined;
 
-const KUBEADM_CONTROL_PLANE = { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" } as const;
-
 // The unit of the counters of the control plane of a Cluster (SPEC-0028, P10): Machines for a KubeadmControlPlane, known
 // by the kind that the reference of the Cluster names, whether the view read its object or not, and for the control
 // plane Machines of a Cluster with no reference, which the Cluster counts itself; for a control plane of any other
@@ -94,9 +92,7 @@ export function controlPlaneUnitOf(cluster: ClusterObject, controlPlane: Control
   const reference = contractReferenceOf(fieldsOf(cluster.spec)?.controlPlaneRef);
 
   if (reference === undefined) return "Machines";
-  if (reference.apiGroup === KUBEADM_CONTROL_PLANE.apiGroup && reference.kind === KUBEADM_CONTROL_PLANE.kind) {
-    return "Machines";
-  }
+  if (isKubeadmControlPlane(reference.apiGroup, reference.kind)) return "Machines";
   if (controlPlane === "pending") return "pending";
   if (controlPlane === undefined || typeof controlPlane === "string") return "replicas";
   return hasMachineTemplate(controlPlane.object) ? "Machines" : "replicas";

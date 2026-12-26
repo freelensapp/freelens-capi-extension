@@ -37,9 +37,10 @@ export function withinBudget(stores: number, namespaces: number, budget = WATCH_
 }
 
 // Which loads are followed within a budget of watches, each with the watches that it takes, in the order in which they
-// are given, that of the layout for a page, its rows first (P19): every load of one watch, over the whole cluster or of
-// a kind of the cluster scope; then each load namespace by namespace while the sum stays within the budget, as far as
-// the first that does not fit, so that a kind is followed in every namespace of its load or in none.
+// are given, that of the layout for a page, whose first store is that of its rows, or of the Clusters that name some of
+// them on the page of the control planes (P19; SPEC-0011, P1): every load of one watch, over the whole cluster or of a
+// kind of the cluster scope; then each load namespace by namespace while the sum stays within the budget, as far as the
+// first that does not fit, so that a kind is followed in every namespace of its load or in none.
 export function followedLoads(
   loads: readonly { readonly id: number; readonly watches: number }[],
   budget = WATCH_BUDGET,
@@ -151,7 +152,15 @@ export type KindFeeds =
   | "deployment-sets"
   // The templates of a provider that the MachineDeployments of their page name (SPEC-0009, "The reads", P12): no model
   // takes them, and no cell of the list shows one.
-  | "deployment-templates";
+  | "deployment-templates"
+  // The Clusters among the kinds of the page of the control planes (SPEC-0011, "What the view reads", P1, P2): they
+  // name the control planes of the other providers, which are rows for that alone, and are the `cluster` of the model
+  // of every row and the target of the link of the Cluster column.
+  | "control-plane-clusters"
+  // The KubeadmControlPlanes of that page, each of which is a row, whether a Cluster names it or not (SPEC-0011, P1).
+  | "kubeadm-control-planes"
+  // The control planes of the other providers, which are the rows of that page that a Cluster names (SPEC-0011, P1).
+  | "provider-control-planes";
 
 interface RunningLoad {
   readonly id: number;
@@ -491,10 +500,29 @@ export function firstLoadsEnded(state: ReadsState, kinds: readonly string[]): bo
 // Whether the list is ready to show its rows, or its empty list (P19): not before the first load of the Clusters in
 // this mount of the page has ended, and not while a load of the Clusters runs and no row is listed.
 export function isListReady(state: ReadsState, clusters: string, rows: number): boolean {
-  const reads = kindOf(state, clusters);
+  return isListOfSourcesReady(state, [clusters], [], false, rows);
+}
 
-  if (reads.last === undefined) return false;
-  return !(reads.running.length > 0 && rows === 0);
+// The same for a list whose rows come from several kinds, as that of the control planes (SPEC-0011, P1): not before the
+// first load of each kind that the page reads from its start, by the keys of `first`, has ended; then with a row, while
+// the other kinds still load, whose rows join it; and with none only when nothing can still bring the first one, so that
+// the list never says that it is empty before a load that may bring a row has ended: no kind of `first`, and none of
+// those that join once the rows of another name them, by the keys of `joining`, runs a load or has yet to end its first,
+// and no definition by which such a kind joins is still being read.
+export function isListOfSourcesReady(
+  state: ReadsState,
+  first: readonly string[],
+  joining: readonly string[],
+  definitionsPending: boolean,
+  rows: number,
+): boolean {
+  if (!firstLoadsEnded(state, first)) return false;
+  if (rows > 0) return true;
+  return (
+    !definitionsPending &&
+    firstLoadsEnded(state, joining) &&
+    [...first, ...joining].every((kind) => kindOf(state, kind).running.length === 0)
+  );
 }
 
 // The outcome of the last load of the Clusters, counted against its namespaces (P25).
@@ -570,6 +598,9 @@ const FEEDS_WORDS: Record<
     | "pool-objects"
     | "pool-configs"
     | "deployment-templates"
+    | "control-plane-clusters"
+    | "kubeadm-control-planes"
+    | "provider-control-planes"
   >,
   string
 > = {
@@ -604,6 +635,9 @@ const FEEDS_WORDS: Record<
 // shows of a pool that names one, its counters in replicas, the third case of SPEC-0010, P4 (SPEC-0010, "The states
 // that are not the happy one", Restricted), and that of a kind of bootstrap config what the details of a pool that
 // names one show, its text with why, as a reference to an object that was not read (SPEC-0010, P11; SPEC-0004, P18).
+// The three kinds of the page of the control planes give it its rows: the notice of one says which rows the list goes
+// without, and that of the Clusters what the Cluster column of the others is then (SPEC-0011, "The states that are not
+// the happy one", Restricted; P2).
 function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
@@ -627,6 +661,11 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the counters of the ${noun} of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip.`;
     case "pool-configs":
       return `Until they can be read, the details of the ${noun} of those namespaces show a bootstrap config of this kind as text, with the reason.`;
+    case "control-plane-clusters":
+      return `Until they can be read, the page cannot find the ${noun} of other providers, which only a Cluster names, in the namespaces that could not be read, and the Cluster of a control plane is the text of its label.`;
+    case "kubeadm-control-planes":
+    case "provider-control-planes":
+      return "The list holds none of those that could not be read.";
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }
@@ -824,7 +863,7 @@ function eachWithArticle(nouns: readonly string[]): string {
 // numbers, and what the user can do, a change of the filter being what reads again. No kind stops being followed for
 // that budget with no word: every function that builds the notices of a page calls this one with every kind of the
 // page, those of the rows among them. `listNotices` does it for a page whose rows are of one kind, `rows`; for a page
-// whose rows are of several kinds, each is named as a kind.
+// whose rows are of several kinds, `listNoticesOfSources` does it with no `rows`, and each is named as a kind.
 export function pastBudgetNotice(
   state: ReadsState,
   kinds: readonly (KindDescriptor & { readonly key: string })[],
@@ -876,15 +915,16 @@ export function pastBudgetNotice(
 // The notice of the kinds of the context that the host read over the whole cluster and does not follow, over rows that
 // it does (P34): the right to watch the whole cluster is asked again while a page is open, and can be gone by the end
 // of the load of one kind and not by that of the rows. The notice of a list that is not followed, or that could not be
-// read, stands for the page, and this one is not said beside it.
+// read, stands for the page, and this one is not said beside it: `notFollowedNotices` asks for it only where it says
+// nothing of the list, and none is given while no kind of the rows, one or several, could be read.
 function contextReadOnceNotice(
   state: ReadsState,
-  rows: string,
+  rows: readonly { readonly key: string }[],
   context: readonly (KindDescriptor & { readonly key: string })[],
 ): Notice | undefined {
-  const { state: outcome } = listOutcome(state, rows);
+  const outcomes = rows.map(({ key }) => listOutcome(state, key).state);
 
-  if ((outcome !== "read" && outcome !== "partial") || isNotFollowed(state, rows)) return undefined;
+  if (!outcomes.includes("read") && !outcomes.includes("partial")) return undefined;
 
   const once = [...new Map(context.map((kind) => [kind.key, kind])).values()].flatMap(({ key, noun }) => {
     const { last } = kindOf(state, key);
@@ -919,6 +959,163 @@ export interface ListNotices {
   readonly notCounted: boolean;
 }
 
+// The permission that a list of a kind of rows takes.
+function listingLine(rows: KindDescriptor): string {
+  return `Listing them takes ${permissionOf(rows)}, in those namespaces or over the whole cluster.`;
+}
+
+// The notice of the last load of a kind of rows, when that load failed (P25): refused in every namespace, failed in
+// every one, or failed in some. The id ends with what tells the kind from the others of its list, when the list has
+// more than one, and the lines that the list gives it come after its own.
+function loadNotice(
+  rows: KindDescriptor,
+  outcome: ListOutcome,
+  idEnd: string,
+  lines: readonly string[],
+): Notice | undefined {
+  if (outcome.state === "loading" || outcome.state === "read") return undefined;
+
+  const { noun } = rows;
+  const messages = outcome.failures.map((failure) => failure.message);
+
+  if (outcome.state === "restricted") {
+    return {
+      id: `list:restricted${idEnd}`,
+      tone: "warning",
+      title: outcome.overWholeCluster
+        ? `You may not list the ${noun} over the whole cluster, which is how Freelens reads every namespace`
+        : `You may not list the ${noun} of the namespaces that the filter selects`,
+      messages,
+      lines: [listingLine(rows), `Select in the namespace filter the namespaces whose ${noun} you may read.`, ...lines],
+      at: undefined,
+    };
+  }
+  return {
+    id: `list:${outcome.state}${idEnd}`,
+    tone: "warning",
+    title: outcome.state === "failed" ? `The ${noun} could not be read` : `The ${noun} could not all be read`,
+    messages,
+    lines: [...(outcome.failures.some((failure) => failure.refused) ? [listingLine(rows)] : []), ...lines],
+    at: undefined,
+  };
+}
+
+// The notice of a refresh of a kind of rows that failed: an event of the past.
+function refreshNotice(
+  rows: KindDescriptor,
+  hold: Hold | undefined,
+  idEnd: string,
+  lines: readonly string[],
+): Notice | undefined {
+  if (hold === undefined) return undefined;
+  return {
+    id: `list:refresh${idEnd}`,
+    tone: "warning",
+    title: `The ${rows.noun} could not be read again, at ${TIME}`,
+    messages: hold.failures.map((failure) => failure.message),
+    lines: [...(hold.failures.some((failure) => failure.refused) ? [listingLine(rows)] : []), ...lines],
+    at: hold.at,
+  };
+}
+
+// The line of a list whose rows failed in part and that lists none (P25).
+function holdNone(kind: string): string {
+  return `The namespaces that could be read hold no ${kind}.`;
+}
+
+// The notices of the kinds of the context of a list that the page holds back (P25), each with what it leaves out of the
+// rows.
+function contextNotices(
+  state: ReadsState,
+  context: readonly (KindDescriptor & { readonly key: string })[],
+  noun: string,
+): Notice[] {
+  return context.flatMap((descriptor) => {
+    const what = whatItLeavesOut(descriptor.feeds, noun);
+    const notice = contextNotice(descriptor, kindOf(state, descriptor.key), what === "" ? [] : [what]);
+
+    return notice === undefined ? [] : [notice];
+  });
+}
+
+// The notice of a list that the host read once over the whole cluster and does not follow (P34), one for the list also
+// when several kinds give its rows, at the earliest time of those read so. `kinds` is the number of the kinds of the
+// page, and `together` the time of a read of the providers that is not followed either and was made over the whole
+// cluster too, which this notice says with its own (SPEC-0006, P20).
+function listReadOnceNotice(
+  state: ReadsState,
+  rows: readonly (KindDescriptor & { readonly key: string })[],
+  kinds: number,
+  together: number | undefined,
+): Notice | undefined {
+  const once = rows.flatMap(({ key }) => {
+    const { last } = kindOf(state, key);
+
+    return last?.overWholeCluster === true && isNotFollowed(state, key) ? [last] : [];
+  });
+
+  if (once.length === 0) return undefined;
+
+  const readAt = Math.min(...once.map(({ endedAt }) => endedAt));
+  // Whether every selection that leaves out a namespace is watched whole: not where one is still past the budget of
+  // the page, nor where this one leaves out some already (P19).
+  const leavesOut = once.every(
+    ({ widened, namespaces }) => widened !== true && withinBudget(kinds, namespaces.length - 1),
+  );
+
+  return {
+    id: "list:not-followed",
+    tone: "info",
+    title:
+      together === undefined
+        ? `This list was read once, at ${TIME}, over the whole cluster, and is not followed`
+        : `This list and the controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`,
+    messages: [],
+    lines: [
+      "A change reaches it when the namespace filter changes or the page opens again.",
+      "Freelens follows a list read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
+      leavesOut
+        ? "A selection that leaves out a namespace is read and watched namespace by namespace."
+        : `A selection of ${mostNamespaces(kinds)} namespaces or fewer is read and watched namespace by namespace.`,
+      ...(together === undefined
+        ? []
+        : [
+            "The marks Controller not available come from the read of the controllers, which the filter does not change.",
+          ]),
+    ],
+    at: together === undefined ? readAt : Math.min(readAt, together),
+  };
+}
+
+// The notices of what a page read once and does not follow, for a list of one kind of rows and for one of several, each
+// said once: what the page itself does not follow past the budget of its watches (P19), said of the list where `list`
+// is the key of its one kind of rows, and of each kind by its noun otherwise; the kinds of the context that the host
+// read over the whole cluster and does not follow, unless the notice of the list stands for them; the list read so
+// (P34); and a read of the providers that is not followed, in one notice with that of the list when both were read over
+// the whole cluster (SPEC-0006, P20).
+function notFollowedNotices(
+  state: ReadsState,
+  rows: readonly (KindDescriptor & { readonly key: string })[],
+  context: readonly (KindDescriptor & { readonly key: string })[],
+  providers: ProvidersObjects | undefined,
+  list?: string,
+): Notice[] {
+  const page = [...rows, ...context];
+  const kinds = new Set(page.map(({ key }) => key)).size;
+  const pastBudget = pastBudgetNotice(state, page, list);
+  const once = readOnceAt(providers);
+  const together = providers !== undefined && readOnceWords(providers).how !== "" ? once : undefined;
+  const listOnce = listReadOnceNotice(state, rows, kinds, together);
+  const listSaid = listOnce !== undefined || pastBudget?.id === "list:not-followed";
+  const contextOnce = listSaid ? undefined : contextReadOnceNotice(state, rows, context);
+  const controllers =
+    providers === undefined || once === undefined || (listOnce !== undefined && together !== undefined)
+      ? undefined
+      : providersNotice(providers, once);
+
+  return [pastBudget, contextOnce, listOnce, controllers].filter((notice): notice is Notice => notice !== undefined);
+}
+
 // The rows are the Clusters of their page or the Machines of theirs (SPEC-0008, "The states that are not the happy
 // one"): every sentence names them by the noun and the kind of their descriptor, so that each page gets its words.
 export function listNotices(
@@ -930,120 +1127,130 @@ export function listNotices(
 ): ListNotices {
   const reads = kindOf(state, rows.key);
   const outcome = listOutcome(state, rows.key);
-  const { noun, kind } = rows;
+  const failed = loadNotice(rows, outcome, "", outcome.state === "partial" && count === 0 ? [holdNone(rows.kind)] : []);
+  const refreshed = refreshNotice(rows, reads.refreshHold, "", []);
   const overList: Notice[] = [];
   let inPlaceOfRows: Notice | undefined;
-  const permission = `Listing them takes ${permissionOf(rows)}, in those namespaces or over the whole cluster.`;
 
-  if (outcome.state === "restricted") {
-    inPlaceOfRows = {
-      id: "list:restricted",
-      tone: "warning",
-      title: outcome.overWholeCluster
-        ? `You may not list the ${noun} over the whole cluster, which is how Freelens reads every namespace`
-        : `You may not list the ${noun} of the namespaces that the filter selects`,
-      messages: outcome.failures.map((failure) => failure.message),
-      lines: [permission, `Select in the namespace filter the namespaces whose ${noun} you may read.`],
-      at: undefined,
-    };
-  } else if (outcome.state === "failed") {
-    inPlaceOfRows = {
-      id: "list:failed",
-      tone: "warning",
-      title: `The ${noun} could not be read`,
-      messages: outcome.failures.map((failure) => failure.message),
-      lines: outcome.failures.some((failure) => failure.refused) ? [permission] : [],
-      at: undefined,
-    };
-  } else if (outcome.state === "partial") {
-    const notice: Notice = {
-      id: "list:partial",
-      tone: "warning",
-      title: `The ${noun} could not all be read`,
-      messages: outcome.failures.map((failure) => failure.message),
-      lines: [
-        ...(outcome.failures.some((failure) => failure.refused) ? [permission] : []),
-        ...(count === 0 ? [`The namespaces that could be read hold no ${kind}.`] : []),
-      ],
-      at: undefined,
-    };
-
-    if (count === 0) inPlaceOfRows = notice;
-    else overList.push(notice);
+  if (failed !== undefined) {
+    if (outcome.state === "partial" && count > 0) overList.push(failed);
+    else inPlaceOfRows = failed;
   }
-
-  // A refresh of the rows that failed: an event of the past.
-  if (reads.refreshHold !== undefined) {
-    const notice: Notice = {
-      id: "list:refresh",
-      tone: "warning",
-      title: `The ${noun} could not be read again, at ${TIME}`,
-      messages: reads.refreshHold.failures.map((failure) => failure.message),
-      lines: reads.refreshHold.failures.some((failure) => failure.refused) ? [permission] : [],
-      at: reads.refreshHold.at,
-    };
-
-    if (count === 0 && inPlaceOfRows === undefined) inPlaceOfRows = notice;
-    else overList.push(notice);
+  if (refreshed !== undefined) {
+    if (count === 0 && inPlaceOfRows === undefined) inPlaceOfRows = refreshed;
+    else overList.push(refreshed);
   }
-
-  for (const descriptor of context) {
-    const what = whatItLeavesOut(descriptor.feeds, noun);
-    const notice = contextNotice(descriptor, kindOf(state, descriptor.key), what === "" ? [] : [what]);
-
-    if (notice !== undefined) overList.push(notice);
-  }
-
-  // What the page itself does not follow, past the budget of its watches (P19).
-  const pastBudget = pastBudgetNotice(state, [rows, ...context], rows.key);
-
-  if (pastBudget !== undefined) overList.push(pastBudget);
-
-  const contextOnce = contextReadOnceNotice(state, rows.key, context);
-
-  if (contextOnce !== undefined) overList.push(contextOnce);
-
-  // A list that the host read once over the whole cluster and does not follow (P34), and a read of the providers that is
-  // not followed, in one notice with that of the list when the list is not followed either and both were read over the
-  // whole cluster (SPEC-0006, P20).
-  const last = reads.last;
-  const once = readOnceAt(providers);
-  const listOnce = last?.overWholeCluster === true && isNotFollowed(state, rows.key);
-  const together = listOnce && providers !== undefined && once !== undefined && readOnceWords(providers).how !== "";
-
-  if (listOnce) {
-    const kinds = new Set([rows, ...context].map((descriptor) => descriptor.key)).size;
-    // Whether every selection that leaves out a namespace is watched whole: not where one is still past the budget of
-    // the page, nor where this one leaves out some already (P19).
-    const leavesOut = last.widened !== true && withinBudget(kinds, last.namespaces.length - 1);
-
-    overList.push({
-      id: "list:not-followed",
-      tone: "info",
-      title: together
-        ? `This list and the controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`
-        : `This list was read once, at ${TIME}, over the whole cluster, and is not followed`,
-      messages: [],
-      lines: [
-        "A change reaches it when the namespace filter changes or the page opens again.",
-        "Freelens follows a list read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
-        leavesOut
-          ? "A selection that leaves out a namespace is read and watched namespace by namespace."
-          : `A selection of ${mostNamespaces(kinds)} namespaces or fewer is read and watched namespace by namespace.`,
-        ...(together
-          ? [
-              "The marks Controller not available come from the read of the controllers, which the filter does not change.",
-            ]
-          : []),
-      ],
-      at: together ? Math.min(last.endedAt, once) : last.endedAt,
-    });
-  }
-  if (providers !== undefined && once !== undefined && !together) overList.push(providersNotice(providers, once));
+  overList.push(
+    ...contextNotices(state, context, rows.noun),
+    ...notFollowedNotices(state, [rows], context, providers, rows.key),
+  );
 
   const failedRead = outcome.state !== "read" && outcome.state !== "loading";
 
   const held = reads.loadHold !== undefined || reads.refreshHold !== undefined;
 
   return { inPlaceOfRows, overList, notCounted: count === 0 && (failedRead || held) };
+}
+
+// A kind that gives rows to a list of several, or that names those of another, by the key of its store.
+export interface RowSource extends KindDescriptor {
+  // Undefined while the kind has no store: the cluster does not serve it, or its definition is not read yet.
+  readonly key: string | undefined;
+  // Why it has none, when its definition could not be read, with the permission that reading it takes; the notice adds
+  // what the list goes without.
+  readonly unread?: { readonly messages: readonly string[]; readonly lines: readonly string[] };
+}
+
+// What a list of several goes without after a refresh of a kind that failed. The host keeps what it had read, where a
+// load that fails empties it (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:813-847, at v2.2.0), so
+// the list keeps its rows, and with them those that a Cluster names, and the notice says no more than when and why
+// (SPEC-0004, P26). The Clusters are held back nonetheless where a row needs its own (P25; SPEC-0011, P2).
+function whatARefreshLeavesOut(feeds: KindFeeds): string[] {
+  return feeds === "control-plane-clusters"
+    ? ["Until they can be read again, the Cluster of a control plane is the text of its label."]
+    : [];
+}
+
+// The notices of one kind of a list of several (SPEC-0011, "The states that are not the happy one"): its definition
+// that could not be read, its last load that failed, and a refresh of it that failed, each with what the list goes
+// without because of it. The line on the namespaces that could be read (SPEC-0004, P25) stands in the notice of a kind
+// that failed in part, the Clusters or a kind of control plane, when no row is listed, no refresh of it has failed
+// since, which may have missed one, and every other kind of the list read every namespace of that load: a kind that did
+// not may hold a control plane there, or, for the Clusters, name one.
+function sourceNotices(
+  state: ReadsState,
+  rows: { readonly kind: string; readonly noun: string },
+  source: RowSource,
+  sources: readonly RowSource[],
+  count: number,
+): Notice[] {
+  const { key, unread, feeds, group, kind, noun } = source;
+  const idEnd = `:${group}/${kind}`;
+  const what = [whatItLeavesOut(feeds, rows.noun)];
+
+  if (key === undefined) {
+    return unread === undefined
+      ? []
+      : [
+          {
+            id: `list:unread${idEnd}`,
+            tone: "warning",
+            title: `The ${noun} could not be read`,
+            messages: unread.messages,
+            lines: [...unread.lines, ...what],
+            at: undefined,
+          },
+        ];
+  }
+
+  const { last, refreshHold } = kindOf(state, key);
+  const outcome = listOutcome(state, key);
+  const none =
+    count === 0 &&
+    outcome.state === "partial" &&
+    refreshHold === undefined &&
+    sources.every(
+      (other) =>
+        other === source ||
+        last?.namespaces.every(
+          (namespace) => other.key !== undefined && namespaceRead(state, other.key, namespace).state === "read",
+        ),
+    );
+
+  return [
+    loadNotice(source, outcome, idEnd, [...what, ...(none ? [holdNone(rows.kind)] : [])]),
+    refreshNotice(source, refreshHold, idEnd, whatARefreshLeavesOut(feeds)),
+  ].filter((notice): notice is Notice => notice !== undefined);
+}
+
+// The same for a list whose rows come from several kinds, each read on its own, as that of the control planes, from
+// the Clusters, which name those of the other providers, the KubeadmControlPlanes and each kind of another provider
+// (SPEC-0011, P1): the notices of every kind that could not be read, in the order in which the page gives the kinds,
+// all over the list when a row is listed, and, when none is, the first of them in the place of the rows. The rows that
+// the page counts are those of the namespaces that it has loaded, as `isLoaded` says, those of a kind whose load failed
+// in part among them, so that the list shows what could be read, and those of a kind whose refresh failed, as they were
+// last read (P25, P26). What the page does not follow is said as `listNotices` says it, by the same function: the list
+// has one notice of a read over the whole cluster that the host does not follow, at the earliest time of its kinds
+// (P34), and past the budget of the watches of the page each kind is named, those that give the rows among them, since
+// the others can still be followed (P19). A kind with no store is not read, and counts nothing there.
+export function listNoticesOfSources(
+  state: ReadsState,
+  rows: { readonly kind: string; readonly noun: string },
+  sources: readonly RowSource[],
+  context: readonly (KindDescriptor & { readonly key: string })[],
+  count: number,
+  providers?: ProvidersObjects,
+): ListNotices {
+  const failed = sources.flatMap((source) => sourceNotices(state, rows, source, sources, count));
+  const read = sources.flatMap((source) => (source.key === undefined ? [] : [{ ...source, key: source.key }]));
+
+  return {
+    inPlaceOfRows: count === 0 ? failed[0] : undefined,
+    overList: [
+      ...(count === 0 ? failed.slice(1) : failed),
+      ...contextNotices(state, context, rows.noun),
+      ...notFollowedNotices(state, read, context, providers),
+    ],
+    notCounted: count === 0 && failed.length > 0,
+  };
 }

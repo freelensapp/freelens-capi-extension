@@ -4,17 +4,18 @@
  */
 
 // What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), that of the MachineDeployments
-// (SPEC-0009) and that of the MachinePools (SPEC-0010), in one place, so that a change of one of these rules is made
-// once (SPEC-0010, "Notes and deviations"):
+// (SPEC-0009), that of the MachinePools (SPEC-0010) and that of the control planes of every provider (SPEC-0011), in one
+// place, so that a change of one of these rules is made once (SPEC-0010, "Notes and deviations"):
 //
-// - Around the rows, the head of a column, whether the cluster serves the kind of the page, from the registry of the
-//   host and its store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of
-//   a filter, that by Cluster among them, in the header of the list (SPEC-0008, P2; SPEC-0009, P10) and the customizer
-//   of that header, and what the list says in the place of its rows when it is ready with none (SPEC-0008, "Notes and
+// - Around the rows, the head of a column, whether the cluster serves a kind, from the registry of the host and its
+//   store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of a filter,
+//   that by Cluster among them, in the header of the list (SPEC-0008, P2; SPEC-0009, P10) and the customizer of that
+//   header, and what the list says in the place of its rows when it is ready with none (SPEC-0008, "Notes and
 //   deviations", the words of the Empty state; SPEC-0009, P15).
 // - Behind the rows, the model of a list, which keeps its reads and the indexes of its context for the mount of its page,
 //   and what the page does with those reads from its effects.
-// - In the rows, the cells that the lists draw alike: the Cluster, the activities and the health.
+// - In the rows, the cells that the lists draw alike: the Cluster, the activities, the health and the headline of the
+//   status; the Status of a MachinePool is a cell of its own (SPEC-0010, "The list").
 //
 // Each takes the kind, the noun and the prefix of the test ids of its page, and the class names of the stylesheet of its
 // page, which keeps the rules. Which objects are of a Cluster, `src/common/views/cluster-filter.ts` says.
@@ -22,7 +23,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
 import { useEffect, useState } from "react";
-import { availabilityOf, CLUSTER_GROUP } from "../../common/views/availability";
+import { availabilityOf, CLUSTER_GROUP, CLUSTER_VERSION } from "../../common/views/availability";
 import { contextVersions, indexContext, StatusMemo } from "../../common/views/context";
 import { isLoaded } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
@@ -37,7 +38,7 @@ import { replaceCount } from "./clusters-page-v1beta2";
 import type { ReactElement, ReactNode } from "react";
 
 import type { Availability } from "../../common/views/availability";
-import type { ActivityCell, HealthCell } from "../../common/views/cluster-cells";
+import type { ActivityCell, FlatLine, HealthCell, StatusCell } from "../../common/views/cluster-cells";
 import type { ContextIndex, ContextObjects } from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
 import type { ReadsState } from "../../common/views/read-state";
@@ -65,55 +66,67 @@ export function head(title: string, testId: string) {
   );
 }
 
-// The versions of the group of Cluster API at which the host registered an API of a kind, from its registry, which
-// sends no request (SPEC-0004, P20).
-function versionsOf(kind: string): string[] {
+// The versions of its group at which the host registered an API of a kind, from its registry, which sends no request
+// (SPEC-0004, P20).
+function versionsOf(kind: string, group: string): string[] {
   const versions: string[] = [];
 
   Renderer.K8sApi.apiManager.getApi((api) => {
     const apiVersion = api.apiVersionWithGroup ?? "";
 
-    if (api.kind === kind && apiVersion.startsWith(`${CLUSTER_GROUP}/`)) {
-      versions.push(apiVersion.slice(CLUSTER_GROUP.length + 1));
-    }
+    if (api.kind === kind && apiVersion.startsWith(`${group}/`)) versions.push(apiVersion.slice(group.length + 1));
     return false;
   });
   return versions;
 }
 
 // Whether the cluster serves a kind of Cluster API at `v1beta2`, in the four cases of SPEC-0004, P20, from the APIs
-// that the host registers and from its store of definitions, by the name of the definition of the kind (SPEC-0001, A2).
-export function kindAvailability(kind: string, definitionName: string): Availability {
+// that the host registers and from its store of definitions, by the name of the definition of the kind (SPEC-0001, A2);
+// the group is that of the Clusters unless the kind has another, as the KubeadmControlPlane has.
+export function kindAvailability(kind: string, definitionName: string, group = CLUSTER_GROUP): Availability {
   const store = Renderer.K8sApi.crdStore;
 
   return availabilityOf({
     definitions: store.failedLoading ? "failed" : store.isLoaded ? "loaded" : "loading",
     hasClusterDefinition: store.items.some((definition) => definition.getName() === definitionName),
-    clusterVersions: versionsOf(kind),
+    clusterVersions: versionsOf(kind, group),
   });
 }
 
 // A case of SPEC-0004, P20 in which the page shows no list.
 export type NotListed = Exclude<Availability, { state: "list" }>;
 
-// What a state before the list says (SPEC-0004, P20), for a kind and its plural.
+// That a cluster serves a kind at older versions alone (SPEC-0004, P20), for its plural and its group, as one text:
+// the page of the control planes says it of the KubeadmControlPlanes in a notice over its list (SPEC-0011, "The page
+// and its sidebar entry").
+export function olderVersionWords(versions: readonly string[], noun: string, group = CLUSTER_GROUP): string {
+  return `This cluster serves ${noun} at ${versions.join(", ")} alone, which this extension does not read: it reads ${group}/${CLUSTER_VERSION}, which came with Cluster API v1.11`;
+}
+
+// What a state before the list says (SPEC-0004, P20), for a kind of the group of the Clusters and its plural.
 export function kindAvailabilityWords(state: NotListed, kind: string, noun: string): ReactNode {
+  const served = `${CLUSTER_GROUP}/${CLUSTER_VERSION}`;
+
   switch (state.state) {
     case "checking":
       return "Checking whether this cluster serves Cluster API";
     case "not-installed":
       return (
         <>
-          Cluster API is not installed in this cluster: it serves no {kind} at <code>cluster.x-k8s.io/v1beta2</code>
+          Cluster API is not installed in this cluster: it serves no {kind} at <code>{served}</code>
         </>
       );
-    case "older":
+    case "older": {
+      const [before, after] = olderVersionWords(state.versions, noun).split(served);
+
       return (
         <>
-          This cluster serves {noun} at {state.versions.join(", ")} alone, which this extension does not read: it reads{" "}
-          <code>cluster.x-k8s.io/v1beta2</code>, which came with Cluster API v1.11
+          {before}
+          <code>{served}</code>
+          {after}
         </>
       );
+    }
   }
 }
 
@@ -377,14 +390,15 @@ export function useKindListReads(
 // The cells below take in `cellTestId` the prefix of the test ids of the cells of a row, such as `capi-machine`.
 
 // The Cluster of an object (SPEC-0008, "The list", Cluster): a link to its details on the page of the Clusters when
-// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18).
+// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18). With no tooltip the host gives
+// the cell its own text, whole.
 export function ClusterCellView({
   cell,
   open,
   cellTestId,
   classes,
 }: {
-  cell: { readonly text: string; readonly link: boolean; readonly tooltip: string | undefined };
+  cell: { readonly text: string; readonly link: boolean; readonly tooltip: ReactElement | string | undefined };
   open: () => void;
   cellTestId: string;
   classes: { readonly nameButton: string; readonly link: string };
@@ -485,5 +499,45 @@ export function HealthCellView({
         <MarkView mark={{ word: "stale", tone: "vague" }} data-testid={`${cellTestId}-stale`} />
       )}
     </MarksCell>
+  );
+}
+
+// The lines of a message of the project, one after the other, each nested by its indentation (SPEC-0004, P11).
+export function MessageLines({ lines }: { lines: readonly FlatLine[] }) {
+  return (
+    <>
+      {lines.map((line, index) => (
+        <div key={`line-${index}`} style={{ paddingLeft: `${line.indentation / 2}em` }}>
+          {line.text}
+        </div>
+      ))}
+    </>
+  );
+}
+
+// The Status of an object that a condition sums up: the headline of the message of that condition, else its reason,
+// with the whole message in the tooltip, each line as the project nests it (SPEC-0004, P11); N/A while the object
+// writes no such condition, with why, `none`, in the tooltip.
+export function HeadlineCellView({
+  cell,
+  none,
+  cellTestId,
+  classes,
+}: {
+  cell: StatusCell;
+  none: string | undefined;
+  cellTestId: string;
+  classes: { readonly tooltip: string };
+}) {
+  const tooltip = cell.reported ? (
+    <div className={classes.tooltip}>{cell.lines.length === 0 ? cell.text : <MessageLines lines={cell.lines} />}</div>
+  ) : (
+    none
+  );
+
+  return (
+    <WithTooltip tooltip={tooltip} expandable={false} data-testid={`${cellTestId}-status`}>
+      {cell.text}
+    </WithTooltip>
   );
 }

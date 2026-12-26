@@ -3291,11 +3291,13 @@ No question is open.
        resource of the core group over the whole cluster, and for one store
        alone where its list over the whole cluster failed, the namespaces of the
        filter are read one by one. The stores read so are followed in the order
-       of the layout, the rows first, in what the stores of one watch leave of
-       the budget; the first that does not fit, and each after it, is read once
-       and not subscribed, but where the answer to another makes room between
-       the two (below). A kind is followed in every namespace of the load or in
-       none, since one followed in part would take words for each namespace;
+       of the layout, the rows first, and on the page of the control planes the
+       Clusters, which name some of them, before them (SPEC-0011, "Notes and
+       deviations"), in what the stores of one watch leave of the budget; the
+       first that does not fit, and each after it, is read once and not
+       subscribed, but where the answer to another makes room between the two
+       (below). A kind is followed in every namespace of the load or in none,
+       since one followed in part would take words for each namespace;
   - so P19 reads as follows. The adapter "passes to the store of the host,
     unchanged, those that read", but for the two members that 2 and 3 name:
     `loadAll`, which 2 gives other namespaces, and `subscribe`, which 3 leaves
@@ -3335,7 +3337,9 @@ No question is open.
     namespaces or fewer to have every kind followed." Where the rows do not fit
     either, from about 200 namespaces, the notice of the list says it of the
     list, "namespace by namespace", and names the other kinds in a line of its
-    own, so that the page has one notice, with one reason and one way out. The
+    own, so that the page has one notice, with one reason and one way out; the
+    page of the control planes, whose rows are of several kinds, names each of
+    those as a kind in its one notice (SPEC-0011, "Notes and deviations"). The
     notice of P34, of a list read over the whole cluster, says that "a selection
     that leaves out a namespace is read and watched namespace by namespace" only
     where every such selection is within the budget; past it, and for a list of
@@ -3383,10 +3387,10 @@ No question is open.
     default; how long it takes on a large cluster is not measured;
   - what stays: a page of the host has no budget, and one with two stores meets
     the limit from about 123 namespaces by the same count, not measured. It is
-    the host's to correct. And the details of a MachineDeployment, which read
-    the row of their page alone until the fourth pull request of SPEC-0009, show
-    what the page read once where it does not follow a kind, under the notice of
-    the page;
+    the host's to correct. And the details of a MachineDeployment, until the
+    fourth pull request of SPEC-0009, and those of a control plane, until the
+    sixth of SPEC-0011, read the row of their page alone, and show what the page
+    read once where it does not follow a kind, under the notice of the page;
   - the restricted session holds 3 at the end of its case 4 ("In Freelens, on
     the definitions and the fixtures"), whose identity may not watch every
     resource of the core group: the namespaces of every state chosen one by one,

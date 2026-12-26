@@ -525,6 +525,71 @@ describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
   });
 });
 
+// The list of the control planes has eleven columns, too many for a narrow window unless those of state shrink too, as
+// in the lists of the Machines and of the MachinePools (SPEC-0011, "Notes and deviations", the widths of the list).
+// Its columns share the width of a row, which is that of the list, 973 px in a window 1280 px wide and 717 px in one
+// 1024 px wide, less the 16 px of the scrollbar of the list, the 16 px of the padding of the row and the 55 px of its
+// cell of the menu, at 14 px to the em, as measured on the page in Freelens 2.1.0.
+describe("the columns of the list of the control planes (SPEC-0011, The list; SPEC-0004, P7)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "control-planes-page.module.scss"), "utf8"));
+  const page = readFileSync(join(RENDERER, "pages", "control-planes-page.tsx"), "utf8");
+  const besideThem = 16 + 16 + 55;
+  const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
+
+  it("have a rule each, for the class that the page gives them", () => {
+    const given = [...page.matchAll(/className: styles\.(\w+) \}/g)].map((match) => match[1]);
+
+    expect(given).toHaveLength(11);
+    expect([...columns.keys()].sort()).toEqual(given.sort());
+  });
+
+  it("all shrink but the Age, which has one width in every window", () => {
+    for (const name of [...columns.keys()].filter((column) => column !== "age")) {
+      expect(shrinkOf(name), name).toBeGreaterThan(0);
+    }
+    expect(columns.get("age")).toMatchObject({ grow: 0, shrink: 0 });
+  });
+
+  it("give their room the namespace first, and the Activity and the Condition after those of the domain but the Version", () => {
+    for (const name of [...columns.keys()].filter((column) => column !== "namespace")) {
+      expect(shrinkOf("namespace"), name).toBeGreaterThan(shrinkOf(name));
+    }
+    for (const name of ["name", "namespace", "cluster", "kind", "replicas", "initialized"]) {
+      expect(shrinkOf("activity"), name).toBeLessThan(shrinkOf(name));
+      expect(shrinkOf("condition"), name).toBeLessThan(shrinkOf(name));
+    }
+  });
+
+  it("fit at their bases in a row of a window 1280 px wide, so that none has less than its basis there", () => {
+    const bases = [...columns.values()].map((column) => pixelsOf(column.basis));
+
+    expect(sumOf(bases) + besideThem).toBeLessThanOrEqual(973);
+  });
+
+  it("fit at their smallest in a row of a window 1024 px wide, so that the list does not scroll sideways", () => {
+    expect(sumOf([...columns.values()].map(smallestOf)) + besideThem).toBeLessThanOrEqual(717);
+  });
+
+  // The words that the first widths of the list cut in a window 1280 px wide, with the pixels from which a cell shows
+  // each whole, as measured: the word, the padding of its cell and, around a health, the badge of its mark.
+  it.each([
+    ["Unhealthy", "condition", 93],
+    ["Available", "status", 73],
+    ["Initialized", "initialized", 75.5],
+  ])('hold "%s" whole at the basis of the column %s, from %s px', (_word, name, pixels) => {
+    expect(pixelsOf(columns.get(name)?.basis)).toBeGreaterThanOrEqual(pixels);
+  });
+
+  // In a window 1024 px wide the Condition is at its minimum, which holds the longest health but "Unhealthy".
+  it('hold "Degraded" whole at the minimum of the column condition, from 90.5 px', () => {
+    const condition = columns.get("condition");
+
+    if (condition === undefined) throw new Error("No rule for the column condition");
+    expect(smallestOf(condition)).toBeGreaterThanOrEqual(90.5);
+  });
+});
+
 // The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fill, minmax(<n>px, 1fr))`.
 function gridMinimumOf(declarations: string): number {
   const match = /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);

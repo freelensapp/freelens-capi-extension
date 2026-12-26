@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { detailsAddressOf, parseDetailsAddress } from "./details-address";
+import { fixtureSet, STATES } from "../../../test/fixture-sets";
+import { detailsAddressOf, objectAddressOf, parseDetailsAddress, parseObjectAddress } from "./details-address";
 
 // The parameter `details` of the page of the Clusters (SPEC-0004, P6): `<namespace>/<name>` of the Cluster whose details
 // are open, and a value that is not a namespace, a DNS-1123 label, and a name, a DNS-1123 subdomain, joined by one `/`
-// names no Cluster, as written.
+// names no Cluster, as written. That of a page of several kinds names the group and the kind too (SPEC-0011, P7).
 
 describe("the address of the details of a Cluster (P6)", () => {
   it("is closed when the parameter is empty or not there", () => {
@@ -54,4 +55,91 @@ describe("the address of the details of a Cluster (P6)", () => {
       name: "a.name-2",
     });
   });
+});
+
+describe("the address of the details of an object of a page of several kinds (SPEC-0011, P7)", () => {
+  it("is closed when the parameter is empty or not there", () => {
+    expect(parseObjectAddress("")).toEqual({ state: "closed" });
+    expect(parseObjectAddress(undefined)).toEqual({ state: "closed" });
+  });
+
+  it("names an object by its group, its kind, its namespace and its name, joined by one slash each", () => {
+    const address = "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy/a.name-2";
+    const object = {
+      group: "controlplane.cluster.x-k8s.io",
+      kind: "KamajiControlPlane",
+      namespace: "freelens-capi-kamaji-healthy",
+      name: "a.name-2",
+    };
+
+    expect(parseObjectAddress(address)).toEqual({ state: "object", ...object });
+    expect(objectAddressOf(object)).toBe(address);
+  });
+
+  it("gives back every object of the fixtures that has a group and a namespace, as it was given", () => {
+    const objects = STATES.flatMap((state) => fixtureSet(state)).flatMap(({ apiVersion, kind, metadata }) => {
+      const [group, version] = apiVersion.split("/");
+      const { namespace, name } = metadata;
+
+      return version === undefined || namespace === undefined || name === undefined
+        ? []
+        : [{ group, kind, namespace, name }];
+    });
+
+    expect(new Set(objects.map(({ kind }) => kind))).toContain("KamajiControlPlane");
+    for (const object of objects) {
+      expect(parseObjectAddress(objectAddressOf(object))).toEqual({ state: "object", ...object });
+    }
+  });
+
+  it.each([
+    // Of two, of three and of five parts, the address of a Cluster among them.
+    ["a-namespace/a-name"],
+    ["AKind/a-namespace/a-name"],
+    ["a.group/AKind/a-namespace/a-name/more"],
+    ["a.group/AKind/a-namespace/a-name/"],
+    // A part that is empty.
+    ["///"],
+    ["/AKind/a-namespace/a-name"],
+    ["a.group//a-namespace/a-name"],
+    ["a.group/AKind//a-name"],
+    ["a.group/AKind/a-namespace/"],
+    // Dot segments, in each part.
+    ["../AKind/a-namespace/a-name"],
+    ["a.group/../a-namespace/a-name"],
+    ["a.group/AKind/../a-name"],
+    ["a.group/AKind/a-namespace/.."],
+    ["a.group/AKind/a-namespace/."],
+    // Not a DNS-1123 subdomain as a group or a name, or not a DNS-1123 label as a namespace.
+    ["A.group/AKind/a-namespace/a-name"],
+    ["a group/AKind/a-namespace/a-name"],
+    [`${"a".repeat(254)}/AKind/a-namespace/a-name`],
+    ["a.group/AKind/a.namespace/a-name"],
+    ["a.group/AKind/Upper/a-name"],
+    ["a.group/AKind/a-namespace/A-name"],
+    ["a.group/AKind/a-namespace/a_name"],
+    // Not the kind of a definition: letters, digits and "-", from a letter to a letter or a digit, 63 at most.
+    ["a.group/A.Kind/a-namespace/a-name"],
+    ["a.group/A Kind/a-namespace/a-name"],
+    ["a.group/A_Kind/a-namespace/a-name"],
+    ["a.group/2Kind/a-namespace/a-name"],
+    ["a.group/-Kind/a-namespace/a-name"],
+    ["a.group/Kind-/a-namespace/a-name"],
+    [`a.group/${"K".repeat(64)}/a-namespace/a-name`],
+  ])("names no object with %s, kept as written", (value) => {
+    expect(parseObjectAddress(value)).toEqual({ state: "invalid", value });
+  });
+
+  it.each([["K"], ["aKind"], ["A-Kind2"], ["K".repeat(63)]])(
+    "takes the kind %s, in mixed case, of digits and dashes too",
+    (kind) => {
+      expect(parseObjectAddress(`a.group/${kind}/a-namespace/a-name`)).toEqual({
+        state: "object",
+        group: "a.group",
+        kind,
+        namespace: "a-namespace",
+        name: "a-name",
+      });
+    },
+  );
 });

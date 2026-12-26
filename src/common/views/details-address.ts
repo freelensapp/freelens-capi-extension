@@ -44,3 +44,52 @@ export function parseDetailsAddress(value: string | undefined): DetailsAddress {
 export function detailsAddressOf(namespace: string, name: string): string {
   return `${namespace}/${name}`;
 }
+
+// The address of the details of an object on a page that lists objects of several kinds (SPEC-0011, P7), where two of
+// them in one namespace can share a name: `<group>/<Kind>/<namespace>/<name>`, the four joined by one `/` each. The
+// group is a DNS-1123 subdomain, and the namespace and the name are those of the address of a Cluster; the kind is what
+// the API server takes as the kind of a definition, a DNS-1035 label once lowercased, in mixed case
+// (kubernetes/apiextensions-apiserver v0.36.0, pkg/apis/apiextensions/validation/validation.go:793-794). A value of any
+// other form names no object: the details say so, with the value as written, and nothing is read for it. Whether an
+// object of that kind, or of that name, is there is for the page to say, once it has read its kinds.
+
+export type ObjectAddress =
+  // No details are open.
+  | { readonly state: "closed" }
+  | {
+      readonly state: "object";
+      readonly group: string;
+      readonly kind: string;
+      readonly namespace: string;
+      readonly name: string;
+    }
+  // A value that names no object, as written.
+  | { readonly state: "invalid"; readonly value: string };
+
+// A DNS-1035 label in mixed case, of at most 63 characters: letters, digits and `-`, starting with a letter and ending
+// with a letter or a digit.
+const KIND = /^[A-Za-z]([-A-Za-z0-9]*[A-Za-z0-9])?$/;
+
+function isKind(value: string): boolean {
+  return value.length <= 63 && KIND.test(value);
+}
+
+export function parseObjectAddress(value: string | undefined): ObjectAddress {
+  if (value === undefined || value === "") return { state: "closed" };
+
+  const [group, kind, namespace, name, ...rest] = value.split("/");
+
+  if (name === undefined || rest.length > 0) return { state: "invalid", value };
+  if (!isName(group) || !isKind(kind) || !isNamespace(namespace) || !isName(name)) return { state: "invalid", value };
+  return { state: "object", group, kind, namespace, name };
+}
+
+// The value of the parameter for an object.
+export function objectAddressOf(object: {
+  readonly group: string;
+  readonly kind: string;
+  readonly namespace: string;
+  readonly name: string;
+}): string {
+  return [object.group, object.kind, object.namespace, object.name].join("/");
+}

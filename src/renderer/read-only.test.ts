@@ -13,10 +13,10 @@
 // of a Machine through the one function that leaves the KubeadmConfig out; and so do, for a MachinePool, its page, its
 // details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12): the page of
 // the MachineDeployments names no such kind for a list either, and takes the references of a MachineDeployment through
-// the one function that leaves it out. And the "Safety" of SPEC-0017: one module names the API, the store or the model
-// of the Events of the host, `events-read.ts`, and one reads what an Event says, `events.ts` of the views, which gives
-// no message but through `shownMessage`. The test reads the files with the modules of Node, which tests may import
-// (AGENTS.md, "Biome").
+// the one function that leaves it out. The page of the control planes is held to the same rule (SPEC-0011, P13). And the
+// "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the host, `events-read.ts`,
+// and one reads what an Event says, `events.ts` of the views, which gives no message but through `shownMessage`. The
+// test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -351,6 +351,23 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
   },
 ];
 
+// The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:
+// the page, its drawer and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a list, and
+// follow no reference of a Machine or of a pool. What the page reads of another provider is what a Cluster names as its
+// control plane, never another kind of Cluster API, which the cases of `reads/page-stores.test.ts` and of
+// `pages/control-planes-page.test.tsx` prove by behaviour. The rule on the KubeadmControlPlaneTemplates comes with the
+// eighth pull request of the spec, which reads one of them.
+const CONTROL_PLANE_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "control-planes-page.tsx"), references: false },
+  { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function controlPlanePageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -643,6 +660,20 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     ]);
   });
 
+  it.each(
+    CONTROL_PLANE_READS.map((part) => [
+      `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`,
+      part,
+    ]),
+  )("are named for a list nowhere in the page of the control planes (SPEC-0011, P13): %s", (_name, part) => {
+    const code = partOf(modules, part as ModulePart);
+
+    expect(code).toBeDefined();
+    expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+    expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+    expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+  });
+
   it("are left out of the references by which those reads find what a MachinePool names, which the tree keeps (SPEC-0010, P11)", () => {
     const pool = {
       apiVersion: "cluster.x-k8s.io/v1beta2",
@@ -882,6 +913,8 @@ describe("the patterns of the check, each on a line written for it", () => {
     ['const users = spec["users"];'],
     ["interface Spec { joinConfiguration?: unknown }"],
     ["const { initConfiguration } = spec;"],
+    // The mistake that a model of the KubeadmControlPlane could make (SPEC-0011, P3, "Safety").
+    ["export interface KubeadmControlPlaneSpec { kubeadmConfigSpec?: unknown }"],
   ])("finds a field of R3.36 in %s", (line) => {
     expect(SECRET_FIELD.test(line)).toBe(true);
   });

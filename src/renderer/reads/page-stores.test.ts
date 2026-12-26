@@ -4,23 +4,29 @@
 // provider that the references of the rows name, each store once.
 
 import { runInAction } from "mobx";
-import { beforeEach, describe, expect, it } from "vitest";
-import { fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { host } from "../../../test/freelens-extensions";
 import {
+  APIS,
   DEFINITIONS,
   DEV_CLUSTERS,
   DEV_DEFINITIONS,
   definition,
   FakeStore,
   KAMAJI_CONTROL_PLANES,
+  OLDER_KUBEADM_CONTROL_PLANES_API,
   OTHER_BOOTSTRAP_API,
   OTHER_BOOTSTRAP_DEFINITION,
+  OTHER_CONTROL_PLANE_API,
+  OTHER_CONTROL_PLANE_DEFINITION,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { resolveReference } from "../../common/views/references";
 import { DefinitionReads } from "./definitions";
 import {
+  controlPlanePageKinds,
   machineDeploymentPageKinds,
   machineDeploymentsKind,
   machinePageKinds,
@@ -29,6 +35,7 @@ import {
   pageKinds,
 } from "./page-stores";
 
+import type { ApiName } from "../../../test/host-stores";
 import type { KubeObjectData } from "../../common/status/index";
 import type { PageStore } from "./page-stores";
 
@@ -692,4 +699,240 @@ describe("the kinds of the list of the MachineDeployments (SPEC-0009, What the v
     expect(unknown.templates.get(DEV_TEMPLATE)?.resolution).toMatchObject({ state: "unresolved" });
     expect(unknown.referenceIds).toEqual([DEV_TEMPLATE]);
   });
+});
+
+// The kinds that the page of the control planes reads (SPEC-0011, P1, "What the view reads", "The reads"): the Clusters,
+// whose store is that of the layout, the KubeadmControlPlanes through their model, the control planes of the other
+// providers that the Clusters name, each at the version of its contract, the Machines and the MachineHealthChecks.
+describe("the kinds of the list of the control planes (SPEC-0011, What the view reads, The reads, P1)", () => {
+  const KUBEADM = "controlplane.cluster.x-k8s.io/KubeadmControlPlane";
+  const KAMAJI = "controlplane.cluster.x-k8s.io/KamajiControlPlane";
+  const OTHER = "controlplane.dev.example/ExampleControlPlane";
+  const NAMES = Object.keys(APIS) as ApiName[];
+
+  // The host of a cluster that serves two more kinds of control plane, that of Kamaji and one at the contract
+  // `v1beta1`, with their definitions, and, to see that the page reads none of them, the KubeadmConfigs, their
+  // templates and the KubeadmControlPlaneTemplates.
+  function serveControlPlanes(names: readonly ApiName[] = NAMES) {
+    const templatesApi = {
+      ...APIS.kubeadmControlPlanes,
+      kind: "KubeadmControlPlaneTemplate",
+      apiBase: `${APIS.kubeadmControlPlanes.apiBase.replace("kubeadmcontrolplanes", "kubeadmcontrolplanetemplates")}`,
+    };
+    const provider = {
+      kamajiControlPlanes: new FakeStore(TREE_APIS.kamajiControlPlanes),
+      others: new FakeStore(OTHER_CONTROL_PLANE_API),
+      kubeadmConfigs: new FakeStore(TREE_APIS.kubeadmConfigs),
+      kubeadmConfigTemplates: new FakeStore(TREE_APIS.kubeadmConfigTemplates),
+      controlPlaneTemplates: new FakeStore(templatesApi),
+    };
+
+    host.reset();
+    stores = serve(names, [...DEFINITIONS, DEV_CLUSTERS, KAMAJI_CONTROL_PLANES, OTHER_CONTROL_PLANE_DEFINITION]);
+    for (const store of Object.values(provider)) host.registerApi(store.api, store);
+    return provider;
+  }
+
+  // A Cluster that names a control plane.
+  function naming(apiGroup: string, kind: string, name: string): KubeObjectData {
+    return {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "Cluster",
+      metadata: { name, namespace: "default" },
+      spec: { controlPlaneRef: { apiGroup, kind, name } },
+    } as KubeObjectData;
+  }
+
+  function kindsFor(clusterItems: readonly KubeObjectData[], definitions = new DefinitionReads()) {
+    return controlPlanePageKinds(clusterItems, stores.clusters as unknown as PageStore, definitions);
+  }
+
+  function clustersOf(...states: readonly string[]): KubeObjectData[] {
+    return states.flatMap((state) => ofKind<KubeObjectData>(fixtureSet(state), "Cluster"));
+  }
+
+  it("are the Clusters, the KubeadmControlPlanes, the control planes of the other providers that the Clusters name, the Machines and the MachineHealthChecks, with what each feeds, the store of the Clusters first and each store once", () => {
+    const provider = serveControlPlanes();
+    // Two Clusters name a KubeadmControlPlane, and two a KamajiControlPlane: each kind once.
+    const kinds = kindsFor(clustersOf("healthy", "paused", "kamaji-healthy", "kamaji-upgrading"));
+
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.noun, kind.feeds])).toEqual([
+      ["Cluster", "Clusters", "control-plane-clusters"],
+      ["KubeadmControlPlane", "KubeadmControlPlanes", "kubeadm-control-planes"],
+      ["KamajiControlPlane", "KamajiControlPlane objects", "provider-control-planes"],
+      ["Machine", "Machines", "machines"],
+      ["MachineHealthCheck", "MachineHealthChecks", "health-checks"],
+    ]);
+    expect([kinds.clusters.store, kinds.machines.store, kinds.healthChecks.store]).toEqual([
+      stores.clusters,
+      stores.machines,
+      stores.healthChecks,
+    ]);
+    expect(kinds.stores).toEqual([
+      stores.clusters,
+      stores.kubeadmControlPlanes,
+      provider.kamajiControlPlanes,
+      stores.machines,
+      stores.healthChecks,
+    ]);
+    // The kind of another provider at the version of its contract, `v1alpha2` for a KamajiControlPlane (SPEC-0028, K2).
+    expect([...kinds.controlPlanes.keys()]).toEqual([KUBEADM, KAMAJI]);
+    expect(kinds.controlPlanes.get(KAMAJI)?.store).toBe(provider.kamajiControlPlanes);
+    expect(kinds.controlPlanes.get(KAMAJI)?.resolution).toMatchObject({
+      state: "resolved",
+      apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+      contract: "v1beta2",
+      provider: "control-plane-kamaji",
+    });
+  });
+
+  it("hold the KubeadmControlPlanes with no Cluster that names one, first of the control planes, resolved with no read of their definition", () => {
+    serveControlPlanes();
+
+    const definitions = new DefinitionReads();
+    const asked = vi.spyOn(definitions, "readOf");
+    const none = kindsFor([], definitions);
+
+    expect([...none.controlPlanes.keys()]).toEqual([KUBEADM]);
+    expect(none.controlPlanes.get(KUBEADM)?.store).toBe(stores.kubeadmControlPlanes);
+    expect(none.referenceIds).toEqual([]);
+
+    // Named after another kind, it stays first, and no definition of it is asked for: neither from the store of
+    // definitions nor, by `referenceIds`, with a GET.
+    const named = kindsFor([...clustersOf("kamaji-healthy"), ...clustersOf("healthy")], definitions);
+
+    expect([...named.controlPlanes.keys()]).toEqual([KUBEADM, KAMAJI]);
+    expect(named.referenceIds).toEqual([KAMAJI]);
+    expect(asked.mock.calls).toEqual([["controlplane.cluster.x-k8s.io", "KamajiControlPlane"]]);
+    // What the page knows of the kind is what its definition says, with the labels of the release, so that a Cluster of
+    // its page and this page give the status model the same context.
+    expect(named.controlPlanes.get(KUBEADM)?.resolution).toEqual({
+      ...resolveReference(
+        { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane", name: "" },
+        new DefinitionReads().readOf("controlplane.cluster.x-k8s.io", "KubeadmControlPlane"),
+      ),
+      state: "resolved",
+    });
+  });
+
+  it("read a kind at the contract v1beta1 at the version that its label gives, and sort the kinds whose definitions the page asks for", () => {
+    const provider = serveControlPlanes();
+    const clusters = [
+      naming("controlplane.dev.example", "ExampleControlPlane", "one"),
+      naming("controlplane.dev.example", "ExampleControlPlane", "two"),
+      naming("controlplane.cluster.x-k8s.io", "KamajiControlPlane", "three"),
+    ];
+    const kinds = kindsFor(clusters);
+
+    expect([...kinds.controlPlanes.keys()]).toEqual([KUBEADM, OTHER, KAMAJI]);
+    expect(kinds.controlPlanes.get(OTHER)?.store).toBe(provider.others);
+    expect(kinds.controlPlanes.get(OTHER)).toMatchObject({
+      group: "controlplane.dev.example",
+      resource: "examplecontrolplanes",
+      resolution: {
+        state: "resolved",
+        apiVersion: "controlplane.dev.example/v1alpha3",
+        contract: "v1beta1",
+        provider: "control-plane-example",
+      },
+    });
+    expect(kinds.referenceIds).toEqual([KAMAJI, OTHER]);
+    expect(kinds.stores.filter((store) => store === (provider.others as unknown))).toHaveLength(1);
+  });
+
+  it("keep a kind whose definition is pending, or that the cluster does not serve, with its resolution and no store", () => {
+    serveControlPlanes();
+    runInAction(() => {
+      host.crdStore.isLoaded = false;
+      host.crdStore.items = [];
+    });
+
+    const pending = kindsFor(clustersOf("kamaji-healthy"));
+
+    expect(pending.controlPlanes.get(KAMAJI)?.store).toBeUndefined();
+    expect(pending.controlPlanes.get(KAMAJI)?.resolution).toMatchObject({ state: "pending" });
+    // The KubeadmControlPlanes wait for no definition.
+    expect(pending.controlPlanes.get(KUBEADM)?.resolution).toMatchObject({ state: "resolved" });
+    expect(pending.stores).toEqual([
+      stores.clusters,
+      stores.kubeadmControlPlanes,
+      stores.machines,
+      stores.healthChecks,
+    ]);
+
+    serveControlPlanes();
+
+    const unknown = kindsFor([naming("controlplane.dev.example", "AbsentControlPlane", "one")]);
+
+    expect(unknown.controlPlanes.get("controlplane.dev.example/AbsentControlPlane")).toMatchObject({
+      store: undefined,
+      resolution: { state: "unresolved", reason: "not-served" },
+    });
+  });
+
+  it("have no store of the KubeadmControlPlanes that the cluster serves at v1beta1 alone, whose store the host has", () => {
+    const older = new FakeStore(OLDER_KUBEADM_CONTROL_PLANES_API);
+
+    serveControlPlanes(NAMES.filter((name) => name !== "kubeadmControlPlanes"));
+    host.registerApi(OLDER_KUBEADM_CONTROL_PLANES_API, older);
+
+    const kinds = kindsFor(clustersOf("healthy"));
+
+    expect(kinds.controlPlanes.get(KUBEADM)?.store).toBeUndefined();
+    expect(kinds.stores).toEqual([stores.clusters, stores.machines, stores.healthChecks]);
+    expect(kinds.stores).not.toContain(older);
+    expect(kinds.referenceIds).toEqual([]);
+  });
+
+  it("name no KubeadmConfig, no KubeadmConfigTemplate and no KubeadmControlPlaneTemplate, and no kind that no rule of a control plane reads, with every set of the fixtures", () => {
+    const provider = serveControlPlanes();
+    const kinds = kindsFor(clustersOf(...STATES));
+
+    expect(kinds.readKinds.map((kind) => kind.kind)).toEqual([
+      "Cluster",
+      "KubeadmControlPlane",
+      "KamajiControlPlane",
+      "Machine",
+      "MachineHealthCheck",
+    ]);
+    for (const store of [
+      provider.kubeadmConfigs,
+      provider.kubeadmConfigTemplates,
+      provider.controlPlaneTemplates,
+      stores.machineSets,
+      stores.machineDeployments,
+      stores.machinePools,
+      stores.clusterClasses,
+      stores.coreProviders,
+      stores.devClusters,
+    ]) {
+      expect(store).toBeDefined();
+      expect(kinds.stores).not.toContain(store);
+    }
+  });
+
+  // The API server takes a Cluster that names either, since nothing of it checks the kind of the reference.
+  it.each([
+    { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlaneTemplate" },
+    { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig" },
+  ])(
+    "leave out the $kind that a Cluster names as its control plane, with no store and no read of its definition",
+    ({ apiGroup, kind }) => {
+      const provider = serveControlPlanes();
+      const definitions = new DefinitionReads();
+      const asked = vi.spyOn(definitions, "readOf");
+      const kinds = kindsFor([naming(apiGroup, kind, "one"), ...clustersOf("kamaji-healthy")], definitions);
+
+      expect([...kinds.controlPlanes.keys()]).toEqual([KUBEADM, KAMAJI]);
+      expect(kinds.referenceIds).toEqual([KAMAJI]);
+      expect(kinds.stores).toEqual([
+        stores.clusters,
+        stores.kubeadmControlPlanes,
+        provider.kamajiControlPlanes,
+        stores.machines,
+        stores.healthChecks,
+      ]);
+      expect(asked.mock.calls).toEqual([["controlplane.cluster.x-k8s.io", "KamajiControlPlane"]]);
+    },
+  );
 });
