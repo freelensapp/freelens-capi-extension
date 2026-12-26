@@ -262,6 +262,23 @@ describe("what the sessions of the tree decide", () => {
     ]);
   });
 
+  it("take Not read in the cell Events of every object while the events are refused, the rows that are no object and those not read as they are otherwise (SPEC-0017, P12)", () => {
+    const { rows } = readRows("healthy", {
+      failures: { "bootstrap.cluster.x-k8s.io/KubeadmConfig": [{ refused: true, message: "forbidden" }] },
+    });
+    const unread = rows.map((row) => (row.events === "None" ? { ...row, events: "Not read" } : row));
+    const cluster = "Cluster freelens-capi-healthy";
+
+    expect(rows.some((row) => row.events === "None")).toBe(true);
+    expect(eventsProblems(unread, "Not read")).toEqual([]);
+    expect(eventsProblems(withRow(unread, cluster, { events: "None" }), "Not read")).toEqual([
+      `${cluster}: the cell Events says None, expected Not read`,
+    ]);
+    expect(eventsProblems(withRow(unread, "Workers", { events: "Not read" }), "Not read")).toEqual([
+      "Workers: the cell Events says Not read, expected N/A",
+    ]);
+  });
+
   it("read a cell as one line when each of its texts lies on one line, the marks that stand into its padding included, and report a text on two lines or a box beyond its row", () => {
     // The pieces of a text on one line start at the same height, within half the height of a piece.
     expect(linesOf([])).toBe(0);
@@ -754,5 +771,29 @@ describe("what the sessions of the tree decide", () => {
         { method: "PATCH", url: `${tenants}/t` },
       ]).map((request) => request.method),
     ).toEqual(["PATCH"]);
+  });
+
+  it("take for a write of the frame a request to the Events of the core group that is not a GET, and leave the rest of that group to the check of any group (SPEC-0017, Safety)", () => {
+    const api = "https://c.renderer.freelens.app:1/api-kube/api/v1";
+    const events = `${api}/namespaces/a/events`;
+    const writes = [
+      { method: "POST", url: events },
+      { method: "PATCH", url: `${events}/e?fieldManager=x` },
+      { method: "DELETE", url: `${events}/e` },
+      { method: "DELETE", url: `${api}/events` },
+    ];
+
+    expect(writesOfTheFrame(writes)).toEqual(writes);
+    expect(
+      writesOfTheFrame([
+        { method: "GET", url: events },
+        { method: "GET", url: `${events}?watch=1&fieldSelector=type%3DWarning` },
+        { method: "POST", url: `${api}/namespaces/a/pods` },
+        { method: "DELETE", url: `${api}/namespaces/events` },
+        { method: "PATCH", url: `${api}/namespaces/a/configmaps/events` },
+      ]),
+    ).toEqual([]);
+    // The first rows of the tree never wait for its events (P8), so they are no group of its first loads.
+    expect(readsAGroupOfTheTree(events)).toBe(false);
   });
 });

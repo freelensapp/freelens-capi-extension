@@ -385,7 +385,8 @@ each for a tree. With fifty Clusters in one namespace the list of a tree returns
 the warnings of all fifty, in pages of 500 (E6), which P9 filters; what the
 cluster keeps bounds them (E12), not the nodes. An estimate, which the measure
 of the third pull request replaces: 500 warnings of about 1 kB each, one page of
-half a megabyte for each tree opened. Fifty Clusters in fifty namespaces cost a
+half a megabyte for each tree opened. Measured since: 501 warnings, two pages,
+558 kB ("Notes and deviations"). Fifty Clusters in fifty namespaces cost a
 tree the events of one.
 
 ### Theme, keyboard, words
@@ -598,11 +599,13 @@ request of SPEC-0012 alone, the ClusterClasses. A pull request that gives one of
 them a view of its own adds `ObjectEvents` there, as the third of SPEC-0012 does
 in the view of one ClusterClass and the fourth of SPEC-0009 in that of one
 MachineDeployment, whose panels have neither (P7): the shell is then of the
-MachineSets alone. The drawer of the control planes, which the first pull
+MachineSets and, with the page of the IP addresses (SPEC-0015), of the
+IPAddressClaims. The drawer of the control planes, which the first pull
 request of SPEC-0011 draws outside that shell, takes them itself, for a
 KubeadmControlPlane and for a control plane of another provider, and keeps them
 for one that is not there any more and for one that no Cluster names any more
-(SPEC-0011, "Notes and deviations").
+(SPEC-0011, "Notes and deviations"); the details of a
+KubeadmControlPlaneTemplate, which open in that drawer, take them too.
 
 The tests that compare the sections of a Machine, of a MachineDeployment, of a
 MachinePool or of a ClusterClass in their three places leave the events out,
@@ -666,11 +669,12 @@ reasons and types, but for the name of a variable in the message of
 `FailedDeleteNode`, and no other controller calls one (E8, E9, E11).
 
 The widths of the tree were worked out first, and then measured in Freelens
-2.2.0, on 2026-12-26, on the trees of the 37 states of the fixtures, every node
-expanded, in windows 1280 and 1024 px wide, and, for the two states about whose
-objects the measure wrote Warnings, 1016 px too. Beside the scrollbar of a long
-tree a row has 973 px for its eight columns at 1280 px, 717 at 1024 and 709 at
-1016, 32 more than was worked out, and with the first widths:
+2.2.0, on 2026-12-26, on the trees of the 39 states of the fixtures, those of
+`health-check-states` and of `bootstrap-content` once they had landed, every
+node expanded, in windows 1280 and 1024 px wide, and, for the three states about
+whose objects the measure wrote Warnings, 1016 px too. Beside the scrollbar of a
+long tree a row has 973 px for its eight columns at 1280 px, 717 at 1024 and 709
+at 1016, 32 more than was worked out, and with the first widths:
 
 - at 1024 px the word "Warning" was cut by the ellipsis of its age, against P10,
   and so were "Not found" and the N/A of Replicas, which most rows read;
@@ -698,3 +702,139 @@ the tree, `writesOfTheFrame`, does not look at the requests to the core group,
 where the Events are, and the third, whose session writes Events, decides
 whether it does; and no session reads yet that a tree asks for its events with
 one list and one watch and with the selector.
+
+Decided while implementing the third pull request, on 2026-12-26, under the
+delegation for M2, and not by the maintainer:
+
+| Rule                    | Decision                                                                                                                                                                                                                                              | Why, in one line                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tests, 1                | The session makes the objects of `healthy` in `freelens-capi-events` with `movedTo` of `large-cluster.ts`, the function that moves the set of the large Cluster, and finds the object of each row of the table by its structure and never by its name | One function moves a set to a namespace, and the names of a set change when it is captured again                                                                |
+| Tests, 1                | The KubeadmConfigs are not compared with the details of the host                                                                                                                                                                                      | Only the tree shows a KubeadmConfig, never the details of the host (decided by the maintainer on 2026-12-08)                                                    |
+| Tests, 1                | The rows that the session expects are written by hand, and a unit test compares them with `eventRowsOf` on the same events                                                                                                                            | An expectation computed with the code under test proves nothing; the unit test finds one written wrong before a run in CI                                       |
+| Tests, 1                | The cell Last seen is checked by its form, as an age, and its instant by the tooltip of one row                                                                                                                                                       | The age moves between two reads                                                                                                                                 |
+| Tests, 1                | The rows are compared with those of the host by their place, but for the time last seen, for the type and for the message not shown                                                                                                                   | The host keeps the order of the API server, by name, for two events of one second, as P4 does; two reads of an age can differ                                   |
+| Tests, 2                | The cells of the tree are written by hand for the start, for the Warning added and for the one deleted, and a unit test compares them with `tree-events.ts`                                                                                           | As for the rows of the details                                                                                                                                  |
+| Tests, 3                | A list that failed with no answer counts for none, one that failed once its answer had come counts; the pages of a list count once                                                                                                                    | The first gave its view nothing, and Chromium tells some lists of a view that goes as failed, answered as they were (below)                                     |
+| Tests, 3                | The requests are counted in windows that hold no details of the host                                                                                                                                                                                  | The host sends the same selector for the same object (E2), and an address does not tell who sent it                                                             |
+| Tests, 3                | A watch counts also when it was aborted                                                                                                                                                                                                               | A watch ends with its view, by an abort                                                                                                                         |
+| Tests, 4                | The restricted case is one, in two parts, number 30; the numbers 20 to 24 are those of the MachinePools (SPEC-0010), and 25 to 29 those of the ClusterClasses (SPEC-0012)                                                                             | The three pull requests are written at the same time, and a number names one case                                                                               |
+| Tests, 4                | No event is written in the namespace of `healthy`, so Not followed is seen there with the words of Empty; its rows under Not followed are proved by the unit cases of the section                                                                     | The other sessions read that namespace and expect None in every cell of an object                                                                               |
+| Tests, 4                | `list` without `watch` is a field of an access, `unwatched`, with a role of its own for that namespace, and the session asks the cluster about the watch too before it reads                                                                          | A role shared with another namespace would take the watch away there; a review tells a refusal that is not in place yet                                         |
+| Tests, 4                | An expected refusal of a watch names its field selector, and takes no list; an expected refusal of a list takes no watch, as before                                                                                                                   | A watch that a session does not expect stays an error                                                                                                           |
+| Tests, 4                | That a refused watch is not asked again is read six seconds after it was sent                                                                                                                                                                         | The host tries a watch that failed once again within about four seconds (`create-watch-reconnect.ts`), so a count read sooner proves nothing                    |
+| Tests, 4                | The frame is not loaded again between the two parts of the case                                                                                                                                                                                       | The extension reads the events through an API of its own, so the host keeps no version from which it would start a watch of them                                |
+| Tests, 5                | The measure has no limit on a time. What is checked is the count of the objects below, the two pages, and that the first rows are drawn before the list ends, not before it is asked (P8)                                                             | A time of a shared runner is no rule. The tree asks for the list as its first loads end, a moment before React draws the rows, so a list asked first is no wait |
+| Tests, 5                | The size of the list is logged when the browser gives it, and is no check; the planted run leaves the last worker with no warning                                                                                                                     | The timing of a request may not say the size                                                                                                                    |
+| Safety                  | `writesOfTheFrame`, the check of the session of the tree, counts the writes of Events of the core group too, beside those of the groups of the tree; what the first draw waits for does not change                                                    | The tree reads Events since the second pull request, and the session writes them; the first rows never wait for them (P8)                                       |
+| Safety                  | The session of the events counts the writes to any group                                                                                                                                                                                              | It writes Events itself, through the scripts, so a write of the frame to the core group must not pass for one of its own                                        |
+| Safety                  | The session does not undo its writes one by one, the planted label of the worker included                                                                                                                                                             | All are in its namespace, which its end deletes                                                                                                                 |
+| Tests                   | The catalog of the pass of SPEC-0007 does not change. On the cluster of the definitions the walk sees the words of Empty and None; rows with Warnings are in the screenshots of the session of the events                                             | The first two pull requests gave the walk the section, the first line and the column, and no controller writes an event there                                   |
+| Tests                   | The session has a step of its own in the full scope, after the restricted session, with a limit of 600 seconds, from an estimate                                                                                                                      | It reads no mark that holds for a time only, so it needs no apply; the first run in CI measures it                                                              |
+| Tests, the real project | The event of the replacement is read in a case of its own after that of the deletion, which leaves it the name of the replacement                                                                                                                     | A failure says which of the two did not hold, and nothing more is deleted                                                                                       |
+| Tests, the real project | The planted run of that case looks for a Machine that nothing created, and not for the deleted one                                                                                                                                                    | The cluster may still keep the event of the creation of the deleted Machine                                                                                     |
+
+Decided with the review of the third pull request, on 2026-12-26, under the
+delegation for M2, and not by the maintainer:
+
+| Rule     | Decision                                                                                                                                                                                          | Why, in one line                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tests    | A second former object, a KubeadmConfig of the name of the one with no event and another `uid`, with a Warning: 40 Events                                                                         | The worker has a Warning of its own, so the cell of the tree says Warning whether or not the tree takes the Event of the former Machine for one of its own (P3, P9) |
+| Tests, 3 | The requests of the drawers of the kinds that have no list are counted over the tree, with those of the tree beside them, told apart by their selectors; no other request for Events may be there | Those details open nowhere else in the extension, and the step asks for each drawer                                                                                 |
+| Tests, 4 | "Every other part" of the details of the worker is its sections, its health and its activity, with no refusal of the events in a section but Events; the rest of their text is not compared       | The ages in the text move between two reads                                                                                                                         |
+| Tests, 5 | The measure stays in both scopes, at an estimate of half a minute, until its first run; it goes to the full scope if that run takes the short one past its ten minutes                            | The session of the tree, where step 5 puts it, runs in both                                                                                                         |
+
+Decided while joining the second and the third pull request on 2026-12-26, under
+the delegation for M2 and not by the maintainer, with the pages that landed
+before them, those of the MachineSets (SPEC-0009), of the MachinePools
+(SPEC-0010), of the control planes, with the details of their templates
+(SPEC-0011), of the ClusterClasses (SPEC-0012), of the IP addresses (SPEC-0015)
+and of the providers (SPEC-0016):
+
+- **The objects of the session** are four more than those of the table of "In
+  Freelens, on the definitions", one of each other kind whose details have the
+  section, with 42 Events in all. Two are of `healthy`, with no event, and of
+  kinds about which the project writes none: the ClusterClass and the
+  KubeadmControlPlaneTemplate that it names. The other two are a MachinePool,
+  with a Warning, `FailedSetNodeRef`, and an IPAddressClaim, with a Warning of a
+  source that is not of the project. The set of `healthy` holds neither kind, so
+  the session takes the pool of `machine-pool-without-machines` and the claim of
+  `no-status`, each alone and with no owner: their Clusters are not there, and
+  the tree holds nothing of them (P9).
+- **The way to the details.** Each kind has a page now, so a list opens those of
+  every object of the session but the KubeadmConfigs, which only the tree shows,
+  and the template, which has no list and is no node of the tree (SPEC-0011,
+  P13): its details are opened from those of the control plane made from it and
+  from those of the class. The page of the providers has no part in the session:
+  a provider is a label and no object, and its details have no section Events
+  (SPEC-0016, "Notes and deviations").
+- **The limits of the workflow.** The session of the events is the eighth step
+  of the full scope, with 10 minutes, and the restricted session has one minute
+  more: the limits of the steps add up to 156. The job has 188 minutes: those,
+  three applies of the fixtures of 319 seconds, the slowest in CI, and 16 for
+  its setup and the start of Freelens dev. Two unit cases hold them to one
+  constant: one adds up the steps that it names, in their order, and the other
+  every step that runs a session, so that a new one without a limit, or that the
+  job has no room for, is seen.
+- **The step of the restricted session** has a limit of 1260 seconds, and had
+  1200: one and a half times the 782 that it took at most in its first three
+  runs with cases 25 to 29, the wait of a case that failed left out, and about
+  45 for case 30, until a run in CI measures it; on a workstation the case took
+  30 and 57 seconds in two runs.
+
+Found by the first runs of the session in Freelens, on a workstation with 16
+CPUs on 2026-12-26, before any run in CI, and decided under the delegation for
+M2 and not by the maintainer:
+
+- **What the API server takes.** It created the 42 Events of the session, those
+  with `eventTime` too, which must have `reportingComponent`,
+  `reportingInstance`, `action` and `reason`: that rule is in no pinned source,
+  and the objects follow it from general knowledge.
+- **A repeated key of the details of the host.** To compare the rows of the
+  section with those of the host, the session is the first that opens the
+  details of the host of a MachineDeployment and of a KubeadmControlPlane. They
+  key their rows by the names of the printer columns of the definition, two of
+  which are `Available` at `v1beta2`, and React logs that as an error in
+  Freelens dev. The sessions left such an error out on a list of the host alone,
+  where React names the key after the place of its column, `.1:$Available`. They
+  leave it out in those details too, where the key is the name alone, when the
+  definition gives them the name twice at the version of the object (SPEC-0002
+  and SPEC-0009, amended). Any other repeated key still counts.
+- **A list that was answered and failed.** Of the 166 lists for the Events of
+  one run, 22 were answered and then told as failed by Chromium,
+  `net::ERR_ABORTED`, as their view went; none failed with no answer. The check
+  of the requests left out every list that failed, and so found none for a
+  drawer whose one list had ended so. It leaves out those with no answer alone,
+  and its words say how each list ended.
+- **The end of a drawer in a screenshot.** What a screenshot keeps in view was
+  cut by the `main` of the layout, which does not clip the drawer of the details
+  over it: the section Events, at the end of a drawer, was refused as not inside
+  the window while it showed whole (SPEC-0007, P12, amended).
+- **The tooltip of a cell that was not read.** Case 30 expected the answer of
+  the cluster alone in it: it starts with the words of the cell, "Not read", as
+  the second pull request decided (P10, above).
+- **A watch of the host's own.** The frame of the restricted identity opens on
+  the overview of the workloads, which lists and watches the Events of the
+  namespace `default`. That a refused list starts no watch is therefore checked
+  in the namespace of `healthy` alone ("In Freelens", 4).
+
+On that workstation the session took from 54 to 111 seconds in five runs, where
+the estimate of its step is five minutes, and the 501 warnings of the large
+Cluster have their numbers in TESTING.md, "The large Cluster of the session of
+the tree", as "In Freelens", 5, says. Those of a run in CI come beside them;
+until then the limits of the steps of the session and of the restricted session,
+and what the measure adds to the short scope, are estimates.
+
+Still not checked once this pull request is written, of the list above:
+
+- the section in a narrow window of the app, where a long message wraps: the
+  session has one window, of 1280 px;
+- E12, which no session can prove;
+- the other ways of writing an event in the Cluster API Operator and in the
+  control plane provider of SPEC-0028.
+
+The section and the column with Warnings, and the two notices of the section,
+were looked at in the dark and in the light theme of Freelens on 2026-12-26, in
+the screenshots that the session and case 30 of the restricted session take
+under `TEST_SCREENSHOTS_DIR`: nothing is cut but by its ellipsis. No workflow
+sets that variable. The screenshots of the pass show the empty section and None
+in both themes.

@@ -28,6 +28,11 @@
 //    deletion is sent, the end of the case still waits, within the same ten minutes, until the workers are Running and
 //    the Cluster reports what it reported before, so that the session leaves the real project as it found it
 //    (`TEST_PLANT_FAILED_STAGE` fails a check with the worker held at its pre-drain hook, and the case logs that wait);
+//    and then, in a case of its own, the event `SuccessfulCreate` of that replacement, from `machineset-controller`, in the
+//    details of the node of its MachineSet in the tree of the Cluster (SPEC-0017, "With the real project", E7, E8), the
+//    one place where a session reads an event that the project wrote (`TEST_PLANT_REPLACEMENT_EVENT` looks for the
+//    name of a Machine that nothing created, and the case fails; not for that of the deleted one, whose own event the
+//    cluster may still keep);
 // 4. the frame sent no request but a GET, to any group, but the one of the metrics of the host
 //    (`writesOfAnyGroup`), which `TEST_PLANT_WRITE`, a label patched on a Machine from the frame, makes fail.
 //
@@ -56,6 +61,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openRealProject } from "../../e2e/scripts/commands.mts";
 import { PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK } from "../../e2e/scripts/states.mts";
+import { EVENTS_IDS, readEventsSection } from "./events-page";
 import {
   appReady,
   connectApp,
@@ -69,6 +75,7 @@ import { machineDetailsOf, machineRows, openMachinesPage, readStages } from "./m
 import { certificatesDifference, machineDifferences, wideMachines } from "./real-project-checks";
 import { requestLines } from "./request-checks";
 import { writesOfAnyGroup } from "./tree-checks";
+import { navigateTreeAnew, titleOf, treeAddress, detailsOf as treeDetailsOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -139,6 +146,9 @@ describe.skipIf(project === undefined)("the Machines of the real project, agains
   let recorder: ReturnType<typeof recordRequests> | undefined;
   // The writes of the session that its end undoes, also when a check failed, by what each is.
   const pending = new Map<string, () => void>();
+  // The worker that the controllers made in the place of the one that the case of the deletion deleted, once that case has
+  // read it.
+  let replacedBy: string | undefined;
 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) {
@@ -641,6 +651,7 @@ describe.skipIf(project === undefined)("the Machines of the real project, agains
 
         const [replacement] = replacements;
 
+        replacedBy = replacement;
         expect(
           (await listed()).map((row) => row.name),
           "the Machines of the list after the window",
@@ -700,6 +711,60 @@ describe.skipIf(project === undefined)("the Machines of the real project, agains
       }
     },
     15 * 60 * 1000,
+  );
+
+  it(
+    "shows the event SuccessfulCreate of that replacement, from machineset-controller, in the details of the node of its MachineSet in the tree of freelens-capi-md (3; SPEC-0017, With the real project, P2, P4)",
+    async () => {
+      if (replacedBy === undefined) {
+        throw new Error(
+          "The case of the deletion read no replacement of the worker, so no event of it can be expected",
+        );
+      }
+
+      const { session, frame } = opened();
+      const replacement = replacedBy;
+      const machineSets = linesOf(
+        jsonpath(
+          ["get", MACHINE, replacement],
+          '{range .metadata.ownerReferences[?(@.kind=="MachineSet")]}{.name}{"\\n"}{end}',
+        ),
+      ).map(([name]) => name);
+
+      expect(machineSets, `the MachineSets that own ${replacement}`).toHaveLength(1);
+
+      const [machineSet] = machineSets;
+      // TEST_PLANT_REPLACEMENT_EVENT: the name of a Machine that nothing created.
+      const created = process.env.TEST_PLANT_REPLACEMENT_EVENT ? `${replacement}-planted` : replacement;
+
+      await navigateTreeAnew(frame, treeAddress(NAMESPACE, MD, `cluster.x-k8s.io/MachineSet/${machineSet}`));
+
+      const drawer = treeDetailsOf(frame);
+
+      await until(
+        `the details of the node of the MachineSet ${machineSet} in the tree of ${MD}`,
+        async () => (await titleOf(drawer)) === `MachineSet: ${machineSet}`,
+      );
+      // The event of the message of the project (cluster-api:core/reconcilers/machineset/machineset_controller.go:1024),
+      // whose type is Normal, which the row does not say, and whose source holds the host of the controller, when it
+      // wrote one, after its name.
+      await expect
+        .poll(
+          async () => {
+            const { rows, more } = await readEventsSection(drawer);
+
+            // Past the newest events the section draws the others with its button alone.
+            if (more?.expanded === "false") await drawer.getByTestId(EVENTS_IDS.more).click();
+            return rows
+              .filter((row) => row.message === `Created Machine "${created}"`)
+              .map((row) => ({ type: row.type, reason: row.reason, source: row.source.split(" ")[0] }));
+          },
+          { timeout: 60 * 1000, interval: 1000 },
+        )
+        .toEqual([{ type: null, reason: "SuccessfulCreate", source: "machineset-controller" }]);
+      expect(await session.errors()).toEqual([]);
+    },
+    3 * 60 * 1000,
   );
 
   it.runIf(process.env.TEST_PLANT_WRITE)(

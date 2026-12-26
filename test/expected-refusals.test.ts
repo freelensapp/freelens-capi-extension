@@ -132,6 +132,64 @@ describe("the refusals of the lists of the events that the details of the host s
   });
 });
 
+// The extension asks for the events with one list and one watch of a field selector of its own, and the cluster may
+// refuse the watch alone (SPEC-0017, P2, P6, P8, P12): the restricted session leaves out that watch by its selector, and
+// no other watch.
+describe("the refusals of the reads of the events of the extension (SPEC-0017, In Freelens, 4)", () => {
+  const EVENTS = "/api/v1/namespaces/freelens-capi-healthy/events";
+  const TREE = "/extension/freelensapp--capi-extension/cluster-tree";
+  const OF_OBJECT = "involvedObject.uid=0a1b2c";
+  const WARNINGS = "type=Warning";
+  const expected: ExpectedRefusal[] = [
+    { frameHost: FRAME, page: PAGE, path: EVENTS, fieldSelector: OF_OBJECT, watch: true },
+    { frameHost: FRAME, page: TREE, path: EVENTS, fieldSelector: WARNINGS, watch: true },
+  ];
+  const url = (selector: string | undefined, watch = true, path = EVENTS) =>
+    `https://${FRAME}/api-kube${path}?${new URLSearchParams({
+      ...(watch ? { watch: "1", resourceVersion: "4021" } : { limit: "500" }),
+      ...(selector === undefined ? {} : { fieldSelector: selector }),
+    })}`;
+
+  it("leaves out the watch of the events by the selector of its object, and by that of the warnings, each on its page", () => {
+    expect(isExpectedRefusal(expected, refused({ url: url(OF_OBJECT) }))).toBe(true);
+    expect(isExpectedRefusal(expected, refused({ url: url(WARNINGS), page: TREE }))).toBe(true);
+  });
+
+  it("counts a watch of the events by another selector, with none, of another kind, and on another page", () => {
+    expect(isExpectedRefusal(expected, refused({ url: url("involvedObject.uid=ffff00") }))).toBe(false);
+    expect(isExpectedRefusal(expected, refused({ url: url(undefined) }))).toBe(false);
+    expect(isExpectedRefusal(expected, refused({ url: url(OF_OBJECT, true, LIST) }))).toBe(false);
+    expect(isExpectedRefusal(expected, refused({ url: url(OF_OBJECT), page: TREE }))).toBe(false);
+  });
+
+  it("counts a list that an expectation of a watch names, and a watch that one of a list does", () => {
+    const ofList: ExpectedRefusal[] = [{ frameHost: FRAME, page: PAGE, path: EVENTS, fieldSelector: OF_OBJECT }];
+
+    expect(isExpectedRefusal(expected, refused({ url: url(OF_OBJECT, false) }))).toBe(false);
+    expect(isExpectedRefusal(ofList, refused({ url: url(OF_OBJECT, false) }))).toBe(true);
+    expect(isExpectedRefusal(ofList, refused({ url: url(WARNINGS, false) }))).toBe(false);
+    expect(isExpectedRefusal(ofList, refused({ url: url(OF_OBJECT) }))).toBe(false);
+  });
+
+  it("takes nothing by an expectation of a watch that names no selector, not even a watch with none", () => {
+    const everyWatch: ExpectedRefusal[] = [{ frameHost: FRAME, page: PAGE, path: EVENTS, watch: true }];
+
+    expect(isExpectedRefusal(everyWatch, refused({ url: url(OF_OBJECT) }))).toBe(false);
+    expect(isExpectedRefusal(everyWatch, refused({ url: url(undefined) }))).toBe(false);
+  });
+
+  it("waits for the refusal of a list and for that of a watch apart, each by its selector", () => {
+    const list = { path: EVENTS, fieldSelector: OF_OBJECT } as const;
+    const watch = { ...list, watch: true } as const;
+    const leftOut = (...urls: string[]) => urls.map((each) => `403 ${each}`);
+
+    expect(refusalsNotSeen([list, watch], leftOut(url(OF_OBJECT, false)))).toEqual([watch]);
+    expect(refusalsNotSeen([list, watch], leftOut(url(OF_OBJECT)))).toEqual([list]);
+    expect(refusalsNotSeen([list, watch], leftOut(url(WARNINGS), url(WARNINGS, false)))).toEqual([list, watch]);
+    expect(refusalsNotSeen([list, watch], leftOut(url(OF_OBJECT), url(OF_OBJECT, false)))).toEqual([]);
+  });
+});
+
 // A refusal of the read of the providers names the selector of the label of a provider, which every list of the
 // Deployments of that read carries (SPEC-0006, H15, "With a restricted identity"): a list of the Deployments with no
 // selector, or with another, is no such refusal.

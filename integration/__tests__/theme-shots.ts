@@ -224,12 +224,22 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
         ];
 
         // The part of the window where an element can show: the window, cut by each ancestor that clips what it holds.
+        // An element out of the flow, `position: absolute` or `fixed`, is not clipped by the ancestors under the one
+        // that its place is measured from, which is positioned or transformed: so the `main` and the contents of the
+        // layout of the host do not cut the drawer of the details, drawn in them and reaching over the dock under them.
         const visible = (element: Element) => {
           const view = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+          let { position } = getComputedStyle(element);
 
           for (let at = element.parentElement; at !== null; at = at.parentElement) {
             const style = getComputedStyle(at);
+            const transformed = [style.transform, style.perspective, style.filter].some(
+              (value) => (value || "none") !== "none",
+            );
+            const positioned = transformed || (style.position || "static") !== "static";
 
+            if (position === "fixed" ? !transformed : position === "absolute" && !positioned) continue;
+            position = style.position;
             if (style.overflowX === "visible" && style.overflowY === "visible") continue;
 
             const box = at.getBoundingClientRect();

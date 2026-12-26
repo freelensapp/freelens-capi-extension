@@ -74,16 +74,18 @@ Machines of SPEC-0008 is left out of it, and `pnpm test:integration:machines`
 runs it, in a step of its own; the cases of the restricted identity on the page
 of the Machines are in the restricted session ("The session of the Machines",
 "Continuous integration", "Safety"). The session of the MachinePools of
-SPEC-0010 and that of the ClusterClasses of SPEC-0012 are left out of it too:
-`pnpm test:integration:machine-pools` and `pnpm test:integration:cluster-classes`
-run them, each in a step of its own of the full scope alone, with their cases of
+SPEC-0010, that of the ClusterClasses of SPEC-0012 and that of the events of
+SPEC-0017 are left out of it too: `pnpm test:integration:machine-pools`,
+`pnpm test:integration:cluster-classes` and `pnpm test:integration:events` run
+them, each in a step of its own of the full scope alone, with their cases of
 the restricted identity in the restricted session as well ("The session of the
-MachinePools", "The session of the ClusterClasses"). What the sessions of
-the tree read and decide, and the expectations that they read, are tested with
-no app by `test/tree-outline.test.ts`, `test/tree-checks.test.ts` and
-`test/tree-expectations.test.ts`, the large Cluster by
-`test/large-cluster.test.ts`, the Clusters and the ClusterResourceSets of
-`add-on-states` ("The fixtures") by `test/add-on-objects.test.ts`, the second
+MachinePools", "The session of the ClusterClasses", "The session of the
+events"). What the sessions of the tree read and decide, and the expectations
+that they read, are tested with no app by `test/tree-outline.test.ts`,
+`test/tree-checks.test.ts` and `test/tree-expectations.test.ts`, the large
+Cluster by `test/large-cluster.test.ts`, the Clusters and the
+ClusterResourceSets of `add-on-states` ("The fixtures") by
+`test/add-on-objects.test.ts`, the second
 identity by
 `test/restricted-access.test.ts`, and what the sessions of the real tier compare
 by `test/real-project-checks.test.ts`. What the session of the Machines decides
@@ -94,8 +96,13 @@ the sets. `test/machine-pools-checks.test.ts` and
 `test/machine-pool-expectations.test.ts` test the same of the session of the
 MachinePools, `test/cluster-classes-checks.test.ts` and
 `test/cluster-class-expectations.test.ts` of the session of the ClusterClasses,
-and `test/upgrade.test.ts` the steps of `pnpm e2e:upgrade` ("Commands"). The
-order that the configurations give the sessions, the overview first and, in the
+and `test/upgrade.test.ts` the steps of `pnpm e2e:upgrade` ("Commands"). What
+the session of the events writes, and the rows that it expects, are tested by
+`test/events-objects.test.ts`, against the rows that
+`src/common/views/events.ts` gives the same events, and how it reads the
+sections, what it records of the requests and what it decides of both by
+`test/events-checks.test.ts`. The order that the configurations give the
+sessions, the overview first and, in the
 real tier, the session of the MachinePools last but one and that of the Machines
 last, is tested by `test/session-order.test.ts`. What the sessions decide of the
 requests of the renderer, those that ask for something of `kamaji.clastix.io`
@@ -890,6 +897,29 @@ instead, two minutes, and six for the deletion of the namespace. It deletes the
 namespace at its end, also when a step failed, as it deletes first one that a
 run that was killed left, and checks that it is gone.
 
+In a second case the session measures what the events cost a tree of this size
+(SPEC-0017, "What it costs"). It opens the tree once with no event in the
+namespace, then writes there 501 Warning events about the 300 workers, one more
+than a page of a list of the host holds, in one `kubectl create`
+(`largeWarnings` of `integration/__tests__/events-objects.ts`), and opens the
+tree again. It checks that the row of the MachineSet says 300 below, that the
+list took two pages, both answered, and that the first rows of the tree were
+drawn before that list ended, since the tree never waits for its events
+(SPEC-0017, P8): the tree asks for the list as its first loads end, a moment
+before it draws the rows, so the start of the list proves nothing. It logs, in
+lines that start with `measured:`, the time from the navigation to the first
+rows without and with the warnings, the time of the list from the start of its
+first page to the end of its last, and the size of the answer when the browser
+gives it. These times are a measure and not a check: none has a limit. On a
+workstation with 16 CPUs, whose cluster runs beside Freelens dev, the first rows
+came 614 ms after the navigation with no event and 566 ms with the 501 warnings,
+and the list took 38 ms for its two pages, 558 kB in all (one run, on
+2026-12-26). The numbers of the first run in CI come here beside these.
+`TEST_PLANT_LARGE_WARNINGS` writes one warning about each of 299 workers alone,
+and the count of the MachineSet fails. The events go with the namespace. The
+case is in the step of the tests, so it runs in both scopes: what it adds to the
+short one is an estimate until that run ("The scopes of the integration tests").
+
 ### The large management cluster of the session of the overview
 
 The session of the large management cluster,
@@ -1092,6 +1122,92 @@ KubeadmConfigTemplates of that namespace while the frame shows the page; and
 `TEST_PLANT_MARKED_TEXT`, a text that the fixtures mark as one that no view
 shows, written into the details of `topology-full`. Each has to fail on its own
 assertion ("Safety", "What the sessions of the ClusterClasses may not send").
+
+### The session of the events
+
+The session of the events, `integration/__tests__/events.tests.ts`, reads the
+events of the objects in their details and in the tree (SPEC-0017, "Tests", "In
+Freelens, on the definitions"). It uses no state of the fixtures: an Event names
+the `uid` of its object, which exists only once the object is applied. It makes
+the objects of `healthy`, from their files, in a namespace of its own,
+`freelens-capi-events`, and beside them, since that set holds neither kind, the
+MachinePool of `machine-pool-without-machines` and the IPAddressClaim of
+`no-status`, each alone, whose Clusters are not there. It reads them back with
+their `uid`, and writes 42 Events there, each time counted back from the start
+of the session and within 50 minutes, since the cluster keeps an event for one
+hour by default ("The writes of the session of the events"). The Events, and the
+rows that the details show of them, written by hand, are in
+`integration/__tests__/events-objects.ts`; the readers of the section, of that
+of the host and of the requests for Events in
+`integration/__tests__/events-page.ts`; and what the session decides of what it
+reads in `integration/__tests__/events-checks.ts`.
+
+- **The details of each object**, from the list of its kind where the extension
+  has one, every kind here but the KubeadmConfigs and the
+  KubeadmControlPlaneTemplate, and from the tree, which holds neither the
+  MachinePool nor the IPAddressClaim, of other Clusters. Those of the template,
+  which is no node of the tree either, open from the details of the control
+  plane made from it and from those of the ClusterClass that names it. The
+  session reads the rows of the section Events, their order, the text of each
+  cell and the link of a reason, the line of the newest Warning and the focus
+  that a click on it moves, the button of an object with more than 20 events,
+  the words of an object with none, both for a kind about which the project
+  writes events and for a ClusterClass, the template and a KubeadmConfig, and
+  the message of `FailedScaleUp`, which the extension does not show and whose
+  content is in no text of the drawer; that of `FailedInitialization`, the other
+  that it does not show, is in the unit tests alone. The same rows are compared
+  with those of the details of the host of the same object, but for the
+  KubeadmConfigs, which only the tree shows. The page of the providers has no
+  part here: a provider is a label and no object, so its details have no section
+  Events (SPEC-0016).
+- **The tree**: the cell Events of every row with every node expanded, the
+  counts of the objects below, also on a collapsed row, and the search for
+  "Warning"; the Warnings about the MachinePool and the IPAddressClaim are in no
+  cell and in no count. Then, with no load of the frame and no new list of the
+  events, the session raises the count of an Event, whose open section follows,
+  adds a Warning and deletes one, and the cells follow.
+- **The requests for events**: one list and one watch for the drawer of each
+  object, by its `uid`, over the page of its list, for the
+  KubeadmControlPlaneTemplate over that of the control planes, and for a
+  KubeadmConfig over the tree, and one of each for the tree, with
+  `type=Warning`, beside those of the drawer over it, in the namespace of the
+  Cluster, and no other. A list that failed with no answer counts for none,
+  since it gave its view nothing; one that failed once its answer had come
+  counts, as Chromium tells some of the lists whose view has gone. The pages of
+  a list count once. The words of a failure say how each list ended.
+- **"Safety"**, last: the frame sent no write to any group, the core group among
+  them, where the Events are, read no Secret, asked for no kind of Cluster API
+  or of a provider at `v1beta1`, and sent no request for the KubeadmConfigs
+  while it showed a list or the details over it. It prints the writes of the
+  session.
+
+It is no part of `pnpm test:integration`. It runs through
+`vitest.integration-events.config.ts`, with `pnpm test:integration:events`, in a
+step of its own of the full scope, after the restricted session. It reads no
+mark of the fixtures that holds for a time only, so it needs no apply before it
+and nothing binds its place among the steps. The short scope leaves it out.
+
+Its step has `timeout 600`, set from an estimate and not from a run in CI: 20
+seconds to start, 10 to apply the objects, about 5 for each of the twelve
+objects in each of the places where it reads them, three or four for each, 60
+for the tree and its live part, and 10 for the two drawers over the tree whose
+requests it counts, a little more than five minutes in all. On a workstation
+with 16 CPUs, whose cluster runs beside Freelens dev, it took from 54 to 111
+seconds in five runs on 2026-12-26. The first run in CI replaces the estimate
+here.
+
+Its planted runs are variables, as those of the session of the Machines. Two are
+cases of their own before the check that they plant, which a normal run skips:
+`TEST_PLANT_WRITE`, a label that the frame patches on the worker, which "Safety"
+sees; and `TEST_PLANT_EVENTS_LIST`, a list of the Events of the namespace with
+no selector, sent from the frame while a drawer is open, which the check of the
+requests sees. Two change what the session expects, with no case of their own:
+`TEST_PLANT_EVENTS_ROW`, a row of the worker with another count, which step 1
+sees, and `TEST_PLANT_EVENTS_CELL`, a Warning less in the tree, which step 2
+sees. With `TEST_SCREENSHOTS_DIR` it takes four screenshots,
+`events-first-line.png`, `events-details.png`, `events-many.png` and
+`events-tree.png`, and with `TEST_THEME` and `TEST_THEME_VARIANT` it checks the
+theme of the profile: a dark and a light theme are two runs.
 
 ## Tests of the real tier
 
@@ -1310,14 +1426,23 @@ project").
   project of its own, read the first hook 2.0 seconds after the deletion, the
   second 4.1, the Machine gone 10.7 and the replacement Running with the
   Cluster as before 48.8, in a session of 64 seconds; the first two comparisons
-  agreed at their first reading. The drain of a Pod that a
+  agreed at their first reading. A case after the deletion opens the MachineSet
+  that owns the replacement at its node in the tree, and waits, a minute at
+  most, for the row `SuccessfulCreate` of its section Events, of the type
+  Normal, which the row does not say, from `machineset-controller`, whose
+  message names the replacement (SPEC-0017, "With the real project"); it writes
+  nothing, and fails, saying why, when the case of the deletion left no
+  replacement. The drain of a Pod that a
   PodDisruptionBudget holds stays with the manual verification of M2
   (SPEC-0008, "Manual verification"). It checks last that the frames sent no
   request but a GET, and `TEST_PLANT_WRITE` plants a label from the frame,
   which that check sees; `TEST_PLANT_NO_CLUSTER_FILTER` opens the page with no
   parameter `cluster`, and the check of the filter fails on the Machines of the
   other Cluster; `TEST_PLANT_FAILED_STAGE` fails a check with the worker held
-  at its first hook, and the case logs the wait of its end. The configuration
+  at its first hook, and the case logs the wait of its end;
+  `TEST_PLANT_REPLACEMENT_EVENT` looks for the name of a Machine that nothing
+  created, and the case of the event fails; not for that of the deleted one,
+  whose own event the cluster may still keep. The configuration
   of the tier runs this session last, by a sequencer of its own, after that of
   the MachinePools, the others before the two in the order that Vitest gives
   them ("Continuous integration").
@@ -1736,8 +1861,9 @@ or released:
   environment: its operator, cert-manager, kind, the Kubernetes of the clusters
   and what else the pins hold, those of Renovate included;
 - before the merge of a change to what only they prove: the walk, the restricted
-  session, the session of the large management cluster, the tests and the
-  sessions of the real tier, and the views where these read them.
+  session, the session of the events, the session of the large management
+  cluster, the tests and the sessions of the real tier, and the views where
+  these read them.
 
 ```sh
 # The full scope of the integration tests; `-f scope=short` asks for the short one.
@@ -1789,6 +1915,7 @@ pnpm e2e:fixtures:up all
 pnpm test:integration:machines
 pnpm test:integration:machine-pools
 pnpm test:integration:cluster-classes
+pnpm test:integration:events
 pnpm test:integration:large
 
 # The real tier, on the real project.
@@ -1818,22 +1945,30 @@ The short scope runs the sessions of `pnpm test:integration` but the walk of the
 pass before a milestone review and the restricted session, then the session of
 the Machines, on one apply of the fixtures. The full scope adds the walk after
 an apply of its own, another apply before the session of the Machines, the
-session of the MachinePools, that of the ClusterClasses, the restricted session
-and the session of the large management cluster. In a run of 30.6 minutes, while
-the walk was in the step of the tests and before the sessions of the
-MachinePools and of the ClusterClasses came, these took 19.3: the walk 5.6, the
-second apply 3.6, the restricted session 7.8 and the large management cluster
-2.3. That leaves about 11 minutes to the short scope,
-and about 8 in the runs whose every step was faster, an estimate until a run
-measures it.
+session of the MachinePools, that of the ClusterClasses, the restricted session,
+the session of the events and the session of the large management cluster. In a
+run of 30.6 minutes, while the walk was in the step of the tests and before the
+sessions of the MachinePools, of the ClusterClasses and of the events came, the
+others took 19.3: the walk 5.6, the second apply 3.6, the restricted session 7.8
+and the large management cluster 2.3. That leaves about 11 minutes to the short
+scope, and about 8 in the runs whose every step was faster, an estimate until a
+run measures it.
 
 The short scope stays within about ten minutes on the hosted runner. A new
 session, or new cases of one, that would take it past that go to the full scope,
-and the pull request that brings them says so: those of the MachinePools and of
-the ClusterClasses went there, since the limits of the steps of the short scope
-already fill the window of its one apply. What runs in the full scope alone
-is proved on a branch only by a run started by hand, before a release and on the
-branch of an update of Cluster API or of the test environment above all.
+and the pull request that brings them says so: those of the MachinePools, of the
+ClusterClasses and of the events went there, since the limits of the steps of
+the short scope already fill the window of its one apply. The case of the events
+of the session of the tree ("The large Cluster of the session of the tree") runs
+in both, where SPEC-0017 puts it: it adds about half a minute, 20 seconds for
+the tree opened twice and 10 for its 501 Events, an estimate from the 6 seconds
+that the step of the same Cluster took and from the 3,607 objects that the
+scripts applied in 50. On a workstation with 16 CPUs the case took 8 seconds,
+4.6 of them for its Events. The first run in CI replaces the estimate; if that
+run takes the short scope past its ten minutes, the case goes to the full scope.
+What runs in the full scope alone is proved on a branch only by a run started by
+hand, before a release and on the branch of an update of Cluster API or of the
+test environment above all.
 
 The marks and the rows of the fixtures hold for 25 minutes after their apply,
 1500 seconds, and the short scope applies them once, so the limits of its steps
@@ -1844,7 +1979,7 @@ steps. The overview, first in the step of the tests, starts within its 10
 minutes too. The job has 30 minutes, those 24 and six for the steps before them.
 A unit test reads these limits in the workflow (`test/environment.test.ts`): a
 longer step needs the time from another, or the second apply. The full scope
-keeps the limits that the next section gives, and 176 minutes for its job.
+keeps the limits that the next section gives, and 188 minutes for its job.
 
 ### The workflows
 
@@ -1878,29 +2013,30 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   the page of the tree of the Cluster of `healthy`, in its cases 16 to 19 the
   page of the Machines and the details of a Machine (SPEC-0008, "Tests"), in its
   cases 20 to 24 the page of the MachinePools and the details of a MachinePool
-  (SPEC-0010, "Tests"), and, in its cases 25 to 29, the page of the
-  ClusterClasses and the details of a ClusterClass (SPEC-0012, "Tests"), and
-  deletes it at its end ("Safety"). The session of the controllers,
-  `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a
-  namespace of its own, `freelens-capi-controllers`, three Deployments that pull
-  no image, one of `cluster-api` whose Pod no node takes, one of
-  `bootstrap-kubeadm` scaled to none and one with no label of a provider, checks
-  the status that the cluster wrote on each, then the part of the providers of
-  the overview, Not available with the reason that the cluster wrote or that no
-  replica runs, each row naming its Deployment, the mark Controller not
-  available on the overview, the page of the Clusters, their details, the panel
-  in the details of the host and the tree, with the same words, provider and
-  time in each, the tree opening with every stale node shown, one list and one
-  watch of the Deployments from the overview on, each with the selector of the
-  label of a provider, the Deployment with no label in no row of the part of the
-  providers until the session gives it the label of a provider, which brings a
-  row that leaves with the label, the mark and the row of the provider that
-  follow a scale and a deletion with no list of the Deployments meanwhile, and
-  that every request of the frame to the groups that the views read is a GET and
-  every request for Deployments carries the selector, beside its own writes,
-  which it records and prints, and deletes the namespace at its end, also when a
-  step failed (SPEC-0006, P21; "The Deployments of the session of the
-  controllers"). The session of the tree,
+  (SPEC-0010, "Tests"), in its cases 25 to 29 the page of the
+  ClusterClasses and the details of a ClusterClass (SPEC-0012, "Tests"), and, in
+  its case 30, the events in the details of a Machine and in that tree
+  (SPEC-0017, "Tests"), and deletes it at its end ("Safety"). The session of the
+  controllers, `integration/__tests__/controllers.tests.ts`, makes through the
+  scripts, in a namespace of its own, `freelens-capi-controllers`, three
+  Deployments that pull no image, one of `cluster-api` whose Pod no node takes,
+  one of `bootstrap-kubeadm` scaled to none and one with no label of a provider,
+  checks the status that the cluster wrote on each, then the part of the
+  providers of the overview, Not available with the reason that the cluster
+  wrote or that no replica runs, each row naming its Deployment, the mark
+  Controller not available on the overview, the page of the Clusters, their
+  details, the panel in the details of the host and the tree, with the same
+  words, provider and time in each, the tree opening with every stale node
+  shown, one list and one watch of the Deployments from the overview on, each
+  with the selector of the label of a provider, the Deployment with no label in
+  no row of the part of the providers until the session gives it the label of a
+  provider, which brings a row that leaves with the label, the mark and the row
+  of the provider that follow a scale and a deletion with no list of the
+  Deployments meanwhile, and that every request of the frame to the groups that
+  the views read is a GET and every request for Deployments carries the
+  selector, beside its own writes, which it records and prints, and deletes the
+  namespace at its end, also when a step failed (SPEC-0006, P21; "The
+  Deployments of the session of the controllers"). The session of the tree,
   `integration/__tests__/cluster-tree.tests.ts`, opens the tree of the Cluster
   of every state, with its expansion, its details, its keys, its states that are
   not the happy one and its search, reads it in the tree of accessibility of
@@ -1983,7 +2119,7 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   a step before them failed, unless the run was cancelled. Another runs the
   restricted session,
   `pnpm test:integration integration/__tests__/clusters-restricted.tests.ts`,
-  under `timeout 1200`, also when a step before it failed: the step of the tests
+  under `timeout 1260`, also when a step before it failed: the step of the tests
   leaves that session out in both scopes, with `--exclude` and its file, while
   the configuration still holds it, so that `pnpm test:integration` whole and
   the command of the pass run it as before; it leaves the walk out in the same
@@ -2004,8 +2140,10 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   none. It took 326 to 509 seconds before, and 842, 474 and 470 in the first
   three runs with its cases 25 to 29, on the same day, 60 of them in each a wait
   of a case that failed: its limit is more than one and a half times what is left
-  of the slowest. The walk
-  went with the entries of the ClusterClasses, since one and a half times what
+  of the slowest with about 45 more for its case 30, which waits twice for the
+  six seconds in which the host would ask again for a refused watch, and which
+  no run in CI has measured. The walk went with the entries of the
+  ClusterClasses, since one and a half times what
   its entries take was then more than those 900 seconds, and the limit of the
   step of the tests stayed (SPEC-0012, "Pull requests", "Notes and
   deviations"). In that run of 2026-12-26 the step of the tests took 968
@@ -2014,16 +2152,19 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   session of the large management cluster 150, of its 2100. The slowest of those
   three runs took 612 seconds for the walk in its step, of its 1500, 597 of them
   its places, and 480 for the step of the tests without it. After the restricted
-  session, another step runs the session of the large management
-  cluster ("The large management cluster of the session of the overview") under
-  `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
-  remove its 3,607 objects, with the start of the app and the session, which its
-  first run measured at 50.2 s for the apply and 19 s for the steps; it runs
-  also when the step of the tests failed, unless the run was cancelled. The job
-  of the full scope has 176 minutes, room for the seven steps, whose limits add
-  up to 145, and 31 more for its setup, the start of Freelens dev and the three
-  applies of the fixtures, of 319 seconds at most each in CI: those three runs
-  took 53, 35 and 36 minutes. Its step of the tests has 25 minutes,
+  session, another step runs the session of the events,
+  `pnpm test:integration:events`, under `timeout 600`, an estimate until a run
+  in CI measures it ("The session of the events"), and the next the session of
+  the large management cluster ("The large management cluster of the session of
+  the overview") under `timeout 2100`, the 25 minutes of the hooks of the
+  session, which apply and remove its 3,607 objects, with the start of the app
+  and the session, which its first run measured at 50.2 s for the apply and 19 s
+  for the steps; both run also when a step before them failed, unless the run
+  was cancelled. The job of the full scope has 188 minutes, room for the eight
+  steps, whose limits add up to 156, and 32 more for its setup, the start of
+  Freelens dev and the three applies of the fixtures, of 319 seconds at most
+  each in CI: those three runs, which had no session of the events yet, took 53,
+  35 and 36 minutes. Its step of the tests has 25 minutes,
   the window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
@@ -2037,8 +2178,9 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   Freelens dev. The session decides each such error as it arrives, on the
   address that the frame that logged it had then: it leaves it out only when
   that address is the list of the host for a custom resource, with no details
-  panel open, and the key is a column that the list repeats, as the host makes
-  its columns from the definition; any other repeated key counts (`AGENTS.md`).
+  panel open, or has the details of the host for one object open, and the key is
+  one that this view repeats, as the host makes it from the definition; any
+  other repeated key counts (`AGENTS.md`).
   The session of the template installs the extension, as before. The last job of
   the workflow, "integration tests", is the check that the branch rules require:
   it passes when every job of the matrix succeeded, and when the first job
@@ -2573,13 +2715,15 @@ Freelens", 6, 9): on the objects of `healthy`, the annotation
 `cluster.x-k8s.io/paused` of a worker Machine, a Machine of its own,
 `freelens-capi-healthy-d2lgq-a0000`, and the condition `Ready` of another
 worker through the status subresource; and the large Cluster in its namespace
-("The large Cluster of the session of the tree"). It records the version that
-the answer to each write gives, and fails at once when it is the one before
-the write, so that its check of "Safety" tells its writes from those of the
-frame. It undoes each write at the end of its part, also when a check failed,
-and its end undoes what a part could not; it checks that its Machine and the
-namespace of the large Cluster are gone. A run that was killed in step 6 can
-leave a write on `healthy`, which the next apply of the fixtures replaces.
+("The large Cluster of the session of the tree"), with the 501 Warning events
+about its workers, which go with that namespace. It records the version that
+the answer to each write on the objects of `healthy` gives, and fails at once
+when it is the one before the write, so that its check of "Safety" tells its
+writes from those of the frame. It undoes each write at the end of its part,
+also when a check failed, and its end undoes what a part could not; it checks
+that its Machine and the namespace of the large Cluster are gone. A run that was
+killed in step 6 can leave a write on `healthy`, which the next apply of the
+fixtures replaces.
 
 ### The writes of the sessions of the overview
 
@@ -2740,13 +2884,43 @@ neither from the frame nor through the scripts (SPEC-0012, "Safety", "Tests").
   project `TEST_PLANT_WRITE`. The label that a planted write leaves goes at the
   end of the session, through the scripts, also after a failure.
 
+### The writes of the session of the events
+
+The session of the events writes to the cluster of the definitions alone,
+through the scripts, with `openDefinitions`, under the lock of the state folder,
+with the target checked before every request, never on the current context and
+never from the frame (SPEC-0017, "Tests"):
+
+- the objects of `healthy`, from their files, the MachinePool of
+  `machine-pool-without-machines` and the IPAddressClaim of `no-status`, the two
+  with no owner, with `applyObjects`, in `freelens-capi-events`, a namespace of
+  the scripts that no state holds;
+- 42 Events of the core group in that namespace, each with the label
+  `test-environment.freelens.app/session: events`: 39 about eight of these
+  objects, one about a Pod that does not exist, and two about former objects,
+  each with another `uid`: a Machine of the name of a worker and a KubeadmConfig
+  of the name of the one with no event. The texts are made up, the content of a
+  file in the message of `FailedScaleUp` among them, which is no credential;
+- while the tree is open, a merge patch of the count and of the time of one
+  Event, one Event more, about the MachineDeployment, and the deletion of the
+  Event about a KubeadmConfig.
+
+It records its writes with their times and prints them. Its end, also when a
+step failed, deletes the namespace, with the objects and the Events in it, and
+checks that it is gone; its start deletes first one that a run that was killed
+left. No session writes an Event in the namespace of a state of the fixtures.
+The label of `TEST_PLANT_WRITE` is on an object of that namespace and goes with
+it. The case of the events of the session of the Machines on the real project
+writes nothing.
+
 ### The second identity of the restricted session
 
 The restricted session of SPEC-0004 (P23) opens the page of the Clusters, the
 page of the tree of a Cluster (SPEC-0005, "With a restricted identity"), the
 page of the Machines (SPEC-0008, "Tests"), the page of the MachinePools
-(SPEC-0010, "Tests") and the page of the ClusterClasses (SPEC-0012, "Tests"), as
-a user who may read part of the cluster of the definitions. It is the one
+(SPEC-0010, "Tests") and the page of the ClusterClasses (SPEC-0012, "Tests"),
+and the events in the details of a Machine and in the tree (SPEC-0017, "Tests"),
+as a user who may read part of the cluster of the definitions. It is the one
 session with a kubeconfig other than those of the scripts, which never read
 it, and it follows these rules:
 
@@ -2909,12 +3083,28 @@ it, and it follows these rules:
   `TEST_PLANT_CLUSTER_CLASSES_GRANTED` the four that refuse something take their
   access with nothing refused, and case 28, which checks what is given, one that
   refuses the DevClusterTemplates, so that the first check of each fails with
-  its words. A step that refuses a kind in a namespace that the frame read
+  its words. Case 30 reads the events with `healthy` alone in the filter
+  (SPEC-0017, "Tests"), before case 10, in two parts. First `list` and `watch`
+  on the events are refused in that namespace: the details of a worker, over the
+  page of the Machines, and the tree say so with the message of the cluster and
+  the permission, each object of the tree reads "Not read", the details have the
+  sections, the health and the activity that they have for the full identity and
+  say the refusal in the section Events alone, the tree keeps its outline,
+  health and activity, and no watch of the events is sent. Then `list` alone is
+  given, with a role of its own for that namespace: the section and the tree say
+  when the events were read and that they are not followed, and each view sent
+  one watch, which the cluster refused, and not a second, read once the host
+  would have asked again, six seconds after the first. No session writes an
+  event in the namespace of `healthy`, so the section says there that it has
+  none. With `TEST_PLANT_EVENTS_GRANTED` the case takes its accesses with
+  nothing refused, and its first check fails with its words. A step that refuses
+  a kind in a namespace that the frame read
   before loads the frame again, which then keeps no version from which a watch
   of that namespace would start, so that the only reads refused are the lists
   and the gets that its cases expect, which the session checks arrived, but in
-  cases 10, 12, 13 and 14, and never a watch (SPEC-0004, "Notes and
-  deviations").
+  cases 10, 12, 13 and 14, and never a watch (SPEC-0004, "Notes and deviations")
+  but the one of case 30, the watch of the events, by its field selector: the
+  `uid` of the worker in the details and `type=Warning` in the tree.
 - **A token that stays on the machine.** The token comes from a TokenRequest
   and lasts an hour. It goes from kubectl into a kubeconfig file alone,
   `freelens-capi-restricted.kubeconfig`, readable by its user alone, with the

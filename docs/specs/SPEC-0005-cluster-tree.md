@@ -4191,3 +4191,16 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     `events` of `KindFeeds`, and one of their own when their watch alone is
     refused. They give the tree no node, not even that of a kind that cannot be
     read, and take away none (SPEC-0017, P12).
+- Amended by SPEC-0017, in its third pull request, decided while implementing on
+  2026-12-26, under the delegation for M2, and not by the maintainer:
+  - the check of "Safety" of the session of the tree, `writesOfTheFrame`, counts
+    a write of the frame to the Events of the core group too, beside those to
+    the groups of the tree, since the tree reads them (SPEC-0017, P8). The
+    groups whose answers the first draw waits for are those of before: it never
+    waits for the events;
+  - for P22, the step of the large Cluster has a second case: it opens the tree
+    of the 300 Machines without events and with 501 Warning events in its
+    namespace, checks the count below the MachineSet, the two pages of the list,
+    and that the first rows are drawn before it ends, and logs the time to the
+    first rows and that of the list, with no limit on either (SPEC-0017, "In
+    Freelens", 5; TESTING.md, "The large Cluster of the session of the tree").

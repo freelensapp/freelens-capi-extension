@@ -21,26 +21,30 @@
 // 6. the tree live: an annotation, a Machine created and deleted above the rows in view, a status, and a refresh;
 // 7. the search;
 // 8. the check of "Safety" on the fixtures;
-// 9. the large Cluster, with the focus kept by the element of the tree while the wheel unmounts rows.
+// 9. the large Cluster, with the focus kept by the element of the tree while the wheel unmounts rows; and the measure of
+//    its first rows with no event and with 501 warnings about its workers, whose list takes two pages, each logged as
+//    `measured:` and held to no limit (SPEC-0017, "In Freelens", 5, P8).
 //
 // The session writes to the cluster of the tests alone, through the scripts of the test environment, which check the
-// target before every request: the annotation `cluster.x-k8s.io/paused` on a worker Machine of `healthy`, a Machine of
-// its own in that namespace, the condition `Ready` of another worker through the status subresource, and the large
-// Cluster in a namespace of its own. It undoes each write at the end of its part, also when a check failed, and its end
-// undoes what a part could not; it records the version that the answer to each write gives, and fails at once when it
-// is the one before the write, so that the check of "Safety" tells its writes from those of the frame, and it checks
-// that the Machine that it deletes and the namespace of the large Cluster are gone.
+// target before every request: the annotation `cluster.x-k8s.io/paused` on a worker Machine of `healthy`, a Machine
+// of its own in that namespace, the condition `Ready` of another worker through the status subresource, and the
+// large Cluster in a namespace of its own, with the 501 warnings there. It undoes each write at the end of its part,
+// also when a check failed, and its end undoes what a part could not; it records the version that the answer to each
+// write on the fixtures gives, and fails at once when it is the one before the write, so that the check of "Safety"
+// tells its writes from those of the frame, and it checks that the Machine that it deletes and the namespace of the
+// large Cluster are gone.
 //
 // The variables of the planted runs, each the run that shows a check failing once (kit, `docs/testing.md`, "Checks
 // worth trusting"): TEST_PLANT_WRITE patches a label of a fixture from the frame, and both checks of "Safety" fail;
-// TEST_PLANT_COMPENSATION gives the list an own `scrollTop` that drops what the page sets, a page with no compensation,
-// and step 6 fails twice; TEST_PLANT_FOCUS lets the press of the mouse focus a name and drops the focus that the click
-// gives the element of the tree, and step 9 fails; TEST_PLANT_KEYS drops `preventDefault` of the keys of the tree, and
-// step 5 records whether they scroll the list from the element, asserting nothing of it. Two checks are planted in the
-// page itself, by the branch of the screenshots: rows drawn as each load ends (step 2), and a refresh that empties its
-// stores before it loads them (step 6). It takes no screenshot: the walk of the pass before a milestone review takes
-// each of the nine that it took, under its command (SPEC-0007, P8); with TEST_THEME and TEST_THEME_VARIANT set it checks
-// the theme that the profile names.
+// TEST_PLANT_COMPENSATION gives the list an own `scrollTop` that drops what the page sets, a page with no
+// compensation, and step 6 fails twice; TEST_PLANT_FOCUS lets the press of the mouse focus a name and drops the
+// focus that the click gives the element of the tree, and step 9 fails; TEST_PLANT_KEYS drops `preventDefault` of
+// the keys of the tree, and step 5 records whether they scroll the list from the element, asserting nothing of it;
+// TEST_PLANT_LARGE_WARNINGS writes one warning about each of 299 workers alone, and the count of the measure of step
+// 9 fails. Two checks are planted in the page itself, by the branch of the screenshots: rows drawn as each load ends
+// (step 2), and a refresh that empties its stores before it loads them (step 6). It takes no screenshot: the walk of
+// the pass before a milestone review takes each of the nine that it took, under its command (SPEC-0007, P8); with
+// TEST_THEME and TEST_THEME_VARIANT set it checks the theme that the profile names.
 //
 // Step 1 holds while the fixtures are young: the session fails at its start, saying so, when the Clusters of the
 // fixtures were created more than 25 minutes before it (SPEC-0004, "Notes and deviations").
@@ -57,6 +61,7 @@ import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/
 import { FIXTURES_FOLDER, fixtureResourcesOn, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { CONTRACT_FIELDS, contractFieldsOf } from "./definition-fields";
+import { largeWarnings, manifestOf } from "./events-objects";
 import {
   appReady,
   connectApp,
@@ -70,7 +75,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { LARGE_NAMESPACE, largeCluster } from "./large-cluster";
+import { LARGE_NAMESPACE, largeCluster, warningPagesOf, warningPagesProblems } from "./large-cluster";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { checkTheme } from "./theme-shots";
 import {
@@ -147,7 +152,9 @@ import {
 import type { Frame, Locator } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { EventSubject } from "./events-objects";
 import type { AppSession } from "./extension-helpers";
+import type { SizedAnswer } from "./large-cluster";
 import type { MeasuredCell, ShownRow } from "./tree-checks";
 import type { OutlineRow } from "./tree-expectations";
 import type { DrawnRow } from "./tree-page";
@@ -1851,6 +1858,124 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
         expect(await session.errors()).toEqual([]);
       },
       300 * 1000,
+    );
+
+    // The workers as an Event names them, with the uid that the cluster gave each, in the order of their numbers.
+    function eventSubjectsOfTheWorkers(): EventSubject[] {
+      const uids = new Map(
+        cluster
+          .kubectl([
+            "get",
+            "machines.v1beta2.cluster.x-k8s.io",
+            "--namespace",
+            LARGE_NAMESPACE,
+            "--output",
+            'jsonpath={range .items[*]}{.metadata.name}{"\\t"}{.metadata.uid}{"\\n"}{end}',
+          ])
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map((line) => line.split("\t") as [string, string]),
+      );
+
+      return large.workers.map((name) => {
+        const uid = uids.get(name);
+
+        if (!uid) throw new Error(`The cluster gives the worker ${name} of the large Cluster no uid`);
+        return { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Machine", namespace: LARGE_NAMESPACE, name, uid };
+      });
+    }
+
+    // Opens the tree of the large Cluster anew, waits until its MachineSet says these words under its cell Events, null
+    // for no count, and gives the time from the navigation to its first rows, in milliseconds, and the answers to the
+    // requests of the frame, all in the clock of the frame.
+    async function measureTheTree(
+      below: string | null,
+    ): Promise<{ toFirstRows: number; firstRowsAt: number | undefined; answers: SizedAnswer[] }> {
+      const { frame } = opened();
+      let navigatedAt = Number.NaN;
+      const tree = await openTree(frame, LARGE_NAMESPACE, large.cluster, {
+        before: async () => {
+          await recordFirstDraw(frame);
+          navigatedAt = (await answersOf(frame)).now;
+        },
+      });
+
+      // Every worker is healthy, so the nodes above the MachineSet are collapsed at first (P13).
+      for (const id of ["virtual:workers", machineDeployment]) {
+        const row = await rowInView(tree, id);
+
+        if ((await row.getAttribute("aria-expanded")) === "false") await row.getByTestId("capi-tree-expander").click();
+        await until(`${id} to expand`, async () => (await row.getAttribute("aria-expanded")) === "true");
+      }
+      await expect
+        .poll(async () => {
+          const row = (await drawnRows(tree)).find((each) => each.id === machineSet);
+
+          return row === undefined || row.pending ? "still loading" : row.eventsBelow;
+        }, viewTimeout)
+        .toBe(below);
+
+      const { first } = await firstDrawOf(frame);
+      const answers = await frame.evaluate(() =>
+        performance.getEntriesByType("resource").map((entry) => ({
+          url: entry.name,
+          start: entry.startTime,
+          end: (entry as PerformanceResourceTiming).responseEnd,
+          size: (entry as PerformanceResourceTiming).decodedBodySize,
+        })),
+      );
+
+      return { toFirstRows: (first?.at ?? Number.NaN) - navigatedAt, firstRowsAt: first?.at, answers };
+    }
+
+    it(
+      "measures the first rows of the tree with no event and with 501 warnings about its workers, whose list takes two pages and which the first rows do not wait for, and counts the 300 workers under the MachineSet (SPEC-0017, P8, P10, In Freelens, 5)",
+      async () => {
+        const { session, frame } = opened();
+        const sentBefore = recorder?.requests().length ?? 0;
+        const without = await measureTheTree(null);
+
+        console.log(
+          `measured: the first rows of the tree of the large Cluster with no event ${without.toFirstRows.toFixed(0)} ms after its navigation`,
+        );
+
+        // The frame leaves the tree first, so that its watch does not follow the creation of every Event.
+        await navigateCluster(frame, TREE_PAGE);
+        await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
+
+        const subjects = eventSubjectsOfTheWorkers();
+        // TEST_PLANT_LARGE_WARNINGS: the last worker with no warning, so that the MachineSet counts 299.
+        const warnings = process.env.TEST_PLANT_LARGE_WARNINGS
+          ? largeWarnings(subjects.slice(0, -1), Date.now()).slice(0, subjects.length - 1)
+          : largeWarnings(subjects, Date.now());
+        const started = Date.now();
+
+        cluster.kubectl(["create", "--filename", "-", "--output", "name"], {
+          input: manifestOf(warnings),
+          timeout: 4 * 60 * 1000,
+        });
+        console.log(
+          `created ${warnings.length} warnings about the workers of the large Cluster in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+        );
+
+        const withWarnings = await measureTheTree(`${large.workers.length} below`);
+        const pages = warningPagesOf(withWarnings.answers);
+
+        expect(warningPagesProblems(pages, withWarnings.firstRowsAt)).toEqual([]);
+
+        const took = pages[1].end - pages[0].start;
+        const size = pages.reduce((sum, page) => sum + page.size, 0);
+
+        console.log(
+          `measured: the first rows of the tree of the large Cluster with ${warnings.length} warnings ${withWarnings.toFirstRows.toFixed(0)} ms after its navigation`,
+        );
+        console.log(
+          `measured: the list of the ${warnings.length} warnings, ${pages.length} pages in ${took.toFixed(0)} ms, ${size > 0 ? `${(size / 1024).toFixed(0)} kB` : "of a size that the timing does not give"}`,
+        );
+        expect(writesOfTheFrame(recorder?.requests().slice(sentBefore) ?? [])).toEqual([]);
+        expect(await session.errors()).toEqual([]);
+      },
+      360 * 1000,
     );
   });
 });

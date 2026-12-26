@@ -25,6 +25,7 @@ import {
   DEFINITIONS_PATH,
   DEPLOYMENTS,
   EVENTS,
+  EVENTS_ACCESSES,
   extraObjects,
   grantedWhole,
   IDENTITY,
@@ -160,12 +161,14 @@ function providerKindsOfTheFixtures(): string[] {
 }
 
 describe("the screenshots of the restricted session that keep an element in view (SPEC-0007, P12)", () => {
-  it("scroll to the element that tells the state of their name below the fold: the notice of the Clusters refused over the whole cluster as little as it needs, and the heading of the part of the providers of the overview, where cases 10, 11 and 12 say their refusals, to the top of the window, the same place in the three", () => {
+  it("scroll to the element that tells the state of their name below the fold: the notice of the Clusters refused over the whole cluster as little as it needs, and the heading of the part of the providers of the overview, where cases 10, 11 and 12 say their refusals, to the top of the window, the same place in the three, and the notice of the section Events, where case 30 says its own, as little as it needs", () => {
     expect(SHOTS_KEPT_IN_VIEW).toEqual({
       "clusters-restricted": { selector: '[data-testid="capi-notice-list-restricted"]', start: false },
       "overview-inventory-refused": { selector: '[data-testid="capi-overview-providers"] > h6', start: true },
       "overview-definitions-refused": { selector: '[data-testid="capi-overview-providers"] > h6', start: true },
       "overview-providers-refused": { selector: '[data-testid="capi-overview-providers"] > h6', start: true },
+      "events-refused": { selector: '[data-testid="capi-events-notice"]', start: false },
+      "events-not-followed": { selector: '[data-testid="capi-events-notice"]', start: false },
     });
   });
 });
@@ -752,6 +755,104 @@ describe("the grants of cases 10, 11 and 14 of the restricted identity (SPEC-000
       context: { cluster: IDENTITY.namespacedContext, user: IDENTITY.namespacedContext, namespace: HEALTHY },
     });
     expect(second["current-context"]).toBe(IDENTITY.namespacedContext);
+  });
+});
+
+// The accesses of case 30 (SPEC-0017, "In Freelens", 4): the events refused in the namespace of `healthy`, then listed
+// there and not watched.
+describe("the events for the restricted identity (SPEC-0017, P6, P12)", () => {
+  const { refused, unwatched } = EVENTS_ACCESSES;
+  const READS = `${IDENTITY.serviceAccount}-reads`;
+  const eventsOfHealthy = `/api/v1/namespaces/${HEALTHY}/events`;
+  // The verbs that the bindings of an access grant on a kind in a namespace, the grant of the start page left out.
+  const verbsOn = (access: Access, plural: string, namespace: string): string[] => {
+    const objects = accessObjects(access);
+    const roles = objectsOfKind(objects, "RoleBinding")
+      .filter((binding) => binding.metadata.namespace === namespace && binding.roleRef.name.startsWith(READS))
+      .map((binding) => binding.roleRef.name);
+
+    return objectsOfKind(objects, "ClusterRole")
+      .filter((role) => roles.includes(role.metadata.name))
+      .flatMap((role) => role.rules as Manifest[])
+      .filter((rule) => rule.apiGroups.includes(kind(plural).group) && rule.resources.includes(plural))
+      .flatMap((rule) => rule.verbs);
+  };
+
+  it("are granted get and list alone in the namespace where an access leaves them unwatched, by a role whose name says so, every other kind and every other namespace as before", () => {
+    const objects = accessObjects(unwatched);
+
+    expect(verbsOn(unwatched, "events", HEALTHY)).toEqual(["get", "list"]);
+    for (const { plural } of READ_KINDS.filter((each) => each.plural !== "events")) {
+      expect(verbsOn(unwatched, plural, HEALTHY), plural).toEqual(["get", "list", "watch"]);
+    }
+    for (const namespace of NAMESPACES.filter((each) => each !== HEALTHY)) {
+      expect(verbsOn(unwatched, "events", namespace), namespace).toEqual(["get", "list", "watch"]);
+    }
+    expect(
+      objectsOfKind(objects, "RoleBinding")
+        .filter((binding) => binding.metadata.namespace === HEALTHY)
+        .map((binding) => binding.roleRef.name),
+    ).toEqual([`${READS}-unwatched-events`]);
+    // The role of the other namespaces is that of an access that refuses nothing.
+    const roleOf = (access: Access) =>
+      objectsOfKind(accessObjects(access), "ClusterRole").find((role) => role.metadata.name === READS);
+
+    expect(roleOf(unwatched)).toEqual(roleOf({ scope: "namespaces", refused: [], definitions: "list" }));
+  });
+
+  it("are granted nothing in the namespace where an access refuses them, and every other kind there", () => {
+    expect(verbsOn(refused, "events", HEALTHY)).toEqual([]);
+    expect(verbsOn(refused, "machines", HEALTHY)).toEqual(["get", "list", "watch"]);
+    expect(allows(refused, EVENTS, HEALTHY)).toBe(false);
+    expect(allows(unwatched, EVENTS, HEALTHY)).toBe(true);
+  });
+
+  it("names apart the roles of what an access refuses and of what it leaves unwatched, so that no two namespaces that differ share one", () => {
+    const access: Access = {
+      scope: "namespaces",
+      refused: [
+        { plural: "machines", namespace: HEALTHY },
+        { plural: "machines", namespace: PAUSED },
+      ],
+      unwatched: [{ plural: "events", namespace: HEALTHY }],
+      definitions: "list",
+    };
+    const roles = objectsOfKind(accessObjects(access), "RoleBinding")
+      .filter((binding) => [HEALTHY, PAUSED].includes(binding.metadata.namespace))
+      .map((binding) => binding.roleRef.name)
+      .sort();
+
+    expect(roles).toEqual([`${READS}-but-machines`, `${READS}-but-machines-unwatched-events`]);
+    expect(verbsOn(access, "events", PAUSED)).toEqual(["get", "list", "watch"]);
+    expect(verbsOn(access, "events", HEALTHY)).toEqual(["get", "list"]);
+  });
+
+  it("asks the cluster for the watch that an access refuses beside a list that it allows, and for no watch otherwise", () => {
+    const watches = (access: Access) => permissionsOf(access).filter((permission) => permission.verb === "watch");
+    const [watch] = watches(unwatched);
+
+    expect(watches(unwatched)).toEqual([
+      { verb: "watch", group: "", resource: "events", namespace: HEALTHY, allowed: false },
+    ]);
+    expect(accessReviews([watch])[0].spec).toMatchObject({
+      resourceAttributes: { verb: "watch", group: "", resource: "events", namespace: HEALTHY },
+    });
+    expect(wrongAnswers([watch], JSON.stringify({ status: { allowed: true } }))).toEqual([
+      `allowed: watch events. in ${HEALTHY}`,
+    ]);
+    expect(
+      permissionsOf(unwatched).filter(
+        (permission) =>
+          permission.resource === "events" && permission.verb === "list" && permission.namespace === HEALTHY,
+      ),
+    ).toEqual([expect.objectContaining({ allowed: true })]);
+    for (const access of [refused, ...ACCESSES]) expect(watches(access)).toEqual([]);
+  });
+
+  it("are the one list that the first access refuses in that namespace, and the second refuses none", () => {
+    expect(refusedLists(refused, [HEALTHY])).toEqual([eventsOfHealthy]);
+    expect(refusedLists(refused, [PAUSED, "default"])).toEqual([]);
+    expect(refusedLists(unwatched, [HEALTHY])).toEqual([]);
   });
 });
 

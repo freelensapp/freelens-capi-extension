@@ -466,13 +466,15 @@ fixtures, and the jobs of CI of the two tiers.
   host makes its columns from the definition: the printer columns of the
   version it reads, without those of a priority above 0. The keys of a list
   are read before the session opens it, or, for a list that Freelens restores,
-  when its first message arrives. Any other repeated key counts, those of the
-  views of the extension included; the error is the host's, and says nothing
-  about the extension. The session checks that the host imported the renderer
-  of the extension in the frame of the cluster, where the host links its
-  stylesheet before it activates it, an error of the activation failing its
-  teardown, and finds every object of a set by the cell of its name in the
-  list of the host.
+  when its first message arrives. Amended by SPEC-0017: with the details of the
+  host for one object open, which key their rows by the same names, the key is
+  one that those details repeat (SPEC-0017, "Notes and deviations"). Any other
+  repeated key counts, those of the views of the extension included; the error
+  is the host's, and says nothing about the extension. The session checks that
+  the host imported the renderer of the extension in the frame of the cluster,
+  where the host links its stylesheet before it activates it, an error of the
+  activation failing its teardown, and finds every object of a set by the cell
+  of its name in the list of the host.
 - Decided while implementing: the jobs of the two tiers are the workflow
   `test-environment.yaml`, on `ubuntu-24.04`, an amd64 runner, the processor of
   the machine where the scripts ran the captures. A new push to a pull request

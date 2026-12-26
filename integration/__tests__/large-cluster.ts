@@ -14,9 +14,13 @@
 // counters of its MachineDeployment, of its MachineSet, of its topology and of the workers of the Cluster count the
 // copies, and its MachineHealthCheck of the workers targets them all. A copy carries only what the controllers write
 // in that state, which the set of `healthy` captured (kit, `docs/testing.md`, "The test environment has two tiers").
-// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// Beside it, what the session decides of the list of the 501 warnings that it writes about the workers (SPEC-0017, "In
+// Freelens", 5). Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+
+import { WARNINGS_SELECTOR } from "./events-checks";
 
 import type { KubeObject, OwnerReference } from "../../e2e/scripts/fixtures.mts";
+import type { Answer } from "./tree-checks";
 
 // The namespace of the large Cluster, which is the namespace of no state of the fixtures.
 export const LARGE_NAMESPACE = "freelens-capi-tree-large";
@@ -104,18 +108,23 @@ export interface LargeCluster {
   readonly workers: readonly string[];
 }
 
+// Copies of the objects of a set in another namespace, under the same names.
+export function movedTo(objects: readonly KubeObject[], namespace: string): KubeObject[] {
+  return objects.map((object) => {
+    const copy = structuredClone(object);
+
+    copy.metadata.namespace = namespace;
+    return copy;
+  });
+}
+
 // The large Cluster, from the objects of `healthy`, with this many workers, in that namespace.
 export function largeCluster(
   healthy: readonly KubeObject[],
   workers = LARGE_WORKERS,
   namespace = LARGE_NAMESPACE,
 ): LargeCluster {
-  const objects = healthy.map((object) => {
-    const copy = structuredClone(object);
-
-    copy.metadata.namespace = namespace;
-    return copy;
-  });
+  const objects = movedTo(healthy, namespace);
   const cluster = only(objects, "Cluster");
   const deployment = only(objects, "MachineDeployment");
   const set = only(objects, "MachineSet");
@@ -206,4 +215,68 @@ export function largeCluster(
     machineSet: set.metadata.name,
     workers: names,
   };
+}
+
+// The list of the Warning events
+
+// An answer to a request of the frame, with the size of its body, in bytes, as the resource timing gives it: 0 for an
+// answer with no body, or one whose timing does not say.
+export interface SizedAnswer extends Answer {
+  readonly size: number;
+}
+
+// The pages of the list of the Warning events of the namespace of the large Cluster among the answers to the requests of
+// the frame, in the order in which it asked for them (SPEC-0017, P8, "In Freelens", 5): the requests for the Events by
+// the selector of the tree, its watch left out. React.StrictMode of Freelens dev starts a read twice, and aborts the
+// first, so a page asked for twice at one address counts once, as the last answer there.
+export function warningPagesOf(answers: readonly SizedAnswer[], namespace = LARGE_NAMESPACE): SizedAnswer[] {
+  const pages = new Map<string, SizedAnswer>();
+
+  for (const answer of [...answers].sort((one, other) => one.start - other.start)) {
+    if (!URL.canParse(answer.url)) continue;
+
+    const { pathname, searchParams } = new URL(answer.url);
+
+    if (
+      pathname.endsWith(`/api/v1/namespaces/${namespace}/events`) &&
+      searchParams.get("fieldSelector") === WARNINGS_SELECTOR &&
+      !searchParams.has("watch")
+    ) {
+      // Taken out first, so that the page takes the place of its last answer.
+      pages.delete(answer.url);
+      pages.set(answer.url, answer);
+    }
+  }
+  return [...pages.values()];
+}
+
+// What differs in the list of the `LARGE_WARNINGS` warnings from what the tree sends for it (SPEC-0017, E6, P8): two
+// pages of one list, the second by the `continue` of the first and asked once the first ended, each answered; and the
+// first rows of the tree drawn, at `firstRowsAt` in the clock of the answers, before the last of them ended, since the
+// tree never waits for its events. The first page is no measure of that: the tree asks for it as its first loads end, in
+// the step that then draws the rows, so it can go out a moment before them.
+export function warningPagesProblems(pages: readonly SizedAnswer[], firstRowsAt: number | undefined): string[] {
+  const continues = pages.map((page) => new URL(page.url).searchParams.has("continue"));
+  const [first, second] = pages;
+
+  if (pages.length !== 2 || continues[0] || !continues[1]) {
+    return [
+      `The list of the Warning events came in ${pages.length} pages, ${continues.filter(Boolean).length} by a continue: expected 2, the second by a continue`,
+    ];
+  }
+  return [
+    ...(first.end <= second.start
+      ? []
+      : ["The second page of the Warning events was asked for before the first ended"]),
+    ...pages.flatMap((page, index) =>
+      page.end > page.start ? [] : [`The page ${index + 1} of the Warning events got no answer`],
+    ),
+    ...(firstRowsAt === undefined
+      ? ["The tree drew no first rows"]
+      : firstRowsAt < second.end
+        ? []
+        : [
+            `The first rows were drawn at ${firstRowsAt.toFixed(1)} ms, once the list of the Warning events had ended at ${second.end.toFixed(1)} ms`,
+          ]),
+  ];
 }

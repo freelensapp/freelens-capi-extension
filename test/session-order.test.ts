@@ -1,10 +1,13 @@
 // The order that the configurations of the sessions give their files (docs/development/TESTING.md, "Continuous
 // integration"), with no app: the session of the overview first on the cluster of the definitions, and, in the real
-// tier, the session that scales the MachinePool of the real project last but one and the one that deletes a worker of it
-// last, whatever order Vitest gave the files.
+// tier, the session that scales the MachinePool of the real project last but one and the one that deletes a worker of
+// it last, whatever order Vitest gave the files; and that the step of the tests leaves out every session that has a
+// configuration, and so a step or a job, of its own.
 
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
+import integration, {
   FIRST_SESSION,
   LAST_BUT_ONE_REAL_PROJECT_SESSION,
   LAST_REAL_PROJECT_SESSION,
@@ -21,6 +24,30 @@ function filesOf(paths: readonly string[]): { moduleId: string }[] {
 function namesOf(files: readonly { moduleId: string }[]): string[] {
   return files.map((file) => file.moduleId.slice(file.moduleId.lastIndexOf("/") + 1));
 }
+
+const root = join(import.meta.dirname, "..");
+
+describe("the sessions with a configuration of their own", () => {
+  const configurations = readdirSync(root).filter((name) => /^vitest\.integration-.+\.config\.ts$/.test(name));
+
+  it("are those of the real tier, of the large management cluster, of the Machines, of the MachinePools, of the ClusterClasses and of the events, among others", () => {
+    expect(configurations).toEqual(
+      expect.arrayContaining(
+        ["real-project", "large", "machines", "machine-pools", "cluster-classes", "events"].map(
+          (name) => `vitest.integration-${name}.config.ts`,
+        ),
+      ),
+    );
+  });
+
+  it.each(configurations)("are left out of the step of the tests: %s", async (name) => {
+    const { default: own } = (await import(join(root, name))) as { default: { test?: { include?: string[] } } };
+    const sessions = own.test?.include ?? [];
+
+    expect(sessions).not.toEqual([]);
+    expect(integration.test?.exclude).toEqual(expect.arrayContaining(sessions));
+  });
+});
 
 describe("the order of the sessions", () => {
   it("runs the session of the Machines last in the real tier, the others in the order given, also when Vitest gave it first, as the largest file", () => {

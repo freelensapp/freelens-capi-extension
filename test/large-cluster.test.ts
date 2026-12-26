@@ -6,7 +6,15 @@ import { describe, expect, it } from "vitest";
 import { ownNamespaceProblem } from "../e2e/scripts/commands.mts";
 import { applyPlan, creationLevels } from "../e2e/scripts/fixtures.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
-import { LARGE_NAMESPACE, LARGE_WORKERS, largeCluster, workerName } from "../integration/__tests__/large-cluster";
+import {
+  LARGE_NAMESPACE,
+  LARGE_WORKERS,
+  largeCluster,
+  movedTo,
+  warningPagesOf,
+  warningPagesProblems,
+  workerName,
+} from "../integration/__tests__/large-cluster";
 import { buildTree, evaluateTree, indexTree } from "../src/common/views/cluster-tree";
 import { StatusMemo } from "../src/common/views/context";
 import { countsOf, countWords } from "../src/common/views/tree-rows";
@@ -14,6 +22,7 @@ import { CAPTURE, fixtureSet } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
+import type { SizedAnswer } from "../integration/__tests__/large-cluster";
 import type { KubeObjectData } from "../src/common/status/index";
 
 type Fields = Record<string, any>;
@@ -196,5 +205,79 @@ describe("the large Cluster of the session of the tree (P22)", () => {
     );
     expect(words(set)).toBe("900 objects: 900 Healthy");
     expect(words(deployment)).toBe("903 objects: 901 Healthy, 2 with no health");
+  });
+});
+
+describe("a set copied in another namespace", () => {
+  it("holds the same objects under the same names, each in that namespace, and leaves the set as it is", () => {
+    const set = fixtureSet("healthy");
+    const before = structuredClone(set);
+    const moved = movedTo(set, "elsewhere");
+
+    expect(set).toEqual(before);
+    expect(moved.map((object) => `${object.kind}/${object.metadata.name}`)).toEqual(
+      set.map((object) => `${object.kind}/${object.metadata.name}`),
+    );
+    expect([...new Set(moved.map((object) => object.metadata.namespace))]).toEqual(["elsewhere"]);
+  });
+});
+
+// The list of the 501 warnings of the measure of the session of the tree (SPEC-0017, "In Freelens", 5), read from the
+// resource timing of the frame.
+describe("the list of the Warning events of the large Cluster", () => {
+  const events = (query: string, namespace = LARGE_NAMESPACE) =>
+    `https://f.renderer.freelens.app/api-kube/api/v1/namespaces/${namespace}/events?${query}`;
+  const answer = (url: string, start: number, end: number, size = 500_000): SizedAnswer => ({ url, start, end, size });
+  const first = answer(events("fieldSelector=type%3DWarning&limit=500"), 100, 180);
+  const second = answer(events("continue=abc&fieldSelector=type%3DWarning&limit=500"), 190, 200, 1_000);
+
+  it("is read from its pages in the order in which they were asked for, with no watch, no other selector, no other namespace and no other kind", () => {
+    const others = [
+      answer(events("fieldSelector=type%3DWarning&watch=1"), 210, 220),
+      answer(events("fieldSelector=involvedObject.uid%3D0a&limit=500"), 90, 95),
+      answer(events("limit=500"), 90, 95),
+      answer(events("fieldSelector=type%3DWarning&limit=500", "default"), 90, 95),
+      answer(first.url.replace("/events?", "/pods?"), 90, 95),
+      answer("not an address", 0, 1),
+    ];
+
+    expect(warningPagesOf([second, ...others, first])).toEqual([first, second]);
+  });
+
+  it("counts once a page asked for twice at one address, as its last answer", () => {
+    const aborted = answer(first.url, 50, 52, 0);
+
+    expect(warningPagesOf([second, first, aborted])).toEqual([first, second]);
+  });
+
+  it("is two pages, the second by a continue, and the first rows of the tree do not wait for its end", () => {
+    expect(warningPagesProblems([first, second], 60)).toEqual([]);
+    // The first page is asked for as the first loads end, a moment before the rows are drawn.
+    expect(warningPagesProblems([first, second], 150)).toEqual([]);
+  });
+
+  it("reports one page alone, three pages, a second page that is no continuation, and a first one that is", () => {
+    const count = (pages: number, continues: number) => [
+      `The list of the Warning events came in ${pages} pages, ${continues} by a continue: expected 2, the second by a continue`,
+    ];
+
+    expect(warningPagesProblems([], 60)).toEqual(count(0, 0));
+    expect(warningPagesProblems([first], 60)).toEqual(count(1, 0));
+    expect(warningPagesProblems([first, second, second], 60)).toEqual(count(3, 2));
+    expect(warningPagesProblems([first, first], 60)).toEqual(count(2, 0));
+    expect(warningPagesProblems([second, second], 60)).toEqual(count(2, 2));
+  });
+
+  it("reports a page with no answer, a second page asked for before the first ended, and first rows that waited for the list or that nothing drew", () => {
+    expect(warningPagesProblems([first, { ...second, end: 0 }], undefined)).toEqual([
+      "The page 2 of the Warning events got no answer",
+      "The tree drew no first rows",
+    ]);
+    expect(warningPagesProblems([first, { ...second, start: 170 }], 60)).toEqual([
+      "The second page of the Warning events was asked for before the first ended",
+    ]);
+    expect(warningPagesProblems([first, second], 230)).toEqual([
+      "The first rows were drawn at 230.0 ms, once the list of the Warning events had ended at 200.0 ms",
+    ]);
   });
 });

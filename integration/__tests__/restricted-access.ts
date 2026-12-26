@@ -191,17 +191,23 @@ export const NAMED_DEFINITIONS = [
 // The heading of the part of the providers of the overview, "Providers (<n>)", its first line.
 const PROVIDERS_HEADING = '[data-testid="capi-overview-providers"] > h6';
 
+// The notice of the section Events, the last of the details of an object (SPEC-0017, P6).
+const EVENTS_NOTICE = '[data-testid="capi-events-notice"]';
+
 // The screenshots of the session whose state the page tells away from its top, by their names, and the element that
 // tells it, which the session scrolls into view before the screenshot and keeps there, read back by `settle` from its top
 // to its bottom (SPEC-0007, P12): the notice that the case of the Clusters refused over the whole cluster waits for,
 // under the notices of the other kinds, scrolled as little as it needs; and the heading of the part of the providers of
 // the overview, where cases 10, 11 and 12 say their refusals, scrolled to the top of the window (`start`), under the
-// strip of the tabs, so that the three show the part from its heading, whatever its length.
+// strip of the tabs, so that the three show the part from its heading, whatever its length; and the notice of the section
+// Events, at the end of the details that case 30 opens, scrolled as little as it needs.
 export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, { readonly selector: string; readonly start: boolean }>> = {
   "clusters-restricted": { selector: '[data-testid="capi-notice-list-restricted"]', start: false },
   "overview-inventory-refused": { selector: PROVIDERS_HEADING, start: true },
   "overview-definitions-refused": { selector: PROVIDERS_HEADING, start: true },
   "overview-providers-refused": { selector: PROVIDERS_HEADING, start: true },
+  "events-refused": { selector: EVENTS_NOTICE, start: false },
+  "events-not-followed": { selector: EVENTS_NOTICE, start: false },
 };
 
 // What the page of the Clusters reads, that of SPEC-0004 alone: its kinds, the infrastructure cluster and the
@@ -278,6 +284,9 @@ export type Access = (
   | {
       readonly scope: "namespaces";
       readonly refused: readonly Refusal[];
+      // The kinds that the identity may get and list in a namespace and not watch there (SPEC-0017, P6, P12, Not
+      // followed); none by default.
+      readonly unwatched?: readonly Refusal[];
       // Listed, or read by these names alone.
       readonly definitions: "list" | readonly string[];
     }
@@ -463,13 +472,26 @@ export const CLUSTER_CLASSES_ACCESSES: Readonly<
   providersRefused: { scope: "namespaces", refused: [], definitions: "list" },
 };
 
-// An access of a case of the page of the Machines, of that of the MachinePools or of that of the ClusterClasses with
-// nothing that the case counts on refused: no kind, the definitions listed when it lists them and every one that a view
-// reads by its name otherwise, so that a frame that may not list them stays so, and the read of the providers granted in
-// the namespaces that the case reads, that of `healthy` unless they are given. With TEST_PLANT_MACHINES_GRANTED each case
-// of the first page takes it in the place of its own, with TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, and
-// with TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the third that refuses something, so that its first check of what a
-// refusal shows fails with its words: the planted run of the checks of those cases.
+// The accesses of the case of the events (SPEC-0017, "In Freelens", 4), in the namespace of `healthy`: `list` and `watch`
+// refused, then `list` alone given, with every other kind of the views read there.
+export const EVENTS_ACCESSES: Readonly<Record<"refused" | "unwatched", Access>> = {
+  refused: { scope: "namespaces", refused: refusedInHealthy([EVENTS.plural]), definitions: "list" },
+  unwatched: {
+    scope: "namespaces",
+    refused: [],
+    unwatched: refusedInHealthy([EVENTS.plural]),
+    definitions: "list",
+  },
+};
+
+// An access of a case of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses or of the
+// events with nothing that the case counts on refused: no kind, the definitions listed when it lists them and every one
+// that a view reads by its name otherwise, so that a frame that may not list them stays so, and the read of the
+// providers granted in the namespaces that the case reads, that of `healthy` unless they are given. With
+// TEST_PLANT_MACHINES_GRANTED each case of the first page takes it in the place of its own, with
+// TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the
+// third that refuses something, and with TEST_PLANT_EVENTS_GRANTED that of the events, so that its first check of what
+// a refusal shows fails with its words: the planted run of the checks of those cases.
 export function grantedWhole(access: Access, namespaces: readonly string[] = [HEALTHY_NAMESPACE]): Access {
   return {
     scope: "namespaces",
@@ -490,12 +512,13 @@ function metadata(name: string, namespace?: string): Manifest {
   return { name, ...(namespace === undefined ? {} : { namespace }), labels: LABELS };
 }
 
-// The rules that grant reading kinds, one for each group, in the order of the kinds.
-function readRules(kinds: readonly Kind[]): Manifest[] {
+// The rules that grant reading kinds, one for each group, in the order of the kinds: with get, list and watch, or with
+// the verbs given.
+function readRules(kinds: readonly Kind[], verbs: readonly string[] = READ_VERBS): Manifest[] {
   const groups = new Map<string, string[]>();
 
   for (const kind of kinds) groups.set(kind.group, [...(groups.get(kind.group) ?? []), kind.plural]);
-  return [...groups].map(([group, resources]) => ({ apiGroups: [group], resources, verbs: READ_VERBS }));
+  return [...groups].map(([group, resources]) => ({ apiGroups: [group], resources, verbs }));
 }
 
 function clusterRole(name: string, rules: readonly unknown[]): Manifest {
@@ -522,9 +545,19 @@ export function identityObjects(): Manifest[] {
   ];
 }
 
-// The role that lets the identity read every kind but those refused, named after them.
-function readsRole(refused: readonly string[]): string {
-  return refused.length === 0 ? `${PREFIX}-reads` : `${PREFIX}-reads-but-${[...refused].sort().join("-")}`;
+// The role that lets the identity read every kind but those refused, and get and list those unwatched with no watch,
+// named after both, so that two namespaces share a role only when they are read alike.
+function readsRole(refused: readonly string[], unwatched: readonly string[] = []): string {
+  return [
+    `${PREFIX}-reads`,
+    ...(refused.length === 0 ? [] : ["but", ...[...refused].sort()]),
+    ...(unwatched.length === 0 ? [] : ["unwatched", ...[...unwatched].sort()]),
+  ].join("-");
+}
+
+// The plurals of the kinds that an access names in a namespace.
+function pluralsIn(refusals: readonly Refusal[], namespace: string): string[] {
+  return refusals.filter((refusal) => refusal.namespace === namespace).map((refusal) => refusal.plural);
 }
 
 // The objects of RBAC of the grant of the read of the providers (SPEC-0006, P21, "With a restricted identity"): one role
@@ -579,14 +612,13 @@ export function accessObjects(access: Access): Manifest[] {
           resourceNames: [...access.definitions],
           verbs: ["get"],
         };
-  const roles = new Map<string, readonly string[]>();
+  const roles = new Map<string, { refused: readonly string[]; unwatched: readonly string[] }>();
   const bindings = NAMESPACES.map((namespace) => {
-    const refused = access.refused
-      .filter((refusal) => refusal.namespace === namespace)
-      .map((refusal) => refusal.plural);
-    const role = readsRole(refused);
+    const refused = pluralsIn(access.refused, namespace);
+    const unwatched = pluralsIn(access.unwatched ?? [], namespace);
+    const role = readsRole(refused, unwatched);
 
-    roles.set(role, refused);
+    roles.set(role, { refused, unwatched });
     return binding(role, namespace);
   });
 
@@ -594,8 +626,14 @@ export function accessObjects(access: Access): Manifest[] {
     ...common,
     clusterRole(`${PREFIX}-definitions`, [definitions]),
     binding(`${PREFIX}-definitions`),
-    ...[...roles].map(([role, refused]) =>
-      clusterRole(role, readRules(READ_KINDS.filter((kind) => !refused.includes(kind.plural)))),
+    ...[...roles].map(([role, { refused, unwatched }]) =>
+      clusterRole(role, [
+        ...readRules(READ_KINDS.filter((kind) => ![...refused, ...unwatched].includes(kind.plural))),
+        ...readRules(
+          READ_KINDS.filter((kind) => unwatched.includes(kind.plural)),
+          ["get", "list"],
+        ),
+      ]),
     ),
     ...bindings,
   ];
@@ -624,9 +662,10 @@ export function extraObjects(existing: readonly ObjectKey[], next: readonly Mani
 }
 
 // A permission of the identity and the answer that an access gives it: the list of a kind in a namespace, or over the
-// whole cluster with none, the list of the definitions, or the get of one of them by its name.
+// whole cluster with none, the watch of a kind that an access leaves unwatched there, the list of the definitions, or
+// the get of one of them by its name.
 export interface Permission {
-  readonly verb: "list" | "get";
+  readonly verb: "list" | "get" | "watch";
   readonly group: string;
   readonly resource: string;
   readonly namespace?: string;
@@ -659,6 +698,13 @@ export function permissionsOf(access: Access): Permission[] {
           ...(namespace === undefined ? {} : { namespace }),
           allowed: allows(access, kind, namespace),
         }),
+      ),
+    ),
+    // The watch that an access refuses beside a list that it allows, asked too: the binding of the access before it,
+    // which allowed that watch, may still count (SPEC-0017, "In Freelens", 4).
+    ...(access.scope === "namespaces" ? (access.unwatched ?? []) : []).flatMap(({ plural, namespace }) =>
+      READ_KINDS.filter((kind) => kind.plural === plural).map(
+        (kind): Permission => ({ verb: "watch", group: kind.group, resource: plural, namespace, allowed: false }),
       ),
     ),
     ...[undefined, ...NAMED_DEFINITIONS].map(
