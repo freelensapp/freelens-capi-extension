@@ -3,6 +3,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { EXPECTED_TOPOLOGIES, SHARED_CLASS_STATE } from "../../../integration/__tests__/cluster-class-expectations";
+import { topologyProblems } from "../../../integration/__tests__/cluster-classes-checks";
+import { readTopology, TOPOLOGY_SECTION } from "../../../integration/__tests__/cluster-topology-page";
+import { locatorOf } from "../../../test/dom-locator";
 import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -3191,5 +3195,37 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
         (store) => store.api.apiBase,
       ),
     ).toEqual([TENANT_API.apiBase, TENANT_API.apiBase]);
+  });
+});
+
+describe("the section Topology as the session of the ClusterClasses reads it (SPEC-0012, Tests)", () => {
+  // The Cluster of a set, with its class when that is in the set of another namespace.
+  function view(state: string) {
+    const objects = hostObjects(fixtureSetWithClass(state));
+
+    return viewOf(sourceOf(objects), clusterOf(hostObjects(fixtureSet(state)))).container;
+  }
+
+  it.each(Object.keys(EXPECTED_TOPOLOGIES))(
+    "has, under the test ids that it writes, the rows and the parts of the Cluster of %s as the session expects them",
+    async (state) => {
+      const container = view(state);
+      const read = await readTopology(locatorOf(container));
+
+      expect(container.querySelector(`[data-testid="${TOPOLOGY_SECTION}"]`)).not.toBeNull();
+      expect(topologyProblems(state, read, EXPECTED_TOPOLOGIES[state])).toEqual([]);
+    },
+  );
+
+  it("says why it shows no health of a class of a namespace that the view did not read", async () => {
+    const objects = hostObjects(fixtureSet(SHARED_CLASS_STATE));
+    const read = await readTopology(locatorOf(viewOf(sourceOf(objects), clusterOf(objects)).container));
+
+    expect(read?.classHealth).toBeUndefined();
+    expect(read?.classUnread).toMatch(/^Not read\. .*freelens-capi-topology-states/);
+  });
+
+  it("is none for a Cluster without a topology", async () => {
+    expect(await readTopology(locatorOf(view("without-topology")))).toBeUndefined();
   });
 });

@@ -464,6 +464,108 @@ reads and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    metadata of Freelens in them, with no events of its own, since Freelens lists
    them there itself.
 
+## Walk through the ClusterClasses
+
+The page of the ClusterClasses
+([SPEC-0012](../specs/SPEC-0012-cluster-classes.md)) and the section Topology
+of the details of a Cluster read and write nothing; what each part shows is in
+[DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: cluster-classes demo -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then "Cluster
+   Classes", the last of its entries. Select `default` in the namespace filter:
+   the page lists the one ClusterClass of the demo, `quick-start`. Look at:
+   - the Clusters, 2, a button: a click opens the page of the Clusters with
+     those of this class alone, under the chip "ClusterClass quick-start",
+     which a click, or Enter or Space on it, removes; its tooltip gives their
+     health, their names and the namespaces where they were counted;
+   - the kinds of its templates of the infrastructure and of the control plane,
+     and the number of its classes of workers, each whole in its tooltip;
+   - the Condition, the health of the class, which follows its
+     `VariablesReady`, the Status and the activities;
+   - the search, which finds a ClusterClass by its name, its namespace, the
+     name of a template or a word of its state.
+<!-- pre-review: cluster-class-details demo -->
+2. **The details.** A click on the row, or Enter on the name that Tab reaches,
+   opens the details of the extension, "ClusterClass: `<name>`". Look at the
+   status; the Clusters that use the class, with the version that each asks;
+   the versions of Kubernetes that the class allows; the templates of the
+   infrastructure, of the control plane and of each class of workers, with the
+   Clusters that use it; the variables, with their schema and whether they are
+   required; the patches, with the templates that each applies to; the
+   conditions; and last the events about the ClusterClass, as in the details of
+   a Cluster. The tables of the variables and of the patches scroll sideways in
+   a box of their own when the drawer is narrow. Escape, the close icon, or a
+   click outside closes the details, with the focus back on the name.
+<!-- pre-review: cluster-details demo-md -->
+<!-- pre-review: cluster-details demo-mp -->
+3. **The topology of a Cluster.** In the details of `freelens-capi-md`, on the
+   page of the Clusters, the section Topology: the class, a button to its
+   details, with its health; Reconciled; the version asked; the control plane
+   and each entry of the workers, with the version of its object; the
+   variables that the Cluster sets, by name. In those of `freelens-capi-mp` the
+   entry of the workers is a MachinePool.
+<!-- pre-review: none, kubectl -->
+4. **The same class from kubectl.** With the kubeconfig of the demo:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   kubectl get clusterclasses.cluster.x-k8s.io --namespace default \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   kubectl get clusters.cluster.x-k8s.io --namespace default \
+     --output custom-columns='NAME:.metadata.name,CLASS:.spec.topology.classRef.name,VERSION:.spec.topology.version' \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   The age is that of the list, whose Condition is Healthy while Variables Ready
+   is True; the Clusters of the class and the version that each asks are those of
+   its details.
+<!-- pre-review: cluster-classes every-state -->
+<!-- pre-review: cluster-class-details topology-states -->
+<!-- pre-review: cluster-details topology-states -->
+<!-- pre-review: host-details healthy -->
+5. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the
+   ClusterClasses of every state, those of `freelens-capi-topology-states` in
+   states that the demo does not reach, among them a class whose variables a
+   runtime extension did not return, one with two definitions of a variable in
+   conflict, one with every section and one whose generation was not observed
+   yet; and the section Topology of the Cluster of that namespace and of those
+   of the other states whose names start with `topology-`: a topology whose
+   reconcile fails, an upgrade that a hook blocks, one whose entries are held
+   or deferred, and one that has just started, with five MachineDeployments
+   that wait for the control plane. In the details of Freelens of a class, from
+   the definition `clusterclasses.cluster.x-k8s.io`, the panel of the extension
+   follows the metadata of Freelens, without the events, which Freelens lists
+   there itself.
+<!-- pre-review: none, the upgrade, which pnpm e2e:upgrade makes on a workload cluster of its own -->
+6. **An upgrade, followed to its end.** On the demo cluster, a command makes a
+   workload cluster of its own, `freelens-capi-upgrade`, in a namespace of the
+   same name, at the version to upgrade from, and changes nothing else:
+
+   ```sh
+   pnpm e2e:upgrade start
+   pnpm e2e:upgrade defer
+   pnpm e2e:upgrade ask
+   ```
+
+   Select `freelens-capi-upgrade` in the namespace filter, which step 1 left at
+   `default`, and open the details of that Cluster on the page of the Clusters.
+   After `ask`, the section Topology says that the upgrade is on, with the stage
+   of each part: the control plane in progress, then done; the MachineDeployment
+   not yet, with the mark `defer-upgrade`, since the second command holds it.
+   Then remove the annotation, follow the MachineDeployment in progress and then
+   done, with Reconciled back to Yes, and remove the cluster:
+
+   ```sh
+   pnpm e2e:upgrade resume
+   pnpm e2e:upgrade end
+   ```
+
+   Without `defer`, the same upgrade goes on by itself after `ask`.
+   `pnpm demo:down` removes the workload cluster too.
+
 ## Walk through the Clusters of another control plane
 
 The demo runs no Kamaji. The Clusters whose control plane is a

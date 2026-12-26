@@ -3422,3 +3422,10 @@ under the delegation for M2, each for the review of the milestone:
   two replicas 13 seconds after the scale. TESTING.md records the durations.
   The session of the rollout of SPEC-0009 is not on `main`, so its pull request
   holds that limit against both.
+
+Amended by SPEC-0012, with its fifth pull request, whose "Notes and deviations"
+say why: the walk left the step of the tests for a step of its own, after an
+apply of its own, where its places, twelve now, share 1100 seconds in the same
+way; so the apply on which the session of the MachinePools runs, that of the
+session of the Machines, is the third of the job, and the session of the
+ClusterClasses follows on it; and the job of the full scope has 176 minutes.

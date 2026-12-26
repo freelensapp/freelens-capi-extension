@@ -13,15 +13,15 @@
 // It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
 // which the walk opens there alone (P7), and those of the page of the Machines of SPEC-0008, its details, the filter by
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
-// adds ("Changes to the approved specs"), and those of the page of the MachinePools of SPEC-0010, its details and its
-// panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"). A view that no
-// entry opens yet is listed as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the
-// MachineDeployments and of the MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the
-// ClusterClasses of SPEC-0012, the entry of the sidebar of each and the panel of the ClusterClasses in the details of the
-// host, until the pull requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main`
-// before this part, its entries on the cluster of the definitions with the pull request of its sessions, which landed
-// after it, and its entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined
-// with it (P17).
+// adds ("Changes to the approved specs"), those of the page of the MachinePools of SPEC-0010, its details and its panel,
+// which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), and those of the page of
+// the ClusterClasses of SPEC-0012, its details, its panel and the page of the Clusters under the chip of a class, which
+// that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"). A view that no entry opens yet is listed as pending,
+// with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the MachineSets of
+// SPEC-0009, the page of the control planes of SPEC-0011 and the entry of the sidebar of each, until the pull requests of
+// their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its entries on the
+// cluster of the definitions with the pull request of its sessions, which landed after it, and its entries on the demo
+// cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -39,7 +39,9 @@ export type Place =
   | "machines"
   | "machine-details"
   | "machine-pools"
-  | "machine-pool-details";
+  | "machine-pool-details"
+  | "cluster-classes"
+  | "cluster-class-details";
 
 // The cluster that an entry is opened on: the demo cluster of `pnpm demo:up`, or the cluster of the definitions with
 // the fixtures of every state (P7).
@@ -163,6 +165,8 @@ export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
   ["sidebar-demo-machines.png", "machines-demo.png"],
   // The page of the MachinePools in `default` as its entry of the sidebar opens it (SPEC-0010, P10).
   ["sidebar-demo-machine-pools.png", "machine-pools-demo.png"],
+  // The page of the ClusterClasses in `default` as its entry of the sidebar opens it (SPEC-0012, P3).
+  ["sidebar-demo-cluster-classes.png", "cluster-classes-demo.png"],
 ];
 
 // Whether two files of the screenshots of a theme are of entries that show one view by design (P12, P14).
@@ -182,24 +186,27 @@ export const OVERVIEW_LIST_TOOLBAR = '[data-testid="capi-overview-page"] .ItemLi
 // the section, which is taller than the window once it is open and never shows to its bottom.
 export const POOL_NODE_COUNT = '[data-testid="capi-machine-pool-node-count"]';
 
-// What an entry opens: the page of the Clusters, with the Cluster whose details are open; the page of the tree, with its
-// Cluster and the node whose details are open; the overview, with the value of its filter; the page of the Machines,
-// with the Cluster of its filter, the owner whose Machines alone it lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0010,
-// P3), and the Machine whose details are open (SPEC-0008, P2); the page of the MachinePools, with the Cluster of its
-// filter and the MachinePool whose details are open (SPEC-0010, "The page and its sidebar entry"); or the list of the
-// host for the Clusters, for the Machines or for the MachinePools, with the details of the host of an object of the kind,
-// where the panel of the extension opens (P7). A parameter is written as the address holds it. The details of a Machine
-// or of a MachinePool of the demo, whose names are random, are named by a step, `machineOf` or `machinePoolOf`, and not
-// by the way.
+// What an entry opens: the page of the Clusters, with the Cluster whose details are open or the ClusterClass of its
+// filter (SPEC-0012, P4); the page of the tree, with its Cluster and the node whose details are open; the overview, with
+// the value of its filter; the page of the Machines, with the Cluster of its filter, the owner whose Machines alone it
+// lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0010, P3), and the Machine whose details are open (SPEC-0008, P2); the
+// page of the MachinePools, with the Cluster of its filter and the MachinePool whose details are open (SPEC-0010, "The page
+// and its sidebar entry"); the page of the ClusterClasses, with the class whose details are open (SPEC-0012, P2); or the
+// list of the host for the Clusters, for the Machines, for the MachinePools or for the ClusterClasses, with the details of
+// the host of an object of the kind, where the panel of the extension opens (P7). A parameter is written as the address
+// holds it. The details of a Machine or of a MachinePool of the demo, whose names are random, are named by a step,
+// `machineOf` or `machinePoolOf`, and not by the way.
 export type Way =
-  | { readonly page: "clusters"; readonly details?: string }
+  | { readonly page: "clusters"; readonly details?: string; readonly class?: string }
   | { readonly page: "cluster-tree"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "overview"; readonly show?: string }
   | { readonly page: "machines"; readonly cluster?: string; readonly owner?: string; readonly details?: string }
   | { readonly page: "machine-pools"; readonly cluster?: string; readonly details?: string }
+  | { readonly page: "cluster-classes"; readonly details?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "machines.cluster.x-k8s.io"; readonly details?: string }
-  | { readonly hostList: "machinepools.cluster.x-k8s.io"; readonly details: string };
+  | { readonly hostList: "machinepools.cluster.x-k8s.io"; readonly details: string }
+  | { readonly hostList: "clusterclasses.cluster.x-k8s.io"; readonly details: string };
 
 // The role of a Machine as the column Role of the page of the Machines writes it (SPEC-0008, "The list").
 export type MachineRole = "Control plane" | "Worker";
@@ -377,8 +384,38 @@ export const MACHINE_POOLS_COLUMN_IDS = [
   "age",
 ] as const;
 
-// The registrations of M1 (R7), those of the Machines of SPEC-0008 and those of the MachinePools of SPEC-0010, as the
-// entries name them.
+// The titles of the columns of the page of the ClusterClasses, in their order, as its session reads them (SPEC-0012, "The
+// list"; `CLUSTER_CLASS_COLUMNS` of `integration/__tests__/cluster-classes-page.ts`, which a unit case compares).
+export const CLUSTER_CLASSES_COLUMNS = [
+  "Name",
+  "Namespace",
+  "Clusters",
+  "Infrastructure",
+  "Control plane",
+  "Workers",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The ids of the heads of the columns of the page of the ClusterClasses, whose cells the rule of the empty cells reads:
+// every column, never the cell of the menu, as on the page of the Machines (P10).
+export const CLUSTER_CLASSES_COLUMN_IDS = [
+  "name",
+  "namespace",
+  "clusters",
+  "infrastructure",
+  "control-plane",
+  "workers",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
+// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachinePools of SPEC-0010 and those of
+// the ClusterClasses of SPEC-0012, as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
 const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
@@ -397,6 +434,13 @@ const MACHINE_POOLS_PAGE: ViewRef = { field: "clusterPages", id: "machine-pools"
 const MACHINE_POOL_PANEL: ViewRef = {
   field: "kubeObjectDetailItems",
   kind: "MachinePool",
+  apiVersions: ["cluster.x-k8s.io/v1beta2"],
+};
+
+const CLUSTER_CLASSES_PAGE: ViewRef = { field: "clusterPages", id: "cluster-classes" };
+const CLUSTER_CLASS_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "ClusterClass",
   apiVersions: ["cluster.x-k8s.io/v1beta2"],
 };
 
@@ -469,6 +513,47 @@ export function machinePoolAddressOf(state: string, which: string): string {
   return `${clusterAddressOf(state).split("/")[0]}/${name}`;
 }
 
+// The ClusterClasses whose details the walk opens on the cluster of the definitions, by state and by what each one is
+// (SPEC-0012, "The pass of SPEC-0007"): the class of `healthy`, whose references it follows, and each class of the sets
+// of P15, the five of `topology-states` among them. The names are those of the files of the sets, repeated here as those
+// of the Machines are: a unit case finds each among the classes of its set, and no class of the sets of P15 left out.
+export const WALKED_CLUSTER_CLASSES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  healthy: { class: "quick-start" },
+  "topology-states": {
+    "call-failed": "topology-call-failed",
+    conflict: "topology-conflict",
+    full: "topology-full",
+    "old-reference": "topology-old-reference",
+    "older-generation": "topology-older-generation",
+  },
+  "topology-failed": { class: "topology-failed" },
+  "topology-hook-blocked": { class: "topology-hook-blocked" },
+  "topology-deferred": { class: "topology-deferred" },
+  "topology-pending": { class: "topology-pending" },
+};
+
+// The address of a ClusterClass that the walk opens, `<namespace>/<name>`, by its state and what it is
+// (`WALKED_CLUSTER_CLASSES`).
+export function clusterClassAddressOf(state: string, which: string): string {
+  const name = WALKED_CLUSTER_CLASSES[state]?.[which];
+
+  if (name === undefined) throw new Error(`The walk opens no ClusterClass ${which} of the state ${state}`);
+  return `${clusterAddressOf(state).split("/")[0]}/${name}`;
+}
+
+// The states whose Cluster the walk opens for the section Topology of its details, a part of their entry: that of
+// `upgrading`, and those of the sets of P15 (SPEC-0012, "The pass of SPEC-0007"). The Clusters of other states have a
+// topology too, whose section the same rules read and no part names.
+export const TOPOLOGY_STATES: readonly string[] = [
+  "upgrading",
+  "topology-states",
+  "topology-failed",
+  "topology-hook-blocked",
+  "topology-deferred",
+  "topology-pending",
+  "topology-shared-class",
+];
+
 // The states whose references the walk follows: `healthy`, where every target exists, and `deleting`, where some do
 // not and must be text (P10).
 export const REFERENCE_STATES = ["healthy", "deleting"] as const;
@@ -503,7 +588,8 @@ function referencesOn(state: string): readonly Rule[] {
 // object.
 const EVENTS_SECTION: Part = { testId: "capi-details-section-events" };
 
-// The details of the Cluster of a state, over the page of the Clusters, the namespace of the state alone in the filter.
+// The details of the Cluster of a state, over the page of the Clusters, the namespace of the state alone in the filter,
+// with their section Topology on the states of `TOPOLOGY_STATES`.
 function clusterDetails(state: string): Entry {
   return {
     view: CLUSTERS_PAGE,
@@ -516,6 +602,7 @@ function clusterDetails(state: string): Entry {
     parts: [
       { text: `Cluster: ${clusterAddressOf(state).split("/")[1]}` },
       { role: "button", name: "Open the tree of this Cluster" },
+      ...(TOPOLOGY_STATES.includes(state) ? [{ testId: "capi-details-section-topology" }] : []),
       EVENTS_SECTION,
     ],
     rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
@@ -940,8 +1027,9 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
   },
 ];
 
-// The rules of the list of the page of the Machines and of that of the MachinePools, those of the list of the page of
-// the Clusters but the resize of a column, which runs on one entry of the page of the Clusters alone (P10).
+// The rules of the list of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses, and of
+// that of the Clusters under the chip of a class: those of the list of the page of the Clusters but the resize of a column,
+// which runs on one entry of the page of the Clusters alone (P10).
 const MACHINE_LIST_RULES: readonly Rule[] = [
   "nested-links",
   "empty-cells",
@@ -953,8 +1041,8 @@ const MACHINE_LIST_RULES: readonly Rule[] = [
   "contrast",
 ];
 
-// The rules of the details of a Machine or of a MachinePool, over the page or in the panel, as those of the details of a
-// Cluster.
+// The rules of the details of a Machine, of a MachinePool or of a ClusterClass, over the page or in the panel, as those of
+// the details of a Cluster.
 function machineDetailsRules(state: string): readonly Rule[] {
   return [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"];
 }
@@ -1326,6 +1414,197 @@ export const MACHINE_POOLS_ENTRIES: readonly Entry[] = [
     // Kept in view by the page of the tree, as the node of the Machine above (P12).
     shots: [{ part: "machine-pool-scaling-up", widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
+  },
+];
+
+// The details of a ClusterClass that the walk opens, over the page of the ClusterClasses, the namespace of its state
+// alone in the filter: the title of the drawer, the Status and the Clusters, the section that the class is opened for,
+// and the events (SPEC-0017, P1), each found once (SPEC-0012, "The details of a ClusterClass"). Its two tables are read
+// for their overlap by no rule: their session reads them cell by cell, and their boxes at each width (P16).
+function clusterClassDetails(state: string, which: string, section: string): Entry {
+  const address = clusterClassAddressOf(state, which);
+
+  return {
+    view: CLUSTER_CLASSES_PAGE,
+    place: "cluster-class-details",
+    state,
+    cluster: "definitions",
+    way: { page: "cluster-classes", details: address },
+    namespaces: "of-state",
+    steps: [],
+    parts: [
+      { text: `ClusterClass: ${address.split("/")[1]}` },
+      { testId: "capi-details-section-status" },
+      { testId: "capi-class-details-clusters" },
+      { testId: `capi-class-details-${section}` },
+      EVENTS_SECTION,
+    ],
+    rules: machineDetailsRules(state),
+    window: true,
+    expects: [],
+    shots: [{ part: which, widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+const MISSING_CLUSTER_CLASS = "freelens-capi-healthy/pre-review-not-found";
+
+// The entries of the page of the ClusterClasses of SPEC-0012 on the cluster of the definitions, which the pull request of
+// its sessions adds (SPEC-0012, "The pass of SPEC-0007"), in the order of those of the Machines and for the same reasons:
+// the page with no ClusterClass, its words those of the page (`capi-cluster-classes-empty`), in a namespace with no
+// Cluster, since each class of the fixtures has a Cluster beside it; the search of the page that matches nothing; the
+// page with every class of every state; the details of a class not found and of an address that names none; the details
+// of each class of the sets of P15, then of that of `healthy`, whose references the walk follows; the panel in the
+// details of the host of that class; the class of `topology-states` as a node of the tree of its Cluster, with the
+// sections that the node of a class shares with the details of the page (SPEC-0012, P7); and the page of the Clusters
+// under the chip of the class of `healthy`, with its namespace selected, and with another one selected alone, where the
+// page says that it has not read the Clusters of the namespace of the class (P4). The details of the Clusters of
+// `TOPOLOGY_STATES` are among those of the details of a Cluster, one for each state, and are opened there alone.
+export const CLUSTER_CLASSES_ENTRIES: readonly Entry[] = [
+  {
+    view: CLUSTER_CLASSES_PAGE,
+    place: "cluster-classes",
+    state: "empty",
+    cluster: "definitions",
+    way: { page: "cluster-classes" },
+    namespaces: "with-no-cluster",
+    steps: [],
+    parts: [{ columns: CLUSTER_CLASSES_COLUMNS }, { testId: "capi-cluster-classes-empty" }],
+    // No `a` and no `button`: no row, and no filter.
+    rules: ["overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CLUSTER_CLASSES_PAGE,
+    place: "cluster-classes",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "cluster-classes" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ columns: CLUSTER_CLASSES_COLUMNS }],
+    // The links of the host for the filter of the search, as on the page of the Machines.
+    rules: ["empty-state", "nested-links", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CLUSTER_CLASSES_PAGE,
+    place: "cluster-classes",
+    state: "every-state",
+    cluster: "definitions",
+    way: { page: "cluster-classes" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ columns: CLUSTER_CLASSES_COLUMNS }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  notHappy(
+    CLUSTER_CLASSES_PAGE,
+    "cluster-class-details",
+    "not-found",
+    { page: "cluster-classes", details: MISSING_CLUSTER_CLASS },
+    [{ text: "ClusterClass: pre-review-not-found" }, { testId: "capi-details-not-found" }],
+    false,
+  ),
+  notHappy(
+    CLUSTER_CLASSES_PAGE,
+    "cluster-class-details",
+    "address-with-no-class",
+    { page: "cluster-classes", details: "pre-review" },
+    [{ testId: "capi-details-invalid" }],
+    false,
+  ),
+  clusterClassDetails("topology-states", "call-failed", "infrastructure"),
+  clusterClassDetails("topology-states", "conflict", "variables"),
+  clusterClassDetails("topology-states", "full", "patches"),
+  clusterClassDetails("topology-states", "old-reference", "control-plane"),
+  clusterClassDetails("topology-states", "older-generation", "workers"),
+  clusterClassDetails("topology-failed", "class", "versions"),
+  clusterClassDetails("topology-hook-blocked", "class", "versions"),
+  clusterClassDetails("topology-deferred", "class", "versions"),
+  clusterClassDetails("topology-pending", "class", "versions"),
+  clusterClassDetails("healthy", "class", "variables"),
+  // The panel of the ClusterClasses in the details of the host of a class, from the list of the host for them (P7;
+  // SPEC-0012, P7): told from the panels of the other kinds by the part of its screenshot.
+  {
+    view: CLUSTER_CLASS_PANEL,
+    place: "host-details",
+    state: "healthy",
+    cluster: "definitions",
+    way: { hostList: "clusterclasses.cluster.x-k8s.io", details: clusterClassAddressOf("healthy", "class") },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ testId: "capi-details-section-status" }, { testId: "capi-class-details-clusters" }],
+    rules: machineDetailsRules("healthy"),
+    window: true,
+    expects: [],
+    shots: [{ part: "cluster-class", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: TREE_PAGE,
+    place: "node-details",
+    state: "topology-states",
+    cluster: "definitions",
+    way: {
+      page: "cluster-tree",
+      cluster: clusterAddressOf("topology-states"),
+      details: `cluster.x-k8s.io/ClusterClass/${clusterClassAddressOf("topology-states", "full").split("/")[1]}`,
+    },
+    namespaces: "of-state",
+    steps: [],
+    parts: [...nodePartsOf("ClusterClass"), { testId: "capi-class-details-variables" }],
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
+    window: true,
+    expects: [],
+    // Kept in view by the page of the tree, as the node of the Machine above (P12).
+    shots: [{ part: "cluster-class-full", widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
+    judgment: [WORDS],
+  },
+  {
+    view: CLUSTERS_PAGE,
+    place: "clusters",
+    state: "class-not-selected",
+    cluster: "definitions",
+    way: { page: "clusters", class: clusterClassAddressOf("healthy", "class") },
+    namespaces: "with-no-cluster",
+    steps: [],
+    parts: [
+      { columns: CLUSTERS_COLUMNS },
+      { testId: "capi-clusters-class-chip" },
+      { testId: "capi-clusters-filter-outside" },
+    ],
+    // The chip is the one control: the words are those of the page, in the place of those of the host.
+    rules: ["nested-links", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CLUSTERS_PAGE,
+    place: "clusters",
+    state: "healthy",
+    cluster: "definitions",
+    way: { page: "clusters", class: clusterClassAddressOf("healthy", "class") },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ columns: CLUSTERS_COLUMNS }, { testId: "capi-clusters-class-chip" }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ part: "class", widths: BASE_WIDTH }],
+    judgment: [CUT_VALUES, WORDS],
   },
 ];
 
@@ -1760,26 +2039,87 @@ export const MACHINE_POOLS_DEMO_ENTRIES: readonly Entry[] = [
   }),
 ];
 
-// Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines and the MachinePools
-// among them, then those of the demo cluster (P7).
+// The ClusterClass of the demo, which both Clusters of the demo use: the one of the template of the release, in their
+// namespace, whose name holds no random suffix (TRY-IT.md).
+export const DEMO_CLUSTER_CLASS = `${DEMO_NAMESPACE}/quick-start`;
+
+// The entries of the page of the ClusterClasses of SPEC-0012 on the demo cluster (P7), which the pull request of its
+// sessions adds: its entry of the sidebar (SPEC-0012, P3), its parent expanded, opened here alone as that of the other
+// pages is; the page in the namespace of the demo; and the details of its one class, whose references the walk follows;
+// the keyboard path on the page and on the details.
+export const CLUSTER_CLASSES_DEMO_ENTRIES: readonly Entry[] = [
+  demo({
+    view: { field: "clusterPageMenus", id: "cluster-classes", parentId: "cluster-api" },
+    place: "sidebar",
+    state: "demo",
+    way: { page: "cluster-classes" },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Cluster Classes" }],
+    rules: [],
+    shots: [{ part: "cluster-classes", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the ClusterClasses 1",
+  }),
+  demo({
+    view: CLUSTER_CLASSES_PAGE,
+    place: "cluster-classes",
+    state: "demo",
+    way: { page: "cluster-classes" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ columns: CLUSTER_CLASSES_COLUMNS }],
+    rules: [...MACHINE_LIST_RULES, "keyboard"],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+    walkthrough: "Walk through the ClusterClasses 1",
+  }),
+  demo({
+    view: CLUSTER_CLASSES_PAGE,
+    place: "cluster-class-details",
+    state: "demo",
+    way: { page: "cluster-classes", details: DEMO_CLUSTER_CLASS },
+    namespaces: "demo",
+    steps: [],
+    parts: [
+      { text: `ClusterClass: ${DEMO_CLUSTER_CLASS.split("/")[1]}` },
+      { testId: "capi-details-section-status" },
+      { testId: "capi-class-details-clusters" },
+      { testId: "capi-class-details-variables" },
+      { testId: "capi-class-details-patches" },
+      EVENTS_SECTION,
+    ],
+    rules: ["references", "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast", "keyboard"],
+    shots: [{ part: "class", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+    walkthrough: "Walk through the ClusterClasses 2",
+  }),
+];
+
+// Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the MachinePools and the
+// ClusterClasses among them, then those of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
   ...MACHINES_ENTRIES,
   ...MACHINE_POOLS_ENTRIES,
+  ...CLUSTER_CLASSES_ENTRIES,
   ...DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
   ...MACHINE_POOLS_DEMO_ENTRIES,
+  ...CLUSTER_CLASSES_DEMO_ENTRIES,
 ];
 
-// The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines and that of
-// the MachinePools, each through its one entry `every-state`, the details of a Cluster and the tree (P5, P7).
+// The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines, that of the
+// MachinePools and that of the ClusterClasses, each through its one entry `every-state`, the details of a Cluster and the
+// tree (P5, P7).
 export const EVERY_STATE_PLACES: readonly Place[] = [
   "clusters",
   "cluster-details",
   "cluster-tree",
   "machines",
   "machine-pools",
+  "cluster-classes",
 ];
 
 // The seconds that an entry of each place of the walk on the cluster of the definitions takes at most: what the place
@@ -1787,7 +2127,9 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // Clusters took 28 seconds for 3 entries, the details of a Cluster 115 for 37, the panel 50 for 5, the tree 129 for 43,
 // the details of a node 20 for 10, the overview 35 for 4, the page of the Machines 70 for 4, the fifth of now a small part
 // more, the details of a Machine 33 for 11, and, in the one run that opened them, the page of the MachinePools 17 for 4
-// and their details 10 for 13.
+// and their details 10 for 13. No run has measured the two places of the ClusterClasses: an entry of their page has the
+// seconds of one of the page of the MachinePools, and their details those of the details of a Machine, estimates until the
+// first full run gives those to write here (SPEC-0012, "Notes and deviations").
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 9.4,
   "cluster-details": 3.2,
@@ -1799,6 +2141,8 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
   "machine-details": 3,
   "machine-pools": 4.3,
   "machine-pool-details": 0.8,
+  "cluster-classes": 4.3,
+  "cluster-class-details": 3,
 };
 
 // The second of a walk until which each place opens its entries, counted from the start of the walk (P4; F7): the
@@ -1845,18 +2189,18 @@ export function placeEnds(
 // the details of the host (SPEC-0008, "The details") on both clusters. So does the pull request of the sessions of the
 // MachinePools, the third of SPEC-0010, for the page of the MachinePools, its entry of the sidebar (SPEC-0010, P10) and
 // the panel of the MachinePools in the details of the host (SPEC-0010, P1), the panel on the cluster of the definitions
-// alone (SPEC-0010, "The pass of SPEC-0007"). The page of the MachineDeployments, that of the MachineSets and the entry
-// of the sidebar of each are pending until the seventh pull request of SPEC-0009, which brings the sessions of its two
-// pages and their entries of the pass (SPEC-0009, "Pull requests", 7). The page of the control planes and its entry of
-// the sidebar (SPEC-0011, P6) are pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011,
-// "Pull requests", 1, 9), and the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of
-// the ClusterClasses in the details of the host (SPEC-0012, P7) until the fifth pull request of SPEC-0012, which brings
-// their sessions and their entries of the pass (SPEC-0012, "Pull requests", 5).
+// alone (SPEC-0010, "The pass of SPEC-0007"), and so does that of the sessions of the ClusterClasses, the fifth of
+// SPEC-0012, for the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of the
+// ClusterClasses in the details of the host (SPEC-0012, P7), the panel on the cluster of the definitions alone too
+// (SPEC-0012, "The pass of SPEC-0007"). The page of the MachineDeployments, that of the MachineSets and the entry of the
+// sidebar of each are pending until the seventh pull request of SPEC-0009, which brings the sessions of its two pages and
+// their entries of the pass (SPEC-0009, "Pull requests", 7). The page of the control planes and its entry of the sidebar
+// (SPEC-0011, P6) are pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011, "Pull requests",
+// 1, 9).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
 const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the sessions of the page of the control planes";
-const CLUSTER_CLASSES_PENDING = "the fifth pull request of SPEC-0012, the sessions of the page of the ClusterClasses";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-deployments": SPEC_0009_PENDING,
@@ -1865,9 +2209,6 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPageMenus machine-sets under cluster-api": SPEC_0009_PENDING,
   "clusterPages control-planes": CONTROL_PLANES_PENDING,
   "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
-  "clusterPages cluster-classes": CLUSTER_CLASSES_PENDING,
-  "clusterPageMenus cluster-classes under cluster-api": CLUSTER_CLASSES_PENDING,
-  "kubeObjectDetailItems ClusterClass cluster.x-k8s.io/v1beta2": CLUSTER_CLASSES_PENDING,
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a

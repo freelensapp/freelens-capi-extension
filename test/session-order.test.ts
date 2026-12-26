@@ -74,6 +74,20 @@ describe("the order of the sessions", () => {
     }
   });
 
+  it("runs the session of the ClusterClasses, which writes nothing, before those of the MachinePools and of the Machines, which write on the real project (SPEC-0012, With the real project)", () => {
+    const [given, run] = [filesOf(REAL_PROJECT_SESSIONS), realProjectOrder(filesOf(REAL_PROJECT_SESSIONS))].map(
+      namesOf,
+    );
+    const classes = "cluster-classes-real.tests.ts";
+
+    expect(run).toContain(classes);
+    for (const writer of [LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION]) {
+      expect(run.indexOf(classes), writer).toBeLessThan(run.indexOf(writer));
+      // The order given, with that of the ClusterClasses after it, would run it on what the write left.
+      expect(given.indexOf(classes), writer).toBeGreaterThan(given.indexOf(writer));
+    }
+  });
+
   it("runs the session of the overview first on the cluster of the definitions, the others in the order given", () => {
     expect(FIRST_SESSION).toBe("overview.tests.ts");
     expect(

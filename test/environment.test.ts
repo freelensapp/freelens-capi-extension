@@ -173,8 +173,14 @@ import {
   rolloutStatesPending,
   selects,
 } from "../e2e/scripts/states.mts";
+import { UPGRADE_STEPS } from "../e2e/scripts/upgrade.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
-import integrationConfig, { MACHINE_POOLS_SESSIONS, REAL_PROJECT_SESSIONS } from "../vitest.integration.config";
+import integrationConfig, {
+  CLUSTER_CLASSES_SESSIONS,
+  MACHINE_POOLS_SESSIONS,
+  REAL_PROJECT_SESSIONS,
+} from "../vitest.integration.config";
+import clusterClassesConfig from "../vitest.integration-cluster-classes.config";
 import machinePoolsConfig from "../vitest.integration-machine-pools.config";
 
 import type {
@@ -1469,7 +1475,9 @@ describe("the command line", () => {
         ? [name, "paused"]
         : name === "capture-kamaji"
           ? [name, "kamaji-healthy"]
-          : [name];
+          : name === "upgrade"
+            ? [name, "start"]
+            : [name];
 
     expect(parseCommand(argv).name).toBe(name);
   });
@@ -1490,13 +1498,40 @@ describe("the command line", () => {
     [["constructor"]],
     [["toString"]],
     [["__proto__"]],
-    [["upgrade"]],
     [["up", "--force"]],
     [["up", "paused"]],
     [["capture"]],
     [["fixtures-up"]],
   ])("refuses %j", (argv) => {
     expect(() => parseCommand(argv)).toThrow(/^Usage: node e2e\/scripts\/environment\.mts/);
+  });
+
+  it.each(UPGRADE_STEPS.map((step) => [step]))(
+    "takes the step %s of the upgrade, and no state with it (SPEC-0012, Manual verification)",
+    (step) => {
+      expect(parseCommand(["upgrade", step])).toEqual({
+        name: "upgrade",
+        states: [],
+        kamajiStates: [],
+        upgradeStep: step,
+      });
+    },
+  );
+
+  it.each([
+    [["upgrade"]],
+    [["upgrade", "stop"]],
+    [["upgrade", "all"]],
+    [["upgrade", "start", "ask"]],
+    [["upgrade", "toString"]],
+  ])("refuses %j, with the steps of the upgrade", (argv) => {
+    expect(() => parseCommand(argv)).toThrow("Usage: pnpm e2e:upgrade <start|defer|ask|resume|end>");
+  });
+
+  it("gives a step of the upgrade to no other command", () => {
+    for (const argv of [["up"], ["capture", "paused"], ["capture-kamaji", "kamaji-healthy"]]) {
+      expect(parseCommand(argv).upgradeStep, argv.join(" ")).toBeUndefined();
+    }
   });
 
   it.each([
@@ -7401,8 +7436,12 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
 // deviations"), which the sessions of the Clusters and of the Machines read.
 const FIXTURE_WINDOW_SECONDS = 25 * 60;
 
+// The seconds that an apply of the fixtures of every state took at most in the full runs in CI of December 2026, the
+// second of a run, which finds the objects of the first there (SPEC-0012, "Notes and deviations").
+const SLOWEST_APPLY_SECONDS = 311;
+
 // The problems of the short scope of the integration tests, read as a file (SPEC-0002, "Notes and deviations"): the
-// steps that leave it alone in the full scope, the walk that its step of the tests leaves out, and its limits, which
+// steps that leave it alone in the full scope, the walk that the step of the tests leaves out, and its limits, which
 // must end its last session inside the window of the fixtures and its job after them.
 function shortScopeProblems(text: string): string[] {
   const lines = text.split("\n");
@@ -7413,8 +7452,11 @@ function shortScopeProblems(text: string): string[] {
   const full = "needs.night.outputs.scope == 'full'";
 
   for (const name of [
+    "Apply the fixtures of every state for the walk",
+    "Run the walk of the pass",
     "Apply the fixtures of every state again",
     "Run the session of the MachinePools",
+    "Run the session of the ClusterClasses",
     "Run the restricted session",
     "Run the session of the large management cluster",
   ]) {
@@ -7422,11 +7464,7 @@ function shortScopeProblems(text: string): string[] {
       problems.push(`the short scope runs the step ${name}`);
     }
   }
-  if (
-    !scriptOf(steps.get("Run integration tests")).includes(
-      "${{ needs.night.outputs.scope == 'short' && '--exclude integration/__tests__/pre-review.tests.ts' || '' }}",
-    )
-  ) {
+  if (!scriptOf(steps.get("Run integration tests")).includes(" --exclude integration/__tests__/pre-review.tests.ts ")) {
     problems.push("the short scope runs the walk of the pass");
   }
 
@@ -7444,7 +7482,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 135 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 176 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -7793,16 +7831,26 @@ type GateCase = [string, { event: string; days?: string; gh: string }, { run: st
 describe("the workflows of the long suites", () => {
   const workflowOf = (name: string) => readFileSync(join(root, ".github/workflows", name), "utf8");
   const integration = workflowOf("integration-tests.yaml");
+  // A text whose words are wrapped, those of a comment of YAML among them, on one line.
+  const prose = (words: string) => words.replace(/\s+(?:# )?/g, " ");
+  const testing = prose(readFileSync(join(root, "docs/development/TESTING.md"), "utf8"));
 
-  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachinePools, no restricted session and no large management cluster", () => {
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachinePools, no session of the ClusterClasses, no restricted session and no large management cluster", () => {
     expect(shortScopeProblems(integration)).toEqual([]);
   });
 
-  it("run the session of the MachinePools through a config of its own, which the step of the tests leaves out, in a step with a limit, after the session of the Machines, within the window of the same apply, and before the restricted session (SPEC-0010, Tests)", () => {
+  // The steps of the job of the sessions, in their order, each with its name.
+  const sessionSteps = () => {
     const lines = integration.split("\n");
     const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
-    const steps = workflowSteps(jobs.get("test-integration")?.block ?? []);
-    const names = steps.map((step) => step.get("name")?.value ?? "");
+    const job = jobs.get("test-integration")?.block ?? [];
+
+    return { job, steps: workflowSteps(job).map((step) => ({ step, name: step.get("name")?.value ?? "" })) };
+  };
+
+  it("run the session of the MachinePools through a config of its own, which the step of the tests leaves out, in a step with a limit, after the session of the Machines, within the window of the same apply, and before that of the ClusterClasses (SPEC-0010, Tests)", () => {
+    const { steps } = sessionSteps();
+    const names = steps.map(({ name }) => name);
     const first = names.indexOf("Apply the fixtures of every state again");
     const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
 
@@ -7810,9 +7858,9 @@ describe("the workflows of the long suites", () => {
       "Apply the fixtures of every state again",
       "Run the session of the Machines",
       "Run the session of the MachinePools",
-      "Run the restricted session",
+      "Run the session of the ClusterClasses",
     ]);
-    expect(scriptOf(steps[first + 2])).toMatch(
+    expect(scriptOf(steps[first + 2].step)).toMatch(
       /^timeout \d+ pnpm --color=always test:integration:machine-pools --reporter=verbose /,
     );
     expect(scripts["test:integration:machine-pools"]).toBe(
@@ -7821,6 +7869,98 @@ describe("the workflows of the long suites", () => {
     // The one config that owns the session.
     expect(machinePoolsConfig.test?.include).toEqual(MACHINE_POOLS_SESSIONS);
     expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(MACHINE_POOLS_SESSIONS));
+  });
+
+  it("run, after the step of the tests, the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachinePools and of the ClusterClasses inside that of one more, then the restricted session and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0010, Tests; SPEC-0012, Tests)", () => {
+    const { job, steps } = sessionSteps();
+    const names = steps.map(({ name }) => name);
+    const first = names.indexOf("Run integration tests");
+    const limitOf = (name: string) =>
+      Number(
+        /^timeout (?:\$\{\{ needs\.night\.outputs\.scope == 'full' && )?(\d+)/.exec(
+          scriptOf(steps.find((each) => each.name === name)?.step),
+        )?.[1],
+      );
+    const sessions = [
+      "Run integration tests",
+      "Run the walk of the pass",
+      "Run the session of the Machines",
+      "Run the session of the MachinePools",
+      "Run the session of the ClusterClasses",
+      "Run the restricted session",
+      "Run the session of the large management cluster",
+    ];
+
+    expect(names.slice(first, first + 9)).toEqual([
+      "Run integration tests",
+      "Apply the fixtures of every state for the walk",
+      "Run the walk of the pass",
+      "Apply the fixtures of every state again",
+      "Run the session of the Machines",
+      "Run the session of the MachinePools",
+      "Run the session of the ClusterClasses",
+      "Run the restricted session",
+      "Run the session of the large management cluster",
+    ]);
+    // Each of the two applies brings every state, since the walk and the sessions after it read the marks of them all.
+    for (const name of ["Apply the fixtures of every state for the walk", "Apply the fixtures of every state again"]) {
+      expect(scriptOf(steps.find((each) => each.name === name)?.step), name).toBe("pnpm e2e:fixtures:up all");
+    }
+    // The walk ends inside the window of its apply.
+    expect(limitOf("Run the walk of the pass")).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
+
+    const places = Number(
+      /^const PLACES_SECONDS = (\d+);$/m.exec(
+        readFileSync(join(root, "integration/__tests__/pre-review.tests.ts"), "utf8"),
+      )?.[1],
+    );
+
+    // Its places end inside its step, with the starts of the app, and inside the window, which counts from the start of the
+    // apply: the walk opens its first entry about 15 seconds after its own.
+    expect(places + 240).toBeLessThanOrEqual(limitOf("Run the walk of the pass"));
+    expect(SLOWEST_APPLY_SECONDS + 15 + places).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
+    // So does the session of the ClusterClasses by its limit, after the 72 seconds that the session of the Machines took at
+    // most and the 47 of that of the MachinePools in its first run.
+    expect(SLOWEST_APPLY_SECONDS + 72 + 47 + limitOf("Run the session of the ClusterClasses")).toBeLessThanOrEqual(
+      FIXTURE_WINDOW_SECONDS,
+    );
+
+    // The minutes of the job: every limit together, the three applies at the most that one took, and 15 for its setup.
+    const minutes = Number(/^ {4}timeout-minutes: \$\{\{ [^&]+ && (\d+) \|\| \d+ \}\}$/m.exec(job.join("\n"))?.[1]);
+    const limits = sessions.reduce((sum, name) => sum + limitOf(name), 0);
+
+    expect(minutes).toBe(Math.ceil((limits + 3 * SLOWEST_APPLY_SECONDS + 15 * 60) / 60));
+
+    const [together, beside] = [limits / 60, minutes - limits / 60];
+
+    expect(prose(integration)).toContain(
+      `${together} minutes of limits, which the ${minutes} of the job leave ${beside} beside`,
+    );
+    expect(testing).toContain(`and ${minutes} minutes for its job.`);
+    expect(testing).toContain(
+      `The job of the full scope has ${minutes} minutes, room for the seven steps, whose limits add up to ${together}, and ${beside} more`,
+    );
+  });
+
+  it("run the walk of the pass through the config of the step of the tests, and the session of the ClusterClasses through one of its own, which that of the step of the tests leaves out (SPEC-0012, Tests)", () => {
+    const { steps } = sessionSteps();
+    const scriptOfStep = (name: string) => scriptOf(steps.find((each) => each.name === name)?.step);
+    const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
+
+    expect(scriptOfStep("Run the walk of the pass")).toMatch(
+      /^timeout \d+ pnpm --color=always test:integration integration\/__tests__\/pre-review\.tests\.ts --reporter=verbose /,
+    );
+    expect(scriptOfStep("Run the session of the ClusterClasses")).toMatch(
+      /^timeout \d+ pnpm --color=always test:integration:cluster-classes --reporter=verbose /,
+    );
+    expect(scripts["test:integration:cluster-classes"]).toBe(
+      "vitest run --config vitest.integration-cluster-classes.config.ts",
+    );
+    // The one config that owns the session, and the one of the real tier the session of the real project.
+    expect(clusterClassesConfig.test?.include).toEqual(CLUSTER_CLASSES_SESSIONS);
+    expect(integrationConfig.test?.exclude).toEqual(
+      expect.arrayContaining([...CLUSTER_CLASSES_SESSIONS, "integration/__tests__/cluster-classes-real.tests.ts"]),
+    );
   });
 
   it.each([
@@ -7840,13 +7980,31 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 135 || 30 }}", "'full' && 135 || 20 }}"),
+      (text: string) => text.replace("'full' && 176 || 30 }}", "'full' && 176 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [
       "the walk",
-      (text: string) => text.replace("--exclude integration/__tests__/pre-review.tests.ts", ""),
-      /the short scope runs the walk/,
+      (text: string) => text.replace(" --exclude integration/__tests__/pre-review.tests.ts", ""),
+      /^the short scope runs the walk of the pass$/,
+    ],
+    [
+      "the step of the walk",
+      (text: string) =>
+        text.replace(
+          "- name: Run the walk of the pass\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the walk of the pass\n        if: ${{ !cancelled() }}",
+        ),
+      /^the short scope runs the step Run the walk of the pass$/,
+    ],
+    [
+      "the session of the ClusterClasses",
+      (text: string) =>
+        text.replace(
+          "- name: Run the session of the ClusterClasses\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the session of the ClusterClasses\n        if: ${{ !cancelled() }}",
+        ),
+      /^the short scope runs the step Run the session of the ClusterClasses$/,
     ],
     [
       "the restricted session",
@@ -7881,6 +8039,15 @@ describe("the workflows of the long suites", () => {
     expect(workflowKeys(jobs.get("real-project")?.block ?? []).get("if")?.value).toBe(
       "${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
     );
+  });
+
+  it("give the sessions of the real tier the minutes that TESTING.md says", () => {
+    const text = workflowOf("test-environment.yaml");
+    const limits = [...text.matchAll(/^ +run: timeout (\d+) pnpm --color=always test:integration:real-project /gm)];
+
+    expect(limits).toHaveLength(1);
+
+    expect(testing).toContain(`\`pnpm test:integration:real-project\`, within ${Number(limits[0][1]) / 60} minutes`);
   });
 
   it("start the test environment on a pull request that changes a session of the real tier or a file that one imports from the folder of the sessions, and name no other file of it", () => {

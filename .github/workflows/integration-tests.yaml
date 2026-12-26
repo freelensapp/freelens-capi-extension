@@ -6,11 +6,12 @@ name: Integration tests
 # but the walk of the pass before a milestone review and the restricted
 # session, then the session of the Machines, about ten minutes. The full scope
 # runs at night on main and when the workflow is started by hand: the walk, the
-# session of the MachinePools, the restricted session and the session of the
-# large management cluster too, about half an hour before the session of the
-# MachinePools came. It stays off the pull requests because the repositories of
-# the organization share the hosted runners, twenty jobs at a time. A run
-# started by hand takes the full scope unless its input asks for the short one.
+# session of the MachinePools, that of the ClusterClasses, the restricted
+# session and the session of the large management cluster too, about half an
+# hour before the sessions of the MachinePools and of the ClusterClasses came.
+# It stays off the pull requests because the repositories of the organization
+# share the hosted runners, twenty jobs at a time. A run started by hand takes
+# the full scope unless its input asks for the short one.
 
 on:
   push:
@@ -115,12 +116,17 @@ jobs:
     # sessions of the overview; the first run with them took 37 minutes, its
     # step of the tests 17.7, with 20 cases failing, many on their view
     # timeouts. In the full scope the step of the large management cluster adds
-    # its own limit of 35 minutes (SPEC-0006, P17), and the steps of the
-    # session of the Machines 15, of that of the MachinePools 10 (SPEC-0010)
-    # and of the restricted session 20 (SPEC-0008): with the 25 of the
-    # step of the tests, 105 minutes of limits, which the 135 of the job leave
-    # 30 beside, for its setup, the start of Freelens dev and the two applies of
-    # the fixtures: a step that hangs reaches its own limit, not that of the job.
+    # its own limit of 35 minutes (SPEC-0006, P17), the step of the walk 25
+    # (SPEC-0012, "Pull requests"), and the steps of the session of the Machines
+    # 15, of that of the MachinePools 10 (SPEC-0010), of that of the
+    # ClusterClasses 15 (SPEC-0012) and of the restricted session 20
+    # (SPEC-0008): with the 25 of the step of the tests, 145 minutes of limits,
+    # which the 176 of the job leave 31 beside, 16 of them for the three applies
+    # of the fixtures, which took 311 s at most each in CI, and the others for
+    # its setup and the start of Freelens dev: a step that hangs reaches its own
+    # limit, not that of the job. The limits of the walk, of the session of the
+    # ClusterClasses and of the job are estimates, until a run of the full scope
+    # measures them.
     #
     # The short scope has 30 minutes: its apply of the fixtures, its step of
     # the tests and its session of the Machines have limits that add up to 24
@@ -131,7 +137,7 @@ jobs:
     # left, and about 8 in the runs whose every step was faster, until a run
     # measures the scope.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 135 || 30 }}
+    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 176 || 30 }}
 
     env:
       DO_NOT_TRACK: "1"
@@ -452,7 +458,7 @@ jobs:
       # the steps. The session of the overview, first in the step of the tests,
       # then starts within its 10 minutes as well. In the full scope this step
       # has no limit of its own, `timeout 0`, and the fixtures are applied again
-      # before the session of the Machines.
+      # before the walk and before the session of the Machines.
       - name: Apply the fixtures of every state
         run: timeout ${{ needs.night.outputs.scope == 'short' && 180 || 0 }} pnpm e2e:fixtures:up all
 
@@ -462,9 +468,8 @@ jobs:
       # TEST_FIXTURE_STATE names among those that the steps above applied,
       # `healthy` and a Kamaji set (SPEC-0028, "Tests"), and reads it through
       # the kubeconfig of the profile; and the sessions of the views, which read
-      # the fixtures of every state: the session of the Clusters; the walk of
-      # the pass before a milestone review (SPEC-0007), in the full scope alone;
-      # the session of the tree of a Cluster, which also makes the large
+      # the fixtures of every state: the session of the Clusters; the session of
+      # the tree of a Cluster, which also makes the large
       # Cluster of SPEC-0005, P22 in a namespace of its own, through the
       # scripts, and deletes it at its end; the session of the controllers,
       # which makes through the scripts, in a namespace of its own, three
@@ -490,36 +495,63 @@ jobs:
       # the report of the sessions after it, which a run of one file gives
       # again (SPEC-0004, "Notes and deviations").
       #
-      # The restricted session is left out of this step in both scopes, by the
-      # flag of Vitest, and runs in a step of its own below, in the full scope
-      # alone (SPEC-0008, "Notes and deviations"): in that scope the limit of
-      # this step, 1500 s, is the window of the marks of the fixtures and cannot
-      # grow, the step took 931 s of it before the sessions of the Machines
-      # came, 206 of them the places of the walk, and the walk may take the
-      # 900 s that its places share, so the other sessions must end within 600:
-      # the restricted session is the longest of them, 311 s on a workstation in
-      # a step of 890, and reads no mark that the window holds.
+      # The restricted session and the walk of the pass before a milestone
+      # review (SPEC-0007) are left out of this step in both scopes, by the flag
+      # of Vitest, and run each in a step of its own below, in the full scope
+      # alone (SPEC-0008 and SPEC-0012, "Notes and deviations"): in that scope
+      # the limit of this step, 1500 s, is the window of the marks of the
+      # fixtures and cannot grow. The step took 968 s of it in the first run
+      # with the MachinePools, in December 2026, 501 of them the walk, which
+      # takes more with each view, and has the whole window in its step. The
+      # restricted session took 638 s in that run, more than the 467 of all the
+      # others here, and has more cases now: with it this step would have less
+      # than one and a half times what it takes. It reads no mark that the
+      # window holds, so it needs no apply of its own.
       #
-      # The short scope leaves the walk out as well, by the same flag. The step
-      # took 739 s in a run of December 2026, 335 of them the walk: the 404 left
-      # are less than half of its limit there, 840 s, the share of the window
-      # that the apply and the session of the Machines leave it (above).
+      # Without the walk the step took 404 s in one run of December 2026 and 467
+      # in that one: its limit in the short scope, 840 s, the share of the
+      # window that the apply and the session of the Machines leave it (above),
+      # is more than one and a half times both.
       - name: Run integration tests
-        run: timeout ${{ needs.night.outputs.scope == 'full' && 1500 || 840 }} pnpm --color=always test:integration --exclude integration/__tests__/clusters-restricted.tests.ts ${{ needs.night.outputs.scope == 'short' && '--exclude integration/__tests__/pre-review.tests.ts' || '' }} --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout ${{ needs.night.outputs.scope == 'full' && 1500 || 840 }} pnpm --color=always test:integration --exclude integration/__tests__/clusters-restricted.tests.ts --exclude integration/__tests__/pre-review.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           TEST_FIXTURE_STATE: healthy,kamaji-healthy
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
+      # The walk of the pass before a milestone review (SPEC-0007), in the full
+      # scope alone, in a step of its own after an apply of the fixtures of its
+      # own, since the marks that its entries show hold for 25 minutes of it,
+      # also when the step of the tests failed, as long as the run goes on,
+      # through the configuration of that step, which leaves it out. Its limit,
+      # 1500 s, is that window. Its places share 1100 s, each after the ones
+      # before it, by the seconds that their entries take
+      # (`integration/__tests__/pre-review.tests.ts`): the window counts from
+      # the apply, 311 s at most in CI, and the walk opens its first entry about
+      # 15 s after its start, so that the last place ends inside it. The places
+      # took 489 s in the first run with the MachinePools, in December 2026; no
+      # run has measured those of the ClusterClasses (SPEC-0012, "Notes and
+      # deviations").
+      - name: Apply the fixtures of every state for the walk
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
+        run: pnpm e2e:fixtures:up all
+
+      - name: Run the walk of the pass
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
+        run: timeout 1500 pnpm --color=always test:integration integration/__tests__/pre-review.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
       # The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the
       # definitions and the fixtures"), in a step of its own after the tests,
       # also when they failed, as long as the run goes on. It reads the rows of
       # every state within 25 minutes of their apply, and in the full scope the
-      # step of the tests may take them all: it measured 931 s of its 1500,
-      # which is also the window of the marks of the fixtures, before this
-      # session came. So the full scope applies the fixtures of every state
-      # again first, about 69 s on a workstation and 188 to 221 in five runs of
+      # step of the walk before it may take them all, its limit being that
+      # window. So the full scope applies the fixtures of every state again
+      # first, about 69 s on a workstation and 188 to 311 in eleven runs of
       # December 2026. The short scope does not: its step of the tests ends
       # early enough by its limit (above). The session deletes the worker
       # Machine of `deleting` through the scripts and applies that set again at
@@ -527,8 +559,8 @@ jobs:
       #
       # Its limit in the full scope, 900 s, was set from an estimate of 3.5
       # minutes for its cases; on a workstation a run took 100 s, with one wait
-      # of 60 s that failed, and the next 41 s, all green; in those five runs
-      # the step took 36 to 65 s. In the short scope it has 420, its share of
+      # of 60 s that failed, and the next 41 s, all green; in those eleven runs
+      # the step took 36 to 72 s. In the short scope it has 420, its share of
       # the window.
       - name: Apply the fixtures of every state again
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
@@ -558,21 +590,39 @@ jobs:
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
+      # The session of the ClusterClasses and of the topologies (SPEC-0012,
+      # "Tests", "In Freelens, on the definitions and the fixtures"), in the
+      # full scope alone, since the limits of the short one leave it no room, in
+      # a step of its own after the session of the MachinePools, also when a
+      # step before it failed, as long as the run goes on. It writes nothing,
+      # and reads the rows of every state inside the 25 minutes of the apply
+      # before the session of the Machines: that apply and the two sessions
+      # after it took 430 s at most in CI, so that its limit, 900 s, that of the
+      # session of the Machines, ends inside them. The limit is an estimate,
+      # until a run measures it.
+      - name: Run the session of the ClusterClasses
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
+        run: timeout 900 pnpm --color=always test:integration:cluster-classes --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
       # The restricted session (SPEC-0004, P23; SPEC-0008, cases 16 to 19;
-      # SPEC-0010, cases 20 to 24), in the full scope alone, in a step of its
-      # own after the session of the MachinePools, also when a step before it
-      # failed, as long as the run goes on,
-      # through the configuration of the step of the tests, which that step
-      # leaves it out of. It opens the views as a second identity, whose
-      # kubeconfig it writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, reads the
-      # sets of healthy and of paused, which hold no mark of the window, and,
-      # in cases 20 to 24, those of machine-pools and of
-      # machine-pool-without-machines, of which it reads none, and
-      # makes and deletes its identity, its namespace and its kubeconfig file.
-      # Its limit, 1200 s, is more than one and a half times the 638 s of the
-      # step in the first run with cases 20 to 24 and with the namespaces of
-      # every state, which case 4 chooses one by one, in December 2026; it took
-      # 326 to 509 s before.
+      # SPEC-0010, cases 20 to 24; SPEC-0012, cases 25 to 29), in the full scope
+      # alone, in a step of its own after the session of the ClusterClasses,
+      # also when a step before it failed, as long as the run goes on, through
+      # the configuration of the step of the tests, which that step leaves it
+      # out of. It opens the views as a second identity, whose kubeconfig it
+      # writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, reads the sets of healthy
+      # and of paused, which hold no mark of the window, and, in cases 20 to 24,
+      # those of machine-pools and of machine-pool-without-machines, of which it
+      # reads none, and makes and deletes its identity, its namespace and its
+      # kubeconfig file. Its limit, 1200 s, is more than one and a half times
+      # the 638 s of the step in the first run with cases 20 to 24 and with the
+      # namespaces of every state, which case 4 chooses one by one, in December
+      # 2026, with about 22 more for each of cases 25 to 29, which no run has
+      # measured; it took 326 to 509 s before.
       - name: Run the restricted session
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 1200 pnpm --color=always test:integration integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation

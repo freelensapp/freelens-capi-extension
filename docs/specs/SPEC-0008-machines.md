@@ -2331,3 +2331,14 @@ in a light theme; the others ran after it ("The planted runs", above).
   session of the Machines expects 86 Machines of 34 sets. In the job of the real
   project the session of the Machines still runs last, and that of the
   MachinePools before it.
+- Amended by SPEC-0012, with its fifth pull request, under the delegation for
+  M2: in the full scope of the integration workflow the walk no longer runs in
+  the step of the tests but between that step and the session of the Machines,
+  after an apply of its own, so the apply before that session is the third of
+  the job and no longer the second. The sessions of the MachinePools and of the
+  ClusterClasses run after it, on the same apply. The session itself does not
+  change. The restricted session keeps its step of its own for another reason
+  than the one above: it took 638 seconds in CI with its cases 20 to 24, more
+  than the 467 of all the other sessions of the step of the tests in that run,
+  and with it that step would have less than one and a half times what it takes
+  (TESTING.md, "Continuous integration").

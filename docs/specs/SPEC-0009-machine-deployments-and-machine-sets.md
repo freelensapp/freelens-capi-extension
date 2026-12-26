@@ -2981,3 +2981,14 @@ MachineSet, which open in it since the third pull request of this spec, have
 them too; the pull request that gives a kind a view of its own keeps
 `ObjectEvents` of `src/renderer/details/events-section.tsx` around its sections,
 and leaves it out of the panel in the details of the host (SPEC-0017, P7).
+
+Amended by SPEC-0012, as its "Changes to the approved specs" says, for P10: the
+grammar of `data-capi-opens` has two words more, whose rows, in the form of the
+table of P10, are in SPEC-0012, "Keyboard and focus", and which the walk judges:
+
+- `cluster-class`, with `<namespace>/<name>`, on a reference to a ClusterClass
+  from a page of a kind: the page `cluster-classes`, its parameter `details` at
+  the value, no parameter of another page set, the title "ClusterClass: <name>";
+- `class`, with the `<namespace>/<name>` of the class, on the count of its
+  Clusters, in the list of the classes and in their details: the page of the
+  Clusters, its parameter `class` at the value, no details over its list.

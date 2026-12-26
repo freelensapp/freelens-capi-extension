@@ -111,7 +111,7 @@ const CLUSTER_CLASS_VIEW: ViewKindWords = {
 };
 
 // What begins the test ids of the sections of a class; the Status and the Conditions keep those of every details, and the
-// view has the one that every kind gives its own, after the cells of its page.
+// view has the one that every kind gives its own, that of the drawer of its page with `-view` after it.
 const TEST_IDS = "capi-class-details";
 
 type Template = ClassTemplate | undefined;

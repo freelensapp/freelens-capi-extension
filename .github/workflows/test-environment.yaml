@@ -26,6 +26,9 @@ on:
       - build/**
       - e2e/**
       - integration/fixtures/**
+      - integration/__tests__/cluster-classes-page.ts
+      - integration/__tests__/cluster-classes-real.tests.ts
+      - integration/__tests__/cluster-topology-page.ts
       - integration/__tests__/cluster-tree-real.tests.ts
       - integration/__tests__/clusters-real.tests.ts
       - integration/__tests__/clusters-sveltos.tests.ts
@@ -532,20 +535,21 @@ jobs:
 
       # The sessions of the real tier in Freelens dev (SPEC-0004, "With the real project"; SPEC-0005, "With the real
       # project"; SPEC-0006, "With the real project"; SPEC-0008, "With the real project"; SPEC-0010, "With the real
-      # project"): the view, the tree of a Cluster and the overview against clusterctl, the overview against
-      # `clusterctl upgrade plan` too, the Machines against kubectl, the MachinePool against both, and S6 with the Sveltos
-      # extension, which open the cluster of the real project through the profile and reach it through the scripts,
-      # which check the target before every request. They write only to that cluster: a label on freelens-capi-md and
-      # the definitions of Sveltos, which they remove at their end; the replicas of the MachinePool in the topology of
-      # freelens-capi-mp, 2 and then 1 again, five minutes at most for the scale and ten for the way back, which may
-      # leave another Machine and another Node than those that it found; and the two hooks of the scripts on a worker of
-      # freelens-capi-md, which the session of the Machines deletes and its MachineDeployment replaces, ten minutes at
-      # most. The configuration runs the session of the MachinePools last but one and that of the Machines last, so that
-      # no other session of the tier runs over the scale or over the deletion, and a case of either that failed still
-      # waits at its end until the cluster is as it was before. The sessions are deterministic, so a failure is not
-      # retried; they wait for the objects of the real project that its controllers still write, five minutes at most
-      # for each wait. A step that reaches its limit fails, as a case that reaches its own does, and loses the report of
-      # the sessions after it, which a run of one file gives again.
+      # project"; SPEC-0012, "With the real project"): the view, the tree of a Cluster and the overview against
+      # clusterctl, the overview against `clusterctl upgrade plan` too, the Machines against kubectl, the MachinePool
+      # against both, the ClusterClass and the topologies against both with no write, and S6 with the Sveltos extension,
+      # which open the cluster of the real project through the profile and reach it through the scripts, which check the
+      # target before every request. They write only to that cluster: a label on freelens-capi-md and the definitions of
+      # Sveltos, which they remove at their end; the replicas of the MachinePool in the topology of freelens-capi-mp, 2
+      # and then 1 again, five minutes at most for the scale and ten for the way back, which may leave another Machine
+      # and another Node than those that it found; and the two hooks of the scripts on a worker of freelens-capi-md,
+      # which the session of the Machines deletes and its MachineDeployment replaces, ten minutes at most. The
+      # configuration runs the session of the MachinePools last but one and that of the Machines last, so that no other
+      # session of the tier runs over the scale or over the deletion, and a case of either that failed still waits at
+      # its end until the cluster is as it was before. The sessions are deterministic, so a failure is not retried; they
+      # wait for the objects of the real project that its controllers still write, five minutes at most for each wait. A
+      # step that reaches its limit fails, as a case that reaches its own does, and loses the report of the sessions
+      # after it, which a run of one file gives again.
       - name: Run the sessions of the real tier in Freelens dev
         run: timeout 2400 pnpm --color=always test:integration:real-project --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:

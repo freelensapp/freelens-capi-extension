@@ -37,6 +37,10 @@
 //    namespace of `machine-pools`, said once; the Machines refused, each pool Unknown with the note, its counters in the
 //    word that its infrastructure pool gives them; the Clusters refused, the Cluster and the KubeadmConfig as text and
 //    the row Desired "Not read.";
+// 25. to 27. the page of the ClusterClasses (SPEC-0012, "Tests", the restricted identity): the ClusterClasses refused in
+//    the namespace of `healthy`, said once, over the class of `paused` and in the place of the rows; the Clusters refused
+//    there, the class of `healthy` Not counted with the message of the answer, never 0; and its DevClusterTemplates, the
+//    template of its infrastructure as text with why;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10);
@@ -56,6 +60,10 @@
 // 23. in that frame, the definition of the DevMachinePools refused: the infrastructure pool of a MachinePool as text with
 //    why and the permission, its counters in replicas with "Not read.", and, with no Machine, that whether its provider
 //    keeps Machines is not known (SPEC-0010, P4, P6, P9);
+// 28. in that frame, whose identity may not list the definitions, the DevClusterTemplates given: the template of the
+//    infrastructure of the class of `healthy` a link that opens the details of the host at the version that the class
+//    names, with no request of the frame for a definition by its name while it shows the page of the ClusterClasses
+//    (SPEC-0012, P13);
 // 11. in the frame of case 3, the read of the providers granted: the part of the providers of the overview with the row
 //    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11);
 // 12., 13. and 15. the read of the providers refused, granted over the whole cluster and not followed, and granted in
@@ -66,33 +74,38 @@
 //    Machine with the line of the refusal, once, and the controller of cluster-api not known (SPEC-0008);
 // 24. the same refusal on the page of the MachinePools: its rows with no mark, and the details of a pool with the line of
 //    the refusal, once, and the controller of cluster-api not known (SPEC-0010);
+// 29. the same on the page of the ClusterClasses, and on the details of the class of `healthy` (SPEC-0012);
 // 14. last, an identity that may not list the namespaces: on a second kubeconfig file, whose context names the
 //    namespace of `healthy`, a cluster of its own, and then on the first cluster with that namespace among its
 //    accessible namespaces in its settings in the root window, the part of the providers and the details say that the
-//    read covered that namespace alone (SPEC-0006, case 14). The session empties those accessible namespaces at its
-//    start, failing there when it cannot, and again at its end, since the profile keeps them.
+//    read covered that namespace alone (SPEC-0006, case 14), and the details of the class of `healthy` that its Clusters
+//    were counted in that namespace alone, never in every namespace (SPEC-0012, P4). The session empties those
+//    accessible namespaces at its start, failing there when it cannot, and again at its end, since the profile keeps
+//    them.
 //
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
-// the frame starts and keeps, cases 9, 18, 23 and 11 after it, in that frame, which case 18 loads again with the same
-// refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17 and 20 to
-// 22 do, or after case 15, as 19 and 24 do; one that needs a frame that may not list the definitions, among cases 9 to
-// 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first
-// check fails with its words, and with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its first
-// check of what a refusal shows fails so; with TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of
-// `healthy` from the frame while it shows the page of the Machines, which its check of the requests sees. Case 17 opens
-// the page with the filter of P2 by the Cluster of `healthy` under its refusals, and case 19 the panel of a Machine in
-// the details of the host, the two places of the Machines that the session walks beside the page and its details
-// (SPEC-0008, "Changes to the approved specs", SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no
-// filter and case 19 the details of the host of a Cluster, so that the check of the chip and that of the panel fail
-// with their words. After a load of the frame the session opens the page itself, since the frame may start on the start
-// page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the screenshots of Partial and of Restricted on the
-// page of the Clusters, and cases 5 and 6 those of Restricted and Partial on the tree, for the check of the themes,
-// through the helper that the walk of the pass shares (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1,
-// 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006, "Manual verification", and the notes of its
-// fourth pull request), and cases 16 to 19 those of the page of the Machines and of the details of a Machine
-// (SPEC-0008), and cases 20 to 24 those of the page of the MachinePools and of the details of a pool (SPEC-0010).
+// the frame starts and keeps, cases 9, 18, 23, 28 and 11 after it, in that frame, which case 18 loads again with the same
+// refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to 22 and
+// 25 to 27 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the definitions, among
+// cases 9 to 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that
+// its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its
+// first check of what a refusal shows fails so, and with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29
+// does, while case 28, which refuses nothing that its page reads, takes its access without the DevClusterTemplates; with
+// TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page of
+// the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
+// `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
+// Machines that the session walks beside the page and its details (SPEC-0008, "Changes to the approved specs", SPEC-0007);
+// with TEST_PLANT_MACHINES_WALK case 17 opens the page with no filter and case 19 the details of the host of a Cluster, so
+// that the check of the chip and that of the panel fail with their words. After a load of the frame the session opens the
+// page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the
+// screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and Partial
+// on the tree, for the check of the themes, through the helper that the walk of the pass shares (SPEC-0005, "Manual
+// verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006,
+// "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those of the page of the Machines
+// and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the MachinePools and of the details of a
+// pool (SPEC-0010), and cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -114,6 +127,15 @@ import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts"
 import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
+import { EXPECTED_CLUSTER_CLASSES } from "./cluster-class-expectations";
+import { definitionRequestsByName } from "./cluster-classes-checks";
+import {
+  CLUSTER_CLASSES_PAGE,
+  clusterClassDetailsOf,
+  clusterClassDrawer,
+  clusterClassRows,
+  openClusterClassesPage,
+} from "./cluster-classes-page";
 import {
   CONTROLLERS_NAMESPACE,
   CORE_DEPLOYMENT,
@@ -174,6 +196,10 @@ import {
   accessObjects,
   accessReviews,
   allowsProviders,
+  CLUSTER_CLASS_NAMESPACES,
+  CLUSTER_CLASSES_ACCESSES,
+  CLUSTER_CLASSES_PAGE_KINDS,
+  CLUSTER_TEMPLATE,
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
@@ -266,6 +292,7 @@ const FIXTURE_CLUSTERS = statesOf(["all"])
 const CLUSTERS = PAGE_KINDS.find((kind) => kind.plural === "clusters") as Kind;
 const MACHINES = PAGE_KINDS.find((kind) => kind.plural === "machines") as Kind;
 const MACHINE_POOLS = PAGE_KINDS.find((kind) => kind.plural === "machinepools") as Kind;
+const CLUSTER_CLASSES = PAGE_KINDS.find((kind) => kind.plural === "clusterclasses") as Kind;
 
 // The accesses of the cases, in the order in which the session grants them.
 const CLUSTERS_IN_PAUSED: Access = {
@@ -366,6 +393,8 @@ const OVERVIEW_PAGE = extensionPageAddress("overview");
 const MACHINES_ADDRESS = extensionPageAddress(MACHINES_PAGE);
 // The page of the MachinePools (SPEC-0010), by whose address its cases do the same.
 const MACHINE_POOLS_ADDRESS = extensionPageAddress(MACHINE_POOLS_PAGE);
+// The page of the ClusterClasses (SPEC-0012), by whose address its cases do the same.
+const CLUSTER_CLASSES_ADDRESS = extensionPageAddress(CLUSTER_CLASSES_PAGE);
 
 // The names of the Machines of a state of the fixtures, from its files, sorted.
 function machineNamesOf(state: string): string[] {
@@ -427,6 +456,23 @@ function machinePoolOf(state: string): PoolOfFiles {
 const POOL = machinePoolOf("machine-pools");
 const POOL_WITHOUT_MACHINES = machinePoolOf("machine-pool-without-machines");
 
+// The ClusterClass of a state and the template of its infrastructure, by the names that the files of the state give.
+function clusterClassOf(state: string): { readonly name: string; readonly template: string } {
+  const found = readFixtureSet(path.join(repository, FIXTURES_FOLDER, state)).filter(
+    (object) => object.kind === "ClusterClass",
+  );
+  const spec = found[0]?.spec as { infrastructure?: { templateRef?: { kind?: string; name?: string } } } | undefined;
+  const { kind, name } = spec?.infrastructure?.templateRef ?? {};
+
+  if (found.length !== 1 || kind !== "DevClusterTemplate" || name === undefined) {
+    throw new Error(`The files of ${state} hold no single ClusterClass whose infrastructure is a DevClusterTemplate`);
+  }
+  return { name: found[0].metadata.name, template: name };
+}
+
+const HEALTHY_CLASS = clusterClassOf("healthy");
+const PAUSED_CLASS = clusterClassOf("paused");
+
 // The accesses of cases 10, 11 and 14 of the overview (SPEC-0006, "With a restricted identity"): the read of the
 // providers over the whole cluster but the `Provider` of `clusterctl` (case 10); the same read, whole, in the frame of
 // case 3, which may not list the definitions (case 11); and an identity that may not list the namespaces, whose
@@ -472,6 +518,15 @@ const MACHINE_POOLS_LIST_PERMISSION =
   "Listing them takes get, list and watch on machinepools of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
 // The note of the status model on an object whose Machines the view did not read (SPEC-0003).
 const MACHINES_NOT_GIVEN = "Not read, so not given to the status model: its Machines.";
+// What the notices of the page of the ClusterClasses say of a refusal of its rows (SPEC-0012, "The states that are not the
+// happy one").
+const CLUSTER_CLASSES_LIST_PERMISSION =
+  "Listing them takes get, list and watch on clusterclasses of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+// The permissions on the Clusters and on the DevClusterTemplates, in the words of the notices of a kind that the page
+// reads beside its rows.
+const CLUSTERS_PERMISSION =
+  "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+const TEMPLATES_PERMISSION = "get, list and watch on devclustertemplates of infrastructure.cluster.x-k8s.io";
 const MACHINES_NOTE =
   "Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: their activities read Unknown where their Machines count, never Idle.";
 const NOT_FOLLOWED_LINES = [
@@ -2104,6 +2159,245 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
+  // The cases of the page of the ClusterClasses (SPEC-0012, "Tests", the restricted identity), with the accesses of
+  // `CLUSTER_CLASSES_ACCESSES`, as those of the page of the Machines: each leaves out the refusals of what that page reads
+  // alone, on that page alone, and ends with the page in `default`. With TEST_PLANT_CLUSTER_CLASSES_GRANTED each takes its
+  // access with nothing refused, so that its first check of what a refusal shows fails with its words.
+  function plantedForClasses(access: Access): Access {
+    return process.env.TEST_PLANT_CLUSTER_CLASSES_GRANTED ? grantedWhole(access, CLUSTER_CLASS_NAMESPACES) : access;
+  }
+
+  function expectClassRefusals(access: Access): () => void {
+    return expectRefusals(refusedLists(access, CLUSTER_CLASS_NAMESPACES, CLUSTER_CLASSES_PAGE_KINDS), {
+      page: CLUSTER_CLASSES_ADDRESS,
+    });
+  }
+
+  // The page of the ClusterClasses in `default` alone, which holds none, with the words of the Empty state and no notice,
+  // before the frame leaves it.
+  async function settleClasses(page: Locator) {
+    await selectNamespaces(opened().frame, ["default"]);
+    await until(
+      "the page of the ClusterClasses in default to say that it holds none, with no notice",
+      async () =>
+        (await page.getByTestId("capi-cluster-classes-empty").count()) === 1 &&
+        (await machineNotices(page)).length === 0,
+    );
+  }
+
+  // The addresses of the classes that the list draws, sorted: most states name their class alike, so a name tells none.
+  async function classAddresses(page: Locator): Promise<string[]> {
+    const drawn = await page
+      .locator("[data-capi-cluster-class]")
+      .evaluateAll((names) => names.map((name) => name.getAttribute("data-capi-cluster-class") ?? ""));
+
+    return drawn.sort();
+  }
+
+  // The details of the class of healthy over its page, opened by their address, once no section shows a spinner.
+  async function classDetailsOfHealthy(): Promise<Locator> {
+    const { frame } = opened();
+
+    await openClusterClassesPage(frame, { details: `${HEALTHY}/${HEALTHY_CLASS.name}` });
+    return clusterClassDetailsOf(frame, HEALTHY_CLASS.name);
+  }
+
+  // Closes the details of a ClusterClass by the close icon of their drawer.
+  async function closeClassDetails() {
+    const drawer = clusterClassDrawer(opened().frame);
+
+    await drawer.getByTestId("capi-cluster-class-details-close").click();
+    await drawer.waitFor({ state: "detached", ...viewTimeout });
+  }
+
+  // The row Template of the section Infrastructure of the details of a class.
+  function infrastructureTemplate(view: Locator): Locator {
+    return view.getByTestId("capi-class-details-infrastructure-template");
+  }
+
+  it(
+    "case 25: the ClusterClasses refused in the namespace of healthy, the page of the ClusterClasses says it once, over the class of paused and in the place of the rows with healthy alone, with the message of the answer and the permission (SPEC-0012, The states that are not the happy one)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForClasses(CLUSTER_CLASSES_ACCESSES.classesRefused);
+      const refused = listPath(CLUSTER_CLASSES, HEALTHY);
+      const stop = expectClassRefusals(access);
+      // The notices that name the ClusterClasses or their permission, each by its test id.
+      const said = async (page: Locator) =>
+        (await machineNotices(page))
+          .filter((notice) => notice.text.includes("clusterclasses of cluster.x-k8s.io"))
+          .map((notice) => notice.id);
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openClusterClassesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+        await until(
+          "the notice of Partial over the list of the ClusterClasses",
+          async () => (await page.getByTestId("capi-notice-list-partial").count()) === 1,
+        );
+        await expect.poll(() => classAddresses(page), viewTimeout).toEqual([`${PAUSED}/${PAUSED_CLASS.name}`]);
+
+        const partial = (await page.getByTestId("capi-notice-list-partial").textContent()) ?? "";
+
+        expect(partial).toContain("The ClusterClasses could not all be read");
+        expect(partial).toContain(refusalMessage(refused));
+        expect(partial).toContain(CLUSTER_CLASSES_LIST_PERMISSION);
+        expect(await said(page)).toEqual(["capi-notice-list-partial"]);
+        await shot("cluster-classes-partial");
+
+        await selectNamespaces(frame, [HEALTHY]);
+        await until(
+          "the notice of Restricted in the place of the rows of the ClusterClasses",
+          async () => (await page.getByTestId("capi-notice-list-restricted").count()) === 1,
+        );
+
+        const restricted = (await page.getByTestId("capi-notice-list-restricted").textContent()) ?? "";
+
+        expect(restricted).toContain("You may not list the ClusterClasses of the namespaces that the filter selects");
+        expect(restricted).toContain(refusalMessage(refused));
+        expect(restricted).toContain(CLUSTER_CLASSES_LIST_PERMISSION);
+        await page.locator(".header").getByTestId("capi-cluster-classes-not-counted").waitFor(viewTimeout);
+        expect(await classAddresses(page)).toEqual([]);
+        expect(await said(page)).toEqual(["capi-notice-list-restricted"]);
+        await shot("cluster-classes-restricted");
+        await settleClasses(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 26: the Clusters refused in the namespace of healthy, its ClusterClass reads Not counted with the message of the answer, never 0, that of paused a least count, and the row Use it of its details says Not read. with why (SPEC-0012, P4, The states that are not the happy one)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForClasses(CLUSTER_CLASSES_ACCESSES.clustersRefused);
+      const refused = listPath(CLUSTERS, HEALTHY);
+      const stop = expectClassRefusals(access);
+      const held = `The Clusters of the namespace ${HEALTHY} could not be read, and are held back until a load of them ends well.`;
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openClusterClassesPage(frame);
+        const counts = async () =>
+          (await clusterClassRows(page))
+            .map((row) => `${row.namespace} ${row.clusters} ${row.clustersIsButton}`)
+            .sort();
+
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+
+        const notice = page.getByTestId("capi-notice-kind-Cluster");
+
+        await until(
+          "the notice of the Clusters refused over the list of the ClusterClasses",
+          async () => (await notice.count()) === 1,
+        );
+        expect(await notice.textContent()).toContain(refusalMessage(refused));
+        expect(await notice.textContent()).toContain(CLUSTERS_PERMISSION);
+        expect(await notice.textContent()).toContain(
+          "Until they can be read, the Clusters of those namespaces that use the ClusterClasses are not counted, and the search does not find a ClusterClass by them.",
+        );
+        // The class of paused, whose Cluster was read, counts it as a least number, since a Cluster of healthy may name it.
+        await expect
+          .poll(counts, viewTimeout)
+          .toEqual([`${HEALTHY} Not counted false`, `${PAUSED} at least 1 true`].sort());
+
+        const cell = page
+          .locator(`.TableRow:has([data-capi-cluster-class="${HEALTHY}/${HEALTHY_CLASS.name}"])`)
+          .getByTestId("capi-class-clusters");
+        const lines = await tooltipLines(frame, session.window, cell);
+
+        expect(lines).toContain(held);
+        expect(lines).toContain(refusalMessage(refused));
+        await shot("cluster-classes-clusters-refused");
+
+        const view = await classDetailsOfHealthy();
+        const useIt = view.getByTestId("capi-class-details-use-it");
+        const why = (await useIt.getByTestId("capi-class-details-clusters-why").allTextContents()).map((line) =>
+          line.trim(),
+        );
+
+        expect(await useIt.textContent()).toContain("Not read.");
+        expect(await useIt.getByTestId("capi-class-details-open-clusters").count()).toBe(0);
+        expect(why).toContain(held);
+        expect(why).toContain(refusalMessage(refused));
+        expect(why.join("\n")).toContain("get, list and watch on clusters of cluster.x-k8s.io");
+        await shot("cluster-classes-details-clusters-refused");
+        await closeClassDetails();
+        await settleClasses(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 27: the DevClusterTemplates refused in the namespace of healthy, the template of the infrastructure of its ClusterClass is text with why, the message of the answer and the permission, and opens nothing (SPEC-0012, P8, P13)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForClasses(CLUSTER_CLASSES_ACCESSES.templatesRefused);
+      const refused = listPath(CLUSTER_TEMPLATE, HEALTHY);
+      const stop = expectClassRefusals(access);
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openClusterClassesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const notice = page.getByTestId("capi-notice-kind-DevClusterTemplate");
+
+        await until(
+          "the notice of the DevClusterTemplates refused over the list of the ClusterClasses",
+          async () => (await notice.count()) === 1,
+        );
+        expect(await notice.textContent()).toContain(refusalMessage(refused));
+        expect(await notice.textContent()).toContain(TEMPLATES_PERMISSION);
+        expect(await notice.textContent()).toContain(
+          "Until they can be read, the details of the ClusterClasses of those namespaces show a template of this kind as text, with the reason.",
+        );
+
+        const row = infrastructureTemplate(await classDetailsOfHealthy());
+        const text = row.getByTestId("capi-class-details-template-text");
+
+        await until(
+          `the template of the infrastructure of ${HEALTHY_CLASS.name} to be text`,
+          async () => (await text.count()) === 1,
+        );
+        expect((await text.textContent())?.trim()).toBe(`DevClusterTemplate ${HEALTHY_CLASS.template}`);
+        expect(await row.locator("a, [data-capi-opens]").count(), "the links of the row Template").toBe(0);
+
+        const lines = await tooltipLines(frame, session.window, text);
+
+        expect(lines).toContain("Not read.");
+        expect(lines).toContain(refusalMessage(refused));
+        expect(lines.join("\n")).toContain(TEMPLATES_PERMISSION);
+        await shot("cluster-classes-templates-refused");
+        await closeClassDetails();
+        await settleClasses(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
   it(
     "case 10: the Provider objects of clusterctl refused over the whole cluster, the other reads of the providers granted, say so in the part of the providers alone, with the row infrastructure-docker from its definitions and its version and namespace N/A (SPEC-0006, P10, P15)",
     async () => {
@@ -2514,6 +2808,98 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         // The access that case 11 finds: every definition by its name.
         await grant(EVERY_DEFINITION_BY_NAME);
       } finally {
+        for (const stop of stops) stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 28: in the frame that may not list the definitions, the DevClusterTemplates given, the template of the infrastructure of the class of healthy is a link that opens the details of the host at the version that the class names, and the frame asks for no definition by its name while it shows the page of the ClusterClasses (SPEC-0012, P13, Safety; SPEC-0004, S2)",
+    async () => {
+      const { session, frame } = opened();
+      const { templatesGiven, templatesNotGiven } = CLUSTER_CLASSES_ACCESSES;
+      // Nothing that the page reads is refused here, so the planted run refuses the DevClusterTemplates, in the place of
+      // granting: the template is then text, and the check of its link fails with its words.
+      const access = process.env.TEST_PLANT_CLUSTER_CLASSES_GRANTED ? templatesNotGiven : templatesGiven;
+      const { name, template } = HEALTHY_CLASS;
+      const recorder = recordRequests(session.window);
+      // The window in which the frame shows the page of the ClusterClasses, from the open of the page to the moment before
+      // the frame leaves it.
+      const shown: { from: number; to?: number } = { from: Number.POSITIVE_INFINITY };
+      const stops = [expectRefusals([DEFINITIONS_PATH], { anyPage: true }), expectClassRefusals(access)];
+
+      try {
+        // The access granted with the page of the Clusters in `default`: the frame, which still may not list the
+        // definitions, need not load again, since no read of it asked for the templates before.
+        const clusters = await openPage();
+
+        await selectNamespaces(frame, ["default"]);
+        await clusters.locator(".NoItems").waitFor(viewTimeout);
+        await grant(access);
+
+        shown.from = Date.now();
+
+        const page = await openClusterClassesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const row = infrastructureTemplate(await classDetailsOfHealthy());
+        const link = row.locator("a");
+        const text = row.getByTestId("capi-class-details-template-text");
+
+        await until(
+          `the template ${template} of the infrastructure of ${name} to be drawn`,
+          async () => (await link.count()) + (await text.count()) > 0,
+        );
+        if ((await link.count()) === 0) {
+          // The words of the state in the place of the link: "the host has no API for <apiVersion>" is what P13 says of a
+          // version that the host registered no API for, which it does not do for a kind that the cluster serves.
+          const lines = await tooltipLines(frame, session.window, text);
+
+          throw new Error(
+            `The template ${template} of the infrastructure of ${name} is text, not a link: ${lines.join(" ")}`,
+          );
+        }
+        expect((await link.textContent())?.trim()).toBe(template);
+        expect((await row.getByTestId("capi-class-details-template").textContent())?.trim()).toBe(
+          `DevClusterTemplate ${template}`,
+        );
+
+        const selfLink = `${listPath(CLUSTER_TEMPLATE, HEALTHY)}/${template}`;
+
+        expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(selfLink);
+        await shot("cluster-classes-templates-given");
+        await link.click();
+
+        const hostDetails = frame.locator(".KubeObjectDetails");
+
+        await until(
+          `the details of the host of the DevClusterTemplate ${template}`,
+          async () => (await titleOf(hostDetails))?.includes(template) === true,
+        );
+        expect(new URL(frame.url()).searchParams.get("kube-details") ?? "").toContain(selfLink);
+        await hostDetails.locator('.drawer-title [data-icon-name="close"]').click();
+        await hostDetails.waitFor({ state: "detached", ...viewTimeout });
+        await closeClassDetails();
+        await settleClasses(page);
+        shown.to = Date.now();
+        await openPage();
+
+        const requests = requestsWithin(recorder.requests(), [shown]);
+
+        // A check that read nothing would find nothing.
+        expect(requests.length, "the requests that the check read").toBeGreaterThan(0);
+        expect(
+          requestLines(definitionRequestsByName(requests)),
+          "the requests for a definition by its name while the frame showed the page of the ClusterClasses",
+        ).toBe("");
+        expect(await session.newErrors()).toEqual([]);
+
+        // The access that case 11 finds: every definition by its name.
+        await grant(EVERY_DEFINITION_BY_NAME);
+      } finally {
+        recorder.stop();
         for (const stop of stops) stop();
       }
     },
@@ -3180,6 +3566,69 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
+  it(
+    "case 29: the read of the providers refused, with the Deployments of SPEC-0006, P21 standing, leaves the rows of the ClusterClasses with no mark and no notice over the list, and the details of a ClusterClass say the refusal once, the controller of cluster-api not known (SPEC-0012, The states that are not the happy one; SPEC-0006, P20)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForClasses(CLUSTER_CLASSES_ACCESSES.providersRefused);
+
+      try {
+        await makeControllers();
+        await startStep(access, { reload: true });
+
+        const page = await openClusterClassesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        // The messages of the refusals of the read of the Deployments, over the whole cluster and in the namespace of the
+        // filter where the access refuses it.
+        const messages = [undefined, ...(allowsProviders(access, DEPLOYMENTS, HEALTHY) ? [] : [HEALTHY])].map(
+          (namespace) => refusalMessage(listPath(DEPLOYMENTS, namespace)),
+        );
+        const [expected] = EXPECTED_CLUSTER_CLASSES.healthy;
+
+        await expect
+          .poll(
+            async () => (await clusterClassRows(page)).map((row) => `${row.name} ${row.health} ${row.stale}`),
+            viewTimeout,
+          )
+          .toEqual([`${expected.name} ${expected.condition} false`]);
+        expect(await machineNotices(page)).toEqual([]);
+
+        const view = await classDetailsOfHealthy();
+
+        await expectRefusalLine(view, messages);
+        expect(await view.getByTestId("capi-details-notes").textContent()).toContain(
+          "The availability of the controller of cluster-api is not known.",
+        );
+        await shot("cluster-classes-providers-refused");
+        await closeClassDetails();
+        await settleClasses(page);
+        expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        removeObjects(cluster, CONTROLLERS_NAMESPACE);
+      }
+    },
+    stepTimeout,
+  );
+
+  // The details of the class of healthy for an identity that may not list the namespaces, whose filter selects every
+  // namespace that it has, that of healthy: its Clusters were counted there alone, which the row Use it says by the name
+  // of the namespace, and never that they were counted in every namespace of the cluster (SPEC-0012, P4).
+  async function expectCountedInHealthyAlone() {
+    const useIt = (await classDetailsOfHealthy()).getByTestId("capi-class-details-use-it");
+    const where = useIt.getByTestId("capi-class-details-counted-where");
+
+    await where.first().waitFor(viewTimeout);
+    expect((await where.allTextContents()).map((line) => line.trim())).toContain(
+      `counted in the namespace ${HEALTHY} alone`,
+    );
+    expect(await useIt.textContent()).not.toContain("every namespace");
+    await closeClassDetails();
+  }
+
   // Case 14 of SPEC-0006, "With a restricted identity", last, since it opens a cluster of the identity of its own, and
   // its second part after it, which sets the accessible namespaces of the cluster of the identity in its settings.
   it(
@@ -3258,6 +3707,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await cover.first().waitFor(viewTimeout);
         expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
         await closeDetails(details);
+        await expectCountedInHealthyAlone();
         expect(await session.newErrors()).toEqual([]);
       } finally {
         // The cluster of the second file disconnected before its refusals stop being left out, and the file removed,
@@ -3375,6 +3825,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await cover.first().waitFor(viewTimeout);
         expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
         await closeDetails(details);
+        await expectCountedInHealthyAlone();
         expect(await session.newErrors()).toEqual([]);
       } finally {
         // The cluster disconnected before its refusals stop being left out, and its accessible namespaces emptied, also
