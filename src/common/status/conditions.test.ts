@@ -10,6 +10,7 @@ import {
   contextOf,
   deleting,
   healthy,
+  machinePools,
   noStatus,
   paused,
   provisioning,
@@ -24,7 +25,7 @@ import {
   withSpec,
   withStatus,
 } from "../../../test/status-objects";
-import { conditionsOf } from "./index";
+import { conditionsOf, statusOf } from "./index";
 
 import type { KubeObjectData, StatusContext, Weight, WeightedCondition } from "./index";
 
@@ -335,6 +336,63 @@ describe("the pending changes of P4 and P5", () => {
     ["MachinesUpToDate of a KubeadmControlPlane", upgrading.kubeadmControlPlane, "MachinesUpToDate"],
   ])("weighs the %s that is False Activity, never Issue", (_, object, type) => {
     expect(conditionOf(object, type)).toMatchObject({ status: "False", polarity: "positive", weight: "Activity" });
+  });
+
+  describe("MachinesUpToDate of a MachinePool, which v1.15 alone writes", () => {
+    // The pool of machine-pools with the condition as v1.15 writes it
+    // (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-172).
+    const upToDate = (status: string, reason: string, pool: KubeObjectData = machinePools.machinePool) =>
+      withAddedCondition(pool, {
+        type: "MachinesUpToDate",
+        status,
+        reason,
+        message: "",
+        lastTransitionTime: "2025-12-31T23:59:50Z",
+        observedGeneration: 1,
+      });
+
+    it("weighs as the same condition of a MachineSet: False Activity, True Ok, Unknown Unknown", () => {
+      expect(conditionOf(upToDate("False", "NotUpToDate"), "MachinesUpToDate")).toMatchObject({
+        polarity: "positive",
+        weight: "Activity",
+      });
+      for (const [status, reason, weight] of [
+        ["False", "NotUpToDate", "Activity"],
+        ["True", "NoReplicas", "Ok"],
+        ["Unknown", "InternalError", "Unknown"],
+      ] as const) {
+        const ofSet = withCondition(rollingOut.oldMachineSet, "MachinesUpToDate", { status, reason });
+
+        expect(weightOf(upToDate(status, reason), "MachinesUpToDate"), reason).toBe(weight);
+        expect(weightOf(ofSet, "MachinesUpToDate"), reason).toBe(weight);
+      }
+    });
+
+    it("changes neither the health nor the activities of the pool when it is False, nor adds a note", () => {
+      const of = (machine: typeof machinePools.poolMachine) =>
+        contextOf({ cluster: machinePools.cluster, machines: [machine], healthChecks: [] });
+      // The pool as it is captured, and the same with its Machine ready and available, which is Healthy: the health of
+      // a pool comes from its Machines, and no condition of its own counts (H1).
+      const available = withStatus(machinePools.machinePool, {
+        phase: "Running",
+        readyReplicas: 1,
+        availableReplicas: 1,
+      });
+      const ready = withCondition(machinePools.poolMachine, "Ready", { status: "True", reason: "Ready" });
+
+      expect(statusOf(available, of(ready)).health).toMatchObject({ health: "Healthy" });
+      for (const [pool, context] of [
+        [machinePools.machinePool, of(machinePools.poolMachine)],
+        [available, of(ready)],
+      ] as const) {
+        const without = statusOf(pool, context);
+        const written = statusOf(upToDate("False", "NotUpToDate", pool), context);
+
+        expect(without.activities).toMatchObject({ state: "read" });
+        expect(written.health).toEqual(without.health);
+        expect(written.activities).toEqual(without.activities);
+      }
+    });
   });
 
   it("weighs the Available of a Machine that waits for minReadySeconds Activity, and any other False Issue", () => {

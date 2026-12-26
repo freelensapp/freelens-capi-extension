@@ -15,8 +15,8 @@
 //   (D3).
 // - The state. An activity is Blocked while the object is paused, and when the project names a failure or a stop
 //   (P33, D4, P18, P21); Unknown when the reason of its condition is `InternalError` or, on a kind of Cluster API, a
-//   reason this release does not define (P1); and Progressing otherwise. The text ` is blocked because` of a scale
-//   stays in the message and is never read as Blocked (D4).
+//   reason outside the closed set of its condition (P1); and Progressing otherwise. The text ` is blocked because` of
+//   a scale stays in the message and is never read as Blocked (D4).
 // - The clock. An activity in progress, and Deleting, have a threshold (D2, P2): that of one Machine, the 30 minutes
 //   of a Cluster or the 15 minutes of a deletion, counted from the start that the project wrote, held to the creation
 //   of the object (P34). For what is in progress, the 30 minutes after the creation of the Cluster of the object are
@@ -158,16 +158,29 @@ const ACTIVITY_OF: Readonly<Record<string, ActivityName>> = {
   Updating: "Updating",
 };
 
-// The reasons with which this release writes each of them `True`, for a kind of Cluster API
-// (api/core/v1beta2/condition_consts.go:125-144, 176; api/core/v1beta2/machine_types.go:177-186). Any other reason
-// gives the state Unknown there; the reasons of a provider are an open set, where only `InternalError` does (P1).
+// The reasons with which Cluster API writes each of them `True`, for a kind of its own: those of v1.14.4
+// (api/core/v1beta2/condition_consts.go:125-144, 176; api/core/v1beta2/machine_types.go:177-186), and three that v1.15
+// adds and v1.14 never writes, `WaitingForRolloutDecision`, `RolloutBlocked` and `InPlaceUpdateBlocked`
+// (cluster-api-v1.15.1:api/core/v1beta2/machinedeployment_types.go:163-169;
+// cluster-api-v1.15.1:api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:250-256;
+// cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:203-204). Any other reason gives the state Unknown there; the
+// reasons of a provider are an open set, where only `InternalError` does (P1). The reasons of BLOCKED_REASONS stand here
+// too, so that each set is whole, though stateOf reads Blocked before it reads the set.
 const TRUE_REASONS: Readonly<Record<string, readonly string[]>> = {
-  RollingOut: ["RollingOut"],
+  RollingOut: ["RollingOut", "WaitingForRolloutDecision", "RolloutBlocked"],
   ScalingUp: ["ScalingUp"],
   ScalingDown: ["ScalingDown"],
   Remediating: ["Remediating"],
-  Updating: ["InPlaceUpdating", "InPlaceUpdateFailed"],
+  Updating: ["InPlaceUpdating", "InPlaceUpdateFailed", "InPlaceUpdateBlocked"],
   Paused: ["Paused"],
+};
+
+// The reasons, among those, with which the project names a failure or a stop (D4, P18), by the type of the condition:
+// `InPlaceUpdateFailed` on both releases (api/core/v1beta2/machine_types.go:177-186), and the two that v1.14 never
+// writes (the citations above). `WaitingForRolloutDecision` is a wait, and names none.
+const BLOCKED_REASONS: Readonly<Record<string, readonly string[]>> = {
+  RollingOut: ["RolloutBlocked"],
+  Updating: ["InPlaceUpdateFailed", "InPlaceUpdateBlocked"],
 };
 
 // The stages of `Deleting` of each kind that writes it (SPEC-0001, R2.25, R2.49, R2.81;
@@ -454,8 +467,8 @@ function add(
 }
 
 // The state of an activity: Blocked while the object is paused (P33) or when the project names a stop (D4), Unknown
-// for `InternalError` or, on a kind of Cluster API, a reason that this release does not define (P1), and Progressing
-// otherwise.
+// for `InternalError` or, on a kind of Cluster API, a reason outside the closed set of its condition (P1), and
+// Progressing otherwise.
 function stateOf(
   reading: Reading,
   condition: WeightedCondition | undefined,
@@ -786,7 +799,7 @@ function readConditionActivity(reading: Reading, type: string): void {
     type === "Remediating" && (isClusterRule(rule) || (rule.apiVersion !== undefined && OWNERS.includes(rule.kind)));
   // A Cluster rolls out through its parts, and is held when every part that rolls out is, as its Provisioning is.
   const blocked =
-    (type === "Updating" && condition.reason === "InPlaceUpdateFailed") ||
+    (condition.reason !== undefined && BLOCKED_REASONS[type]?.includes(condition.reason) === true) ||
     (owner && ownerRemediationBlocked(reading)) ||
     (throughParts !== undefined && throughParts.every((each) => each.state === "Blocked"));
   const state = stateOf(reading, condition, { blocked, reasons: TRUE_REASONS[type] });

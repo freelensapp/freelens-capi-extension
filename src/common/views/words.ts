@@ -50,8 +50,9 @@ export const MACHINE_WORDS = {
 // "Data Secret created"; the five states of a stage of a deletion, "limit" and "no limit" (P6); "rolled <n> days
 // before" for the threshold of the certificates (P5); and the sentences that the sections say beside a fact: that the
 // label of the name of the control plane may be a hash (fact 3), that the data Secret is never read (SPEC-0001, A3),
-// what the limit of the Node stage counts from at v1.14.4 (P6, fact 9), and that the taints reach the Node only with
-// the feature gate (fact 10).
+// what the limit of the Node stage counts from at v1.14 and at v1.15, while the status holds no start of that stage
+// (P6, fact 9), and that the taints reach the Node only while the feature gate is on, whose default is not the same in
+// the two releases and is not named (fact 10).
 export const MACHINE_DETAIL_WORDS = {
   reports: "Reports",
   more: "More",
@@ -65,15 +66,13 @@ export const MACHINE_DETAIL_WORDS = {
   limit: "limit",
   noLimit: "no limit",
   rolledBefore: (days: number) => `rolled ${days} days before`,
-  taintsNote: "Reach the Node only with the feature gate MachineTaintPropagation, off at Cluster API v1.14.4",
+  taintsNote: "Reach the Node only while the feature gate MachineTaintPropagation is on",
   controlPlaneNameNote: "The label holds a hash of the name when the name is longer than 63 characters",
   dataSecret: "data Secret",
   dataSecretNote: "not read: this extension never reads a Secret",
-  fromDeletionStart: "from the start of the deletion",
   // A KubeadmConfig whose Cluster the view does not know: the tree of that Cluster is the one view that opens it.
   configNoTree: "It opens in the tree of its Cluster, which the view does not know.",
-  nodeLimitNote:
-    "At Cluster API v1.14.4 the limit of the deletion of the Node counts from the start of the deletion of the Machine, not from the start of this stage: it can have passed before the stage starts, and the controller then tries for one window of retries and moves on",
+  nodeLimitNote: "Cluster API v1.14 counts it from the start of the deletion, v1.15 from the start of this stage",
 } as const;
 
 // The label of each stage of the deletion of a Machine, in the order of the controller (SPEC-0008, P6, fact 9). The

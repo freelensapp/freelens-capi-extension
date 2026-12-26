@@ -65,13 +65,15 @@ export const TOPOLOGY_REASONS: readonly string[] = [
 ];
 
 // The conditions that say that a change is pending, not that something is wrong: they weigh Activity when `False`,
-// never Issue (P4).
+// never Issue (P4). v1.15 alone writes the one of a MachinePool
+// (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-172).
 const PENDING_CHANGES: Readonly<Record<string, readonly string[]>> = {
   Cluster: ["ControlPlaneMachinesUpToDate", "WorkerMachinesUpToDate"],
   Machine: ["UpToDate"],
   MachineSet: ["MachinesUpToDate"],
   MachineDeployment: ["MachinesUpToDate"],
   KubeadmControlPlane: ["MachinesUpToDate"],
+  MachinePool: ["MachinesUpToDate"],
 };
 
 // The kinds of the operator, whose `ProviderUpgraded` can be stale (P14).

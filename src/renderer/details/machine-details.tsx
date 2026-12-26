@@ -488,8 +488,9 @@ function Lasting({ since }: { since: Time }) {
   return keptAt === undefined || instant === undefined ? <Duration since={since} /> : <>{duration(keptAt - instant)}</>;
 }
 
-// The limit of a stage, from `spec.deletion`: "limit <duration>", with what it counts from for the Node at v1.14.4 and
-// why in its tooltip, or "no limit" where the project sets none; nothing for a stage that has no limit.
+// The limit of a stage, from `spec.deletion`: "limit <duration>", or "no limit" where the project sets none; nothing
+// for a stage that has no limit. For the Node with no start of the stage in the status, the tooltip says what each
+// release counts the limit from, and the words beside it say none, since the view cannot tell the release (P6).
 function LimitWords({ stage }: { stage: StageView }) {
   const { limit } = stage;
 
@@ -507,7 +508,7 @@ function LimitWords({ stage }: { stage: StageView }) {
         expandable={false}
         data-testid="capi-machine-stage-limit"
       >
-        {`${words} ${MACHINE_DETAIL_WORDS.fromDeletionStart}`}
+        {words}
       </WithTooltip>
     </>
   ) : (
@@ -736,7 +737,7 @@ export function MachineSections({ details, row, links, place, providers, reads }
 // The earliest time after now at which what the view shows of a Machine changes: the time that the result of the
 // model names (SPEC-0003, "How a view uses it"), and the instant at which a stage of its deletion that is in progress
 // reaches its limit, when it reads skipped, since the controller moves on (P6): the limit counts from the start of
-// the stage, or from the start of the deletion for the Node at v1.14.4.
+// the stage, or from the start of the deletion for the Node with no start of the stage in the status.
 function nextChangeOf(
   row: MachineRow | undefined,
   details: MachineDetails | undefined,

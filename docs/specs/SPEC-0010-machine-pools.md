@@ -4,7 +4,8 @@
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
-  changes, `v1.15.0-beta.1`, commit `7c5d60c`
+  changes, `v1.15.0-beta.1`, commit `7c5d60c`, and `v1.15.1`, commit
+  `b56eefa`, for the amendment of 2026-12-26
 - **Freelens:** 2.1.0, tag `v2.1.0`
 - **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md),
   [SPEC-0003](SPEC-0003-status-model.md), [SPEC-0004](SPEC-0004-clusters.md),
@@ -69,6 +70,7 @@ needs a fact that neither holds, it cites the source.
 | ----------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kubernetes-sigs/cluster-api` | `v1.14.4`, `4356c154f4a7`   | The types and the definition of MachinePool at `v1beta2`; its controller, its phases, its counters, its node references, the Machines of a pool and its deletion; its webhook; its feature gate; the infrastructure pool of the development provider; the book, the page of the MachinePools and the contract of an infrastructure pool |
 | `kubernetes-sigs/cluster-api` | `v1.15.0-beta.1`, `7c5d60c` | What the next minor changes in a MachinePool: the condition `MachinesUpToDate`, and `status.initialization.infrastructureProvisioned`, which no longer goes back                                                                                                                                                                        |
+| `kubernetes-sigs/cluster-api` | `v1.15.1`, `b56eefa`        | The condition `MachinesUpToDate` and the taints of a MachinePool, in the release, for the amendment of 2026-12-26                                                                                                                                                                                                                       |
 | `freelensapp/freelens`        | `v2.1.0`, `c4700f9`         | The list layout, the drawer, the details of the host, the stores and their subscriptions, the navigation, the themes, as SPEC-0004 read them                                                                                                                                                                                            |
 
 As in SPEC-0008, a path with no prefix is in `kubernetes-sigs/cluster-api` at
@@ -707,11 +709,13 @@ when it admits it", since the webhook of a pool sets it on its template and its
 controller waits with no limit on one that is not set (fact 4;
 core/webhooks/admission/machinepool.go:92-95;
 core/reconcilers/machinepool/machinepool_controller.go:300-308); the taints, on
-a MachineDeployment and on a MachineSet, carry the words of SPEC-0008 that at
-`v1.14.4` they reach the Node only with the gate `MachineTaintPropagation`
-(SPEC-0008, fact 10), and, on a MachinePool, whose webhook refuses them in the
-reviewed releases, no words, the row showing only on an object that carries them
-all the same (fact 4). The rows of the object's own spec that the section
+a MachineDeployment and on a MachineSet, carry the words of SPEC-0008 that
+they reach the Node only while the gate `MachineTaintPropagation` is on
+(SPEC-0008, "The details", 10), and, on a MachinePool, whose webhook refuses
+them in the reviewed releases whether the gate is on or off, no words, the row
+showing only on an object that carries them all the same (fact 4;
+cluster-api-v1.15.1:core/webhooks/admission/machinepool.go:192-204).
+The rows of the object's own spec that the section
 Template shows come from the caller, which places them after the rows of the
 template: Machine names, `spec.machineNaming.template`, and Deletion order,
 `spec.deletion.order`, each as written, of a MachineDeployment and of a
@@ -1106,23 +1110,16 @@ boundary of its own:
     "The details"): at `v1.14.4` the one that a pool writes, `Paused`, and
     any that another release or a third party writes. The view weighs none
     itself. `MachinesUpToDate`, which a pool with Machines writes from
-    `v1.15.0-beta.1` on (fact 9), is weighed by the model as any condition of
-    positive polarity that SPEC-0003, P4 does not name for its kind: Issue
-    when it is `False`, since P4 names it for a MachineSet, a
-    MachineDeployment and a KubeadmControlPlane, and is read for the kinds
-    that it names (SPEC-0003, P4, "Notes and deviations";
-    `src/common/status/conditions.ts:69-75, 147-162`). The health of a pool
-    takes nothing from it, since the model reads the health of a pool from
-    its Machines alone (SPEC-0003, P10). Inference: on that release the
-    condition is `False` while a Machine of the pool is deleting, whose
-    `UpToDate` the controller sets to `False`, so each scale down of a pool
-    with Machines would show an Issue among its conditions
-    (cluster-api-v1.15.0-beta.1:core/reconcilers/machinepool/machinepool_controller.go:462-481;
-    cluster-api-v1.15.0-beta.1:core/reconcilers/machinepool/machinepool_controller_status.go:148-159).
-    This spec is written against `v1.14.4`, which never writes it, and
-    changes no rule of SPEC-0003: whether a MachinePool joins the kinds of
-    SPEC-0003, P4 belongs to the spec that adopts `v1.15`, and is listed for
-    it under "Notes and deviations".
+    `v1.15.0-beta.1` on (fact 9), weighs Activity when it is `False`, as on
+    the other kinds with replicas (SPEC-0003, P4, as amended on 2026-12-26).
+    The health of a pool takes nothing from it, since the model reads the
+    health of a pool from its Machines alone (SPEC-0003, P10), and no note
+    says that the Machines differ from the spec: at `v1.15.1` the condition
+    is `False` while a Machine of the pool is deleting, whose `UpToDate` the
+    controller sets to `False`, as at each scale down of a pool with Machines
+    (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller.go:461-483;
+    cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-172).
+    `v1.14.4` never writes it.
 
 In the host, the same content is the panel of the extension at priority 250,
 without the metadata that the host shows above it (SPEC-0004, P16). In the
@@ -2436,8 +2433,8 @@ merged, and raise the limit that they find there, never a lower one.
   explains an Unknown that the model gives; it gives no health of its own.
   Its table "The fixtures of SPEC-0002 give these results" gains the rows of
   the set of P12, with `src/common/status/fixtures.test.ts`. SPEC-0003, P4 is
-  not changed: the weight of `MachinesUpToDate` on a MachinePool is left to
-  the spec that adopts `v1.15` ("The details", 12).
+  not changed by this spec: the weight of `MachinesUpToDate` on a MachinePool
+  came with the amendment of SPEC-0003 of 2026-12-26 ("The details", 12).
 - SPEC-0002 and TESTING.md, "The fixtures": the set of P12, a second set
   written by hand, with what it changes in the sessions (P12).
 
@@ -2533,8 +2530,8 @@ For a later spec or the review of M2:
   cards move to the lists of the kinds one by one, with the spec of each
   kind, or together, and with which spec ("Scope").
 
-- For the spec that adopts `v1.15`: whether a MachinePool joins the kinds of
-  SPEC-0003, P4, so that its `MachinesUpToDate` weighs Activity when
+- Answered on 2026-12-26, before the move to `v1.15`: a MachinePool joins the
+  kinds of SPEC-0003, P4, so that its `MachinesUpToDate` weighs Activity when
   `False`, as it does on the other kinds with replicas ("The details", 12).
 - For the review of M2: whether the Status cell of a pool in the tree, the
   remark of the page of the Clusters, the details of a Cluster and the "Why"
@@ -3264,3 +3261,11 @@ milestone:
   chips stand in that header as one. When a view evaluates the model again is
   one function, `nextChangeOf` of `src/common/views/next-change.ts`, for those
   pages and for the details of a pool.
+- **Amended on 2026-12-26**, decided while implementing, under the delegation for
+  M2, for the review of the milestone, so that the views of this spec say
+  nothing false on a management cluster at `v1.15`: `MachinesUpToDate` of a pool
+  weighs Activity ("The details", 12; SPEC-0003, "Notes and deviations"), and the
+  words of the taints name no release and no default (SPEC-0008, "Notes and
+  deviations"). A MachinePool still has no words on its taints: both releases
+  refuse them there whatever the gate says, so the words, true of the other
+  kinds, would be false of it.

@@ -92,6 +92,7 @@ import {
   readFixtureSet,
   roundTripDifferences,
   secondsBetween,
+  setFailuresMessage,
   shiftTime,
   shiftTimes,
   timesInsideText,
@@ -1929,13 +1930,10 @@ describe("the cleaning of a captured object", () => {
     });
   });
 
-  it.each([
-    ["DevMachineTemplate", "infrastructure.cluster.x-k8s.io/v1beta2"],
-    ["DockerMachineTemplate", "infrastructure.cluster.x-k8s.io/v1beta2"],
-  ])("writes in a %s the capacity of the fixtures, in place of that of the host of the capture", (kind, apiVersion) => {
+  it("writes in a DevMachineTemplate the capacity of the fixtures, in place of that of the host of the capture", () => {
     const template = (status?: Record<string, unknown>): KubeObject => ({
-      apiVersion,
-      kind,
+      apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+      kind: "DevMachineTemplate",
       metadata: { name: "workload-md-0", namespace: "workload" },
       spec: { template: { spec: {} } },
       ...(status ? { status } : {}),
@@ -2202,6 +2200,31 @@ describe("the apply of a fixture", () => {
       "cluster.x-k8s.io/Machine/workload/workload-md-0-abcde-fghij: read back, and not in the fixture set",
     ]);
     expect(roundTripDifferences([file, machine], [])).toHaveLength(2);
+  });
+
+  it("counts a set that failed once, however many failures it has, and says every failure", () => {
+    const healthy = { set: "healthy", problems: ["one", "other", "removing it: refused"] };
+
+    expect(setFailuresMessage([healthy], 26)).toBe(
+      [
+        "1 of 26 fixture sets do not read back as their files, or could not be removed:",
+        "healthy:",
+        "  one",
+        "  other",
+        "  removing it: refused",
+      ].join("\n"),
+    );
+    expect(setFailuresMessage([{ set: "paused", problems: ["refused"] }, healthy], 26).split("\n")).toEqual([
+      "2 of 26 fixture sets do not read back as their files, or could not be removed:",
+      "paused:",
+      "  refused",
+      "healthy:",
+      "  one",
+      "  other",
+      "  removing it: refused",
+    ]);
+    // The check makes its message before it knows whether it needs it.
+    expect(() => setFailuresMessage([], 26)).not.toThrow();
   });
 });
 
@@ -4173,6 +4196,23 @@ describe("the kinds that the scripts read in a namespace", () => {
       // The cluster with no definition of Cluster API holds no fixture, so no kind (SPEC-0006, P18).
       "freelens-capi-bare": [],
     });
+  });
+
+  it("name no Docker kind of the development provider, which v1.15 does not serve: one kubectl get that names it fails whole", () => {
+    expect(FIXTURE_RESOURCES.filter((resource) => resource.startsWith("docker"))).toEqual([]);
+  });
+
+  it("name the kind of every object of the fixture sets, which a capture would leave out otherwise", () => {
+    const resources = fixtureResourcesOn("definitions");
+    const missing = SET_STATES.flatMap((state) => readFixtureSet(join(root, FIXTURES_FOLDER, state.name)))
+      .filter(({ apiVersion, kind }) => {
+        const [group, version] = apiVersion.split("/");
+
+        return !["s", "es"].some((end) => resources.includes(`${kind.toLowerCase()}${end}.${version}.${group}`));
+      })
+      .map(({ apiVersion, kind }) => `${kind} of ${apiVersion}`);
+
+    expect(missing).toEqual([]);
   });
 
   it("name the two kinds of Kamaji on the cluster of the captures and on the cluster of the definitions alone (SPEC-0028, P6)", () => {
