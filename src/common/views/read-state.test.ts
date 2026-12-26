@@ -3,15 +3,21 @@ import { providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import {
   failureOf,
   firstLoadsEnded,
+  followedLoads,
   isListReady,
   isLoaded,
+  isNotFollowed,
   listNotices,
   listOutcome,
   NO_READS,
   namespaceRead,
+  PROVIDERS_WATCH_BUDGET,
+  pastBudgetNotice,
   reduceReads,
   TIME,
   treeNotices,
+  WATCH_BUDGET,
+  withinBudget,
 } from "./read-state";
 
 import type { KindDescriptor, ReadEvent, ReadFailure, ReadsState } from "./read-state";
@@ -70,7 +76,13 @@ function load(
   id: number,
   namespaces: string[],
   failures: ReadFailure[] = [],
-  options: { overWholeCluster?: boolean; followed?: boolean; at?: number } = {},
+  options: {
+    overWholeCluster?: boolean;
+    followed?: boolean;
+    at?: number;
+    widened?: boolean;
+    pastBudget?: boolean;
+  } = {},
 ): ReadEvent[] {
   return [
     { type: "load-started", kind, id, namespaces },
@@ -81,6 +93,8 @@ function load(
       id,
       overWholeCluster: options.overWholeCluster ?? false,
       followed: options.followed ?? true,
+      widened: options.widened,
+      pastBudget: options.pastBudget,
       at: options.at ?? 1000,
     },
   ];
@@ -338,6 +352,278 @@ describe("a list read once over the whole cluster (P34)", () => {
         "list:not-followed",
       );
     }
+  });
+});
+
+describe("the kinds of the context read once over the whole cluster (P34)", () => {
+  // The rows and the Machines, each followed or not as its load ended, whether the filter selects every namespace or
+  // the page read them so past its budget.
+  const ended = (rows: boolean, context: boolean, widened?: boolean) =>
+    run([
+      { type: "filter-changed", namespaces: ["a", "b"], selectedAll: widened !== true },
+      ...load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true, followed: rows, widened }),
+      ...load(MACHINES, 2, ["a", "b"], [], { overWholeCluster: true, followed: context, widened, at: 7_000 }),
+    ]);
+  const idsOf = (state: ReadsState) => listNotices(state, clusters, [machines], 2).overList.map(({ id }) => id);
+
+  it("are said, with the time of their read, where the host follows the rows and stopped following before their load ended", () => {
+    for (const widened of [undefined, true]) {
+      expect(listNotices(ended(true, false, widened), clusters, [machines, machines], 2).overList).toEqual([
+        {
+          id: "kinds:read-once",
+          tone: "info",
+          title: `The Machines were read once, at ${TIME}, over the whole cluster, and are not followed`,
+          messages: [],
+          lines: [
+            "A change of them reaches this page when the namespace filter changes or the page opens again.",
+            "Freelens follows a kind read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
+          ],
+          at: 7_000,
+        },
+      ]);
+    }
+  });
+
+  it("are not said where they are followed, nor beside the notice of the list, which stands for the page", () => {
+    expect(idsOf(ended(true, true))).toEqual([]);
+    expect(idsOf(ended(false, false))).toEqual(["list:not-followed"]);
+    // The rows refused: what is said is that they could not be read, in their place.
+    expect(
+      idsOf(run(load(CLUSTERS, 3, ["a", "b"], [REFUSED_A], { overWholeCluster: true }), ended(true, false))),
+    ).toEqual([]);
+  });
+});
+
+// The namespaces of a filter that selects many, and the kinds of a page beside its rows, each under the key of its
+// store: with the rows, ten kinds.
+const MANY = Array.from({ length: 26 }, (_, index) => `ns-${index + 1}`);
+const NINE = [
+  "Machines",
+  "MachineSets",
+  "MachineDeployments",
+  "MachinePools",
+  "MachineHealthChecks",
+  "ClusterClasses",
+  "KubeadmControlPlanes",
+  "KamajiControlPlanes",
+  "DevClusters",
+].map((noun): KindDescriptor & { key: string } => ({
+  ...machines,
+  key: `/apis/${noun}`,
+  kind: noun.slice(0, -1),
+  noun,
+}));
+
+describe("the budget of the watches of a page (P19)", () => {
+  it("holds ten kinds in twenty namespaces, and not in twenty-one, and the share of the providers five in five", () => {
+    expect(WATCH_BUDGET).toBe(200);
+    expect(withinBudget(10, 20)).toBe(true);
+    expect(withinBudget(10, 21)).toBe(false);
+    expect(withinBudget(11, 19)).toBe(false);
+    expect(withinBudget(5, 5, PROVIDERS_WATCH_BUDGET)).toBe(true);
+    expect(withinBudget(2, 13, PROVIDERS_WATCH_BUDGET)).toBe(false);
+  });
+
+  const loads = (...watches: number[]) => watches.map((each, index) => ({ id: index + 1, watches: each }));
+
+  it("follows the loads namespace by namespace in the order in which they are given, as far as the first that does not fit", () => {
+    expect([...followedLoads(loads(...Array(10).fill(26)))]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect([...followedLoads(loads(100, 100))]).toEqual([1, 2]);
+    // The third would fit, and is not followed before the second.
+    expect([...followedLoads(loads(100, 101, 2))]).toEqual([1]);
+    expect([...followedLoads(loads(201))]).toEqual([]);
+    expect([...followedLoads(loads(20, 5, 5), PROVIDERS_WATCH_BUDGET)]).toEqual([1, 2]);
+  });
+
+  it("follows every load of one watch whatever its place, and takes them from what is left to the others", () => {
+    expect([...followedLoads(loads(100, 100, 1))].sort()).toEqual([1, 3]);
+    expect([...followedLoads(loads(201, 1, 1))].sort()).toEqual([2, 3]);
+    expect(followedLoads(loads(...Array(300).fill(1))).size).toBe(300);
+  });
+});
+
+describe("a load that read the whole cluster in the place of the namespaces of the filter (P19)", () => {
+  const widened = run([
+    FILTER_AB,
+    ...load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true, followed: true, widened: true }),
+  ]);
+
+  it("promises the namespaces of the filter alone: one that it does not select stays outside, and one that it adds waits for its load", () => {
+    expect(isLoaded(widened, CLUSTERS, "a")).toBe(true);
+    expect(namespaceRead(widened, CLUSTERS, "c").state).toBe("outside");
+
+    const added = run([{ type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: false }], widened);
+    const all = run([{ type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: true }], widened);
+
+    for (const state of [added, all]) {
+      expect(namespaceRead(state, CLUSTERS, "b").state).toBe("read");
+      expect(namespaceRead(state, CLUSTERS, "c").state).toBe("pending");
+      expect(namespaceRead(run(load(CLUSTERS, 2, ["a", "b", "c"]), state), CLUSTERS, "c").state).toBe("read");
+    }
+  });
+
+  it("is said by no notice while the host follows it", () => {
+    expect(isNotFollowed(widened, CLUSTERS)).toBe(false);
+    expect(listNotices(widened, clusters, NINE, 2).overList).toEqual([]);
+  });
+
+  it("leaves nothing loaded once it has failed, the store being empty, until its namespaces have been read one by one", () => {
+    const started: ReadEvent = { type: "load-started", kind: CLUSTERS, id: 2, namespaces: ["a", "b"] };
+    const running = run([started], widened);
+    const narrowed = run([{ type: "load-narrowed", kind: CLUSTERS }], running);
+    const [, ended] = load(CLUSTERS, 2, ["a", "b"]);
+
+    expect(namespaceRead(running, CLUSTERS, "a").state).toBe("read");
+    expect(namespaceRead(narrowed, CLUSTERS, "a").state).toBe("pending");
+    expect(isListReady(narrowed, CLUSTERS, 0)).toBe(false);
+    expect(namespaceRead(run([ended], narrowed), CLUSTERS, "a").state).toBe("read");
+
+    // Nor what the watch of the whole cluster would have brought, with every namespace selected.
+    const all: ReadEvent = { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true };
+    const followed = run([all, ...load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true })]);
+
+    expect(namespaceRead(followed, CLUSTERS, "b").state).toBe("read");
+    expect(namespaceRead(run([{ type: "load-narrowed", kind: CLUSTERS }], followed), CLUSTERS, "b").state).toBe(
+      "pending",
+    );
+  });
+});
+
+describe("what a page reads once past the budget of its watches (P19, P34)", () => {
+  const FILTER_MANY: ReadEvent = { type: "filter-changed", namespaces: MANY, selectedAll: false };
+  // The rows and the first six kinds are followed, and the last three, those of these nouns, are not, each read at the
+  // time of its case.
+  const past = (...times: number[]) =>
+    run([
+      FILTER_MANY,
+      ...load(CLUSTERS, 1, MANY),
+      ...NINE.flatMap((kind, index) => {
+        const at = times[index - (NINE.length - times.length)];
+
+        return load(kind.key, index + 2, MANY, [], { pastBudget: at !== undefined, at });
+      }),
+    ]);
+
+  it("is not followed when one namespace at least was read, and until a load that is", () => {
+    const failed = (failures: ReadFailure[]) =>
+      run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], failures, { pastBudget: true })]);
+
+    expect(isNotFollowed(failed([]), MACHINES)).toBe(true);
+    expect(isNotFollowed(failed([REFUSED_A]), MACHINES)).toBe(true);
+    expect(isNotFollowed(failed([REFUSED_A, REFUSED_B]), MACHINES)).toBe(false);
+    expect(isNotFollowed(run(load(MACHINES, 2, ["a", "b"]), failed([])), MACHINES)).toBe(false);
+  });
+
+  it("is said of the kinds that the page does not follow, by their nouns, at the time of the earliest, with why and what to select", () => {
+    const { inPlaceOfRows, overList, notCounted } = listNotices(past(7_000, 5_000, 6_000), clusters, NINE, 3);
+
+    expect(overList).toEqual([
+      {
+        id: "kinds:not-followed",
+        tone: "info",
+        title: `The KubeadmControlPlanes, the KamajiControlPlanes and the DevClusters were read once, at ${TIME}, and are not followed`,
+        messages: [],
+        lines: [
+          "A change of them reaches this page when the namespace filter changes or the page opens again.",
+          "Freelens watches each kind in each namespace selected: 10 kinds in 26 namespaces take more watches than one page may hold open.",
+          "Select 20 namespaces or fewer to have every kind followed.",
+        ],
+        at: 5_000,
+      },
+    ]);
+    expect([inPlaceOfRows, notCounted]).toEqual([undefined, false]);
+    expect(listNotices(past(7_000), clusters, NINE, 3).overList[0]).toMatchObject({
+      title: `The DevClusters were read once, at ${TIME}, and are not followed`,
+      at: 7_000,
+    });
+    expect(listNotices(past(7_000, 8_000), clusters, NINE, 3).overList[0].title).toBe(
+      `The KamajiControlPlanes and the DevClusters were read once, at ${TIME}, and are not followed`,
+    );
+    expect(listNotices(past(), clusters, NINE, 3).overList).toEqual([]);
+  });
+
+  it("is said of the list when its rows are among it, in one notice for the page", () => {
+    const beyond = Array.from({ length: 201 }, (_, index) => `ns-${index}`);
+    const state = run([
+      { type: "filter-changed", namespaces: beyond, selectedAll: false },
+      ...load(CLUSTERS, 1, beyond, [], { pastBudget: true, at: 9_000 }),
+      ...NINE.flatMap((kind, index) => load(kind.key, index + 2, beyond, [], { pastBudget: true, at: 8_000 })),
+    ]);
+
+    expect(listNotices(state, clusters, NINE, 3).overList).toEqual([
+      {
+        id: "list:not-followed",
+        tone: "info",
+        title: `This list was read once, at ${TIME}, namespace by namespace, and is not followed`,
+        messages: [],
+        lines: [
+          "A change reaches it when the namespace filter changes or the page opens again.",
+          "The Machines, the MachineSets, the MachineDeployments, the MachinePools, the MachineHealthChecks, the ClusterClasses, the KubeadmControlPlanes, the KamajiControlPlanes and the DevClusters were read once too, and are not followed either.",
+          "Freelens watches each kind in each namespace selected: 10 kinds in 201 namespaces take more watches than one page may hold open.",
+          "Select 20 namespaces or fewer to have every kind followed.",
+        ],
+        at: 9_000,
+      },
+    ]);
+  });
+
+  it("is said beside the notice of the providers, never in one with it, over the kinds and over the list", () => {
+    const once = providersOf(source("deployments", [], { notFollowed: true, readAt: 1_000 }));
+    const rows = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], [], { pastBudget: true, at: 9_000 })]);
+    const ids = (state: ReadsState) =>
+      listNotices(state, clusters, NINE, 3, once).overList.map(({ id, at }) => [id, at]);
+
+    expect(ids(past(7_000))).toEqual([
+      ["kinds:not-followed", 7_000],
+      ["providers:not-followed", 1_000],
+    ]);
+    expect(ids(rows)).toEqual([
+      ["list:not-followed", 9_000],
+      ["providers:not-followed", 1_000],
+    ]);
+  });
+
+  it("is said of the list alone when every other kind of the page is followed", () => {
+    const state = run([
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"], [], { pastBudget: true }),
+      ...load(MACHINES, 2, ["a", "b"]),
+    ]);
+
+    expect(listNotices(state, clusters, [machines], 3).overList[0].lines).toEqual([
+      "A change reaches it when the namespace filter changes or the page opens again.",
+      expect.stringMatching(/^Freelens watches each kind/),
+      expect.stringMatching(/^Select /),
+    ]);
+  });
+
+  it("is said, for a page whose rows are of several kinds, of each of them by the function that the notices of every page call", () => {
+    const notice = pastBudgetNotice(past(7_000, 5_000), [clusters, ...NINE]);
+
+    expect(notice).toEqual(listNotices(past(7_000, 5_000), clusters, NINE, 3).overList[0]);
+    // A kind that two entries of the page name, by the key of its store, counts once.
+    expect(pastBudgetNotice(past(7_000, 5_000), [clusters, ...NINE, ...NINE])).toEqual(notice);
+    expect(pastBudgetNotice(past(), [clusters, ...NINE])).toBeUndefined();
+  });
+
+  it("changes what the notice of a list read over the whole cluster says of a selection, where one less is past the budget too", () => {
+    const third = (namespaces: string[], kinds: typeof NINE, widened?: boolean) => {
+      const state = run([
+        { type: "filter-changed", namespaces, selectedAll: true },
+        ...load(CLUSTERS, 1, namespaces, [], { overWholeCluster: true, followed: false, widened }),
+      ]);
+
+      return listNotices(state, clusters, kinds, 2).overList[0].lines[2];
+    };
+    const leavesOut = "A selection that leaves out a namespace is read and watched namespace by namespace.";
+    const most = "A selection of 20 namespaces or fewer is read and watched namespace by namespace.";
+
+    expect(third(["a", "b"], NINE)).toBe(leavesOut);
+    expect(third(MANY.slice(0, 21), NINE)).toBe(leavesOut);
+    expect(third(MANY.slice(0, 22), NINE)).toBe(most);
+    expect(third(MANY, [])).toBe(leavesOut);
+    // A selection that leaves out some already, which the host stopped following as its load ended.
+    expect(third(MANY.slice(0, 21), NINE, true)).toBe(most);
   });
 });
 
@@ -847,6 +1133,76 @@ describe("the read of the providers in the notices of a list and of a tree (SPEC
     expect(listNotices(notFollowedList, clusters, [], 2).overList[0].title).toBe(
       `This list was read once, at ${TIME}, over the whole cluster, and is not followed`,
     );
+  });
+
+  // SPEC-0006, P3: the share of the read in the watches that the browser holds open.
+  it("gives the notice of a read past its share without the words of the whole cluster, with why, and with what to select where it follows the filter", () => {
+    const some = (after: ReadFailure[], namespaces = MANY) =>
+      source("deployments", [], { cover: { over: "namespaces", namespaces, after }, notFollowed: true, readAt: 5_000 });
+    const marks =
+      "The marks Controller not available come from that read: a change reaches them when a view of this cluster opens again.";
+    const marksOfFilter =
+      "The marks Controller not available come from that read: a change reaches them when the namespace filter changes or a view of this cluster opens again.";
+    const why = (kinds: string, more: string) =>
+      `Freelens watches each kind of the providers in each namespace that it reads, within 25 watches: ${kinds} in 26 namespaces ${more} more.`;
+    const [refused] = listNotices(read, clusters, [], 2, providersOf(some([REFUSAL]))).overList;
+
+    expect(refused).toEqual({
+      id: "providers:not-followed",
+      tone: "info",
+      title: `The controllers of the providers were read once, at ${TIME}, and are not followed`,
+      messages: [],
+      lines: [marksOfFilter, why("1 kind", "takes"), "Select fewer namespaces to have them followed."],
+      at: 5_000,
+    });
+    expect(treeNotices(read, [clusters], providersOf(some([REFUSAL])))).toEqual([refused]);
+    // The accessible namespaces, which the filter does not change.
+    expect(listNotices(read, clusters, [], 2, providersOf(some([]))).overList[0].lines).toEqual([
+      marks,
+      why("1 kind", "takes"),
+    ]);
+    // Beside a kind of the operator read over the whole cluster and not followed, which has a reason of its own.
+    expect(
+      listNotices(
+        read,
+        clusters,
+        [],
+        2,
+        providersOf(some([REFUSAL]), source("CoreProvider", [], { notFollowed: true, readAt: 4_000 })),
+      ).overList,
+    ).toEqual([
+      expect.objectContaining({
+        title: `The controllers of the providers were read once, at ${TIME}, and are not followed`,
+        lines: [
+          marks,
+          "Freelens follows a read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
+          why("2 kinds", "take"),
+          "Select fewer namespaces to have them followed.",
+        ],
+        at: 4_000,
+      }),
+    ]);
+  });
+
+  it("gives the notice of a read past its share beside that of a list read once over the whole cluster", () => {
+    const some = providersOf(
+      source("deployments", [], {
+        cover: { over: "namespaces", namespaces: MANY, after: [] },
+        notFollowed: true,
+        readAt: 1_000,
+      }),
+    );
+
+    expect(
+      listNotices(notFollowedList, clusters, [], 2, some).overList.map(({ id, title, at }) => [id, title, at]),
+    ).toEqual([
+      ["list:not-followed", `This list was read once, at ${TIME}, over the whole cluster, and is not followed`, 2_000],
+      [
+        "providers:not-followed",
+        `The controllers of the providers were read once, at ${TIME}, and are not followed`,
+        1_000,
+      ],
+    ]);
   });
 });
 

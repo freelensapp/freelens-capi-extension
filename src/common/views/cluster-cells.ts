@@ -398,7 +398,7 @@ export interface FreshnessCause {
   readonly cause: string;
   readonly detail: string | undefined;
   readonly since: Time | undefined;
-  // For Controller not available from a read of the providers that the host does not follow, the time of that read,
+  // For Controller not available from a read of the providers that is not followed, the time of that read,
   // which the views say as "read once at", with the date component of the host (SPEC-0006, P20).
   readonly readOnce?: number;
 }
@@ -445,7 +445,7 @@ function healthTone(status: ObjectStatus, word: string): Tone {
   }
 }
 
-// The health of an object, with the time of a read of the providers that the host does not follow, for the cause
+// The health of an object, with the time of a read of the providers that is not followed, for the cause
 // Controller not available (SPEC-0006, P20).
 export function healthCell(status: ObjectStatus, controllersReadOnce?: number): HealthCell {
   const { health } = status;

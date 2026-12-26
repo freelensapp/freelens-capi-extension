@@ -186,6 +186,20 @@ function hold(stores: Partial<Record<ApiName, FakeStore>>, states: string[]) {
   }
 }
 
+// Namespaces that a filter selects beside that of healthy: with them the stores of the page, six and one more once the
+// Clusters are read, would take more watches than its budget (SPEC-0004, P19).
+const MORE = Array.from({ length: 39 }, (_, index) => `more-${index + 1}`);
+
+// The namespaces that the frame knows, and those of them that the filter selects, with what the host answers from them.
+function selectAmong(known: string[], namespaces: string[]) {
+  runInAction(() => {
+    host.context.allNamespaces = known;
+    host.context.contextNamespaces = namespaces;
+    host.context.hasSelectedAll = false;
+    host.context.isLoadingAll = (asked) => known.length > 1 && known.every((namespace) => asked.includes(namespace));
+  });
+}
+
 const refused = (namespace: string) =>
   new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/machines", {
     cause: {
@@ -1756,6 +1770,94 @@ describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", ()
 
     cleanup();
     expect(mountedPageSource()).toBeUndefined();
+  });
+
+  it("give no row, and no view of a Machine, an object of a namespace that the filter does not select, though every store reads every namespace past the budget of the watches of the page (SPEC-0004, P19)", async () => {
+    const stores = serve();
+    const filter = [HEALTHY, ...MORE];
+    const known = [...filter, WITHOUT_NODE, "default"];
+    const outside = `${WITHOUT_NODE}/${ORDER[3]}`;
+    const param = detailsParam();
+
+    hold(stores, ["healthy", "machine-without-node"]);
+    selectAmong(known, [HEALTHY]);
+    render(pageOf());
+    await loadEvery([HEALTHY]);
+    await loadEvery([HEALTHY], ["KubeadmControlPlane"]);
+
+    const rows = () => screen.getAllByTestId("host-row").map((row) => row.innerHTML);
+    const alone = rows();
+
+    cleanup();
+    for (const store of Object.values(stores)) store.loadAll.mockClear();
+    selectAmong(known, filter);
+    render(pageOf(param));
+    await loadEvery(filter);
+    await loadEvery(filter, ["KubeadmControlPlane"]);
+
+    expect(
+      Object.values(stores)
+        .filter((store) => store.loadAll.mock.calls.length > 0)
+        .map((store) => store.loadAll.mock.calls.map(([options]) => options?.namespaces)),
+    ).toEqual(Array(7).fill([known]));
+    expect(stores.machines?.items).toHaveLength(6);
+    expect(rowNames().sort()).toEqual(ORDER.slice(0, 3));
+    expect(rows()).toEqual(alone);
+    expect(screen.getByTestId("host-header").textContent).toMatch(/3 items/);
+    expect(document.querySelector('[data-testid^="capi-notice-"]')).toBeNull();
+
+    // The store of the page holds this Machine, and nothing of the page follows its namespace for a view: the view
+    // reads it through stores of its own, where the cluster of the case holds none.
+    act(() => param.set(outside));
+    await act(async () => undefined);
+    await act(async () => undefined);
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No Machine ${outside} is in the namespace ${WITHOUT_NODE}, which was read.`,
+    );
+  });
+
+  it("are not those of a view of a Machine while the page does not follow one of its kinds, past that budget: the view reads the namespace of its Machine through stores of its own (SPEC-0004, P16, P19)", async () => {
+    const stores = serve();
+    const filter = [HEALTHY, ...MORE];
+    const param = detailsParam();
+    const healthy = fixtureSet("healthy").map((object) => hostObject(object as unknown as Record<string, unknown>));
+
+    for (const api of Object.values(APIS)) {
+      host.cluster.set(api.apiBase, { items: healthy.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    hold(stores, ["healthy"]);
+    selectAmong([...filter, "default"], filter);
+    runInAction(() => {
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf(param));
+    await loadEvery(filter);
+    await loadEvery(filter, ["KubeadmControlPlane"]);
+
+    // The Machines and the Clusters are among the kinds that the page follows.
+    expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toMatch(
+      /^The MachinePools and the KubeadmControlPlane objects were read once, at \S+, and are not followed/,
+    );
+
+    const built = host.builtStores.length;
+
+    act(() => param.set(CONTROL_PLANE));
+    await act(async () => undefined);
+    await act(async () => undefined);
+
+    const own = (
+      host.builtStores.slice(built) as { api: { kind: string }; loadAll: ReturnType<typeof vi.fn> }[]
+    ).filter((store) => store.loadAll.mock.calls.length > 0);
+
+    expect(own.map((store) => store.api.kind)).toEqual(expect.arrayContaining(["Machine", "KubeadmControlPlane"]));
+    for (const store of own) {
+      expect(
+        store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces),
+        store.api.kind,
+      ).toEqual([[HEALTHY]]);
+    }
+    expect(title()).toBe("Machine: freelens-capi-healthy-d2lgq-zqlcx");
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
   });
 });
 

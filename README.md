@@ -94,9 +94,9 @@ Freelens, with the permissions of the user of the cluster, and asks for none.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when
-it selects every namespace, and the details of a Cluster in its namespace. Each
-needs `get`, `list` and `watch` on its resources in those namespaces, or over
-the whole cluster:
+it selects every namespace or more of them than a page watches one by one
+(below), and the details of a Cluster in its namespace. Each needs `get`, `list`
+and `watch` on its resources in those namespaces, or over the whole cluster:
 
 | Read                                                                                            | Group                           | Resources                                                                                                |
 | ----------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -138,10 +138,15 @@ which Freelens then reads and follows namespace by namespace; or in the
 namespaces that the user selects in the filter, which the views read and follow
 after the read over the whole cluster is refused. For a user who may not list
 the namespaces, the read covers the namespace of the kubeconfig alone, or none,
-and the details say which. For a user who may not watch every resource of the
-core group over the whole cluster, the read is made once and not followed, as a
-list is (below): the views keep its marks, say its time, and read it again when
-a view of the cluster opens.
+and the details say which. A read over the whole cluster is made once and not
+followed, as a list is (below), for a user who may not watch every resource of
+the core group there. A read namespace by namespace is followed as far as 25
+watches go, one for each kind in each namespace, the Deployments first, and made
+once past them: with the Deployments and the seven kinds of the operator, every
+one is followed in 3 namespaces, and in 2 on the overview, which reads the
+inventory too. The views keep the marks of what was read once,
+say its time, and read it again when a view of the cluster opens or, for a read
+in the namespaces of the filter, when the filter changes.
 
 The tree of a Cluster reads the same kinds and these, in the namespace of its
 Cluster alone, whatever namespaces the filter selects, and its ClusterClass in
@@ -156,10 +161,10 @@ the namespace that the class reference of the Cluster names, each needing
 | The objects of the providers that the objects of the Cluster name: infrastructure machines and machine pools, templates, bootstrap configs | the group of each provider   | the plural of each kind                             |
 
 The page of the Machines reads these, in the namespaces that the namespace
-filter selects, or over the whole cluster when it selects every namespace, and
-the details of a Machine read them in the namespace of the Machine alone,
-whatever namespaces the filter selects, each needing `get`, `list` and `watch`
-there:
+filter selects, or over the whole cluster when it selects every namespace or
+more of them than a page watches one by one (below), and the details of a
+Machine read them in the namespace of the Machine alone, whatever namespaces the
+filter selects, each needing `get`, `list` and `watch` there:
 
 | Read                                                                                               | Group                      | Resources                                                                              |
 | -------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
@@ -180,7 +185,8 @@ writes, whose kind is then read as the control plane that the Cluster names.
 
 The page of the MachineDeployments reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
-namespace, each needing `get`, `list` and `watch` there:
+namespace or more of them than a page watches one by one (below), each needing
+`get`, `list` and `watch` there:
 
 | Read                                                                                                              | Group                      | Resources                                                                             |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------- |
@@ -203,10 +209,10 @@ and the permission. It never lists the KubeadmConfigTemplates: the list of that
 kind returns, in clear, the content of the files that the spec of each holds.
 
 The page of the MachinePools reads these, in the namespaces that the namespace
-filter selects, or over the whole cluster when it selects every namespace, and
-the details of a MachinePool read them in the namespace of the pool alone,
-whatever namespaces the filter selects, each needing `get`, `list` and `watch`
-there:
+filter selects, or over the whole cluster when it selects every namespace or
+more of them than a page watches one by one (below), and the details of a
+MachinePool read them in the namespace of the pool alone, whatever namespaces
+the filter selects, each needing `get`, `list` and `watch` there:
 
 | Read                                                                                       | Group                      | Resources                                                                     |
 | ------------------------------------------------------------------------------------------ | -------------------------- | ----------------------------------------------------------------------------- |
@@ -258,20 +264,20 @@ is enabled in Freelens, and the cluster serves the kind, the extension reads:
 | The tenant of a KamajiControlPlane, to link it: its name, its namespace and its owner references | `kamaji.clastix.io` | `tenantcontrolplanes` |
 
 at `v1alpha1`, in the namespaces that the views read: those that the filter
-selects, or the whole cluster when it selects every namespace, and the
-namespace of a Cluster whose details or whose tree read it with stores of
-their own. It needs `get`, `list` and `watch` there, and nothing more: no
-other kind of Kamaji, and no definition of Kamaji by its name. The list
-returns each TenantControlPlane whole: the extension uses its name, its
-namespace and its owner references, types no other field of it and shows none.
-Without the Kamaji extension, the row says that the tenant shows there,
-nothing of `kamaji.clastix.io` is requested, and no permission on it is
-needed; without the permission, the row says that the tenant was not read,
-with the message of the cluster. A control plane that names a cluster of its
-own for its tenant is said so, and no tenant is looked for. The details of
-Freelens for a tenant carry the menu of Freelens and the action of the Kamaji
-extension that saves its kubeconfig: those are theirs, and this extension
-offers neither.
+selects, or the whole cluster when it selects every namespace or more of them
+than a page watches one by one (below), and the namespace of a Cluster whose
+details or whose tree read it with stores of their own. It needs `get`, `list`
+and `watch` there, and nothing more: no other kind of Kamaji, and no definition
+of Kamaji by its name. The list returns each TenantControlPlane whole: the
+extension uses its name, its namespace and its owner references, types no other
+field of it and shows none. Without the Kamaji extension, the row says that the
+tenant shows there, nothing of `kamaji.clastix.io` is requested, and no
+permission on it is needed; without the permission, the row says that the tenant
+was not read, with the message of the cluster. A control plane that names a
+cluster of its own for its tenant is said so, and no tenant is looked for. The
+details of Freelens for a tenant carry the menu of Freelens and the action of
+the Kamaji extension that saves its kubeconfig: those are theirs, and this
+extension offers neither.
 
 The version of the kind of a provider comes from the contract label of its
 definition. Freelens lists the definitions itself; for a user who may not list
@@ -302,9 +308,21 @@ node of their kind.
 
 Freelens follows a list that it reads over the whole cluster only for a user
 who may watch every resource of the core group over the whole cluster; for any
-other user the page says that the list was read once and is not followed, and
-a selection that leaves out a namespace is read and watched namespace by
-namespace. Freelens itself reads the namespaces for its filter.
+other user the page says that the list was read once and is not followed. A
+selection that leaves out a namespace is read and watched namespace by
+namespace, as far as the watches below go. Freelens itself reads the namespaces
+for its filter.
+
+A page keeps 200 watches open at most for its list, one for each kind in each
+namespace selected, since the browser inside Freelens holds 256 streams open at
+most for a cluster, and what is asked past them waits with no answer: a page of
+ten kinds reaches the 200 with 20 namespaces. With more, for a user who may list
+each kind and watch every resource of the core group over the whole cluster, the
+page reads and watches each kind once over the whole cluster, and shows the
+namespaces selected alone. For any other user, and where the cluster has
+accessible namespaces set in Freelens, it follows its kinds in their order, the
+rows first, as far as the 200 go, reads the others once, and says which, why,
+and how many namespaces to select to have every kind followed.
 
 The extension never reads a Secret, never reads a Pod, never receives a
 Deployment that carries no label of a provider, and keeps of a Deployment none

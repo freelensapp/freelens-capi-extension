@@ -836,6 +836,35 @@ describe("the states of the read of the providers (P15)", () => {
     ]);
   });
 
+  it("say a read past the share of the read with its time, why and what to select, beside what it covered, the inventory among the kinds that the share counts", () => {
+    const namespaces = Array.from({ length: 13 }, (_, index) => `ns-${index + 1}`);
+    const some = (which: ProviderSource, notFollowed: boolean): ProviderSource => ({
+      ...which,
+      cover: { over: "namespaces", namespaces, after: [refused] },
+      notFollowed,
+      readAt: 42,
+    });
+    const deployments = { ...source("deployments", []), noun: "Deployments of the providers" };
+    const inventory = { ...source("inventory", []), noun: "Provider objects of clusterctl" };
+    const notices = providersNotices({ sources: [some(deployments, false)], inventory: some(inventory, true) });
+
+    expect(notices.map((notice) => notice.id)).toEqual([
+      "inventory:not-followed",
+      "inventory:cover",
+      "deployments:cover",
+    ]);
+    expect(notices[0]).toEqual({
+      id: "inventory:not-followed",
+      text: "The Provider objects of clusterctl were read once, at {time}, and are not followed. Freelens watches each kind of the providers in each namespace that it reads, within 25 watches: 2 kinds in 13 namespaces take more. Select fewer namespaces to have them followed.",
+      messages: [],
+      permission: undefined,
+      at: 42,
+    });
+    expect(notices[1].text).toBe(
+      `The Provider objects of clusterctl were read in ${namespaces.join(", ")} alone, after a refusal over the whole cluster.`,
+    );
+  });
+
   it("say a read of one namespace with that namespace and the permission, and Not known with them for a provider that it does not answer for", () => {
     const one: ProviderSource = {
       ...source("deployments", [deployment("capi-controller-manager", "capi-system", "cluster-api")]),

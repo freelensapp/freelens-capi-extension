@@ -1647,9 +1647,10 @@ function isSourceOfClusters(source: ClusterSource): boolean {
   return !("machines" in source) && !("machinePools" in source);
 }
 
-// The view of one Cluster from the reads of a page when that page reads the namespace of the Cluster, and otherwise
-// from stores of its own: the details of the extension take the reads of their page, and the panel in the details of
-// the host those of the page that is mounted, when one is and its rows are Clusters.
+// The view of one Cluster from the reads of a page when that page reads the namespace of the Cluster and follows every
+// kind that it reads (P19, P34), and otherwise from stores of its own: the details of the extension take the reads of
+// their page, and the panel in the details of the host those of the page that is mounted, when one is and its rows are
+// Clusters.
 export const SourcedClusterView = observer((props: Omit<ClusterViewProps, "source"> & { page?: ClusterSource }) => {
   const { page, ...view } = props;
   const mounted = mountedPageSource();

@@ -627,6 +627,206 @@ describe("a refusal over the whole cluster", () => {
   });
 });
 
+// The read takes one watch for each store in each namespace that it reads one by one, beside those of the page and out
+// of the same streams that the browser holds open: 25 in all (P3; SPEC-0004, P19).
+describe("the share of the read in the watches of the frame", () => {
+  const spaces = (count: number) => [
+    "capi-system",
+    ...Array.from({ length: count - 1 }, (_, index) => `ns-${index + 1}`),
+  ];
+  const KNOWN = spaces(40);
+  const capi = deployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+  const operatorStore = (count: number) => {
+    const store = storesSince(count).find((each) => each.api.apiBase === APIS.coreProviders.apiBase);
+
+    if (store === undefined) throw new Error("no store of the kind of the operator");
+    return store;
+  };
+  const watchesOf = (store: OwnStore) => store.subscribe.mock.calls.length;
+
+  it("follows a source refused over the whole cluster in the namespaces of the filter that fit beside the others, reads it once past them, and follows it again with a narrower filter", async () => {
+    frame(KNOWN, spaces(25));
+    cluster([capi], [{ namespace: "", error: refusal() }]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    // The kind of the operator, read over the whole cluster, takes one watch of the share.
+    expect(watchesOf(operatorStore(built))).toBe(1);
+    expect(source("controllers")?.notFollowed).toBe(false);
+    expect(watchesOf(deploymentStore(built))).toBe(0);
+    expect(source("deployments")).toMatchObject({
+      state: "read",
+      notFollowed: true,
+      readAt: 1_000,
+      cover: { over: "namespaces", namespaces: spaces(25), after: [{ refused: true }] },
+    });
+    expect(source("deployments")?.items).toHaveLength(1);
+
+    frame(KNOWN, spaces(24));
+    await settled();
+    expect(watchesOf(deploymentStore(built))).toBe(1);
+    expect(source("deployments")).toMatchObject({ state: "read", notFollowed: false });
+  });
+
+  it("follows the Deployments before the kinds of the operator, as far as the first source that does not fit", async () => {
+    frame(KNOWN, spaces(12));
+    cluster([capi], [{ namespace: "", error: refusal() }], [{ namespace: "", error: refusal("coreproviders") }]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    expect([watchesOf(deploymentStore(built)), watchesOf(operatorStore(built))]).toEqual([1, 1]);
+    expect(sources().map((each) => each.notFollowed)).toEqual([false, false]);
+
+    frame(KNOWN, spaces(13));
+    await settled();
+    expect([watchesOf(deploymentStore(built)), watchesOf(operatorStore(built))]).toEqual([2, 1]);
+    expect(sources().map((each) => each.notFollowed)).toEqual([false, true]);
+
+    frame(KNOWN, spaces(26));
+    await settled();
+    expect([watchesOf(deploymentStore(built)), watchesOf(operatorStore(built))]).toEqual([2, 1]);
+    expect(sources().map((each) => each.notFollowed)).toEqual([true, true]);
+  });
+
+  it("follows the Deployments first in whatever order the refusals over the whole cluster come, and never opens more watches than it", async () => {
+    frame(KNOWN, spaces(13));
+
+    // The refusal of the Deployments comes while the kind of the operator, refused before them, reads the namespaces of
+    // the filter, and that read ends so many turns after it: before, between and after their two loads.
+    for (let turns = 0; turns < 10; turns++) {
+      cluster([capi], [{ namespace: "", error: refusal() }], [{ namespace: "", error: refusal("coreproviders") }]);
+
+      const built = host.builtStores.length;
+      const answerDeployments = host.deferLoadsOf(DEPLOYMENTS);
+      const refuseOperator = host.deferLoadsOf(APIS.coreProviders.apiBase);
+      const release = hold();
+
+      await settled();
+      refuseOperator();
+
+      const answerOperator = host.deferLoadsOf(APIS.coreProviders.apiBase);
+
+      await settled();
+      expect(operatorStore(built).loadAll.mock.calls).toHaveLength(2);
+      answerDeployments();
+      for (let turn = 0; turn < turns; turn++) await Promise.resolve();
+      answerOperator();
+      await settled();
+      await settled();
+      expect([watchesOf(deploymentStore(built)), watchesOf(operatorStore(built))], `${turns} turns`).toEqual([1, 0]);
+      expect(sources().map((each) => each.notFollowed)).toEqual([false, true]);
+      release();
+      await settled();
+    }
+  });
+
+  it("follows the first of the kinds of the operator while the Deployments are not answered, where all of them fit", async () => {
+    frame(KNOWN, spaces(12));
+    cluster([capi], [], [{ namespace: "", error: refusal("coreproviders") }]);
+
+    const built = host.builtStores.length;
+    const answerDeployments = host.deferLoadsOf(DEPLOYMENTS);
+
+    hold();
+    await settled();
+    expect([watchesOf(deploymentStore(built)), watchesOf(operatorStore(built))]).toEqual([0, 1]);
+    answerDeployments();
+    await settled();
+    expect(sources().map((each) => each.notFollowed)).toEqual([false, false]);
+  });
+
+  it("takes nothing from a source that is followed for one read anew alone, though it comes first", async () => {
+    frame(KNOWN, spaces(13));
+    cluster([capi], [{ namespace: "", error: failure() }], [{ namespace: "", error: refusal("coreproviders") }]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    // The Deployments, which failed over the whole cluster, take one watch at most, and the kind of the operator 13.
+    expect(sources().map((each) => [each.state, each.notFollowed])).toEqual([
+      ["held", false],
+      ["read", false],
+    ]);
+    host.cluster.get(DEPLOYMENTS)?.failures.push({ namespace: "", error: refusal() });
+    hold();
+    await settled();
+    expect(watchesOf(operatorStore(built))).toBe(1);
+    expect(sources().map((each) => [each.state, each.notFollowed])).toEqual([
+      ["read", true],
+      ["read", false],
+    ]);
+  });
+
+  it("holds for the accessible namespaces that a user set, which are read one by one whatever the filter", async () => {
+    frame(spaces(13), ["capi-system"], { accessible: true });
+    cluster([capi]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    expect([watchesOf(deploymentStore(built)), watchesOf(operatorStore(built))]).toEqual([1, 0]);
+    expect(sources().map((each) => each.notFollowed)).toEqual([false, true]);
+  });
+
+  it("reads a source past it anew in the namespaces of the filter alone, as a view takes the read, what was read standing until the new read ends", async () => {
+    frame(KNOWN, spaces(26));
+    cluster([capi], [{ namespace: "", error: refusal() }]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+
+    const store = deploymentStore(built);
+    const asked = () => store.loadAll.mock.calls.map(([opts]) => (opts as { namespaces: string[] }).namespaces.length);
+    const release = host.deferLoadsOf(DEPLOYMENTS);
+
+    expect(asked()).toEqual([40, 26]);
+    hold();
+    await settled();
+    // Not over the whole cluster, whose refusal would empty the store.
+    expect(asked()).toEqual([40, 26, 26]);
+    expect(source("deployments")).toMatchObject({ state: "read", notFollowed: true });
+    expect(source("deployments")?.items).toHaveLength(1);
+    release();
+    await settled();
+    expect(source("deployments")).toMatchObject({ state: "read", notFollowed: true });
+    // The kind of the operator, which is followed, is not read anew.
+    expect(operatorStore(built).loadAll.mock.calls).toHaveLength(1);
+  });
+
+  it("gives back what the inventory took of it as the overview lets it go", async () => {
+    host.registerApi(INVENTORY_API, new FakeStore(INVENTORY_API));
+    frame(KNOWN, spaces(8));
+    cluster([capi], [{ namespace: "", error: refusal() }], [{ namespace: "", error: refusal("coreproviders") }]);
+    host.cluster.set(INVENTORY_API.apiBase, {
+      items: [],
+      failures: [{ namespace: "", error: refusal("providers") }],
+    });
+
+    const release = hold({ inventory: true });
+
+    hold();
+    await settled();
+    expect([...sources(), providersObjects().inventory].map((each) => each?.notFollowed)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    release();
+    await settled();
+    frame(KNOWN, spaces(12));
+    await settled();
+    expect(sources().map((each) => each.notFollowed)).toEqual([false, false]);
+  });
+});
+
 describe("a change of the filter while the load of the namespaces of the filter runs", () => {
   it("ends that load, and reads the namespaces now selected", async () => {
     frame(["capi-system", "freelens-capi-healthy", "kube-system"], ["capi-system", "freelens-capi-healthy"]);

@@ -1371,6 +1371,25 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34; SPEC-0009, The 
     expect(screen.getByTestId("capi-notice-list-not-followed")).toBeDefined();
   });
 
+  it("say over the list which kinds the page read once and does not follow, past the budget of its watches (SPEC-0004, P19, P34)", async () => {
+    const stores = serving();
+    const filter = [HEALTHY, ...Array.from({ length: 49 }, (_, index) => `more-${index + 1}`)];
+
+    hold(stores, ["healthy"]);
+    select(filter);
+    runInAction(() => {
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf());
+    await loadEvery(filter);
+    await loadEvery(filter, ["DevMachineTemplate"]);
+
+    expect(rowNames()).toEqual([WORKERS]);
+    expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toMatch(
+      /^The MachineHealthChecks and the DevMachineTemplate objects were read once, at \S+, and are not followed.*6 kinds in 50 namespaces.*Select 33 namespaces or fewer/,
+    );
+  });
+
   it("read the context of the frame from the one store that the frame builds for it, also when the page mounts twice, and never load, register or subscribe it (P34)", () => {
     serving();
     render(<StrictMode>{pageOf()}</StrictMode>);
