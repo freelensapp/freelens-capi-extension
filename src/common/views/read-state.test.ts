@@ -1062,6 +1062,34 @@ describe("the notices of the page of the MachinePools (SPEC-0010, The states tha
     expect(notices.notCounted).toBe(false);
     expect(notices.inPlaceOfRows).toBeUndefined();
   });
+
+  it("say of the bootstrap configs of a provider held back, in one namespace or in several, what the details of the pools show, and nothing of the model (SPEC-0010, P11)", () => {
+    const configs: KindDescriptor & { key: string } = {
+      key: "/apis/bootstrap.example.io/v1beta2/exampleconfigs",
+      kind: "ExampleConfig",
+      noun: "ExampleConfig objects",
+      resource: "exampleconfigs",
+      group: "bootstrap.example.io",
+      feeds: "pool-configs",
+    };
+    const lines = [
+      "Reading them takes get, list and watch on exampleconfigs of bootstrap.example.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the details of the MachinePools of those namespaces show a bootstrap config of this kind as text, with the reason.",
+    ];
+
+    for (const failures of [[REFUSED_A], [REFUSED_A, REFUSED_B]]) {
+      const state = run([FILTER_AB, ...load(configs.key, 1, ["a", "b"], failures), ...load(POOLS, 2, ["a", "b"])]);
+      const notices = listNotices(state, poolRows, [configs], 2);
+
+      expect(notices.overList).toHaveLength(1);
+      expect(notices.overList[0].title).toBe("The ExampleConfig objects could not all be read");
+      expect(notices.overList[0].messages).toEqual(failures.map((failure) => failure.message));
+      expect(notices.overList[0].lines).toEqual(lines);
+      // No row takes one: the rows are counted, and stand in their place.
+      expect(notices.notCounted).toBe(false);
+      expect(notices.inPlaceOfRows).toBeUndefined();
+    }
+  });
 });
 
 describe("the notices of the page of the MachineDeployments (SPEC-0009, The states that are not the happy one, Restricted)", () => {

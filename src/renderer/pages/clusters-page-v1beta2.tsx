@@ -33,7 +33,6 @@ import { rowCells, versionRanks } from "../../common/views/cluster-cells";
 import { clusterRowOf, contextVersions, indexContext, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
 import { isListReady, isLoaded, listNotices } from "../../common/views/read-state";
-import { treeParams } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
@@ -45,7 +44,7 @@ import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
-import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -477,21 +476,8 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
   const definitionsFailed = Renderer.K8sApi.crdStore.failedLoading;
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
-  // The tree of a Cluster, from the row Tree of its details and from their references to an object of Cluster API
-  // (SPEC-0005, P3, P5).
-  const openTree = (namespace: string, name: string, node?: string) =>
-    void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  // The page of the Machines, at the details of one Machine or with the filter by a Cluster, from the rows of the
-  // details that name the Machines (SPEC-0008, P2, "Changes to the approved specs"); neither passes a parameter with
-  // an empty value (SPEC-0006, P2).
-  const openMachine = (namespace: string, name: string) =>
-    void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
-  const openMachines = (namespace: string, cluster: string) =>
-    void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
-  // The page of another kind with the filter by a Cluster, from the doors of the Workers of the details (SPEC-0009, P5).
-  const openList: ViewHost["openList"] = (page, namespace, cluster) =>
-    void extension.navigate(page, { cluster: detailsAddressOf(namespace, cluster) });
-  const host: ViewHost = { openCluster: openDetails, openTree, openMachine, openMachines, openList };
+  // Every way from the details to another view (`view-doors.ts`); a Cluster opens in the page itself.
+  const host: ViewHost = { ...viewDoors(extension), openCluster: openDetails };
   // The name of a Cluster in the list, which gets the focus back when its details close (P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];

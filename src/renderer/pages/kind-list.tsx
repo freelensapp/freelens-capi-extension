@@ -9,9 +9,9 @@
 //
 // - Around the rows, the head of a column, whether the cluster serves the kind of the page, from the registry of the
 //   host and its store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of
-//   the filter by Cluster in the header of the list (SPEC-0008, P2) and the customizer of that header, and what the
-//   list says in the place of its rows when it is ready with none (SPEC-0008, "Notes and deviations", the words of the
-//   Empty state; SPEC-0009, P15).
+//   a filter, that by Cluster among them, in the header of the list (SPEC-0008, P2; SPEC-0009, P10) and the customizer
+//   of that header, and what the list says in the place of its rows when it is ready with none (SPEC-0008, "Notes and
+//   deviations", the words of the Empty state; SPEC-0009, P15).
 // - Behind the rows, the model of a list, which keeps its reads and the indexes of its context for the mount of its page,
 //   and what the page does with those reads from its effects.
 // - In the rows, the cells that the lists draw alike: the Cluster, the activities and the health.
@@ -36,7 +36,6 @@ import { replaceCount } from "./clusters-page-v1beta2";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { ObjectStatus } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { ActivityCell, HealthCell } from "../../common/views/cluster-cells";
 import type { ContextIndex, ContextObjects } from "../../common/views/context";
@@ -142,18 +141,20 @@ export function PageState({
   );
 }
 
-// The chip of the filter by Cluster, in the header of the list (SPEC-0008, P2): a button, which a click removes, and
-// Enter and Space as they press any button, with the Cluster in its words and what it does in its label. It tells the
-// page whether it held the focus, so that the page keeps the focus in the header when the chip leaves. Its click goes
-// on to the host as any click in the header does, so that details open over the list close on it as on a click
-// outside them.
-export function ClusterChip({
-  cluster,
+// The chip of a filter, in the header of the list (SPEC-0008, P2; SPEC-0009, P10): a button, which a click removes, and
+// Enter and Space as they press any button, with what the filter keeps in its words and what it does in its label. It
+// tells the page whether it held the focus, so that the page keeps the focus in the header when the chip leaves. Its
+// click goes on to the host as any click in the header does, so that details open over the list close on it as on a
+// click outside them.
+export function FilterChip({
+  text,
+  label,
   onRemove,
   testId,
   classes,
 }: {
-  cluster: string;
+  text: string;
+  label: string;
   onRemove: (focused: boolean) => void;
   testId: string;
   classes: { readonly chip: string; readonly chipText: string };
@@ -163,20 +164,28 @@ export function ClusterChip({
       type="button"
       className={classes.chip}
       data-testid={testId}
-      aria-label={`Remove the filter by Cluster ${cluster}`}
+      aria-label={label}
       onClick={(event) => onRemove(document.activeElement === event.currentTarget)}
     >
-      <span className={classes.chipText}>{`Cluster ${cluster}`}</span>
+      <span className={classes.chipText}>{text}</span>
       <Icon small material="close" />
     </button>
   );
 }
 
-// The customizer of the header of a list, or none when the header of the host stays as it is: the chip of the filter by
-// Cluster after the filters of the host, the namespace filter among them (SPEC-0008, P2), and, in the place of the
-// count, which counts the rows that the list shows, nothing while the list is not ready and "not counted" when a read
-// failed and no row is listed (SPEC-0004, P25). The values come from the render of the page: the host calls the
-// customizer from its own (AGENTS.md, "Rules That Fail Silently").
+// The chip of the filter by Cluster, with the Cluster in its words (SPEC-0008, P2).
+export function ClusterChip({
+  cluster,
+  ...chip
+}: { cluster: string } & Omit<Parameters<typeof FilterChip>[0], "text" | "label">) {
+  return <FilterChip text={`Cluster ${cluster}`} label={`Remove the filter by Cluster ${cluster}`} {...chip} />;
+}
+
+// The customizer of the header of a list, or none when the header of the host stays as it is: the chip of the filter
+// that is on, or the chips of those that are, after the filters of the host, the namespace filter among them (SPEC-0008,
+// P2; SPEC-0009, P10), and, in the place of the count, which counts the rows that the list shows, nothing while the list
+// is not ready and "not counted" when a read failed and no row is listed (SPEC-0004, P25). The values come from the
+// render of the page: the host calls the customizer from its own (AGENTS.md, "Rules That Fail Silently").
 export function headerWith({
   header,
   chip,
@@ -318,17 +327,6 @@ export class KindListModel<Kind extends HostObject> {
   }
 }
 
-// The earliest time after now at which the status model says something else of one of the rows, which it names in each
-// result, or none.
-export function nextChangeOf(statuses: Iterable<ObjectStatus>, now: number): number | undefined {
-  let next: number | undefined;
-
-  for (const { changesAt } of statuses) {
-    if (changesAt !== undefined && changesAt > now && (next === undefined || changesAt < next)) next = changesAt;
-  }
-  return next;
-}
-
 // What a page of a list does with its reads while it is mounted, each from an effect, never from a render.
 export function useKindListReads(
   model: { readonly reads: PageReads; readonly definitions: DefinitionReads },
@@ -337,7 +335,7 @@ export function useKindListReads(
     readonly layoutKey: string;
     // The kinds of the objects that the rows name in a reference, `<group>/<kind>`, whose definitions the page reads.
     readonly referenceIds: readonly string[];
-    // When the model is evaluated again, as `nextChangeOf` says it.
+    // When the model is evaluated again, as `nextChangeOf` of `src/common/views/next-change.ts` says it.
     readonly next: number | undefined;
   },
 ): void {

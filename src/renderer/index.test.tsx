@@ -28,11 +28,13 @@ import CapiRenderer, {
   ROOT_MENU,
   TREE_PAGE,
 } from "./index";
+import { viewDoors } from "./pages/view-doors";
 
 import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
 
 import type { ReactNode } from "react";
 
+import type * as MachinePoolDetailsModule from "./details/machine-pool-details";
 import type * as TreeModule from "./pages/cluster-tree-page";
 import type * as PageModule from "./pages/clusters-page-v1beta2";
 import type * as MachineDeploymentsModule from "./pages/machine-deployments-page-v1beta2";
@@ -47,6 +49,20 @@ const overviewProps = vi.hoisted(() => [] as unknown[]);
 const machinesProps = vi.hoisted(() => [] as unknown[]);
 const machineDeploymentsProps = vi.hoisted(() => [] as unknown[]);
 const machinePoolsProps = vi.hoisted(() => [] as unknown[]);
+// The props that the registration gives the panel of the MachinePools, recorded around it.
+const machinePoolPanelProps = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("./details/machine-pool-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof MachinePoolDetailsModule>();
+
+  return {
+    ...actual,
+    MachinePoolPanel: (props: MachinePoolDetailsModule.MachinePoolPanelProps) => {
+      machinePoolPanelProps.push(props);
+      return <actual.MachinePoolPanel {...props} />;
+    },
+  };
+});
 
 vi.mock("./pages/machine-deployments-page-v1beta2", async (importOriginal) => {
   const actual = await importOriginal<typeof MachineDeploymentsModule>();
@@ -130,11 +146,13 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // sidebar, no new panel, `customResources` with the model of Cluster alone; and the root entry that the sessions wait
 // for in the sidebar of a frame before they open a page of the extension, by the id that the host gives it ("Notes and
 // deviations"). And those of SPEC-0010, "Tests", "Unit", for its first pull request: the page of the MachinePools with
-// the parameters `cluster` and `details`; the last child of the root entry, "Machine Pools", at 60 (P10); no panel of
-// the MachinePools yet; and its two registrations among those of `PENDING_VIEWS`. And those of SPEC-0009, "Tests",
-// "Unit", for its second pull request: six pages, that of the MachineDeployments with the same two parameters; the
-// fourth child of the root entry, "Machine Deployments", at 40; `customResources` with its model; no panel of the
-// MachineDeployments yet; and its two registrations among those of `PENDING_VIEWS`.
+// the parameters `cluster` and `details`; the last child of the root entry, "Machine Pools", at 60 (P10); and its two
+// registrations among those of `PENDING_VIEWS`. For its second one: the panel of the MachinePools, the third, at
+// priority 250, registered as it is too and given the ways to the other views (P1, P3, P9, P14), and pending in the
+// catalog; and the parameter `owner` of the page of the Machines (SPEC-0009, P10; SPEC-0010, P3). And those of
+// SPEC-0009, "Tests", "Unit", for its second pull request: six pages, that of the MachineDeployments with the parameters
+// `cluster` and `details`; the fourth child of the root entry, "Machine Deployments", at 40; `customResources` with its
+// model; no panel of the MachineDeployments yet; and its two registrations among those of `PENDING_VIEWS`.
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({
@@ -239,19 +257,21 @@ describe("the registrations of the renderer", () => {
     expect((overviewProps[0] as OverviewModule.OverviewPageProps).extension).toBe(renderer);
   });
 
-  it("register the page of the Machines, with the parameters cluster and details, given the extension from the registration (SPEC-0008, P2, P10; SPEC-0004, P6)", () => {
+  it("register the page of the Machines, with the parameters cluster, owner and details, given the extension from the registration (SPEC-0008, P2, P10; SPEC-0004, P6; SPEC-0010, P3)", () => {
     const renderer = extension();
     const [, , , machines] = renderer.clusterPages;
     const { Page } = machines.components;
     const params = {
       cluster: { get: () => "" },
+      owner: { get: () => "" },
       details: { get: () => "" },
     } as unknown as Sdk.Types.PageComponentProps["params"];
 
     expect(MACHINES_PAGE).toBe("machines");
-    // The address of the Cluster whose Machines alone the list shows (P2), and that of the Machine whose details are
-    // open, each `<namespace>/<name>`, empty while none is.
-    expect(machines.params).toEqual({ cluster: "", details: "" });
+    // The address of the Cluster whose Machines alone the list shows (P2), that of the owner whose Machines alone it
+    // shows, `<group>/<Kind>/<namespace>/<name>` (SPEC-0010, P3), and that of the Machine whose details are open,
+    // `<namespace>/<name>` as that of the Cluster, empty while none is.
+    expect(machines.params).toEqual({ cluster: "", owner: "", details: "" });
 
     machinesProps.length = 0;
     render(<Page params={params} />);
@@ -428,9 +448,9 @@ describe("the registrations of the renderer", () => {
     expect(extension().customResources).toEqual([Cluster, Machine, MachineDeployment, MachinePool]);
   });
 
-  it("register the details of Cluster and of Machine at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details)", () => {
+  it("register the details of Cluster, of Machine and of MachinePool at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0010, P1)", () => {
     const renderer = extension();
-    const [details, machine, ...others] = renderer.kubeObjectDetailItems;
+    const [details, machine, pool, ...others] = renderer.kubeObjectDetailItems;
 
     expect(others).toEqual([]);
     expect(details).toMatchObject({ kind: "Cluster", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
@@ -440,13 +460,15 @@ describe("the registrations of the renderer", () => {
     // The panel of the Machines, the same way (SPEC-0008, "The details"; SPEC-0004, S5).
     expect(machine).toMatchObject({ kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
     expect(300 - (machine.priority ?? 50)).toBe(50);
-    // No panel of the MachineDeployments yet, which comes with the fourth pull request of SPEC-0009 ("Pull requests", 4),
-    // and none of the MachinePools, which comes with the second pull request of SPEC-0010 ("Pull requests", 1).
-    expect(renderer.kubeObjectDetailItems.map((item) => item.kind)).toEqual(["Cluster", "Machine"]);
+    // And that of the MachinePools (SPEC-0010, "The details", P1).
+    expect(pool).toMatchObject({ kind: "MachinePool", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
+    expect(300 - (pool.priority ?? 50)).toBe(50);
+    // No panel of the MachineDeployments yet: it comes with the fourth pull request of SPEC-0009 ("Pull requests", 4).
+    expect(renderer.kubeObjectDetailItems.map((item) => item.kind)).toEqual(["Cluster", "Machine", "MachinePool"]);
     expect(renderer.kubeObjectMenuItems).toEqual([]);
   });
 
-  it.each(["Cluster", "Machine"])(
+  it.each(["Cluster", "Machine", "MachinePool"])(
     "leave to the boundary of the host what the panel of a %s throws, registered as it is, with none of the extension around it",
     (kind) => {
       const item = extension().kubeObjectDetailItems.find((each) => each.kind === kind);
@@ -476,10 +498,34 @@ describe("the registrations of the renderer", () => {
     },
   );
 
-  it("open the details of another Cluster from the panel through the parameter of the page (P6)", () => {
-    const renderer = extension() as Renderer.LensExtension & { openCluster(namespace: string, name: string): void };
+  it("give the panel of the MachinePools the object of the host and the ways to the other views, each to its page with the one parameter that it sets (SPEC-0010, P1, P3, P9, P14)", () => {
+    const { Details } = extension().kubeObjectDetailItems[2].components;
+    const pool = "freelens-capi-machine-pools";
+    const object = { getNs: () => pool, getName: () => `${pool}-mp-0` } as unknown as Renderer.K8sApi.KubeObject;
 
-    renderer.openCluster("freelens-capi-healthy", "freelens-capi-healthy");
+    machinePoolPanelProps.length = 0;
+    render(<Details object={object} />);
+
+    const given = machinePoolPanelProps[0] as MachinePoolDetailsModule.MachinePoolPanelProps;
+
+    expect(given.object).toBe(object);
+    host.navigateExtension.mockClear();
+    given.openCluster(pool, pool);
+    given.openMachine(pool, `${pool}-mp-0-xyz`);
+    given.openMachinePool(pool, `${pool}-mp-0`);
+    given.openList(MACHINE_POOLS_PAGE, pool, pool);
+    given.openOwnedMachines({ group: "cluster.x-k8s.io", kind: "MachinePool", namespace: pool, name: `${pool}-mp-0` });
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [CLUSTERS_PAGE, { details: `${pool}/${pool}` }],
+      [MACHINES_PAGE, { details: `${pool}/${pool}-mp-0-xyz` }],
+      [MACHINE_POOLS_PAGE, { details: `${pool}/${pool}-mp-0` }],
+      [MACHINE_POOLS_PAGE, { cluster: `${pool}/${pool}` }],
+      [MACHINES_PAGE, { owner: `cluster.x-k8s.io/MachinePool/${pool}/${pool}-mp-0` }],
+    ]);
+  });
+
+  it("open the details of another Cluster from the panel through the parameter of the page (P6)", () => {
+    viewDoors(extension()).openCluster("freelens-capi-healthy", "freelens-capi-healthy");
 
     expect(host.navigateExtension).toHaveBeenCalledWith(CLUSTERS_PAGE, {
       details: "freelens-capi-healthy/freelens-capi-healthy",
@@ -487,9 +533,7 @@ describe("the registrations of the renderer", () => {
   });
 
   it("open the details of a Machine on the page of the Machines through its parameter (SPEC-0008; SPEC-0004, P6)", () => {
-    const renderer = extension() as Renderer.LensExtension & { openMachine(namespace: string, name: string): void };
-
-    renderer.openMachine("freelens-capi-healthy", "freelens-capi-healthy-d2lgq-zqlcx");
+    viewDoors(extension()).openMachine("freelens-capi-healthy", "freelens-capi-healthy-d2lgq-zqlcx");
 
     expect(host.navigateExtension).toHaveBeenCalledWith(MACHINES_PAGE, {
       details: "freelens-capi-healthy/freelens-capi-healthy-d2lgq-zqlcx",
@@ -497,10 +541,8 @@ describe("the registrations of the renderer", () => {
   });
 
   it("open the page of the Machines with the filter by a Cluster through its parameter cluster, and no parameter details (SPEC-0008, P2)", () => {
-    const renderer = extension() as Renderer.LensExtension & { openMachines(namespace: string, cluster: string): void };
-
     host.navigateExtension.mockClear();
-    renderer.openMachines("freelens-capi-healthy", "freelens-capi-healthy");
+    viewDoors(extension()).openList(MACHINES_PAGE, "freelens-capi-healthy", "freelens-capi-healthy");
 
     // The parameter of the filter alone: no parameter with an empty value, which the history of the host would add
     // once more (SPEC-0006, P2).
@@ -510,13 +552,9 @@ describe("the registrations of the renderer", () => {
   });
 
   it("open the page of another kind with the filter by a Cluster through its parameter cluster, and no parameter details (SPEC-0009, P5)", () => {
-    const renderer = extension() as Renderer.LensExtension & {
-      openList(page: string, namespace: string, cluster: string): void;
-    };
-
     // Two names, where every set of the fixtures has one for the namespace and the Cluster: each keeps its place.
     host.navigateExtension.mockClear();
-    renderer.openList(MACHINE_DEPLOYMENTS_PAGE, "a-namespace", "a-cluster");
+    viewDoors(extension()).openList(MACHINE_DEPLOYMENTS_PAGE, "a-namespace", "a-cluster");
 
     expect(host.navigateExtension.mock.calls).toEqual([
       [MACHINE_DEPLOYMENTS_PAGE, { cluster: "a-namespace/a-cluster" }],
@@ -524,12 +562,10 @@ describe("the registrations of the renderer", () => {
   });
 
   it("open the tree of a Cluster from the panel through the parameters of the page of the tree (SPEC-0005, P3, P5)", () => {
-    const renderer = extension() as Renderer.LensExtension & {
-      openTree(namespace: string, name: string, node?: string): void;
-    };
+    const { openTree } = viewDoors(extension());
 
-    renderer.openTree("freelens-capi-healthy", "freelens-capi-healthy");
-    renderer.openTree(
+    openTree("freelens-capi-healthy", "freelens-capi-healthy");
+    openTree(
       "freelens-capi-healthy",
       "freelens-capi-healthy",
       "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
@@ -551,12 +587,10 @@ describe("the registrations of the renderer", () => {
   // that gave an empty `details` took two Backs to come back, where one is the way back of a page (SPEC-0005, "Notes and
   // deviations").
   it("open the tree of a Cluster at its root with one entry of the history of the frame, so that one Back comes back (SPEC-0005, P3)", () => {
-    const renderer = extension() as Renderer.LensExtension & {
-      openTree(namespace: string, name: string, node?: string): void;
-    };
+    const { openTree } = viewDoors(extension());
 
-    renderer.openTree("freelens-capi-healthy", "freelens-capi-healthy");
-    renderer.openTree(
+    openTree("freelens-capi-healthy", "freelens-capi-healthy");
+    openTree(
       "freelens-capi-healthy",
       "freelens-capi-healthy",
       "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
@@ -624,13 +658,14 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel of
     // the Machines on both clusters, with the pull request of their sessions (SPEC-0008): of those no view is pending.
     // The page of the MachineDeployments and its entry of the sidebar are pending until the seventh pull request of
-    // SPEC-0009 brings the sessions of its two pages, and the page of the MachinePools and its entry until the third
-    // pull request of SPEC-0010 brings theirs.
+    // SPEC-0009 brings the sessions of its two pages, and the page of the MachinePools, its entry and the panel of the
+    // MachinePools until the third pull request of SPEC-0010 brings theirs.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
       "clusterPages machine-pools",
       "clusterPageMenus machine-pools under cluster-api",
+      "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2",
     ]);
     expect(viewName({ field: "clusterPages", id: "machine-deployments" }) in PENDING_VIEWS).toBe(true);
     expect(
@@ -640,6 +675,10 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(viewName({ field: "clusterPageMenus", id: "machine-pools", parentId: "cluster-api" }) in PENDING_VIEWS).toBe(
       true,
     );
+    expect(
+      viewName({ field: "kubeObjectDetailItems", kind: "MachinePool", apiVersions: ["cluster.x-k8s.io/v1beta2"] }) in
+        PENDING_VIEWS,
+    ).toBe(true);
     expect(
       viewName({ field: "kubeObjectDetailItems", kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
     ).toBe("kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2");

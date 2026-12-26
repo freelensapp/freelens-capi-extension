@@ -56,7 +56,7 @@ import { poolsWithoutMachinesOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
 import { readOnceAt, treeNotices } from "../../common/views/read-state";
-import { parseNodeAddress, parseTreeCluster, treeParams } from "../../common/views/tree-address";
+import { parseNodeAddress, parseTreeCluster } from "../../common/views/tree-address";
 import { COLUMN_TITLES, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
 import {
   activeDescendant,
@@ -94,7 +94,8 @@ import { ClusterNamespaceRead, TREE_VIEW_KINDS } from "../reads/cluster-namespac
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-tree.module.scss";
 import { availability, availabilityWords } from "./clusters-page-v1beta2";
-import { CLUSTERS_PAGE, MACHINES_PAGE, TREE_PAGE } from "./page-ids";
+import { CLUSTERS_PAGE } from "./page-ids";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -106,7 +107,14 @@ import type { ClusterViewState } from "../../common/views/cluster-view";
 import type { NodeDetails } from "../../common/views/node-details";
 import type { Notice } from "../../common/views/read-state";
 import type { NodeAddress } from "../../common/views/tree-address";
-import type { ConditionView, StatusView, TooltipLine, TreeCells, WordsCell } from "../../common/views/tree-cells";
+import type {
+  ConditionView,
+  PendingWord,
+  StatusView,
+  TooltipLine,
+  TreeCells,
+  WordsCell,
+} from "../../common/views/tree-cells";
 import type { RowsChange, RowsState, SearchReveals, TreeRow, TreeSearch } from "../../common/views/tree-rows";
 import type { MessageLinks, ViewHost } from "../details/cluster-details-v1beta2";
 import type { DrawerContent } from "../details/tree-details-drawer";
@@ -156,12 +164,32 @@ function TreeState({ title, testId, children }: { title: string; testId: string;
   );
 }
 
+// The words of a cell or of a line of its tooltip: the text, or, while the read of what the counters of a MachinePool
+// count is pending, the spinner of the host in the place of their word, between what comes before it and what comes
+// after it (SPEC-0010, P4).
+function wordsOf({
+  text,
+  pending,
+}: {
+  readonly text: string;
+  readonly pending?: PendingWord;
+}): string | React.JSX.Element {
+  if (pending === undefined) return text;
+  return (
+    <>
+      {pending.before === "" ? null : `${pending.before} `}
+      <MarkSpinner data-testid="capi-tree-word-spinner" />
+      {pending.after === "" ? null : ` ${pending.after}`}
+    </>
+  );
+}
+
 function tooltipOf(lines: readonly TooltipLine[]): React.JSX.Element {
   return (
     <div className={styles.tooltip}>
       {lines.map((line, index) => (
         <div key={`${index}-${line.text}`} style={{ paddingLeft: `${line.indentation / 2}em` }}>
-          {line.text}
+          {wordsOf(line)}
         </div>
       ))}
     </div>
@@ -176,7 +204,7 @@ function WordsView({ cell, testId }: { cell: WordsCell; testId: string }) {
       flat
       expandable={false}
       className={styles.content}
-      label={cell.text}
+      label={wordsOf(cell)}
       tooltip={tooltipOf(cell.tooltip)}
       data-testid={testId}
     />
@@ -273,10 +301,10 @@ function StatusCellView({ status }: { status: StatusView }) {
       className={styles.content}
       label={
         since === undefined ? (
-          words.text
+          wordsOf(words)
         ) : (
           <>
-            {words.text}
+            {wordsOf(words)}
             {" at "}
             <Instant since={since} />
           </>
@@ -752,25 +780,19 @@ const TreeContent = observer((props: TreeContentProps) => {
     focusTree();
     rerender();
   };
+  // Every way from the details to another view (`view-doors.ts`), the pages of the lists among them, which no row of the
+  // details of the tree opens: the tree shows the objects of its Cluster and keeps its nodes (SPEC-0008, P2, "Changes to
+  // the approved specs"; SPEC-0009, P5; SPEC-0010, P9, P14; SPEC-0005, P5). A node of this tree is selected in place.
+  const doors = viewDoors(extension);
   const host: ViewHost = {
-    openCluster: (clusterNamespace, clusterName) =>
-      void extension.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(clusterNamespace, clusterName) }),
+    ...doors,
     openTree: (clusterNamespace, clusterName, node) => {
       if (clusterNamespace === namespace && clusterName === name) {
         if (node !== undefined && node !== "") selectNode(node);
         return;
       }
-      void extension.navigate(TREE_PAGE, treeParams(clusterNamespace, clusterName, node));
+      doors.openTree(clusterNamespace, clusterName, node);
     },
-    // The page of the Machines and that of another kind, which no row of the details of the tree opens: the tree shows
-    // the objects of its Cluster and keeps its nodes (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0009, P5;
-    // SPEC-0005, P5). The host of a view names every way whatever the view uses of them.
-    openMachine: (machineNamespace, machineName) =>
-      void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(machineNamespace, machineName) }),
-    openMachines: (clusterNamespace, clusterName) =>
-      void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(clusterNamespace, clusterName) }),
-    openList: (kindPage, clusterNamespace, clusterName) =>
-      void extension.navigate(kindPage, { cluster: detailsAddressOf(clusterNamespace, clusterName) }),
   };
   const subjects = found === undefined ? new Map<string, string>() : subjectNodes(found);
   const links: MessageLinks = {
@@ -1018,6 +1040,9 @@ const TreeContent = observer((props: TreeContentProps) => {
       nodeDetailsOf(found as ClusterTree, node, {
         status: statuses.get(node.id),
         conditions: conditionsOf(node),
+        // What the tree computed for its other nodes: the counts of the Machines of a MachinePool, and the marks and the
+        // issues of the objects that it names, are those of their rows (SPEC-0010, P1, P9, P15).
+        statusOf: (id) => statuses.get(id),
         // The reads and the TenantControlPlanes of the tree, for the row Tenant (SPEC-0028, P13, P16).
         ...(index === undefined ? {} : { context: index.objects }),
       }),

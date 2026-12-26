@@ -456,10 +456,12 @@ export function opensOf(value: string): { readonly what: string; readonly target
 }
 
 // The pages that a button of the details of a Cluster opens with the filter by that Cluster, and what their lists hold
-// (SPEC-0008, P2; SPEC-0009, P10): the button says the id of the page in its attribute, with the address of the Cluster.
+// (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"): the button says the id of the page in
+// its attribute, with the address of the Cluster.
 const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
   ["machines", "Machines"],
   ["machine-deployments", "MachineDeployments"],
+  ["machine-pools", "MachinePools"],
 ]);
 
 // The name of the object that a link of the details names: the last part of the address of its details in the host.
@@ -520,12 +522,12 @@ export function openedProblems(where: string, reference: Reference, opened: Open
   const listed = LISTS_OF_A_CLUSTER.get(what);
   const opens = (() => {
     // The page of a kind with the filter by that Cluster, by its parameter, and no details over its list, by theirs
-    // (SPEC-0008, P2; SPEC-0009, P10).
+    // (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry").
     if (listed !== undefined) {
       return opened.page === what && opened.params.cluster === target && (opened.params.details ?? "") === ""
         ? []
         : [
-            `${name} opened ${opened.page} with the filter ${opened.params.cluster ?? "none"} and the details ${opened.params.details || "none"}, not the ${listed} of the Cluster ${target}`,
+            `${name} opened ${opened.page} with the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}, not the ${listed} of the Cluster ${target}`,
           ];
     }
     switch (what) {
@@ -575,6 +577,29 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           ? []
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}, not the Machine ${target}`,
+            ];
+      // The words of SPEC-0009, P10 that SPEC-0010 brings beside those of the lists, each a page of the extension with the
+      // parameter of the word at its value, and no other parameter of that page: one with an empty value, which the host
+      // leaves in an address, is not set. The details of that MachinePool over the list of its page, by their title
+      // (SPEC-0010, P14).
+      case "machine-pool":
+        return opened.page === "machine-pools" &&
+          opened.params.details === target &&
+          opened.title === `MachinePool: ${target.split("/")[1]}` &&
+          (opened.params.cluster ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachinePool ${target}`,
+            ];
+      // The page of the Machines with the filter by that owner (SPEC-0010, P3, P9).
+      case "owner":
+        return opened.page === "machines" &&
+          opened.params.owner === target &&
+          (opened.params.cluster ?? "") === "" &&
+          (opened.params.details ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} with the owner ${opened.params.owner || "none"}, the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}, not the Machines of the owner ${target}`,
             ];
       default:
         return [`${name} says that it opens "${reference.opens}", which is nothing that a button of the details opens`];

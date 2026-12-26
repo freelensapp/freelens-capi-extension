@@ -4,8 +4,8 @@
  */
 
 // How the drawers of the extension tell the way in which they close, and give the focus back (SPEC-0004, P15;
-// SPEC-0005, P17; SPEC-0008, "Keyboard and focus"): the details of a Cluster, of a Machine and of a node of the tree
-// share these rules, which each of the three drawers held as a copy before.
+// SPEC-0005, P17; SPEC-0008, "Keyboard and focus"): the drawers of a Cluster, of a Machine and of a node of the tree
+// share these rules with the frame of the drawers of the other kinds, `DetailsDrawer` of `details-drawer.tsx`.
 //
 // The `Drawer` of the host closes on its icon, on Escape, through a listener on the window, and on a click anywhere
 // outside every drawer. A click outside closes it from a listener on the window, after the press of the click has

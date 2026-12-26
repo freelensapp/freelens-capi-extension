@@ -934,6 +934,27 @@ describe("the details of the extension (P6, P13, P15)", () => {
     expect(host.navigateExtension.mock.calls).toStrictEqual([["machine-deployments", { cluster: ADDRESS }]]);
   });
 
+  it("open the page of the MachinePools of a Cluster from the workers of its details, by the filter of that page alone, with one entry of the history (SPEC-0010, The page and its sidebar entry)", async () => {
+    const namespace = "freelens-capi-machine-pools";
+    const stores = serve();
+
+    hold(stores, ["machine-pools"]);
+    select([namespace]);
+    render(pageOf(detailsParam(`${namespace}/${namespace}`)));
+    await loadEvery([namespace]);
+
+    const door = screen.getByTestId("capi-details-workers-machine-pools-link");
+
+    expect(door.textContent).toBe("1 MachinePool");
+    expect(door.getAttribute("data-capi-opens")).toBe(`machine-pools:${namespace}/${namespace}`);
+    fireEvent.click(door);
+
+    expect(host.navigateExtension.mock.calls).toStrictEqual([
+      ["machine-pools", { cluster: `${namespace}/${namespace}` }],
+    ]);
+    expect(host.history).toEqual([`/machine-pools?cluster=${encodeURIComponent(`${namespace}/${namespace}`)}`]);
+  });
+
   it("say that a value that is not <namespace>/<name> names no Cluster, as written, and read nothing for it", async () => {
     const built = ownStoresSince(0).length;
 

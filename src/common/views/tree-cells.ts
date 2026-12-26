@@ -26,7 +26,15 @@ import {
 } from "./cluster-cells";
 import { noteWords } from "./cluster-details";
 import { kindWords, unreadWords } from "./cluster-tree";
+import {
+  countersWordOf,
+  infrastructurePoolOf,
+  machineKindOf,
+  NO_INFRASTRUCTURE_POOL,
+  readyNodesRow,
+} from "./machine-pool-cells";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
+import { addressOf } from "./tree-address";
 import { countWords, nodeWords, VIRTUAL_NAMES } from "./tree-rows";
 import { ROLE_WORDS } from "./words";
 
@@ -43,7 +51,9 @@ import type {
   ReferenceNode,
   TreeNode,
 } from "./cluster-tree";
+import type { InfrastructurePoolRead } from "./machine-pool-cells";
 import type { Notice } from "./read-state";
+import type { CountersWord } from "./replica-cells";
 import type { NodeCounts, TreeRow } from "./tree-rows";
 
 // The columns of the tree, in their order (P9).
@@ -61,16 +71,28 @@ export const COLUMN_TITLES: Readonly<Record<TreeColumn, string>> = {
   age: "Age",
 };
 
+// A text with a word whose read has not answered yet, the word of the counters of a MachinePool (SPEC-0010, P4): the
+// spinner of the host stands in the place of the word, between the words before it and those after it, none for a word
+// that ends the text.
+export interface PendingWord {
+  readonly before: string;
+  readonly after: string;
+}
+
 // A line of a tooltip, with its indentation, as the parser of SPEC-0003 nests the lines of a message (P27).
 export interface TooltipLine {
+  // The whole line, without the word that is pending.
   readonly text: string;
   readonly indentation: number;
+  readonly pending?: PendingWord;
 }
 
 // A cell of words: its text on its line, and its whole content in its tooltip.
 export interface WordsCell {
+  // The whole text, without the word that is pending.
   readonly text: string;
   readonly tooltip: readonly TooltipLine[];
+  readonly pending?: PendingWord;
 }
 
 // Why a column does not apply to a node, said in the tooltip of its N/A (DESIGN.md, "Words").
@@ -79,6 +101,8 @@ export const NOT_APPLICABLE = {
   version: "Its kind has no version.",
   status: "Its kind has no status.",
   deleting: "No health: it is deleting. The stage of its deletion is in its details.",
+  // For a MachinePool alone, whose deletion has no stage: the project writes none (SPEC-0010, P17, fact 12).
+  deletingPool: "No health: it is deleting.",
   virtual: "No object: this row holds the objects under it.",
   entry: "A record of the binding of this Cluster, and no object.",
   kind: "Its objects were not read.",
@@ -95,6 +119,13 @@ function words(text: string, ...tooltip: readonly string[]): WordsCell {
 function notApplicable(why: string): WordsCell {
   return words("N/A", why);
 }
+
+// A line with the spinner of the host in the place of a word that is not read yet, after the words before it.
+function pendingLine(before: string, after: string): TooltipLine {
+  return { ...line(after === "" ? before : `${before} ${after}`), pending: { before, after } };
+}
+
+const CORE = "cluster.x-k8s.io";
 
 // The name (P9)
 
@@ -243,21 +274,70 @@ export function replicaCounters(object: KubeObjectData, contract?: string): Repl
 }
 
 // The available of the desired, as `2/3`, with every counter in the tooltip in the unit of what it counts (SPEC-0028,
-// P10); a counter that is not written is N/A.
-function replicasOf(object: KubeObjectData, contract?: string, unit: CountedUnit = "Machines"): WordsCell {
+// P10), the spinner in the place of the unit while its read is pending (SPEC-0010, P4); a counter that is not written
+// is N/A.
+function replicasOf(object: KubeObjectData, contract?: string, unit: CountersWord = "Machines"): WordsCell {
   const counters = replicaCounters(object, contract);
   const available = counters[3].count;
   const desired = counters[0].count;
 
   return {
     text: available === undefined && desired === undefined ? "N/A" : `${available ?? "N/A"}/${desired ?? "N/A"}`,
-    tooltip: counters.map(({ label, count, unavailable }) =>
-      line(
-        `${label[0].toUpperCase()}${label.slice(1)}: ${count === undefined ? "N/A, not written yet" : countIn(count, unit)}${
+    tooltip: counters.map(({ label, count, unavailable }) => {
+      const counter = `${label[0].toUpperCase()}${label.slice(1)}:`;
+
+      if (count === undefined) return line(`${counter} N/A, not written yet`);
+      if (unit === "pending") return pendingLine(`${counter} ${count}`, "");
+      return line(
+        `${counter} ${countIn(count, unit)}${
           unavailable === undefined ? "" : `, the desired less ${unavailable} unavailable`
         }`,
-      ),
-    ),
+      );
+    }),
+  };
+}
+
+function isMachinePool(node: { readonly group: string; readonly kind: string }): boolean {
+  return node.group === CORE && node.kind === "MachinePool";
+}
+
+// How the tree read the infrastructure pool that a MachinePool names, which it reads as a node (SPEC-0010, P4, P6;
+// "What the view reads"): the object of its node; pending while the node still loads; else not read, or not found, with
+// why, in the words of that node (SPEC-0005, P12), followed by the message of each answer that holds its kind back, so
+// that a pool reads as on its page (`infrastructurePoolReads`; P1).
+export function poolInfrastructureOf(tree: ClusterTree, pool: KubeObjectData): InfrastructurePoolRead {
+  const reference = infrastructurePoolOf(pool);
+
+  if (reference === undefined) return NO_INFRASTRUCTURE_POOL;
+
+  const node = tree.nodes.get(addressOf(reference.apiGroup, reference.kind, reference.name));
+
+  if (node?.form === "object") return { state: "found", object: node.object };
+  // The tree follows the reference of every pool, so the reference has a node in it.
+  if (node?.form !== "reference") return { state: "unread", why: "The tree has not read its kind." };
+  if (node.read.state === "pending") return { state: "pending" };
+  return {
+    state: "unread",
+    why: [unreadWords(node.read), ...node.read.failures.map((failure) => failure.message)].join(" "),
+  };
+}
+
+// The replicas of a MachinePool, in the word of what its counters count, by the infrastructure pool that the tree read,
+// and, where that names no kind, the row of its ready Nodes with its label, as the list shows both (SPEC-0010, P4, P16;
+// "Changes to the approved specs", SPEC-0005, P17).
+function poolReplicasOf(tree: ClusterTree, pool: KubeObjectData): WordsCell {
+  const answer = machineKindOf(poolInfrastructureOf(tree, pool));
+  const cell = replicasOf(pool, undefined, countersWordOf(answer));
+  const readyNodes = readyNodesRow(pool, answer);
+
+  if (readyNodes === undefined) return cell;
+  return {
+    ...cell,
+    tooltip: [
+      ...cell.tooltip,
+      line(`${readyNodes.text} (${readyNodes.label})`),
+      ...readyNodes.tooltip.map((text) => ({ text, indentation: 2 })),
+    ],
   };
 }
 
@@ -308,8 +388,6 @@ function isControlPlane(node: ObjectNode): boolean {
   );
 }
 
-const CORE = "cluster.x-k8s.io";
-
 function counters(cell: { readonly text: string; readonly tooltip: readonly string[] }): WordsCell {
   return { text: cell.text, tooltip: cell.tooltip.map(line) };
 }
@@ -326,9 +404,10 @@ function replicasCell(
     case "object":
       // By the contract of a control plane of a provider (P9).
       if (isControlPlane(node)) return replicasOf(node.object, node.resolution?.contract, controlPlaneNodeUnit(node));
-      if (node.group === CORE && ["MachineDeployment", "MachineSet", "MachinePool"].includes(node.kind)) {
+      if (node.group === CORE && ["MachineDeployment", "MachineSet"].includes(node.kind)) {
         return replicasOf(node.object);
       }
+      if (isMachinePool(node)) return poolReplicasOf(tree, node.object);
       if (node.group === CORE && node.kind === "Machine") return machineReplicas(conditions);
       return notApplicable(NOT_APPLICABLE.replicas);
     case "reference":
@@ -480,6 +559,12 @@ function countsView(node: TreeNode, counts: NodeCounts | undefined): CountsView 
   return { form: "counts", text, tooltip: `Under ${nameText(node)}: ${text}` };
 }
 
+// Why an object that is deleting has no health, in its cells Condition and Status: every kind but the MachinePool says
+// where the stage of its deletion is (SPEC-0010, P17).
+function deletingWords(node: ObjectNode): string {
+  return isMachinePool(node) ? NOT_APPLICABLE.deletingPool : NOT_APPLICABLE.deleting;
+}
+
 function conditionView(node: TreeNode, status: NodeStatus | undefined, counts: NodeCounts | undefined): ConditionView {
   const all = countsView(node, counts);
 
@@ -493,7 +578,7 @@ function conditionView(node: TreeNode, status: NodeStatus | undefined, counts: N
       return {
         own: {
           form: "words",
-          words: notApplicable(cell.none === "deleting" ? NOT_APPLICABLE.deleting : NOT_APPLICABLE.status),
+          words: notApplicable(cell.none === "deleting" ? deletingWords(node) : NOT_APPLICABLE.status),
         },
         counts: all,
       };
@@ -559,11 +644,29 @@ function noteLines(notes: readonly Note[]): string[] {
   return notes.map(noteWords).filter((each): each is string => each !== undefined);
 }
 
-function objectStatus(node: ObjectNode, status: NodeStatus, conditions: ConditionsResult | undefined): WordsCell {
+// What the health of a MachinePool rests on, `<available> of <replicas> <word> available`, in the word of what its
+// counters count, by the infrastructure pool that the tree read, the spinner in its place while that read is pending
+// (SPEC-0010, P4; "Changes to the approved specs", SPEC-0005, P10).
+function poolAvailable(tree: ClusterTree, pool: KubeObjectData, counted: string): WordsCell {
+  const word = countersWordOf(machineKindOf(poolInfrastructureOf(tree, pool)));
+
+  if (word !== "pending") return words(`${counted} ${word} available`);
+
+  const pending = pendingLine(counted, "available");
+
+  return { text: pending.text, tooltip: [pending], pending: pending.pending };
+}
+
+function objectStatus(
+  tree: ClusterTree,
+  node: ObjectNode,
+  status: NodeStatus,
+  conditions: ConditionsResult | undefined,
+): WordsCell {
   const { health, notes, remediation } = status.status;
 
   if (health.health === "none") {
-    return notApplicable(health.because === "deleting" ? NOT_APPLICABLE.deleting : NOT_APPLICABLE.status);
+    return notApplicable(health.because === "deleting" ? deletingWords(node) : NOT_APPLICABLE.status);
   }
 
   const basis = health.restsOn;
@@ -588,7 +691,11 @@ function objectStatus(node: ObjectNode, status: NodeStatus, conditions: Conditio
         );
       }
 
-      const text = `${basis.available ?? "N/A"} of ${basis.replicas ?? "N/A"} Machines available`;
+      const counted = `${basis.available ?? "N/A"} of ${basis.replicas ?? "N/A"}`;
+
+      if (isMachinePool(node)) return poolAvailable(tree, node.object, counted);
+
+      const text = `${counted} Machines available`;
       const ready = node.kind === "MachineSet" ? conditionOf(conditions, "MachinesReady") : undefined;
 
       return { text, tooltip: [line(text), ...(ready === undefined ? [] : messageTooltip(ready))] };
@@ -621,6 +728,7 @@ function objectStatus(node: ObjectNode, status: NodeStatus, conditions: Conditio
 }
 
 function statusView(
+  tree: ClusterTree,
   node: TreeNode,
   status: NodeStatus | undefined,
   conditions: ConditionsResult | undefined,
@@ -629,7 +737,7 @@ function statusView(
     case "object":
       return status === undefined || status.pending
         ? { form: "pending" }
-        : { form: "words", words: objectStatus(node, status, conditions) };
+        : { form: "words", words: objectStatus(tree, node, status, conditions) };
     case "reference":
       return node.read.state === "pending"
         ? { form: "pending" }
@@ -732,7 +840,7 @@ function ageOf(node: TreeNode): WordsCell | undefined {
 
 export function treeCellsOf(tree: ClusterTree, row: TreeRow, inputs: CellInputs): TreeCells {
   const { node } = row;
-  const status = statusView(node, inputs.status, inputs.conditions);
+  const status = statusView(tree, node, inputs.status, inputs.conditions);
 
   return {
     name: nameCell(row),
@@ -765,7 +873,7 @@ function noticeLines(notice: Notice): TooltipLine[] {
 // of its cells Version and Status, the headline, else the reason, or the words of P10 and P12, never N/A.
 export function searchWordsOf(tree: ClusterTree, node: TreeNode, status: NodeStatus | undefined): string[] {
   const version = versionCellOf(tree, node);
-  const cell = statusView(node, status, undefined);
+  const cell = statusView(tree, node, status, undefined);
 
   return [
     ...nodeWords(tree, node, status),

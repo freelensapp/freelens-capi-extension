@@ -88,17 +88,22 @@ export type KindFeeds =
   // threshold of the tone of the time left of its certificates, and whether the control plane is deleting or
   // externally managed, which the section Deletion reads. No model of a Machine takes them.
   | "machine-control-planes"
-  // The Clusters as the context of the MachinePools of their page (SPEC-0010, "What the view reads"): the `cluster` of
-  // the model of a pool, its pause, the link of the Cluster column, and the item of the topology that sets the
-  // replicas of the pool (SPEC-0010, P7).
+  // The Clusters as the context of the MachinePools of their page, and of the pool of a view of one (SPEC-0010, "What
+  // the view reads", "The reads"): the `cluster` of the model of a pool, its pause, the link of the Cluster column, and
+  // the item of the topology that sets the replicas of the pool (SPEC-0010, P7).
   | "pool-clusters"
-  // The Machines as the context of the MachinePools of their page: those that a pool controls, which the model of the
-  // pool takes for its health and its activities (SPEC-0003, P10).
+  // The Machines as the context of the MachinePools of their page, and of the pool of a view of one: those that a pool
+  // controls, which the model of the pool takes for its health and its activities (SPEC-0003, P10).
   | "pool-machines"
-  // The infrastructure pools of a provider that the MachinePools of their page name (SPEC-0010, "The reads"): no
-  // model takes them, and the view reads of an infrastructure pool the one field that says what the counters of its
+  // The infrastructure pools of a provider that the MachinePools of their page name, or the pool of a view of one
+  // (SPEC-0010, "The reads"): no model of a pool takes them. The section Infrastructure of its details links one, with
+  // its mark and its issues (SPEC-0010, P15), and the view reads of it the one field that says what the counters of its
   // pool count (SPEC-0010, P4, P6).
   | "pool-objects"
+  // The bootstrap configs of a provider that those MachinePools name, never a KubeadmConfig (SPEC-0010, P11, "The
+  // reads"): the section Bootstrap of the details of a pool links one, with its mark and its issues (SPEC-0010, P15);
+  // no model of a pool and no cell of the list takes one.
+  | "pool-configs"
   // The Clusters as the context of the MachineDeployments of their page (SPEC-0009, "What the view reads"): the
   // `cluster` of the model of a MachineDeployment, its pause, the link of the Cluster column, and the entry of the
   // topology that sets its replicas (SPEC-0009, P8).
@@ -502,6 +507,7 @@ const FEEDS_WORDS: Record<
     | "machine-no-section"
     | "machine-control-planes"
     | "pool-objects"
+    | "pool-configs"
     | "deployment-templates"
   >,
   string
@@ -533,9 +539,10 @@ const FEEDS_WORDS: Record<
 // The owners of the Machines and the control planes of their Clusters feed no model of a
 // Machine: their notice says which sections of the details of a Machine read them, Place for an owner, and Place, the
 // certificates and Deletion for a control plane (SPEC-0008, "The details", 3, 6, 7; P5, P6). The objects of a provider
-// that the MachinePools name feed no model either: the notice of a kind of them says what the list shows of a pool
-// whose infrastructure pool is of that kind, its counters in replicas, the third case of SPEC-0010, P4 (SPEC-0010,
-// "The states that are not the happy one", Restricted).
+// that the MachinePools name feed no model of a pool: the notice of a kind of infrastructure pool says what the list
+// shows of a pool that names one, its counters in replicas, the third case of SPEC-0010, P4 (SPEC-0010, "The states
+// that are not the happy one", Restricted), and that of a kind of bootstrap config what the details of a pool that
+// names one show, its text with why, as a reference to an object that was not read (SPEC-0010, P11; SPEC-0004, P18).
 function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
@@ -557,6 +564,8 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the details of the ${noun} of those namespaces show a control plane that owns them as not read, in the section Place, give the time left of their certificates no tone before its date, and cannot tell, in the section Deletion, whether their control plane is deleting or externally managed.`;
     case "pool-objects":
       return `Until they can be read, the counters of the ${noun} of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip.`;
+    case "pool-configs":
+      return `Until they can be read, the details of the ${noun} of those namespaces show a bootstrap config of this kind as text, with the reason.`;
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }

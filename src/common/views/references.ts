@@ -230,19 +230,27 @@ export function machineObjectReferencesOf(machine: KubeObjectData): FollowedRefe
   return machineReferencesOf(machine).filter(({ reference }) => !isKubeadmConfig(reference.apiGroup, reference.kind));
 }
 
-// The references of a MachinePool whose objects its page reads (SPEC-0010, P6, P11, "The reads"), by the field that
-// holds each and whatever its kind is named: its infrastructure pool, the object of
-// `spec.template.spec.infrastructureRef`, which the controller reads by that field and whose
-// `status.infrastructureMachineKind` words the counters of the pool (P6). Its bootstrap config, the object of
-// `spec.template.spec.bootstrap.configRef`, is not among them yet: no cell of the list reads one, and the second pull
-// request of the spec brings the bootstrap configs of a provider with the link that shows them (SPEC-0010, "Pull
-// requests", 1, 2), never a KubeadmConfig, which no page but the tree lists and which the details open at its node in
-// the tree (P11; decided by the maintainer on 2026-12-08). A kind whose name ends in `Template` is not left out here:
-// the tree keeps its own rule, `templateReferencesOf`.
+// The references of a MachinePool whose objects a view of MachinePools reads, the page of the MachinePools and the read
+// of one MachinePool (SPEC-0010, P6, P11, P15, "The reads"), by the field that holds each and whatever its kind is
+// named: its infrastructure pool, the object of `spec.template.spec.infrastructureRef`, which the controller reads by
+// that field and whose `status.infrastructureMachineKind` words the counters of the pool (P6), and its bootstrap
+// config, the object of `spec.template.spec.bootstrap.configRef`, for the link, the mark and the issues of the section
+// Bootstrap of its details (P11, P15). A KubeadmConfig is not among them, whichever of the two fields names it: no view
+// but the tree lists the kind, and the details open it at its node in the tree with no read of it (P11; decided by the
+// maintainer on 2026-12-08). A kind whose name ends in `Template` is not left out here: the tree keeps its own rule,
+// `templateReferencesOf`.
 export function machinePoolObjectReferencesOf(pool: KubeObjectData): FollowedReference[] {
   const spec = fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec);
 
-  return followed(pool, "spec.template.spec.infrastructureRef", "infrastructure-machine-pool", spec?.infrastructureRef);
+  return [
+    ...followed(pool, "spec.template.spec.infrastructureRef", "infrastructure-machine-pool", spec?.infrastructureRef),
+    ...followed(
+      pool,
+      "spec.template.spec.bootstrap.configRef",
+      "bootstrap-config",
+      fieldsOf(spec?.bootstrap)?.configRef,
+    ),
+  ].filter(({ reference }) => !isKubeadmConfig(reference.apiGroup, reference.kind));
 }
 
 // The template references of a MachineDeployment, a MachineSet or a MachinePool, in the spec of the template of their

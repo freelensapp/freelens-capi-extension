@@ -5,7 +5,7 @@ import { runInAction } from "mobx";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
@@ -16,6 +16,8 @@ import {
   hostObject,
   KAMAJI_CONTROL_PLANES,
   KAMAJI_EXTENSION_NAME,
+  OTHER_BOOTSTRAP_API,
+  OTHER_BOOTSTRAP_DEFINITION,
   serve,
   TENANT_API,
   TENANT_CONTROL_PLANES,
@@ -23,9 +25,11 @@ import {
   tenantDefinition,
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
+import { readFailuresOf } from "../../common/views/cluster-details";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
-import { machineRowOf, StatusMemo } from "../../common/views/context";
+import { machinePoolRowOf, machineRowOf, StatusMemo } from "../../common/views/context";
 import { namespaceRead, treeNotices } from "../../common/views/read-state";
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
@@ -48,6 +52,7 @@ import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1b
 import {
   CLUSTER_VIEW_KINDS,
   ClusterNamespaceRead,
+  MACHINE_POOL_VIEW_KINDS,
   MACHINE_VIEW_KINDS,
   TREE_VIEW_KINDS,
 } from "./cluster-namespace-read";
@@ -57,9 +62,10 @@ import { ProviderObjectStore } from "./provider-object-store";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
-import type { MachineObject } from "../../common/status/index";
+import type { MachineObject, MachinePoolObject } from "../../common/status/index";
 import type { ClusterTree, TreeNode } from "../../common/views/cluster-tree";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
+import type { ViewKinds } from "./cluster-namespace-read";
 
 // The cases of SPEC-0004, "Tests", "Unit", `cluster-namespace-read.test.ts` (P31): a view of one Cluster whose
 // namespace the page reads builds no store of its own; one whose namespace it does not read, and the panel with no
@@ -103,20 +109,7 @@ function view(element: React.ReactElement) {
 }
 
 function own(namespace = NAMESPACE, name = NAME) {
-  return (
-    <SourcedClusterView
-      namespace={namespace}
-      name={name}
-      host={{
-        openCluster: vi.fn(),
-        openTree: vi.fn(),
-        openMachine: vi.fn(),
-        openMachines: vi.fn(),
-        openList: vi.fn(),
-      }}
-      metadata={true}
-    />
-  );
+  return <SourcedClusterView namespace={namespace} name={name} host={viewHostOfMocks()} metadata={true} />;
 }
 
 beforeEach(() => {
@@ -290,11 +283,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        openList={vi.fn()}
+        {...viewHostOfMocks()}
       />,
     );
     await act(async () => undefined);
@@ -319,11 +308,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        openList={vi.fn()}
+        {...viewHostOfMocks()}
       />,
     );
     await act(async () => undefined);
@@ -489,11 +474,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={objectsOfStates(["healthy"]).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        openList={vi.fn()}
+        {...viewHostOfMocks()}
       />,
     );
     await settle();
@@ -534,11 +515,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={hostObjects(objects).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        openList={vi.fn()}
+        {...viewHostOfMocks()}
       />,
     );
     await settle();
@@ -2354,6 +2331,504 @@ describe("the read of one Machine outside the namespaces of the filter (SPEC-000
       ]);
       // The Machine and its Cluster are read all the same, and the reads of the page are as they were.
       expect(read.clusterNameOf(NAMESPACE, WORKER)).toBe(NAME);
+      expect(page.reads).toBe(reads);
+      stop();
+    } finally {
+      unpublish();
+    }
+  });
+});
+
+// The cases of SPEC-0010, "Tests", "Unit" ("The reads", P11): the details of a MachinePool outside the namespaces of
+// the filter read the pool, its Cluster, the Machines and the health checks of its namespace, and the infrastructure
+// pool and the bootstrap config of a provider that it names, through stores of their own, as a view of one Cluster does
+// (SPEC-0004, P31), hold the read of the providers, and read nothing else: no KubeadmConfig, which the section
+// Bootstrap opens in the tree with no read of it.
+describe("the read of one MachinePool outside the namespaces of the filter (SPEC-0010, The reads)", () => {
+  const STATE = "freelens-capi-machine-pools";
+  const DEV_POOL = "infrastructure.cluster.x-k8s.io/DevMachinePool";
+  const DEV_MACHINE = "infrastructure.cluster.x-k8s.io/DevMachine";
+  const OTHER_CONFIG = "bootstrap.cluster.x-k8s.io/ExampleConfig";
+  // The models of the view, the kinds that the model of a pool takes (SPEC-0003, "What it takes and returns").
+  const MODEL_KINDS = ["Cluster", "Machine", "MachinePool", "MachineHealthCheck"];
+  // The definition of the KubeadmConfigs, with the labels of the release, so that the kind resolves and has an API: the
+  // read of a pool leaves it alone all the same.
+  const KUBEADM_CONFIGS = definition(
+    "kubeadmconfigs.bootstrap.cluster.x-k8s.io",
+    "bootstrap.cluster.x-k8s.io",
+    "KubeadmConfig",
+    {
+      "cluster.x-k8s.io/v1beta1": "v1beta1",
+      "cluster.x-k8s.io/v1beta2": "v1beta2",
+      "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+    },
+  );
+  const SET = fixtureSet("machine-pools");
+  const [POOL] = ofKind<KubeObject>(SET, "MachinePool");
+  const POOL_NAME = POOL.metadata.name;
+  // A bootstrap config of a provider other than kubeadm, and the reference that names it.
+  const CONFIG_REFERENCE = { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "ExampleConfig", name: "example" };
+  const CONFIG = {
+    apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+    kind: "ExampleConfig",
+    metadata: { name: "example", namespace: STATE },
+  } as KubeObject;
+
+  // The pool of the set, with these references in the spec of its template, and this name.
+  function poolNaming(references: Record<string, unknown>, name = POOL_NAME): KubeObject {
+    const copy = structuredClone(POOL) as KubeObject & { spec: { template: { spec: Record<string, unknown> } } };
+
+    copy.metadata.name = name;
+    Object.assign(copy.spec.template.spec, references);
+    return copy;
+  }
+
+  // The objects of the set with this pool in the place of its own.
+  const setWith = (pool: KubeObject) => SET.map((object) => (object.kind === "MachinePool" ? pool : object));
+  const names = (items: readonly { readonly metadata: { readonly name: string } }[]) =>
+    items.map((item) => item.metadata.name).sort();
+
+  // The host of a cluster that serves every kind that a view of the extension reads, the kinds of the tree, the
+  // TenantControlPlanes and the bootstrap config of another provider among them, with their definitions, so that a
+  // store that the read of one pool does not build is one that it chose not to build.
+  function servePool(objects: readonly KubeObject[], failures: Partial<Record<string, unknown[]>> = {}) {
+    const items = hostObjects(objects);
+    const stores = serve(undefined, [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      KUBEADM_CONFIGS,
+      OTHER_BOOTSTRAP_DEFINITION,
+      TENANT_CONTROL_PLANES,
+    ]);
+    const tenants = { loadAll: vi.fn(), subscribe: vi.fn(), api: TENANT_API };
+    const provider = [...Object.values(TREE_APIS), OTHER_BOOTSTRAP_API];
+
+    for (const api of provider) host.registerApi(api);
+    host.registerApi(TENANT_API, tenants);
+    for (const api of [...Object.values(APIS), ...provider, TENANT_API]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: STATE, error })),
+      });
+    }
+    return { stores, tenants };
+  }
+
+  it("reads the pool, its Cluster, the Machines, the health checks and the infrastructure pool that it names in the namespace of the pool alone, each through a store of its own, never registered, and nothing else", async () => {
+    // A second pool of the same Cluster names two kinds that the pool of the view does not.
+    const stranger = poolNaming(
+      {
+        infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachine", name: "machine" },
+        bootstrap: { configRef: CONFIG_REFERENCE },
+      },
+      "names-other-kinds",
+    );
+    const { stores } = servePool([...SET, ...fixtureSet("healthy"), stranger, CONFIG]);
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+
+    // No MachineSet, no MachineDeployment, no control plane, no ClusterClass and no infrastructure cluster; no
+    // KubeadmConfig, though the pool names one and the cluster serves the kind with its definition; no kind that
+    // another pool names, and no kind of the tree.
+    expect([...kinds.keys()].sort()).toEqual([...MODEL_KINDS, "DevMachinePool"].sort());
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .sort(),
+    ).toEqual([...kinds.keys()].sort());
+    expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
+    expect(kinds.get("Machine")).toBeInstanceOf(MachineStore);
+    expect(kinds.get("MachinePool")).toBeInstanceOf(MachinePoolStore);
+    expect(kinds.get("MachineHealthCheck")).toBeInstanceOf(MachineHealthCheckStore);
+    // The infrastructure pool is read at the version of its contract, through its definition, the only one that the
+    // read asks for.
+    expect(kinds.get("DevMachinePool")).toBeInstanceOf(ProviderObjectStore);
+    expect(kinds.get("DevMachinePool")?.api).toBe(TREE_APIS.devMachinePools);
+    expect([...new Set(definitionsAsked.mock.calls.map(([group, kind]) => `${group}/${kind}`))]).toEqual([DEV_POOL]);
+    expect(host.crdGet).not.toHaveBeenCalled();
+    // Each loaded on the namespace of the pool alone, then subscribed, under a controller of its own.
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[STATE]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+      expect(store.loadAll.mock.invocationCallOrder[0]).toBeLessThan(store.subscribe.mock.invocationCallOrder[0]);
+      expect(store.subscribe.mock.calls[0][0].abortController.signal, kind).toBe(
+        store.loadAll.mock.calls[0][0].reqInit.signal,
+      );
+    }
+    expect(read.reads.filter?.namespaces).toEqual([STATE]);
+    // Never registered: the store that the host returns for each API stays its own, and no store of the host loads.
+    expect(host.registerStore).not.toHaveBeenCalled();
+    for (const [name, api] of Object.entries(APIS)) {
+      expect(Renderer.K8sApi.apiManager.getStore(api), name).toBe(stores[name as keyof typeof stores]);
+      expect(stores[name as keyof typeof stores]?.loadAll, name).not.toHaveBeenCalled();
+    }
+    stop();
+  });
+
+  it("gives its pool with the Cluster that it names, the context of the model of a pool and the objects of its providers apart from it, each kind with what it feeds", async () => {
+    servePool(SET);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    // The Cluster, found from `spec.clusterName` of the pool.
+    expect(read.clusterNameOf(STATE, POOL_NAME)).toBe(STATE);
+    expect(read.clusterNameOf(STATE, "no-such-pool")).toBeUndefined();
+    expect(read.clusterNameOf(NAMESPACE, POOL_NAME)).toBeUndefined();
+    expect(names(read.machinePools().items)).toEqual([POOL_NAME]);
+    expect(names(read.machines().items)).toEqual(names(ofKind(SET, "Machine")));
+
+    // The infrastructure pool, apart from the context of the model, with its resolution.
+    const objects = read.providerObjects();
+
+    expect([...objects.keys()]).toEqual([DEV_POOL]);
+    expect(objects.get(DEV_POOL)).toMatchObject({
+      key: storeKey(byKind(read).get("DevMachinePool") as never),
+      resolution: {
+        state: "resolved",
+        apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+        plural: "devmachinepools",
+      },
+    });
+    expect(objects.get(DEV_POOL)?.items.map((item) => item.metadata.name)).toEqual(
+      names(ofKind(SET, "DevMachinePool")),
+    );
+
+    // The context that the page of the MachinePools gives: what no rule of the model of a pool reads is not served.
+    const context = read.objects();
+    const NOT_SERVED = { key: undefined, items: [] };
+
+    expect(context.clusters?.items.map((cluster) => cluster.metadata.name)).toEqual([STATE]);
+    expect(names(context.healthChecks.items)).toEqual(names(ofKind(SET, "MachineHealthCheck")));
+    expect(context.machineSets).toEqual(NOT_SERVED);
+    expect(context.machineDeployments).toEqual(NOT_SERVED);
+    expect(context.clusterClasses).toEqual(NOT_SERVED);
+    expect([...context.controlPlanes.keys()]).toEqual([]);
+    expect([...(context.infrastructures ?? new Map()).keys()]).toEqual([]);
+    expect(context.tree).toBeUndefined();
+    // The read of the providers, which `start` holds as every view does (SPEC-0006, P20).
+    expect(context.providers?.sources.map((source) => source.kind)).toEqual(["Deployment", "CoreProvider"]);
+
+    // The model of the pool takes its Cluster, its Machines and its health checks from it, with no input left out.
+    const [pool] = read.machinePools().items as readonly MachinePoolObject[];
+    const row = machinePoolRowOf(read.index(), pool, CAPTURE, new StatusMemo());
+
+    expect(row.cluster).toMatchObject({ object: { metadata: { name: STATE, namespace: STATE } } });
+    expect(row.inputs).toMatchObject({ cluster: "given", machines: "given", healthChecks: "given" });
+    expect(row.pending).toBe(false);
+
+    // What each kind feeds this view, as the page of the MachinePools names it.
+    expect(Object.fromEntries(read.kinds().map((kind) => [kind.kind, kind.feeds]))).toEqual({
+      Cluster: "pool-clusters",
+      Machine: "pool-machines",
+      MachinePool: "rows",
+      MachineHealthCheck: "health-checks",
+      DevMachinePool: "pool-objects",
+    });
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("reads neither the control plane nor the tenant of a Cluster that names a KamajiControlPlane, with the Kamaji extension enabled", async () => {
+    const [cluster] = ofKind<KubeObject>(SET, "Cluster");
+    const ofKamaji = {
+      ...cluster,
+      spec: {
+        ...cluster.spec,
+        controlPlaneRef: { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KamajiControlPlane", name: STATE },
+      },
+    };
+    const { tenants } = servePool(SET.map((object) => (object.kind === "Cluster" ? ofKamaji : object)));
+
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, "DevMachinePool"].sort());
+    expect([...read.objects().controlPlanes.keys()]).toEqual([]);
+    expect(read.objects().tenants).toBeUndefined();
+    expect(tenants.loadAll).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("finds its Cluster once the MachinePools of the namespace are read, and only then reads what the pool names, its first loads ending after that", async () => {
+    servePool(SET);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const release = host.deferLoads();
+    const stop = read.start();
+
+    await settle();
+
+    // Nothing is read yet that names the Cluster or a kind of a provider.
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS].sort());
+    expect(read.clusterNameOf(STATE, POOL_NAME)).toBeUndefined();
+    expect([...read.providerObjects().keys()]).toEqual([]);
+    expect(read.firstLoadsEnded()).toBe(false);
+
+    release();
+    await settle();
+
+    expect(read.clusterNameOf(STATE, POOL_NAME)).toBe(STATE);
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, "DevMachinePool"].sort());
+    expect([...read.providerObjects().keys()]).toEqual([DEV_POOL]);
+    // The store that started a step later counts among the first loads, which end: no spinner stays.
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(read.firstLoadsRun()).toBe(false);
+    stop();
+  });
+
+  it("reads the bootstrap config of a provider that its pool names, through a store of its own at the version of its contract, apart from the infrastructure pool by what it feeds (P11, P15)", async () => {
+    servePool([...setWith(poolNaming({ bootstrap: { configRef: CONFIG_REFERENCE } })), CONFIG]);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+
+    expect([...kinds.keys()].sort()).toEqual([...MODEL_KINDS, "DevMachinePool", "ExampleConfig"].sort());
+    expect(kinds.get("ExampleConfig")).toBeInstanceOf(ProviderObjectStore);
+    expect(kinds.get("ExampleConfig")?.api).toBe(OTHER_BOOTSTRAP_API);
+    expect(kinds.get("ExampleConfig")?.loadAll.mock.calls.map(([opts]) => opts.namespaces)).toEqual([[STATE]]);
+    expect(kinds.get("ExampleConfig")?.subscribe).toHaveBeenCalledTimes(1);
+    expect(definitionsAsked).toHaveBeenCalledWith("bootstrap.cluster.x-k8s.io", "ExampleConfig");
+    expect([...read.providerObjects().keys()]).toEqual([DEV_POOL, OTHER_CONFIG]);
+    expect(read.providerObjects().get(OTHER_CONFIG)).toMatchObject({
+      key: storeKey(kinds.get("ExampleConfig") as never),
+      resolution: { state: "resolved", apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2", plural: "exampleconfigs" },
+    });
+    expect(
+      read
+        .providerObjects()
+        .get(OTHER_CONFIG)
+        ?.items.map((item) => item.metadata.name),
+    ).toEqual(["example"]);
+    expect(read.kinds().filter((kind) => kind.feeds === "pool-configs")).toEqual([
+      {
+        key: storeKey(kinds.get("ExampleConfig") as never),
+        kind: "ExampleConfig",
+        noun: "ExampleConfig objects",
+        feeds: "pool-configs",
+        group: "bootstrap.cluster.x-k8s.io",
+        resource: "exampleconfigs",
+      },
+    ]);
+    stop();
+  });
+
+  it("reads a kind that its pool names by both fields once, as its infrastructure pool (P6, P11)", async () => {
+    servePool([
+      ...setWith(poolNaming({ infrastructureRef: CONFIG_REFERENCE, bootstrap: { configRef: CONFIG_REFERENCE } })),
+      CONFIG,
+    ]);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.stores.filter((store) => (store.api as unknown) === OTHER_BOOTSTRAP_API)).toHaveLength(1);
+    expect([...read.providerObjects().keys()]).toEqual([OTHER_CONFIG]);
+    expect(
+      read
+        .kinds()
+        .filter(({ kind }) => kind === "ExampleConfig")
+        .map(({ feeds }) => feeds),
+    ).toEqual(["pool-objects"]);
+    stop();
+  });
+
+  it("reads by its name a MachinePool alone: a view of a Machine or of a Cluster of the same name in the namespace reads nothing that the pool names, and the pool nothing of theirs", async () => {
+    // A MachinePool, a Machine and the Cluster of the namespace have one name; the Machine names another Cluster.
+    const machine = structuredClone(ofKind<KubeObject>(SET, "Machine")[0]) as KubeObject & {
+      spec: { clusterName: string };
+    };
+
+    machine.metadata.name = STATE;
+    machine.spec.clusterName = "another-cluster";
+    servePool([...SET, poolNaming({}, STATE), machine]);
+
+    const readBy = async (kinds: ViewKinds) => {
+      const read = new ClusterNamespaceRead(STATE, STATE, kinds);
+      const stop = read.start();
+
+      await settle();
+
+      const result = {
+        clusterName: read.clusterNameOf(STATE, STATE),
+        providerObjects: [...read.providerObjects().keys()],
+        feedsOfPools: read.kinds().flatMap(({ feeds }) => (feeds.startsWith("pool-") ? [feeds] : [])),
+      };
+
+      stop();
+      return result;
+    };
+
+    expect(await readBy(MACHINE_POOL_VIEW_KINDS)).toEqual({
+      clusterName: STATE,
+      providerObjects: [DEV_POOL],
+      feedsOfPools: ["pool-clusters", "pool-machines", "pool-objects"],
+    });
+    expect(await readBy(MACHINE_VIEW_KINDS)).toEqual({
+      clusterName: "another-cluster",
+      providerObjects: [DEV_MACHINE],
+      feedsOfPools: [],
+    });
+    for (const kinds of [CLUSTER_VIEW_KINDS, TREE_VIEW_KINDS]) {
+      expect(await readBy(kinds)).toEqual({ clusterName: "another-cluster", providerObjects: [], feedsOfPools: [] });
+    }
+  });
+
+  it("leaves one read running when the effect runs twice, and ends every subscription when the view closes", async () => {
+    servePool(SET);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+
+    read.start()();
+
+    const stop = read.start();
+
+    await settle();
+
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, "DevMachinePool"].sort());
+    for (const [kind, store] of byKind(read)) {
+      const loads = store.loadAll.mock.calls.filter(([opts]) => !(opts.reqInit.signal as AbortSignal).aborted);
+      const subscriptions = store.subscribe.mock.calls.filter(
+        ([opts]) => !(opts.abortController as AbortController).signal.aborted,
+      );
+
+      expect(loads, kind).toHaveLength(1);
+      expect(subscriptions, kind).toHaveLength(1);
+    }
+    stop();
+    for (const [kind, store] of byKind(read)) {
+      const open = store.subscribe.mock.calls.filter(
+        ([opts]) => !(opts.abortController as AbortController).signal.aborted,
+      );
+
+      expect(open, kind).toEqual([]);
+    }
+  });
+
+  it("ends the row of a MachinePool that is deleted, in a namespace that stays read, and stops and forgets the stores of the kinds that it named", async () => {
+    servePool([...setWith(poolNaming({ bootstrap: { configRef: CONFIG_REFERENCE } })), CONFIG]);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const before = byKind(read);
+    const pools = before.get("MachinePool") as unknown as { items: { replace(items: unknown[]): void } & HostObject[] };
+    const named = [before.get("DevMachinePool") as OwnStore, before.get("ExampleConfig") as OwnStore];
+
+    // The watch of the MachinePools takes the pool of the view away.
+    act(() => pools.items.replace(pools.items.filter((pool) => pool.getName() !== POOL_NAME)));
+    await settle();
+
+    // The pool is not there any more, in a namespace whose pools are read: the view tells it from one not read.
+    expect(read.machinePools().items).toEqual([]);
+    expect(namespaceRead(read.reads, read.machinePools().key ?? "", STATE).state).toBe("read");
+    expect(read.clusterNameOf(STATE, POOL_NAME)).toBeUndefined();
+    // Nothing names a kind of a provider for it now: their stores stop, and the view forgets them.
+    expect([...read.providerObjects().keys()]).toEqual([]);
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS].sort());
+    for (const store of named) {
+      expect(read.stores).not.toContain(store);
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, store.api.kind).toBe(true);
+    }
+    // The models keep reading the namespace, each under the subscription that it had.
+    for (const [kind, store] of byKind(read)) {
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(false);
+    }
+    stop();
+  });
+
+  it("keeps its pool while a reload of the watch of the MachinePools fails, its kind held back, says it as the view of the pool does, and releases the kind once the reload works (SPEC-0004, P25)", async () => {
+    servePool(SET);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const pools = byKind(read).get("MachinePool") as OwnStore;
+    const { key = "" } = read.machinePools();
+    // What the view of the pool says of its reads, by the function that it calls.
+    const failures = () => readFailuresOf(read.reads, read.kinds(), STATE);
+
+    expect(namespaceRead(read.reads, key, STATE).state).toBe("read");
+    expect(failures()).toEqual([]);
+
+    act(() => pools.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    expect(namespaceRead(read.reads, key, STATE).state).toBe("held");
+    expect(failures()).toMatchObject([
+      {
+        descriptor: { kind: "MachinePool", feeds: "rows" },
+        load: undefined,
+        refresh: { failures: [{ refused: false, message: "Failed to load: socket hang up" }], at: CAPTURE },
+      },
+    ]);
+    // The store keeps the pool, so the read goes on with what the pool names.
+    expect(names(read.machinePools().items)).toEqual([POOL_NAME]);
+    expect(read.clusterNameOf(STATE, POOL_NAME)).toBe(STATE);
+    expect([...read.providerObjects().keys()]).toEqual([DEV_POOL]);
+
+    act(() => pools.recoverReload());
+    expect(namespaceRead(read.reads, key, STATE).state).toBe("read");
+    expect(failures()).toEqual([]);
+    stop();
+  });
+
+  it("folds a refusal of the infrastructure pools into the reads of the view alone, with the kind that says what the view of a pool takes from it", async () => {
+    const message = `devmachinepools.infrastructure.cluster.x-k8s.io is forbidden in "${STATE}"`;
+    const refused = new Error("Failed to load /apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinepools", {
+      cause: { kind: "Status", code: 403, message },
+    });
+    const page = sourceOf([], { filter: ["default"], loaded: ["default"] });
+    const reads = page.reads;
+    const unpublish = publishPageSource(page);
+
+    servePool(SET, { DevMachinePool: [refused] });
+
+    try {
+      const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+      const stop = read.start();
+
+      await settle();
+
+      const pools = read.kinds().find((kind) => kind.kind === "DevMachinePool");
+
+      expect(pools).toMatchObject({
+        noun: "DevMachinePool objects",
+        feeds: "pool-objects",
+        group: "infrastructure.cluster.x-k8s.io",
+        resource: "devmachinepools",
+      });
+      expect(read.reads.kinds[pools?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+      // The pool and its Cluster are read all the same, and the reads of the page are as they were.
+      expect(read.clusterNameOf(STATE, POOL_NAME)).toBe(STATE);
       expect(page.reads).toBe(reads);
       stop();
     } finally {
