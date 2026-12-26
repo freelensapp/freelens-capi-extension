@@ -5,9 +5,16 @@ import { outlineText, resolved, treeSourceOf } from "../../../test/tree-sources"
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import { poolsWithoutMachinesOf, StatusMemo } from "./context";
 import { treeNotices } from "./read-state";
-import { NOT_APPLICABLE, placeReasonWords, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "./tree-cells";
+import {
+  NOT_APPLICABLE,
+  placeReasonWords,
+  poolInfrastructureOf,
+  searchWordsOf,
+  TREE_COLUMNS,
+  treeCellsOf,
+} from "./tree-cells";
 import { countsOf, rowsOf } from "./tree-rows";
-import { ROLE_WORDS } from "./words";
+import { MACHINE_POOL_WORDS, ROLE_WORDS } from "./words";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData, ProviderRole } from "../status/index";
@@ -22,8 +29,10 @@ import type { NodeCounts } from "./tree-rows";
 // with its tooltip where a column does not apply; "Not read" and "Not found" in the cells of state of a node that
 // cannot be read, never N/A; the role of each kind of a provider; the counts of a virtual node alone; the name of an
 // IPAddress at seven levels; the cells of the node of a kind that cannot be read; the entries of a binding; and the
-// note of the MachinePools of unknown health. A value that the fixtures do not hold is written by the case into a copy
-// of a fixture, which the case says (SPEC-0003, "Tests").
+// note of the MachinePools of unknown health. And those of SPEC-0010, "Tests", "Unit": the cells of the node of a
+// MachinePool, in the word of what its counters count (P4), with its ready Nodes (P16), and while it is deleting (P17).
+// A value that the fixtures do not hold is written by the case into a copy of a fixture, which the case says
+// (SPEC-0003, "Tests").
 
 // An object of the fixtures, which a case changes.
 interface Writable {
@@ -33,6 +42,7 @@ interface Writable {
     name: string;
     namespace?: string;
     labels?: Record<string, string>;
+    deletionTimestamp?: string;
     ownerReferences?: { apiVersion: string; kind: string; name: string; controller?: boolean }[];
   };
   spec: any;
@@ -381,7 +391,8 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
     const cells = cellsOf(view, `MachinePool ${pool.metadata.name}`);
 
     expect(conditionText(cells).startsWith("Healthy")).toBe(true);
-    expect(statusText(cells)).toBe(`${pool.status.availableReplicas ?? "N/A"} of 0 Machines available`);
+    // Its infrastructure pool names no kind, so its counters count replicas (SPEC-0010, P4).
+    expect(statusText(cells)).toBe("1 of 0 replicas available");
   });
 
   // The claim and the address of no-status, in the namespace of healthy, the claim naming its Cluster (P21).
@@ -460,6 +471,162 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
     expect(cells.status.form === "words" ? tooltipOf(cells.status.words.tooltip) : []).toEqual([
       NOT_APPLICABLE.deleting,
     ]);
+  });
+});
+
+describe("the node of a MachinePool (SPEC-0010, P4, P16, P17)", () => {
+  const MACHINES = "machine-pools";
+  const NO_MACHINES = "machine-pool-without-machines";
+  const POOL_KIND = "infrastructure.cluster.x-k8s.io/DevMachinePool";
+  const poolView = (
+    state: string,
+    options: TreeSourceOptions = {},
+    change: (pool: Writable, objects: Writable[]) => void = () => undefined,
+  ): { readonly view: View; readonly pool: Writable; readonly cells: TreeCells } => {
+    const objects = setOf(state);
+    const pool = named(objects, "MachinePool");
+
+    change(pool, objects);
+
+    const view = viewOf(objects, TREE_CLUSTERS[state], options);
+
+    return { view, pool, cells: cellsOf(view, `MachinePool ${pool.metadata.name}`) };
+  };
+
+  it("counts in the tooltip of its Replicas the Machines that its provider keeps, with no row of ready Nodes", () => {
+    const { cells } = poolView(MACHINES);
+
+    expect(cells.replicas.text).toBe("0/1");
+    expect(tooltipOf(cells.replicas.tooltip)).toEqual([
+      "Desired: 1 Machine",
+      "Current: 1 Machine",
+      "Ready: 0 Machines",
+      "Available: 0 Machines",
+      "Up to date: 1 Machine",
+    ]);
+  });
+
+  it("counts replicas where its provider keeps none, then the ready Nodes with their label, and theirs under them", () => {
+    const { cells } = poolView(NO_MACHINES);
+
+    expect(cells.replicas.text).toBe("1/1");
+    expect(cells.replicas.tooltip).toEqual([
+      { text: "Desired: 1 replica", indentation: 0 },
+      { text: "Current: 1 replica", indentation: 0 },
+      { text: "Ready: 1 replica", indentation: 0 },
+      { text: "Available: 1 replica", indentation: 0 },
+      { text: "Up to date: 1 replica", indentation: 0 },
+      { text: "Ready Nodes: 0 of 1 (deprecated)", indentation: 0 },
+      { text: MACHINE_POOL_WORDS.readyNodesAvailable("0"), indentation: 2 },
+      { text: MACHINE_POOL_WORDS.readyNodesUnavailable("1"), indentation: 2 },
+      { text: MACHINE_POOL_WORDS.readyNodesNote, indentation: 2 },
+    ]);
+  });
+
+  it("counts replicas, with no row of ready Nodes, where the tree did not read its infrastructure pool", () => {
+    const refused = poolView(MACHINES, { failures: { [POOL_KIND]: [REFUSED] } }).cells;
+
+    expect(tooltipOf(refused.replicas.tooltip)).toEqual([
+      "Desired: 1 replica",
+      "Current: 1 replica",
+      "Ready: 0 replicas",
+      "Available: 0 replicas",
+      "Up to date: 1 replica",
+    ]);
+    expect(statusText(refused)).toBe("0 of 1 replicas available");
+  });
+
+  it("holds the spinner in the place of the word, in its Replicas and in its Status, while its infrastructure pool loads", () => {
+    const { cells } = poolView(MACHINES, { pending: [POOL_KIND] });
+    const counter = (text: string) => ({ text, indentation: 0, pending: { before: text, after: "" } });
+
+    expect(cells.replicas).toEqual({
+      text: "0/1",
+      tooltip: ["Desired: 1", "Current: 1", "Ready: 0", "Available: 0", "Up to date: 1"].map(counter),
+    });
+    expect(cells.status).toMatchObject({
+      form: "words",
+      words: {
+        text: "0 of 1 available",
+        pending: { before: "0 of 1", after: "available" },
+        tooltip: [{ text: "0 of 1 available", indentation: 0, pending: { before: "0 of 1", after: "available" } }],
+      },
+    });
+  });
+
+  it("says of a counter that is not written N/A alone, with no spinner, while its infrastructure pool loads", () => {
+    const { cells } = poolView("no-status", { pending: [POOL_KIND] });
+
+    expect(tooltipOf(cells.replicas.tooltip).slice(1)).toEqual([
+      "Current: N/A, not written yet",
+      "Ready: N/A, not written yet",
+      "Available: N/A, not written yet",
+      "Up to date: N/A, not written yet",
+    ]);
+    expect(cells.replicas.tooltip.map(({ pending }) => pending !== undefined)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("says of its health while it is deleting that it is deleting, and nothing of a stage, which a pool does not have", () => {
+    const { cells } = poolView(MACHINES, {}, (pool) => {
+      pool.metadata.deletionTimestamp = "2025-12-31T23:59:47Z";
+    });
+    const wordsOf = ({ condition, status }: TreeCells) => [
+      condition.own?.form === "words" ? [condition.own.words.text, ...tooltipOf(condition.own.words.tooltip)] : [],
+      status.form === "words" ? [status.words.text, ...tooltipOf(status.words.tooltip)] : [],
+    ];
+
+    expect(activityText(cells)).toMatch(/^Deleting/);
+    expect(wordsOf(cells)).toEqual([
+      ["N/A", "No health: it is deleting."],
+      ["N/A", "No health: it is deleting."],
+    ]);
+    // Every other kind keeps the sentence on the stage of its deletion.
+    const deleting = stateView("deleting");
+
+    for (const row of [
+      "Machine freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw",
+      "MachineSet freelens-capi-deleting-md-0-8dcql-vp49h",
+      "MachineDeployment freelens-capi-deleting-md-0-8dcql",
+    ]) {
+      expect(wordsOf(cellsOf(deleting, row))).toEqual([
+        ["N/A", NOT_APPLICABLE.deleting],
+        ["N/A", NOT_APPLICABLE.deleting],
+      ]);
+    }
+    expect(NOT_APPLICABLE.deleting).toBe("No health: it is deleting. The stage of its deletion is in its details.");
+  });
+
+  it("reads its infrastructure pool as the node of the tree: its object, that it loads, or why it is not read", () => {
+    const readOf = (...given: Parameters<typeof poolView>) => {
+      const { view, pool } = poolView(...given);
+
+      return poolInfrastructureOf(view.tree, pool as unknown as KubeObjectData);
+    };
+    const missing = (pool: Writable, objects: Writable[]) => {
+      objects.splice(objects.indexOf(named(objects, "DevMachinePool")), 1);
+    };
+
+    expect(readOf(MACHINES)).toMatchObject({ state: "found", object: { kind: "DevMachinePool" } });
+    expect(readOf(MACHINES, { pending: [POOL_KIND] })).toEqual({ state: "pending" });
+    expect(readOf(MACHINES, { failures: { [POOL_KIND]: [REFUSED] } })).toEqual({
+      state: "unread",
+      why: `Not read. Its kind could not be read in the namespace of the Cluster. ${REFUSED.message}`,
+    });
+    expect(readOf(MACHINES, {}, missing)).toEqual({
+      state: "unread",
+      why: "No such object is in the namespace of the Cluster.",
+    });
+    expect(
+      readOf(MACHINES, {}, (pool) => {
+        delete pool.spec.template.spec.infrastructureRef;
+      }),
+    ).toEqual({ state: "unread", why: "The MachinePool names no infrastructure pool." });
   });
 });
 

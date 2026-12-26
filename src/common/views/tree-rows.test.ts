@@ -8,6 +8,7 @@ import { StatusMemo } from "./context";
 import { searchWordsOf } from "./tree-cells";
 import {
   countsOf,
+  countsOfObjects,
   countWords,
   firstExpansion,
   NO_REVEALS,
@@ -33,7 +34,8 @@ import type { RowsState, TreeRow, TreeSearch } from "./tree-rows";
 
 // The cases of SPEC-0005, "Tests", "Unit", `tree-rows.test.ts` (P11, P13 to P16): the expansion at first of the states
 // of the fixtures, and of the changes that a case makes to them, each said in its case; the state of the rows after it;
-// the order; the counts; the offset of the scroll; the search; and a tree of 500 Machines.
+// the order; the counts, and those of the objects that a view shows with no tree, as the Machines of a MachinePool
+// (SPEC-0010, P9); the offset of the scroll; the search; and a tree of 500 Machines.
 
 // An object of the fixtures, which a case changes.
 interface Writable {
@@ -501,6 +503,45 @@ describe("the counts of the objects under a node (P11)", () => {
 
     expect(counts.get(tree.root.id)?.pending).toBe(true);
     expect(counts.get(idOf(tree, "Health checks"))?.pending).toBe(false);
+  });
+});
+
+describe("the counts of the objects that a view shows with no tree (SPEC-0010, P9)", () => {
+  // The results of the objects under the root of a tree, in the order of the tree.
+  const resultsOf = ({ tree, statuses }: View) =>
+    [...statuses].filter(([id]) => id !== tree.root.id && tree.nodes.has(id)).map(([, status]) => status);
+
+  it("are those that a node of the tree gives of the same objects under it, worst first, with the stale ones", () => {
+    for (const [state, words] of [
+      ["healthy", "21 objects: 17 Healthy, 4 with no health"],
+      ["paused", "18 objects: 14 Healthy (12 stale), 4 with no health"],
+      ["machine-pools", undefined],
+    ] as const) {
+      const view = stateView(state);
+      const counts = countsOfObjects(resultsOf(view));
+
+      expect(counts).toEqual(countsOf(view.tree, view.statuses).get(view.tree.root.id));
+      if (words !== undefined) expect(countWords(counts)).toBe(words);
+    }
+  });
+
+  it("wait for an object whose result waits for an input, and are none for no object", () => {
+    const results = resultsOf(stateView("healthy"));
+
+    expect(countsOfObjects(results).pending).toBe(false);
+    expect(countsOfObjects([...results, { ...results[0], pending: true }]).pending).toBe(true);
+    expect(countsOfObjects([])).toEqual({ objects: 0, groups: [], pending: false });
+  });
+
+  it("name the objects of one kind by their noun, one alone in the singular", () => {
+    const noun = { one: "Machine", many: "Machines" };
+    const [healthy, second] = [...stateView("healthy").statuses.entries()]
+      .filter(([id]) => id.startsWith("cluster.x-k8s.io/Machine/"))
+      .map(([, status]) => status);
+
+    expect(countWords(countsOfObjects([healthy]), noun)).toBe("1 Machine: 1 Healthy");
+    expect(countWords(countsOfObjects([healthy, second]), noun)).toBe("2 Machines: 2 Healthy");
+    expect(countWords(countsOfObjects([healthy]))).toBe("1 object: 1 Healthy");
   });
 });
 

@@ -51,7 +51,7 @@ const withWorkers = (...machineDeployments: unknown[]) => withTopology({ workers
 describe("who sets the replicas (P8)", () => {
   it("says set by the topology of its Cluster, a link, when the entry of the topology sets replicas", () => {
     expect(setBy(deployment, { object: cluster })).toEqual({
-      answers: [{ text: "set by the topology of its Cluster", cluster: true }],
+      answers: [{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }],
       text: "set by the topology of its Cluster",
       tooltip: [],
       bounds: undefined,
@@ -66,7 +66,7 @@ describe("who sets the replicas (P8)", () => {
 
   it("says not set by the topology when the entry leaves them unset", () => {
     expect(setBy(deployment, withWorkers({ class: "default-worker", name: "md-0" }))).toMatchObject({
-      answers: [{ text: "not set by the topology", cluster: false }],
+      answers: [{ text: "not set by the topology", tooltip: [] }],
       text: "not set by the topology",
       tooltip: [],
     });
@@ -77,7 +77,7 @@ describe("who sets the replicas (P8)", () => {
       const answer = setBy(object, given);
 
       expect(answer).toMatchObject({
-        answers: [{ text: "no entry of the topology found", cluster: false }],
+        answers: [{ text: "no entry of the topology found", tooltip: answer.tooltip }],
         text: "no entry of the topology found",
         pending: false,
       });
@@ -107,7 +107,7 @@ describe("who sets the replicas (P8)", () => {
 
     for (const given of ["held", "not-read", "not-found", "not-served"] as const) {
       expect(setBy(deployment, given)).toEqual({
-        answers: [{ text: "Not read.", cluster: false }],
+        answers: [{ text: "Not read.", tooltip: [why[given]] }],
         text: "Not read.",
         tooltip: [why[given]],
         bounds: undefined,

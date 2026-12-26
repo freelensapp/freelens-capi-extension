@@ -8,10 +8,9 @@ import { host } from "../../../test/freelens-extensions";
 import { serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
-import { KindListModel, nextChangeOf, useKindListReads } from "./kind-list";
+import { KindListModel, useKindListReads } from "./kind-list";
 
 import type { ApiName } from "../../../test/host-stores";
-import type { ObjectStatus } from "../../common/status/index";
 import type { PageStore } from "../reads/page-stores";
 
 // What a page of a list does with its reads while it is mounted, the part that no case of the pages holds: it follows
@@ -106,14 +105,5 @@ describe("the reads of the page of a list", () => {
       vi.advanceTimersByTime(3_600_000);
     });
     expect(renders).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("the time at which a list evaluates its rows again", () => {
-  const at = (changesAt: number | undefined) => ({ changesAt }) as ObjectStatus;
-
-  it("is the earliest one after now that a result names, or none", () => {
-    expect(nextChangeOf([at(4000), at(undefined), at(2000), at(500), at(3000)], 1000)).toBe(2000);
-    expect(nextChangeOf([at(1000), at(undefined)], 1000)).toBeUndefined();
   });
 });

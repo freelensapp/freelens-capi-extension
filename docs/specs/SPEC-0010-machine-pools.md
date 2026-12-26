@@ -2666,11 +2666,11 @@ under the delegation for M2, each for the review of the milestone:
   given the kind, its noun and the prefix of its test ids, and both pages take
   them from there; the page of the Machines changes no behavior, no word and
   no test id, and its unit file stays as it was. The two pages of SPEC-0009
-  take the same module. The page of the MachinePools still copies from that
-  of the Machines what the module does not hold: the filter of the list by
-  `spec.clusterName`, the view of the Cluster column and the customizer of the
-  header with the chip; they move to the module with the first page of
-  SPEC-0009, the third list that would copy them.
+  take the same module. The first pull request of this spec left the page of
+  the MachinePools with a copy of what the module did not hold yet: the filter
+  of the list by `spec.clusterName`, the view of the Cluster column and the
+  customizer of the header with the chip; they moved to shared modules with
+  the first page of SPEC-0009, the third list that would have copied them.
 - **The sentence of the feature gate.** "The page and its sidebar entry" says
   what the Empty state adds and does not word it: "MachinePools need the
   feature gate MachinePool of Cluster API, which is on by default.", after "No
@@ -2929,3 +2929,338 @@ Status, as the view of one Machine does (SPEC-0008, "Notes and deviations"). The
 error boundary of a section is the one of the host, with a string as its key,
 and the session with the real project runs on 2.2.0 (SPEC-0001 and SPEC-0002,
 "Notes and deviations").
+
+The second pull request: the details of a MachinePool, the shared sections in
+the three places (P1) and the module of P2, with the Replicas (P7, P16), the
+Nodes and the provider IDs (P8), the Machines (P9), the versions (P5), the two
+references (P11, P15), the template and the conditions; the word of P4, the row
+of P16 and the N/A of P17 on the node of a pool in the tree; the panel in the
+details of the host; the bootstrap configs of a provider among the dependent
+stores of the page, and the stores of the details outside the namespaces of the
+filter ("The reads"); the parameter `owner` of the page of the Machines (P3),
+the door "n MachinePools" of the details of a Cluster and where a reference to
+a pool goes (P14); the three words of `data-capi-opens` with the walk that
+judges them, and the panel among the pending registrations of `PENDING_VIEWS`;
+with README.md, "Permissions", AGENTS.md, ARCHITECTURE.md and DESIGN.md.
+Decided while implementing, and not by the maintainer, under the delegation for
+M2, each for the review of the milestone:
+
+- **What a Machine and a MachinePool share, in modules of its own.** What the
+  sections Bootstrap and Infrastructure say of the object that a reference
+  names, why one opens nothing, the message and the permission of a refusal,
+  the flag of each, the copy control, the disclosure and the clock of a view of
+  one object move out of the details of a Machine to
+  `src/common/views/reference-sections.ts` and
+  `src/renderer/details/reference-sections.tsx`, which take from their caller
+  the prefix of the test ids, the words of an object with no status and the
+  rows that follow the object, which in the details of a pool are its mark and
+  its issues (P15). The details of a Machine change no word, no test id and no
+  behavior but where their owner goes (P14): the details of a MachinePool, and,
+  in the metadata, no link for an owner of another group that has the kind and
+  the name of the one that the view read. The unit file of their functions,
+  `src/common/views/machine-details.test.ts`, stays as it was. Whether a
+  mounted page covers the namespace of an object is one function for the views
+  of a Cluster, of a Machine and of a MachinePool, `readsNamespace` of
+  `src/renderer/reads/cluster-source.ts`, each with the kinds that the host
+  must follow for it.
+- **What the tree gives the sections of a pool (P1).** The row of the pool, as
+  its page builds one, with what the tree computed for its node; how the tree
+  read its infrastructure pool; the nodes of the two objects that it names; and
+  the results of the nodes, for the counts of its Machines and for the mark and
+  the issues of those two. The sections are then those of the page, in the place
+  of the facts that the details of that node had.
+- **The module of P2 takes data, and no object of a kind.**
+  `src/common/views/replica-sections.ts` is given the counters with their
+  tooltips, the versions and the fields of a template, and its component the
+  answers of P7. One
+  function of it reads those fields from the metadata and the spec of a
+  template, whatever the place that holds the two: `spec.template` of the three
+  kinds of P2, `spec.machineTemplate` of a KubeadmControlPlane (SPEC-0011), and
+  a class of a ClusterClass, whose fields stand beside its metadata, so that
+  its caller gives the class itself as the spec (SPEC-0012). The annotation
+  that the extension never shows is then held back in one place. The words that
+  differ by kind are a record on the kind, so that a kind that joins it fails
+  the type check until its words are there. An answer of P7 names what it
+  opens, the Cluster whose topology sets the number or the controller of the
+  object, for the MachineSets of SPEC-0009. The reason of an N/A among the
+  versions reported came from the caller, "not written yet" for every pool: it
+  is now the one of the cells, by the current count (SPEC-0009, "Notes and
+  deviations"; "One set of rules", below). The row
+  Topology of Place is of the module too, since every kind with replicas has it
+  (P1; SPEC-0009, P7).
+- **What the component of P2 draws for the specs that follow.** The rows of a
+  template are a component of their own, `TemplateRowsView`, with no title and
+  with the test ids of the caller, which the section Template wraps, since
+  SPEC-0012 places them in its section Control plane and in one group for each
+  class (SPEC-0012, "The details", 6 and 7). Two things are left to the pull
+  requests that need them, each of which changes the module and its cases: a
+  link on the name alone in "set by its MachineDeployment" (SPEC-0009, P8),
+  where the module makes the whole answer the link, as for the Cluster of a
+  topology; and the words that follow the readiness gates of a
+  KubeadmControlPlane (SPEC-0011, "The details", 10), for which the record by
+  kind has no place yet. The cases of what no view draws yet are in
+  `src/renderer/details/replica-sections.test.tsx`, a file that "Tests" does
+  not list.
+- **Who sets the replicas, in the cases of the module of P2.** "Tests" gives the
+  functions of the module a MachineSet and a MachineDeployment of the fixtures
+  too, and `src/common/views/replica-sections.test.ts` does so for the counters,
+  the versions and the template. The answers to who sets the replicas are those
+  of a pool, through `replicasSetBy` of `src/common/views/machine-pool-cells.ts`,
+  and of a MachineDeployment, through `replicasSetByTopology` of
+  `src/common/views/replica-cells.ts`; those of a MachineSet get their cases
+  with the function that its page brings (SPEC-0009, P8).
+- **The sentences that the spec describes and does not word.** They are in
+  `REPLICA_DETAIL_WORDS` and `MACHINE_POOL_DETAIL_WORDS` of
+  `src/common/views/words.ts`. For a pool that is deleting, in the section
+  Replicas: "This MachinePool is deleting: its counters, its versions and its
+  Nodes are as they were when the deletion started.". In the tooltip of a
+  "Provisioned" that reads No: "The flag may follow the readiness of the
+  infrastructure pool: No can also mean that it is not ready now.", which names
+  no release, since the view reads none and those reviewed differ (fact 10).
+  For bootstrap data that the user gave, in the place of the object: "No
+  bootstrap config: its bootstrap data are in the Secret <name>, which the view
+  does not read.". For a flag that reads Unknown: "This MachinePool has no
+  status yet.". For the row Topology of a pool that a topology owns and that
+  carries no name: "N/A, managed by the topology of its Cluster", with "It
+  carries no label topology.cluster.x-k8s.io/pool-name, which holds its name in
+  the topology.". The tooltip of a counter says in one line what the project
+  counts in it, by what the infrastructure pool says; where the view does not
+  know that, it says why, and that the infrastructure pool tells what the
+  counters count, and that of Desired keeps its own line before the two. The
+  tooltip of the count of the Machines says which it counts and which it leaves
+  out (P9). The number of the Nodes, of the Machines and of the provider IDs
+  stands in a row Count, the last beside that of the Node references, "3
+  provider IDs, 2 Node references"; the names of the Nodes in a row Names; and
+  the mark and the issues of the object that a reference names in the rows
+  Health and Issues (P15). The labels of the copy controls are "Copy the name of
+  the Node <name>" and "Copy the provider ID <id>", and the button of the
+  provider IDs is "Show the provider IDs".
+- **What a section leaves out or cuts.** The section Provider IDs is left out
+  for a pool with no provider ID and no Node reference, of which the section
+  Nodes says so already. A value of a label or of an annotation of the template
+  beyond 40 characters is cut, and whole in its tooltip, and the annotation
+  `kubectl.kubernetes.io/last-applied-configuration` of a template is said to
+  be there and not shown, as that of an object (DESIGN.md, "What the details
+  never show"). The Machines of a namespace that the filter does not select
+  have a sentence of their own, "Not read. The Machines of this namespace are
+  not read: it is not selected in the namespace filter.", which no view meets
+  now, since each reads the namespace of its pool.
+- **The note of a pool with no Machines, in its details.** It comes first among
+  the notes, in the sentence that the field of P6 selects, with the deprecated
+  `Ready` after it, and the other notes of the model follow; while the read of
+  the field is pending the spinner of the host stands in its place, in the one
+  row of the notes, which the lines of the read of the providers end. The cell
+  Status of the tree keeps the first of the three sentences for every such
+  pool, a question that the notes above leave to the review of M2.
+- **The deprecated conditions of P15 with no weight.** Those of the three that
+  are `False` show in the section Status, after the notes, each with its
+  status, its reason, its message and the label "deprecated". The section
+  Conditions gives each condition its weight; these have none, since no rule of
+  SPEC-0003 weighs a condition of the deprecated status.
+- **The Machines of a pool, counted by one function in the three places (P9).**
+  Their results are those of the rows of the page of the Machines, or, in the
+  tree, those that the tree computed for their nodes, and the counts are made
+  by the function that counts the objects under a node of the tree, given the
+  noun of what it counts. A pool with Machines evaluates each of them as its
+  details render, and the memo of the view holds what did not change; what that
+  costs with hundreds of Machines was not measured.
+- **A pool with no Machine that awaits none (P9).** P9 words a pool with no
+  Machine by the answer of P6 alone, and "None yet", with the tooltip that its
+  counters read 0, is false for two of them. The first is a pool that is
+  deleting: its provider may delete the Machines that it keeps before its
+  infrastructure pool goes, as that of the fixtures does
+  (test/infrastructure/docker/internal/controllers/backends/docker/dockermachinepool_backend.go:143-176),
+  and the counters stay as they were when the deletion started (fact 12). It
+  says "None: this MachinePool is deleting.", also where the view does not know
+  whether the provider keeps Machines, since a pool that is deleting stays
+  until its infrastructure pool is gone
+  (core/reconcilers/machinepool/machinepool_controller.go:259-269, 343-344),
+  and an infrastructure pool that is not there is then no fault to report. The
+  second is a pool that is asked 0 replicas, whose provider keeps Machines: it
+  says "None: this MachinePool is asked 0 replicas.", as P8 says it of its
+  Nodes. Neither has a tooltip. The first sentence of P9 holds whatever the
+  pool does and stays for both, with no tooltip on a pool that is deleting,
+  since nothing copies a count into its counters any more; and the third stays
+  at 0 replicas, with why, as "The states that are not the happy one" has it
+  for a refusal.
+- **The word of P4 on the node of the tree.** While the read of the
+  infrastructure pool is pending, the line of the cell and that of its tooltip
+  carry what stands before the word and after it, and the tree draws the
+  spinner of the host between the two: no third form of a cell. The tooltip of
+  the cell Replicas gains the word and the row of P16, and not the line of what
+  the counters count, which the section Replicas of the node has. Where the
+  tree did not read an infrastructure pool, the reason is that of its node,
+  followed by the message of each answer, so that a pool gives one reason on
+  its page and in the tree (P1).
+- **The bootstrap configs in the reads.** A KubeadmConfig is left out of the
+  kinds that a pool names whichever of its two references names it, and a kind
+  that the pools name by both is read once, as an infrastructure pool, whose
+  field gives the counters their word. A pool whose reference to its
+  infrastructure names a KubeadmConfig, which Cluster API never writes, has its
+  counters in replicas on the page and in the panel, with "Not read." and "The
+  MachinePool names a KubeadmConfig in the place of its infrastructure pool,
+  which only the tree reads.", and never the spinner of a read that no view
+  sends. The notice of a kind of bootstrap config that could not be read has a
+  sentence of its own: "Until they can be read, the details of the MachinePools
+  of those namespaces show a bootstrap config of this kind as text, with the
+  reason." (`src/common/views/read-state.ts`).
+- **The read of one MachinePool.** The read of a view of one Cluster
+  (SPEC-0004, P31) with a fourth set of kinds, named after the pool, as
+  SPEC-0008, P7 has the read of one Machine: it finds the Cluster from
+  `spec.clusterName` once the MachinePools of the namespace are read, and reads
+  then the two kinds of a provider that this pool names. When the pool is
+  deleted, the stores of the kinds that it named stop and are forgotten, and
+  the view keeps what it showed.
+- **The details of a pool on Freelens 2.2.** The view of one MachinePool, on the
+  page and in the panel, says in the row Freshness of its Status that the
+  MachinePools could not be read again, when and why, until the reload works or
+  a load of them ends, as the entry on the move, above, expects of it and as the
+  details of a Machine do (SPEC-0008, "Notes and deviations"). On the page it
+  says it beside the notice over the list, as they do. A reload that fails for a
+  kind of its context is said in the sections that need the kind, and the tree
+  says a kind held back in its notices. A pool that the view showed, and whose
+  namespace then could not be read, is said in the words of SPEC-0004, P25, and
+  not as one that is not there any more. The error boundaries are the one of the
+  host: that of the drawer has the address of the pool as its key, and those of
+  the view, of each section and of the row Topology in the tree the version of
+  the pool. Decided as the move was merged into this pull request.
+- **Whose reads a mounted page publishes.** The page of the MachinePools
+  publishes its own while it is mounted, for the panel in the details of the
+  host. A view knows them by their member `machinePools`; they have none named
+  `machines`, by which a view of one Machine knows those of the page of the
+  Machines, and a view of one Cluster takes neither. A view of one MachinePool
+  reads through stores of its own where the page does not read the namespace of
+  the pool, and where the host does not follow the list of its MachinePools, of
+  its Clusters or of its Machines (SPEC-0004, P34).
+- **The parameter `owner` (P3), where SPEC-0009, P10 and P15 leave a case
+  open.** A value of the right form that names a kind outside the closed list
+  of the page shows no row, and says "The address names no owner that this page
+  takes: the value of owner is "<value>", and it takes MachinePool of
+  cluster.x-k8s.io.". The chip of a value that names no owner is the value as
+  written, labelled "Remove the filter by owner <value>". With the filter by
+  Cluster beside it and no row, the list says "No Machines of <cluster> in
+  <namespace> are of MachinePool <name> in <namespace>", and a value of
+  `cluster` that names no Cluster, or a Cluster whose namespace the page did
+  not read, keeps the words of its own filter. The page says that no such pool
+  is there only where it read the MachinePools of the namespace, and then shows
+  no row, also when a Machine still names the pool; where they are not served,
+  not read or still loading, it lists the Machines by their owner references,
+  or says that there are none. The words of a namespace held back, and the
+  spinner while it loads, are those of the filter by Cluster.
+- **The doors to a pool, to the pools of a Cluster and to the Machines of a
+  pool.** They are required members of what a view is given to open the
+  others, made by one function, `viewDoors` of
+  `src/renderer/pages/view-doors.ts`, so that a view that does not give them
+  fails the type check. The one to the pools of a Cluster is the one to the list
+  of any kind, `openList`, which SPEC-0009 brought (SPEC-0009, P5). Each opens
+  its page with the one parameter that it
+  names, so the count of P9 clears a filter by Cluster and the details that
+  were open on the page of the Machines; the page of the MachinePools opens the
+  details of a pool with its own parameter, and keeps its filter.
+- **The door "n MachinePools" of the details of a Cluster.** It stands in the
+  row List of the Workers, after the link to the Machines and the door to the
+  MachineDeployments, on the same line, after a comma, as SPEC-0009 has that
+  door, and its number is that of the rows that it opens, the pools of the
+  namespace whose `spec.clusterName` names the Cluster. The label of one is
+  "Open the 1 MachinePool of Cluster <name>". A cluster that does not serve the
+  kind has no door, since the page has no list to open, and the section Workers
+  stays for the door alone when a pool that names the Cluster carries no label
+  of it, and so is none of its parts.
+- **The lists of the names, and the focus (P8).** The button "Show <n> more"
+  keeps the focus while names are left. The press that shows the last of them
+  takes the button away, and the focus goes to the copy control of the first
+  name that it added, where the keyboard goes on ("Keyboard and focus"). A Node
+  reference that holds no name counts, as in the list, and reads N/A, with "The
+  reference holds no name." in its tooltip and no copy control.
+- **A name in a message, in the details of a pool (P14).** On the page and in
+  the panel, the name of a MachinePool opens the details of that pool on the
+  page of the MachinePools, where the view read it in the namespace of the pool
+  whose details are open (SPEC-0004, P18), and any other name is text, as in the
+  details of a Machine, since P14 speaks of a MachinePool alone. At `v1.14.4`
+  the controller of the pools writes no condition that aggregates those of other
+  objects by their names (core/reconcilers/machinepool/), as the one of the
+  Clusters does for its pools, so that such a name shows only in what a provider
+  or a third party writes; at `v1.15.0-beta.1` it writes one,
+  `MachinesUpToDate` (fact 9), whose message names Machines, which stay text.
+  In the tree a name in a message of a pool opens its node, where the tree holds
+  it, as in every message there.
+- **The check of Safety.** Beside the parts that "Safety" names, the module of
+  the page, its kinds, and the kinds and the references of the read of one
+  MachinePool, the check of `src/renderer/read-only.test.ts` reads the modules
+  of the details, the drawer, the view of one pool with its sections and what
+  they show as data, as it reads the view of one Machine: none of them names a
+  KubeadmConfig kind for a list. The parts that take the references of a pool
+  take them from the one function that leaves the KubeadmConfig out.
+- **A row of DESIGN.md, "Departures from the kit".** A link to a target that
+  the view does not read, and that may not exist, departs from the kit, which
+  links a target that exists: the button of a KubeadmConfig (P11), which the
+  page of the Machines has had since the decision of the maintainer of
+  2026-12-08. Its row comes with this pull request.
+- **The documents beside the spec.** README.md, "Permissions" says what the
+  page and the details read of each of the two objects that a pool names, in
+  the place of the sentence of the first pull request on the infrastructure
+  pool alone. DESIGN.md, "Words" gives, with the words of the template of a
+  pool, those of a MachineDeployment and of a MachineSet, which the module of
+  P2 holds already. README.md, "Overview" describes neither the page of the
+  Machines nor that of the MachinePools yet, as the first pull request left it,
+  and TRY-IT.md gains the walk of this view with the third ("Pull requests",
+  3).
+- **What the unit cases cannot show.** The code and its cases were written with
+  no run in Freelens. The walk of the pass, which follows the three new words
+  and counts the chip of the owner among the controls of the keyboard, was
+  type-checked, and unit cases hold how it judges each word. It follows the
+  references on `healthy`, on `deleting` and on the demo cluster, and of these
+  the demo alone holds a pool, that of `freelens-capi-mp`, which it opens at
+  night or in a run started by hand (TESTING.md, "What runs when"). How the
+  spinner sits inside a line that a cell cuts, how the longest names and
+  provider IDs wrap in the width of the drawer, and what a pool with hundreds
+  of Machines or with thousands of Nodes costs show in Freelens alone: they are
+  left to the session of the third pull request, and listed for the review of
+  M2. No fixture holds a pool that is deleting, one at 0 replicas, the
+  annotations of P7, several versions reported, `failureDomains` or a bootstrap
+  config of another provider: the cases of those states use objects made in the
+  tests, until the set of P12 comes with the third pull request.
+
+Decided while joining this pull request with the second one of SPEC-0009, which
+was written at the same time from the same page of the MachinePools, and not by
+the maintainer, under the delegation for M2, each for the review of the
+milestone:
+
+- **One set of rules for the replicas and the versions.** Who sets the
+  replicas, with the bounds of an autoscaler, the counters with the word of
+  what they count, "not written yet", the versions reported and why there is
+  none are functions of `src/common/views/replica-cells.ts`, for the cells of
+  the lists and for the sections of the details of every kind with replicas;
+  `src/common/views/replica-sections.ts` keeps the rows of the sections. An
+  answer names what it opens, as P7 asks, in the cells too, which open nothing.
+  The row Reported of the details of a MachinePool says why no version is
+  reported as the tooltip of its cell does, by `status.replicas`: "not written
+  yet" while that count is not written, "no Machine reports a version", or "no
+  replica reports a version", at 0, and "status.versions is not written" past 0
+  (SPEC-0009, "Notes and deviations"). It said "not written yet" for each.
+- **One way to the list of a kind.** The doors of the details of a Cluster to
+  the Machines, to the MachineDeployments and to the MachinePools take one way,
+  `openList` of `ViewHost`, with the id of the page, and one table,
+  `DOOR_KINDS` of `src/common/views/cluster-details.ts`, says for each kind its
+  noun and the objects that its door counts, by the rule by which the page
+  filters its rows (`src/common/views/cluster-filter.ts`). The doors stand on
+  one line, after a comma, as SPEC-0009 had its own, and no longer each on a
+  line of its own, as this spec had it; a cluster that does not serve a kind
+  has no door to it, as this spec had it, and no longer a door with no number,
+  as SPEC-0009 had it, since the page has no list to open; and the section
+  Workers stays for a door alone, whichever kind it counts.
+- **One frame for the drawers.** `src/renderer/details/details-drawer.tsx` holds
+  the title, the error boundary, the words of a value that names no object and
+  the focus given back, for the drawer of the MachinePools and for the shell of
+  the kinds whose whole details are not there yet
+  (`src/renderer/details/kind-details-drawer.tsx`), and takes the address of the
+  object as its page writes it, whatever its form. The metadata of the host are
+  one component, `MetadataView` of `src/renderer/details/reference-sections.tsx`,
+  for a Machine, for a MachinePool and for that shell. The drawers of a Cluster
+  and of a Machine keep the frame that they had on `main`.
+- **One model for the pages.** The page of the MachinePools takes from
+  `src/renderer/pages/kind-list.tsx` the model of its list, the effects of its
+  reads and the header of the list, as the page of the Machines does, whose two
+  chips stand in that header as one. When a view evaluates the model again is
+  one function, `nextChangeOf` of `src/common/views/next-change.ts`, for those
+  pages and for the details of a pool.

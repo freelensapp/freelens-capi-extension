@@ -1,0 +1,22 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The ways from a view to the others, each a mock, for the tests that render a view: one place for them all, so that a
+// way that the views get is added here, and the type check says it when it is not.
+
+import { vi } from "vitest";
+
+import type { ViewHost } from "../src/renderer/details/cluster-details-v1beta2";
+
+export function viewHostOfMocks() {
+  return {
+    openCluster: vi.fn<ViewHost["openCluster"]>(),
+    openTree: vi.fn<ViewHost["openTree"]>(),
+    openMachine: vi.fn<ViewHost["openMachine"]>(),
+    openMachinePool: vi.fn<ViewHost["openMachinePool"]>(),
+    openList: vi.fn<ViewHost["openList"]>(),
+    openOwnedMachines: vi.fn<ViewHost["openOwnedMachines"]>(),
+  } satisfies ViewHost;
+}

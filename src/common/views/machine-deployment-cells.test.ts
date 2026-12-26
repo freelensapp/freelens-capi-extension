@@ -249,7 +249,7 @@ describe("the Replicas (The lists, Replicas; P8)", () => {
       { label: "Available", value: "2 Machines" },
       { label: "Up to date", value: "1 Machine" },
     ]);
-    expect(replicas.setBy).toMatchObject({ answers: [{ text: SET, cluster: true }], bounds: undefined });
+    expect(replicas.setBy).toMatchObject({ answers: [{ text: SET, target: "cluster" }], bounds: undefined });
   });
 
   it("say N/A, not written yet, for a counter that is not written, and the bounds of an autoscaler", () => {

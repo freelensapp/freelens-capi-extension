@@ -592,9 +592,10 @@ export function inputStateOf(reads: ReadsState, key: string | undefined, namespa
 
 // The Machines that an owner controls in its namespace, by the owner reference with `controller` set and never by a
 // label, whose value can be a hash of a name longer than 63 characters (SPEC-0001, R3.6), or how they are not given;
-// none for a cluster that serves no Machines. The parts of a Cluster and the row of a MachinePool of its own list find
-// them here, so that one object has the same Machines in both (SPEC-0010, "What the view reads").
-function controlledMachinesOf(
+// none for a cluster that serves no Machines. The parts of a Cluster, the row of a MachinePool of its own list and the
+// Machines section of its details find them here, so that one object has the same Machines in each (SPEC-0010, "What
+// the view reads", P9).
+export function controlledMachinesOf(
   index: ContextIndex,
   owner: KubeObjectData,
   group: string,
@@ -1152,6 +1153,50 @@ export function machineDeploymentRowOf(
         : rowResultOf(index, current, now, memo, {
             machines: controlledMachinesOf(index, current, "cluster.x-k8s.io", namespace),
           }).status,
+  };
+}
+
+// An object of a provider that a MachinePool names, its infrastructure pool or its bootstrap config, with what the
+// model computes for it, for the mark and the issues of its reference in the details of the pool (SPEC-0010, P15;
+// SPEC-0003, "Objects of a provider"). Its context is the one that the tree of the Cluster gives the same object, so
+// that it reads alike in both: its role, the contract and the provider of its definition, the Cluster of the pool, the
+// MachineHealthChecks of the namespace and the controllers, each given when read; and, for a bootstrap config, whose
+// model takes the Machine that owns it, none, since a pool owns this one: given as none once the Machines are read, as
+// the tree gives them. It is pending while an input that it takes is not loaded yet.
+export function poolObjectPartOf(
+  index: ContextIndex,
+  row: MachinePoolRow,
+  object: KubeObjectData,
+  resolution: Extract<ResolvedReference, { readonly state: "resolved" }>,
+  role: "infrastructure-machine-pool" | "bootstrap-config",
+  now: number,
+  memo: StatusMemo,
+): Part {
+  const { controllers } = index;
+  const { inputs } = row;
+  const namespace = namespaceOf(row.pool) ?? "";
+  const checksGiven = inputs.healthChecks === "given";
+  const context: StatusContext = {
+    now,
+    ...(checksGiven ? { healthChecks: index.checksByNamespace.get(namespace) ?? [] } : {}),
+    ...(controllers.state === "given" || controllers.state === "held" ? { controllers: controllers.record } : {}),
+    ...(typeof row.cluster === "object" ? { cluster: row.cluster.object } : {}),
+    ...(role === "bootstrap-config" && inputs.machines === "given" ? { machines: [] } : {}),
+    role,
+    contract: resolution.contract,
+    ...(resolution.provider === undefined ? {} : { provider: resolution.provider }),
+  };
+  const taken = [
+    inputs.controllers,
+    inputs.healthChecks,
+    inputs.cluster,
+    ...(role === "bootstrap-config" ? [inputs.machines] : []),
+  ];
+
+  return {
+    object,
+    status: memo.status(object, context, contextKeyOf(object, context, controllers.version)),
+    pending: taken.includes("pending"),
   };
 }
 

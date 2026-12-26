@@ -7,14 +7,21 @@ import { parseConditionMessage } from "../parsers/condition-message";
 import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
-import { indexContext, machineDeploymentRowOf, StatusMemo } from "./context";
-import { machineDeploymentStatusSection, machineStatusSection, nodeDetailsOf, subjectNodes } from "./node-details";
+import { indexContext, machineDeploymentRowOf, machinePoolRowOf, StatusMemo } from "./context";
+import { machineKindOf } from "./machine-pool-cells";
+import {
+  machineDeploymentStatusSection,
+  machinePoolStatusSection,
+  machineStatusSection,
+  nodeDetailsOf,
+  subjectNodes,
+} from "./node-details";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
-import type { KubeObjectData, MachineDeploymentObject } from "../status/index";
+import type { KubeObjectData, MachineDeploymentObject, MachinePoolObject } from "../status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
 import type { ContextObjects, MachineDeploymentRow } from "./context";
-import type { Fact, NodeDetails } from "./node-details";
+import type { Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
 
@@ -26,7 +33,9 @@ import type { ResolvedReference } from "./references";
 // its role, and the remediation template of a MachineHealthCheck as text; the reason of an object under the row of an
 // owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
 // presence alone they say; and the names of the variables and of the patches of the class, with none of their values.
-// A value that the fixtures do not hold is written by the case into a copy of a fixture, which the case says.
+// And those of a MachinePool, whose sections are those that every view of one shares (SPEC-0010, P1): what its node
+// gives them, and its Status section. A value that the fixtures do not hold is written by the case into a copy of a
+// fixture, which the case says.
 
 interface Writable {
   apiVersion: string;
@@ -36,6 +45,7 @@ interface Writable {
     namespace?: string;
     labels?: Record<string, string>;
     annotations?: Record<string, string>;
+    deletionTimestamp?: string;
     ownerReferences?: { apiVersion: string; kind: string; name: string; controller?: boolean }[];
   };
   spec: any;
@@ -519,6 +529,152 @@ describe("the Status section of a MachineDeployment, from its row (SPEC-0009, Th
     expect(section.restsOn.text).toBe("Available, not written yet");
     expect(section.summary).toBeUndefined();
     expect(section.phase).toBeUndefined();
+  });
+});
+
+// What the node of a MachinePool gives the sections that every view of a MachinePool shares, in the place of its facts,
+// and the first of them that this module makes, Status (SPEC-0010, P1, P2, P4, P15).
+describe("the node of a MachinePool (SPEC-0010, P1)", () => {
+  const STATE = "machine-pools";
+  const NAME = "freelens-capi-machine-pools-mp-0-s48vb";
+  const POOL = `cluster.x-k8s.io/MachinePool/${NAME}`;
+  const CONFIG = "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-machine-pools-mp-0-wl6nx";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io/DevMachinePool/freelens-capi-machine-pools-mp-0-6cl2n";
+  const poolOf = (details: NodeDetails): MachinePoolOfNode => {
+    if (details.machinePool === undefined) throw new Error("The node has no MachinePool");
+    return details.machinePool;
+  };
+  // A view of the set with its pool changed by the case, and the Status section of that pool.
+  const changed = (change: (pool: Writable) => void) => {
+    const objects = setOf(STATE);
+
+    change(named(objects, "MachinePool"));
+    return viewOf(objects, TREE_CLUSTERS[STATE]);
+  };
+  const sectionOf = (view: View) => {
+    const { row, infrastructure } = poolOf(detailsOf(view, POOL));
+
+    return machinePoolStatusSection(row, machineKindOf(infrastructure));
+  };
+
+  it("gives no facts, and the row that its page builds, from what the tree read and computed", () => {
+    for (const options of [{}, { pending: ["cluster.x-k8s.io/Machine"] }]) {
+      const source = treeSourceOf(setOf(STATE) as unknown as KubeObjectData[], options);
+      const view = stateView(STATE, options);
+      const details = detailsOf(view, POOL);
+      const { row } = poolOf(details);
+      const page = machinePoolRowOf(
+        indexContext({ ...source.objects, clusters: source.clusters }),
+        named(setOf(STATE), "MachinePool") as unknown as MachinePoolObject,
+        CAPTURE,
+        new StatusMemo(),
+      );
+
+      expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+      expect(details.facts).toEqual([]);
+      expect({ ...row, inputs: undefined }).toEqual({ ...page, inputs: undefined });
+      expect(row.pending).toBe("pending" in options);
+      expect(row.status).toBe(view.statuses.get(POOL)?.status);
+    }
+  });
+
+  it("says which inputs of the model the tree gave it", () => {
+    const given = { cluster: "given", machines: "given", healthChecks: "given", controllers: "not-read" };
+
+    expect(poolOf(detailsOf(stateView(STATE), POOL)).row.inputs).toEqual(given);
+    expect(
+      poolOf(detailsOf(stateView(STATE, { providers: providersOf(source("deployments", [])) }), POOL)).row.inputs,
+    ).toEqual({ ...given, controllers: "given" });
+    expect(
+      poolOf(detailsOf(stateView(STATE, { failures: { "cluster.x-k8s.io/Machine": [REFUSED] } }), POOL)).row.inputs,
+    ).toEqual({ ...given, machines: "not-read" });
+  });
+
+  it("holds how the tree read its infrastructure pool, and the nodes of the two objects that it names", () => {
+    const pool = poolOf(detailsOf(stateView(STATE), POOL));
+
+    expect(pool.infrastructure).toMatchObject({ state: "found", object: { kind: "DevMachinePool" } });
+    expect(pool.references).toEqual({ bootstrap: CONFIG, infrastructure: INFRASTRUCTURE });
+    // An object that the tree could not read has a node all the same, which says why.
+    const refused = poolOf(
+      detailsOf(stateView(STATE, { failures: { "infrastructure.cluster.x-k8s.io/DevMachinePool": [REFUSED] } }), POOL),
+    );
+
+    expect(refused.infrastructure).toMatchObject({ state: "unread" });
+    expect(refused.references.infrastructure).toBe(INFRASTRUCTURE);
+    // A pool whose user gave the bootstrap data names no bootstrap config.
+    const own = changed((given) => {
+      given.spec.template.spec.bootstrap = { dataSecretName: "mine" };
+    });
+
+    expect(poolOf(detailsOf(own, POOL)).references).toEqual({ bootstrap: undefined, infrastructure: INFRASTRUCTURE });
+  });
+
+  it("hands on what the tree computed for each node, by its identity, and nothing where the caller gives nothing", () => {
+    const view = stateView(STATE);
+    const node = view.tree.nodes.get(POOL) as ObjectNode;
+    const status = view.statuses.get(POOL);
+    const conditions = view.memo.conditions(node.object, status?.context ?? { now: CAPTURE }, status?.key ?? "");
+    const given = nodeDetailsOf(view.tree, node, { status, conditions, statusOf: (id) => view.statuses.get(id) });
+
+    expect(poolOf(given).statusOf(CONFIG)).toBe(view.statuses.get(CONFIG));
+    expect(poolOf(given).statusOf(CONFIG)).toBeDefined();
+    expect(poolOf(given).statusOf("none")).toBeUndefined();
+    expect(poolOf(detailsOf(view, POOL)).statusOf(CONFIG)).toBeUndefined();
+  });
+
+  it("is that of a MachinePool that the tree evaluated alone: no other kind has it, nor a pool that is not evaluated yet", () => {
+    const view = stateView("healthy");
+    const deployment = detailsOf(view, "cluster.x-k8s.io/MachineDeployment/freelens-capi-healthy-md-0-m9x7h");
+    const pools = stateView(STATE);
+
+    expect(deployment.machinePool).toBeUndefined();
+    expect(deployment.facts.length).toBeGreaterThan(0);
+    expect(detailsOf(view, machine(WORKER)).machinePool).toBeUndefined();
+    expect(
+      nodeDetailsOf(pools.tree, pools.tree.nodes.get(POOL) as ObjectNode, { status: undefined, conditions: undefined })
+        .machinePool,
+    ).toBeUndefined();
+  });
+
+  it("has a Status section that names no summary, with the Machines that are not Ready as its issues, and its phase", () => {
+    const section = sectionOf(stateView(STATE));
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark?.word).toBe("Unhealthy");
+    expect(section.restsOn).toEqual({ text: "0 of 1 Machines available", tooltip: [] });
+    expect(section.summary).toBeUndefined();
+    expect(section.issues).toMatchObject([
+      { form: "machine", name: "worker-c6khcq", condition: { type: "Ready", status: "False" } },
+    ]);
+    expect(section.phase).toEqual({
+      written: "ScalingUp",
+      deprecated: false,
+      remark: "The project tells no software to decide on the phase of a MachinePool.",
+    });
+  });
+
+  it("says in that section that a deleting pool has no health, and the failure of its deprecated status", () => {
+    const deleting = sectionOf(
+      changed((pool) => {
+        pool.metadata.deletionTimestamp = "2025-12-31T23:59:47Z";
+      }),
+    );
+    const failed = sectionOf(
+      changed((pool) => {
+        pool.status.deprecated.v1beta1.failureReason = "CreateError";
+        pool.status.deprecated.v1beta1.failureMessage = "no capacity";
+      }),
+    );
+
+    expect(deleting.health.none).toBe("deleting");
+    expect(deleting.restsOn).toEqual({
+      text: "N/A",
+      tooltip: [{ text: "No health: the MachinePool is deleting", indentation: 0 }],
+    });
+    expect(deleting.activities.map(({ name }) => name)).toEqual(["Deleting"]);
+    expect(failed.failure).toEqual({ reason: "CreateError", message: "no capacity" });
+    expect(sectionOf(stateView(STATE)).failure).toBeUndefined();
   });
 });
 
