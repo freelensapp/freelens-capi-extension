@@ -15,6 +15,7 @@ import { kamajiCluster, podQuota } from "./manifests.mts";
 import {
   condition,
   deleting,
+  fixtureRelease,
   hostFacts,
   is,
   list,
@@ -26,6 +27,7 @@ import {
   paragraph,
   snapshot,
   until,
+  unwrapped,
 } from "./states.mts";
 
 import type { PinnedFile } from "./downloads.mts";
@@ -767,6 +769,28 @@ export function readmeRecords(readme: string): { row: DescribedRow; digests: Map
     digests: new Map(
       [...readme.matchAll(/^- `([a-z0-9.-]+\.yaml)`: `([0-9a-f]{64})`$/gm)].map((match) => [match[1], match[2]]),
     ),
+  };
+}
+
+// The versions that the README of a Kamaji set names, read back from its text: the set keeps those that wrote it when the
+// pins move (SPEC-0028, "Notes and deviations", the amendment of 2026-12-25). `upgradeTo` and `refused` are there only
+// for the set whose text names each. It throws when the text lacks one of the four that every set names.
+export function kamajiReadmeVersions(
+  readme: string,
+): Pick<KamajiVersions, "clusterApi" | "provider" | "kamaji" | "tenant"> & Partial<KamajiVersions> {
+  const text = unwrapped(readme);
+  const releases = /the Kamaji control plane provider `([^`]+)` and Kamaji `([^`]+)`/.exec(text);
+  const tenant = /the tenant made at Kubernetes `([^`]+)`/.exec(text)?.[1];
+  const changed = /`spec\.version` of the KamajiControlPlane is changed to `([^`]+)`(, a minor above)?/.exec(text);
+
+  ensure(releases, "The README names no release of the Kamaji provider and of Kamaji");
+  ensure(tenant, "The README names no Kubernetes of its tenant");
+  return {
+    clusterApi: fixtureRelease(readme),
+    provider: releases[1],
+    kamaji: releases[2],
+    tenant,
+    ...(changed && (changed[2] ? { refused: changed[1] } : { upgradeTo: changed[1] })),
   };
 }
 

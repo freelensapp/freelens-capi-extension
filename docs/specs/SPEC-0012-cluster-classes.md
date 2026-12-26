@@ -3888,3 +3888,52 @@ Decided while correcting what the first runs of the sessions found, on
   300 px on the fixtures, for the metadata of the host: the names of the managed
   fields of an object do not wrap. The session leaves those metadata out, and
   fails when anything else makes the drawer scroll.
+
+Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+under the delegation for M2.
+
+The model types what `v1.15` adds to a class, as "The model of a ClusterClass"
+has it for the move to that release: the inline template of a part, `template`,
+with its `apiVersion` and its `kind`, beside a `templateRef` that is no longer
+required, since a part has the one or the other
+(cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:156-171, 1554-1620,
+1670-1687), and the `unhealthyExpressions` of the checks of the control plane
+and of a class of MachineDeployments, each an `expression` and a `message`
+(cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:322-330, 620-628),
+which the class of the quick start sets. The list and the details still read the
+template of a part as plain data, through `classTemplateOf`, which gives nothing
+for a value that is not of either shape.
+
+- **The health check of a class** ("The details of a ClusterClass", 6 and 7) has
+  one line more, "Expressions: <n>", after its Node conditions and its Machine
+  conditions, when it has any. That section was written for the two lists of
+  `v1.14.4`, and the quick start of `v1.15.1` gives its control plane expressions
+  alone, so the row said 0 and 0, as of a check that looks at nothing. It counts
+  them, as it does the conditions, and shows neither an expression nor its
+  message, which are free text: they are of SPEC-0013.
+
+On what `test/fixture-coherence.ts` checks:
+
+- In a set whose README names `v1.15` or a later release, a MachineHealthCheck
+  counts as healthy each Machine whose `HealthCheckSucceeded` is `True` and that
+  is not being deleted, one on its way to unhealthy included, as the controller
+  of that release does, whatever its checks
+  (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449).
+  The one of `v1.14.4` leaves that one out
+  (core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:385-418),
+  and so does the check of a set of that release. The rule goes by the release
+  of the set and not by the fields of the check: the quick start of `v1.15.1`
+  gives a check with `unhealthyExpressions` to a control plane
+  (cluster-api-v1.15.1:test/infrastructure/docker/templates/clusterclass-quick-start.yaml:18),
+  and one with the lists of conditions to a MachineDeployment
+  (cluster-api-v1.15.1:test/infrastructure/docker/templates/clusterclass-quick-start.yaml:43-52),
+  and the controller counts both in the same way. The expressions are not
+  evaluated.
+- Only a MachinePool whose provider keeps Machines has the condition
+  `MachinesUpToDate`, and it is `True` when that of each Machine is, and while
+  there is none.
+
+The DevMachinePool of `topology-states` (P15) has the status that the
+development provider of `v1.15.1` writes, since the definition of that release
+refuses `status.ready`; the rest of the set stays as `v1.14.4` writes it
+(SPEC-0002, "Notes and deviations").

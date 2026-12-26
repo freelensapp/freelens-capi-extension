@@ -9,7 +9,7 @@ A capture would have to catch a scale, a deletion and a provisioning in flight,
 and the development provider keeps Machines for every pool of its own. This set
 is written by hand, as synthetic objects, and is no capture.
 
-Each status is the one that the controllers of Cluster API `v1.14.4` write for
+Each status is the one that the controllers of Cluster API `v1.15.1` write for
 the state, each condition with its type, status, reason and message as their
 code builds them, each counter as it counts them, with the feature gate
 `RuntimeSDK` off, which is its default. The lines named below are those of the
@@ -26,7 +26,7 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
 
 - Each has a DevMachinePool, which lists the provider IDs that the pool copies
   into `spec.providerIDList`, and the replicas that it copies into
-  `status.replicas` (`mp/machinepool_controller_phases.go:317-329`), and a
+  `status.replicas` (`mp/machinepool_controller_phases.go:406-424`), and a
   KubeadmConfig, but for the one that is provisioning. The provider IDs, the
   names of the Nodes and their identifiers are made up. The lists are in no
   order of their names, so that a view that sorts them shows it.
@@ -34,12 +34,12 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
   pool alone. For the seven others the controller keeps no Machine: Ready and
   Available copy `status.replicas`, Up to date copies `spec.replicas`, and
   `status.versions` counts the kubelets of the Nodes of `status.nodeRefs`
-  (`mp/machinepool_controller_status.go:51-60`, `81-107`). The development
+  (`mp/machinepool_controller_status.go:55-64`, `85-111`). The development
   provider sets the field always: these pools stand for another provider.
 - The deprecated `readyReplicas` and `availableReplicas` count the Nodes that
   are ready, all of them here, and `unavailableReplicas`, 0 for each, is left
   out (`mp/machinepool_controller_noderef.go:134-142`). The phase compares
-  `spec.replicas` with the first (`mp/machinepool_controller_phases.go:69-99`).
+  `spec.replicas` with the first (`mp/machinepool_controller_phases.go:76-106`).
 - `ReplicasReady` compares `status.replicas`, that count and the number of
   references, and not `spec.replicas`: it is `True` on every pool that lists a
   provider ID, on those that scale too
@@ -52,8 +52,8 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
   their objects the annotations of the templates that they are clones of; the
   five others were made by a user, and the controller gives them the label of
   the Cluster and an owner reference to it, and to their two objects a
-  controller reference to the pool (`mp/machinepool_controller.go:239-257`;
-  `mp/machinepool_controller_phases.go:131-142`).
+  controller reference to the pool (`mp/machinepool_controller.go:246-263`;
+  `mp/machinepool_controller_phases.go:142-153`, `192-203`).
 
 ## The pools
 
@@ -70,10 +70,10 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
 
 - **The one that is deleting.** The controller of the MachinePool asks for the
   deletion of its two objects in one pass
-  (`mp/machinepool_controller.go:310-345`). The finalizer of the DevMachinePool
+  (`mp/machinepool_controller.go:317-357`). The finalizer of the DevMachinePool
   holds it, so it carries a `deletionTimestamp`, and the pool keeps the
   counters, the versions and the references that it had: the controller writes
-  none of them while it deletes (`mp/machinepool_controller_status.go:35-38`;
+  none of them while it deletes (`mp/machinepool_controller_status.go:37-40`;
   `mp/machinepool_controller_noderef.go:60-63`). Its KubeadmConfig has no
   finalizer, so a real one is gone at once. The set keeps it, not deleting: once
   it is gone the topology controller cannot read the pool, and writes
@@ -87,19 +87,22 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
   `False` `NotReady`, and `ReplicasReady`, which `Ready` sums, `False` with the
   same reason, both with the message "Waiting for the instances of the pool".
   That message and that reason of `ReplicasReady` are made up: the development
-  provider writes `ReplicasReady` only once it is `True`
-  (`test/infrastructure/docker/internal/controllers/backends/docker/dockermachinepool_backend.go:130-137`).
+  provider writes `ReplicasReady` only once it is `True`, and with it
+  `status.initialization.provisioned`, which is not there before
+  (`test/infrastructure/docker/reconcilers/backends/docker/dockermachinepool_backend.go:131-138`).
   The controller stops there, before it takes the provider IDs and the replicas
-  (`mp/machinepool_controller_phases.go:312-315`), so there is no
+  (`mp/machinepool_controller_phases.go:399-404`), so there is no
   `status.replicas`, no `readyReplicas` and no `availableReplicas`, while
-  `upToDateReplicas` copies `spec.replicas`; and with no provider ID it counts
-  no Node, so there is no deprecated counter and no `ReplicasReady`
-  (`mp/machinepool_controller_noderef.go:104-107`). `BootstrapReady` is `True`
-  for the Secret of a user (`mp/machinepool_controller_phases.go:240-244`).
+  `upToDateReplicas` copies `spec.replicas`. Once it reaches the workload
+  cluster, it finds as many replicas as references and ready Nodes, 0 of each:
+  it marks the deprecated `ReplicasReady` `True` and counts no Node, so there is
+  no deprecated counter (`mp/machinepool_controller_noderef.go:72-96`).
+  `BootstrapReady` is `True` for the Secret of a user
+  (`mp/machinepool_controller_phases.go:310-316`).
   - `InfrastructureReady` mirrors `Ready` of the DevMachinePool. That one is a
     condition of today and has no severity, and the mirror adds none
     (`util/conditions/deprecated/v1beta1/unstructured.go:45-76`;
-    `util/conditions/deprecated/v1beta1/getter.go:222-247`).
+    `util/conditions/deprecated/v1beta1/getter.go:209-234`).
   - The deprecated `Ready` of the pool is `True`. The summary orders the
     conditions by status and severity, a `False` with no severity is in none of
     its cases and comes after a `True`, and the first group decides
@@ -107,10 +110,13 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
     SPEC-0010 expected `False` there.
 - **The one with no Machine yet.** With a kind set, Ready, Available and Up to
   date count its Machines, 0 of each, and there is no version to report
-  (`mp/machinepool_controller_status.go:62-78`;
-  `internal/util/version/version.go:65-68`). The development provider counts its
-  own machines as the replicas, so it would never report 2 with none: this pool
-  too stands for another provider.
+  (`mp/machinepool_controller_status.go:66-82`;
+  `internal/util/version/version.go:65-68`). It alone has the condition
+  `MachinesUpToDate`, `True` `NoReplicas`: the controller writes it on a pool
+  whose provider keeps Machines, and takes it away from any other
+  (`mp/machinepool_controller_status.go:113-145`). The development provider
+  counts its own machines as the replicas, so it would never report 2 with none:
+  this pool too stands for another provider.
 
 ## The Cluster
 
@@ -128,8 +134,8 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
   `exp/topology/desiredstate/desired_state.go:148-178`;
   `core/reconcilers/topology/cluster/status.go:212-233`, `280-284`). The control
   plane and every pool ask the version of the topology, so there is no plan of
-  an upgrade (`exp/topology/desiredstate/upgrade_plan.go:105-108`), and no
-  annotation of its step (`desired_state.go:768-784`). `Available` stays `True`
+  an upgrade (`exp/topology/desiredstate/upgrade_plan.go:106-109`), and no
+  annotation of its step (`desired_state.go:778-794`). `Available` stays `True`
   and repeats the message, as in `upgrading`.
 - `spec.topology.workers.machinePools` holds two entries, `scaling-up` and
   `two-versions`, both of the class `default-worker`.
@@ -139,14 +145,16 @@ MachinePool, with its DevMachinePool and its KubeadmConfig, and adds these.
 Every time is written as its offset from `2026-01-01T00:00:00Z`, as in every set
 of the fixtures. No real Cluster would have 44 Nodes ready within two minutes of
 its creation, nor workers ready before the network of its control plane: the
-times are those of `machine-pool-without-machines`, with the pools of a user 15
+times are those of `machine-pool-without-machines`, and that of
+`MachinesUpToDate` the one of `machine-pools`, with the pools of a user 15
 seconds after the Cluster, and the pause and the deletion 3 seconds before the
 time of the set. The scripts write the status of the pool that is deleting, and
 of its DevMachinePool, before they delete them, so on the cluster of the
 definitions its deletion is of the moment of the apply.
 
 The other changes of a capture are those of `machine-pool-without-machines`. A
-new capture of `machine-pools` does not change this set.
+new capture of `machine-pools` does not change this set: it is written from it
+again, in the same way, when the definitions of a new release refuse it.
 `pnpm e2e:fixtures:up machine-pool-states` applies it to the cluster of the
 definitions, and `pnpm e2e:fixtures:check machine-pool-states` applies it, reads
 it back and compares it with its files.

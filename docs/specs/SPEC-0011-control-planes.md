@@ -3651,9 +3651,14 @@ to a control plane. Decided while implementing under the delegation for M2, on
   | --------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------- |
   | The 13 whose one member is healthy and does nothing                                                 | None: the reasons show too            | 323 to 338 px    |
   | `control-plane-external-etcd`, with no column of etcd                                               | None                                  | 261 px           |
-  | `paused`, `machine-states`, `machine-pools`, `machine-pool-states`, `machine-pool-without-machines` | The reasons                           | 367 to 404 px    |
+  | `paused`, `machine-states`, `machine-pools`, `machine-pool-states`, `machine-pool-without-machines` | The reasons                           | 367 to 398 px    |
   | `control-plane-single`, `scaling-up`                                                                | The reasons, the version and the name | 567 and 573 px   |
   | `provisioning`, `control-plane-remediating`, `scaling-up-held`, `upgrading`, `topology-pending`     | All four                              | 573 to 636 px    |
+
+  The three sets of the MachinePools asked for 404 px until they were captured,
+  or written, again at `v1.15.1` of Cluster API (SPEC-0002, "Notes and
+  deviations"), which gave their Machine a name with a narrower end; the steps
+  are the same.
 
   The widest floor, that of `topology-pending`, is 701 px of the drawer, under
   the 725 px of P10. At 725 px its columns ask for 49 px for the Machine, 98 px

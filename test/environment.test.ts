@@ -85,6 +85,7 @@ import {
   HOST_BOOT_ID,
   HOST_CAPACITY,
   HOST_KERNEL,
+  holdsHostCapacity,
   isTime,
   KAMAJI_RESOURCES,
   PROBE_TIME_WORDS,
@@ -117,6 +118,7 @@ import {
   KAMAJI_CLUSTER,
   KAMAJI_STATES,
   kamajiReadme,
+  kamajiReadmeVersions,
   nextMinor,
   readmeRecords,
 } from "../e2e/scripts/kamaji.mts";
@@ -144,7 +146,14 @@ import {
   s7Clusters,
   s7ClusterWithNoReference,
 } from "../e2e/scripts/manifests.mts";
-import { kubernetesMinor, PINS_FILE, parsePins, parseWorkflowPins, readPins } from "../e2e/scripts/pins.mts";
+import {
+  compareReleases,
+  kubernetesMinor,
+  PINS_FILE,
+  parsePins,
+  parseWorkflowPins,
+  readPins,
+} from "../e2e/scripts/pins.mts";
 import { FREELENS_RELEASE } from "../e2e/scripts/pre-review-report.mts";
 import { isKamajiState, PENDING_SETS, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
@@ -160,6 +169,7 @@ import {
   DISABLE_MACHINE_CREATE,
   FIXTURE_STATES,
   fixtureReadme,
+  fixtureRelease,
   HAND_WRITTEN_STATES,
   healthChecksPending,
   MINUTES_TO_HEALTHY,
@@ -168,6 +178,7 @@ import {
   pausedRevisionRecord,
   REVISION,
   ROLLOUT_AFTER_EXPIRED,
+  readmeVersions,
   rolloutAfterRefusal,
   rolloutStatesMissed,
   rolloutStatesPending,
@@ -195,7 +206,7 @@ import type { Fetch, PinnedFile } from "../e2e/scripts/downloads.mts";
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 import type { ConntrackHost } from "../e2e/scripts/host.mts";
 import type { KamajiProject, KamajiState } from "../e2e/scripts/kamaji.mts";
-import type { RealProject } from "../e2e/scripts/states.mts";
+import type { FixtureState, RealProject } from "../e2e/scripts/states.mts";
 
 const root = join(import.meta.dirname, "..");
 const pinsText = readFileSync(join(root, PINS_FILE), "utf8");
@@ -1982,6 +1993,9 @@ describe("the cleaning of a captured object", () => {
     // A template that its controller has not reconciled yet has no capacity, and gets none.
     expect(cleanObject(template(), 0).object.status).toBeUndefined();
     expect(cleanObject(template({}), 0).object.status).toEqual({});
+    // A kind that the development provider no longer has.
+    expect(holdsHostCapacity(template())).toBe(true);
+    expect(holdsHostCapacity({ ...template(), kind: "DockerMachineTemplate" })).toBe(false);
   });
 
   it("keeps the finalizers of the project, without the one of the scripts", () => {
@@ -3467,6 +3481,9 @@ describe("the objects that a session applies to a namespace of its own", () => {
 
 describe("the fixture sets of the repository", () => {
   const setsFolder = join(root, FIXTURES_FOLDER);
+  // The versions of Kubernetes of the objects of a set, asked and reported.
+  const versionsOf = (objects: readonly KubeObject[]) =>
+    objects.flatMap(({ spec, status }) => [spec?.version, status?.version]).filter((each) => each !== undefined);
 
   it.each(SET_STATES.map((state) => [state.name, state]))(
     "%s is written as the scripts write it, in its namespace, with every owner and nothing that a capture leaves out",
@@ -3505,17 +3522,95 @@ describe("the fixture sets of the repository", () => {
     const folder = join(setsFolder, state.name);
     const readme = readFileSync(join(folder, "README.md"), "utf8");
     const { clusterApi } = readPins(root).pins;
+    // The versions that the set names, not those of the pins: it keeps the ones that wrote it when the pins move
+    // (SPEC-0002, "Notes and deviations", the decision of 2026-12-25). Only that of an upgrade names `upgradeFrom`, which
+    // the README of another does not use.
+    const versions = {
+      upgradeFrom: clusterApi.workloadKubernetesUpgradeFrom,
+      ...readmeVersions(readme),
+    };
     // What a capture left out of A3 is not in the files any more: the README is what says it.
     const leftOut = [
       ...(/What SPEC-0001 A3 forbids showing is left out:([^]*)$/.exec(readme)?.[1] ?? "").matchAll(/`([^`]+)`/g),
     ].map((match) => match[1]);
 
-    expect(readme).toBe(
-      fixtureReadme(state, readFixtureSet(folder), leftOut, {
-        clusterApi: clusterApi.version,
-        kubernetes: clusterApi.workloadKubernetesVersion,
-        upgradeFrom: clusterApi.workloadKubernetesUpgradeFrom,
-      }),
+    expect(readme).toBe(fixtureReadme(state, readFixtureSet(folder), leftOut, versions));
+    // The text alone gives the versions above, so the objects hold them: each is that of one of them.
+    expect(versionsOf(readFixtureSet(folder))).toEqual(
+      expect.arrayContaining(
+        Object.entries(readmeVersions(readme)).flatMap(([of, it]) => (of === "clusterApi" ? [] : [it])),
+      ),
+    );
+  });
+
+  // The definitions of the pins are not in the repository, and `e2e:fixtures:check` is what asks them of every field:
+  // this holds the one field of the sets that those of v1.15 no longer have, which stops the apply at its set.
+  it("has no DevMachinePool with status.ready, which the definition of v1.15 refuses (SPEC-0002, Notes and deviations)", () => {
+    const pools = SET_STATES.flatMap((state) =>
+      readFixtureSet(join(setsFolder, state.name))
+        .filter((object) => object.kind === "DevMachinePool")
+        .map((object) => [state.name, object.status && "ready" in object.status]),
+    );
+
+    expect(pools.sort()).toEqual([
+      ...Array.from({ length: 8 }, () => ["machine-pool-states", false]),
+      ["machine-pool-without-machines", false],
+      ["machine-pools", false],
+      ["no-status", undefined],
+      ["topology-states", false],
+    ]);
+  });
+
+  it("names in the README of every set the release that wrote it, that of the pins or an earlier one, never a later one", () => {
+    const pinned = readPins(root).pins.clusterApi.version;
+    const accepted = (release: string) => compareReleases(release, pinned) <= 0;
+    const releases = Object.fromEntries(
+      SET_STATES.map((state) => [
+        state.name,
+        fixtureRelease(readFileSync(join(setsFolder, state.name, "README.md"), "utf8")),
+      ]),
+    );
+    const at = (release: string) => Object.keys(releases).filter((name) => releases[name] === release);
+
+    expect(accepted(pinned)).toBe(true);
+    expect(accepted("v1.14.4")).toBe(true);
+    expect(accepted(pinned.replace(/\d+$/, (patch) => String(Number(patch) + 1)))).toBe(false);
+    expect(Object.entries(releases).filter(([, release]) => !accepted(release))).toEqual([]);
+    // The sets by release: one captured again, or written again, is a deliberate change of this list.
+    expect(at("v1.15.1").sort()).toEqual(["machine-pool-states", "machine-pool-without-machines", "machine-pools"]);
+    expect(at("v1.14.4")).toHaveLength(SET_STATES.length - 3);
+  });
+
+  it.each(["healthy", "upgrading", "no-status"])(
+    "reads back from the README that the scripts write for %s the versions that it was given",
+    (name) => {
+      const state = FIXTURE_STATES.find((each) => each.name === name) as FixtureState;
+      const given = { clusterApi: "v1.2.3", kubernetes: "v1.50.1", upgradeFrom: "v1.49.2" };
+      const readme = fixtureReadme(state, readFixtureSet(join(setsFolder, name)), [], given);
+      const { upgradeFrom, ...others } = given;
+
+      const read = name === "upgrading" ? { ...others, upgradeFrom } : others;
+
+      expect(readmeVersions(readme)).toEqual(read);
+      // What comes before the release says how the state is reached, and may name another Kubernetes.
+      expect(
+        readmeVersions(
+          `From one made at Kubernetes \`v1.0.1\`, upgrading to \`v1.1.1\`, at Kubernetes \`v1.1.1\`.\n\n${readme}`,
+        ),
+      ).toEqual(read);
+      expect(() => readmeVersions(readme.replace("`v1.2.3`", "at a release"))).toThrow(
+        "The README names no release of Cluster API",
+      );
+      expect(() => readmeVersions(readme.replaceAll("Kubernetes", "the version"))).toThrow(
+        "The README names no Kubernetes of its objects",
+      );
+    },
+  );
+
+  it("refuses a README that names two releases of Cluster API, and reads one whose lines break between its words", () => {
+    expect(fixtureRelease("written by the controllers of Cluster\nAPI\n`v1.2.3`")).toBe("v1.2.3");
+    expect(() => fixtureRelease("Cluster API `v1.2.3`, then Cluster API `v1.2.4`")).toThrow(
+      "The README names more than one release of Cluster API: v1.2.3, v1.2.4",
     );
   });
 
@@ -3532,23 +3627,54 @@ describe("the fixture sets of the repository", () => {
       // The run and the row are records of the capture, which the README alone holds.
       const run = /Captured by the run (\S+) of the workflow/.exec(readme.replace(/\n(?!\n|- )/g, " "))?.[1];
 
+      expect(versionsOf(objects)).toContain(kamajiReadmeVersions(readme).tenant);
       expect(run).toMatch(
         /^https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/actions\/runs\/\d+\/attempts\/\d+$/,
       );
       expect(readme).toBe(
         kamajiReadme(state, objects, leftOut, {
+          // The versions that the set names, not those of the pins (SPEC-0028, "Notes and deviations", the amendment of
+          // 2026-12-25). `upgradeTo` and `refused` are named by one set each, and no other README uses them.
           versions: {
-            clusterApi: pins.clusterApi.version,
-            provider: pins.kamajiProvider.version,
-            kamaji: pins.kamaji.version,
-            tenant: pins.clusterApi.workloadKubernetesUpgradeFrom,
             upgradeTo: pins.clusterApi.workloadKubernetesVersion,
             refused: nextMinor(pins.clusterApi.workloadKubernetesVersion),
+            ...kamajiReadmeVersions(readme),
           },
           run,
           row: readmeRecords(readme).row,
           files: fixtureFiles(objects),
         }),
+      );
+    },
+  );
+
+  it.each(["kamaji-healthy", "kamaji-upgrading", "kamaji-version-refused"])(
+    "reads back from the README that the scripts write for %s the versions that it was given (SPEC-0028, P6)",
+    (name) => {
+      const state = KAMAJI_STATES.find((each) => each.name === name) as KamajiState;
+      const folder = join(setsFolder, name);
+      const objects = readFixtureSet(folder);
+      const always = { clusterApi: "v1.2.3", provider: "v0.4.5", kamaji: "26.7.8-edge", tenant: "v1.49.2" };
+      const readme = kamajiReadme(state, objects, [], {
+        versions: { ...always, upgradeTo: "v1.50.1", refused: "v1.51.0" },
+        run: "https://github.com/freelensapp/freelens-capi-extension/actions/runs/1/attempts/1",
+        row: readmeRecords(readFileSync(join(folder, "README.md"), "utf8")).row,
+        files: fixtureFiles(objects),
+      });
+
+      expect(kamajiReadmeVersions(readme)).toEqual({
+        ...always,
+        ...(name === "kamaji-upgrading" && { upgradeTo: "v1.50.1" }),
+        ...(name === "kamaji-version-refused" && { refused: "v1.51.0" }),
+      });
+      expect(() => kamajiReadmeVersions(readme.replaceAll("`v1.2.3`", "at a release"))).toThrow(
+        "The README names no release of Cluster API",
+      );
+      expect(() => kamajiReadmeVersions(readme.replaceAll("`26.7.8-edge`", "at a release"))).toThrow(
+        "The README names no release of the Kamaji provider and of Kamaji",
+      );
+      expect(() => kamajiReadmeVersions(readme.replaceAll("`v1.49.2`", "at a version"))).toThrow(
+        "The README names no Kubernetes of its tenant",
       );
     },
   );
@@ -4223,6 +4349,11 @@ describe("the kinds that the scripts read in a namespace", () => {
   it("are those that a capture reads each kind cluster of the scripts with, never those of another one (SPEC-0028, P6)", () => {
     expect(TIERS.map((tier) => tier.name)).toEqual(Object.keys(TIER_RESOURCES));
     for (const tier of TIERS) expect(namespaceReader(tier).resources, tier.name).toEqual(TIER_RESOURCES[tier.name]);
+  });
+
+  it("hold no kind Docker* of the development provider, which Cluster API v1.15 no longer has", () => {
+    expect(FIXTURE_RESOURCES.filter((resource) => resource.startsWith("dev")).length).toBeGreaterThan(0);
+    expect(FIXTURE_RESOURCES.filter((resource) => resource.startsWith("docker"))).toEqual([]);
   });
 
   it("are those of the cluster that a command reads, each kind cluster of the scripts with its own (SPEC-0028, P6)", () => {

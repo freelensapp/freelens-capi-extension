@@ -289,7 +289,7 @@ describe("a MachinePool (P10)", () => {
     expect(healthOf(machinePools.machinePool, { machines })).toEqual({
       health: "Unhealthy",
       restsOn: { form: "replicas", available: 0, replicas: 1 },
-      issues: [{ form: "machine", name: "worker-c6khcq", condition: expect.objectContaining({ type: "Ready" }) }],
+      issues: [{ form: "machine", name: "worker-bpnyd0", condition: expect.objectContaining({ type: "Ready" }) }],
     });
   });
 
@@ -299,7 +299,7 @@ describe("a MachinePool (P10)", () => {
 
     expect(healthOf(counted, { machines })).toMatchObject({
       health: "Degraded",
-      issues: [{ form: "machine", name: "worker-c6khcq" }],
+      issues: [{ form: "machine", name: "worker-bpnyd0" }],
     });
   });
 

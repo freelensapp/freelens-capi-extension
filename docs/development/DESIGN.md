@@ -265,8 +265,11 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   host; its place, the node above it and the field by which it was found, or
   why no rule placed it; its status, as those of a Cluster show theirs; its
   facts, those of its kind and, for an object of a provider, the field of its
-  contract that says it is ready and the link to the details of the host; and
-  its conditions, each with its weight (SPEC-0005, P17). A Machine, a
+  contract that says it is ready, which for an infrastructure machine pool is
+  the one of its two fields that answered, or, at `v1beta2`, both when
+  neither is set (SPEC-0003, "Notes and deviations"), and the link to the
+  details of the host; and its conditions, each with its weight (SPEC-0005,
+  P17). A Machine, a
   MachineDeployment and a MachinePool show the sections of the details of their
   own page in the place of those facts, one content in every place (SPEC-0008,
   P1; SPEC-0009, P7; SPEC-0010, P1), and so does a KubeadmControlPlane, whose
