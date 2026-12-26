@@ -11,7 +11,7 @@
 import { compareKubernetesVersions, parseKubernetesVersion } from "../parsers/kubernetes-version";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
 import { classReferenceOf, contractReferenceOf } from "./references";
-import { ACTIVITY_ORDER } from "./words";
+import { ACTIVITY_ORDER, caNotInjectedSentence } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
@@ -425,6 +425,8 @@ function causeOf(mark: FreshnessMark, readOnce: number | undefined): FreshnessCa
       };
     case "Workload cluster unreachable":
       return { cause: mark.cause, detail: undefined, since: timeOf(mark.since) };
+    case "CA not injected":
+      return { cause: mark.cause, detail: caNotInjectedSentence(mark.secret), since: undefined };
   }
 }
 

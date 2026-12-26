@@ -6,10 +6,13 @@
 // provider, which the cases read in each role, and no IPAddressClaim with a status nor any object of the operator,
 // since the test environment has no IPAM provider and installs with clusterctl: those are written from the schemas of
 // the release and of the operator, with the wait for the core provider before and after its threshold, the activity
-// and the tone of the health.
+// and the tone of the health. And the wait of an IPAddressClaim for its address (SPEC-0015, P6): the activity, its
+// state for each reason, and its tone around its threshold and the floor of its Cluster.
 
 import { describe, expect, it } from "vitest";
 import {
+  at,
+  CAPTURE,
   contextOf,
   healthy,
   machinePools,
@@ -18,6 +21,7 @@ import {
   withAddedCondition,
   withCondition,
   withMetadata,
+  withSpec,
   withStatus,
 } from "../../../test/status-objects";
 import { statusOf } from "./index";
@@ -74,6 +78,165 @@ describe("an IPAddressClaim (P13)", () => {
 
       expect(status.health).toMatchObject({ health: "Unknown", restsOn: { form: "address", address: undefined } });
       expect(status.notes).toContainEqual({ code: "field-unreadable", field });
+    }
+  });
+});
+
+describe("the wait of an IPAddressClaim for its address (SPEC-0015, P6)", () => {
+  const AGE = 300;
+  const waiting = withMetadata(withSpec(noStatus.ipAddressClaim, { clusterName: "freelens-capi-healthy" }), {
+    creationTimestamp: at(-AGE),
+  });
+  const reported = (status: string, reason: string, more: Record<string, unknown> = {}) =>
+    withStatus(waiting, { conditions: [condition("Ready", status, reason)], ...more });
+  // The Cluster of healthy, created so many seconds before the capture.
+  const cluster = (age: number) => withMetadata(healthy.cluster, { creationTimestamp: at(-age) });
+  const read = (object: KubeObjectData, context: Partial<StatusContext> = {}) =>
+    statusOf(
+      object,
+      contextOf({
+        cluster: cluster(7200),
+        provider: "ipam-test",
+        controllers: { "ipam-test": { available: true } },
+        ...context,
+      }),
+    );
+  const deprecated = { v1beta1: { conditions: [{ type: "Ready", status: "False", severity: "Info" }] } };
+
+  it.each([
+    ["no status", waiting],
+    ["a status with no condition", withStatus(waiting, { conditions: [] })],
+    ["the conditions of v1beta1 alone", withStatus(waiting, { deprecated })],
+    ["Ready True and no address", reported("True", "Ready")],
+    ["an empty name", withStatus(waiting, { addressRef: { name: "" } })],
+  ])("is Provisioning from its creation, and nothing unread, with %s", (_, object) => {
+    const { activities, notes } = read(object);
+
+    expect(notes).toEqual([]);
+    expect(activities).toMatchObject({
+      state: "read",
+      idle: false,
+      unknown: false,
+      changesAt: CAPTURE + (600 - AGE) * 1000,
+      notes: [],
+    });
+    expect(activities.state === "read" ? activities.activities : []).toEqual([
+      {
+        name: "Provisioning",
+        state: "Progressing",
+        since: { state: "accepted", text: at(-AGE), instant: CAPTURE - AGE * 1000 },
+        threshold: { seconds: 600, passesAt: CAPTURE + (600 - AGE) * 1000 },
+        tone: "progress",
+        condition: undefined,
+        source: undefined,
+      },
+    ]);
+  });
+
+  it.each([
+    ["False", "AllocationFailed", "Blocked", "warning"],
+    ["False", "PoolNotReady", "Blocked", "warning"],
+    ["False", "PoolExhausted", "Blocked", "warning"],
+    ["False", "WaitingForAddress", "Progressing", "progress"],
+    // P6 names three reasons and no other: InternalError does not make the wait Unknown.
+    ["False", "InternalError", "Progressing", "progress"],
+    ["Unknown", "PoolExhausted", "Progressing", "progress"],
+  ])("with Ready %s for %s is %s", (status, reason, state, tone) => {
+    const { activities, health } = read(reported(status, reason));
+
+    expect(activities).toMatchObject({
+      unknown: false,
+      activities: [{ name: "Provisioning", state, tone, condition: status === "False" ? { reason } : undefined }],
+    });
+    // The health is that of its Ready, as before (SPEC-0003, P13).
+    expect(health.health).toBe(status === "False" ? "Unhealthy" : "Unknown");
+  });
+
+  it.each([
+    ["an address", withStatus(waiting, { addressRef: { name: "address" } }), "Healthy"],
+    ["an address and Ready True", reported("True", "Ready", { addressRef: { name: "address" } }), "Healthy"],
+    ["an address and Ready False", reported("False", "PoolExhausted", { addressRef: { name: "a" } }), "Unhealthy"],
+  ])("is over, and the claim Idle, with %s", (_, object, health) => {
+    const status = read(object);
+
+    expect(status.activities).toMatchObject({ activities: [], idle: true, unknown: false });
+    expect(status.health.health).toBe(health);
+  });
+
+  it("is over while the claim is deleting, which is then what it does", () => {
+    const { activities } = read(withMetadata(waiting, { deletionTimestamp: at(-60) }));
+
+    expect(activities).toMatchObject({ activities: [{ name: "Deleting" }], unknown: false });
+    expect(activities.state === "read" ? activities.activities : []).toHaveLength(1);
+  });
+
+  it("outlasts its threshold at 600 seconds, with a Cluster older than 30 minutes and with none", () => {
+    const toneAt = (object: KubeObjectData, now: number, context: Partial<StatusContext> = {}) => {
+      const { activities } = read(object, { now, ...context });
+
+      return activities.state === "read" ? activities.activities.map((activity) => activity.tone) : [];
+    };
+    const past = CAPTURE + (600 - AGE) * 1000;
+    const alone = withSpec(waiting, { clusterName: undefined });
+
+    expect(toneAt(waiting, past - 1)).toEqual(["progress"]);
+    expect(toneAt(waiting, past)).toEqual(["warning"]);
+    // With no Cluster there is no floor, even when the view gives one that is young.
+    expect(toneAt(alone, past - 1, { cluster: cluster(600) })).toEqual(["progress"]);
+    expect(toneAt(alone, past, { cluster: cluster(600) })).toEqual(["warning"]);
+    expect(read(alone, { cluster: undefined }).notes).toEqual([]);
+  });
+
+  it("is held to the 30 minutes of its Cluster, named by the field or by the label (P5)", () => {
+    const labelled = withMetadata(withSpec(waiting, { clusterName: undefined }), {
+      labels: { "cluster.x-k8s.io/cluster-name": "freelens-capi-healthy" },
+    });
+    const floor = CAPTURE + (1800 - 600) * 1000;
+
+    for (const object of [waiting, labelled]) {
+      const at30 = (now: number) => read(object, { now, cluster: cluster(600) }).activities;
+
+      expect(at30(floor - 1)).toMatchObject({ activities: [{ tone: "progress", threshold: { passesAt: floor } }] });
+      expect(at30(floor)).toMatchObject({ activities: [{ tone: "warning" }] });
+    }
+  });
+
+  it("is Blocked while the claim is paused by its Cluster, next to Paused (P33)", () => {
+    const { activities } = read(waiting, { cluster: withSpec(cluster(7200), { paused: true }) });
+
+    expect(activities).toMatchObject({
+      activities: [
+        { name: "Paused", state: "Progressing" },
+        { name: "Provisioning", state: "Blocked", tone: "warning" },
+      ],
+    });
+  });
+
+  it.each([
+    ["status.addressRef", { addressRef: "address" }],
+    ["status.addressRef.name", { addressRef: { name: 5 } }],
+    // The health rests on its Ready, and does not read the address.
+    ["status.addressRef", { addressRef: 5, conditions: [condition("Ready", "False", "PoolExhausted")] }],
+  ])("is not known, and noted once, when %s cannot be read", (field, status) => {
+    const claim = read(withStatus(waiting, status));
+
+    expect(claim.activities).toMatchObject({ activities: [], idle: false, unknown: true });
+    expect(claim.notes).toEqual([{ code: "field-unreadable", field }]);
+  });
+
+  it("is not known, and noted once, when the status cannot be read", () => {
+    const claim = read({ ...waiting, status: "ready" } as KubeObjectData);
+
+    expect(claim.activities).toMatchObject({ activities: [], idle: false, unknown: true });
+    expect(claim.notes).toEqual([{ code: "field-unreadable", field: "status" }]);
+  });
+
+  it("keeps Unknown next to the wait when the conditions or the spec cannot be read", () => {
+    for (const object of [withStatus(waiting, { conditions: "Ready" }), { ...waiting, spec: "spec" }]) {
+      expect(read(object as KubeObjectData).activities).toMatchObject({
+        activities: [{ name: "Provisioning" }],
+        unknown: true,
+      });
     }
   });
 });

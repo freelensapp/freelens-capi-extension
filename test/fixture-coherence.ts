@@ -1,6 +1,7 @@
 // What the objects of one fixture set say of each other, checked as the controllers of the release write it (SPEC-0012,
-// P15): the counters that an object adds up from others, the words and the times that it repeats, and the steps of an
-// upgrade, which a Cluster says in its plans, in a message and in an annotation. The status of a set captured from the
+// P15): the counters that an object adds up from others, the words and the times that it repeats, the steps of an
+// upgrade, which a Cluster says in its plans, in a message and in an annotation, and the claims and the addresses of an
+// IPAM provider, which name each other (SPEC-0015, P15). The status of a set captured from the
 // real project agrees by itself; that of a set written by hand agrees only where each number and each line was followed
 // to the object that it comes from.
 //
@@ -42,6 +43,7 @@ interface Counters {
 
 const NUMBERS = ["desiredReplicas", "replicas", "readyReplicas", "availableReplicas", "upToDateReplicas"] as const;
 const DEPRECATED = ["status", "deprecated", "v1beta1"] as const;
+const IPAM = "ipam.cluster.x-k8s.io/v1beta2";
 
 // The objects of a kind that have a status.
 function reporting(set: ObjectSet, kind: string, apiVersion?: string): KubeObject[] {
@@ -624,6 +626,33 @@ function timeProblems(set: ObjectSet): string[] {
   });
 }
 
+// The claim and the address of an IPAM provider name each other: the address in the status of a claim is there and names
+// that claim, and an address whose claim is there names the pool of it, which the webhook asks
+// (core/webhooks/admission/ipaddress.go:131-153).
+function addressProblems(set: ObjectSet): string[] {
+  const claims = set.ofKind("IPAddressClaim", IPAM);
+  const addresses = set.ofKind("IPAddress", IPAM);
+  const claimOf = (address: KubeObject) => path(address, "spec", "claimRef", "name");
+
+  return [
+    ...claims.flatMap((claim) => {
+      const name = path(claim, "status", "addressRef", "name");
+      const address = addresses.find((each) => each.metadata.name === name);
+
+      if (name === undefined) return [];
+      if (address === undefined) return [`${nameOf(claim)}: its address ${name} is not in the set`];
+      return claimOf(address) === claim.metadata.name
+        ? []
+        : [`${nameOf(claim)}: its address ${name} is for the claim ${claimOf(address)}`];
+    }),
+    ...addresses.flatMap((address) => {
+      const claim = claims.find((each) => each.metadata.name === claimOf(address));
+
+      return claim === undefined ? [] : differing(address, ["spec"], { poolRef: path(claim, "spec", "poolRef") });
+    }),
+  ];
+}
+
 const RULES = [
   ownerProblems,
   machineSetProblems,
@@ -639,6 +668,7 @@ const RULES = [
   availableProblems,
   namedProblems,
   timeProblems,
+  addressProblems,
 ];
 
 // One line for each disagreement of the objects of a set, none when they agree. A Cluster whose class is in another

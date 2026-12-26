@@ -274,8 +274,11 @@ variable (SPEC-0006, P4, P16).
   Upgrading, Rolling out, Scaling up, Scaling down, Remediating, Updating,
   Replacing, Idle, Unknown; Progressing, Blocked, Unknown, the states of an
   activity; Ok, Issue, Activity, At rest, Unknown; Paused, Older generation,
-  Controller not available, Workload cluster unreachable (SPEC-0003, "The
-  closed sets").
+  Controller not available, Workload cluster unreachable, CA not injected
+  (SPEC-0003, "The closed sets"). The last, on an ExtensionConfig alone, says
+  "The controller runs no discovery until it can copy the CA from the Secret
+  <namespace>/<name>", the Secret as the annotation of the object names it
+  (SPEC-0015, P12).
 - An activity in progress reads its name and how long it has lasted, as
   "Rolling out 4m12s". One whose state is Blocked or Unknown adds that state,
   in the words of SPEC-0003, as "Rolling out Blocked 4m12s"; Progressing is

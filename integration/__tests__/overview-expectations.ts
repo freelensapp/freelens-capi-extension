@@ -243,6 +243,8 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
     ],
   },
   "topology-shared-class": NONE,
+  // The set of SPEC-0015, P15: a claim that waits is no part of its Cluster, which stays Idle.
+  "ip-addresses": NONE,
   // `topology-failed`: a topology that cannot be reconciled changes nothing.
   "topology-failed": NONE,
   // The two upgrades that wait for a user, Blocked from their start: one before anything moves, for its hook, and one
@@ -367,6 +369,8 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
   // `control-plane-external-etcd`: nothing to look at; the `Unknown` `EtcdClusterHealthy` of its control plane changes
   // nothing (SPEC-0003, "The rule of each kind").
   "control-plane-external-etcd": [],
+  // The set of SPEC-0015, P15: every object that the overview counts is Healthy, and no claim is one of them (P5).
+  "ip-addresses": [],
   // `control-plane-remediating`: its Cluster rests on the readiness of the replacement, its control plane on that and on
   // its etcd and its components, the replacement on its `Ready`, and the health check on that Machine.
   "control-plane-remediating": [
@@ -492,6 +496,8 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
   "topology-pending": ["Degraded, in progress 1"],
   "topology-failed": ["Unhealthy 1"],
   "topology-shared-class": ["Healthy 1"],
+  // Healthy, with no mark, whatever its claims wait for (SPEC-0015, P15).
+  "ip-addresses": ["Healthy 1"],
   "topology-hook-blocked": ["Healthy 1"],
   "topology-deferred": ["Healthy 1"],
 };
@@ -751,6 +757,15 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     Machine: ["Healthy 1"],
     ClusterClass: ["Healthy 1"],
   },
+  // The set of SPEC-0015, P15: a control plane of one Machine, every part Healthy, no workers and no class named.
+  "ip-addresses": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: ["Healthy 1"],
+    ClusterClass: [],
+  },
   // `control-plane-remediating`: its Cluster and its control plane Degraded, in progress, its two older Machines Healthy
   // and the replacement Unhealthy, in progress, no workers, and its class Healthy.
   "control-plane-remediating": {
@@ -845,6 +860,7 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
 export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   deleting: [],
   healthy: [],
+  "ip-addresses": [],
   "kamaji-deleting": ["freelens-capi-kamaji-deleting/freelens-capi-kamaji-deleting"],
   "kamaji-healthy": [],
   "kamaji-not-ready": ["freelens-capi-kamaji-not-ready/freelens-capi-kamaji-not-ready"],

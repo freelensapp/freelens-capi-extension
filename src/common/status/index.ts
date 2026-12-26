@@ -53,6 +53,8 @@ import type { RemediationMark } from "./health-checks";
 import type { Tone } from "./tone";
 import type { KubeObjectData, StatusContext } from "./types";
 
+export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
+
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
 export type { FreshnessCause, FreshnessMark } from "./freshness";
@@ -68,6 +70,7 @@ export type {
   Phase,
 } from "./health";
 export type { RemediationMark } from "./health-checks";
+export type { ClaimAddress } from "./ip-address-claim";
 export type { HealthTone, Tone, ToneSetter } from "./tone";
 export type * from "./types";
 

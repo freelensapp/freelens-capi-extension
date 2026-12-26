@@ -8,6 +8,7 @@
 // scripts write from the schemas of the release.
 
 import { ensure } from "./checks.mts";
+import { stringifyDocuments } from "./yaml.mts";
 
 import type { ClusterApiAsset } from "./pins.mts";
 
@@ -381,6 +382,86 @@ const BOOTSTRAP = "bootstrap.cluster.x-k8s.io";
 const CONTROL_PLANE = "controlplane.cluster.x-k8s.io";
 const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io";
 const IPAM = "ipam.cluster.x-k8s.io";
+
+// The group of the pools of the test environment, which no provider serves.
+export const IPAM_POOL_GROUP = "ipam.test-environment.freelens.app";
+
+// The definitions of the two kinds of pool of the set `ip-addresses`, each as its text, for the cluster of the
+// definitions: AddressPool with a contract label, PrefixPool with none (SPEC-0015, P4, P15).
+export function ipamPoolDefinitions(): string[] {
+  const text = { type: "string" };
+  const prefix = { type: "integer", format: "int32", minimum: 0, maximum: 128 };
+
+  return [
+    poolDefinition("AddressPool", ["v1alpha1"], { "cluster.x-k8s.io/v1beta2": "v1alpha1" }, ["addresses"], {
+      addresses: { type: "array", minItems: 1, items: text },
+      gateway: text,
+      prefix,
+    }),
+    // Its storage version is not the served one of the highest priority, so that a view shows which one it takes (P4).
+    poolDefinition("PrefixPool", ["v1alpha1", "v1beta1"], undefined, ["prefix"], { prefix: text, gateway: text }),
+  ].map((definition) => stringifyDocuments([definition]));
+}
+
+// The definition of a kind of pool, in a namespace and with a status: every version is served, the first one is the
+// storage version. Its name is the one that the contract of an IPAM provider asks, the plural and the group.
+function poolDefinition(
+  kind: string,
+  versions: readonly string[],
+  labels: Readonly<Record<string, string>> | undefined,
+  required: readonly string[],
+  spec: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const singular = kind.toLowerCase();
+  const text = { type: "string" };
+  const condition = {
+    type: "object",
+    required: ["lastTransitionTime", "message", "reason", "status", "type"],
+    properties: {
+      lastTransitionTime: { type: "string", format: "date-time" },
+      message: text,
+      observedGeneration: { type: "integer", format: "int64", minimum: 0 },
+      reason: text,
+      status: { type: "string", enum: ["True", "False", "Unknown"] },
+      type: text,
+    },
+  };
+  const conditions = {
+    type: "array",
+    items: condition,
+    "x-kubernetes-list-type": "map",
+    "x-kubernetes-list-map-keys": ["type"],
+  };
+  const schema = {
+    type: "object",
+    required: ["spec"],
+    properties: {
+      apiVersion: text,
+      kind: text,
+      metadata: { type: "object" },
+      spec: { type: "object", required, properties: spec },
+      status: { type: "object", properties: { conditions } },
+    },
+  };
+
+  return {
+    apiVersion: "apiextensions.k8s.io/v1",
+    kind: "CustomResourceDefinition",
+    metadata: { name: `${singular}s.${IPAM_POOL_GROUP}`, ...(labels ? { labels } : {}) },
+    spec: {
+      group: IPAM_POOL_GROUP,
+      names: { kind, listKind: `${kind}List`, plural: `${singular}s`, singular },
+      scope: "Namespaced",
+      versions: versions.map((name, index) => ({
+        name,
+        served: true,
+        storage: index === 0,
+        schema: { openAPIV3Schema: schema },
+        subresources: { status: {} },
+      })),
+    },
+  };
+}
 
 // A Kubernetes object of a kind at v1beta2 of its group.
 function object(group: string, kind: string, name: string, namespace: string, fields: Record<string, unknown>) {

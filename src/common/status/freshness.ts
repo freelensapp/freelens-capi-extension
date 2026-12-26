@@ -18,11 +18,17 @@
 //   result notes it and marks nothing.
 // - Workload cluster unreachable: the `RemoteConnectionProbe` of the Cluster is `False` while its
 //   `ControlPlaneInitialized` is `True`, for the kinds whose conditions follow the workload cluster (P25).
+// - CA not injected: an ExtensionConfig that is not paused asks its controller to copy its CA from a Secret, by its
+//   annotation, and holds no bundle, so the controller runs no discovery and its status is not written (SPEC-0015,
+//   P12). A later copy that fails leaves no trace in the object, and nothing marks it.
 
+import { bundleSet, ENDPOINT_FIELD } from "../parsers/extension-config";
 import { parseTime } from "../parsers/time";
+import { EXTENSION_CONFIG_RULE } from "./cluster-class";
 import { conditionOf, weighConditions } from "./conditions";
-import { fieldOf, readCount, readEntry, readFields, readFlag, readText, UNREADABLE } from "./fields";
+import { fieldOf, readCount, readEntry, readFields, readFlag, UNREADABLE } from "./fields";
 import { summaryTypeOf } from "./health";
+import { claimClusterName } from "./ip-address-claim";
 import { IP_ADDRESS_CLAIM_RULE } from "./providers";
 
 import type { ParsedTime } from "../parsers/time";
@@ -31,7 +37,7 @@ import type { KindRule, Note } from "./health";
 import type { KubeObjectData, StatusContext } from "./types";
 
 export type FreshnessCause =
-  "Paused" | "Older generation" | "Controller not available" | "Workload cluster unreachable";
+  "Paused" | "Older generation" | "Controller not available" | "Workload cluster unreachable" | "CA not injected";
 
 export type FreshnessMark =
   // Since the transition of `Paused` to `True`; undefined when the pause is only requested, which has no time. For a
@@ -53,9 +59,15 @@ export type FreshnessMark =
       readonly reason?: string;
     }
   // Since the transition of `RemoteConnectionProbe` to `False`.
-  | { readonly cause: "Workload cluster unreachable"; readonly since: ParsedTime | undefined };
+  | { readonly cause: "Workload cluster unreachable"; readonly since: ParsedTime | undefined }
+  // The Secret that the annotation names, `<namespace>/<name>` as written; no time is written for it (SPEC-0015, P12).
+  | { readonly cause: "CA not injected"; readonly secret: string };
 
 export const PAUSED_ANNOTATION = "cluster.x-k8s.io/paused";
+
+// The annotation that asks the controller to copy the CA of an ExtensionConfig from a Secret (SPEC-0015, fact 8;
+// cluster-api-v1.15.1:api/runtime/v1beta2/extensionconfig_types.go:309-312).
+export const INJECT_CA_ANNOTATION = "runtime.cluster.x-k8s.io/inject-ca-from-secret";
 
 // Whether an object is paused, and since when (P19). The activity Paused reads the same.
 export interface Pause {
@@ -86,14 +98,11 @@ function annotationPauses(object: KubeObjectData, prefix: string, notes: Note[])
 }
 
 // Whether an object names no Cluster: an IPAddressClaim may leave `spec.clusterName` unset
-// (api/ipam/v1beta2/ipaddressclaim_types.go:44-49), and it then belongs to no Cluster, whose pause, floor or first
+// (cluster-api-v1.15.1:api/ipam/v1beta2/ipaddressclaim_types.go:45-49) and carry no label of its Cluster, which the
+// contract still takes (SPEC-0015, P5 and fact 1), and it then belongs to no Cluster, whose pause, floor or first
 // provisioning it would read, so the Cluster is not needed.
 export function namesNoCluster(rule: KindRule, object: KubeObjectData): boolean {
-  if (rule !== IP_ADDRESS_CLAIM_RULE) return false;
-
-  const name = readText(fieldOf(readFields(object.spec), "clusterName"));
-
-  return name === undefined || name === "";
+  return rule === IP_ADDRESS_CLAIM_RULE && claimClusterName(object) === undefined;
 }
 
 // Whether the pause of an object is requested, as its controllers honour the request: the annotation on the object
@@ -234,6 +243,35 @@ export interface Freshness {
   readonly notes: readonly Note[];
 }
 
+// CA not injected (SPEC-0015, P12): an ExtensionConfig with the annotation and no bundle, unless it is paused, since
+// its controller then stops before the copy. The controller copies by the presence of the annotation, and stops for a
+// value that names no Secret as for a Secret that it cannot read
+// (cluster-api-v1.15.1:core/reconcilers/extensionconfig/extensionconfig_controller.go:302-325), so every value marks.
+function caNotInjectedOf(
+  rule: KindRule,
+  object: KubeObjectData,
+  pause: Pause,
+  notes: Note[],
+): FreshnessMark | undefined {
+  if (rule !== EXTENSION_CONFIG_RULE || pause.paused) return undefined;
+
+  const secret = readEntry(fieldOf(readFields(object.metadata), "annotations"), INJECT_CA_ANNOTATION);
+
+  if (secret === UNREADABLE) {
+    notes.push({ code: "field-unreadable", field: "metadata.annotations" });
+    return undefined;
+  }
+  if (secret === undefined) return undefined;
+
+  const bundle = bundleSet(object);
+
+  if (bundle === UNREADABLE) {
+    notes.push({ code: "field-unreadable", field: ENDPOINT_FIELD });
+    return undefined;
+  }
+  return bundle ? undefined : { cause: "CA not injected", secret };
+}
+
 // The marks of an object, with its pause, which the activity Paused reads, and the notes of what was not read. A kind
 // with no status gets none, whatever its fields say (P16): its rule requests no pause, names no provider and follows no
 // workload cluster, and its generation is not read, though a template of a provider may keep a status.
@@ -256,6 +294,7 @@ export function freshnessOf(
       ? ({ cause: "Paused", since: pause.since, topologiesHeld: older?.topologiesHeld === true } as const)
       : undefined,
     pause.paused ? undefined : older,
+    caNotInjectedOf(rule, object, pause, notes),
     controllerOf(rule, context, notes),
     unreachableOf(rule, context, notes),
   ];

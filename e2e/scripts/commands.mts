@@ -8,7 +8,8 @@
 //
 //   up              the real project: a kind cluster that mounts the socket of Docker, Cluster API installed
 //                   by the pinned clusterctl, and two workload clusters of the development provider
-//   up-definitions  the definitions alone: a kind cluster with the definitions of the releases, as they are
+//   up-definitions  the definitions alone: a kind cluster with the definitions of the releases, as they are, and two
+//                   kinds of pool of the test environment
 //   down            deletes the kind clusters that the scripts created, and the containers of their workload
 //                   clusters
 //   demo            says how to open the cluster of the real project in Freelens
@@ -97,6 +98,7 @@ import {
   chartDefinitions,
   clusterctlConfiguration,
   customResourceDefinitions,
+  ipamPoolDefinitions,
   KAMAJI_PROVIDER,
   kamajiCluster,
   kindConfiguration,
@@ -962,8 +964,15 @@ async function upDefinitions(): Promise<void> {
     definitions.push(...found);
   }
 
+  // The two kinds of pool of the set `ip-addresses`, which no release has (SPEC-0015, P15).
+  const pools = ipamPoolDefinitions();
+
+  definitions.push(...pools);
+
   ensureKindCluster(DEFINITIONS, pins.managementKubernetes.version);
-  console.log(`Applying ${definitions.length} definitions, as the releases have them`);
+  console.log(
+    `Applying ${definitions.length} definitions, as the releases have them but for ${pools.length} of the test environment`,
+  );
 
   const names = lines(
     kubectl(

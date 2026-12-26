@@ -164,6 +164,20 @@ describe("Paused", () => {
     });
   });
 
+  it("is read for an IPAddressClaim that names its Cluster by the label alone (SPEC-0015, P5)", () => {
+    const labelled = withMetadata(withSpec(ipAddressClaim, { clusterName: undefined }), {
+      labels: { "cluster.x-k8s.io/cluster-name": "freelens-capi-healthy" },
+    });
+    const context = (cluster?: KubeObjectData) => contextOf({ cluster: cluster as never, provider: "ipam-test" });
+
+    expect(causesOf(labelled, context(pausedCluster))).toContain("Paused");
+    expect(causesOf(labelled, context(withMetadata(healthy.cluster, { annotations: pausedByAnnotation })))).toContain(
+      "Paused",
+    );
+    expect(causesOf(labelled, context(healthy.cluster))).not.toContain("Paused");
+    expect(notesOf(labelled, context())).toContainEqual({ code: "input-not-given", input: "cluster" });
+  });
+
   it("is read for an IPAddressClaim from the annotation of its Cluster, and not from its own", () => {
     const context = (cluster: KubeObjectData) => contextOf({ cluster: cluster as never, provider: "ipam-test" });
     const annotatedCluster = withMetadata(healthy.cluster, { annotations: pausedByAnnotation });

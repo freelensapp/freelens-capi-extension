@@ -216,7 +216,8 @@ As SPEC-0001 has them, with the names the views show:
   provider and an unknown type included, and so is a gate declared
   `Positive` or with no polarity (H3, R2.20; P22 for any other value).
 - **Causes of a stale health (H1):** Paused, Older generation, Controller
-  not available, Workload cluster unreachable.
+  not available, Workload cluster unreachable, and, on an ExtensionConfig
+  alone, CA not injected (SPEC-0015, P12).
 
 **P1.** Proposed: the activities come from the conditions of the same names
 on any kind that writes them, a control plane of a provider included, and
@@ -229,7 +230,9 @@ R2.51), so there only `InternalError` makes the state Unknown. The activity
 Unknown takes the place of Idle when a source of activity cannot be read: a
 condition of an activity that is `Unknown` or has a status other than
 `True` and `False`; a value that does not parse (P20, P28); an object of a
-kind that writes conditions, with no status yet; a control plane of a
+kind that writes conditions, with no status yet, but for an
+IPAddressClaim, whose one source is its `status.addressRef`, so that an
+absent status is the answer that it waits; a control plane of a
 provider that writes none of `RollingOut`, `ScalingUp` and `ScalingDown`,
 and a Cluster whose control plane, in `parts`, is such a one; a
 MachinePool, which writes neither `RollingOut` nor `Remediating` (R2.69);
@@ -371,6 +374,8 @@ from the three of D2:
   no Machine, an infrastructure cluster, a control plane of a provider or
   what a MachinePool provisions, takes the threshold of one Machine, 600
   seconds, with that floor.
+- An IPAddressClaim that waits for its address takes 600 seconds from its
+  creation, with that floor when it names a Cluster (P19; SPEC-0015, P6).
 - A kind of the operator, which no MachineHealthCheck selects, takes 600
   seconds (P14).
 - An activity whose start the project did not write (P34) counts as past its
@@ -483,11 +488,15 @@ ClusterClass and ExtensionConfig:
   disagree for this kind, and the mark keeps both: the generation also lags
   for good while a template of the class is missing (R2.35), and the
   Clusters carry the failure in their own health.
-- An ExtensionConfig writes no status while `RuntimeSDK` is off, while the
-  registry warms up, or while its CA cannot be injected, and `Discovered`
-  then keeps its last value, `True` included (R2.37). Nothing marks that,
-  since the gates are not read (A10); the generation of `Discovered` marks a
-  change of its spec not yet observed (Freshness).
+- An ExtensionConfig that is not paused still gets no new `Discovered`, which
+  keeps its last value, `True` included, in three cases (R2.37): while its CA
+  was never copied from the Secret that its annotation names, while a later
+  copy fails, and while `RuntimeSDK` is off. The first takes a mark of
+  freshness, CA not injected, since the object says it (SPEC-0015, P12). The
+  two others stay unmarked: a later copy that fails leaves no trace in the
+  object, which keeps the bundle of the copy before (SPEC-0015, fact 8), and
+  the gates are not read (A10). The generation of `Discovered` marks a change
+  of its spec not yet observed (Freshness).
 
 Machine:
 
@@ -649,7 +658,8 @@ ClusterResourceSet, IPAM and providers:
   and has the infrastructure provider wait for that reference
   (docs/book/src/developer/providers/contracts/ipam.md:17-24, 36-49, 78). A
   provider that writes no `Ready` on its claims would otherwise leave every
-  claim Unknown.
+  claim Unknown. That a claim waits for its address, and since when, is no
+  health: it is its activity Provisioning (D3; SPEC-0015, P6).
 - **P14.** Proposed: a kind of the operator is Provisioning while its
   `status.installedVersion` is unset, which the operator writes after the
   first installation that succeeds (R2.88), and Upgrading while that
@@ -751,6 +761,7 @@ how long it has lasted, through the duration component of the host.
 | Provisioning   | MachineSet, MachineDeployment, MachinePool, KubeadmControlPlane                                                                | one of its Machines is Provisioning; a MachinePool with no Machine as P17 says, and never at 0 replicas                                                                                                                                                                                                                             | the creation of the oldest of those Machines; none for a MachinePool with no Machine | while paused (P33)                                                                                                                                  | H2, R2.66, R2.68, D3, P17                            |
 | Provisioning   | bootstrap config, infrastructure machine, infrastructure cluster, control plane of a provider, infrastructure machine pool     | the field of its contract that P17 names is not true                                                                                                                                                                                                                                                                                | its creation                                                                         | while paused (P33)                                                                                                                                  | P17                                                  |
 | Provisioning   | a kind of the operator                                                                                                         | `status.installedVersion` is unset (P14)                                                                                                                                                                                                                                                                                            | its creation                                                                         | as P14 says                                                                                                                                         | P14, R2.88                                           |
+| Provisioning   | IPAddressClaim                                                                                                                 | `status.addressRef.name` is unset or empty (SPEC-0015, P6)                                                                                                                                                                                                                                                                          | its creation                                                                         | `Ready` `False` with `AllocationFailed`, `PoolNotReady` or `PoolExhausted` (P18); while paused (P33)                                                | R2.86; SPEC-0015, facts 2 and 5                      |
 | Upgrading      | Cluster with a topology                                                                                                        | `TopologyReconciled` is `False` with `ClusterUpgrading`, `MachineDeploymentsUpgradeDeferred` or `MachinePoolsUpgradeDeferred`                                                                                                                                                                                                       | the transition of `TopologyReconciled` (P34)                                         | a deferred reason, or a message that says `Following hooks are blocking upgrade`; while paused (P18, P33)                                           | H2, R2.23                                            |
 | Upgrading      | KubeadmControlPlane, and a control plane through the contract                                                                  | the project says that it is upgrading: `spec.version` is greater than an entry of `status.versions`, or than `status.version` when the list is absent or empty, or differs from it only by words of its build metadata; never when neither is set or the version is empty, and never for a downgrade, which reads Rolling out (P28) | none: no time is written (P34)                                                       | while paused (P33)                                                                                                                                  | H2, R2.75; internal/contract/controlplane.go:295-352 |
 | Upgrading      | a kind of the operator                                                                                                         | `status.installedVersion` is set and differs from `spec.version` (P14)                                                                                                                                                                                                                                                              | none: no time is written (P34)                                                       | as P14 says                                                                                                                                         | P14                                                  |
@@ -842,6 +853,9 @@ empty with nothing to provision
 provision with the kinds of H2 and D3, and each reports itself not ready
 while it does: without the activity they would read Unhealthy, in the tone
 of their health, for the whole creation of every cluster (R2.78, R2.83).
+An IPAddressClaim is Provisioning while its `status.addressRef` names no
+address: nothing asks its provider for a `Ready` on it (P13), so its health
+alone would not say that it waits (SPEC-0015, P6).
 
 **D4.** Decided: an activity is Blocked only when the project names a
 failure or a stop: a reason such as `InPlaceUpdateFailed`;
@@ -897,6 +911,10 @@ that the project names:
   `Following hooks are blocking upgrade`, which the topology controller
   writes for a hook that holds the upgrade
   (core/reconcilers/topology/cluster/status.go:240-243).
+- `Ready` `False` on an IPAddressClaim with no address, with one of the
+  three reasons that its types define for it, `AllocationFailed`,
+  `PoolNotReady` and `PoolExhausted` (SPEC-0015, P6;
+  api/ipam/v1beta2/ipaddressclaim_types.go:28-41).
 - The reasons of P21, for the remediation of a Machine and of its owner;
   and the steps of a kind of the operator that failed (P14).
 - Any activity of an object that is paused (P33).
@@ -926,6 +944,9 @@ ClusterResourceSet, ClusterClass and ExtensionConfig it is their own
 annotation alone (R2.3). For an IPAddressClaim it is the field or the
 annotation of its Cluster, and not its own, as the contract of the book asks
 of its provider (docs/book/src/developer/providers/contracts/ipam.md:37-41).
+Its Cluster is the one that `spec.clusterName` names, else the one of its
+label `cluster.x-k8s.io/cluster-name`, which the same lines read and call
+deprecated (SPEC-0015, P5).
 For the kinds of the operator there is none: no code of the operator reads
 the annotation or the field. Among the kinds of Cluster API, the annotation
 on a Cluster pauses only the Cluster (R4.57). The controllers check the
@@ -990,22 +1011,22 @@ project wrote for its start (D2): the deletion timestamp; the transition of
 its condition; for Provisioning, the creation of the Machine, of the oldest
 Machine that makes an owner Provisioning, of the Cluster while its control
 plane is not initialized, else of the start of the Provisioning of its part,
-or of the object of P17 or P14; for Replacing, the deletion timestamp of the
-oldest of the Machines that make it so. The duration is never longer than
-the age of the object: the times of conditions are written with the clock
-of a controller (util/conditions/setter.go:62-64) and the creation with that
-of the API server, and the fixtures of SPEC-0002 write status by hand, so a
-start before the creation counts from the creation. It is zero while the
-start is after `now`, as the host shows it
+of the object of P17 or P14, or of the IPAddressClaim; for Replacing, the
+deletion timestamp of the oldest of the Machines that make it so. The duration
+is never longer than the age of the object: the times of conditions are
+written with the clock of a controller (util/conditions/setter.go:62-64) and
+the creation with that of the API server, and the fixtures of SPEC-0002 write
+status by hand, so a start before the creation counts from the creation. It is
+zero while the start is after `now`, as the host shows it
 (freelens:packages/utility-features/utilities/src/formatDuration.ts:55-61).
 Where the project wrote no start, none is shown, and the activity counts as
 past its threshold (P2): a pause that is only requested, a rollout held by
 `spec.paused`, the scale of a MachinePool (P20) and the Provisioning of one
-with no Machine, the Upgrading of a control plane, whose version changes
-with no time, and that of a kind of the operator. The Upgrading of a Cluster
-runs from the transition of its `TopologyReconciled` to `False`, the start
-of the upgrade unless the condition was already `False` for another reason,
-since its time changes only with its status
+with no Machine, the Upgrading of a control plane, whose version changes with
+no time, and that of a kind of the operator. The Upgrading of a Cluster runs
+from the transition of its `TopologyReconciled` to `False`, the start of the
+upgrade unless the condition was already `False` for another reason, since its
+time changes only with its status
 (core/reconcilers/topology/cluster/status.go:86-132).
 
 ### The weight of a condition
@@ -1044,8 +1065,9 @@ since its time changes only with its status
 
 ### Freshness
 
-The causes of H1 for which a health is marked stale, what is read for each,
-and the time it holds from. A stale health keeps its value (H1).
+The causes of H1 for which a health is marked stale, and that of SPEC-0015,
+P12, what is read for each, and the time it holds from. A stale health keeps
+its value (H1).
 
 | Cause                        | Kinds                                                                                      | What is read                                                                                                                                                                                                                                                              | Since                                                                       | Facts                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -1053,6 +1075,7 @@ and the time it holds from. A stale health keeps its value (H1).
 | Older generation             | the kinds of R2.5, and the kinds of the operator                                           | `status.observedGeneration` below `metadata.generation`; for an ExtensionConfig and an IPAddressClaim, the generation of the condition that sums it up; for an object of a provider, `status.observedGeneration` when present, else that of the condition that sums it up | none: no time is written for it                                             | H1, R2.5, R2.6, R2.88; docs/book/src/developer/providers/contracts/infra-cluster.md:386-393 |
 | Controller not available     | every kind with a status                                                                   | the availability of the controller of its provider, from `controllers` (P24)                                                                                                                                                                                              | the transition that `controllers` gives                                     | H1, R1.2, R2.88, R3.20                                                                      |
 | Workload cluster unreachable | Machine, MachineSet, MachineDeployment, MachinePool, the control plane, MachineHealthCheck | the `RemoteConnectionProbe` of their Cluster is `False` while its `ControlPlaneInitialized` is `True` (P25)                                                                                                                                                               | the transition of `RemoteConnectionProbe` to `False`                        | H1, R2.30, R2.50, R2.80                                                                     |
+| CA not injected              | ExtensionConfig                                                                            | the annotation `runtime.cluster.x-k8s.io/inject-ca-from-secret`, whatever its value, while `spec.clientConfig.caBundle` is unset or empty and the object is not paused                                                                                                    | none: no time is written for it                                             | SPEC-0015, fact 8 and P12                                                                   |
 
 An older generation means a change not yet processed, a reconcile that
 fails, or a pause (R2.5), and the mark says which of these it can tell: the
@@ -1670,8 +1693,14 @@ rows say what the sets give after them. Each state names its folder of
 | A control plane deferring a remediation, written by hand                              | its Cluster                                                                                         | that control plane; no MachineDeployment; `Available` and `ControlPlaneAvailable` `True` with the lines of the control plane, `ControlPlaneMachinesReady` `False`, `RollingOut` and `Remediating` `True`                                                                                                                                                                                       | Degraded, with the issue `ControlPlaneMachinesReady`                                                                             | at the capture, progress, set by its Remediating; past it, a warning                                                                                                                                           | as its control plane, Rolling out since its own transition                                                                                                                                                                                                                                                             | none                                                                                                                                                 |
 | A control plane deferring a remediation, written by hand                              | its MachineHealthCheck                                                                              | `expectedMachines` 3, `currentHealthy` 2                                                                                                                                                                                                                                                                                                                                                       | Degraded, with the issue of the replacement                                                                                      | that of its health                                                                                                                                                                                             | Idle                                                                                                                                                                                                                                                                                                                   | none                                                                                                                                                 |
 | Objects with no status, `no-status`                                                   | Cluster, Machine, MachinePool, KubeadmControlPlane, KubeadmConfig, MachineDeployment and MachineSet | no status, no Machine of an owner                                                                                                                                                                                                                                                                                                                                                              | Unknown                                                                                                                          | that of its health                                                                                                                                                                                             | Unknown                                                                                                                                                                                                                                                                                                                | none, every input given from the set, but on the Cluster one MachinePool of unknown health                                                           |
-| Objects with no status                                                                | MachineHealthCheck, ClusterResourceSet, ClusterClass and IPAddressClaim                             | no status                                                                                                                                                                                                                                                                                                                                                                                      | Unknown                                                                                                                          | that of its health                                                                                                                                                                                             | Unknown                                                                                                                                                                                                                                                                                                                | for a ClusterResourceSet the note of P12; for the IPAddressClaim its provider, since its pool belongs to a group that no provider of the tier serves |
+| Objects with no status                                                                | MachineHealthCheck, ClusterResourceSet and ClusterClass                                             | no status                                                                                                                                                                                                                                                                                                                                                                                      | Unknown                                                                                                                          | that of its health                                                                                                                                                                                             | Unknown                                                                                                                                                                                                                                                                                                                | for a ClusterResourceSet the note of P12                                                                                                             |
+| Objects with no status                                                                | IPAddressClaim                                                                                      | no status                                                                                                                                                                                                                                                                                                                                                                                      | Unknown                                                                                                                          | that of its health                                                                                                                                                                                             | Provisioning, Progressing, since its creation: its one source is an address that is not there (P1)                                                                                                                                                                                                                     | its provider, since its pool belongs to a group that no provider of the tier serves, so the definition of that kind has no label of a provider (P24) |
 | Objects with no status                                                                | each kind with no status                                                                            | no status                                                                                                                                                                                                                                                                                                                                                                                      | none: no status                                                                                                                  | none                                                                                                                                                                                                           | none                                                                                                                                                                                                                                                                                                                   | none                                                                                                                                                 |
+| The claims of an IPAM provider, written by hand, `ip-addresses`                       | its Cluster, its KubeadmControlPlane and its Machine                                                | (SPEC-0015, P15) an initialized control plane of one Machine and no worker; no condition of an activity `True`                                                                                                                                                                                                                                                                                 | Healthy                                                                                                                          | that of its health, at the capture and past the thresholds                                                                                                                                                     | Idle                                                                                                                                                                                                                                                                                                                   | none                                                                                                                                                 |
+| The claims of an IPAM provider                                                        | the claims `fulfilled`, `fulfilled-v6` and `no-condition`                                           | `status.addressRef`, with `Ready` `True` on the first two and no condition on the third (P13)                                                                                                                                                                                                                                                                                                  | Healthy                                                                                                                          | that of its health, at the capture and past the thresholds                                                                                                                                                     | Idle                                                                                                                                                                                                                                                                                                                   | its provider, since the definition of the kind of its pool carries no label of one                                                                   |
+| The claims of an IPAM provider                                                        | the claims that wait and have no `Ready`                                                            | no `status.addressRef`: no status, or the conditions of `status.deprecated.v1beta1` alone; the Cluster by its field, by its label, one that is not there, or none                                                                                                                                                                                                                              | Unknown                                                                                                                          | that of its health, at the capture and past the thresholds                                                                                                                                                     | Provisioning, Progressing, since its creation                                                                                                                                                                                                                                                                          | as above; `cluster-gone` its Cluster too                                                                                                             |
+| The claims of an IPAM provider                                                        | the claim `exhausted`                                                                               | no `status.addressRef`, `Ready` `False` `PoolExhausted`                                                                                                                                                                                                                                                                                                                                        | Unhealthy, with no issue                                                                                                         | that of its health, at the capture and past the thresholds                                                                                                                                                     | Provisioning, Blocked, since its creation                                                                                                                                                                                                                                                                              | its provider, since the definition of the kind of its pool carries no label of one                                                                   |
+| The claims of an IPAM provider                                                        | the claim `deleting`                                                                                | no status, a deletion timestamp                                                                                                                                                                                                                                                                                                                                                                | none: deleting                                                                                                                   | none                                                                                                                                                                                                           | Deleting, and no Provisioning                                                                                                                                                                                                                                                                                          | its provider, since the definition of the kind of its pool carries no label of one                                                                   |
 
 ### In Freelens
 
@@ -2304,7 +2333,8 @@ second, and reads `src/common/parsers/` too.
   one whose `Available` is `False` reads Unhealthy.
 - Decided while applying the review of the model, where P19 is silent: an
   IPAddressClaim whose `spec.clusterName`, an optional field
-  (api/ipam/v1beta2/ipaddressclaim_types.go:44-49), is unset or empty belongs
+  (api/ipam/v1beta2/ipaddressclaim_types.go:44-49), is unset or empty, and
+  whose label `cluster.x-k8s.io/cluster-name` is too (SPEC-0015, P5), belongs
   to no Cluster: no pause is requested of it, its thresholds have no floor, it
   takes no first provisioning for its tone, and nothing notes a Cluster that
   the view did not give.
@@ -2462,17 +2492,19 @@ second, and reads `src/common/parsers/` too.
   (e2e/scripts/fixtures.mts:28-30), and which its webhook refuses while the
   feature RuntimeSDK is off, as it is on the real project of the tier
   (core/webhooks/admission/extensionconfig.go:81-88): turning the feature on
-  would not be enough. Nor does a set hold a lifecycle hook that holds a
-  Cluster (P18), which needs that feature and a runtime extension: the stage
+  would not be enough. Nor does a set hold a lifecycle hook that holds a Cluster
+  (P18), which needs that feature and a runtime extension: the stage
   `WaitingForBeforeDeleteHook` of the deletion of a Cluster with a topology
   (core/reconcilers/cluster/cluster_controller.go:345-353), the hook
   `BeforeClusterCreate`, which holds its creation with `TopologyReconciled`
   `False` `ClusterCreating`
   (core/reconcilers/topology/cluster/status.go:180-197), and those of an
   upgrade. The unit tests read them; the views that show them, those of
-  ExtensionConfigs (SPEC-0015) and the Blocked of a Cluster, need such
-  captures, which no row claims. A Cluster paused during a rollout is missing
-  too (above).
+  ExtensionConfigs (SPEC-0015) and the Blocked of a Cluster, need such captures,
+  which no row claims. In the place of a capture, SPEC-0015 (P15) gives the
+  ExtensionConfigs as static objects to the cluster of the definitions, which
+  runs no webhook, with its fourth pull request. A Cluster paused during a
+  rollout is missing too (above).
 - A question for the review of the milestone, found while implementing the
   third pull request, with no change to the model: D3 reads a Machine that is
   not `Available` and younger than its threshold as Provisioning, whatever its
@@ -2714,3 +2746,20 @@ second, and reads `src/common/parsers/` too.
   SPEC-0013 ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope"). No
   rule of the model changes with this note: what that release asks of one, its
   reasons and its messages included, comes with the pull request that brings it.
+- Amended on 2026-12-26 by SPEC-0015, with its first pull request, whose rules
+  hold at `v1.14.4` and at `v1.15.1` alike:
+  - P19 and the note on a claim that names no Cluster: the Cluster of an
+    IPAddressClaim is its field, else its label (SPEC-0015, P5), where the model
+    read the field alone. A claim by label takes the pause of its Cluster, the
+    floor of its thresholds and its first provisioning.
+  - P1, P2, D3, P18 and P34, with the table of "Activity": an IPAddressClaim
+    with no address is Provisioning from its creation, Blocked for three reasons
+    (SPEC-0015, P6). The claim of `no-status` read the activity Unknown, and
+    reads Provisioning. P13 and the health of a claim do not change.
+  - "Freshness", "The closed sets" and the paragraph on an ExtensionConfig under
+    P8: one more mark, CA not injected (SPEC-0015, P12). That paragraph said
+    that nothing marks a `Discovered` that is not written, and counted among the
+    causes the start of the controllers, which does write the status of every
+    ExtensionConfig (SPEC-0015, fact 10).
+  - The table "The fixtures of SPEC-0002 give these results" gains the rows of
+    `ip-addresses`, with their cases in `src/common/status/fixtures.test.ts`.

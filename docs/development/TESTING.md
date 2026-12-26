@@ -33,7 +33,8 @@ read, each wait of each state on readings that miss it alone, the cleaning and
 the README of their sets, the Kamaji sets of the repository, each file against
 the SHA-256 that its README holds and no checksum but the fixed value of the
 cleaning, the definitions of Kamaji on the first tier and the workflow of the
-captures ("The captures of Kamaji"). SPEC-0002 lists its cases, SPEC-0003 those
+captures ("The captures of Kamaji"); and the two kinds of pool of the test
+environment, on the first tier alone. SPEC-0002 lists its cases, SPEC-0003 those
 of the trial of S7 ("Tests", "With the real project: S7"), and SPEC-0028 those
 of the captures of Kamaji ("Tests", "Unit"). `test/kamaji-describe.test.ts`
 compares the row of `clusterctl describe cluster` that the README of each Kamaji
@@ -103,7 +104,7 @@ are captured from the provider ("The cluster of the captures of Kamaji").
 
 `pnpm e2e:cluster:up:definitions` creates the kind cluster
 `freelens-capi-definitions` and applies the definitions that the projects
-publish, taken as they are from their files:
+publish, taken as they are from their files, and two of the test environment:
 
 - from the assets of the release of Cluster API, those of
   `core-components.yaml`, `bootstrap-components.yaml`,
@@ -120,13 +121,17 @@ publish, taken as they are from their files:
   it installs, `control-plane-kamaji`, in place of the `kamaji` of the release,
   since the views find the controllers of a kind by that label (SPEC-0003,
   P24); and those of the TenantControlPlane and of the DataStore, as the chart
-  of Kamaji has them at the commit of its tag (SPEC-0028, P8).
+  of Kamaji has them at the commit of its tag (SPEC-0028, P8);
+- two that the scripts write, of kinds that no project has, AddressPool and
+  PrefixPool of the group `ipam.test-environment.freelens.app`, the pools of the
+  set `ip-addresses`: the first with a contract label, the second with none and
+  with two versions served (SPEC-0015, P4, P15).
 
-The definitions keep what the build of the release gives them: the conversion
-webhook, whose Service does not exist on this cluster, and the contract labels
-of the kubeadm providers (SPEC-0001 R4.108 to R4.111). Nothing runs that
-reconciles, converts or admits an object, so a request at `v1beta2`, the
-storage version, works, and one at another version fails (R4.115). The
+The definitions of Cluster API keep what the build of the release gives them:
+the conversion webhook, whose Service does not exist on this cluster, and the
+contract labels of the kubeadm providers (SPEC-0001 R4.108 to R4.111). Nothing
+runs that reconciles, converts or admits an object, so a request at `v1beta2`,
+the storage version, works, and one at another version fails (R4.115). The
 command waits until every definition is `Established`. Run again, it applies
 the same definitions to the same cluster.
 
@@ -304,6 +309,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `topology-deferred`             | `freelens-capi-topology-deferred`           | Written by hand (SPEC-0012, P15): a topology whose upgrade two of its three MachineDeployments defer, for an annotation on one                          |
 | `topology-pending`              | `freelens-capi-topology-pending`            | Written by hand (SPEC-0012, P15): a topology whose five MachineDeployments wait for their control plane to upgrade                                      |
 | `topology-shared-class`         | `freelens-capi-topology-shared-class`       | Written by hand (SPEC-0012, P15): a topology at rest whose ClusterClass is in the namespace of `topology-states`                                        |
+| `ip-addresses`                  | `freelens-capi-ip-addresses`                | Written by hand (SPEC-0015, P15): the claims and the addresses of an IPAM provider, with pools of two kinds of the test environment                     |
 
 The nine states of a Cluster with a KamajiControlPlane are states of the
 fixtures as these are, captured from the provider on a cluster of their own
@@ -527,6 +533,32 @@ capture of the sets that they start from does not change them, and a change to
 one is reviewed against the lines of its README, as a change to `machine-states`
 is.
 
+`ip-addresses` is written by hand too (SPEC-0015, P15), for the claims of an
+IPAM provider, which the real project of the scripts does not run. Its Cluster
+and its control plane of one Machine start from the set of `without-topology`,
+with names of their own and without the workers, the ClusterResourceSet, its
+binding and the label that it selects, and the Cluster is created some 40
+minutes before the time of the set. Beside them it holds:
+
+- thirteen IPAddressClaims: three with an address, two of them of the Machine
+  and one with no condition; `exhausted`, whose `Ready` is `False`
+  `PoolExhausted`; `deleting`; and eight that wait with no `Ready`, each in a
+  case of its own: no status at all, a `Ready` only among the deprecated
+  conditions, a pool that is not ready, not there, or of a kind that has no
+  definition, a Cluster named by the label alone, one that is not there, and
+  none;
+- five IPAddresses, `orphan` of a claim that is not there and `other` of a claim
+  that has another address;
+- three pools, one ready, one not and one with no status, of the two kinds that
+  the cluster of the definitions alone serves ("The definitions alone").
+
+Its README names the lines of the sources behind each state. A claim that waits
+is Provisioning since its creation (SPEC-0003, "Activity"), its mark in the tone
+of a warning past 600 seconds, or past the 30 minutes of its Cluster when they
+end later: on the first tier, where every object is created at the apply, a
+session within the 25 minutes of the times of the fixtures reads the claims of
+the Cluster in the tone of progress.
+
 ### On the first tier
 
 `pnpm e2e:fixtures:up <state>...`, or `all`, applies the sets to the cluster of
@@ -571,11 +603,13 @@ the schema of each definition to every object and to its status, its CEL rules
 included, so a fixture that does not pass it fails there; no schema is changed.
 
 The three commands read a namespace of the cluster of the definitions through
-the kinds of the fixtures and the two kinds of Kamaji, the KamajiControlPlanes
-at `v1alpha2` and the TenantControlPlanes at `v1alpha1`, in one `kubectl get`,
-which a kind that the cluster does not serve makes fail whole: a cluster of the
-definitions made before the definitions of Kamaji were among its own takes them
-when `pnpm e2e:cluster:up:definitions` runs again (SPEC-0028, P6, P8).
+the kinds of the fixtures, the two kinds of Kamaji, the KamajiControlPlanes
+at `v1alpha2` and the TenantControlPlanes at `v1alpha1`, and the two kinds of
+pool of the test environment, at `v1alpha1`, in one `kubectl get`, which a kind
+that the cluster does not serve makes fail whole: a cluster of the definitions
+made before the definitions of Kamaji, or those of the pools, were among its own
+takes them when `pnpm e2e:cluster:up:definitions` runs again (SPEC-0028, P6, P8;
+SPEC-0015, P15).
 
 ### The captures of Kamaji
 
@@ -717,15 +751,15 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 85 Machines of the 33 sets that hold some, the rows of fifteen of
+order of the 86 Machines of the 34 sets that hold some, the rows of sixteen of
 these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
 `machine-states`, `control-plane-remediating`, `control-plane-single`,
-`control-plane-external-etcd`, `rollout-states` and the six of a managed
-topology, and, of the details, the tone of the time left of the certificates,
+`control-plane-external-etcd`, `rollout-states`, the six of a managed topology
+and `ip-addresses`, and, of the details, the tone of the time left of the certificates,
 the state of each stage of a deletion and the lines of the Pods that hold a
 drain; the Cluster and the Role of every row it compares with the Machines that
 it reads back from the cluster through the scripts, every other cell of every
-row, 85 of 33 sets, the Status among them, with what the model and the cells
+row, 86 of 34 sets, the Status among them, with what the model and the cells
 give the objects read back, in one `kubectl get` of the kinds of the rows
 (`modelRows` of
 `machines-checks.ts`), and the sections that the details of a Machine show with
@@ -1085,10 +1119,10 @@ outside the window. P12 lists those screenshots.
   of the 25 of the step, 13 while they were six, each a minute and a share by
   its number of entries, each limit more than one and a half times what the
   place took in the slower of the two runs in CI that measured 103 entries,
-  twelve fewer than the 115 of the walk since the six sets of a managed
-  topology, 334 seconds for the eight together, and 242 in the other, until a
-  run with the 115 is measured (SPEC-0011, "Notes and deviations"; SPEC-0012,
-  "Notes and deviations"); with them the other sessions of the step
+  fourteen fewer than the 117 of the walk since the set of the IP addresses, 334
+  seconds for the eight together, and 242 in the other, until a
+  run with the 117 is measured (SPEC-0011, SPEC-0012 and SPEC-0015, "Notes and
+  deviations"); with them the other sessions of the step
   have 600 seconds, which is why the restricted session runs in a step of its
   own ("Continuous integration"): a place opens no entry once it is 30 seconds
   from its limit, names those that it did not open, and fails, and one place at

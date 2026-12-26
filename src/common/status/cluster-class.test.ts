@@ -3,7 +3,7 @@
 // older generation, which is a mark and, for a class, says that the topology of its Clusters is held, and the pause
 // that each honours from its own annotation alone. The ClusterClass comes from the fixtures of SPEC-0002
 // (test/status-objects.ts); the fixtures have no ExtensionConfig, since the test environment runs without RuntimeSDK,
-// so its object is written from the schema of the release.
+// so its object is written from the schema of the release. And its mark CA not injected (SPEC-0015, P12).
 
 import { describe, expect, it } from "vitest";
 import {
@@ -14,10 +14,11 @@ import {
   withCondition,
   withMetadata,
   withoutCondition,
+  withSpec,
   withStatus,
   withThirdPartyCondition,
 } from "../../../test/status-objects";
-import { statusOf } from "./index";
+import { conditionsOf, statusOf } from "./index";
 
 import type { KubeObjectData } from "./index";
 
@@ -167,5 +168,87 @@ describe("an ExtensionConfig", () => {
     expect(changed.freshness).toEqual([
       { cause: "Older generation", generation: 3, observedGeneration: 1, topologiesHeld: false },
     ]);
+  });
+});
+
+describe("the mark CA not injected of an ExtensionConfig (SPEC-0015, P12)", () => {
+  const SECRET = "freelens-capi/test-extension-ca";
+  const INJECT_CA = "runtime.cluster.x-k8s.io/inject-ca-from-secret";
+  // The object with the annotation, and the bundle that a case gives it.
+  const asking = (
+    bundle: Record<string, unknown> = {},
+    annotations: Record<string, unknown> = { [INJECT_CA]: SECRET },
+  ) =>
+    withSpec(withMetadata(extensionConfig, { annotations }), {
+      clientConfig: { service: { namespace: "freelens-capi", name: "test-extension" }, ...bundle },
+    }) as KubeObjectData;
+  const marksOf = (object: KubeObjectData) => statusIn(object).freshness;
+
+  it("stands with the Secret as the annotation names it, with no bundle, an empty one or no endpoint", () => {
+    const mark = [{ cause: "CA not injected", secret: SECRET }];
+
+    expect(marksOf(asking())).toEqual(mark);
+    expect(marksOf(asking({ caBundle: "" }))).toEqual(mark);
+    expect(marksOf(withSpec(asking(), { clientConfig: undefined }))).toEqual(mark);
+  });
+
+  it.each(["", "no-namespace", "/"])("stands too for an annotation of another form, as written: %j", (secret) => {
+    expect(marksOf(asking({}, { [INJECT_CA]: secret }))).toEqual([{ cause: "CA not injected", secret }]);
+  });
+
+  it("does not stand with a bundle, nor without the annotation", () => {
+    expect(marksOf(asking({ caBundle: "LS0t" }))).toEqual([]);
+    expect(marksOf(asking({}, {}))).toEqual([]);
+    expect(marksOf(asking({}, { "example.com/inject-ca-from-secret": SECRET }))).toEqual([]);
+  });
+
+  it("does not stand while the object is paused, by its condition or by its annotation", () => {
+    const byCondition = withCondition(asking(), "Paused", { status: "True", reason: "Paused" });
+    const byAnnotation = asking({}, { [INJECT_CA]: SECRET, "cluster.x-k8s.io/paused": "" });
+
+    expect(marksOf(byCondition).map((mark) => mark.cause)).toEqual(["Paused"]);
+    expect(marksOf(byAnnotation).map((mark) => mark.cause)).toEqual(["Paused"]);
+  });
+
+  it("stands next to an older generation, after it", () => {
+    expect(marksOf(withMetadata(asking(), { generation: 3 })).map((mark) => mark.cause)).toEqual([
+      "Older generation",
+      "CA not injected",
+    ]);
+  });
+
+  it("changes neither the health nor the conditions, Discovered True, False or not written", () => {
+    const without = asking({}, {});
+
+    for (const change of [
+      (object: KubeObjectData) => object,
+      (object: KubeObjectData) => withCondition(object, "Discovered", { status: "False", reason: "NotDiscovered" }),
+      (object: KubeObjectData) => ({ ...object, status: undefined }),
+    ]) {
+      const [marked, plain] = [change(asking()), change(without)];
+
+      expect(marksOf(marked).map((mark) => mark.cause)).toEqual(["CA not injected"]);
+      expect(marksOf(plain)).toEqual([]);
+      expect(statusIn(marked).health).toEqual(statusIn(plain).health);
+      expect(statusIn(marked).activities).toEqual(statusIn(plain).activities);
+      expect(conditionsOf(marked, contextOf())).toEqual(conditionsOf(plain, contextOf()));
+    }
+    expect(statusIn(asking()).health.health).toBe("Healthy");
+  });
+
+  it("does not stand, and the field is noted once, when the annotation, the bundle or the endpoint cannot be read", () => {
+    for (const [object, field] of [
+      [asking({}, { [INJECT_CA]: 5 }), "metadata.annotations"],
+      [withMetadata(asking(), { annotations: "annotations" }), "metadata.annotations"],
+      [asking({ caBundle: 5 }), "spec.clientConfig"],
+      [withSpec(asking(), { clientConfig: "endpoint" }), "spec.clientConfig"],
+    ] as const) {
+      expect(marksOf(object)).toEqual([]);
+      expect(statusIn(object).notes).toEqual([{ code: "field-unreadable", field }]);
+    }
+  });
+
+  it("is of an ExtensionConfig alone: a ClusterClass with the same annotation has none", () => {
+    expect(marksOf(withMetadata(healthy.clusterClass, { annotations: { [INJECT_CA]: SECRET } }))).toEqual([]);
   });
 });

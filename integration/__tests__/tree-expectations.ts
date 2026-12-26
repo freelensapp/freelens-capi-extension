@@ -16,6 +16,10 @@
 //
 // The claim of the set `no-status` names its Cluster in `spec.clusterName`, as the dry run that captures the set writes
 // it (SPEC-0005, P21), so its tree holds the claim and its IPAddress, under Other objects, since the claim has no owner.
+// Of the claims of the set `ip-addresses` (SPEC-0015, P15), the two that their infrastructure machine controls are
+// under it, and every other that names the Cluster, in that field or by its label, under Other objects; the claim
+// whose Cluster is not there, the one that names none, the address whose claim is not there and the pools are in no
+// tree (SPEC-0005, P8).
 //
 // Beside the trees, what the sessions of the tree in Freelens read, written the same way (SPEC-0005, "Tests", "In
 // Freelens", "With a restricted identity"): the marks of step 1, the expansion at first and the counts of step 2, the
@@ -49,6 +53,7 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   "kamaji-upgrading": "freelens-capi-kamaji-upgrading",
   "kamaji-version-refused": "freelens-capi-kamaji-version-refused",
   "machine-without-node": "freelens-capi-without-node",
+  "ip-addresses": "freelens-capi-ip-addresses",
   "no-status": "freelens-capi-no-status",
   paused: "freelens-capi-paused",
   provisioning: "freelens-capi-provisioning",
@@ -413,6 +418,32 @@ Cluster freelens-capi-without-node
   Health checks
     MachineHealthCheck freelens-capi-without-node-glvg7
     MachineHealthCheck freelens-capi-without-node-md-0-glbqj
+`,
+  "ip-addresses": `
+Cluster freelens-capi-ip-addresses
+  DevCluster freelens-capi-ip-addresses (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-ip-addresses-control-plane
+    Machine freelens-capi-ip-addresses-control-plane-q7m4t
+      DevMachine freelens-capi-ip-addresses-control-plane-q7m4t (infrastructure machine)
+        IPAddressClaim fulfilled
+          IPAddress fulfilled
+          IPAddress other
+        IPAddressClaim fulfilled-v6
+          IPAddress fulfilled-v6
+      KubeadmConfig freelens-capi-ip-addresses-control-plane-q7m4t
+    Templates
+      DevMachineTemplate freelens-capi-ip-addresses-control-plane (template)
+  Other objects
+    IPAddressClaim by-label
+    IPAddressClaim deleting
+    IPAddressClaim deprecated-ready
+    IPAddressClaim exhausted
+    IPAddressClaim no-condition
+      IPAddress no-condition
+    IPAddressClaim no-kind
+    IPAddressClaim no-pool
+    IPAddressClaim pool-not-ready
+    IPAddressClaim waiting
 `,
   "no-status": `
 Cluster freelens-capi-no-status
@@ -1004,15 +1035,17 @@ export function outlineRows(outline: string): OutlineRow[] {
 // which runs within 25 minutes of the apply of the fixtures, so within or past a threshold, its activities in their
 // order, none for a kind with no status, whose cell says N/A, the word stale, and the note of the MachinePools of
 // unknown health. The ClusterClass of `no-status` is in no tree, since its Cluster has no topology, and neither are the
-// four of `topology-states` that its Cluster does not name.
+// four of `topology-states` that its Cluster does not name, nor the claims `cluster-gone` and `no-cluster` and the
+// address `orphan` of `ip-addresses`.
 export interface ExpectedMarks {
   readonly text: string;
   readonly health: string;
   readonly tones: readonly string[];
   readonly activities: readonly string[];
   // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31): the Remediating of a
-  // Machine that its control plane cannot remediate, and of its owners (SPEC-0011, P16), and the Upgrading of a Cluster
-  // that a hook or its deferred MachineDeployments hold (SPEC-0012, P15). Every other is Progressing.
+  // Machine that its control plane cannot remediate, and of its owners (SPEC-0011, P16), the Upgrading of a Cluster
+  // that a hook or its deferred MachineDeployments hold (SPEC-0012, P15), and the Provisioning of an IPAddressClaim
+  // whose pool has no free address (SPEC-0015, P6). Every other is Progressing.
   readonly blocked?: readonly string[];
   readonly stale?: boolean;
   readonly note?: string;
@@ -1055,6 +1088,11 @@ function noStatus(...texts: string[]): ExpectedMarks[] {
 
 function unknown(...texts: string[]): ExpectedMarks[] {
   return texts.map((text) => ({ text, health: "Unknown", tones: VAGUE, activities: ["Unknown"] }));
+}
+
+// The IPAddressClaims with no address and no `Ready`, which wait from their creation (SPEC-0015, P6).
+function waitingClaims(...texts: string[]): ExpectedMarks[] {
+  return texts.map((text) => ({ text, health: "Unknown", tones: VAGUE, activities: ["Provisioning"] }));
 }
 
 function pausedHealthy(...texts: string[]): ExpectedMarks[] {
@@ -1744,6 +1782,47 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       activities: ["Provisioning", "Remediating"],
     },
   ],
+  // The set of SPEC-0015, P15: its Cluster and its parts Healthy and Idle, whose claims are none of its parts; the claims
+  // with an address Healthy and Idle, the one with no condition among them (SPEC-0003, P13); every claim that waits
+  // Provisioning, of no known health with no `Ready`, its deprecated one not read, and Blocked for a pool with no free
+  // address, whose `Ready` `False` gives it a health in the tone of its own (SPEC-0015, P6); and the one being deleted,
+  // which waits for nothing.
+  "ip-addresses": [
+    ...healthyIdle(
+      "Cluster freelens-capi-ip-addresses",
+      "DevCluster freelens-capi-ip-addresses (infrastructure cluster)",
+      "KubeadmControlPlane freelens-capi-ip-addresses-control-plane",
+      "Machine freelens-capi-ip-addresses-control-plane-q7m4t",
+      "DevMachine freelens-capi-ip-addresses-control-plane-q7m4t (infrastructure machine)",
+      "KubeadmConfig freelens-capi-ip-addresses-control-plane-q7m4t",
+      "IPAddressClaim fulfilled",
+      "IPAddressClaim fulfilled-v6",
+      "IPAddressClaim no-condition",
+    ),
+    ...waitingClaims(
+      "IPAddressClaim by-label",
+      "IPAddressClaim deprecated-ready",
+      "IPAddressClaim no-kind",
+      "IPAddressClaim no-pool",
+      "IPAddressClaim pool-not-ready",
+      "IPAddressClaim waiting",
+    ),
+    {
+      text: "IPAddressClaim exhausted",
+      health: "Unhealthy",
+      tones: ERROR,
+      activities: ["Provisioning"],
+      blocked: ["Provisioning"],
+    },
+    ...deleting("IPAddressClaim deleting"),
+    ...noStatus(
+      "DevMachineTemplate freelens-capi-ip-addresses-control-plane (template)",
+      "IPAddress fulfilled",
+      "IPAddress other",
+      "IPAddress fulfilled-v6",
+      "IPAddress no-condition",
+    ),
+  ],
   "no-status": [
     { ...unknown("Cluster freelens-capi-no-status")[0], note: POOL_NOTE },
     ...unknown(
@@ -1756,8 +1835,8 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       "MachineSet freelens-capi-no-status-set",
       "MachineHealthCheck freelens-capi-no-status-md-0",
       "ClusterResourceSet freelens-capi-no-status",
-      "IPAddressClaim freelens-capi-no-status",
     ),
+    ...waitingClaims("IPAddressClaim freelens-capi-no-status"),
     ...noStatus(
       "DevMachineTemplate freelens-capi-no-status-control-plane (template)",
       "DevMachineTemplate freelens-capi-no-status-md-0 (template)",

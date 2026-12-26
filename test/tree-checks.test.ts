@@ -174,6 +174,25 @@ describe("what the sessions of the tree decide", () => {
     expect(read("Blocked", "info")).toEqual([`${cluster}: Upgrading in the tone info, expected warning`]);
   });
 
+  it("report the wait of an IPAddressClaim read as the Unknown that it was, and that of a pool with no free address read Progressing (SPEC-0015, P6)", () => {
+    const { rows } = readRows("ip-addresses", { now: CAPTURE + 5 * MINUTE });
+    const marks = EXPECTED_MARKS["ip-addresses"];
+    const read = (claim: string, activities: ReadRow["activities"]) =>
+      marksProblems(withRow(rows, `IPAddressClaim ${claim}`, { activities }), marks);
+
+    expect(marksProblems(rows, marks)).toEqual([]);
+    expect(read("waiting", [{ word: "Unknown", state: "", tone: "vague" }])).toEqual([
+      "IPAddressClaim waiting: activities Unknown, expected Provisioning",
+    ]);
+    // Within its threshold and past it, both in the window of the session.
+    for (const tone of ["info", "warning"]) {
+      expect(read("waiting", [{ word: "Provisioning", state: "", tone }]), tone).toEqual([]);
+    }
+    expect(read("exhausted", [{ word: "Provisioning", state: "", tone: "warning" }])).toEqual([
+      "IPAddressClaim exhausted: Provisioning is Progressing, expected Blocked",
+    ]);
+  });
+
   it("read a cell as one line when each of its texts lies on one line, the marks that stand into its padding included, and report a text on two lines or a box beyond its row", () => {
     // The pieces of a text on one line start at the same height, within half the height of a piece.
     expect(linesOf([])).toBe(0);

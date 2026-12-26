@@ -11,9 +11,10 @@
 // written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and the
 // others from the lines of the controllers of the release: the states of a Machine of SPEC-0008, P9, which no
 // moment of the real project holds together, the states of a control plane of SPEC-0011, P16, which hold what
-// happens in a workload cluster that the scripts do not reach, and the states of a ClusterClass and of a managed
-// topology of SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of
-// two steps.
+// happens in a workload cluster that the scripts do not reach, the states of a ClusterClass and of a managed topology
+// of SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps,
+// and, from the contract and the types alone, the claims and the addresses of SPEC-0015, P15, since the test
+// environment runs no IPAM provider.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -1378,6 +1379,12 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     how: "",
   },
   {
+    name: "ip-addresses",
+    namespace: "freelens-capi-ip-addresses",
+    title: "The claims and the addresses of an IPAM provider, written by hand",
+    how: "",
+  },
+  {
     name: "no-status",
     namespace: "freelens-capi-no-status",
     title: "Objects with no status",
@@ -1408,8 +1415,9 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 // (SPEC-0008, P9), three states of a control plane, one of three Machines that defers the remediation of one within its
 // retry period while a part of the replacement is down, an initialized one of one Machine that a health check marked and
 // that cannot be remediated, and one that names an external etcd, which no capture reaches, since the scripts reach no
-// workload cluster (SPEC-0011, P16), and the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of
-// which take a runtime extension, an old version of a template or an upgrade of two steps. The Cluster of
+// workload cluster (SPEC-0011, P16), the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of
+// which take a runtime extension, an old version of a template or an upgrade of two steps, and the claims, the addresses
+// and the pools of an IPAM provider, of which the test environment runs none (SPEC-0015, P15). The Cluster of
 // `topology-shared-class` names a class of `topology-states`, and its own set holds none.
 export const HAND_WRITTEN_STATES: readonly string[] = [
   "machine-pool-without-machines",
@@ -1423,6 +1431,7 @@ export const HAND_WRITTEN_STATES: readonly string[] = [
   "topology-deferred",
   "topology-pending",
   "topology-shared-class",
+  "ip-addresses",
 ];
 
 // A paragraph of Markdown in lines of at most 80 columns.

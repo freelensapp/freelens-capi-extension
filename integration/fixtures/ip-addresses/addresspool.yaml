@@ -1,0 +1,38 @@
+apiVersion: ipam.test-environment.freelens.app/v1alpha1
+kind: AddressPool
+metadata:
+  creationTimestamp: "2025-12-31T23:15:00Z"
+  name: not-ready
+  namespace: freelens-capi-ip-addresses
+spec:
+  addresses:
+  - 10.20.0.11-10.20.0.14
+  gateway: 10.20.0.1
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:15:01Z"
+    message: The range of the pool has no prefix
+    observedGeneration: 1
+    reason: NoPrefix
+    status: "False"
+    type: Ready
+---
+apiVersion: ipam.test-environment.freelens.app/v1alpha1
+kind: AddressPool
+metadata:
+  creationTimestamp: "2025-12-31T23:15:00Z"
+  name: ready
+  namespace: freelens-capi-ip-addresses
+spec:
+  addresses:
+  - 10.10.0.11-10.10.0.14
+  gateway: 10.10.0.1
+  prefix: 24
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:15:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready

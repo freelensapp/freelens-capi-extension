@@ -1193,6 +1193,40 @@ describe("the IPAddressClaims of a Cluster (P7, P21)", () => {
       "  IPAddress freelens-capi-no-status",
     ]);
   });
+
+  // The set of SPEC-0015, P15, whose whole outline `tree-expectations.ts` writes: here why each object is where it is.
+  it("the claims of ip-addresses: by the machine that controls them, by the Cluster that the field or the label alone names, and in no tree with neither", () => {
+    const objects = setOf("ip-addresses");
+    const tree = treeOf(objects, "freelens-capi-ip-addresses");
+    const claimId = (name: string) => `ipam.cluster.x-k8s.io/IPAddressClaim/${name}`;
+    const addressId = (name: string) => `ipam.cluster.x-k8s.io/IPAddress/${name}`;
+    const devMachine = "infrastructure.cluster.x-k8s.io/DevMachine/freelens-capi-ip-addresses-control-plane-q7m4t";
+
+    for (const name of ["fulfilled", "fulfilled-v6"]) {
+      expect(nodeOf<ObjectNode>(tree, claimId(name)).placement, name).toEqual({ by: "controller", owner: devMachine });
+    }
+
+    // A claim with the label alone, as the contract still allows, sits with those of the field (SPEC-0015, P5).
+    const byLabel = named(objects, "IPAddressClaim", "by-label");
+
+    expect(byLabel.spec.clusterName).toBeUndefined();
+    expect(byLabel.metadata.labels?.["cluster.x-k8s.io/cluster-name"]).toBe("freelens-capi-ip-addresses");
+    expect(nodeOf<ObjectNode>(tree, claimId("by-label")).placement).toEqual({
+      by: "reason",
+      reason: { code: "no-owner" },
+    });
+
+    // The address that another one's claim does not name is under the claim that it names itself.
+    expect(named(objects, "IPAddressClaim", "fulfilled").status.addressRef.name).toBe("fulfilled");
+    expect(tree.parents.get(addressId("other"))).toBe(claimId("fulfilled"));
+
+    // A claim of a Cluster that is not there, one of none, the address of a claim that is not there, and the pools.
+    for (const id of [claimId("cluster-gone"), claimId("no-cluster"), addressId("orphan")]) {
+      expect(tree.nodes.has(id), id).toBe(false);
+    }
+    expect(objects.filter((object) => object.kind.endsWith("Pool"))).toHaveLength(3);
+    expect([...tree.nodes.keys()].filter((id) => /(Address|Prefix)Pool/.test(id))).toEqual([]);
+  });
 });
 
 describe("the ClusterClass and the add-ons (P6, P7)", () => {

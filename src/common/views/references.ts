@@ -20,6 +20,7 @@
 // `followedObjectsOf` gives the reads the objects of a Cluster by which the tree places what they name.
 
 import { parseContractLabel } from "../parsers/contract-label";
+import { CLUSTER_NAME_LABEL } from "../status/index";
 import { fieldsOf, groupOf, namespaceOf, textOf } from "./objects";
 
 import type { ContractVersion } from "../parsers/contract-label";
@@ -347,8 +348,8 @@ export function followedReferencesOf(
   }
 }
 
-// The label with the name of the Cluster of an object (SPEC-0001, R3.1).
-export const CLUSTER_NAME_LABEL = "cluster.x-k8s.io/cluster-name";
+// The label with the name of the Cluster of an object, as the model has it (SPEC-0001, R3.1; SPEC-0015, P5).
+export { CLUSTER_NAME_LABEL };
 
 // The names of the Clusters that an object names, by the label of the name of its Cluster or by `spec.clusterName`,
 // which give the objects of a Cluster to its tree (SPEC-0005, P7).

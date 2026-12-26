@@ -69,14 +69,29 @@ export const KAMAJI_RESOURCES = [
   "tenantcontrolplanes.v1alpha1.kamaji.clastix.io",
 ] as const;
 
+// The two kinds of pool of the set `ip-addresses`, each at its storage version: kinds of the test environment, that the
+// cluster of the definitions alone serves (SPEC-0015, P15; `ipamPoolDefinitions` of manifests.mts).
+export const IPAM_POOL_RESOURCES = [
+  "addresspools.v1alpha1.ipam.test-environment.freelens.app",
+  "prefixpools.v1alpha1.ipam.test-environment.freelens.app",
+] as const;
+
 // The clusters of the scripts that a read of a namespace names its kinds on.
 export type ScriptsCluster = "real project" | "captures" | "definitions";
 
 // The kinds that the scripts read in a namespace of a cluster, in one `kubectl get`, which a kind that the cluster does
 // not serve makes fail whole: the kinds of Kamaji on the two clusters that serve them, the cluster of the captures and
-// the cluster of the definitions, and on no other (SPEC-0028, P6).
+// the cluster of the definitions, and on no other (SPEC-0028, P6); the pools of the test environment on the cluster of
+// the definitions alone (SPEC-0015, P15).
 export function fixtureResourcesOn(cluster: ScriptsCluster): readonly string[] {
-  return cluster === "real project" ? FIXTURE_RESOURCES : [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES];
+  switch (cluster) {
+    case "real project":
+      return FIXTURE_RESOURCES;
+    case "captures":
+      return [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES];
+    case "definitions":
+      return [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES, ...IPAM_POOL_RESOURCES];
+  }
 }
 
 export interface OwnerReference {

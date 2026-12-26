@@ -104,8 +104,12 @@ function healthyAt(version: string, name: string, role: ExpectedMachine["role"])
 // `False`, with the mark Not up to date, Healthy and Idle, and the replacement of a remediated Machine, its etcd member
 // and its API server Pod down, marked by its health check, Unhealthy, Provisioning from the apply (D3), and
 // Remediating, Progressing while the control plane defers it within its retry period.
+//
+// On `ip-addresses` of SPEC-0015, P15, the one Machine of its control plane, whose infrastructure machine has its two
+// addresses, Healthy and Idle.
 export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine[]>> = {
   "control-plane-external-etcd": [healthy("freelens-capi-control-plane-external-etcd-v6d2s-b8q4n", "Control plane")],
+  "ip-addresses": [healthy("freelens-capi-ip-addresses-control-plane-q7m4t", "Control plane")],
   "control-plane-remediating": [
     {
       ...healthy("freelens-capi-control-plane-remediating-r8m2q-c4w7d", "Control plane"),
@@ -338,6 +342,9 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
   "control-plane-external-etcd": {
     "freelens-capi-control-plane-external-etcd-v6d2s-b8q4n": READY,
   },
+  "ip-addresses": {
+    "freelens-capi-ip-addresses-control-plane-q7m4t": READY,
+  },
   "control-plane-remediating": {
     "freelens-capi-control-plane-remediating-r8m2q-c4w7d": READY,
     "freelens-capi-control-plane-remediating-r8m2q-f2n9s": READY,
@@ -424,7 +431,7 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
   },
 };
 
-// The Machines of every set that holds some, 85 of 33 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 86 of 34 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
@@ -437,6 +444,7 @@ export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-healthy/freelens-capi-healthy-d2lgq-zqlcx",
   "freelens-capi-healthy/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
   "freelens-capi-healthy/freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9",
+  "freelens-capi-ip-addresses/freelens-capi-ip-addresses-control-plane-q7m4t",
   "freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss",
   "freelens-capi-kamaji-not-ready/freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6",
   "freelens-capi-kamaji-paused/freelens-capi-kamaji-paused-md-0-tdm64-zjcm4",

@@ -38,7 +38,7 @@
 // back after a failure (P25), one in a namespace that the filter does not select (P2), and one that the view cannot
 // resolve, are not given either, and the model notes them. An input is never given empty in place of one not read.
 
-import { conditionsOf, statusOf } from "../status/index";
+import { CLUSTER_NAME_LABEL, conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
 import { namespaceRead, readOnceAt } from "./read-state";
@@ -70,9 +70,6 @@ import type { ProvidersObjects } from "./providers";
 import type { NamespaceRead, ReadsState } from "./read-state";
 import type { ResolvedReference, UnreadReason } from "./references";
 import type { TenantObjects } from "./tenant";
-
-// The label that names the Cluster of an object (SPEC-0001, A13).
-export const CLUSTER_NAME_LABEL = "cluster.x-k8s.io/cluster-name";
 
 // The objects of a kind that the page reads: the key under which the reads of the page follow its store, undefined
 // when the cluster does not serve the kind, and the items of the store, in every namespace that it holds.

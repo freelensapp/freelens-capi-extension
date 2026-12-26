@@ -11,8 +11,8 @@
 //   The others come from the conditions of the same names on any kind that writes them (P1, P4), from the Machines
 //   of an owner and the parts of a Cluster (D3), from the field that the contract of an object of a provider names
 //   (P17), from the installed version of a kind of the operator (P14), from the versions of a control plane (P28),
-//   and from the counters of a MachinePool (P20). A deleting object does nothing else: its deletion is what it does
-//   (D3).
+//   from the counters of a MachinePool (P20), and from the address of an IPAddressClaim (SPEC-0015, P6). A deleting
+//   object does nothing else: its deletion is what it does (D3).
 // - The state. An activity is Blocked while the object is paused, and when the project names a failure or a stop
 //   (P33, D4, P18, P21); Unknown when the reason of its condition is `InternalError` or, on a kind of Cluster API, a
 //   reason this release does not define (P1); and Progressing otherwise. The text ` is blocked because` of a scale
@@ -40,7 +40,9 @@ import {
 } from "./fields";
 import { namesNoCluster, pauseOf } from "./freshness";
 import { deletionOf, identityOf } from "./health";
+import { claimAddress } from "./ip-address-claim";
 import { MACHINE_PHASES, MACHINE_RULE } from "./machines";
+import { IP_ADDRESS_CLAIM_RULE } from "./providers";
 
 import type { ParsedTime } from "../parsers/time";
 import type { ConditionsResult, WeightedCondition } from "./conditions";
@@ -250,6 +252,10 @@ const UPGRADE_REASONS: readonly string[] = [
 ];
 const DEFERRED_REASONS: readonly string[] = ["MachineDeploymentsUpgradeDeferred", "MachinePoolsUpgradeDeferred"];
 
+// The reasons of the `Ready` `False` of an IPAddressClaim that say that it is given no address, a stop for D4
+// (SPEC-0015, P6; cluster-api-v1.15.1:api/ipam/v1beta2/ipaddressclaim_types.go:30-41).
+const CLAIM_STOPS: readonly string[] = ["AllocationFailed", "PoolNotReady", "PoolExhausted"];
+
 // The annotation that says that something outside Cluster API sets the replicas of a MachinePool, unless its value is
 // "false" (P20; util/annotations/helpers.go:68-71, 133-144).
 const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
@@ -291,7 +297,8 @@ function readsMachines(rule: KindRule): boolean {
 }
 
 // Whether the reasons of the conditions of a kind are a closed set of this release: every kind of Cluster API but
-// the IPAddressClaim, whose status the IPAM provider writes (SPEC-0001, R2.86).
+// the IPAddressClaim, whose status the IPAM provider writes (SPEC-0001, R2.86). The types name three reasons of its
+// `Ready` `False`, CLAIM_STOPS, and a provider may write another.
 function closedReasons(rule: KindRule): boolean {
   return rule.apiVersion !== undefined && rule.kind !== "IPAddressClaim";
 }
@@ -1315,6 +1322,34 @@ function readClusterParts(reading: Reading): void {
   }
 }
 
+// The Provisioning of an IPAddressClaim (SPEC-0015, P6): it waits while `status.addressRef` names no address, from its
+// creation, the one time that every claim has, with the threshold of one Machine (D2) and the floor of its Cluster
+// when it names one; Blocked while its `Ready` is `False` for a reason that says that no address is given. An address
+// that cannot be read leaves the activity unread, and is noted here alone, since the health reads it only with no
+// `Ready`.
+function readClaimWait(reading: Reading): void {
+  const { name, unreadable } = claimAddress(reading.input.object);
+
+  if (unreadable !== undefined) {
+    reading.unknown = true;
+    reading.notes.push({ code: "field-unreadable", field: unreadable });
+    return;
+  }
+  if (name !== undefined) return;
+
+  const condition = conditionOf(reading.conditions, "Ready");
+  const ready = condition?.status === "False" ? condition : undefined;
+  const blocked = CLAIM_STOPS.includes(ready?.reason ?? "");
+
+  add(
+    reading,
+    "Provisioning",
+    stateOf(reading, undefined, { blocked }),
+    { start: reading.clock.creation, seconds: MACHINE_SECONDS },
+    ready,
+  );
+}
+
 // The inputs that the rule of a kind always needs, noted with or without a status (D3).
 function noteNeededInputs(reading: Reading): void {
   const { rule, context } = reading.input;
@@ -1449,8 +1484,19 @@ export function activitiesOf(input: ActivityInput): Activities {
     reading.unknown = true;
     return resultOf(reading);
   }
+
+  // A claim that waits often has no status, whose absence says that it waits: its one source of activity is its
+  // address, so no status leaves nothing unread (SPEC-0015, P6 and fact 2).
+  const claim = rule === IP_ADDRESS_CLAIM_RULE;
+
+  if (claim) readClaimWait(reading);
   // An object with no status yet, or one that cannot be read (P1).
-  if (status === undefined || status === UNREADABLE || spec === UNREADABLE || input.conditions.state === "unknown") {
+  if (
+    (status === undefined && !claim) ||
+    status === UNREADABLE ||
+    spec === UNREADABLE ||
+    input.conditions.state === "unknown"
+  ) {
     reading.unknown = true;
     noteNeededInputs(reading);
     return resultOf(reading);
