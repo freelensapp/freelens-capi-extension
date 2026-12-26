@@ -86,6 +86,7 @@ import {
   HOST_CAPACITY,
   HOST_KERNEL,
   holdsHostCapacity,
+  IPAM_POOL_RESOURCES,
   isTime,
   KAMAJI_RESOURCES,
   PROBE_TIME_WORDS,
@@ -131,6 +132,9 @@ import {
   clusterWithRolloutStates,
   customResourceDefinitions,
   definitionName,
+  definitionsToApply,
+  IPAM_POOL_GROUP,
+  ipamPoolDefinitions,
   KAMAJI_PROVIDER,
   KINDNET_LABEL,
   kamajiCluster,
@@ -1558,6 +1562,7 @@ describe("the command line", () => {
     [["capture", "topology-deferred"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "topology-pending"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "topology-shared-class"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "ip-addresses"], /is not a state of the fixtures that the scripts capture/],
     [["fixtures-up", "toString"], /toString is not a state of the fixtures: /],
     [["fixtures-down", "paused", "all"], /all is not a state of the fixtures/],
   ])("refuses %j", (argv, error) => {
@@ -1655,6 +1660,62 @@ describe("the files of a release", () => {
     expect(customResourceDefinitions(`---\n${definition("providers.clusterctl.cluster.x-k8s.io")}`)).toEqual([
       definition("providers.clusterctl.cluster.x-k8s.io"),
     ]);
+  });
+
+  it("writes the two kinds of pool of the test environment, one with a contract label and one without, whose storage version is not the served one of the highest priority (SPEC-0015, P4, P15)", () => {
+    const written = ipamPoolDefinitions();
+    const read = written.map((text) => parseDocuments(text) as Record<string, any>[]);
+
+    // As up-definitions joins them with those of the releases: one document each, with its separator.
+    expect(customResourceDefinitions(written.join("---\n"))).toEqual(written);
+    expect(written.map(definitionName)).toEqual([`addresspools.${IPAM_POOL_GROUP}`, `prefixpools.${IPAM_POOL_GROUP}`]);
+    expect(
+      read.map(([{ metadata, spec }]) => ({
+        labels: metadata.labels,
+        names: spec.names,
+        scope: spec.scope,
+        versions: spec.versions.map(({ name, served, storage }: Record<string, unknown>) => [name, served, storage]),
+      })),
+    ).toEqual([
+      {
+        labels: { "cluster.x-k8s.io/v1beta2": "v1alpha1" },
+        names: {
+          kind: "AddressPool",
+          listKind: "AddressPoolList",
+          plural: "addresspools",
+          singular: "addresspool",
+        },
+        scope: "Namespaced",
+        versions: [["v1alpha1", true, true]],
+      },
+      {
+        labels: undefined,
+        names: { kind: "PrefixPool", listKind: "PrefixPoolList", plural: "prefixpools", singular: "prefixpool" },
+        scope: "Namespaced",
+        versions: [
+          ["v1alpha1", true, true],
+          ["v1beta1", true, false],
+        ],
+      },
+    ]);
+    for (const [definition] of read) {
+      for (const version of definition.spec.versions) {
+        expect(version.subresources, version.name).toEqual({ status: {} });
+        // A condition as every object of Cluster API holds it, one for each type.
+        expect(version.schema.openAPIV3Schema.properties.status.properties.conditions).toMatchObject({
+          items: { required: ["lastTransitionTime", "message", "reason", "status", "type"] },
+          "x-kubernetes-list-map-keys": ["type"],
+        });
+      }
+    }
+    // Each at its storage version, as the scripts read it.
+    expect(IPAM_POOL_RESOURCES).toEqual(
+      read.map(([{ spec }]) => {
+        const stored = spec.versions.find((version: Record<string, unknown>) => version.storage);
+
+        return `${spec.names.plural}.${stored.name}.${spec.group}`;
+      }),
+    );
   });
 
   it("refuses two documents with no separator between them", () => {
@@ -2550,6 +2611,7 @@ describe("the states of the fixtures", () => {
       "topology-deferred",
       "topology-pending",
       "topology-shared-class",
+      "ip-addresses",
     ]);
     expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual(HAND_WRITTEN_STATES);
     for (const name of HAND_WRITTEN_STATES) {
@@ -3577,8 +3639,13 @@ describe("the fixture sets of the repository", () => {
     expect(accepted(pinned.replace(/\d+$/, (patch) => String(Number(patch) + 1)))).toBe(false);
     expect(Object.entries(releases).filter(([, release]) => !accepted(release))).toEqual([]);
     // The sets by release: one captured again, or written again, is a deliberate change of this list.
-    expect(at("v1.15.1").sort()).toEqual(["machine-pool-states", "machine-pool-without-machines", "machine-pools"]);
-    expect(at("v1.14.4")).toHaveLength(SET_STATES.length - 3);
+    expect(at("v1.15.1").sort()).toEqual([
+      "ip-addresses",
+      "machine-pool-states",
+      "machine-pool-without-machines",
+      "machine-pools",
+    ]);
+    expect(at("v1.14.4")).toHaveLength(SET_STATES.length - 4);
   });
 
   it.each(["healthy", "upgrading", "no-status"])(
@@ -3792,6 +3859,45 @@ describe("the fixture sets of the repository", () => {
       "never-shown-override-value: spec.topology.workers.machineDeployments.variables.overrides.value",
       "never-shown-variable-value: spec.topology.variables.value",
     ]);
+  });
+
+  it("holds in ip-addresses pools that the definitions of the test environment serve, with the fields of their schema, and every pool that a claim or an address names but two (SPEC-0015, P15)", () => {
+    const objects = readFixtureSet(join(setsFolder, "ip-addresses"));
+    const pools = objects.filter((object) => object.apiVersion.startsWith(`${IPAM_POOL_GROUP}/`));
+    const definitions = ipamPoolDefinitions().map((text) => (parseDocuments(text) as Record<string, any>[])[0]);
+    const nameOf = (kind: unknown, name: unknown) => `${kind} ${name}`;
+
+    expect(pools.map((pool) => nameOf(pool.kind, pool.metadata.name))).toEqual([
+      "AddressPool not-ready",
+      "AddressPool ready",
+      "PrefixPool unreported",
+    ]);
+    for (const pool of pools) {
+      const definition = definitions.find(({ spec }) => spec.names.kind === pool.kind);
+      const version = definition?.spec.versions.find(({ storage }: Record<string, unknown>) => storage);
+      const { properties, required } = version.schema.openAPIV3Schema.properties.spec;
+
+      expect(pool.apiVersion).toBe(`${IPAM_POOL_GROUP}/${version.name}`);
+      expect(Object.keys(pool.spec ?? {}).filter((field) => !(field in properties))).toEqual([]);
+      expect(required.filter((field: string) => !(field in (pool.spec ?? {})))).toEqual([]);
+    }
+
+    const named = new Set(pools.map((pool) => nameOf(pool.kind, pool.metadata.name)));
+    const missing = objects.flatMap((object) => {
+      const pool = object.spec?.poolRef as Record<string, unknown> | undefined;
+
+      if (pool === undefined) return [];
+      expect(pool.apiGroup, object.metadata.name).toBe(IPAM_POOL_GROUP);
+      return named.has(nameOf(pool.kind, pool.name))
+        ? []
+        : [`${object.kind} ${object.metadata.name}: ${nameOf(pool.kind, pool.name)}`];
+    });
+
+    expect(missing).toEqual([
+      "IPAddressClaim no-kind: RetiredPool retired",
+      "IPAddressClaim no-pool: AddressPool gone",
+    ]);
+    expect(definitions.map(({ spec }) => spec.names.kind)).not.toContain("RetiredPool");
   });
 
   it("holds a set for each state and nothing else", () => {
@@ -4358,7 +4464,7 @@ describe("the kinds that the scripts read in a namespace", () => {
 
   it("are those of the cluster that a command reads, each kind cluster of the scripts with its own (SPEC-0028, P6)", () => {
     expect(TIER_RESOURCES).toEqual({
-      "freelens-capi-definitions": [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
+      "freelens-capi-definitions": [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES, ...IPAM_POOL_RESOURCES],
       "freelens-capi-management": FIXTURE_RESOURCES,
       [KAMAJI_CLUSTER]: [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
       // The cluster with no definition of Cluster API holds no fixture, so no kind (SPEC-0006, P18).
@@ -4385,9 +4491,8 @@ describe("the kinds that the scripts read in a namespace", () => {
 
   it("name the two kinds of Kamaji on the cluster of the captures and on the cluster of the definitions alone (SPEC-0028, P6)", () => {
     expect(fixtureResourcesOn("real project")).toEqual(FIXTURE_RESOURCES);
-    for (const cluster of ["captures", "definitions"] as const) {
-      expect(fixtureResourcesOn(cluster)).toEqual([...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES]);
-    }
+    expect(fixtureResourcesOn("captures")).toEqual([...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES]);
+    expect(fixtureResourcesOn("definitions")).toEqual(expect.arrayContaining([...KAMAJI_RESOURCES]));
     expect(KAMAJI_RESOURCES).toEqual([
       "kamajicontrolplanes.v1alpha2.controlplane.cluster.x-k8s.io",
       "tenantcontrolplanes.v1alpha1.kamaji.clastix.io",
@@ -4395,6 +4500,18 @@ describe("the kinds that the scripts read in a namespace", () => {
     // Never a Secret, a ConfigMap, a Deployment, a Service, a Pod or the DataStore.
     for (const resource of fixtureResourcesOn("captures")) {
       expect(resource).not.toMatch(/^(secrets|configmaps|deployments|services|pods|datastores)\./);
+    }
+  });
+
+  it("name the two kinds of pool of the test environment on the cluster of the definitions alone (SPEC-0015, P15)", () => {
+    expect(fixtureResourcesOn("definitions")).toEqual([
+      ...FIXTURE_RESOURCES,
+      ...KAMAJI_RESOURCES,
+      "addresspools.v1alpha1.ipam.test-environment.freelens.app",
+      "prefixpools.v1alpha1.ipam.test-environment.freelens.app",
+    ]);
+    for (const cluster of ["real project", "captures"] as const) {
+      expect(fixtureResourcesOn(cluster).filter((resource) => resource.endsWith(IPAM_POOL_GROUP))).toEqual([]);
     }
   });
 });
@@ -4431,6 +4548,46 @@ describe("the definitions of Kamaji on the first tier", () => {
     expect(() =>
       relabeledDefinitions(definition("x.example.com").replace("    cluster.x-k8s.io/provider: kamaji\n", ""), "y"),
     ).toThrow(/The definition x\.example\.com does not have one label cluster\.x-k8s\.io\/provider in its metadata/);
+  });
+});
+
+describe("the definitions that the cluster of the definitions gets", () => {
+  const definition = (name: string, labels = "") =>
+    `apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n${labels}  name: ${name}\nspec: {}\n`;
+  const kamaji = (provider: string) =>
+    definition("kamaji.example.com", `  labels:\n    cluster.x-k8s.io/provider: ${provider}\n`);
+  const sources = {
+    releases: [
+      { name: "core.yaml", text: `${definition("a.example.com")}---\n${definition("b.example.com")}` },
+      { name: "operator.yaml", text: definition("c.example.com") },
+    ],
+    kamajiProvider: kamaji("kamaji"),
+    kamajiChart: [{ name: "tenants.yaml", text: definition("d.example.com") }],
+  };
+
+  it("are those of the releases, those of Kamaji with the label of clusterctl, and the two kinds of pool (SPEC-0028, P8; SPEC-0015, P15)", () => {
+    expect(definitionsToApply(sources)).toEqual([
+      definition("a.example.com"),
+      definition("b.example.com"),
+      definition("c.example.com"),
+      kamaji("control-plane-kamaji"),
+      definition("d.example.com"),
+      ...ipamPoolDefinitions(),
+    ]);
+  });
+
+  it("are refused with a file of a release that has none, or one of the chart that has not one", () => {
+    const none = "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: x\n";
+    const chart = (text: string) => ({ ...sources, kamajiChart: [{ name: "tenants.yaml", text }] });
+
+    expect(() => definitionsToApply({ ...sources, releases: [{ name: "core.yaml", text: none }] })).toThrow(
+      "core.yaml has no definition",
+    );
+    for (const text of [none, sources.releases[0].text]) {
+      expect(() => definitionsToApply(chart(text))).toThrow(
+        "tenants.yaml of the chart of Kamaji does not hold one definition",
+      );
+    }
   });
 });
 

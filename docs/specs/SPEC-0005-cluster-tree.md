@@ -4116,3 +4116,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     the overrides of a topology too, and of a variable and of a patch the members
     that are a boolean, a word of a closed set or a name alone, by the closed
     list of SPEC-0012, P1, which the check of Safety holds.
+- Amended on 2026-12-26 by SPEC-0015, with its first pull request, for P21 and
+  the captures still missing above: the set `ip-addresses`, written by hand
+  (SPEC-0015, P15), holds claims controlled by their infrastructure machine and
+  one that names its Cluster by the label alone, so the session of the tree reads
+  them in Freelens, and not the unit tests alone. A capture is still missing,
+  since the development provider makes no claim.

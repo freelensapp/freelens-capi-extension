@@ -138,6 +138,21 @@ describe("the expectations of the sessions of the tree", () => {
     }
   });
 
+  it("give marks to every object of ip-addresses, and to every claim of a set (SPEC-0015, P15)", () => {
+    for (const state of STATES) {
+      const marked = EXPECTED_MARKS[state].map((row) => row.text);
+      const objects = [...evaluated(state, CAPTURE).tree.nodes.values()]
+        .filter((node) => node.form === "object")
+        .map(outlineText)
+        .filter((text) => state === "ip-addresses" || text.startsWith("IPAddressClaim "));
+
+      expect(
+        objects.filter((text) => !marked.includes(text)),
+        state,
+      ).toEqual([]);
+    }
+  });
+
   it.each(STATES)(
     "give the marks of step 1 that the model gives the objects of %s at any time of the window",
     (state) => {
