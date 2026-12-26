@@ -8,9 +8,9 @@ import { fixtureSet, fixtureSetWithClass, STATES } from "./fixture-sets";
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 
 // The cases of the agreement inside a fixture set (SPEC-0012, P15): sets captured from the real project, on which a
-// rule that finds something is wrong; the six sets of a managed topology and the one of the IP addresses (SPEC-0015,
-// P15), written by hand, with the words of their messages; and each rule with a copy of a set that a case changes, and
-// every line that the change gives.
+// rule that finds something is wrong; the six sets of a managed topology, the one of the IP addresses (SPEC-0015, P15)
+// and `bootstrap-content` (SPEC-0014), written by hand, with the words of their messages; and each rule with a copy of
+// a set that a case changes, and every line that the change gives.
 
 // An object of a set, which a case changes.
 type Writable = Record<string, any>;
@@ -23,6 +23,7 @@ const POOL_STATES = "freelens-capi-pool-states";
 const TWO_STEPS = "freelens-capi-topology-states";
 const BLOCKED = "freelens-capi-topology-hook-blocked";
 const CHECKS = "freelens-capi-health-check-states";
+const BOOTSTRAP_CONTENT = "freelens-capi-bootstrap-content";
 const WEIGHT = "devmachine.infrastructure.cluster.x-k8s.io/weight";
 const STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
 const HOOKS = "runtime.cluster.x-k8s.io/pending-hooks";
@@ -120,6 +121,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     );
 
     expect(read).toEqual([
+      [`${BOOTSTRAP_CONTENT}-mp-0`, "v1.15.1", "NoReplicas"],
       [`${POOL_STATES}-autoscaled`, "v1.15.1", undefined],
       [`${POOL_STATES}-many`, "v1.15.1", undefined],
       [`${POOL_STATES}-no-machine-yet`, "v1.15.1", "NoReplicas"],
@@ -157,6 +159,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     "topology-pending",
     "topology-shared-class",
     "ip-addresses",
+    "bootstrap-content",
   ])("is whole in %s, written by hand", (state) => {
     expect(coherenceProblems(fixtureSetWithClass(state), releaseOf(state))).toEqual([]);
   });
@@ -179,7 +182,8 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
   // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
   // that no capture holds are here, as their controllers write them, and a line that a new capture no longer holds
   // comes here too, once it is read in the sources of the release. The cases of the sets hold the messages of the
-  // classes (src/common/status/fixtures.test.ts).
+  // classes (src/common/status/fixtures.test.ts). Those of `bootstrap-content` are the errors of the bootstrap
+  // provider, the waits of a Machine and of a MachinePool with no bootstrap data.
   it.each<[string, string[]]>([
     [
       "health-check-states",
@@ -257,6 +261,26 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         "No free address in AddressPool ready",
       ],
     ],
+    [
+      "bootstrap-content",
+      [
+        "* DataSecretAvailable:",
+        '* Failed to prepare spec.files: failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\\n": template: /etc/never-shown-md-file-path',
+        '* :N:N: executing "/etc/never-shown-md-file-path\\n" at <{{template "never-shown-md-template-name"}}>: template "never-shown-md-template-name" not defined',
+        "* ContainerProvisioned: WaitingForBootstrapData",
+        "* NodeHealthy: Waiting for DevMachine to report spec.providerID",
+        "* CertificatesAvailable: Please check controller logs for errors",
+        "* ReplicasReady: Condition not yet reported",
+        'Failed to prepare spec.files: failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\\n": template: /etc/never-shown-md-file-path',
+        ':N:N: executing "/etc/never-shown-md-file-path\\n" at <{{template "never-shown-md-template-name"}}>: template "never-shown-md-template-name" not defined',
+        'failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\\n": template: /etc/never-shown-md-file-path',
+        '* DataSecretAvailable: Failed to prepare spec.files: failed to resolve file source: secret not found: NAME/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found',
+        'Failed to prepare spec.files: failed to resolve file source: secret not found: NAME/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found',
+        'failed to resolve file source: secret not found: NAME/never-shown-pool-file-secret: secrets "never-shown-pool-file-secret" not found',
+        "for certificate: ca: missing crt data",
+        "Waiting for DevMachine to report spec.providerID",
+      ],
+    ],
   ])("says in the messages of %s the words of a captured set, but for these", (state, own) => {
     const captured = new Set(FIXTURE_STATES.filter((each) => each.capture).flatMap((each) => wordsOf(each.name)));
 
@@ -301,6 +325,32 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
       },
       [
         `MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb: status.versions is [{"replicas":2,"version":"v1.37.0"}], and should be [{"version":"v1.36.4","replicas":1},{"version":"v1.37.0","replicas":1}]`,
+      ],
+    ],
+    [
+      "a Cluster that does not count the worker Machine that it owns itself, one replica that it wants",
+      "bootstrap-content",
+      (of) => {
+        Object.assign(of("Cluster").status.workers, {
+          desiredReplicas: 2,
+          replicas: 1,
+          versions: [{ version: "v1.37.0", replicas: 1 }],
+        });
+      },
+      [
+        `Cluster ${BOOTSTRAP_CONTENT}: status.workers.desiredReplicas is 2, and should be 3`,
+        `Cluster ${BOOTSTRAP_CONTENT}: status.workers.replicas is 1, and should be 2`,
+        `Cluster ${BOOTSTRAP_CONTENT}: status.workers.versions is [{"version":"v1.37.0","replicas":1}], and should be`,
+      ],
+    ],
+    [
+      "a count of what is missing on a MachinePool whose provider has no replicas yet",
+      "bootstrap-content",
+      (of) => {
+        of("MachinePool").status.deprecated.v1beta1.unavailableReplicas = 1;
+      },
+      [
+        `MachinePool ${BOOTSTRAP_CONTENT}-mp-0: status.deprecated.v1beta1.unavailableReplicas is 1, and should be undefined`,
       ],
     ],
     [

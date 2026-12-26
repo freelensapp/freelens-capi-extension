@@ -177,7 +177,11 @@ function node(value: unknown, prefix: string, indent: number, lines: string[], s
     if (!value.length) {
       lines.push(`${prefix} []`);
     } else if (sequenceItem) {
-      throw new Error("A sequence inside a sequence is not written");
+      // The first item of a sequence inside a sequence goes on the line of its dash, as the mounts of a KubeadmConfig.
+      const nested: string[] = [];
+
+      for (const item of value) node(item, `${" ".repeat(indent + 2)}-`, indent + 2, nested, true);
+      lines.push(`${prefix} ${nested[0].trimStart()}`, ...nested.slice(1));
     } else {
       lines.push(prefix);
       for (const item of value) node(item, `${" ".repeat(indent)}-`, indent, lines, true);
@@ -496,7 +500,9 @@ function sequenceValue(reader: Reader, indent: number): unknown[] {
       reader.replace(indent + line.text.length - rest.length, rest);
       items.push(mappingValue(reader, indent + line.text.length - rest.length));
     } else if (isSequenceItem(rest)) {
-      fail(line, "a sequence inside a sequence is not one that the fixtures use");
+      // A sequence whose first item is on the line of the dash.
+      reader.replace(indent + line.text.length - rest.length, rest);
+      items.push(sequenceValue(reader, indent + line.text.length - rest.length));
     } else {
       items.push(scalarValue(reader, line, rest, indent));
     }

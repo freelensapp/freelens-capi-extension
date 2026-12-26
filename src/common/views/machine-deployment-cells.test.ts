@@ -125,6 +125,7 @@ type ExpectedRow = readonly [
 ];
 
 const EXPECTED: readonly ExpectedRow[] = [
+  ["bootstrap-content", "md-0", "0/1", "1/1", "v1.37.0", undefined, "Unhealthy", "Provisioning", short(0, 1)],
   ["deleting", "md-0-8dcql", "0/2", "1/2", "v1.37.0", SET, "N/A", "Deleting", "Deletion in progress"],
   ["healthy", "md-0-m9x7h", "2/2", "2/2", "v1.37.0", SET, "Healthy", "Idle", "Available"],
   ["kamaji-healthy", "md-0", "1/1", "1/1", "v1.36.4", undefined, "Healthy", "Idle", "Available"],

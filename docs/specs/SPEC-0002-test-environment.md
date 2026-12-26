@@ -780,8 +780,8 @@ fixtures, and the jobs of CI of the two tiers.
     of the workload cluster included, since that pin can move by itself. The
     test accepts the release of the pins or an earlier one, sets no lower bound,
     and holds the list of the sets by release: `v1.15.1` for `machine-pools`,
-    `machine-pool-without-machines`, `machine-pool-states` and `ip-addresses`,
-    `v1.14.4` for every other.
+    `machine-pool-without-machines`, `machine-pool-states`, `ip-addresses` and
+    `bootstrap-content`, `v1.14.4` for every other.
   - `machine-pools` was captured again on the real project at `v1.15.1`, with new
     names, and the tests name the new ones. What that release writes otherwise in
     it: `status.initialization.provisioned` in place of `status.ready` in the
@@ -858,3 +858,17 @@ fixtures, and the jobs of CI of the two tiers.
   `spec.checks.nodeStartupTimeoutSeconds` to 0 and back: a check of the set that
   is paused has the generation of a change that its controller did not observe
   (SPEC-0013, "Notes and deviations").
+- Amended by SPEC-0014, while implementing the first of its pull requests: one
+  more set written by hand, `bootstrap-content`, one Cluster in the namespace
+  `freelens-capi-bootstrap-content` with the KubeadmConfigs of its Machines and
+  of its MachinePool in different states, which a capture of every state leaves
+  out (`HAND_WRITTEN_STATES` of the scripts), with its row in the table of the
+  states of TESTING.md, "The fixtures". It holds marked texts, which start with
+  `never-shown-`, in the free texts of a kubeadm configuration. So what the
+  cleaning of an object removes from such a configuration has one exception: the
+  content of a file, a password and the token of a discovery stay when their
+  value starts with that mark, which no capture holds, and any other value goes
+  as before. The bootstrap tokens of an initialization and the credentials of a
+  discovery by a kubeconfig file go whatever they hold. The YAML of the scripts
+  writes and reads a list inside a list, which it refused, since the `mounts` of
+  a KubeadmConfig are one.

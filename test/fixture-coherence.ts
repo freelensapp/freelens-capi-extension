@@ -228,8 +228,9 @@ function deploymentProblems(set: ObjectSet): string[] {
 // machinepool_controller_status.go:51-107). What is missing in its deprecated counters is unavailable
 // (machinepool_controller_noderef.go:140-142), a count that a pool with none leaves out
 // (api/core/v1beta2/machinepool_types.go:240). A pool takes the replicas once its provider provisioned it
-// (machinepool_controller_phases.go:310-329), and counts its Nodes once it lists a provider ID, so that a pool with none
-// has no deprecated counter (machinepool_controller_noderef.go:104-107). Only from v1.15 on has a pool the condition
+// (machinepool_controller_phases.go:310-329), so it has none to report until the pool of its provider has some, and
+// nothing is missing from none; and it counts its Nodes once it lists a provider ID, so that a pool with none has no
+// deprecated counter (machinepool_controller_noderef.go:104-107). Only from v1.15 on has a pool the condition
 // `MachinesUpToDate`, and never one whose provider keeps no Machines, from which the controller takes it away; it is
 // `True` when that of each Machine is, and while there is none
 // (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-190).
@@ -310,6 +311,7 @@ function clusterProblems(set: ObjectSet): string[] {
   return reporting(set, "Cluster").flatMap((cluster) => {
     const reference = path(cluster, "spec", "controlPlaneRef") as Reference;
     const controlPlane = set.named(reference.kind, reference.name);
+    // The owner reference that the Cluster has on one of its own names no controller.
     const owned = (kind: string) =>
       set
         .ofKind(kind)

@@ -1,0 +1,46 @@
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfigTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:58:40Z"
+  name: bootstrap-content-worker
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: bootstrap-content
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-bootstrap-content
+spec:
+  template:
+    spec:
+      files:
+      - content: never-shown-md-file-content {{ template "never-shown-md-template-name" }}
+        contentFormat: Template
+        owner: never-shown-md-file-owner
+        path: |
+          /etc/never-shown-md-file-path
+        permissions: never-shown-perm
+      format: ignition
+      ignition:
+        containerLinuxConfig:
+          additionalConfig: "# never-shown-md-additional-config"
+          strict: true
+      joinConfiguration:
+        discovery:
+          bootstrapToken:
+            apiServerEndpoint: never-shown-md-endpoint.example.com:6443
+            caCertHashes:
+            - sha256:never-shown-md-ca-hash
+            token: never-shown-md-token
+        nodeRegistration:
+          kubeletExtraArgs:
+          - name: never-shown-md-kubelet-arg
+            value: never-shown-md-kubelet-value
+      preKubeadmCommands:
+      - echo never-shown-md-pre-command
+      users:
+      - lockPassword: true
+        name: never-shown-md-user-name
+        sshAuthorizedKeys:
+        - never-shown-md-user-ssh-key

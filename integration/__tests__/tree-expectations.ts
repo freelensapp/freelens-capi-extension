@@ -35,6 +35,7 @@ export const TENANT_NOT_ENABLED =
 
 // The namespace and the name of the Cluster of each state (docs/development/TESTING.md, "The fixtures").
 export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
+  "bootstrap-content": "freelens-capi-bootstrap-content",
   deleting: "freelens-capi-deleting",
   "health-check-states": "freelens-capi-health-check-states",
   healthy: "freelens-capi-healthy",
@@ -781,6 +782,35 @@ Cluster freelens-capi-without-topology
       ConfigMap cni-kindnet [applied]
     ClusterResourceSetBinding freelens-capi-without-topology
 `,
+  // The set of SPEC-0014: a Machine alone and a MachinePool beside the MachineDeployment, the workers of a kind by
+  // name, each with its KubeadmConfig. The KubeadmConfigTemplate that the MachineDeployment shares with a class is
+  // under its Templates alone; the ClusterClass, which no Cluster names, is in no tree, and neither are its other
+  // templates.
+  "bootstrap-content": `
+Cluster freelens-capi-bootstrap-content
+  DevCluster freelens-capi-bootstrap-content (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-bootstrap-content-control-plane
+    Machine freelens-capi-bootstrap-content-control-plane-n4k7d
+      DevMachine freelens-capi-bootstrap-content-control-plane-n4k7d (infrastructure machine)
+      KubeadmConfig freelens-capi-bootstrap-content-control-plane-n4k7d
+    Templates
+      DevMachineTemplate freelens-capi-bootstrap-content-control-plane (template)
+  Workers
+    MachineDeployment freelens-capi-bootstrap-content-md-0
+      MachineSet freelens-capi-bootstrap-content-md-0-x6v2r
+        Machine freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt
+          DevMachine freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt (infrastructure machine)
+          KubeadmConfig freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt
+      Templates
+        DevMachineTemplate freelens-capi-bootstrap-content-md-0 (template)
+        KubeadmConfigTemplate bootstrap-content-worker
+    MachinePool freelens-capi-bootstrap-content-mp-0
+      DevMachinePool freelens-capi-bootstrap-content-mp-0 (infrastructure machine pool)
+      KubeadmConfig freelens-capi-bootstrap-content-mp-0
+    Machine freelens-capi-bootstrap-content-worker-1
+      DevMachine freelens-capi-bootstrap-content-worker-1 (infrastructure machine)
+      KubeadmConfig freelens-capi-bootstrap-content-worker-1
+`,
   // The set of SPEC-0009, P14: three MachineDeployments, each with its templates, the first with its two MachineSets,
   // the new one with no Machine, before the old one by the order of their names.
   "rollout-states": `
@@ -1138,9 +1168,9 @@ export function outlineRows(outline: string): OutlineRow[] {
 // its health, N/A for an object with none, the tones that the table allows that health at the time of the session,
 // which runs within 25 minutes of the apply of the fixtures, so within or past a threshold, its activities in their
 // order, none for a kind with no status, whose cell says N/A, the word stale, and the note of the MachinePools of
-// unknown health. The ClusterClass of `no-status` is in no tree, since its Cluster has no topology, and neither are the
-// four of `topology-states` that its Cluster does not name, nor the claims `cluster-gone` and `no-cluster` and the
-// address `orphan` of `ip-addresses`.
+// unknown health. The ClusterClass of `no-status` is in no tree, since its Cluster has no topology, neither is that of
+// `bootstrap-content`, for the same reason, and neither are the four of `topology-states` that its Cluster does not
+// name, nor the claims `cluster-gone` and `no-cluster` and the address `orphan` of `ip-addresses`.
 export interface ExpectedMarks {
   readonly text: string;
   readonly health: string;
@@ -1468,6 +1498,56 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
     activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
   })),
   "without-topology": healthyIdle("Cluster freelens-capi-without-topology"),
+  // The set of SPEC-0014. The control plane, its Machine and its KubeadmConfig, whose data Secret is there, Healthy and
+  // Idle. The Machine of the MachineDeployment and the one alone have no bootstrap data, so each is Unhealthy and
+  // Provisioning within its threshold, and with them their KubeadmConfigs, whose `Ready` is `False`, their DevMachines,
+  // which have no container, and the owners of the first: its MachineSet, its MachineDeployment and the Cluster. The
+  // MachinePool has no Machine, so its health is Unknown, and it is still provisioning; the DevMachinePool, whose
+  // `Ready` is `Unknown`, the same; and the KubeadmConfig of the pool as the other two.
+  "bootstrap-content": [
+    {
+      text: "Cluster freelens-capi-bootstrap-content",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+      note: POOL_NOTE,
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-bootstrap-content (infrastructure cluster)",
+      "KubeadmControlPlane freelens-capi-bootstrap-content-control-plane",
+      "Machine freelens-capi-bootstrap-content-control-plane-n4k7d",
+      "DevMachine freelens-capi-bootstrap-content-control-plane-n4k7d (infrastructure machine)",
+      "KubeadmConfig freelens-capi-bootstrap-content-control-plane-n4k7d",
+    ),
+    ...[
+      "MachineDeployment freelens-capi-bootstrap-content-md-0",
+      "MachineSet freelens-capi-bootstrap-content-md-0-x6v2r",
+      "Machine freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt",
+      "DevMachine freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt (infrastructure machine)",
+      "KubeadmConfig freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt",
+      "KubeadmConfig freelens-capi-bootstrap-content-mp-0",
+      "Machine freelens-capi-bootstrap-content-worker-1",
+      "DevMachine freelens-capi-bootstrap-content-worker-1 (infrastructure machine)",
+      "KubeadmConfig freelens-capi-bootstrap-content-worker-1",
+    ].map((text) => ({ text, health: "Unhealthy", tones: IN_FLIGHT, activities: ["Provisioning"] })),
+    {
+      text: "MachinePool freelens-capi-bootstrap-content-mp-0",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning", "Unknown"],
+    },
+    {
+      text: "DevMachinePool freelens-capi-bootstrap-content-mp-0 (infrastructure machine pool)",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning"],
+    },
+    ...noStatus(
+      "DevMachineTemplate freelens-capi-bootstrap-content-control-plane (template)",
+      "DevMachineTemplate freelens-capi-bootstrap-content-md-0 (template)",
+      "KubeadmConfigTemplate bootstrap-content-worker",
+    ),
+  ],
   // The set of SPEC-0009, P14, whose rollouts move no Machine: every object Healthy and Idle, but the MachineDeployment
   // whose rollouts are paused, Rollout paused, which no object above it reads, and no word stale, since its pause is
   // that of its rollouts and not of its reconcile.

@@ -237,6 +237,8 @@ const STATES = [
   "machine-pool-states",
   // The set of SPEC-0015, P15, written by hand.
   "ip-addresses",
+  // The set of SPEC-0014, written by hand.
+  "bootstrap-content",
 ];
 
 describe("the fixture sets", () => {
@@ -510,7 +512,7 @@ describe("A Cluster provisioning", () => {
       });
     });
 
-    it(`its ClusterResourceSet, ${label}: Unhealthy, its resource missing from the binding of its Cluster, Idle, in the tone of ${now === CAPTURE ? "progress of the first provisioning of that Cluster (P12, D2)" : "a warning"}`, () => {
+    it(`its ClusterResourceSet, ${label}: Unhealthy, its resource missing from the binding of its Cluster, with the reason of its deprecated ResourcesApplied (SPEC-0014, P6), Idle, in the tone of ${now === CAPTURE ? "progress of the first provisioning of that Cluster (P12, D2)" : "a warning"}`, () => {
       resourceSetHas();
       expect(read(set.statusOf(resourceSet, now))).toEqual({
         health: "Unhealthy",
@@ -519,8 +521,16 @@ describe("A Cluster provisioning", () => {
           now === CAPTURE ? `progress by Provisioning until ${offset(firstProvisioning)}` : "warning by Provisioning",
         activities: ["Idle"],
         marks: [],
-        notes: [],
+        notes: ["deprecated-reason: ResourcesApplied RemoteClusterClientFailed"],
       });
+    });
+
+    it(`its KubeadmConfigs, ${label}: that of its worker with the wait of its deprecated DataSecretAvailable (SPEC-0014, P6), that of its control plane, which made its data Secret, with no note`, () => {
+      const configs = set.ofKind("KubeadmConfig", BOOTSTRAP);
+      const notes = configs.map((config) => read(set.statusOf(config, now)).notes);
+
+      expect(configs.map((config) => conditionOf(config, "Ready")?.status)).toEqual(["True", "False"]);
+      expect(notes).toEqual([[], ["deprecated-reason: DataSecretAvailable WaitingForControlPlaneAvailable"]]);
     });
 
     it(`its MachineHealthChecks, whose targets start, ${label}: Healthy (P11), Idle`, () => {
@@ -2122,6 +2132,217 @@ describe("Without a managed topology", () => {
         notes: [],
       });
     }
+  });
+});
+
+// The set of SPEC-0014 (P3, P6): four KubeadmConfigs, of the Machine of the control plane, of the Machine of a
+// MachineDeployment, of a Machine that the Cluster owns itself and of a MachinePool, the first with its data Secret and
+// the others with none, each for a reason that its deprecated conditions alone tell apart. A part that waits for its
+// bootstrap data is Provisioning until it has a Node, so past the thresholds too.
+describe("The states of a KubeadmConfig, written by hand (SPEC-0014, P3, P6)", () => {
+  const set = fixture("bootstrap-content");
+  const cluster = only(set, "Cluster");
+  const named = (kind: string, suffix: string) => {
+    const found = set.named(kind, `${cluster.metadata.name}-${suffix}`);
+
+    expect(found, `${kind} ${suffix}`).toBeDefined();
+    return found as KubeObject;
+  };
+  const DEV = "infrastructure.cluster.x-k8s.io/v1beta2";
+  const MADE = "control-plane-n4k7d";
+  const OF_DEPLOYMENT = "md-0-x6v2r-q8wzt";
+  const ALONE = "worker-1";
+  const POOL = "mp-0";
+  const GENERATION_FAILED = "deprecated-reason: DataSecretAvailable DataSecretGenerationFailed";
+  const NO_CONTAINER = ["BootstrapCompleted", "CGroupsReady", "ContainerProvisioned", "PreLoadedImagesReady"];
+  const NO_BOOTSTRAP = ["Available", "BootstrapConfigReady", "InfrastructureReady"];
+
+  // What an object with no bootstrap data reads at both times: Unhealthy, Provisioning since the creation of the part
+  // that waits, in the tone of progress within the threshold of a Machine and of a warning past it.
+  function expectWaiting(
+    object: KubeObject,
+    since: KubeObject,
+    issues: readonly string[],
+    notes: readonly string[] = [],
+  ): void {
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(object, now)), `${name(object)} at ${offset(now)}`).toEqual({
+        health: "Unhealthy",
+        issues,
+        tone:
+          now === CAPTURE
+            ? `progress by Provisioning until ${offset(created(since) + MACHINE)}`
+            : "warning by Provisioning",
+        activities: [`Provisioning Progressing since ${offset(created(since))}`],
+        marks: [],
+        notes,
+      });
+    }
+  }
+
+  function expectReading(object: KubeObject, reading: Partial<Reading>): void {
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(object, now)), `${name(object)} at ${offset(now)}`).toEqual({
+        issues: [],
+        tone: "health",
+        marks: [],
+        notes: [],
+        ...reading,
+      });
+    }
+  }
+
+  // The conditions of a KubeadmConfig that its row names, and the deprecated ones that say more.
+  function configHas(suffix: string, conditions: readonly string[], reasons: readonly (string | undefined)[]): void {
+    const config = named("KubeadmConfig", suffix);
+    const [ready, certificates, data] = ["Ready", "CertificatesAvailable", "DataSecretAvailable"].map((type) => {
+      const condition = conditionOf(config, type);
+
+      return `${condition?.status} ${condition?.reason}`;
+    });
+
+    expect([ready, certificates, data], suffix).toEqual(conditions);
+    expect(
+      ["CertificatesAvailable", "DataSecretAvailable"].map((type) => deprecatedOf(config, type)?.reason),
+      suffix,
+    ).toEqual(reasons);
+  }
+
+  it("the KubeadmConfig that made its data Secret, its Machine, its DevMachine and its control plane, and the DevCluster: Healthy and Idle, with no note", () => {
+    const config = named("KubeadmConfig", MADE);
+
+    configHas(MADE, ["True Ready", "True Available", "True Available"], [undefined, undefined]);
+    expect(path(config, "status", "initialization", "dataSecretCreated")).toBe(true);
+    expect(path(config, "status", "dataSecretName")).toBe(config.metadata.name);
+    for (const object of [
+      config,
+      named("Machine", MADE),
+      named("DevMachine", MADE),
+      named("KubeadmControlPlane", "control-plane"),
+      only(set, "DevCluster", DEV),
+      only(set, "ClusterClass"),
+    ]) {
+      expectReading(object, { health: "Healthy", activities: ["Idle"] });
+    }
+  });
+
+  it("the KubeadmConfig whose files cannot be prepared: Unhealthy and Provisioning, with the reason of its deprecated DataSecretAvailable, which tells a failure from a wait", () => {
+    configHas(
+      OF_DEPLOYMENT,
+      ["False NotReady", "True Available", "False NotAvailable"],
+      [undefined, "DataSecretGenerationFailed"],
+    );
+    expectWaiting(
+      named("KubeadmConfig", OF_DEPLOYMENT),
+      named("KubeadmConfig", OF_DEPLOYMENT),
+      [],
+      [GENERATION_FAILED],
+    );
+  });
+
+  it("the KubeadmConfig that waits, its certificates corrupted: the reason of its deprecated CertificatesAvailable, before that of the wait", () => {
+    configHas(
+      ALONE,
+      ["False NotReady", "Unknown InternalError", "False NotAvailable"],
+      ["CertificatesCorrupted", "WaitingForControlPlaneAvailable"],
+    );
+    expectWaiting(
+      named("KubeadmConfig", ALONE),
+      named("KubeadmConfig", ALONE),
+      [],
+      ["deprecated-reason: CertificatesAvailable CertificatesCorrupted"],
+    );
+  });
+
+  it("the KubeadmConfig of the MachinePool: as that of the MachineDeployment, since the creation of its own", () => {
+    configHas(
+      POOL,
+      ["False NotReady", "True Available", "False NotAvailable"],
+      [undefined, "DataSecretGenerationFailed"],
+    );
+    expectWaiting(named("KubeadmConfig", POOL), named("KubeadmConfig", POOL), [], [GENERATION_FAILED]);
+  });
+
+  it("the two Machines with no bootstrap data and their DevMachines: Unhealthy and Provisioning, past the threshold too, the one alone with no UpToDate", () => {
+    for (const suffix of [OF_DEPLOYMENT, ALONE]) {
+      const machine = named("Machine", suffix);
+
+      expect(hasNode(machine), suffix).toBe(false);
+      expectCondition(machine, "Ready", "False", "NotReady");
+      expectCondition(machine, "BootstrapConfigReady", "False", "NotReady");
+      expect(conditionOf(machine, "BootstrapConfigReady")?.message, suffix).toBe(
+        conditionOf(named("KubeadmConfig", suffix), "Ready")?.message,
+      );
+      expectCondition(named("DevMachine", suffix), "ContainerProvisioned", "False", "WaitingForBootstrapData");
+      expectWaiting(machine, machine, NO_BOOTSTRAP);
+      expectWaiting(named("DevMachine", suffix), machine, NO_CONTAINER);
+    }
+    expectCondition(named("Machine", OF_DEPLOYMENT), "UpToDate", "True");
+    expectNoCondition(named("Machine", ALONE), "UpToDate");
+  });
+
+  it("the MachineSet and the MachineDeployment of the first: Unhealthy from MachinesReady, Provisioning since their Machine was created", () => {
+    for (const [kind, suffix] of [
+      ["MachineSet", "md-0-x6v2r"],
+      ["MachineDeployment", "md-0"],
+    ]) {
+      const owner = named(kind, suffix);
+
+      expectCondition(owner, "MachinesReady", "False", "NotReady");
+      expect(path(owner, "status", "availableReplicas"), kind).toBe(0);
+      expectWaiting(owner, named("Machine", OF_DEPLOYMENT), ["MachinesReady"]);
+    }
+  });
+
+  it("the MachinePool, which has no Machine: Unknown, Provisioning with no start, with the note that says so, whatever the error of its config that it repeats", () => {
+    const pool = named("MachinePool", POOL);
+
+    expect(set.machinesOf(pool)).toEqual([]);
+    expect(path(pool, "status", "replicas")).toBeUndefined();
+    expect(deprecatedOf(pool, "BootstrapReady")).toMatchObject({
+      status: "False",
+      reason: "DataSecretGenerationFailed",
+    });
+    expect(deprecatedOf(pool, "BootstrapReady")?.message).toBe(
+      deprecatedOf(named("KubeadmConfig", POOL), "Ready")?.message,
+    );
+    expectReading(pool, {
+      health: "Unknown",
+      activities: ["Provisioning Progressing", "Unknown"],
+      notes: ["no-machine"],
+    });
+    expectCondition(named("DevMachinePool", POOL), "Ready", "Unknown", "ReadyUnknown");
+    expectReading(named("DevMachinePool", POOL), {
+      health: "Unknown",
+      activities: [`Provisioning Progressing since ${offset(created(named("DevMachinePool", POOL)))}`],
+    });
+  });
+
+  it("the Cluster: Unhealthy from WorkerMachinesReady, Provisioning since the Machine of its MachineDeployment and not since the one alone, which is older, with one MachinePool of unknown health", () => {
+    expectCondition(cluster, "Available", "False", "NotAvailable");
+    expectCondition(cluster, "WorkersAvailable", "False", "NotAvailable");
+    expectCondition(cluster, "ControlPlaneInitialized", "True");
+    expectCondition(cluster, "ControlPlaneAvailable", "True");
+    expectCondition(cluster, "WorkerMachinesReady", "False", "NotReady");
+    expectCondition(cluster, "WorkerMachinesUpToDate", "Unknown", "UpToDateUnknown");
+    expectNoActivityCondition(cluster);
+    expect(created(named("Machine", ALONE))).toBeLessThan(created(named("Machine", OF_DEPLOYMENT)));
+    expectWaiting(cluster, named("Machine", OF_DEPLOYMENT), ["WorkerMachinesReady"], ["machine-pools-unknown"]);
+  });
+
+  it("its templates, those of its class too: no health and no activity", () => {
+    const templates = set.objects.filter((object) => object.kind.endsWith("Template"));
+
+    expect(templates.map(name).sort()).toEqual([
+      "DevClusterTemplate bootstrap-content-cluster",
+      "DevMachineTemplate bootstrap-content-control-plane",
+      "DevMachineTemplate bootstrap-content-worker",
+      "DevMachineTemplate freelens-capi-bootstrap-content-control-plane",
+      "DevMachineTemplate freelens-capi-bootstrap-content-md-0",
+      "KubeadmConfigTemplate bootstrap-content-worker",
+      "KubeadmControlPlaneTemplate bootstrap-content-control-plane",
+    ]);
+    for (const template of templates) expectReading(template, { health: "none: no status", activities: ["none"] });
   });
 });
 
@@ -4356,7 +4577,9 @@ describe("The Kamaji sets (SPEC-0028, P1, P9)", () => {
             ],
             DevMachine: same(HEALTHY),
             KubeadmConfig: same(HEALTHY),
-            ClusterResourceSet: same("Unhealthy | health | Idle |  |  | "),
+            ClusterResourceSet: same(
+              "Unhealthy | health | Idle |  | deprecated-reason: ResourcesApplied RemoteClusterClientFailed | ",
+            ),
           },
         },
       ]),

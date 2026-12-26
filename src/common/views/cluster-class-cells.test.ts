@@ -154,6 +154,7 @@ type ExpectedRow = readonly [
 ];
 
 const EXPECTED: readonly ExpectedRow[] = [
+  ["bootstrap-content", "bootstrap-content", "0", undefined, ONE, "Healthy", "VariablesReady"],
   [
     "control-plane-external-etcd",
     "freelens-capi-control-plane-external-etcd",

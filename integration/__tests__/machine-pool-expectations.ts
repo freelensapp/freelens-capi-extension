@@ -62,6 +62,18 @@ const NO_MACHINES_YET =
  * that is not deleting ends with the activity Unknown, since a pool writes neither RollingOut nor Remediating.
  */
 export const EXPECTED_MACHINE_POOLS: Readonly<Record<string, readonly ExpectedMachinePool[]>> = {
+  "bootstrap-content": [
+    {
+      // Its bootstrap data cannot be built (SPEC-0014), so its infrastructure pool waits and reports no replicas.
+      name: "freelens-capi-bootstrap-content-mp-0",
+      replicas: "0/1",
+      nodes: "0",
+      version: "v1.37.0",
+      activities: ["Provisioning", "Unknown"],
+      condition: "Unknown",
+      status: NO_MACHINES_YET,
+    },
+  ],
   "machine-pools": [
     {
       name: "freelens-capi-machine-pools-mp-0-th24z",
@@ -188,6 +200,7 @@ export const EXPECTED_MACHINE_POOLS: Readonly<Record<string, readonly ExpectedMa
 
 /** Every pool of the fixtures, each `<namespace>/<name>`, in the default order of the list (P13). */
 export const MACHINE_POOLS_ORDER: readonly string[] = [
+  "freelens-capi-bootstrap-content/freelens-capi-bootstrap-content-mp-0",
   "freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-th24z",
   "freelens-capi-no-status/freelens-capi-no-status-mp-0",
   `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.pools.autoscaled}`,

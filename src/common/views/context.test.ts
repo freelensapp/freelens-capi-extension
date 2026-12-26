@@ -20,6 +20,7 @@ import {
   clusterObjectsOf,
   clusterPartsOf,
   clusterRowOf,
+  contextKeyOf,
   contextVersions,
   controlledMachinesOf,
   controllersOf,
@@ -42,6 +43,7 @@ import type { IpamKind, IpamOptions } from "../../../test/view-sources";
 import type {
   ClusterClassObject,
   ClusterObject,
+  ClusterResourceSetBindingObject,
   IPAddressClaimObject,
   KubeObjectData,
   MachineDeploymentObject,
@@ -964,6 +966,15 @@ describe("the key of a result (SPEC-0003, How a view uses it)", () => {
     const changed = { ...core, metadata: hostMetadata({ ...core.metadata, resourceVersion: "2" }) };
 
     expect(keyWith(all, [core])).not.toBe(keyWith(all, [changed]));
+  });
+
+  it("changes with whether a ClusterResourceSet reaches the Cluster of a binding, alone (SPEC-0014, P6)", () => {
+    const [set] = ofKind<KubeObjectData>(objects, "ClusterResourceSet");
+    const [binding] = ofKind<ClusterResourceSetBindingObject>(objects, "ClusterResourceSetBinding");
+    const keyOf = (reached?: boolean) => contextKeyOf(set, { now: CAPTURE, bindings: [{ binding, reached }] }, "1");
+
+    expect(new Set([keyOf(true), keyOf(false), keyOf()]).size).toBe(3);
+    expect(keyOf(false)).toBe(keyOf(false));
   });
 
   it("keeps a result until the time that it names, then computes it again", () => {

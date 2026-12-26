@@ -421,7 +421,7 @@ describe("the marked texts", () => {
       expect(marked).toContain(text);
     }
 
-    // Another set can mark texts of its own, as health-check-states does (SPEC-0013, P14).
+    // Another set can mark texts of its own, as health-check-states (SPEC-0013, P14) and bootstrap-content (SPEC-0014) do.
     const elsewhere = markedTextsOf(STATES.filter((each) => each !== state).flatMap((each) => fixtureSet(each)));
 
     expect(elsewhere).toContain("never-shown-limit");

@@ -36,6 +36,7 @@ import {
   KUBEADM_CONTROL_PLANE_RULE,
   KUBEADM_CONTROL_PLANE_TEMPLATE_RULE,
 } from "./control-plane";
+import { deprecatedReasonOf } from "./deprecated-reason";
 import { isFields } from "./fields";
 import { freshnessOf, withOwnCluster } from "./freshness";
 import { deprecatedFailureOf, healthOf, identityOf, phaseOf, unknownHealth } from "./health";
@@ -72,6 +73,7 @@ export { CONTROL_PLANE_LABEL } from "./machines";
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
 export type { ContractReady } from "./contract";
+export type { DeprecatedReason, DeprecatedReasonType } from "./deprecated-reason";
 export type { FreshnessCause, FreshnessMark } from "./freshness";
 export type {
   AppliedToCluster,
@@ -83,6 +85,8 @@ export type {
   Note,
   ObjectIdentity,
   Phase,
+  RecordedResource,
+  RecordedState,
 } from "./health";
 export type {
   ConditionCheck,
@@ -185,7 +189,8 @@ function objectsOf<T>(list: readonly T[] | undefined): readonly T[] | undefined 
 
 // The context as the rules read it: an input that is not an object reads as not given, and an entry of a list that is
 // not an object is left out, so that no rule throws on a context that a view built wrong. A binding whose Cluster is
-// not an object has its Cluster not given, and a role or a contract outside its closed set is not given either.
+// not an object has its Cluster not given, one whose `reached` is no boolean does not say it, and a role or a contract
+// outside its closed set is not given either.
 function contextOf(given: StatusContext): StatusContext {
   const context = isFields(given) ? given : ({} as StatusContext);
   const parts = isFields(context.parts) ? context.parts : undefined;
@@ -205,7 +210,11 @@ function contextOf(given: StatusContext): StatusContext {
     clusterClass: isFields(context.clusterClass) ? context.clusterClass : undefined,
     bindings: objectsOf(context.bindings)
       ?.filter((input) => isFields(input.binding))
-      .map((input) => ({ binding: input.binding, cluster: isFields(input.cluster) ? input.cluster : undefined })),
+      .map((input) => ({
+        binding: input.binding,
+        cluster: isFields(input.cluster) ? input.cluster : undefined,
+        reached: typeof input.reached === "boolean" ? input.reached : undefined,
+      })),
     controllers: isFields(context.controllers) ? context.controllers : undefined,
   };
 }
@@ -270,6 +279,7 @@ export function statusOf(object: KubeObjectData, given: StatusContext): ObjectSt
       freshness.notes,
       phase.notes,
       deprecatedFailureOf(rule, read),
+      conditions.state === "read" ? deprecatedReasonOf(rule, read, conditions.conditions) : [],
       activities.state === "read" ? activities.notes : [],
       tone.state === "read" ? tone.notes : [],
     ),

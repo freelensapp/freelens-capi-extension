@@ -13,9 +13,9 @@
 // MachinePool of SPEC-0010, P12, which no moment of the real project holds together, the states of a control plane of
 // SPEC-0011, P16, and those of a health check and of a drain rule of SPEC-0013, P14, which hold what happens in a
 // workload cluster that the scripts do not reach, the states of a ClusterClass and of a managed topology of SPEC-0012,
-// P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps, and, from the
-// contract and the types alone, the claims and the addresses of SPEC-0015, P15, since the test environment runs no IPAM
-// provider.
+// P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps, the bootstrap
+// configurations of SPEC-0014, with a marked text in each place that no view may show, and, from the contract and the
+// types alone, the claims and the addresses of SPEC-0015, P15, since the test environment runs no IPAM provider.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -1398,6 +1398,12 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     how: "",
   },
   {
+    name: "bootstrap-content",
+    namespace: "freelens-capi-bootstrap-content",
+    title: "The states of a KubeadmConfig, with a marked text in each place that no view may show, written by hand",
+    how: "",
+  },
+  {
     name: "no-status",
     namespace: "freelens-capi-no-status",
     title: "Objects with no status",
@@ -1434,7 +1440,9 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 // ClusterClass and of a managed topology (SPEC-0012, P15), some of which take a runtime extension, an old version of a
 // template or an upgrade of two steps, and the claims, the addresses and the pools of an IPAM provider, of which the
 // test environment runs none (SPEC-0015, P15). The Cluster of `topology-shared-class` names a class of
-// `topology-states`, and its own set holds none.
+// `topology-states`, and its own set holds none. The last one is of the KubeadmConfigs (SPEC-0014, "The fixtures"), two
+// that failed, one that waits and one that is ready: no capture leaves a file that cannot be prepared beside
+// certificates that cannot be read, nor writes the marked texts of its canary.
 export const HAND_WRITTEN_STATES: readonly string[] = [
   "machine-pool-without-machines",
   "machine-pool-states",
@@ -1450,6 +1458,7 @@ export const HAND_WRITTEN_STATES: readonly string[] = [
   "topology-pending",
   "topology-shared-class",
   "ip-addresses",
+  "bootstrap-content",
 ];
 
 // A paragraph of Markdown in lines of at most 80 columns.

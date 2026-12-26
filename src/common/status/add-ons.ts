@@ -17,21 +17,36 @@
 // The controller writes the entry of a Cluster before it tries to reach it, and reports one that it cannot reach
 // yet as `ResourcesApplied` `False` `InternalError`, the reason it also writes when it cannot list the Clusters or
 // read a resource: the ClusterResourceSet then reads Unhealthy, as the project says (D1).
+//
+// The result gives, for each binding, the state of each resource in the five cases of SPEC-0014, P5, with the time of
+// its last try (SPEC-0014, P6). Of the hash of an entry it reads whether it is there, which tells an apply that failed
+// from a content that could not be read, never what it is. A resource missing or not applied in a Cluster that the
+// ClusterResourceSet does not reach now, as the view says it, is no issue, since nothing will apply it; nor is one that
+// the ClusterResourceSet no longer names. A binding of which the view does not say it counts.
 
+import { parseTime } from "../parsers/time";
 import { conditionOf } from "./conditions";
 import { fieldOf, readFields, readFlag, readList, readText, UNREADABLE } from "./fields";
 import { identityOf, noStatusRule, unknownHealth, wordOf } from "./health";
 
 import type { Fields, Unreadable } from "./fields";
-import type { AppliedToCluster, HealthBasis, HealthInput, HealthOutcome, Issue, KindRule, Note } from "./health";
+import type {
+  AppliedToCluster,
+  HealthBasis,
+  HealthInput,
+  HealthOutcome,
+  Issue,
+  KindRule,
+  Note,
+  RecordedResource,
+  RecordedState,
+} from "./health";
 import type { BindingInput } from "./types";
 
 interface Resource {
   readonly kind: string;
   readonly name: string;
 }
-
-type ResourceState = AppliedToCluster["resources"][number];
 
 // A list of objects, each read as fields; unreadable when the list or one of its entries is.
 function readEntries(value: unknown): readonly Fields[] | Unreadable {
@@ -63,17 +78,44 @@ function resourcesOf(input: HealthInput): readonly Resource[] | Unreadable {
   return entries === UNREADABLE || resources.includes(UNREADABLE) ? UNREADABLE : (resources as Resource[]);
 }
 
-// What the binding of one Cluster records for a resource: missing without an entry, else its `applied`.
-function stateOf(resource: Resource, recorded: readonly Fields[]): ResourceState | Unreadable {
+function isSame(one: Resource, other: Resource): boolean {
+  return one.kind === other.kind && one.name === other.name;
+}
+
+// What the binding of one Cluster records for a resource of the ClusterResourceSet: missing without an entry, else its
+// `applied`, and the hash when it is false: the project writes one for an apply that failed, and none for a content
+// that it could not read (SPEC-0014, facts 5 and 6).
+function stateOf(resource: Resource, recorded: readonly Fields[]): RecordedResource | Unreadable {
   const entry = recorded.find((fields) => {
     const named = resourceOf(fields);
 
-    return named !== UNREADABLE && named.kind === resource.kind && named.name === resource.name;
+    return named !== UNREADABLE && isSame(named, resource);
   });
-  const applied = readFlag(entry?.applied);
+
+  if (entry === undefined) return { ...resource, state: "missing", time: parseTime(undefined) };
+
+  const applied = readFlag(entry.applied);
+  const hash = readText(entry.hash);
+  const hashed = hash !== undefined && hash !== UNREADABLE && hash !== "";
 
   if (applied === UNREADABLE) return UNREADABLE;
-  return { ...resource, state: entry === undefined ? "missing" : applied === true ? "applied" : "not applied" };
+  return {
+    ...resource,
+    state: applied === true ? "applied" : hashed ? "not applied" : "content not read",
+    time: parseTime(entry.lastAppliedTime),
+  };
+}
+
+// The entries of the resources that the ClusterResourceSet no longer names, which nothing removes, whatever they record
+// (SPEC-0014, fact 10); one whose kind or name cannot be read names no resource, and is left out.
+function noLongerNamed(resources: readonly Resource[], recorded: readonly Fields[]): RecordedResource[] {
+  return recorded.flatMap((fields): RecordedResource[] => {
+    const named = resourceOf(fields);
+
+    return named === UNREADABLE || resources.some((resource) => isSame(resource, named))
+      ? []
+      : [{ ...named, state: "no longer named", time: parseTime(fields.lastAppliedTime) }];
+  });
 }
 
 // What the binding of one Cluster records for the ClusterResourceSet: undefined when it holds no entry for it.
@@ -96,8 +138,24 @@ function appliedTo(
 
   const states = resources.map((resource) => stateOf(resource, recorded));
 
-  return states.includes(UNREADABLE) ? UNREADABLE : { cluster, resources: states as ResourceState[] };
+  return states.includes(UNREADABLE)
+    ? UNREADABLE
+    : {
+        cluster,
+        reached: input.reached,
+        resources: [...(states as RecordedResource[]), ...noLongerNamed(resources, recorded)],
+      };
 }
+
+// What the issue of a resource says of its state, or undefined when the state is none (SPEC-0014, P6): a content that
+// could not be read was not applied.
+const ISSUE_STATES: Readonly<Record<RecordedState, "not applied" | "missing" | undefined>> = {
+  applied: undefined,
+  "not applied": "not applied",
+  "content not read": "not applied",
+  missing: "missing",
+  "no longer named": undefined,
+};
 
 function clusterResourceSetHealth(input: HealthInput): HealthOutcome {
   const condition = conditionOf(input.conditions, "ResourcesApplied");
@@ -129,17 +187,16 @@ function clusterResourceSetHealth(input: HealthInput): HealthOutcome {
   }
 
   const restsOn: HealthBasis = { form: "bindings", condition, clusters };
-  const issues: Issue[] = clusters.flatMap(({ cluster, resources: states }) =>
-    states
-      .filter(({ state }) => state !== "applied")
-      .map(({ kind, name, state }) => ({
-        form: "resource",
-        cluster,
-        kind,
-        name,
-        state: state as "not applied" | "missing",
-      })),
-  );
+  // A Cluster that the ClusterResourceSet does not reach now holds no issue (SPEC-0014, P6).
+  const issues: Issue[] = clusters
+    .filter(({ reached }) => reached !== false)
+    .flatMap(({ cluster, resources: states }) =>
+      states.flatMap(({ kind, name, state: recorded }): Issue[] => {
+        const state = ISSUE_STATES[recorded];
+
+        return state === undefined ? [] : [{ form: "resource", cluster, kind, name, state }];
+      }),
+    );
   const notes: Note[] = condition === undefined && clusters.length === 0 ? [{ code: "applied-to-no-cluster" }] : [];
 
   return { health: { health: wordOf(condition, issues), restsOn, issues }, notes };

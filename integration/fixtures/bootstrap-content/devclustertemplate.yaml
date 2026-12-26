@@ -1,0 +1,16 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevClusterTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:58:40Z"
+  name: bootstrap-content-cluster
+  namespace: freelens-capi-bootstrap-content
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: bootstrap-content
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          loadBalancer: {}

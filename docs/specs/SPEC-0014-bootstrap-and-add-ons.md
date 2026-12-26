@@ -710,3 +710,65 @@ points change the third row of the table of P12, as the maintainer decided on
     for, as `lookup <host>: no such host`: that is the start of a user, or the
     whole of it, where a `/`, a `?` or a `#` is not escaped in the user or in
     the password.
+
+Decided while implementing the first pull request, under the delegation for M2:
+
+- **An issue keeps its two states** (P6). A resource whose content could not be
+  read is one of the five states of the result, and in the list of the issues it
+  is "not applied", as before: no reader of an issue changes.
+- **The first deprecated condition that is `False` decides** (P6). Of a
+  KubeadmConfig, when `CertificatesAvailable` is `False` with a reason outside
+  the table, there is no note, and `DataSecretAvailable` is not tried: it would
+  name a later step as the one that failed. Each type has reasons of its own,
+  and a reason of another type gives no note either.
+- **What the view cannot say stays unsaid** (P5, P6). A Cluster that a binding
+  names and that is not there is not reached when the Clusters of the namespace
+  were read; when they were not, the model is told nothing and the binding
+  counts.
+- **The tone does not look at the reach.** The tone of a set still takes the
+  first provisioning of the Clusters of its bindings (SPEC-0003, D2), those that
+  it no longer reaches among them, since P6 speaks of the issues alone.
+- **`bootstrap-content` has four KubeadmConfigs**, where the table of "The
+  fixtures" counts the three of the Machines: a MachinePool mirrors the `Ready`
+  of a configuration of its own, so without the fourth its words would come from
+  nothing. The second and the third have different owners, one the Machine of a
+  MachineSet and the other a Machine alone, since the configurations of one
+  MachineSet are copies of one template and these two differ.
+- **The marked texts stay in the files of the set.** The scripts remove from a
+  fixture the content of a file, a password and the token of a discovery, and
+  Safety, 3 asks for a mark in each: a value that starts with `never-shown-` is
+  kept, any other goes (SPEC-0002, "Notes and deviations").
+- **The set is written as `v1.15.1` writes it**, the release of the pins: the
+  `MachinesUpToDate` of its MachinePool and the `Paused` of its DevMachinePool
+  are conditions that `v1.14.4` does not write there, and the `status.version`
+  and the `status.nodeInfo.runningInUserNamespace` of its one Machine with a
+  Node are fields that `v1.14.4` does not have. It sets no `defer`, a field of a
+  file that only `v1.15.1` has too, and that P10 does not show. The user gives
+  the whole discovery by a token of the second configuration and of the fourth,
+  so the controller adds nothing to their `spec`.
+- **The agreement of the objects of a set needs no rule more** (SPEC-0012, P15;
+  `test/fixture-coherence.ts`): the counters of a Cluster count the worker
+  Machines that it owns itself, each one replica that it wants, since the set of
+  SPEC-0013, and a MachinePool whose provider reports no replicas yet misses
+  none since that of SPEC-0010. This set gives each of the two a case of its
+  own.
+- **The sessions that read every state** gain the set: the Machines are 103, of
+  37 sets, the MachinePools 13, of six, the ClusterClasses 29, of 25, and the
+  entries of the pass on the cluster of the definitions 162. The seconds by
+  which its twelve places share their 1100 (SPEC-0012, "Notes and deviations")
+  hold as they are: each place ends at 1.7 times or more what the entries up to
+  it take, where the unit case asks one and a half.
+- **The three Clusters of `add-on-states` are `add-on-a`, `add-on-b` and
+  `add-on-c`**, where the table says `a`, `b` and `c`, so that a search by the
+  name of one finds that one alone. The set **no-selector** carries `Paused`
+  `False`, which its controller writes on every set that it reads: "no
+  condition" in the table is no `ResourcesApplied`. The sets of `add-on-a` or of
+  `add-on-b` alone select the label of the name of that Cluster; those of the
+  two select one label that both carry.
+- **Until the later pull requests.** The nodes of the resources of a set keep
+  their three words in the tree (SPEC-0005, P17), and no view shows the note
+  `deprecated-reason`: its words, the table of P6, come with the rows that show
+  it, in the third and in the fourth. Of P12, `shownMessage` came with SPEC-0017
+  and its row of the Events; the two rows of the messages of the bootstrap data
+  come with the fourth: until then the views show the messages of the set
+  `bootstrap-content` whole, marks included.

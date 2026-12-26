@@ -348,13 +348,15 @@ src/
                                  #   and the settings of an ExtensionConfig (SPEC-0015, P14), and the order of two IP
                                  #   addresses (ip-address.ts; SPEC-0015, P2), each with its unit test
   common/status/                 # The status model (SPEC-0003): statusOf, conditionsOf and healthCheckOf in index.ts, the
-                                 #   rules of each family of kinds, freshness, activity and tone, each with its unit test;
-                                 #   and the one function that keeps back, or cuts, a message that a view never shows whole
+                                 #   rules of each family of kinds, the reason of a deprecated condition
+                                 #   (deprecated-reason.ts; SPEC-0014, P6), freshness, activity and tone, each with its
+                                 #   unit test; and the one function that keeps back, or cuts, a message that a view never shows whole
                                  #   (shown-message.ts; SPEC-0014, P12)
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
                                  #   the references, the availability of a kind, the objects of the Cluster of a filter
                                  #   and the Clusters of the ClusterClass of one (cluster-filter.ts; SPEC-0009, P5;
-                                 #   SPEC-0012, P4), when a view evaluates the model again
+                                 #   SPEC-0012, P4), which Clusters a ClusterResourceSet reaches (add-on-reach.ts;
+                                 #   SPEC-0014, P5), when a view evaluates the model again
                                  #   (next-change.ts), the cells of a list, what the kinds with replicas share of who sets
                                  #   them, of their counters, of their versions and of their state (replica-cells.ts;
                                  #   SPEC-0009, P3, P6, P8; SPEC-0010, P4, P5, P7), the cells of a MachineDeployment
@@ -410,9 +412,9 @@ test/fixture-coherence.ts        # What the objects of one set say of each other
                                  #   that they repeat, the steps of an upgrade, held against the lines of the
                                  #   controllers (SPEC-0012, P15), and the claims and the addresses of an IPAM provider
                                  #   (SPEC-0015, P15)
-test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology and the one of
-                                 #   the IP addresses, with the words of their messages, and on a set with one thing
-                                 #   wrong for each rule
+test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology, the one of the
+                                 #   IP addresses and bootstrap-content, with the words of their messages, and on a set
+                                 #   with one thing wrong for each rule
 test/host-stores.ts              # Stores and APIs of the host on the stub, for the unit tests of the pages
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
 test/provider-sources.ts         # What the read of the providers holds, as plain data, for the unit tests (SPEC-0006)
@@ -457,6 +459,8 @@ test/large-management-cluster.test.ts # Unit tests of the large management clust
                                  #   (SPEC-0006, P17)
 test/overview-expectations.test.ts # Unit tests of what the session of the overview expects of several states at once
 test/controllers-deployments.test.ts # Unit tests of the Deployments of the session of the controllers (SPEC-0006, P21)
+test/add-on-objects.test.ts      # Unit tests of the ClusterResourceSets, their Clusters and their bindings, each in a
+                                 #   state of its own, that a session will apply (SPEC-0014, "The fixtures")
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety"), those at
                                  #   `v1beta1`, those for the KubeadmConfigs (SPEC-0008, "Safety") and those for the
@@ -2519,7 +2523,7 @@ logged by either process:
   it so, with the Status that `EXPECTED_STATUSES` writes for it, a table of
   its own, by state and name, each with its Cluster a link; every row of every
   set that holds
-  Machines, 100 of 36, its Node, its Version, the word of its Condition, its
+  Machines, 103 of 37, its Node, its Version, the word of its Condition, its
   activities and its Status, against what the model and the cells give its
   Machine on the objects that the session reads back through the scripts, in
   one `kubectl get` of the kinds of the rows, at either of the two moments
@@ -3218,14 +3222,17 @@ and the mark of the provenance are read by the pure functions of
 page test runs in jsdom too, and gives their outline, `tree-checks.ts`, what
 they decide as pure functions, and `tree-expectations.ts`, what they expect,
 written by hand; the session of the tree makes its large Cluster with
-`large-cluster.ts`. The session of the tree and the walk of the pass share the
-case of the theme and the screenshot of the window, `theme-shots.ts`, and the
-sessions of the walk share `pre-review-walk.ts`, its readers and its loop over
-the entries of the catalog. The sessions of the overview read
-`overview-expectations.ts`, which the unit tests of the functions of the
-overview read too, and the session of the large management cluster makes its
-set with `large-management-cluster.ts`. The session of the Machines, the cases
-of the restricted session on the page of the Machines, the session of the
+`large-cluster.ts`. `add-on-objects.ts` makes the ClusterResourceSets of
+`add-on-states`, each in a state of its own, with their three Clusters and their
+bindings, which only the unit tests read until the session of their page
+applies them (SPEC-0014, "Pull requests"). The session of the tree and the walk
+of the pass share the case of the theme and the screenshot of the window,
+`theme-shots.ts`, and the sessions of the walk share `pre-review-walk.ts`, its
+readers and its loop over the entries of the catalog. The sessions of the
+overview read `overview-expectations.ts`, which the unit tests of the functions
+of the overview read too, and the session of the large management cluster makes
+its set with `large-management-cluster.ts`. The session of the Machines, the
+cases of the restricted session on the page of the Machines, the session of the
 Machines on the real project and the walk share `machines-page.ts`, the readers
 of the page of the Machines and of the details of a Machine: they open the page
 by its address, find a row by a search of its name once the search of the host

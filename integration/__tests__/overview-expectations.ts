@@ -238,6 +238,17 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
     ],
   },
   "without-topology": NONE,
+  // The set of SPEC-0014: its Cluster provisions through its MachineDeployment, whose Machine has no bootstrap data,
+  // past the thresholds too, since a Machine with no Node is still provisioning. The MachinePool, which provisions with
+  // no start, and the Machine alone, older by twelve seconds, are no part that the activity of a Cluster names.
+  "bootstrap-content": {
+    capture: [
+      "freelens-capi-bootstrap-content/freelens-capi-bootstrap-content | Provisioning Progressing | since -58s | progress | MachineDeployment freelens-capi-bootstrap-content-md-0",
+    ],
+    past: [
+      "freelens-capi-bootstrap-content/freelens-capi-bootstrap-content | Provisioning Progressing | since -58s | warning | MachineDeployment freelens-capi-bootstrap-content-md-0",
+    ],
+  },
   // The set of SPEC-0009, P14: its Cluster Idle, its rollouts moving no Machine.
   "rollout-states": NONE,
   // The sets of SPEC-0012, P15. `topology-states`: one step of its upgrade under way, in its first MachineDeployment and
@@ -471,6 +482,16 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
     "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
   ],
   "without-topology": [],
+  // The set of SPEC-0014: the two Machines with no bootstrap data on their `Ready`, the owners of the first and the
+  // Cluster on what they count, and the MachinePool, which has no Machine, with no health. The KubeadmConfigs whose
+  // failure is behind them are no kind of this panel, and the control plane is Healthy.
+  "bootstrap-content": [
+    "Machine | Unhealthy, in progress | Ready False NotReady | 2 | 1",
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+    "MachinePool | Unknown | This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes. | 1 | 1",
+  ],
   // The set of SPEC-0009, P14: every object Healthy, the MachineDeployment whose rollouts are paused among them, since
   // Rollout paused is an activity and no mark (SPEC-0003, "The fixtures of SPEC-0002 give these results").
   "rollout-states": [],
@@ -531,6 +552,8 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
   "machine-states": ["Unhealthy, in progress 1"],
   // Degraded, in progress at the capture: the one Machine of its control plane not ready (SPEC-0011, P16).
   "control-plane-single": ["Degraded, in progress 1"],
+  // Unhealthy, in progress at the capture: no worker available of the one that its MachineDeployment asks (SPEC-0014).
+  "bootstrap-content": ["Unhealthy, in progress 1"],
   // Healthy (SPEC-0011, P16, `control-plane-external-etcd`).
   "control-plane-external-etcd": ["Healthy 1"],
   // Degraded, in progress at the capture: the replacement of its control plane not ready (SPEC-0011, P16).
@@ -631,6 +654,17 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     MachineDeployment: ["Healthy 1"],
     MachinePool: [],
     Machine: ["Healthy 3"],
+    ClusterClass: [],
+  },
+  // The set of SPEC-0014: the Machine of the control plane Healthy, the two workers with no bootstrap data Unhealthy,
+  // in progress, the MachinePool with no Machine Unknown, and its ClusterClass, which no Cluster names, counted
+  // nowhere.
+  "bootstrap-content": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Unhealthy, in progress 1"],
+    MachinePool: ["Unknown 1"],
+    Machine: ["Healthy 1", "Unhealthy, in progress 2"],
     ClusterClass: [],
   },
   // The set of SPEC-0009, P14, as `without-topology` with its three MachineDeployments: every object Healthy with no
@@ -937,6 +971,7 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
 // Healthy, or Healthy with the mark Paused alone, need none (SPEC-0028, P1, P9), the two whose Upgrading is Blocked
 // among them, since an activity is no reason (P5; SPEC-0012, P15).
 export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
+  "bootstrap-content": ["freelens-capi-bootstrap-content/freelens-capi-bootstrap-content"],
   deleting: [],
   "health-check-states": ["freelens-capi-health-check-states/freelens-capi-health-check-states"],
   healthy: [],

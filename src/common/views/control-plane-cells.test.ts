@@ -112,6 +112,9 @@ function lineOf(row: ControlPlaneRow): string {
 // against the fields of the control plane and of its Cluster, those of state against its conditions and against the
 // marks of its node in the tree (`integration/__tests__/tree-expectations.ts`).
 const LINES: Readonly<Record<string, readonly string[]>> = {
+  "bootstrap-content": [
+    "freelens-capi-bootstrap-content-control-plane | freelens-capi-bootstrap-content | KubeadmControlPlane | 1/1 | v1.37.0 | Yes | Idle | Healthy | Available",
+  ],
   "control-plane-external-etcd": [
     "freelens-capi-control-plane-external-etcd-v6d2s | freelens-capi-control-plane-external-etcd | KubeadmControlPlane | 1/1, set by the topology of its Cluster | v1.37.0 | Yes | Idle | Healthy | Available",
   ],

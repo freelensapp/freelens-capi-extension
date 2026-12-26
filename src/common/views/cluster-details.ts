@@ -318,7 +318,8 @@ const INPUT_WORDS: Readonly<Record<string, string>> = {
 };
 
 // A note of the model, in words; undefined for the notes that the details show elsewhere: the failure fields, which
-// have rows of their own, and the MachinePools of unknown health, which follow the health.
+// have rows of their own, the reason of a deprecated condition, which has a row of its own too (SPEC-0014, P6, P11),
+// and the MachinePools of unknown health, which follow the health.
 export function noteWords(note: Note): string | undefined {
   switch (note.code) {
     case "input-not-given":
@@ -344,6 +345,7 @@ export function noteWords(note: Note): string | undefined {
     case "activities-not-written":
       return notWrittenWords(note);
     case "deprecated-failure":
+    case "deprecated-reason":
     case "machine-pools-unknown":
       return undefined;
   }

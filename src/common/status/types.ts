@@ -384,6 +384,7 @@ export interface ClusterResourceSetObject extends KubeObjectData {
   readonly status?: {
     readonly conditions?: readonly Condition[];
     readonly observedGeneration?: number;
+    readonly deprecated?: DeprecatedStatus;
   };
 }
 
@@ -399,6 +400,8 @@ export interface ClusterResourceSetBindingObject extends KubeObjectData {
         readonly kind: ResourceKind;
         readonly name: string;
         readonly applied: boolean;
+        // Read for whether it is there, never shown and never compared (SPEC-0014, P6, P8).
+        readonly hash?: string;
         readonly lastAppliedTime?: string;
       }[];
     }[];
@@ -500,6 +503,9 @@ export interface ControllerAvailability {
 export interface BindingInput {
   readonly binding: ClusterResourceSetBindingObject;
   readonly cluster?: ClusterObject;
+  // Whether the ClusterResourceSet reaches that Cluster now (SPEC-0014, P5, P6): in one that it does not reach, a
+  // resource missing or not applied is no issue. A binding of which the view does not say it counts.
+  readonly reached?: boolean;
 }
 
 // What a rule needs beyond the object (SPEC-0003, "What it takes and returns"). An input that a rule needs and that

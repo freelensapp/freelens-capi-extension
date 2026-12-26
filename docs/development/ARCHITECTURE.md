@@ -39,7 +39,9 @@ else:
   the bootstrap configs and their templates, the ClusterResourceSets and their
   bindings, and the IPAddressClaims and the IPAddresses, in the namespace of the
   Cluster, and its ClusterClass in the namespace that its class reference names
-  (SPEC-0005, P6);
+  (SPEC-0005, P6); which of those ClusterResourceSets are of the Cluster is the
+  answer of one function, `reachOf` of `src/common/views/add-on-reach.ts`
+  (SPEC-0014, P5);
 - for the page of the Machines, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, the Clusters
   and the MachineHealthChecks that the status model reads of a Machine; the

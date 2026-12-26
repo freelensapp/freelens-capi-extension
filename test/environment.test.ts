@@ -89,6 +89,7 @@ import {
   IPAM_POOL_RESOURCES,
   isTime,
   KAMAJI_RESOURCES,
+  MARK,
   PROBE_TIME_WORDS,
   REMEDIATION_TIME_WORDS,
   readFixtureSet,
@@ -1564,6 +1565,7 @@ describe("the command line", () => {
     [["capture", "topology-pending"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "topology-shared-class"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "ip-addresses"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "bootstrap-content"], /is not a state of the fixtures that the scripts capture/],
     [["fixtures-up", "toString"], /toString is not a state of the fixtures: /],
     [["fixtures-down", "paused", "all"], /all is not a state of the fixtures/],
   ])("refuses %j", (argv, error) => {
@@ -2011,6 +2013,43 @@ describe("the cleaning of a captured object", () => {
       `${where}.joinConfiguration.discovery.file.kubeConfig.user.authProvider.config`,
       `${where}.joinConfiguration.discovery.file.kubeConfig.user.exec.env`,
     ]);
+  });
+
+  // A marked text is no secret: a set written by hand holds one in the very fields that A3 forbids showing, for the
+  // check that looks for it in the views (SPEC-0014, "Safety", 3).
+  it("keeps a text that starts with a mark in the fields of A3, and leaves out any other, one that holds a mark after its start included", () => {
+    const holding = (text: string): KubeObject => ({
+      apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+      kind: "KubeadmConfig",
+      metadata: { name: "example", namespace: "workload" },
+      spec: {
+        files: [{ path: "/etc/example.conf", content: text }],
+        users: [{ name: "operator", passwd: text }],
+        joinConfiguration: { discovery: { bootstrapToken: { token: text } } },
+      },
+    });
+    const everyField = [
+      "spec.files[0].content",
+      "spec.users[0].passwd",
+      "spec.joinConfiguration.discovery.bootstrapToken.token",
+    ];
+
+    expect(cleanObject(holding(`${MARK}text`), 0)).toEqual({ object: holding(`${MARK}text`), leftOut: [] });
+    for (const text of ["made-up", `made-up ${MARK}text`, ` ${MARK}text`, "", "never-shown"]) {
+      const { object, leftOut } = cleanObject(holding(text), 0);
+
+      expect(leftOut, JSON.stringify(text)).toEqual(everyField);
+      expect(object.spec).toEqual({
+        files: [{ path: "/etc/example.conf" }],
+        users: [{ name: "operator" }],
+        joinConfiguration: { discovery: { bootstrapToken: {} } },
+      });
+    }
+    // The bootstrap tokens go whole, whatever they hold, and so does what is no text.
+    const tokens = holding(`${MARK}text`);
+
+    tokens.spec = { initConfiguration: { bootstrapTokens: [`${MARK}text`] }, files: [{ content: [`${MARK}text`] }] };
+    expect(cleanObject(tokens, 0).leftOut).toEqual(["spec.files[0].content", "spec.initConfiguration.bootstrapTokens"]);
   });
 
   it("keeps nothing that kubelet tells of the machine of the capture, and the identifiers of each container", () => {
@@ -2491,6 +2530,36 @@ describe("the YAML of the fixtures", () => {
     ]);
   });
 
+  it("writes a sequence inside a sequence with its first item on the line of the dash, and reads it back", () => {
+    // The mounts of a KubeadmConfig (SPEC-0014, fact 12), each a list of its own.
+    const mounts = [
+      ["/dev/sdb", "/data", "ext4"],
+      ["/dev/sdc", "a text\nof two lines"],
+      [],
+      [{ key: "a", other: "b" }],
+    ];
+    const written = stringifyDocuments([{ mounts, verbosity: 1 }]);
+
+    expect(written).toBe(
+      [
+        "mounts:",
+        "- - /dev/sdb",
+        "  - /data",
+        "  - ext4",
+        "- - /dev/sdc",
+        "  - |-",
+        "    a text",
+        "    of two lines",
+        "- []",
+        "- - key: a",
+        "    other: b",
+        "verbosity: 1",
+        "",
+      ].join("\n"),
+    );
+    expect(parseDocuments(written)).toEqual([{ mounts, verbosity: 1 }]);
+  });
+
   it("writes in double quotes a text that a literal block cannot hold", () => {
     for (const value of [
       "space before \nthe break",
@@ -2614,6 +2683,7 @@ describe("the states of the fixtures", () => {
       "topology-pending",
       "topology-shared-class",
       "ip-addresses",
+      "bootstrap-content",
     ]);
     expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual(HAND_WRITTEN_STATES);
     for (const name of HAND_WRITTEN_STATES) {
@@ -3617,6 +3687,7 @@ describe("the fixture sets of the repository", () => {
     );
 
     expect(pools.sort()).toEqual([
+      ["bootstrap-content", false],
       ...Array.from({ length: 8 }, () => ["machine-pool-states", false]),
       ["machine-pool-without-machines", false],
       ["machine-pools", false],
@@ -3642,12 +3713,13 @@ describe("the fixture sets of the repository", () => {
     expect(Object.entries(releases).filter(([, release]) => !accepted(release))).toEqual([]);
     // The sets by release: one captured again, or written again, is a deliberate change of this list.
     expect(at("v1.15.1").sort()).toEqual([
+      "bootstrap-content",
       "ip-addresses",
       "machine-pool-states",
       "machine-pool-without-machines",
       "machine-pools",
     ]);
-    expect(at("v1.14.4")).toHaveLength(SET_STATES.length - 4);
+    expect(at("v1.14.4")).toHaveLength(SET_STATES.length - 5);
   });
 
   it.each(["healthy", "upgrading", "no-status"])(
@@ -3940,6 +4012,202 @@ describe("the fixture sets of the repository", () => {
       timeout(0),
       timeout(600),
     ]);
+  });
+
+  // The canary of SPEC-0014 ("Safety", 3): a marked text at each place of a KubeadmConfig whose text no view may show,
+  // one mark for each place, so that a mark found in a view says where it comes from.
+  describe("holds in bootstrap-content each text that no view may show (SPEC-0014, P3)", () => {
+    const objects = readFixtureSet(join(setsFolder, "bootstrap-content"));
+    const PREFIX = "freelens-capi-bootstrap-content";
+    const specOf = (kind: string, name: string) =>
+      objects.find((each) => each.kind === kind && each.metadata.name === name)?.spec as Record<string, unknown>;
+    // Every text of a configuration with its place: the keys on the way to it, with no position in a list.
+    const textsOf = (value: unknown, place = ""): [text: string, place: string][] => {
+      if (typeof value === "string") return [[value, place]];
+      if (Array.isArray(value)) return value.flatMap((item) => textsOf(item, place));
+      if (typeof value !== "object" || value === null) return [];
+      return Object.entries(value).flatMap(([key, item]) => textsOf(item, place === "" ? key : `${place}.${key}`));
+    };
+    const marksOf = (configuration: unknown) => [
+      ...new Set(
+        textsOf(configuration).flatMap(([text, place]) =>
+          [...text.matchAll(/never-shown-[a-z-]*[a-z]/g)].map(([mark]) => `${mark}: ${place}`),
+        ),
+      ),
+    ];
+    const configs: Readonly<Record<string, Record<string, unknown>>> = Object.fromEntries(
+      objects
+        .filter((each) => each.kind === "KubeadmConfig")
+        .map((each) => [each.metadata.name.slice(PREFIX.length + 1), each.spec as Record<string, unknown>]),
+    );
+    const controlPlane = specOf("KubeadmControlPlane", `${PREFIX}-control-plane`)?.kubeadmConfigSpec;
+    const template = (specOf("KubeadmConfigTemplate", "bootstrap-content-worker")?.template as { spec: unknown }).spec;
+    const everyConfiguration = [...Object.values(configs), controlPlane, template];
+
+    it.each<[string, string[]]>([
+      [
+        "control-plane-n4k7d",
+        [
+          "never-shown-cp-api-server-arg: clusterConfiguration.apiServer.extraArgs.name",
+          "never-shown-cp-api-server-value: clusterConfiguration.apiServer.extraArgs.value",
+          "never-shown-cp-boot-command: bootCommands",
+          "never-shown-cp-cert-san: clusterConfiguration.apiServer.certSANs",
+          "never-shown-cp-etcd-directory: clusterConfiguration.etcd.local.dataDir",
+          "never-shown-cp-file-content: files.content",
+          "never-shown-cp-file-key: files.contentFrom.secret.key",
+          "never-shown-cp-file-owner: files.owner",
+          "never-shown-cp-file-path: files.path",
+          "never-shown-cp-file-secret: files.contentFrom.secret.name",
+          "never-shown-cp-filesystem-device: diskSetup.filesystems.device",
+          "never-shown-cp-filesystem-label: diskSetup.filesystems.label",
+          "never-shown-cp-filesystem-option: diskSetup.filesystems.extraOpts",
+          "never-shown-cp-filesystem-partition: diskSetup.filesystems.partition",
+          "never-shown-cp-filesystem-replaced: diskSetup.filesystems.replaceFS",
+          "never-shown-cp-filesystem-type: diskSetup.filesystems.filesystem",
+          "never-shown-cp-init-kubelet-arg: initConfiguration.nodeRegistration.kubeletExtraArgs.name",
+          "never-shown-cp-init-kubelet-value: initConfiguration.nodeRegistration.kubeletExtraArgs.value",
+          "never-shown-cp-init-socket: initConfiguration.nodeRegistration.criSocket",
+          "never-shown-cp-mount-device: mounts",
+          "never-shown-cp-mount-point: mounts",
+          "never-shown-cp-ntp-server: ntp.servers",
+          "never-shown-cp-partition-device: diskSetup.partitions.device",
+          "never-shown-cp-password-key: users.passwdFrom.secret.key",
+          "never-shown-cp-password-secret: users.passwdFrom.secret.name",
+          "never-shown-cp-post-command: postKubeadmCommands",
+          "never-shown-cp-pre-command: preKubeadmCommands",
+          "never-shown-cp-second-pre-command: preKubeadmCommands",
+          "never-shown-cp-second-user-name: users.name",
+          "never-shown-cp-secret-file-path: files.path",
+          "never-shown-cp-user-gecos: users.gecos",
+          "never-shown-cp-user-groups: users.groups",
+          "never-shown-cp-user-home: users.homeDir",
+          "never-shown-cp-user-name: users.name",
+          "never-shown-cp-user-password: users.passwd",
+          "never-shown-cp-user-primary-group: users.primaryGroup",
+          "never-shown-cp-user-shell: users.shell",
+          "never-shown-cp-user-ssh-key: users.sshAuthorizedKeys",
+          "never-shown-cp-user-sudo: users.sudo",
+        ],
+      ],
+      [
+        "md-0-x6v2r-q8wzt",
+        [
+          "never-shown-md-additional-config: ignition.containerLinuxConfig.additionalConfig",
+          "never-shown-md-ca-hash: joinConfiguration.discovery.bootstrapToken.caCertHashes",
+          "never-shown-md-endpoint: joinConfiguration.discovery.bootstrapToken.apiServerEndpoint",
+          "never-shown-md-file-content: files.content",
+          "never-shown-md-file-owner: files.owner",
+          "never-shown-md-file-path: files.path",
+          "never-shown-md-kubelet-arg: joinConfiguration.nodeRegistration.kubeletExtraArgs.name",
+          "never-shown-md-kubelet-value: joinConfiguration.nodeRegistration.kubeletExtraArgs.value",
+          "never-shown-md-pre-command: preKubeadmCommands",
+          "never-shown-md-template-name: files.content",
+          "never-shown-md-token: joinConfiguration.discovery.bootstrapToken.token",
+          "never-shown-md-user-name: users.name",
+          "never-shown-md-user-ssh-key: users.sshAuthorizedKeys",
+          "never-shown-perm: files.permissions",
+        ],
+      ],
+      [
+        "worker-1",
+        [
+          "never-shown-worker-ca-path: joinConfiguration.caCertPath",
+          "never-shown-worker-mount-device: mounts",
+          "never-shown-worker-mount-point: mounts",
+          "never-shown-worker-node-name: joinConfiguration.nodeRegistration.name",
+          "never-shown-worker-ntp-server: ntp.servers",
+          "never-shown-worker-post-command: postKubeadmCommands",
+          "never-shown-worker-second-mount-device: mounts",
+          "never-shown-worker-second-mount-point: mounts",
+        ],
+      ],
+      [
+        "mp-0",
+        [
+          "never-shown-pool-ca-hash: joinConfiguration.discovery.bootstrapToken.caCertHashes",
+          "never-shown-pool-endpoint: joinConfiguration.discovery.bootstrapToken.apiServerEndpoint",
+          "never-shown-pool-file-key: files.contentFrom.secret.key",
+          "never-shown-pool-file-path: files.path",
+          "never-shown-pool-file-secret: files.contentFrom.secret.name",
+          "never-shown-pool-partition-device: diskSetup.partitions.device",
+          "never-shown-pool-password-key: users.passwdFrom.secret.key",
+          "never-shown-pool-password-secret: users.passwdFrom.secret.name",
+          "never-shown-pool-preflight-error: joinConfiguration.nodeRegistration.ignorePreflightErrors",
+          "never-shown-pool-token: joinConfiguration.discovery.bootstrapToken.token",
+          "never-shown-pool-user-name: users.name",
+        ],
+      ],
+    ])("in the KubeadmConfig of %s, at the place that the text names", (name, marks) => {
+      expect(marksOf(configs[name]).sort()).toEqual(marks);
+    });
+
+    it("each mark at one place alone, the template and the KubeadmControlPlane with those of the configs that they make", () => {
+      const places = new Set(everyConfiguration.flatMap(marksOf));
+      const marks = [...places].map((each) => each.split(": ")[0]);
+
+      expect(marks.filter((mark, index) => marks.indexOf(mark) !== index)).toEqual([]);
+      expect(template).toEqual(configs["md-0-x6v2r-q8wzt"]);
+      // A config of the first control plane Machine has no joinConfiguration, which its KubeadmControlPlane keeps for
+      // the next ones.
+      expect(controlPlane).toMatchObject({ files: configs["control-plane-n4k7d"].files });
+      expect(marksOf(controlPlane).filter((each) => !marksOf(configs["control-plane-n4k7d"]).includes(each))).toEqual([
+        "never-shown-cp-join-socket: joinConfiguration.nodeRegistration.criSocket",
+        "never-shown-cp-join-kubelet-arg: joinConfiguration.nodeRegistration.kubeletExtraArgs.name",
+        "never-shown-cp-join-kubelet-value: joinConfiguration.nodeRegistration.kubeletExtraArgs.value",
+      ]);
+    });
+
+    it("no text without a mark, but for the closed words, one mode of a file and the endpoint that the controller writes", () => {
+      const unmarked = everyConfiguration.flatMap((configuration) =>
+        textsOf(configuration)
+          .filter(([text]) => !text.includes(MARK))
+          .map(([text, place]) => `${place}: ${text}`),
+      );
+
+      expect([...new Set(unmarked)].sort()).toEqual([
+        "clusterConfiguration.controlPlaneEndpoint: 172.19.0.18:6443",
+        "diskSetup.partitions.diskLayout.partitionType: Linux",
+        "diskSetup.partitions.tableType: gpt",
+        "diskSetup.partitions.tableType: mbr",
+        "files.contentFormat: Raw",
+        "files.contentFormat: Template",
+        "files.encoding: gzip+base64",
+        "files.permissions: 0640",
+        "format: cloud-config",
+        "format: ignition",
+      ]);
+    });
+
+    it("each of the fourteen members of the spec in one config at least, and no defer, which the older release has not", () => {
+      expect([...new Set(Object.values(configs).flatMap((config) => Object.keys(config)))].sort()).toEqual([
+        "bootCommands",
+        "clusterConfiguration",
+        "diskSetup",
+        "files",
+        "format",
+        "ignition",
+        "initConfiguration",
+        "joinConfiguration",
+        "mounts",
+        "ntp",
+        "postKubeadmCommands",
+        "preKubeadmCommands",
+        "users",
+        "verbosity",
+      ]);
+      expect(JSON.stringify(everyConfiguration)).not.toContain('"defer":');
+    });
+
+    it("in the messages of the second and of the fourth config, where the error of the provider names a place", () => {
+      const messagesOf = (name: string) =>
+        JSON.stringify(objects.find((each) => each.kind === "KubeadmConfig" && each.metadata.name === name)?.status);
+      const said = (name: string) => [...new Set(messagesOf(name).match(/never-shown-[a-z-]*[a-z]/g))].sort();
+
+      expect(said(`${PREFIX}-control-plane-n4k7d`)).toEqual([]);
+      expect(said(`${PREFIX}-md-0-x6v2r-q8wzt`)).toEqual(["never-shown-md-file-path", "never-shown-md-template-name"]);
+      expect(said(`${PREFIX}-worker-1`)).toEqual([]);
+      expect(said(`${PREFIX}-mp-0`)).toEqual(["never-shown-pool-file-secret"]);
+    });
   });
 
   it("holds a set for each state and nothing else", () => {

@@ -683,9 +683,10 @@ export class StatusMemo {
 
 // The key of the result of an object of a Cluster other than the Cluster (SPEC-0003, "How a view uses it"): the `uid`
 // and the `resourceVersion` of the object and of every object of its context, its Cluster, its Machines, the
-// MachineHealthChecks of its namespace and the bindings with their Clusters, which inputs were not given, the version
-// of `controllers`, and the role, the contract and the provider of an object of a provider. The parts of the details
-// and the nodes of the tree share it, so that one object evaluated with one context has one result.
+// MachineHealthChecks of its namespace and the bindings, each with its Cluster and whether the ClusterResourceSet
+// reaches it as `reachOf` (`add-on-reach.ts`) says it, which inputs were not given, the version of `controllers`, and
+// the role, the contract and the provider of an object of a provider. The parts of the details and the nodes of the
+// tree share it, so that one object evaluated with one context has one result.
 export function contextKeyOf(object: KubeObjectData, context: StatusContext, controllers: string): string {
   return [
     versionOf(object),
@@ -695,7 +696,8 @@ export function contextKeyOf(object: KubeObjectData, context: StatusContext, con
     context.machines === undefined ? "machines:-" : "",
     context.healthChecks === undefined ? "healthChecks:-" : "",
     ...(context.bindings ?? []).map(
-      ({ binding, cluster }) => `${versionOf(binding)}>${cluster === undefined ? "-" : versionOf(cluster)}`,
+      ({ binding, cluster, reached }) =>
+        `${versionOf(binding)}>${cluster === undefined ? "-" : versionOf(cluster)}>${reached ?? "-"}`,
     ),
     context.bindings === undefined ? "bindings:-" : "",
     controllers,
