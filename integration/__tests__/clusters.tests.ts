@@ -837,6 +837,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     return row.locator(".TableCell").filter({ has: opened().getByTestId("capi-cluster-name") });
   }
 
+  // Clicks a row of the list out of the buttons that it holds, at the start of the cell of its name, before the name: the
+  // middle of a row is the ClusterClass of the Cluster, a button of its own (SPEC-0012, P9).
+  async function clickRow(row: Locator): Promise<void> {
+    await nameCellOf(row).click({ position: { x: 2, y: 2 } });
+  }
+
   // Waits until the list shows the rows of these Clusters and no other, once the search applies: the search of the host
   // filters the list 250 ms after its input changes, and until then the rows that it leaves out are still listed.
   async function listsOnly(page: Locator, ...names: string[]) {
@@ -1432,7 +1438,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     expect(await cluster.locator(".Menu.MenuActions, .KubeObjectMenu").count()).toBe(0);
 
     // The details of the extension, titled with the name of the Cluster, which the address names in `details`.
-    await row.click();
+    await clickRow(row);
     await detailsOf(healthy.name);
     expect(addressOf()).toEqual({ details: healthy.address, kubeDetails: null });
     expect(await cluster.locator(".KubeObjectDetails").count()).toBe(0);
@@ -1465,9 +1471,9 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
       // A click on a row, then on another, which the details cover but for its start: they show the Cluster of the
       // row clicked.
-      await first.click();
+      await clickRow(first);
       await detailsOf(healthy.name);
-      await nameCellOf(second).click({ position: { x: 2, y: 2 } });
+      await clickRow(second);
       await detailsOf(paused.name);
       expect(addressOf()).toEqual({ details: paused.address, kubeDetails: null });
 
@@ -1481,7 +1487,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       // in the details, which stay open, with the focus out of the search. Escape closes them, and the focus goes back
       // to the name. The drawer of the host slides in over 100 ms from the right, so the step waits until the middle of
       // the search lies under the details before it clicks there.
-      await first.click();
+      await clickRow(first);
 
       const drawer = await detailsOf(healthy.name);
 
@@ -1537,7 +1543,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     const row = await rowOf(page, name);
 
     expect(await cluster.locator(".AddRemoveButtons .remove-button").count()).toBe(0);
-    await row.click();
+    await clickRow(row);
     await frames();
     expect(await cluster.locator(".AddRemoveButtons .remove-button").count()).toBe(0);
     expect(await session?.errors()).toEqual([]);
