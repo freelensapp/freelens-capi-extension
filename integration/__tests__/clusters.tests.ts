@@ -28,8 +28,8 @@
 // API of the host: the runs that show those two checks failing once.
 //
 // Step 1 holds while the fixtures are young: the first change of the words of a row of the fixtures comes 28 minutes
-// after their times, when three states end their Provisioning (SPEC-0004, "Notes and deviations"). The session fails
-// at its start, saying so, when the Clusters of the fixtures were created more than 25 minutes before it.
+// after their times, when the two sets of MachinePools end their Provisioning (SPEC-0002, "Notes and deviations"). The
+// session fails at its start, saying so, when the Clusters of the fixtures were created more than 25 minutes before it.
 
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -298,6 +298,8 @@ const EXPECTED: ExpectedRow[] = [
     stale: false,
     poolsUnknown: 0,
   },
+  // The set of SPEC-0015, P15: Healthy and Idle, whatever its IPAddressClaims wait for, which are none of its parts.
+  { state: "ip-addresses", health: "Healthy", tones: ["ok"], activities: ["Idle"], stale: false, poolsUnknown: 0 },
   // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
   // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
   // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their

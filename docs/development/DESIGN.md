@@ -227,8 +227,11 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   host; its place, the node above it and the field by which it was found, or
   why no rule placed it; its status, as those of a Cluster show theirs; its
   facts, those of its kind and, for an object of a provider, the field of its
-  contract that says it is ready and the link to the details of the host; and
-  its conditions, each with its weight (SPEC-0005, P17). A Machine and a
+  contract that says it is ready, which for an infrastructure machine pool is
+  the one of its two fields that answered, or, at `v1beta2`, both when
+  neither is set (SPEC-0003, "Notes and deviations"), and the link to the
+  details of the host; and its conditions, each with its weight (SPEC-0005,
+  P17). A Machine and a
   MachinePool show the sections of the details of their own page in the place
   of those facts, one content in every place (SPEC-0008, P1; SPEC-0010, P1).
   Every drawer of the extension that shows one object ends, after its
@@ -296,8 +299,11 @@ variable (SPEC-0006, P4, P16).
   Upgrading, Rolling out, Scaling up, Scaling down, Remediating, Updating,
   Replacing, Idle, Unknown; Progressing, Blocked, Unknown, the states of an
   activity; Ok, Issue, Activity, At rest, Unknown; Paused, Older generation,
-  Controller not available, Workload cluster unreachable (SPEC-0003, "The
-  closed sets").
+  Controller not available, Workload cluster unreachable, CA not injected
+  (SPEC-0003, "The closed sets"). The last, on an ExtensionConfig alone, says
+  "The controller runs no discovery until it can copy the CA from the Secret
+  <namespace>/<name>", the Secret as the annotation of the object names it
+  (SPEC-0015, P12).
 - An activity in progress reads its name and how long it has lasted, as
   "Rolling out 4m12s". One whose state is Blocked or Unknown adds that state,
   in the words of SPEC-0003, as "Rolling out Blocked 4m12s"; Progressing is

@@ -13,8 +13,8 @@ This file is the single source of truth for scope and progress. Update it in
 every pull request that starts, completes or re-scopes a feature. Nothing
 moves out of the agreed scope without a decision recorded here.
 
-The extension is built for Freelens 2.2.0. It follows Cluster API `v1.14.4`,
-reviewed in [SPEC-0001](../specs/SPEC-0001-reconnaissance.md).
+The extension is built for Freelens 2.2.0. It follows Cluster API `v1.15.1`;
+[SPEC-0001](../specs/SPEC-0001-reconnaissance.md) reviewed `v1.14.4`.
 
 ## Releases
 
@@ -68,7 +68,7 @@ approval.
 | ClusterClasses and managed topologies: variables, patches, the Clusters of a class, versions and the upgrade plan                                                                                                                                                                                        | [SPEC-0012](../specs/SPEC-0012-cluster-classes.md)                      | In PR, the fourth of five  |
 | Health checks and drain rules: MachineHealthChecks with their targets and remediations, MachineDrainRules                                                                                                                                                                                                | [SPEC-0013](../specs/SPEC-0013-health-checks-and-drain-rules.md)        | Approved                   |
 | Bootstrap and add-ons: KubeadmConfigs and their templates, in the tree of a Cluster alone, never showing the secrets they hold; ClusterResourceSets and what each applied to which Cluster                                                                                                               | [SPEC-0014](../specs/SPEC-0014-bootstrap-and-add-ons.md)                | Approved                   |
-| IP addresses and runtime extensions: IPAddressClaims, IPAddresses, ExtensionConfigs                                                                                                                                                                                                                      | [SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)  | Approved                   |
+| IP addresses and runtime extensions: IPAddressClaims, IPAddresses, ExtensionConfigs                                                                                                                                                                                                                      | [SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)  | In PR, the first of six    |
 | The providers installed, from the inventory of `clusterctl` or from the Cluster API Operator, with versions and health                                                                                                                                                                                   | [SPEC-0016](../specs/SPEC-0016-providers.md)                            | Approved                   |
 | Events of the objects, in their details and in the tree                                                                                                                                                                                                                                                  | [SPEC-0017](../specs/SPEC-0017-events.md)                               | In PR, the first of three  |
 
@@ -175,7 +175,8 @@ official package and tried there.
   today: `machine-pools`, and `machine-pool-without-machines`, which is
   written by hand from it. The others stay, as proof that the extension
   still reads what the release before wrote (SPEC-0002, "Notes and
-  deviations"). Why: SPEC-0009 to SPEC-0012 are built on the release that
+  deviations", which has a third, `topology-states`, that the count of that
+  day did not hold). Why: SPEC-0009 to SPEC-0012 are built on the release that
   they were written against, while health checks and drain rules, the
   subjects of SPEC-0013, are among what `v1.15` changes; at the end of M2
   the move would find five more specs built on a release about to be left;

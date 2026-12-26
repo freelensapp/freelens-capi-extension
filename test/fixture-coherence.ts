@@ -1,6 +1,7 @@
 // What the objects of one fixture set say of each other, checked as the controllers of the release write it (SPEC-0012,
-// P15): the counters that an object adds up from others, the words and the times that it repeats, and the steps of an
-// upgrade, which a Cluster says in its plans, in a message and in an annotation. The status of a set captured from the
+// P15): the counters that an object adds up from others, the words and the times that it repeats, the steps of an
+// upgrade, which a Cluster says in its plans, in a message and in an annotation, and the claims and the addresses of an
+// IPAM provider, which name each other (SPEC-0015, P15). The status of a set captured from the
 // real project agrees by itself; that of a set written by hand agrees only where each number and each line was followed
 // to the object that it comes from.
 //
@@ -12,6 +13,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { CAPTURE_TIME, isTime, objectKey } from "../e2e/scripts/fixtures.mts";
+import { compareReleases } from "../e2e/scripts/pins.mts";
 import { selects } from "../e2e/scripts/states.mts";
 import { CONTROL_PLANE, conditionOf, nameOf, ObjectSet, path } from "./status-views";
 
@@ -42,6 +44,7 @@ interface Counters {
 
 const NUMBERS = ["desiredReplicas", "replicas", "readyReplicas", "availableReplicas", "upToDateReplicas"] as const;
 const DEPRECATED = ["status", "deprecated", "v1beta1"] as const;
+const IPAM = "ipam.cluster.x-k8s.io/v1beta2";
 
 // The objects of a kind that have a status.
 function reporting(set: ObjectSet, kind: string, apiVersion?: string): KubeObject[] {
@@ -212,22 +215,34 @@ function deploymentProblems(set: ObjectSet): string[] {
 // (core/reconcilers/machinepool/machinepool_controller_phases.go:323-329, machinepool_controller_scope.go:51-62 and
 // machinepool_controller_status.go:51-107). What is missing in its deprecated counters is unavailable
 // (machinepool_controller_noderef.go:140-142), a count that a pool with none leaves out
-// (api/core/v1beta2/machinepool_types.go:240).
+// (api/core/v1beta2/machinepool_types.go:240). Only from v1.15 on has a pool the condition `MachinesUpToDate`, and never
+// one with no Machines, from which the controller takes it away; it is `True` when that of each Machine is
+// (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-190).
 function poolProblems(set: ObjectSet): string[] {
   return reporting(set, "MachinePool").flatMap((each) => {
     const reference = path(each, "spec", "template", "spec", "infrastructureRef") as Reference;
     const provided = set.named(reference.kind, reference.name);
     const replicas = path(provided, "status", "replicas") as number | undefined;
     const desired = countersOf(each).desiredReplicas;
-    const expected: Counters =
-      path(provided, "status", "infrastructureMachineKind") === undefined
-        ? { replicas, readyReplicas: replicas, availableReplicas: replicas, upToDateReplicas: desired }
-        : { ...countersOfMachines(set.controlledBy(each, "Machine")), replicas };
+    const withMachines = path(provided, "status", "infrastructureMachineKind") !== undefined;
+    const machines = set.controlledBy(each, "Machine");
+    const expected: Counters = withMachines
+      ? { ...countersOfMachines(machines), replicas }
+      : { replicas, readyReplicas: replicas, availableReplicas: replicas, upToDateReplicas: desired };
+    const upToDate = conditionOf(each, "MachinesUpToDate");
     const missing = Number(replicas) - Number(path(each, ...DEPRECATED, "availableReplicas") ?? 0);
 
     return [
       ...differing(each, ["status"], { ...expected }),
       ...differing(each, DEPRECATED, { unavailableReplicas: missing === 0 ? undefined : missing }),
+      ...(upToDate !== undefined && !withMachines
+        ? [`${nameOf(each)}: it has the condition MachinesUpToDate, and no Machines`]
+        : []),
+      ...(upToDate !== undefined &&
+      withMachines &&
+      (upToDate.status === "True") !== machines.every((machine) => isTrue(machine, "UpToDate"))
+        ? [`${nameOf(each)}: its condition MachinesUpToDate is ${upToDate.status}, and not what its Machines say`]
+        : []),
     ];
   });
 }
@@ -375,8 +390,13 @@ function remediationsAllowed(trigger: Trigger | undefined, checked: number, unhe
 
 // A MachineHealthCheck names and counts the Machines that its selector matches, and as healthy those whose check
 // succeeded, but one being deleted or on its way to unhealthy, by a condition of the Machine that the check names (the
-// same controller file, 262-285, and machinehealthcheck_targets.go:297-306, 344-362, 385-418).
-function healthCheckProblems(set: ObjectSet): string[] {
+// same controller file, 262-285, and machinehealthcheck_targets.go:297-306, 344-362, 385-418). v1.15 counts the one on
+// its way to unhealthy too, until its time has passed and the check fails
+// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449), so the release of the
+// set says which of the two rules counted it, and the expressions of a check, of v1.15, need not be read here.
+function healthCheckProblems(set: ObjectSet, release: string): string[] {
+  const countsTheLikely = compareReleases(release, "v1.15.0") >= 0;
+
   return reporting(set, "MachineHealthCheck").flatMap((check) => {
     const { selector, checks, remediation } = check.spec as {
       selector: LabelSelector;
@@ -388,7 +408,10 @@ function healthCheckProblems(set: ObjectSet): string[] {
       (machine) =>
         isTrue(machine, "HealthCheckSucceeded") &&
         machine.metadata.deletionTimestamp === undefined &&
-        !checks?.unhealthyMachineConditions?.some(({ type, status }) => conditionOf(machine, type)?.status === status),
+        (countsTheLikely ||
+          !checks?.unhealthyMachineConditions?.some(
+            ({ type, status }) => conditionOf(machine, type)?.status === status,
+          )),
     ).length;
 
     return differing(check, ["status"], {
@@ -624,6 +647,33 @@ function timeProblems(set: ObjectSet): string[] {
   });
 }
 
+// The claim and the address of an IPAM provider name each other: the address in the status of a claim is there and names
+// that claim, and an address whose claim is there names the pool of it, which the webhook asks
+// (core/webhooks/admission/ipaddress.go:131-153).
+function addressProblems(set: ObjectSet): string[] {
+  const claims = set.ofKind("IPAddressClaim", IPAM);
+  const addresses = set.ofKind("IPAddress", IPAM);
+  const claimOf = (address: KubeObject) => path(address, "spec", "claimRef", "name");
+
+  return [
+    ...claims.flatMap((claim) => {
+      const name = path(claim, "status", "addressRef", "name");
+      const address = addresses.find((each) => each.metadata.name === name);
+
+      if (name === undefined) return [];
+      if (address === undefined) return [`${nameOf(claim)}: its address ${name} is not in the set`];
+      return claimOf(address) === claim.metadata.name
+        ? []
+        : [`${nameOf(claim)}: its address ${name} is for the claim ${claimOf(address)}`];
+    }),
+    ...addresses.flatMap((address) => {
+      const claim = claims.find((each) => each.metadata.name === claimOf(address));
+
+      return claim === undefined ? [] : differing(address, ["spec"], { poolRef: path(claim, "spec", "poolRef") });
+    }),
+  ];
+}
+
 const RULES = [
   ownerProblems,
   machineSetProblems,
@@ -639,12 +689,13 @@ const RULES = [
   availableProblems,
   namedProblems,
   timeProblems,
+  addressProblems,
 ];
 
-// One line for each disagreement of the objects of a set, none when they agree. A Cluster whose class is in another
-// namespace is read with it (`fixtureSetWithClass`).
-export function coherenceProblems(objects: readonly KubeObject[]): string[] {
+// One line for each disagreement of the objects of a set, none when they agree, by the release of Cluster API that its
+// README names. A Cluster whose class is in another namespace is read with it (`fixtureSetWithClass`).
+export function coherenceProblems(objects: readonly KubeObject[], release: string): string[] {
   const set = new ObjectSet("", objects);
 
-  return RULES.flatMap((rule) => rule(set));
+  return RULES.flatMap((rule) => rule(set, release));
 }

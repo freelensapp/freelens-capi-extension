@@ -406,12 +406,12 @@ describe("the objects of a Machine and of a MachineSet (P7)", () => {
 
   it("an infrastructure machine of a pool whose Machine does not exist yet sits under its infrastructure machine pool", () => {
     const objects = setOf("machine-pools").filter(
-      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-c6khcq"),
+      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-bpnyd0"),
     );
     const tree = treeOf(objects, "freelens-capi-machine-pools");
 
-    expect(parentOf(tree, "infrastructure.cluster.x-k8s.io/DevMachine/worker-c6khcq")).toBe(
-      "DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool)",
+    expect(parentOf(tree, "infrastructure.cluster.x-k8s.io/DevMachine/worker-bpnyd0")).toBe(
+      "DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool)",
     );
   });
 
@@ -587,7 +587,7 @@ ${TAIL}
     // is gone: the DevMachinePool, of a later row of P7 than the DevMachine, goes first and holds it.
     const objects = setOf("machine-pools");
     const pool = structuredClone(named(objects, "DevMachinePool"));
-    const machine = structuredClone(named(objects, "DevMachine", "worker-c6khcq"));
+    const machine = structuredClone(named(objects, "DevMachine", "worker-bpnyd0"));
 
     pool.metadata.name = "freelens-capi-machine-pools-mp-0-old";
     pool.metadata.ownerReferences = [
@@ -1193,6 +1193,71 @@ describe("the IPAddressClaims of a Cluster (P7, P21)", () => {
       "  IPAddress freelens-capi-no-status",
     ]);
   });
+
+  // The set of SPEC-0015, P15, whose whole outline `tree-expectations.ts` writes: here why each object is where it is.
+  it("the claims of ip-addresses: by the machine that controls them, by the Cluster that the field or the label alone names, and in no tree with neither", () => {
+    const objects = setOf("ip-addresses");
+    const tree = treeOf(objects, "freelens-capi-ip-addresses");
+    const claimId = (name: string) => `ipam.cluster.x-k8s.io/IPAddressClaim/${name}`;
+    const addressId = (name: string) => `ipam.cluster.x-k8s.io/IPAddress/${name}`;
+    const devMachine = "infrastructure.cluster.x-k8s.io/DevMachine/freelens-capi-ip-addresses-control-plane-q7m4t";
+
+    for (const name of ["fulfilled", "fulfilled-v6"]) {
+      expect(nodeOf<ObjectNode>(tree, claimId(name)).placement, name).toEqual({ by: "controller", owner: devMachine });
+    }
+
+    // A claim with the label alone, as the contract still allows, sits with those of the field (SPEC-0015, P5).
+    const byLabel = named(objects, "IPAddressClaim", "by-label");
+
+    expect(byLabel.spec.clusterName).toBeUndefined();
+    expect(byLabel.metadata.labels?.["cluster.x-k8s.io/cluster-name"]).toBe("freelens-capi-ip-addresses");
+    expect(nodeOf<ObjectNode>(tree, claimId("by-label")).placement).toEqual({
+      by: "reason",
+      reason: { code: "no-owner" },
+    });
+
+    // The address that another one's claim does not name is under the claim that it names itself.
+    expect(named(objects, "IPAddressClaim", "fulfilled").status.addressRef.name).toBe("fulfilled");
+    expect(tree.parents.get(addressId("other"))).toBe(claimId("fulfilled"));
+
+    // A claim of a Cluster that is not there, one of none, the address of a claim that is not there, and the pools.
+    for (const id of [claimId("cluster-gone"), claimId("no-cluster"), addressId("orphan")]) {
+      expect(tree.nodes.has(id), id).toBe(false);
+    }
+    expect(objects.filter((object) => object.kind.endsWith("Pool"))).toHaveLength(3);
+    expect([...tree.nodes.keys()].filter((id) => /(Address|Prefix)Pool/.test(id))).toEqual([]);
+  });
+});
+
+describe("a claim whose field and whose label name two Clusters (SPEC-0015, P5; P7)", () => {
+  it("is in the tree of each, and takes the pause of the Cluster of its field alone", () => {
+    const healthy = setOf("healthy");
+    const cluster = named(healthy, "Cluster");
+    const paused = { ...structuredClone(cluster), metadata: { ...cluster.metadata, name: "other", uid: "other" } };
+    const claim = structuredClone(named(setOf("no-status"), "IPAddressClaim"));
+    const id = `ipam.cluster.x-k8s.io/IPAddressClaim/${claim.metadata.name}`;
+
+    paused.spec = { ...paused.spec, paused: true };
+    claim.metadata.namespace = HEALTHY;
+
+    const marksIn = (name: string, field: string, label: string) => {
+      claim.spec.clusterName = field;
+      claim.metadata.labels = { "cluster.x-k8s.io/cluster-name": label };
+
+      const source = treeSourceOf([...healthy, paused, claim], { cluster: { namespace: HEALTHY, name } });
+      const index = indexTree(source.clusters, source.objects);
+      const { tree } = buildTree(index, HEALTHY, name) as { tree: ClusterTree };
+
+      return evaluateTree(tree, index, CAPTURE, new StatusMemo())
+        .get(id)
+        ?.status.freshness.map((mark) => mark.cause);
+    };
+
+    expect(marksIn("other", HEALTHY, "other")).toEqual([]);
+    expect(marksIn(HEALTHY, HEALTHY, "other")).toEqual([]);
+    expect(marksIn("other", "other", HEALTHY)).toEqual(["Paused"]);
+    expect(marksIn(HEALTHY, "other", HEALTHY)).toEqual([]);
+  });
 });
 
 describe("the ClusterClass and the add-ons (P6, P7)", () => {
@@ -1607,7 +1672,7 @@ describe("a node that cannot be read (P12)", () => {
     // On machine-pools, the MachinePool names another DevMachinePool, the Machine of the pool is gone, and the
     // DevMachinePools are refused: the DevMachine that the older pool owns sits under the row of that pool.
     const objects = setOf("machine-pools").filter(
-      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-c6khcq"),
+      (object) => !(object.kind === "Machine" && object.metadata.name === "worker-bpnyd0"),
     );
 
     named(objects, "MachinePool").spec.template.spec.infrastructureRef.name = "freelens-capi-machine-pools-mp-0-new";
@@ -1617,8 +1682,8 @@ describe("a node that cannot be read (P12)", () => {
     });
 
     expect(under(treeOutline(tree), "DevMachinePool objects [not read]")).toEqual([
-      "DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool) [not read]",
-      "  DevMachine worker-c6khcq (infrastructure machine)",
+      "DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool) [not read]",
+      "  DevMachine worker-bpnyd0 (infrastructure machine)",
     ]);
   });
 

@@ -652,3 +652,59 @@ Decided while drafting, under the delegation for M2:
 - The service of an extension is text, not a link to the details of the host: a link would need a read of Services.
 - Not verified while drafting: the labels of the namespaces in the store of the host under an identity that may not
   list namespaces (P11, 5 names the case).
+
+Decided while implementing the first pull request, the model and the fixtures of the IP addresses, under the delegation
+for M2:
+
+- **A claim with no status** is Provisioning and nothing more: it has not the activity Unknown too, which SPEC-0003, P1
+  gives a kind that writes conditions and has none yet. The one source of the activity of a claim is its
+  `status.addressRef`, whose absence is the answer. A status, an address or a condition that cannot be read still makes
+  it Unknown.
+- **A field and a label that differ**: `spec.clusterName` wins for the model (P5), while the tree reads both (SPEC-0005,
+  P7), so a claim whose label names another Cluster stays in the trees of the two. The tree gives the model its own
+  Cluster, so the model takes the one that it is given only when the claim names it: in the tree of the Cluster of the
+  label, the claim takes neither the pause, nor the floor, nor the first provisioning of that Cluster, and its details
+  say that its Cluster was not read. A field that is not text cannot be compared, and takes the Cluster that is given.
+- **The definitions of the two pools** carry no label `cluster.x-k8s.io/provider`, so the provider of a claim is not
+  known on the fixtures, as before with `no-status`. The second pull request, which reads the definitions of the pools,
+  decides whether it wants one. PrefixPool, the one with no contract label, serves `v1beta1` beside `v1alpha1`, its
+  storage version, so that the storage version is not that of the highest priority, which is what P4 decides between.
+- **A `Ready` `False` with the reason `InternalError`** does not make the wait of a claim Unknown: P6 names three
+  reasons that block it, and every other reason leaves it Progressing. SPEC-0003, P1, says so.
+- **What the cluster of the definitions gets** is one list, `definitionsToApply` of `e2e/scripts/manifests.mts`, which a
+  unit case reads, the two pools included. The two definitions were not applied to a cluster yet: the first run of
+  `e2e:cluster:up:definitions` with them is that of the sessions of this pull request.
+- **The marks that the session of the tree expects** name every object of this set, and the claim of every set, held by
+  a unit case. Those of the other sets name the objects that the table of SPEC-0003 has, as before.
+- **The sentence of the mark CA not injected** is the detail of its cause, as P12 writes it. The views that exist join a
+  cause and its detail with a comma, and none of them shows an ExtensionConfig: the fourth pull request, which brings
+  the first, decides how the two are joined.
+- **An annotation of the CA that is empty or has another form** than `<namespace>/<name>` takes the mark too, with its
+  text as written: the controller goes by the presence of the annotation, and stops at the same step
+  (core/reconcilers/extensionconfig/extensionconfig_controller.go:302-312 at `v1.15.1`, 300-310 at `v1.14.4`).
+- **The host of a URL** (P14) is answered only for a text that writes one, a scheme, `//` and an authority with no space
+  and no backslash, before the parser of the runtime reads it: that parser takes more than the one of the release, and
+  would answer as the host a segment of the path of `https:///a/b`, or a part of the user name before a backslash. Any
+  other text is a URL that does not parse. When both a service and a URL are set, which the webhook refuses, the service
+  is the endpoint, as the client of the release reads them.
+- **The set `ip-addresses`** has one Cluster with a control plane of one Machine and no worker. Only the two claims with
+  an address of that Machine have an owner, its DevMachine: a cluster deletes an object whose owner is not there, so no
+  object of the set names a missing one. The tone that its claims take past the 600 seconds is proved by the unit tests
+  on the times of the files, since on a cluster every object is created by the run, and within the 30 minutes of its
+  Cluster no claim that names it has outlasted its threshold (SPEC-0003, D2).
+- **The times of `fulfilled` and `fulfilled-v6`** are those of the DevMachine that owns them, not of the claims that
+  wait: an infrastructure provider makes the claims for its machine and waits for their addresses before it goes on
+  (fact 3). `test/fixture-coherence.ts` gains one rule: the address in the status of a claim is in the set and names
+  that claim, and an address whose claim is in the set has the pool of that claim.
+- **Two tones on a claim that waits**: progress, and the warning past the threshold, are the tone of the mark of its
+  Provisioning. The mark of its health keeps the tone of its health, Unknown, or error on `exhausted` (SPEC-0003, D2).
+- **An address that cannot be read** is noted by the activity of the claim, which reads it with a `Ready` too, and no
+  longer by its health, which reads it only with none (SPEC-0003, P13). The health is the same.
+- **Where SPEC-0003 changes**: the row of the IPAddressClaim in its table "The rule of each kind" is as it was, since
+  the health is, and P13, under it, says that the wait is an activity. The three reasons that block it are in P18, which
+  lists what D4 counts.
+- **R2.37 of SPEC-0001** is amended with this pull request, which corrects the same words in SPEC-0003.
+- **The walk of the pass** opens 117 entries with the details and the tree of this set, so a run with the 117 takes the
+  place of the run with the 115 that the notes of SPEC-0011 and SPEC-0012 wait for (TESTING.md, "The walk of the pass
+  before a milestone review").
+- No view shows an ExtensionConfig yet, so P12 and P14 are proved by the unit tests alone until the fourth pull request.

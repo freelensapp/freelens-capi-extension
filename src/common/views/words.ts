@@ -334,3 +334,9 @@ export const CONTROL_PLANE_WORDS = {
   issues: "Issues",
   deleting: (kind: string) => `No health: the ${kind} is deleting`,
 } as const;
+
+// The sentence of the mark CA not injected of an ExtensionConfig, with the Secret as its annotation names it
+// (SPEC-0015, P12).
+export function caNotInjectedSentence(secret: string): string {
+  return `The controller runs no discovery until it can copy the CA from the Secret ${secret}`;
+}

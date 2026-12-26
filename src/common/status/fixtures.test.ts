@@ -55,6 +55,8 @@ const CLUSTER = 1800 * SECOND;
 const CAPTURE = Date.parse(CAPTURE_TIME);
 const PAST = CAPTURE + CLUSTER + SECOND;
 
+const IPAM = "ipam.cluster.x-k8s.io/v1beta2";
+
 const FIXTURES = resolve(import.meta.dirname, "..", "..", "..", FIXTURES_FOLDER);
 
 function instantOf(text: unknown): number {
@@ -228,6 +230,8 @@ const STATES = [
   "topology-hook-blocked",
   "topology-deferred",
   "topology-pending",
+  // The set of SPEC-0015, P15, written by hand.
+  "ip-addresses",
 ];
 
 describe("the fixture sets", () => {
@@ -3258,6 +3262,198 @@ describe("A remediation in progress", () => {
   }
 });
 
+describe("The claims and the addresses of an IPAM provider, written by hand (SPEC-0015, P15)", () => {
+  const set = fixture("ip-addresses");
+  const cluster = only(set, "Cluster");
+  const claimNamed = (claim: string) => {
+    const found = set.named("IPAddressClaim", claim);
+
+    if (found === undefined) throw new Error(`No IPAddressClaim ${claim}`);
+    return found;
+  };
+  // The tone of the one activity of a claim, with the instant at which it turns to that of a warning. The tone of the
+  // mark of its health stays the one of the health (SPEC-0003, D2), which no wait moves for Unknown.
+  const toneOf = (claim: KubeObject, now: number) => {
+    const status = set.statusOf(claim, now);
+
+    return activitiesOf(status).map(({ tone, threshold }) => [tone, threshold?.seconds]);
+  };
+
+  // The Cluster is older than the 30 minutes that would keep every wait of it in the tone of progress (SPEC-0003, D2).
+  function clusterHas() {
+    expectReachable(cluster);
+    // On its file, since `fixture` moves back the creation of a younger one.
+    const [written] = ofKind(readSet("ip-addresses"), "Cluster");
+
+    expect(CAPTURE - created(written)).toBeGreaterThan(CLUSTER);
+    expectFromTheFirstStatus(cluster, ["RollingOut", "ScalingDown"]);
+  }
+
+  it("the Cluster, its control plane and its Machine: Healthy and Idle", () => {
+    clusterHas();
+    expectAtRest(set, [cluster, ...withParts(set, only(set, "KubeadmControlPlane", CONTROL_PLANE))]);
+  });
+
+  it("the claims with an address, two with a Ready and one with none: Healthy and Idle", () => {
+    const [machine] = set.ofKind("Machine");
+    const ready = { fulfilled: "True", "fulfilled-v6": "True", "no-condition": undefined };
+
+    for (const [claim, status] of Object.entries(ready)) {
+      expect(path(claimNamed(claim), "status", "addressRef", "name")).toBe(claim);
+      expect(conditionOf(claimNamed(claim), "Ready")?.status, claim).toBe(status);
+    }
+    // The first two are of the infrastructure machine of the one Machine.
+    for (const claim of ["fulfilled", "fulfilled-v6"]) {
+      expect(claimNamed(claim).metadata.ownerReferences).toEqual([
+        {
+          apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+          blockOwnerDeletion: true,
+          controller: true,
+          kind: "DevMachine",
+          name: path(machine, "spec", "infrastructureRef", "name"),
+        },
+      ]);
+    }
+    expectAtRest(set, Object.keys(ready).map(claimNamed), ["input-not-given: provider"]);
+  });
+
+  // The state that each waiting claim has in the set, then its result at the capture and past the thresholds.
+  it.each<[string, string, (claim: KubeObject) => void]>([
+    ["waiting", "-300s", (claim) => expect(claim.status).toBeUndefined()],
+    [
+      "pool-not-ready",
+      "-360s",
+      (claim) => {
+        expect(claim.status).toBeUndefined();
+        expectCondition(set.named("AddressPool", "not-ready") as KubeObject, "Ready", "False");
+        expect(path(claim, "spec", "poolRef", "name")).toBe("not-ready");
+      },
+    ],
+    [
+      "deprecated-ready",
+      "-420s",
+      (claim) => {
+        expect(Object.keys(claim.status ?? {})).toEqual(["deprecated"]);
+        expect(deprecatedOf(claim, "Ready")).toMatchObject({ status: "False", severity: "Info" });
+      },
+    ],
+    [
+      "cluster-gone",
+      "-480s",
+      (claim) => {
+        expect(path(claim, "spec", "clusterName")).toBe("freelens-capi-gone");
+        expect(set.clusterOf(claim)).toBeUndefined();
+      },
+    ],
+    [
+      "by-label",
+      "-540s",
+      (claim) => {
+        expect(path(claim, "spec", "clusterName")).toBeUndefined();
+        expect(set.clusterOf(claim)).toBe(cluster);
+      },
+    ],
+    [
+      "no-cluster",
+      "-1500s",
+      (claim) => {
+        expect(path(claim, "spec", "clusterName")).toBeUndefined();
+        expect(claim.metadata.labels).toBeUndefined();
+        expect(claim.metadata.ownerReferences).toBeUndefined();
+      },
+    ],
+    [
+      "no-pool",
+      "-240s",
+      (claim) => expect(set.named("AddressPool", `${path(claim, "spec", "poolRef", "name")}`)).toBeUndefined(),
+    ],
+    ["no-kind", "-180s", (claim) => expect(path(claim, "spec", "poolRef", "kind")).toBe("RetiredPool")],
+  ])(
+    "the claim %s, with no address: Unknown, and Provisioning from its creation, a warning after 10 minutes",
+    (claimed, since, has) => {
+      const claim = claimNamed(claimed);
+
+      clusterHas();
+      has(claim);
+      expect(offset(created(claim))).toBe(since);
+      for (const now of [CAPTURE, PAST]) {
+        expect(read(set.statusOf(claim, now)), offset(now)).toEqual({
+          health: "Unknown",
+          issues: [],
+          tone: "health",
+          activities: [`Provisioning Progressing since ${since}`],
+          marks: [],
+          // The Cluster that a claim names and that is not there is an input that the view could not give.
+          notes: [...(claimed === "cluster-gone" ? ["input-not-given: cluster"] : []), "input-not-given: provider"],
+        });
+        expect(toneOf(claim, now), offset(now)).toEqual([
+          [now - created(claim) > MACHINE ? "warning" : "progress", MACHINE / SECOND],
+        ]);
+      }
+      // At the capture one of them alone has waited for more than its 10 minutes.
+      expect(toneOf(claim, CAPTURE)[0][0]).toBe(claimed === "no-cluster" ? "warning" : "progress");
+    },
+  );
+
+  it("the claim of an exhausted pool: Unhealthy for its Ready, and Provisioning Blocked", () => {
+    const claim = claimNamed("exhausted");
+
+    expectCondition(claim, "Ready", "False", "PoolExhausted");
+    expect(conditionOf(claim, "Ready")?.message).toBe("No free address in AddressPool ready");
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(claim, now)), offset(now)).toEqual({
+        health: "Unhealthy",
+        issues: [],
+        tone: "health",
+        activities: ["Provisioning Blocked since -1200s"],
+        marks: [],
+        notes: ["input-not-given: provider"],
+      });
+      expect(toneOf(claim, now), offset(now)).toEqual([["warning", undefined]]);
+    }
+  });
+
+  it("the claim in deletion: no health, and Deleting alone, with no wait", () => {
+    const claim = claimNamed("deleting");
+
+    expect(claim.status).toBeUndefined();
+    expect(claim.metadata.finalizers).toBeUndefined();
+    expect(offset(deleted(claim))).toBe("-120s");
+    for (const [now, tone] of [
+      [CAPTURE, "terminated"],
+      [PAST, "warning"],
+    ] as const) {
+      expect(read(set.statusOf(claim, now)), offset(now)).toMatchObject({
+        health: "none: deleting",
+        activities: ["Deleting Progressing since -120s"],
+      });
+      expect(toneOf(claim, now), offset(now)).toEqual([[tone, DELETION / SECOND]]);
+    }
+  });
+
+  it("the addresses, one of no claim and one that its claim does not name: no health and no activity", () => {
+    const addresses = set.ofKind("IPAddress", IPAM);
+    const claimOf = (address: KubeObject) => `${path(address, "spec", "claimRef", "name")}`;
+
+    expect(addresses.map((address) => address.metadata.name)).toEqual([
+      "fulfilled",
+      "fulfilled-v6",
+      "no-condition",
+      "orphan",
+      "other",
+    ]);
+    expect(set.named("IPAddressClaim", claimOf(set.named("IPAddress", "orphan") as KubeObject))).toBeUndefined();
+    expect(claimOf(set.named("IPAddress", "other") as KubeObject)).toBe("fulfilled");
+    for (const address of addresses) {
+      expect(read(set.statusOf(address, CAPTURE)), name(address)).toMatchObject({
+        health: "none: no status",
+        activities: ["none"],
+        marks: [],
+      });
+    }
+  });
+});
+
 describe("Objects with no status", () => {
   const set = fixture("no-status");
 
@@ -3288,16 +3484,39 @@ describe("Objects with no status", () => {
     }
   });
 
-  it("its MachineHealthCheck, ClusterResourceSet, ClusterClass and IPAddressClaim: Unknown, with the note of P12, and for the claim its provider, since its pool belongs to a group that no provider of the tier serves", () => {
+  // A claim with no address waits, whether it has a status or not (SPEC-0015, P6), so its activities are read.
+  it("its IPAddressClaim: Unknown, and Provisioning from its creation, with the note of its provider, since its pool belongs to a group that no provider of the tier serves", () => {
+    const claim = only(set, "IPAddressClaim", IPAM);
+
+    has(claim);
+    expect(offset(created(claim))).toBe("0s");
+    for (const [now, tone] of [
+      [CAPTURE, "progress"],
+      [PAST, "warning"],
+    ] as const) {
+      expect(read(set.statusOf(claim, now)), offset(now)).toEqual({
+        health: "Unknown",
+        issues: [],
+        tone: "health",
+        activities: ["Provisioning Progressing since 0s"],
+        marks: [],
+        notes: ["input-not-given: provider"],
+      });
+      expect(
+        activitiesOf(set.statusOf(claim, now)).map((activity) => activity.tone),
+        offset(now),
+      ).toEqual([tone]);
+    }
+  });
+
+  it("its MachineHealthCheck, ClusterResourceSet and ClusterClass: Unknown, with the note of P12", () => {
     const objects = [
       only(set, "MachineHealthCheck"),
       only(set, "ClusterResourceSet", ADDONS),
       only(set, "ClusterClass"),
-      only(set, "IPAddressClaim", "ipam.cluster.x-k8s.io/v1beta2"),
     ];
     const notes: Readonly<Record<string, readonly string[]>> = {
       ClusterResourceSet: ["applied-to-no-cluster"],
-      IPAddressClaim: ["input-not-given: provider"],
     };
 
     for (const object of objects) {

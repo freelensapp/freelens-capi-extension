@@ -528,12 +528,12 @@ A sketch of the details of the pool of the set `machine-pools`, whose provider
 keeps Machines, with the names of that fixture and with the messages left out:
 
 ```text
-MachinePool: freelens-capi-machine-pools-mp-0-s48vb               [copy] [x]
+MachinePool: freelens-capi-machine-pools-mp-0-th24z               [copy] [x]
   (the metadata of the host)
 Status
   Health          [Unhealthy] on 0 of 1 Machines available
   Activities      Provisioning 1m18s, Unknown
-  Issues          Machine worker-c6khcq: Ready False ...
+  Issues          Machine worker-bpnyd0: Ready False ...
   ReplicasReady   False, WaitingForReplicasReady                    deprecated
   Phase           ScalingUp
 Place
@@ -546,16 +546,16 @@ Replicas
   Available       0 Machines
   Up to date      1 Machine
 Nodes             1
-                  freelens-capi-machine-pools-worker-c6khcq           [copy]
+                  freelens-capi-machine-pools-worker-bpnyd0           [copy]
 Machines          [1 Machine: 1 Unhealthy]          (the Machines, filtered)
                   kept by its provider as DevMachine
 Versions
   Wanted          v1.37.0
   Reported        v1.37.0: 1 Machine
-Bootstrap         KubeadmConfig freelens-capi-machine-pools-mp-0-wl6nx (the tree)
-                  data Secret freelens-capi-machine-pools-mp-0-wl6nx, not read
+Bootstrap         KubeadmConfig freelens-capi-machine-pools-mp-0-p8zd8 (the tree)
+                  data Secret freelens-capi-machine-pools-mp-0-p8zd8, not read
                   Data Secret created: Yes
-Infrastructure    DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n
+Infrastructure    DevMachinePool freelens-capi-machine-pools-mp-0-j85p6
                   Provisioned: Yes                                  (the host)
 Template
   Node deletion   limit 10s
@@ -1368,7 +1368,7 @@ them:
   are all `Ready` and too few is Unhealthy with no issue, and its
   `InfrastructureReady` `False` is the word of the project on why; the pool of
   `machine-pools`, which has a Machine, writes `ReplicasReady` `False`
-  (`integration/fixtures/machine-pools/machinepool.yaml:67-71`).
+  (`integration/fixtures/machine-pools/machinepool.yaml:73-77`).
   `InfrastructureReady` mirrors the readiness of the infrastructure pool with
   its message, and `ReplicasReady` is set `False` `WaitingForReplicasReady`
   when the controller counts the Nodes and `status.replicas`, the deprecated
@@ -3284,3 +3284,14 @@ details of the host has neither (SPEC-0017, P7), and the events are not one of
 the sections that P1 makes one content. Their read is no part of the stores of
 the view: one list and one watch of its own, in the namespace of the pool and by
 its `uid`, while its details are open (SPEC-0017, P2).
+
+Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+under the delegation for M2. The set `machine-pools` was captured again at that
+release, and the sketch of the details of its pool has the new names. Its
+DevMachinePool says `status.initialization.provisioned` `true`, and no longer
+`status.ready`, which the definition of that release does not have. So the
+infrastructure pools of `machine-pool-states` (P12), which is not written yet,
+take `status.initialization.provisioned` where P12 says `status.ready`, with the
+same values, and only its pool with Machines has the condition
+`MachinesUpToDate`, which the controller removes from a pool that has none
+(cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-119).

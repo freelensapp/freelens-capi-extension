@@ -351,7 +351,7 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
   });
 
   it("a MachinePool with Machines: its available Machines of its replicas", () => {
-    const cells = cellsOf(stateView("machine-pools"), "MachinePool freelens-capi-machine-pools-mp-0-s48vb");
+    const cells = cellsOf(stateView("machine-pools"), "MachinePool freelens-capi-machine-pools-mp-0-th24z");
 
     expect(statusText(cells)).toBe("0 of 1 Machines available");
   });
@@ -425,6 +425,28 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
       "No address is written yet.",
     ]);
     expect(statusText(addressed)).toBe("freelens-capi-no-status");
+  });
+
+  it("an IPAddressClaim that waits for its address: Provisioning with its duration, Blocked for a reason that stops it, and Idle with an address (SPEC-0015, P6)", () => {
+    const claim = (status: unknown) =>
+      cellsOf(
+        claimed((object) => {
+          object.status = status;
+          Object.assign(object.metadata, { creationTimestamp: "2025-12-31T23:55:00Z" });
+        }),
+        "IPAddressClaim freelens-capi-no-status",
+      );
+    const waiting = claim(undefined);
+    const ready = (reason: string) => ({ conditions: [{ type: "Ready", status: "False", reason, message: "" }] });
+
+    expect(activityText(waiting)).toBe("Provisioning");
+    expect(waiting.activity.form === "marks" ? waiting.activity.cell.marks[0] : undefined).toMatchObject({
+      tone: "info",
+      since: { state: "written", text: "2025-12-31T23:55:00Z" },
+    });
+    expect(activityText(claim(ready("WaitingForAddress")))).toBe("Provisioning");
+    expect(activityText(claim(ready("PoolExhausted")))).toBe("Provisioning Blocked");
+    expect(activityText(claim({ addressRef: { name: "freelens-capi-no-status" } }))).toBe("Idle");
   });
 
   it("an IPAddressClaim that writes Ready, as the case writes it: its condition", () => {
@@ -765,7 +787,7 @@ describe("the role of an object of a provider (P9)", () => {
       ["infrastructure-cluster", "infrastructure-machine", "infrastructure-machine-pool", "template"].sort(),
     );
     expect(
-      cellsOf(pools, "DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n (infrastructure machine pool)").name.role,
+      cellsOf(pools, "DevMachinePool freelens-capi-machine-pools-mp-0-j85p6 (infrastructure machine pool)").name.role,
     ).toBe("infrastructure machine pool");
   });
 

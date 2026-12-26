@@ -4104,3 +4104,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     `v2.1.0` it left the parameter there with an empty value
     (freelens:get-details-url.injectable.ts:24-30): the page reads the value, so
     it takes the two the same way.
+- Amended on 2026-12-26 by SPEC-0015, with its first pull request, for P21 and
+  the captures still missing above: the set `ip-addresses`, written by hand
+  (SPEC-0015, P15), holds claims controlled by their infrastructure machine and
+  one that names its Cluster by the label alone, so the session of the tree reads
+  them in Freelens, and not the unit tests alone. A capture is still missing,
+  since the development provider makes no claim.

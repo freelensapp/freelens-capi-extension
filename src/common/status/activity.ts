@@ -11,12 +11,13 @@
 //   The others come from the conditions of the same names on any kind that writes them (P1, P4), from the Machines
 //   of an owner and the parts of a Cluster (D3), from the field that the contract of an object of a provider names
 //   (P17), from the installed version of a kind of the operator (P14), from the versions of a control plane (P28),
-//   and from the counters of a MachinePool (P20). A deleting object does nothing else: its deletion is what it does
-//   (D3).
+//   from the counters of a MachinePool (P20), and from the address of an IPAddressClaim (SPEC-0015, P6). A deleting
+//   object does nothing else: its deletion is what it does (D3).
 // - The state. An activity is Blocked while the object is paused, and when the project names a failure or a stop
 //   (P33, D4, P18, P21); Unknown when the reason of its condition is `InternalError` or, on a kind of Cluster API, a
-//   reason outside the closed set of its condition (P1); and Progressing otherwise. The text ` is blocked because` of
-//   a scale stays in the message and is never read as Blocked (D4).
+//   reason outside the closed set of its condition (P1); and Progressing otherwise. The wait of an IPAddressClaim is
+//   never Unknown for a reason: three block it, and any other leaves it Progressing (SPEC-0015, P6). The text
+//   ` is blocked because` of a scale stays in the message and is never read as Blocked (D4).
 // - The clock. An activity in progress, and Deleting, have a threshold (D2, P2): that of one Machine, the 30 minutes
 //   of a Cluster or the 15 minutes of a deletion, counted from the start that the project wrote, held to the creation
 //   of the object (P34). For what is in progress, the 30 minutes after the creation of the Cluster of the object are
@@ -27,6 +28,7 @@ import { compareKubernetesVersions, parseKubernetesVersion } from "../parsers/ku
 import { parseTime } from "../parsers/time";
 import { CLUSTER_RULE, isSet } from "./cluster";
 import { conditionOf, readConditions, TOPOLOGY_REASONS, upgradeSettled } from "./conditions";
+import { readContractReady, readyFieldsOf } from "./contract";
 import {
   fieldOf,
   isFields,
@@ -40,7 +42,9 @@ import {
 } from "./fields";
 import { namesNoCluster, pauseOf } from "./freshness";
 import { deletionOf, identityOf } from "./health";
+import { claimAddress } from "./ip-address-claim";
 import { MACHINE_PHASES, MACHINE_RULE } from "./machines";
+import { IP_ADDRESS_CLAIM_RULE } from "./providers";
 
 import type { ParsedTime } from "../parsers/time";
 import type { ConditionsResult, WeightedCondition } from "./conditions";
@@ -263,6 +267,10 @@ const UPGRADE_REASONS: readonly string[] = [
 ];
 const DEFERRED_REASONS: readonly string[] = ["MachineDeploymentsUpgradeDeferred", "MachinePoolsUpgradeDeferred"];
 
+// The reasons of the `Ready` `False` of an IPAddressClaim that say that it is given no address, a stop for D4
+// (SPEC-0015, P6; cluster-api-v1.15.1:api/ipam/v1beta2/ipaddressclaim_types.go:30-41).
+const CLAIM_STOPS: readonly string[] = ["AllocationFailed", "PoolNotReady", "PoolExhausted"];
+
 // The annotation that says that something outside Cluster API sets the replicas of a MachinePool, unless its value is
 // "false" (P20; util/annotations/helpers.go:68-71, 133-144).
 const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
@@ -304,7 +312,8 @@ function readsMachines(rule: KindRule): boolean {
 }
 
 // Whether the reasons of the conditions of a kind are a closed set of this release: every kind of Cluster API but
-// the IPAddressClaim, whose status the IPAM provider writes (SPEC-0001, R2.86).
+// the IPAddressClaim, whose status the IPAM provider writes (SPEC-0001, R2.86). The types name three reasons of its
+// `Ready` `False`, CLAIM_STOPS, and a provider may write another.
 function closedReasons(rule: KindRule): boolean {
   return rule.apiVersion !== undefined && rule.kind !== "IPAddressClaim";
 }
@@ -1096,60 +1105,30 @@ function readControlPlaneUpgrade(reading: Reading): void {
 // a KubeadmConfig and the bootstrap config of a provider, with the threshold of their Machine; an infrastructure
 // machine, with that of its Machine; an infrastructure cluster, a control plane of a provider and an infrastructure
 // machine pool, with that of one Machine (internal/contract/bootstrap.go:36-46; controlplane.go:182-192;
-// infrastructure_cluster.go:58-68; infrastructure_machine.go:46-56). An infrastructure machine pool is provisioned
-// when either of its two fields says so, as the contract and the MachinePool controller of this release each read
-// one of them.
+// infrastructure_cluster.go:58-68; infrastructure_machine.go:46-56). `readyFieldsOf` says which field that is: the
+// first that is set decides, and only an infrastructure machine pool has a second one to read when it is not.
 function readContractProvisioning(reading: Reading): void {
   const { rule, context } = reading.input;
   const role = rule.role;
-  let paths: readonly (readonly string[])[];
 
-  if (role === undefined) {
-    paths = [["initialization", "dataSecretCreated"]];
-  } else if (role === "infrastructure-machine-pool") {
-    paths = [["initialization", "provisioned"], ["ready"]];
-  } else {
-    if (context.contract === undefined) {
-      reading.notes.push({ code: "input-not-given", input: "contract" });
-      reading.unknown = true;
-      return;
-    }
-
-    const v1beta1 = context.contract === "v1beta1";
-
-    if (role === "control-plane") paths = [v1beta1 ? ["initialized"] : ["initialization", "controlPlaneInitialized"]];
-    else if (role === "bootstrap-config") paths = [v1beta1 ? ["ready"] : ["initialization", "dataSecretCreated"]];
-    else paths = [v1beta1 ? ["ready"] : ["initialization", "provisioned"]];
+  // The field of a KubeadmConfig is the same whatever the contract. The fields of a pool are read without one as those
+  // of `v1beta2`: they take in the only one of `v1beta1`.
+  if (role !== undefined && role !== "infrastructure-machine-pool" && context.contract === undefined) {
+    reading.notes.push({ code: "input-not-given", input: "contract" });
+    reading.unknown = true;
+    return;
   }
 
-  let ready = false;
+  // Each level is read on its own, so that a parent of the wrong type, such as `status.initialization`, is noted as
+  // such, and never taken for a field that is not set.
+  const ready = readContractReady({ status: reading.status }, readyFieldsOf(role, context.contract ?? "v1beta2"));
 
-  for (const path of paths) {
-    // Each level is read on its own, so that a parent of the wrong type, such as `status.initialization`, is noted as
-    // such, and never taken for a field that is not set.
-    let parent: Fields | undefined = reading.status;
-    let unreadable: string | undefined;
-
-    for (const [index, key] of path.slice(0, -1).entries()) {
-      const next = readFields(fieldOf(parent, key));
-
-      if (next === UNREADABLE) {
-        unreadable = ["status", ...path.slice(0, index + 1)].join(".");
-        break;
-      }
-      parent = next;
-    }
-
-    const flag = unreadable === undefined ? readFlag(fieldOf(parent, path[path.length - 1])) : UNREADABLE;
-
-    if (flag === UNREADABLE) {
-      reading.notes.push({ code: "field-unreadable", field: unreadable ?? ["status", ...path].join(".") });
-      reading.unknown = true;
-      return;
-    }
-    ready ||= flag === true;
+  if (ready.answer === "unreadable") {
+    reading.notes.push({ code: "field-unreadable", field: ready.field });
+    reading.unknown = true;
+    return;
   }
-  if (ready) return;
+  if (ready.answer === "ready") return;
 
   const machineScoped = role === undefined || role === "bootstrap-config" || role === "infrastructure-machine";
 
@@ -1328,6 +1307,34 @@ function readClusterParts(reading: Reading): void {
   }
 }
 
+// The Provisioning of an IPAddressClaim (SPEC-0015, P6): it waits while `status.addressRef` names no address, from its
+// creation, the one time that every claim has, with the threshold of one Machine (D2) and the floor of its Cluster
+// when it names one; Blocked while its `Ready` is `False` for a reason that says that no address is given. An address
+// that cannot be read leaves the activity unread, and is noted here alone, since the health reads it only with no
+// `Ready`.
+function readClaimWait(reading: Reading): void {
+  const { name, unreadable } = claimAddress(reading.input.object);
+
+  if (unreadable !== undefined) {
+    reading.unknown = true;
+    reading.notes.push({ code: "field-unreadable", field: unreadable });
+    return;
+  }
+  if (name !== undefined) return;
+
+  const condition = conditionOf(reading.conditions, "Ready");
+  const ready = condition?.status === "False" ? condition : undefined;
+  const blocked = CLAIM_STOPS.includes(ready?.reason ?? "");
+
+  add(
+    reading,
+    "Provisioning",
+    stateOf(reading, undefined, { blocked }),
+    { start: reading.clock.creation, seconds: MACHINE_SECONDS },
+    ready,
+  );
+}
+
 // The inputs that the rule of a kind always needs, noted with or without a status (D3).
 function noteNeededInputs(reading: Reading): void {
   const { rule, context } = reading.input;
@@ -1462,8 +1469,19 @@ export function activitiesOf(input: ActivityInput): Activities {
     reading.unknown = true;
     return resultOf(reading);
   }
+
+  // A claim that waits often has no status, whose absence says that it waits: its one source of activity is its
+  // address, so no status leaves nothing unread (SPEC-0015, P6 and fact 2).
+  const claim = rule === IP_ADDRESS_CLAIM_RULE;
+
+  if (claim) readClaimWait(reading);
   // An object with no status yet, or one that cannot be read (P1).
-  if (status === undefined || status === UNREADABLE || spec === UNREADABLE || input.conditions.state === "unknown") {
+  if (
+    (status === undefined && !claim) ||
+    status === UNREADABLE ||
+    spec === UNREADABLE ||
+    input.conditions.state === "unknown"
+  ) {
     reading.unknown = true;
     noteNeededInputs(reading);
     return resultOf(reading);

@@ -382,6 +382,23 @@ describe("the health (P12)", () => {
     ]);
   });
 
+  it("says of CA not injected the whole sentence, with the Secret as written, and no time (SPEC-0015, P12)", () => {
+    const cell = healthCell({
+      ...rowOf("healthy").status,
+      freshness: [{ cause: "CA not injected", secret: "extensions/test-extension-ca" }],
+    });
+
+    expect(cell.mark).toEqual({ word: "Healthy", tone: "ok" });
+    expect(cell.stale).toEqual([
+      {
+        cause: "CA not injected",
+        detail:
+          "The controller runs no discovery until it can copy the CA from the Secret extensions/test-extension-ca",
+        since: undefined,
+      },
+    ]);
+  });
+
   it("names the provider and the reason of Controller not available, and the time of a read that is not followed (SPEC-0006, P20)", () => {
     const status = {
       ...rowOf("healthy").status,

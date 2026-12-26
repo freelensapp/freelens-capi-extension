@@ -319,7 +319,8 @@ src/
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
-  common/parsers/                # The parsers of the status model (SPEC-0003), each with its unit test
+  common/parsers/                # The parsers of the status model (SPEC-0003), and what a view may show of the endpoint
+                                 #   and the settings of an ExtensionConfig (SPEC-0015, P14), each with its unit test
   common/status/                 # The status model (SPEC-0003): statusOf and conditionsOf in index.ts, the rules
                                  #   of each family of kinds, freshness, activity and tone, each with its unit test;
                                  #   and the one function that keeps back a message that a view never shows
@@ -358,10 +359,12 @@ test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for V
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
 test/fixture-coherence.ts        # What the objects of one set say of each other, their counters, the words and the times
-                                 #   that they repeat and the steps of an upgrade, held against the lines of the
-                                 #   controllers (SPEC-0012, P15)
-test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology, with the words
-                                 #   of their messages, and on a set with one thing wrong for each rule
+                                 #   that they repeat, the steps of an upgrade, held against the lines of the
+                                 #   controllers (SPEC-0012, P15), and the claims and the addresses of an IPAM provider
+                                 #   (SPEC-0015, P15)
+test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology and the one of
+                                 #   the IP addresses, with the words of their messages, and on a set with one thing
+                                 #   wrong for each rule
 test/host-stores.ts              # Stores and APIs of the host on the stub, for the unit tests of the pages
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
 test/provider-sources.ts         # What the read of the providers holds, as plain data, for the unit tests (SPEC-0006)
@@ -853,7 +856,10 @@ A new kind, or a new version of a kind, takes the same set of files as
      names the check of Safety finds nowhere else, read or declared, a comment
      and a text included: "overrides:" in either fails it (SPEC-0005, "Notes
      and deviations", the names of the variables and of the patches; SPEC-0012,
-     P1).
+     P1). Nor does a model type `clientConfig` and `settings` of an
+     ExtensionConfig, which `src/common/parsers/extension-config.ts` alone names:
+     of a URL it answers the host and the port, of the settings the keys, never a
+     value (SPEC-0015, P14).
    - A field is optional in the interface when the CRD does not require it.
      `controller-gen` decides that from the markers, not from the `json` tag:
      `+required` (or `+kubebuilder:validation:Required`) makes the field
@@ -2105,7 +2111,7 @@ logged by either process:
   it so, with the Status that `EXPECTED_STATUSES` writes for it, a table of
   its own, by state and name, each with its Cluster a link; every row of every
   set that holds
-  Machines, 85 of 33, its Node, its Version, the word of its Condition, its
+  Machines, 86 of 34, its Node, its Version, the word of its Condition, its
   activities and its Status, against what the model and the cells give its
   Machine on the objects that the session reads back through the scripts, in
   one `kubectl get` of the kinds of the rows, at either of the two moments
@@ -2866,6 +2872,7 @@ console.
 - Import order (enforced by biome organizeImports): built-in modules → `@freelensapp/**` → packages → relative paths
 - React 19; JSX compiles to `react/jsx-runtime` imports, which the build maps to the host's React
 - **No emoji** in Markdown files (`.md`), comments, or any source code
+- The comments and the specs cite the sources of Cluster API by path and line: such a citation with no prefix is at `v1.14.4`, the release that the reconnaissance reviewed, whatever release the pins name, and one at another release has it as its prefix, as `cluster-api-v1.15.1:<path>:<line>`
 
 ## Security
 

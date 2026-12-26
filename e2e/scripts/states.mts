@@ -11,9 +11,10 @@
 // written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and the
 // others from the lines of the controllers of the release: the states of a Machine of SPEC-0008, P9, which no
 // moment of the real project holds together, the states of a control plane of SPEC-0011, P16, which hold what
-// happens in a workload cluster that the scripts do not reach, and the states of a ClusterClass and of a managed
-// topology of SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of
-// two steps.
+// happens in a workload cluster that the scripts do not reach, the states of a ClusterClass and of a managed topology
+// of SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps,
+// and, from the contract and the types alone, the claims and the addresses of SPEC-0015, P15, since the test
+// environment runs no IPAM provider.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -1378,6 +1379,12 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     how: "",
   },
   {
+    name: "ip-addresses",
+    namespace: "freelens-capi-ip-addresses",
+    title: "The claims and the addresses of an IPAM provider, written by hand",
+    how: "",
+  },
+  {
     name: "no-status",
     namespace: "freelens-capi-no-status",
     title: "Objects with no status",
@@ -1408,8 +1415,9 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 // (SPEC-0008, P9), three states of a control plane, one of three Machines that defers the remediation of one within its
 // retry period while a part of the replacement is down, an initialized one of one Machine that a health check marked and
 // that cannot be remediated, and one that names an external etcd, which no capture reaches, since the scripts reach no
-// workload cluster (SPEC-0011, P16), and the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of
-// which take a runtime extension, an old version of a template or an upgrade of two steps. The Cluster of
+// workload cluster (SPEC-0011, P16), the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of
+// which take a runtime extension, an old version of a template or an upgrade of two steps, and the claims, the addresses
+// and the pools of an IPAM provider, of which the test environment runs none (SPEC-0015, P15). The Cluster of
 // `topology-shared-class` names a class of `topology-states`, and its own set holds none.
 export const HAND_WRITTEN_STATES: readonly string[] = [
   "machine-pool-without-machines",
@@ -1423,6 +1431,7 @@ export const HAND_WRITTEN_STATES: readonly string[] = [
   "topology-deferred",
   "topology-pending",
   "topology-shared-class",
+  "ip-addresses",
 ];
 
 // A paragraph of Markdown in lines of at most 80 columns.
@@ -1448,6 +1457,40 @@ export interface ReadmeVersions {
   clusterApi: string;
   kubernetes: string;
   upgradeFrom: string;
+}
+
+// The text of a README with the breaks of its lines, which come where the width ends, read as spaces.
+export function unwrapped(readme: string): string {
+  return readme.replace(/\s+/g, " ");
+}
+
+// The versions that the README of a captured set names, read back from its text: the set keeps those that wrote it when
+// the pins move (SPEC-0002, "Notes and deviations", the decision of 2026-12-25). `upgradeFrom` is there only for the
+// set of an upgrade, which alone names it. It throws when the text names no release or no Kubernetes.
+export function readmeVersions(
+  readme: string,
+): Pick<ReadmeVersions, "clusterApi" | "kubernetes"> & Partial<ReadmeVersions> {
+  const clusterApi = fixtureRelease(readme);
+  // From the release on, since what is before it says how the state is reached, which may name a Kubernetes too.
+  const origin = unwrapped(readme).split(`Cluster API \`${clusterApi}\``)[1];
+  const upgrade = /made at Kubernetes `(v[\d.]+)`, upgrading to `(v[\d.]+)`/.exec(origin);
+
+  if (upgrade) return { clusterApi, kubernetes: upgrade[2], upgradeFrom: upgrade[1] };
+
+  const at = /, at Kubernetes `(v[\d.]+)`|, which name Kubernetes `(v[\d.]+)`/.exec(origin);
+
+  ensure(at, "The README names no Kubernetes of its objects");
+  return { clusterApi, kubernetes: at[1] ?? at[2] };
+}
+
+// The release of Cluster API that the README of any set names, captured or written by hand: the one that wrote it, or
+// the one that it was written from (SPEC-0002, "Notes and deviations"). It throws when the text names none, or two.
+export function fixtureRelease(readme: string): string {
+  const releases = new Set([...unwrapped(readme).matchAll(/Cluster API `(v\d+\.\d+\.\d+)`/g)].map((match) => match[1]));
+
+  ensure(releases.size > 0, "The README names no release of Cluster API");
+  ensure(releases.size === 1, `The README names more than one release of Cluster API: ${[...releases].join(", ")}`);
+  return [...releases][0];
 }
 
 // What the machine of the capture told of itself in a set, and what the set says in its place: the kernel,
