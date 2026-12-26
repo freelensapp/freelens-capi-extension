@@ -2337,4 +2337,38 @@ describe("the read of the providers on the page (SPEC-0006, P20)", () => {
     await act(async () => undefined);
     expect(heldProvidersRead()).toBeUndefined();
   });
+
+  it.each([
+    ["a KubeadmControlPlane", "healthy", KUBEADM_PLANE, KUBEADM_ADDRESS],
+    ["a control plane of another provider", "kamaji-healthy", KAMAJI, KAMAJI_ADDRESS],
+  ])(
+    "marks no row and gives the list no notice when it is refused, which the Status in the details of %s says with the permission",
+    async (_plane, state, name, address) => {
+      const deployments = "/apis/apps/v1/deployments";
+      const error = () =>
+        new Error(`Failed to load ${deployments}`, {
+          cause: { kind: "Status", code: 403, message: "deployments.apps is forbidden", reason: "Forbidden" },
+        });
+
+      host.cluster.set(deployments, {
+        items: [],
+        failures: ["", `freelens-capi-${state}`].map((namespace) => ({ namespace, error: error() })),
+      });
+      await opened(address, [state]);
+      for (let turn = 0; turn < 5; turn++) await act(async () => undefined);
+
+      expect(rowNames()).toEqual([name]);
+      expect(within(rowOf(name)).queryByTestId("capi-control-plane-stale")).toBeNull();
+      expect(
+        screen.queryAllByRole("status").filter((notice) => notice.dataset.testid?.startsWith("capi-notice-")),
+      ).toEqual([]);
+      expect(
+        within(screen.getByTestId("capi-details-section-status"))
+          .getAllByTestId("capi-details-providers-held")
+          .map((line) => line.textContent),
+      ).toEqual([
+        "The Deployments of the providers could not be read.deployments.apps is forbiddenReading them takes list and watch on deployments of apps.",
+      ]);
+    },
+  );
 });

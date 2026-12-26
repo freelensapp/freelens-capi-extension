@@ -4,11 +4,12 @@
  */
 
 // The shell of the details of an object that its page shows from the row of its list alone, for a kind whose whole
-// details are not there yet, the MachineDeployments (SPEC-0009, "Pull requests", 2) and the ClusterClasses (SPEC-0012,
-// "Pull requests", 2), in the frame that the drawers of the kinds share (`details-drawer.tsx`). It holds what the address
-// shows, the words of each state and the metadata of the host, with the owners as text (SPEC-0004, P32), and the events
-// of the object, under the line of the newest Warning and after every other section (SPEC-0017, P1, P4). The sections of
-// the kind are its children, a function of what the page showed of the object.
+// details are not there yet, the MachineDeployments and the MachineSets (SPEC-0009, "Pull requests", 2, 3) and the
+// ClusterClasses (SPEC-0012, "Pull requests", 2), in the frame that the drawers of the kinds share
+// (`details-drawer.tsx`). It holds what the address shows, the words of each state and the metadata of the host, with
+// the owners as text (SPEC-0004, P32), and the events of the object, under the line of the newest Warning and after
+// every other section (SPEC-0017, P1, P4). The sections of the kind are its children, a function of what the page
+// showed of the object; the Status section, which every such kind draws alike from the row, is `RowStatusView`.
 //
 // An object of a namespace that the filter does not select is said so, and nothing is read for it. An object that is
 // not there any more keeps what it showed, with a line that says so, until the details close (SPEC-0009, SPEC-0010,
@@ -17,11 +18,14 @@
 import { observer } from "mobx-react";
 import { useRef } from "react";
 import { detailsAddressOf } from "../../common/views/details-address";
-import { namespaceRead } from "../../common/views/read-state";
+import { providersLines } from "../../common/views/providers";
+import { namespaceRead, readOnceAt } from "../../common/views/read-state";
+import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { Pending } from "./cluster-details-v1beta2";
 import { DetailsDrawer, drawerTitleOf, InvalidAddress } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
+import { NodeStatusView } from "./node-status";
 import { MetadataView } from "./reference-sections";
 
 import type { Renderer } from "@freelensapp/extensions";
@@ -30,7 +34,9 @@ import type { ReactNode } from "react";
 
 import type { KubeObjectData } from "../../common/status/index";
 import type { DetailsAddress } from "../../common/views/details-address";
+import type { NodeStatusSection } from "../../common/views/node-details";
 import type { ReadsState } from "../../common/views/read-state";
+import type { MessageLinks } from "./cluster-details-v1beta2";
 
 type HostObject = Renderer.K8sApi.KubeObject;
 
@@ -106,6 +112,31 @@ function StateWords({
       );
   }
 }
+
+// The names in the messages of details that have no links yet open nothing: each is text. The links come with the
+// sections of each kind (SPEC-0009, P11), and for the control planes, whose drawer takes these too, with the fourth
+// pull request of their spec (SPEC-0011, P11, "Pull requests").
+export const NO_LINKS: MessageLinks = {
+  target: () => ({ form: "text" }),
+  openCluster: () => undefined,
+  openNode: () => undefined,
+};
+
+// The Status section of an object from its row, with the lines of the read of the providers, which the page holds
+// (SPEC-0006, P20): that of the kinds of this shell, and of a control plane of another provider, whose drawer is
+// `control-plane-details-drawer.tsx`.
+export const RowStatusView = observer(({ section }: { section: NodeStatusSection }) => {
+  const providers = providersObjects();
+
+  return (
+    <NodeStatusView
+      status={section}
+      links={NO_LINKS}
+      providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+      testId="capi-details-section-status"
+    />
+  );
+});
 
 // The sections of the kind, made as React renders them inside the error boundary of the details, and not as the drawer
 // renders: an error in the making of them leaves the list too.

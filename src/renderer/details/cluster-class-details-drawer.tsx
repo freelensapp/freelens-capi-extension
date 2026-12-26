@@ -7,21 +7,16 @@
 // `kind-details-drawer.tsx`, which shows from the row of the page alone the metadata of the host, the states of the
 // address and the ClusterClass that is not there any more, with its Status section: the health, what it rests on and
 // the source of its tone, the activities, the marks of freshness, the condition `VariablesReady` with its message
-// nested, the issues and the notes, with the lines of the read of the providers after them (SPEC-0006, P20), and with
-// the events of the class, which the shell reads and draws for every kind that it holds (SPEC-0017, P1). The sections of
-// SPEC-0012, "The details of a ClusterClass", come with the third pull request, with the stores that read a class of a
-// namespace that the filter does not select (P14).
+// nested, the issues and the notes, with the lines of the read of the providers after them (SPEC-0006, P20), as the
+// shell draws it, and with the events of the class, which the shell reads and draws for every kind that it holds
+// (SPEC-0017, P1). The sections of SPEC-0012, "The details of a ClusterClass", come with the third pull request, with
+// the stores that read a class of a namespace that the filter does not select (P14).
 
 import { clusterClassStatusSection } from "../../common/views/node-details";
-import { providersLines } from "../../common/views/providers";
-import { readOnceAt } from "../../common/views/read-state";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
-import { providersObjects } from "../reads/providers-read";
-import { KindDetailsDrawer, kindDrawerStateOf } from "./kind-details-drawer";
-import { NodeStatusView } from "./node-status";
+import { KindDetailsDrawer, kindDrawerStateOf, RowStatusView } from "./kind-details-drawer";
 
 import type { ClusterClassRow } from "../../common/views/context";
-import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { KindDetailsDrawerProps, KindDrawerState } from "./kind-details-drawer";
 
 const DETAILS_TEST_ID = "capi-cluster-class-details";
@@ -42,13 +37,6 @@ export type ClusterClassDetailsDrawerProps = Pick<
   "address" | "state" | "close" | "focusName"
 >;
 
-// The messages of the details of this pull request open nothing: a name in them is text.
-const NO_LINKS: MessageLinks = {
-  target: () => ({ form: "text" }),
-  openCluster: () => undefined,
-  openNode: () => undefined,
-};
-
 export function ClusterClassDetailsDrawer(props: ClusterClassDetailsDrawerProps) {
   return (
     <KindDetailsDrawer
@@ -58,19 +46,7 @@ export function ClusterClassDetailsDrawer(props: ClusterClassDetailsDrawerProps)
       testId={DETAILS_TEST_ID}
       viewTestId={`${DETAILS_TEST_ID}-view`}
     >
-      {({ row }) => {
-        // The read of the providers, which the page holds (SPEC-0006, P20).
-        const providers = providersObjects();
-
-        return (
-          <NodeStatusView
-            status={clusterClassStatusSection(row)}
-            links={NO_LINKS}
-            providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-            testId="capi-details-section-status"
-          />
-        );
-      }}
+      {({ row }) => <RowStatusView section={clusterClassStatusSection(row)} />}
     </KindDetailsDrawer>
   );
 }

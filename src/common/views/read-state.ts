@@ -150,9 +150,16 @@ export type KindFeeds =
   // Machines that its model takes, those of the MachineSets that it controls, with the revision of each, which tells
   // the current one (SPEC-0009, P2, P9).
   | "deployment-sets"
-  // The templates of a provider that the MachineDeployments of their page name (SPEC-0009, "The reads", P12): no model
-  // takes them, and no cell of the list shows one.
+  // The templates of a provider that the MachineDeployments or the MachineSets of their page name (SPEC-0009, "The
+  // reads", P12): no model takes them, and no cell of either list shows one.
   | "deployment-templates"
+  // The Clusters as the context of the MachineSets of their page (SPEC-0009, "What the view reads"): the `cluster` of
+  // the model of a MachineSet, its pause, and the link of the Cluster column. No topology sets its replicas, which its
+  // MachineDeployment sets (SPEC-0009, P8).
+  | "set-clusters"
+  // The MachineDeployments as the owners of the MachineSets of their page (SPEC-0009, P4): the link of the column
+  // MachineDeployment, and the word Current or Old after the revision. No model of a MachineSet takes one.
+  | "set-owners"
   // The Clusters among the kinds of the page of the control planes (SPEC-0011, "What the view reads", P1, P2): they
   // name the control planes of the other providers, which are rows for that alone, and are the `cluster` of the model
   // of every row and the target of the link of the Cluster column.
@@ -668,6 +675,7 @@ const FEEDS_WORDS: Record<
     | "pool-objects"
     | "pool-configs"
     | "deployment-templates"
+    | "set-owners"
     | "control-plane-clusters"
     | "control-plane-templates"
     | "kubeadm-control-planes"
@@ -692,6 +700,8 @@ const FEEDS_WORDS: Record<
   "deployment-clusters": REPLICAS_CLUSTERS_WORDS,
   "deployment-sets":
     "their activities read Unknown where their Machines count, never Idle, since their Machines are found through their MachineSets",
+  // The same, of the page of the MachineSets, with the Clusters refused.
+  "set-clusters": "their pause is not read, and the Cluster column is text",
 };
 
 // What a kind that cannot be read leaves out of a list and of the model, as its value of `KindFeeds` says (P25), for
@@ -699,7 +709,9 @@ const FEEDS_WORDS: Record<
 // nothing more for the kind of the rows, whose notice says it, nothing for the kinds that the tree of a Cluster alone
 // reads, whose notices are those of the tree (`treeNotices`), and nothing for the objects of P8 of the Machines, whose
 // links the details show, for the MachineDeployments of the Machines, which no section of their details reads, and for
-// the templates of a provider that the MachineDeployments name, which no cell of their list shows (SPEC-0009, P12).
+// the templates of a provider that the MachineDeployments or the MachineSets name, which no cell of their lists shows
+// (SPEC-0009, P12). The MachineDeployments of the MachineSets feed no model of a MachineSet: their notice says what the
+// two columns of the rollout show without them (SPEC-0009, P4).
 // The owners of the Machines and the control planes of their Clusters feed no model of a
 // Machine: their notice says which sections of the details of a Machine read them, Place for an owner, and Place, the
 // certificates and Deletion for a control plane (SPEC-0008, "The details", 3, 6, 7; P5, P6). The objects of a provider
@@ -731,6 +743,8 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the details of the ${noun} of those namespaces show an owner of this kind as not read, in the section Place.`;
     case "machine-control-planes":
       return `Until they can be read, the details of the ${noun} of those namespaces show a control plane that owns them as not read, in the section Place, give the time left of their certificates no tone before its date, and cannot tell, in the section Deletion, whether their control plane is deleting or externally managed.`;
+    case "set-owners":
+      return `Until they can be read, for the ${noun} of those namespaces the MachineDeployment column is text, and their revision carries no word.`;
     case "pool-objects":
       return `Until they can be read, the counters of the ${noun} of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip.`;
     case "pool-configs":

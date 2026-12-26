@@ -111,8 +111,6 @@ import {
   KubeadmConfigTemplateStore,
   MachineHealthCheck,
   MachineHealthCheckStore,
-  MachineSet,
-  MachineSetStore,
 } from "../api/context/context-models";
 import {
   KubeadmControlPlane,
@@ -121,6 +119,7 @@ import {
 import { Machine, MachineStore } from "../api/machine/machine-v1beta2";
 import { MachineDeployment, MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
+import { MachineSet, MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
 import { DefinitionReads } from "./definitions";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";

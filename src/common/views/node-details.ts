@@ -34,7 +34,7 @@
 import { parseTime } from "../parsers/time";
 import { conditionsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
-import { activityCell, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
+import { activityCell, conditionOf, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
 import {
   conditionViews,
   messageLines,
@@ -57,6 +57,7 @@ import {
   isKubeadmControlPlane,
   objectReferenceOf,
 } from "./references";
+import { replicasStatusCell } from "./replica-cells";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import {
@@ -94,6 +95,7 @@ import type {
   MachineDeploymentRow,
   MachinePoolRow,
   MachineRow,
+  MachineSetRow,
 } from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer, PoolStatusCell } from "./machine-pool-cells";
 import type { TenantRow } from "./tenant";
@@ -398,7 +400,7 @@ function placeView(tree: ClusterTree, node: ObjectNode | ReferenceNode): PlaceVi
 // Status (P17)
 
 // The object whose status a section shows: a node of the tree, or the object of a row, a Machine, a MachineDeployment, a
-// MachinePool or a control plane.
+// MachineSet, a MachinePool or a control plane.
 interface Subject {
   readonly group: string;
   readonly kind: string;
@@ -495,33 +497,41 @@ function statusSection(
   };
 }
 
-// The Status section of an object from the row of its page, the section of a node of the tree. What its health rests on
-// is the condition that the model names, with its status, as the details of a Cluster say it; and the condition that
-// sums the object up, `standing`, stands with its message also for a deleting object, to which the model gives no
-// health.
+// What the health of an object rests on that a condition sums up, as the details of a Cluster say it: the condition
+// that the model names, with its status; N/A for a deleting object, to which the model gives no health.
+function conditionBasis(status: ObjectStatus): WordsCell {
+  const { health } = status;
+  const basis = health.health !== "none" && health.restsOn.form === "condition" ? health.restsOn : undefined;
+
+  if (basis === undefined) return { text: "N/A", tooltip: [] };
+  return {
+    text:
+      basis.condition === undefined
+        ? `${basis.type}, not written yet`
+        : `${basis.type}: ${basis.condition.status ?? "N/A"}`,
+    tooltip: [],
+  };
+}
+
+// The Status section of an object from the row of its page, the section of a node of the tree. The condition that sums
+// the object up, `standing`, stands with its message also for a deleting object, to which the model gives no health. A
+// MachineSet has none, and its health rests on its replicas (SPEC-0009, "The details", Status): what it rests on is the
+// cell Status of its list, which is that of its node in the tree.
 function rowStatusSection(
   subject: Subject,
   // The Cluster of the object, for the requests of its pause; none for a kind that is of no Cluster, a ClusterClass.
   row: Pick<MachineRow, "status" | "conditions" | "pending"> & Partial<Pick<MachineRow, "cluster">>,
-  standing: "Ready" | "Available" | "VariablesReady",
+  standing: "Ready" | "Available" | "VariablesReady" | undefined,
 ): NodeStatusSection {
   const { status, conditions } = row;
-  const { health } = status;
-  const basis = health.health !== "none" && health.restsOn.form === "condition" ? health.restsOn : undefined;
-  const restsOn =
-    basis === undefined
-      ? "N/A"
-      : basis.condition === undefined
-        ? `${basis.type}, not written yet`
-        : `${basis.type}: ${basis.condition.status ?? "N/A"}`;
+  const replicas = standing === undefined ? replicasStatusCell(status, conditions) : undefined;
   const section = statusSection(
     subject,
     typeof row.cluster === "object" ? row.cluster.object : undefined,
     { status, pending: row.pending },
-    { text: restsOn, tooltip: [] },
+    replicas === undefined ? conditionBasis(status) : { text: replicas.text, tooltip: replicas.lines },
   );
-  const stands =
-    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === standing) : undefined;
+  const stands = standing === undefined ? undefined : conditionOf(conditions, standing);
 
   return {
     ...section,
@@ -569,6 +579,15 @@ export function machineDeploymentStatusSection(row: MachineDeploymentRow): NodeS
     row,
     "Available",
   );
+}
+
+// The Status section of a MachineSet, from its row (SPEC-0009, "The details", Status): the section of its node in the
+// tree, with no `Available` and no phase, since a MachineSet has neither (facts 1 and 7), and the deprecated failure
+// fields when the project wrote them.
+export function machineSetStatusSection(row: MachineSetRow): NodeStatusSection {
+  const { set } = row;
+
+  return rowStatusSection({ group: CORE, kind: "MachineSet", name: nameOf(set) ?? "", object: set }, row, undefined);
 }
 
 // The Status section of a ClusterClass, from its row (SPEC-0012, "The details of a ClusterClass", Status):

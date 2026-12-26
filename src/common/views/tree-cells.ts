@@ -17,6 +17,7 @@ import { parseTime } from "../parsers/time";
 import {
   activityCell,
   compareVersions,
+  conditionLines,
   countersCell,
   countIn,
   hasMachineTemplate,
@@ -24,7 +25,7 @@ import {
   healthCell,
   versionCell,
 } from "./cluster-cells";
-import { noteWords } from "./cluster-details";
+import { noBasisWords, noteWords } from "./cluster-details";
 import { kindWords, unreadWords } from "./cluster-tree";
 import {
   countersWordOf,
@@ -35,12 +36,12 @@ import {
 } from "./machine-pool-cells";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
+import { replicasStatusCell } from "./replica-cells";
 import { addressOf } from "./tree-address";
 import { countWords, nodeWords, VIRTUAL_NAMES } from "./tree-rows";
-import { ROLE_WORDS } from "./words";
+import { NO_HEALTH_WORDS, ROLE_WORDS } from "./words";
 
-import type { MessageLine } from "../parsers/condition-message";
-import type { ClusterObject, ConditionsResult, KubeObjectData, Note, WeightedCondition } from "../status/index";
+import type { ClusterObject, ConditionsResult, KubeObjectData, WeightedCondition } from "../status/index";
 import type { ActivityCell, ControlPlaneOfRow, CountedUnit, HealthCell, Time } from "./cluster-cells";
 import type {
   ClusterTree,
@@ -100,8 +101,8 @@ export interface WordsCell {
 export const NOT_APPLICABLE = {
   replicas: "Its kind keeps no replicas.",
   version: "Its kind has no version.",
-  status: "Its kind has no status.",
-  deleting: "No health: it is deleting. The stage of its deletion is in its details.",
+  status: NO_HEALTH_WORDS["no status"],
+  deleting: NO_HEALTH_WORDS.deleting,
   // For a MachinePool alone, whose deletion has no stage: the project writes none (SPEC-0010, P17, fact 12).
   deletingPool: "No health: it is deleting.",
   virtual: "No object: this row holds the objects under it.",
@@ -602,20 +603,6 @@ function conditionView(node: TreeNode, status: NodeStatus | undefined, counts: N
 export type StatusView =
   { readonly form: "pending" } | { readonly form: "words"; readonly words: WordsCell; readonly since?: Time };
 
-function messageTooltip(condition: WeightedCondition): TooltipLine[] {
-  const lines: TooltipLine[] = [];
-  const flatten = (nested: readonly MessageLine[]) => {
-    for (const each of nested) {
-      lines.push({ text: each.written.slice(each.indentation), indentation: each.indentation });
-      flatten(each.children);
-    }
-  };
-
-  if (condition.parsedMessage.state === "read") flatten(condition.parsedMessage.lines);
-  else if (condition.message !== undefined && condition.message !== "") lines.push(line(condition.message));
-  return [line(`${condition.type}: ${condition.status ?? "N/A"}, ${condition.reason ?? "N/A"}`), ...lines];
-}
-
 // The headline of the message of a condition, else its reason (DESIGN.md, "The status model in lists and details").
 function headlineText(condition: WeightedCondition): string | undefined {
   const headline = condition.parsedMessage.state === "read" ? headlineOf(condition.parsedMessage) : condition.message;
@@ -629,15 +616,7 @@ function conditionWords(type: string, condition: WeightedCondition | undefined):
 
   const text = headlineText(condition);
 
-  return { text: text ?? "N/A", tooltip: messageTooltip(condition) };
-}
-
-function conditionOf(conditions: ConditionsResult | undefined, type: string): WeightedCondition | undefined {
-  return conditions?.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
-}
-
-function noteLines(notes: readonly Note[]): string[] {
-  return notes.map(noteWords).filter((each): each is string => each !== undefined);
+  return { text: text ?? "N/A", tooltip: conditionLines(condition) };
 }
 
 // What the health of a MachinePool rests on, `<available> of <replicas> <word> available`, in the word of what its
@@ -687,14 +666,13 @@ function objectStatus(
         );
       }
 
-      const counted = `${basis.available ?? "N/A"} of ${basis.replicas ?? "N/A"}`;
+      if (isMachinePool(node)) {
+        return poolAvailable(tree, node.object, `${basis.available ?? "N/A"} of ${basis.replicas ?? "N/A"}`);
+      }
 
-      if (isMachinePool(node)) return poolAvailable(tree, node.object, counted);
+      const cell = replicasStatusCell(status.status, node.kind === "MachineSet" ? conditions : undefined);
 
-      const text = `${counted} Machines available`;
-      const ready = node.kind === "MachineSet" ? conditionOf(conditions, "MachinesReady") : undefined;
-
-      return { text, tooltip: [line(text), ...(ready === undefined ? [] : messageTooltip(ready))] };
+      return { text: cell.text, tooltip: cell.lines };
     }
     case "targets": {
       const text = `${basis.currentHealthy ?? "N/A"} of ${basis.expectedMachines ?? "N/A"} targets healthy`;
@@ -705,7 +683,7 @@ function objectStatus(
         tooltip: [
           line(text),
           line(`Remediation allowed: ${allowed}`),
-          ...(remediation?.condition === undefined ? [] : messageTooltip(remediation.condition)),
+          ...(remediation?.condition === undefined ? [] : conditionLines(remediation.condition)),
         ],
       };
     }
@@ -715,11 +693,8 @@ function objectStatus(
         : words(basis.address, `IPAddress ${basis.address}`);
     case "bindings":
       return conditionWords("ResourcesApplied", basis.condition);
-    case "none": {
-      const lines = noteLines(notes);
-
-      return lines.length === 0 ? notApplicable("The status model does not know this object.") : words("N/A", ...lines);
-    }
+    case "none":
+      return words("N/A", ...noBasisWords(notes));
   }
 }
 

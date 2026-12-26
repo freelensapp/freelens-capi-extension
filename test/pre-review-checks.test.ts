@@ -668,6 +668,44 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the page of the MachineSets with the filter by the Cluster that a door named, and fail on another Cluster, on no filter, on details over the list and on the page of the MachineDeployments with that filter, and the other way round (SPEC-0009, P10)", () => {
+    const cluster = "freelens-capi-healthy/freelens-capi-healthy";
+    const button = { tag: "button" as const, text: "2 MachineSets", opens: `machine-sets:${cluster}` };
+    const page: Opened = {
+      page: "machine-sets",
+      params: { cluster, kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "2 MachineSets" opened ${opened} with the filter ${filter} and the details ${details}, not the MachineSets of the Cluster ${cluster}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine-sets", target: cluster });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("machine-sets", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([problem("machine-sets", "none", "none")]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("machine-sets", cluster, "a/b"),
+    ]);
+    // The two doors of one row List open two pages, each judged by its own id.
+    expect(openedProblems(WHERE, button, { ...page, page: "machine-deployments" })).toEqual([
+      problem("machine-deployments", cluster, "none"),
+    ]);
+    expect(
+      openedProblems(
+        WHERE,
+        { tag: "button", text: "1 MachineDeployment", opens: `machine-deployments:${cluster}` },
+        page,
+      ),
+    ).toEqual([
+      `${WHERE}: the reference "1 MachineDeployment" opened machine-sets with the filter ${cluster} and the details none, not the MachineDeployments of the Cluster ${cluster}`,
+    ]);
+  });
+
   // The three words that SPEC-0010 brings to the grammar of SPEC-0009, P10: each a page, the parameter of the word at
   // its value, and no other parameter of that page.
   it("hold on the MachinePool that a button named, at its details on the page of the MachinePools, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0010, P14)", () => {

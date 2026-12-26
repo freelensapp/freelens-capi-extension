@@ -27,10 +27,11 @@
 // The Machines have the page of their kind (SPEC-0008, "Changes to the approved specs"): the Control plane and the
 // Workers each say how many Machines of the Cluster the view read, for the link that opens that page with the filter
 // by the Cluster (SPEC-0008, P2), and a reference to a Machine, a row of the parts or a name in a message, says that
-// it is one, so that the view opens it at its details on that page, where it is not the tree. The MachineDeployments
-// and the MachinePools have theirs (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the Workers say how
-// many of each the view read, for the door to the page of the kind, by the rule that its filter by the Cluster follows
-// (`cluster-filter.ts`), while a reference to one of them keeps opening its node in the tree (SPEC-0010, P14).
+// it is one, so that the view opens it at its details on that page, where it is not the tree. The MachineDeployments,
+// the MachineSets and the MachinePools have theirs (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the
+// Workers say how many of each the view read, for the door to the page of the kind, by the rule that its filter by the
+// Cluster follows (`cluster-filter.ts`), while a reference to one of them keeps opening its node in the tree
+// (SPEC-0009, P11; SPEC-0010, P14).
 
 import {
   activityCell,
@@ -337,6 +338,14 @@ export function noteWords(note: Note): string | undefined {
     case "machine-pools-unknown":
       return undefined;
   }
+}
+
+// Why the health of an object rests on nothing (SPEC-0005, P10): the notes of the model, each in its words, as that of
+// a field of the wrong type, else that the model does not know the object.
+export function noBasisWords(notes: readonly Note[]): string[] {
+  const words = notes.map(noteWords).filter((each): each is string => each !== undefined);
+
+  return words.length === 0 ? ["The status model does not know this object."] : words;
 }
 
 // The status section
@@ -672,13 +681,14 @@ function machinesLinksOf(
 }
 
 // The pages that the details of a Cluster open with the filter by it, by their ids (`src/renderer/pages/page-ids.ts`).
-export type ListPage = "machines" | "machine-deployments" | "machine-pools";
+export type ListPage = "machines" | "machine-deployments" | "machine-sets" | "machine-pools";
 
 // The kinds whose objects have a door in the Workers, in the order of the doors after the link to the Machines
 // (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the page of each, the kind and its plural, for the
 // words, and its objects among those that the view read.
 const DOOR_KINDS = [
   { page: "machine-deployments", kind: "MachineDeployment", noun: "MachineDeployments", objects: "machineDeployments" },
+  { page: "machine-sets", kind: "MachineSet", noun: "MachineSets", objects: "machineSets" },
   { page: "machine-pools", kind: "MachinePool", noun: "MachinePools", objects: "machinePools" },
 ] as const;
 

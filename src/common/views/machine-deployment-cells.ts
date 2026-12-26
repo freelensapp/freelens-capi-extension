@@ -11,7 +11,7 @@
 // of the status, from the cells that every kind with replicas shares (`replica-cells.ts`). The phase is in no cell, as
 // SPEC-0004, P10 has it: it reads `ScalingDown` during a rollout with a surge (fact 6).
 
-import { activityCell, flatLinesOf, headlineOf, healthCell, statusCell } from "./cluster-cells";
+import { activityCell, flatLinesOf, statusCell } from "./cluster-cells";
 import { noteWords } from "./cluster-details";
 import { fieldsOf } from "./objects";
 import {
@@ -19,6 +19,9 @@ import {
   countersOf,
   fractionOf,
   MACHINE_DEPLOYMENT_WORKERS,
+  replicaHealthCell,
+  replicaSearchWords,
+  replicasCell,
   replicasSetByTopology,
   versionCell,
 } from "./replica-cells";
@@ -27,16 +30,12 @@ import { MACHINE_DEPLOYMENT_WORDS } from "./words";
 import type { Activity, ActivityName, ObjectStatus } from "../status/index";
 import type { ActivityCell, FlatLine, HealthCell, StatusCell } from "./cluster-cells";
 import type { MachineDeploymentRow } from "./context";
-import type { ReplicaClusterCell, ReplicasSetBy, ReplicaVersionCell } from "./replica-cells";
+import type { ReplicaClusterCell, ReplicaHealthCell, ReplicasCell, ReplicaVersionCell } from "./replica-cells";
 
-// The Replicas of a MachineDeployment (SPEC-0009, "The lists", Replicas): the available of the desired, as `2/3`; every
-// counter for the tooltip, each in Machines; and who sets the desired, with the bounds of an autoscaler (P8).
-export interface DeploymentReplicasCell {
-  readonly text: string;
-  readonly sort: readonly [number, number];
-  readonly counters: readonly { readonly label: string; readonly value: string }[];
-  readonly setBy: ReplicasSetBy;
-}
+// The Replicas and the Condition of a MachineDeployment, those that the two kinds of the spec share (SPEC-0009, "The
+// lists").
+export type DeploymentReplicasCell = ReplicasCell;
+export type DeploymentHealthCell = ReplicaHealthCell;
 
 // A part of the tooltip of the column Up to date: what the model returns, under its own word, and the lines of the
 // message that it carries, none for one that carries none; a sentence alone has no word over it.
@@ -51,12 +50,6 @@ export interface UpToDateCell {
   readonly text: string;
   readonly sort: readonly [number, number];
   readonly tooltip: readonly UpToDatePart[];
-}
-
-// The Condition of a MachineDeployment: the health as `healthCell` gives it, and the lines of the tooltip of its N/A
-// while it is deleting, to which the model gives no health ("The lists", Condition).
-export interface DeploymentHealthCell extends HealthCell {
-  readonly lines: readonly string[];
 }
 
 function activityOf(status: ObjectStatus | undefined, name: ActivityName): Activity | undefined {
@@ -112,23 +105,10 @@ function upToDateTooltip(row: MachineDeploymentRow): UpToDatePart[] {
   return words === undefined ? [] : [{ head: undefined, lines: [{ indentation: 0, text: words }] }];
 }
 
-// The first line of the message of `Deleting` (fact 10), or the words of an object that is deleting with no message of
-// it yet.
-function deletingWords(row: MachineDeploymentRow): string {
-  const { conditions } = row;
-  const deleting =
-    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === "Deleting") : undefined;
-  const headline = deleting?.parsedMessage.state === "read" ? headlineOf(deleting.parsedMessage) : undefined;
-
-  return headline === undefined || headline === "" ? MACHINE_DEPLOYMENT_WORDS.deleting : headline;
-}
-
 // The words of a row that its columns show, which the search matches next to the fields that `getSearchFields()` of the
-// host gives (P6): the Cluster, the version wanted and the versions reported, the health, stale, each activity with its
-// state, and the text of the Status cell; and "paused by spec.paused" while `spec.paused` is true, whatever the model
-// says, since a MachineDeployment whose rollouts are paused with no change pending reads Idle and Healthy. Who sets the
-// replicas is not among them, which P6 does not name. The columns of state of a row whose inputs are still loading give
-// no word.
+// host gives (P6): those that the two kinds of the spec share, and "paused by spec.paused" while `spec.paused` is true,
+// whatever the model says, since a MachineDeployment whose rollouts are paused with no change pending reads Idle and
+// Healthy. Who sets the replicas is not among them, which P6 does not name.
 export function searchWords(cells: {
   readonly cluster: ReplicaClusterCell;
   readonly version: ReplicaVersionCell;
@@ -137,18 +117,7 @@ export function searchWords(cells: {
     | { readonly health: HealthCell; readonly activity: ActivityCell; readonly status: StatusCell }
     | undefined;
 }): string[] {
-  const { state } = cells;
-
-  return [
-    ...(cells.cluster.text === "N/A" ? [] : [cells.cluster.text]),
-    ...(cells.version.wanted === undefined ? [] : [cells.version.wanted]),
-    ...cells.version.reported,
-    ...(state?.health.mark === undefined ? [] : [state.health.mark.word]),
-    ...(state !== undefined && state.health.stale.length > 0 ? ["stale"] : []),
-    ...(state?.activity.marks ?? []).flatMap((mark) => [mark.word, ...(mark.state === undefined ? [] : [mark.state])]),
-    ...(state?.status.reported === true && state.status.text !== "N/A" ? [state.status.text] : []),
-    ...(cells.rolloutPaused ? [MACHINE_DEPLOYMENT_WORDS.rolloutPaused] : []),
-  ];
+  return [...replicaSearchWords(cells), ...(cells.rolloutPaused ? [MACHINE_DEPLOYMENT_WORDS.rolloutPaused] : [])];
 }
 
 // The cells of one row of the list, from the result of the model for its MachineDeployment. The sort of every column is
@@ -168,21 +137,20 @@ export interface MachineDeploymentRowCells {
 
 export function rowCells(row: MachineDeploymentRow): MachineDeploymentRowCells {
   const { deployment, pending } = row;
-  const counters = countersOf(deployment, "Machines");
-  const [desired, , , available, upToDate] = counters;
+  const [desired, , , , upToDate] = countersOf(deployment, "Machines");
   const cluster = clusterCell(deployment, row.cluster);
   const version = versionCell(deployment, "Machines");
   const activity = activityCell(row.status);
-  const health = healthCell(row.status, row.controllersReadOnce);
+  const health = replicaHealthCell("MachineDeployment", row);
   const status = statusCell(row.conditions);
 
   return {
     cluster,
-    replicas: {
-      ...fractionOf(available.count, desired.count),
-      counters: counters.map(({ label, value }) => ({ label, value })),
-      setBy: replicasSetByTopology(deployment, row.cluster, MACHINE_DEPLOYMENT_WORKERS),
-    },
+    replicas: replicasCell(
+      deployment,
+      "Machines",
+      replicasSetByTopology(deployment, row.cluster, MACHINE_DEPLOYMENT_WORKERS),
+    ),
     // The counters are facts of the object; what the model says of the Machines waits for every input of the row, since
     // it may yet say another thing.
     upToDate: {
@@ -191,7 +159,7 @@ export function rowCells(row: MachineDeploymentRow): MachineDeploymentRowCells {
     },
     version,
     activity,
-    health: { ...health, lines: health.none === "deleting" ? [deletingWords(row)] : [] },
+    health,
     status,
     search: searchWords({
       cluster,
