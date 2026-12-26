@@ -866,6 +866,14 @@ function emptyStateOf(frame: Frame, entry: Entry): Locator {
     : root.locator(".NoItems");
 }
 
+// The rows of the list of an entry: those of the tree, whose rows are its own, or those of the list of the host, on the
+// overview those of its list alone, beside the tables of its parts.
+function rowsOf(frame: Frame, entry: Entry): Locator {
+  const root = rootOf(frame, entry);
+
+  return entry.place === "cluster-tree" ? root.locator('[role="row"][id]') : root.locator(".ItemListLayout .TableRow");
+}
+
 // The address of the details of the host of an object of Cluster API, by the plural of its kind and its address,
 // `<namespace>/<name>`, as the panel of the extension opens in them (P7).
 function hostDetailsAddress(plural: string, address: string): string {
@@ -968,13 +976,9 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   for (const step of entry.steps) {
     if ("expandAll" in step) await expandAll(treeOf(frame));
     else if ("search" in step) {
-      const root = rootOf(frame, entry);
-      // The rows of the list of the page: those of the tree, whose rows are its own, or those of the list of the host, on
-      // the overview those of its list alone, beside the tables of its parts.
-      const rows =
-        entry.place === "cluster-tree" ? root.locator('[role="row"][id]') : root.locator(".ItemListLayout .TableRow");
+      const rows = rowsOf(frame, entry);
 
-      await writeSearch(root.locator('input[placeholder^="Search"]').first(), step.search);
+      await writeSearch(rootOf(frame, entry).locator('input[placeholder^="Search"]').first(), step.search);
       // The search of a list of the host filters a moment after its input changes: the walk waits for what a search
       // that matches nothing shows, no row (SPEC-0004, "Notes and deviations").
       await until(`the search "${step.search}" to leave no row`, async () => (await rows.count()) === 0);
@@ -1106,9 +1110,10 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 }
 
 // The subtree of an entry once it shows what its checks read and its photograph takes: the parts of the entry, and the
-// empty state of its list where a rule judges it. A list draws its head before it is loaded and its empty state only
-// after, so that the wait for the columns let the walk read that state too early: the scheduled run failed for it once,
-// on the page of the Clusters with no Cluster, "empty-state: nothing read".
+// empty state of its list where a rule judges it, or a row where a rule reads the cells. A list draws its head before it
+// is loaded and its rows or its empty state only after, so that the wait for the columns let the walk read the list too
+// early: a run failed for it once on the page of the Clusters with no Cluster, "empty-state: nothing read", and another
+// on the overview of the demo cluster, "empty-cells: nothing read".
 export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): Promise<Locator> {
   const root = rootOf(frame, entry);
   let missing: string[] = [];
@@ -1123,6 +1128,7 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
         missing = missingParts(
           await readParts(root, entry.parts),
           entry.rules.includes("empty-state") ? await emptyStateOf(frame, entry).count() : undefined,
+          entry.rules.includes("empty-cells") ? await rowsOf(frame, entry).count() : undefined,
         );
         return missing.length === 0;
       },

@@ -856,7 +856,9 @@ describe("the MachinePools in the walk (SPEC-0010, The pass of SPEC-0007)", () =
       walk.indexOf('else if ("searchMatching" in step)'),
     );
 
-    expect(step).toMatch(
+    expect(step).toContain("const rows = rowsOf(frame, entry);");
+    expect(step).toContain("(await rows.count()) === 0");
+    expect(walk.slice(walk.indexOf("function rowsOf("), walk.indexOf("function rowsOf(") + 400)).toMatch(
       /entry\.place === "cluster-tree"\s*\? root\.locator\('\[role="row"\]\[id\]'\)\s*: root\.locator\("\.ItemListLayout \.TableRow"\)/,
     );
   });
