@@ -1,0 +1,185 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  creationTimestamp: "2025-12-31T23:00:00Z"
+  finalizers:
+  - cluster.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    stage: production
+  name: freelens-capi-health-check-states
+  namespace: freelens-capi-health-check-states
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+      - 192.168.0.0/16
+    serviceDomain: cluster.local
+    services:
+      cidrBlocks:
+      - 10.128.0.0/12
+  controlPlaneEndpoint:
+    host: 172.19.0.18
+    port: 6443
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KubeadmControlPlane
+    name: freelens-capi-health-check-states-control-plane
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevCluster
+    name: freelens-capi-health-check-states
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:00:37Z"
+    message: ""
+    observedGeneration: 1
+    reason: ProbeSucceeded
+    status: "True"
+    type: RemoteConnectionProbe
+  - lastTransitionTime: "2025-12-31T23:00:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:00:37Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: ControlPlaneInitialized
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: ControlPlaneAvailable
+  - lastTransitionTime: "2025-12-31T23:00:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: NoWorkers
+    status: "True"
+    type: WorkersAvailable
+  - lastTransitionTime: "2025-12-31T23:00:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRollingOut
+    status: "False"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: |-
+      * Machines freelens-capi-health-check-states-alone, freelens-capi-health-check-states-workers-c7fpx: Waiting for remediation
+    observedGeneration: 1
+    reason: Remediating
+    status: "True"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:00:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:01:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: ControlPlaneMachinesReady
+  - lastTransitionTime: "2025-12-31T23:50:00Z"
+    message: |-
+      * Machine freelens-capi-health-check-states-alone:
+        * NodeHealthy: Node freelens-capi-health-check-states-alone has been deleted while the Machine still exists
+        * HealthCheckSucceeded:
+          * Health check failed:
+              * Node freelens-capi-health-check-states-alone has been deleted
+      * Machine freelens-capi-health-check-states-workers-c7fpx:
+        * NodeHealthy:
+          * Node.AllConditions: Kubelet stopped posting node status.
+        * HealthCheckSucceeded:
+          * Health check failed:
+              * Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s
+      * Machine freelens-capi-health-check-states-workers-g5rnd:
+        * NodeHealthy:
+          * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+      And 3 Machines with other issues
+      And 1 Machine with status unknown
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: WorkerMachinesReady
+  - lastTransitionTime: "2025-12-31T23:00:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: ControlPlaneMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:10:10Z"
+    message: |-
+      * Machines freelens-capi-health-check-states-alone, freelens-capi-health-check-states-workers-bk4zt, freelens-capi-health-check-states-workers-c7fpx, ... (9 more): Condition UpToDate not yet reported
+    observedGeneration: 1
+    reason: UpToDateUnknown
+    status: Unknown
+    type: WorkerMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:00:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:00:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  controlPlane:
+    availableReplicas: 1
+    desiredReplicas: 1
+    readyReplicas: 1
+    replicas: 1
+    upToDateReplicas: 1
+    versions:
+    - replicas: 1
+      version: v1.37.0
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:01:00Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:00:37Z"
+        status: "True"
+        type: ControlPlaneInitialized
+      - lastTransitionTime: "2025-12-31T23:01:00Z"
+        status: "True"
+        type: ControlPlaneReady
+      - lastTransitionTime: "2025-12-31T23:00:05Z"
+        status: "True"
+        type: InfrastructureReady
+  initialization:
+    controlPlaneInitialized: true
+    infrastructureProvisioned: true
+  observedGeneration: 1
+  phase: Provisioned
+  workers:
+    availableReplicas: 5
+    desiredReplicas: 12
+    readyReplicas: 5
+    replicas: 12
+    upToDateReplicas: 0
+    versions:
+    - replicas: 12
+      version: v1.37.0

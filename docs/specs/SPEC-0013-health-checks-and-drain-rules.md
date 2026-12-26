@@ -711,3 +711,102 @@ Decided while drafting, under the delegation for M2:
 
 Not checked while drafting: the host at `v2.2.0` against `v2.1.0`; the facts by a
 run of the tests of the project, or on a cluster with an external remediation.
+
+Decided while implementing the first pull request, under the delegation for M2:
+
+- **The four outputs of P5** come from a third entry point of the status model,
+  `healthCheckOf`, and not from `statusOf`, which every view calls for every
+  object. They are codes and data; the words of P5 come with the views of the
+  pull requests 2 and 3. The trigger is among them, with the count that the limit
+  allows (F6), since P2, P6 and P7 all need it.
+- **A target that its owner is remediating is being deleted**, and the activities
+  of a Machine that is being deleted name the deletion alone (SPEC-0003, "Notes
+  and deviations"): read from them, P5 would say "Not marked: the Machine is
+  deleting" of it. So the Remediating of a target is read from its condition,
+  by the rule of SPEC-0003, P21, and that target is Marked, by its owner.
+- **A target with the condition of the other way alone**, as after a change of
+  `templateRef`, is Marked by that one: P5 speaks only of a Machine with both.
+- **A pause of the check and of its Cluster at once** is said of the Cluster,
+  whose pause alone also stops the owners (F8). With the Cluster not read, the
+  annotation of the check tells: with none, the pause is that of its Cluster,
+  since there is no third source (F2). A check that still says `Paused` `True`
+  under a Cluster that was read and is not paused is said to be paused itself,
+  as its status says, until its next pass.
+- **What `unhealthyExpressions` can turn unhealthy next** is not in the model:
+  an expression can hold a duration, which the extension does not evaluate. The
+  third pull request says so in the view, from the count of the expressions:
+  `checksOf`, the one reading of what a check looks for, gives with it the
+  startup timeout, the Machine conditions and the Node conditions, of a
+  MachineHealthCheck and of the `healthCheck` of a part of a class or of a
+  topology, whose `checks` have the same shape. The details of a ClusterClass
+  count with it (SPEC-0012, "The details of a ClusterClass", 6 and 7), so an
+  entry that the model cannot read is in no count there either.
+- **The facts at `v1.15.1`**, read again once the move to it had landed: F1 to
+  F8 and F14 hold. An expression that is true gives the reason
+  `UnhealthyMachine`; one that names the Node is false while the Machine has
+  none; and one that fails ends the pass as a trigger that is not valid does
+  (F6), before `RemediationAllowed` and the verdicts
+  (`cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:118-123`,
+  `:147-150`, `cel/cel.go:230-254`, `machinehealthcheck_controller.go:296-300`).
+- **A trigger that no pass can read** is `limit-not-valid`, not absent: a limit
+  or a range of another type, a percentage with a sign, and a range with an end
+  over 32 bits, which the schema accepts and the controller fails to parse
+  (`mhc/machinehealthcheck_controller.go:758-790`). The parser of the project
+  would take the sign. Any other field of the wrong type reads as absent, with a
+  note.
+- **The threshold of the remediation of a target** is that of its Machine
+  (SPEC-0003, D2), which needs `healthChecks` in the context: without them it is
+  the 600 seconds of an unset startup timeout, and the outputs note it, as the
+  Machine does.
+- **A selector that is not a mapping**, such as a number or a list, is not valid,
+  while `null` is an absent one. `selectorText` takes the words of an empty
+  selector, "all" by default, since SPEC-0014 has a kind whose empty selector
+  selects nothing. It joins the requirements with a comma and a space.
+- **The set of P14** has a KubeadmControlPlane with one Machine that no check
+  watches, so that `ControlPlaneInitialized` is `True`, without which no worker
+  is judged (F4): it is the second Machine that is not of the MachineSet. The
+  selector of `own-pause` takes in the Machines of `at-the-bound` too, which its
+  status, older than its generation, does not name: no other set holds a target
+  that a check does not count yet (P4). `range-reversed` and `not-shown`, on
+  which no pass ever ended, have no `status.observedGeneration`, so they have no
+  mark of an older generation.
+  The checks name `Ready` `Unknown` of a Node beside `False`, and the Node of
+  the unhealthy target of `at-the-bound` stopped reporting: with `Ready` `False`
+  the `NodeReady` `False` that this check names too would make the reason
+  `UnhealthyMachine`, and not the `UnhealthyNode` of P14.
+  No worker has `UpToDate`, which Cluster API sets on no Machine of a MachineSet
+  that no MachineDeployment owns, so the `upToDateReplicas` of the MachineSet is
+  0 and its `MachinesUpToDate` `Unknown`. `c7fpx` is marked and not deleted,
+  which on a real project lasts one pass: the README says so.
+- **The rules that hold the sets together** (`test/fixture-coherence.ts`) learned
+  what this set is the first to have: a Machine that an annotation keeps out of a
+  check, a paused check, whose status may be older than its Machines, a trigger
+  that is not valid, a healthy target with no verdict under a `templateRef`, and
+  a MachineSet and a Machine that the Cluster owns itself and counts.
+- **The two releases** (F14): the definitions of both accept every object of the
+  set, whose statuses are those of `v1.14.4`. Two things of them are of that
+  release alone: at `v1.15.1` the target of `at-the-bound` that is inside a
+  timeout is healthy, so that check would have 2 healthy of 3 and
+  `remediationsAllowed` 1, and each Machine with a Node would have
+  `status.version` and `status.nodeInfo.runningInUserNamespace`. The README of
+  the set says both, and a unit case that reads the set by the rules of
+  `v1.15.1` finds no other.
+- **The words that F14 left to the move**, proposed here for the pull requests
+  that bring them. Waiting (P5; 3): "Waiting: starting, deleting, or with no
+  verdict yet; before Cluster API v1.15, inside a timeout too". WaitCompleted
+  (P10; 4): "The Pods are not evicted, and the drain waits until they are gone
+  from the Node; before Cluster API v1.15, completed ones too". The message of an
+  expression is shown as that of any condition (3).
+- **The sessions that read every state** gain the set: the Machines are 100, of
+  36 sets, and the entries of the pass on the cluster of the definitions 160.
+  The seconds by which its twelve places share their 1100 (SPEC-0012, "Notes and
+  deviations") hold as they are: each place ends at 1.72 times or more what the
+  entries up to it take, where the unit case asks one and a half.
+- **After an apply** the set does not read as at the capture: its Cluster is an
+  hour old there, and the API server creates every object anew. So the four
+  Machines that are not available, had a Node and are not being deleted read
+  Provisioning too in a session, within their threshold, and the groups of "Why"
+  and the panel of the Machines of the overview differ. The expectations hold
+  both, `atCapture` on the rows of those Machines and `AFTER_APPLY` for the
+  overview, and a unit case holds what the overview reads after an apply for
+  every state.

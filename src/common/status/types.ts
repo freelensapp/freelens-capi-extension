@@ -287,12 +287,40 @@ export interface MachinePoolObject extends KubeObjectData {
 
 // MachineHealthCheck (cluster.x-k8s.io_machinehealthchecks.yaml)
 
+// A condition of a Machine that makes it unhealthy once it held its status for longer than the timeout
+// (SPEC-0013, F4).
+export interface UnhealthyMachineCondition {
+  readonly type: string;
+  readonly status: ConditionStatus;
+  readonly timeoutSeconds?: number;
+}
+
+// The same of a Node, whose type and status are free text in the schema (SPEC-0013, F10).
+export interface UnhealthyNodeCondition {
+  readonly type: string;
+  readonly status: string;
+  readonly timeoutSeconds?: number;
+}
+
 export interface MachineHealthCheckObject extends KubeObjectData {
   readonly apiVersion: "cluster.x-k8s.io/v1beta2";
   readonly kind: "MachineHealthCheck";
   readonly spec: {
     readonly clusterName: string;
-    readonly checks?: { readonly nodeStartupTimeoutSeconds?: number };
+    readonly checks?: {
+      readonly nodeStartupTimeoutSeconds?: number;
+      readonly unhealthyMachineConditions?: readonly UnhealthyMachineCondition[];
+      readonly unhealthyNodeConditions?: readonly UnhealthyNodeCondition[];
+      // From v1.15 (SPEC-0013, F14): the model counts them.
+      readonly unhealthyExpressions?: readonly unknown[];
+    };
+    readonly remediation?: {
+      readonly triggerIf?: {
+        readonly unhealthyInRange?: string;
+        readonly unhealthyLessThanOrEqualTo?: number | string;
+      };
+      readonly templateRef?: { readonly apiVersion: string; readonly kind: string; readonly name: string };
+    };
   };
   readonly status?: {
     readonly conditions?: readonly Condition[];

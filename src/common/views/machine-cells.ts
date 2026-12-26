@@ -9,6 +9,7 @@
 // of the Node and the versions are facts of the spec and the status of the Machine, not states, and the words are those
 // of the project as written (SPEC-0008, "Words"), never reworded.
 
+import { CONTROL_PLANE_LABEL } from "../status/index";
 import { activityCell, conditionOf, healthCell, statusCell } from "./cluster-cells";
 import { fieldsOf, nameOf, textOf } from "./objects";
 import { MACHINE_WORDS } from "./words";
@@ -16,9 +17,6 @@ import { MACHINE_WORDS } from "./words";
 import type { ConditionsResult, KubeObjectData, MachineObject, ObjectStatus } from "../status/index";
 import type { ActivityCell, HealthCell, Mark, StatusCell } from "./cluster-cells";
 import type { MachineClusterInput, MachineRow } from "./context";
-
-// The label of a control plane Machine, present with an empty value (SPEC-0008, fact 3; api/core/v1beta2/machine_types.go:31).
-const CONTROL_PLANE_LABEL = "cluster.x-k8s.io/control-plane";
 
 // A name that sorts after every name, for a cell with none (SPEC-0004, P28).
 const LAST = "\uffff";

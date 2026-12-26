@@ -22,6 +22,7 @@ const WITHOUT_MACHINES = "freelens-capi-pool-without-machines";
 const POOL_STATES = "freelens-capi-pool-states";
 const TWO_STEPS = "freelens-capi-topology-states";
 const BLOCKED = "freelens-capi-topology-hook-blocked";
+const CHECKS = "freelens-capi-health-check-states";
 const WEIGHT = "devmachine.infrastructure.cluster.x-k8s.io/weight";
 const STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
 const HOOKS = "runtime.cluster.x-k8s.io/pending-hooks";
@@ -50,6 +51,11 @@ function condition(object: Writable, type: string): Writable {
 
 function deprecated(object: Writable, type: string): Writable {
   return object.status.deprecated.v1beta1.conditions.find((each: Writable) => each.type === type);
+}
+
+// The names of some workers of health-check-states, as a message quotes a list of them.
+function targets(...suffixes: readonly string[]): string {
+  return JSON.stringify(suffixes.map((suffix) => `${CHECKS}-workers-${suffix}`));
 }
 
 // Other words in the message of the topology of a Cluster, in the three conditions that hold it.
@@ -143,6 +149,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
   });
 
   it.each([
+    "health-check-states",
     "topology-states",
     "topology-failed",
     "topology-hook-blocked",
@@ -154,11 +161,57 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     expect(coherenceProblems(fixtureSetWithClass(state), releaseOf(state))).toEqual([]);
   });
 
+  it("is that of v1.15 in health-check-states too, but for the two things that its README names (SPEC-0013, F14)", () => {
+    const set = fixtureSet("health-check-states");
+    const withNode = set.filter((each: Writable) => each.kind === "Machine" && each.status.nodeRef !== undefined);
+
+    expect(releaseOf("health-check-states")).toBe("v1.14.4");
+    expect(withNode).toHaveLength(11);
+    expect(coherenceProblems(set, "v1.15.1").sort()).toEqual([
+      ...withNode.map(
+        ({ metadata }) => `Machine ${metadata.name}: status.version is undefined, and should be "v1.37.0"`,
+      ),
+      "MachineHealthCheck at-the-bound: status.currentHealthy is 1, and should be 2",
+      "MachineHealthCheck at-the-bound: status.remediationsAllowed is 0, and should be 1",
+    ]);
+  });
+
   // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
   // that no capture holds are here, as their controllers write them, and a line that a new capture no longer holds
   // comes here too, once it is read in the sources of the release. The cases of the sets hold the messages of the
   // classes (src/common/status/fixtures.test.ts).
   it.each<[string, string[]]>([
+    [
+      "health-check-states",
+      [
+        "* Machines NAME, NAME: Waiting for remediation",
+        "* NodeHealthy: Node NAME has been deleted while the Machine still exists",
+        "* HealthCheckSucceeded:",
+        "* Health check failed:",
+        "* Node NAME has been deleted",
+        "* Node.AllConditions: Kubelet stopped posting node status.",
+        "* Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s",
+        "And N Machines with other issues",
+        "And N Machine with status unknown",
+        "* Machines NAME, NAME, NAME, ... (N more): Condition UpToDate not yet reported",
+        "Node NAME has been deleted while the Machine still exists",
+        "Health check failed:",
+        "Waiting for remediation",
+        "* Node.Ready: Kubelet stopped posting node status.",
+        "Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s",
+        "Node condition MemoryPressure is Unknown. Node condition DiskPressure is Unknown. Node condition PIDPressure is Unknown. Node condition Ready is Unknown",
+        "* Node failed to report startup in 10m0s",
+        "Node failed to report startup in 10m0s",
+        "* Deleting: Machine deletion in progress, stage: DrainingNode",
+        "Drain not completed yet (started at TIME):",
+        "* Pod NAME: deletionTimestamp set, but still not removed from the Node",
+        "* Pod NAME: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs N healthy pods and has N currently",
+        "Remediation is not allowed, the number of not started or unhealthy machines exceeds maxUnhealthy (total: N, unhealthy: N, maxUnhealthy: N%)",
+        "Remediation is not allowed, the number of not started or unhealthy machines does not fall within the range (total: N, unhealthy: N, unhealthyRange: [N-N])",
+        "MachineHealthCheck has the cluster.x-k8s.io/paused annotation",
+        "* Machine NAME: Waiting for remediation",
+      ],
+    ],
     [
       "topology-states",
       [
@@ -739,6 +792,79 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         `MachineHealthCheck ${HEALTHY}-d2lgq: status.remediationsAllowed is 1, and should be 0`,
         `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.currentHealthy is 2, and should be 1`,
         `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.remediationsAllowed is 2, and should be 0`,
+      ],
+    ],
+    [
+      "a Machine that an annotation keeps out of a MachineHealthCheck, and one of another Cluster",
+      "health-check-states",
+      (of) => {
+        of("Machine", `${CHECKS}-workers-h8wqj`).metadata.annotations = {};
+        of("Machine", `${CHECKS}-workers-j2vmc`).metadata.labels["cluster.x-k8s.io/cluster-name"] =
+          "freelens-capi-other";
+        of("Machine", `${CHECKS}-workers-r5snk`).metadata.annotations = { "cluster.x-k8s.io/paused": "" };
+      },
+      [
+        "MachineHealthCheck above-the-limit: status.expectedMachines is 4, and should be 3",
+        "MachineHealthCheck above-the-limit: status.currentHealthy is 1, and should be 0",
+        `MachineHealthCheck above-the-limit: status.targets is ${targets("j2vmc", "l6tkd", "m9xhs", "n4bgw")}, and should be ${targets("l6tkd", "m9xhs", "n4bgw")}`,
+        "MachineHealthCheck at-the-bound: status.expectedMachines is 3, and should be 4",
+        `MachineHealthCheck at-the-bound: status.targets is ${targets("bk4zt", "c7fpx", "g5rnd")}, and should be ${targets("bk4zt", "c7fpx", "g5rnd", "h8wqj")}`,
+        "MachineHealthCheck external: status.expectedMachines is 3, and should be 2",
+        "MachineHealthCheck external: status.currentHealthy is 1, and should be 0",
+        "MachineHealthCheck external: status.remediationsAllowed is 1, and should be 0",
+        `MachineHealthCheck external: status.targets is ${targets("c7fpx", "q3cyr", "r5snk")}, and should be ${targets("c7fpx", "q3cyr")}`,
+      ],
+    ],
+    [
+      "a healthy Machine with no verdict, of a check that marks its Machines itself",
+      "health-check-states",
+      (of) => {
+        of("MachineHealthCheck", "external").spec.remediation = undefined;
+      },
+      [
+        "MachineHealthCheck external: status.currentHealthy is 1, and should be 0",
+        "MachineHealthCheck external: status.remediationsAllowed is 1, and should be 0",
+      ],
+    ],
+    [
+      "a MachineHealthCheck that says whether remediation is allowed with a trigger that no pass can read",
+      "health-check-states",
+      (of) => {
+        of("MachineHealthCheck", "at-the-bound").spec.remediation = { triggerIf: { unhealthyInRange: "[3-2]" } };
+        of("MachineHealthCheck", "no-owner").spec.remediation = { triggerIf: { unhealthyLessThanOrEqualTo: "2" } };
+        of("MachineHealthCheck", "range-reversed").spec.remediation = { triggerIf: { unhealthyInRange: "[2-5]" } };
+      },
+      [
+        "MachineHealthCheck at-the-bound: status.remediationsAllowed is 0, and should be undefined",
+        "MachineHealthCheck at-the-bound: it says RemediationAllowed, which no pass writes with a trigger that is not valid",
+        "MachineHealthCheck no-owner: status.remediationsAllowed is 0, and should be undefined",
+        "MachineHealthCheck no-owner: it says RemediationAllowed, which no pass writes with a trigger that is not valid",
+        "MachineHealthCheck range-reversed: status.remediationsAllowed is undefined, and should be 0",
+      ],
+    ],
+    [
+      "a MachineHealthCheck that counted before it was paused, once it is no longer paused",
+      "health-check-states",
+      (of) => {
+        condition(of("MachineHealthCheck", "own-pause"), "Paused").status = "False";
+      },
+      [
+        "MachineHealthCheck own-pause: status.expectedMachines is 1, and should be 4",
+        "MachineHealthCheck own-pause: status.currentHealthy is 1, and should be 3",
+        "MachineHealthCheck own-pause: status.remediationsAllowed is 1, and should be 3",
+        `MachineHealthCheck own-pause: status.targets is ${targets("p7ldz")}, and should be ${targets("bk4zt", "c7fpx", "g5rnd", "p7ldz")}`,
+      ],
+    ],
+    [
+      "a Cluster that does not count the MachineSet and the Machine that it owns itself",
+      "health-check-states",
+      (of) => {
+        of("MachineSet").spec.replicas = 12;
+        condition(of("Machine", `${CHECKS}-alone`), "Ready").status = "True";
+      },
+      [
+        `Cluster ${CHECKS}: status.workers.desiredReplicas is 12, and should be 13`,
+        `Cluster ${CHECKS}: status.workers.readyReplicas is 5, and should be 6`,
       ],
     ],
     [

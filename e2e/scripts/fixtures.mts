@@ -519,6 +519,14 @@ const GENERATION_TOGGLES: Record<string, { path: string[]; other: (value: unknow
     path: ["spec", "kubernetesVersions"],
     other: (value) => (value === undefined ? ["v1.37.0"] : undefined),
   },
+  // A paused MachineHealthCheck whose `status.observedGeneration` is behind its generation, since a paused pass ends
+  // before the patch that would write it (SPEC-0013, P14): the schema of `spec.checks.nodeStartupTimeoutSeconds` is a
+  // number from 0, with no rule and no default, which the webhook alone writes
+  // (core/config/crd/bases/cluster.x-k8s.io_machinehealthchecks.yaml:517-533).
+  "cluster.x-k8s.io/MachineHealthCheck": {
+    path: ["spec", "checks", "nodeStartupTimeoutSeconds"],
+    other: (value) => (value === 0 ? 600 : 0),
+  },
   // The development provider writes the provider ID of a DevMachine into its spec once it has created it.
   "infrastructure.cluster.x-k8s.io/DevMachine": {
     path: ["spec", "backend", "docker", "bootstrapTimeout"],

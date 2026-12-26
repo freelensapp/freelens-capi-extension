@@ -1,4 +1,5 @@
-// The two entry points of the status model (SPEC-0003, "Tests", "Unit", and "What it takes and returns"): the
+// The entry points of the status model (SPEC-0003, "Tests", "Unit", and "What it takes and returns"), of which
+// `healthCheckOf` has its cases in health-checks.test.ts: the
 // condition that sums up each kind is the one that `clusterctl describe` shows for it, `Available` on a Cluster, a
 // MachineDeployment and a control plane, else `Ready`, and `Ready` on a Machine and on the other objects of a
 // provider, while neither a MachineSet nor a MachinePool has one there (SPEC-0001, R4.22, R4.33); an object of a kind
@@ -268,6 +269,23 @@ describe("the result", () => {
       expect(activities).toMatchObject({ activities: [], idle: false, unknown: true });
       expect(notes).toContainEqual({ code: "input-not-given", input: "contract" });
     }
+  });
+
+  it("gives a MachineHealthCheck the fields of every object, and none of those of healthCheckOf (SPEC-0013, P5)", () => {
+    const fields = Object.keys(statusOf(healthy.machineHealthCheck, contextOf({ cluster: healthy.cluster })));
+
+    expect(fields).toEqual([
+      "object",
+      "health",
+      "tone",
+      "activities",
+      "freshness",
+      "phase",
+      "remediation",
+      "notes",
+      "changesAt",
+    ]);
+    expect(Object.keys(statusOf(healthy.workerMachine, contextOf()))).toEqual(fields);
   });
 
   it("reads a Cluster with no metadata as an object with no name", () => {

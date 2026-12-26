@@ -1556,6 +1556,7 @@ describe("the command line", () => {
     [["capture", "control-plane-remediating"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "control-plane-single"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "control-plane-external-etcd"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "health-check-states"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "topology-states"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "topology-failed"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "topology-hook-blocked"], /is not a state of the fixtures that the scripts capture/],
@@ -2605,6 +2606,7 @@ describe("the states of the fixtures", () => {
       "control-plane-remediating",
       "control-plane-single",
       "control-plane-external-etcd",
+      "health-check-states",
       "topology-states",
       "topology-failed",
       "topology-hook-blocked",
@@ -3898,6 +3900,46 @@ describe("the fixture sets of the repository", () => {
       "IPAddressClaim no-pool: AddressPool gone",
     ]);
     expect(definitions.map(({ spec }) => spec.names.kind)).not.toContain("RetiredPool");
+  });
+
+  it("holds in health-check-states the texts that no view may show in the one check not-shown, in the two fields of a condition of the Node and in the limit, where the schema takes any text (SPEC-0013, P14)", () => {
+    const places: string[] = [];
+    const walk = (value: unknown, place: string): void => {
+      if (typeof value === "string" && value.includes("never-shown")) places.push(`${place}: ${value}`);
+      if (typeof value !== "object" || value === null) return;
+      for (const [key, item] of Object.entries(value)) walk(item, `${place}.${key}`);
+    };
+
+    for (const object of readFixtureSet(join(setsFolder, "health-check-states"))) {
+      walk(object, `${object.kind} ${object.metadata.name}`);
+    }
+    expect(places.sort()).toEqual([
+      "MachineHealthCheck not-shown.spec.checks.unhealthyNodeConditions.0.status: never-shown: a status",
+      "MachineHealthCheck not-shown.spec.checks.unhealthyNodeConditions.0.type: never-shown: a type",
+      "MachineHealthCheck not-shown.spec.remediation.triggerIf.unhealthyLessThanOrEqualTo: never-shown-limit",
+    ]);
+  });
+
+  it("gives the paused check of health-check-states the generation that its status has not observed, by a change of its startup timeout and back (SPEC-0013, P14)", () => {
+    const checks = readFixtureSet(join(setsFolder, "health-check-states")).filter(
+      (object) => object.kind === "MachineHealthCheck",
+    );
+    const paused = checks.find((object) => object.metadata.name === "own-pause") as KubeObject;
+    const timeout = (seconds: number) => ({ spec: { checks: { nodeStartupTimeoutSeconds: seconds } } });
+    const plan = applyPlan(paused, 0);
+
+    expect(checks.filter((object) => object.metadata.generation !== undefined)).toEqual([paused]);
+    expect(paused.metadata.annotations).toEqual({ "cluster.x-k8s.io/paused": "" });
+    expect(paused.metadata.generation).toBe(2);
+    expect(paused.status?.observedGeneration).toBe(1);
+    expect(paused.spec).toMatchObject({ checks: { nodeStartupTimeoutSeconds: 600 } });
+    expect(plan.create).toMatchObject(timeout(0));
+    expect(plan.changes).toEqual([timeout(600)]);
+    // One more generation starts from the value of the set, and comes back to it.
+    expect(applyPlan({ ...paused, metadata: { ...paused.metadata, generation: 3 } }, 0).changes).toEqual([
+      timeout(0),
+      timeout(600),
+    ]);
   });
 
   it("holds a set for each state and nothing else", () => {

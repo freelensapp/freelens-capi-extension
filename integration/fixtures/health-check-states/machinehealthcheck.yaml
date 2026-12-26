@@ -1,0 +1,494 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: above-the-limit
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 40%
+  selector:
+    matchLabels:
+      health-check: above-the-limit
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:50:00Z"
+    message: |-
+      Remediation is not allowed, the number of not started or unhealthy machines exceeds maxUnhealthy (total: 4, unhealthy: 2, maxUnhealthy: 40%)
+    observedGeneration: 1
+    reason: TooManyUnhealthy
+    status: "False"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:55:16Z"
+        message: |-
+          Remediation is not allowed, the number of not started or unhealthy machines exceeds maxUnhealthy (total: 4, unhealthy: 2, maxUnhealthy: 40%)
+        reason: TooManyUnhealthy
+        severity: Warning
+        status: "False"
+        type: RemediationAllowed
+  expectedMachines: 4
+  observedGeneration: 1
+  remediationsAllowed: 0
+  targets:
+  - freelens-capi-health-check-states-workers-j2vmc
+  - freelens-capi-health-check-states-workers-l6tkd
+  - freelens-capi-health-check-states-workers-m9xhs
+  - freelens-capi-health-check-states-workers-n4bgw
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: at-the-bound
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyMachineConditions:
+    - status: "False"
+      timeoutSeconds: 300
+      type: NodeReady
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 2
+  selector:
+    matchLabels:
+      health-check: at-the-bound
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 3
+  observedGeneration: 1
+  remediationsAllowed: 0
+  targets:
+  - freelens-capi-health-check-states-workers-bk4zt
+  - freelens-capi-health-check-states-workers-c7fpx
+  - freelens-capi-health-check-states-workers-g5rnd
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: below-the-range
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  remediation:
+    triggerIf:
+      unhealthyInRange: "[1-2]"
+  selector:
+    matchLabels:
+      health-check: below-the-range
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: |-
+      Remediation is not allowed, the number of not started or unhealthy machines does not fall within the range (total: 1, unhealthy: 0, unhealthyRange: [1-2])
+    observedGeneration: 1
+    reason: TooManyUnhealthy
+    status: "False"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        message: |-
+          Remediation is not allowed, the number of not started or unhealthy machines does not fall within the range (total: 1, unhealthy: 0, unhealthyRange: [1-2])
+        reason: TooManyUnhealthy
+        severity: Warning
+        status: "False"
+        type: RemediationAllowed
+  expectedMachines: 1
+  observedGeneration: 1
+  remediationsAllowed: 0
+  targets:
+  - freelens-capi-health-check-states-workers-p7ldz
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: external
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  remediation:
+    templateRef:
+      apiVersion: infrastructure.example.com/v1beta1
+      kind: ExampleRemediationTemplate
+      name: external
+  selector:
+    matchLabels:
+      external-remediation: "true"
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 3
+  observedGeneration: 1
+  remediationsAllowed: 1
+  targets:
+  - freelens-capi-health-check-states-workers-c7fpx
+  - freelens-capi-health-check-states-workers-q3cyr
+  - freelens-capi-health-check-states-workers-r5snk
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: no-owner
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  selector:
+    matchLabels:
+      health-check: no-owner
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 0
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 1
+  observedGeneration: 1
+  remediationsAllowed: 0
+  targets:
+  - freelens-capi-health-check-states-alone
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: no-targets
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  selector:
+    matchLabels:
+      health-check: no-machine
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 0
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 0
+  observedGeneration: 1
+  remediationsAllowed: 0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: not-shown
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: "never-shown: a status"
+      timeoutSeconds: 300
+      type: "never-shown: a type"
+  clusterName: freelens-capi-health-check-states
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: never-shown-limit
+  selector:
+    matchExpressions:
+    - key: health-check
+      operator: In
+      values:
+      - below-the-range
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  expectedMachines: 1
+  targets:
+  - freelens-capi-health-check-states-workers-p7ldz
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  annotations:
+    cluster.x-k8s.io/paused: ""
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: own-pause
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  selector:
+    matchExpressions:
+    - key: health-check
+      operator: In
+      values:
+      - at-the-bound
+      - below-the-range
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:55:00Z"
+    message: MachineHealthCheck has the cluster.x-k8s.io/paused annotation
+    observedGeneration: 2
+    reason: Paused
+    status: "True"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 1
+  observedGeneration: 1
+  remediationsAllowed: 1
+  targets:
+  - freelens-capi-health-check-states-workers-p7ldz
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: range-reversed
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-health-check-states
+  remediation:
+    triggerIf:
+      unhealthyInRange: "[5-2]"
+  selector:
+    matchLabels:
+      health-check: range-reversed
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 0
+  expectedMachines: 1
+  targets:
+  - freelens-capi-health-check-states-workers-q3cyr

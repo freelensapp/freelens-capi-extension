@@ -40,7 +40,7 @@
 // The status of each object is the model's, with the context of SPEC-0003 for its kind, under the keys of SPEC-0003
 // (`evaluateTree`), and the indexes and the tree are built once for each change of what they read (`TreeBuilds`).
 
-import { claimAddress } from "../status/index";
+import { CONTROL_PLANE_LABEL, claimAddress } from "../status/index";
 import { PAUSED_ANNOTATION, UNREAD_WORDS } from "./cluster-details";
 import { clusterViewOf, holdsOf } from "./cluster-view";
 import { clusterContextOf, contextKeyOf, contextVersions, indexContext, inputStateOf } from "./context";
@@ -81,7 +81,6 @@ import type {
 } from "./references";
 
 const CORE = "cluster.x-k8s.io";
-const CONTROL_PLANE_LABEL = "cluster.x-k8s.io/control-plane";
 
 // The rows of P7, which order the nodes under one node (P14).
 const ROW = {

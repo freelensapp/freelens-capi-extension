@@ -1,0 +1,135 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  creationTimestamp: "2025-12-31T23:09:58Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+  name: freelens-capi-health-check-states-workers
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  clusterName: freelens-capi-health-check-states
+  replicas: 11
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+      cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+        cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-health-check-states-workers
+      clusterName: freelens-capi-health-check-states
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-health-check-states-workers
+      version: v1.37.0
+status:
+  availableReplicas: 5
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: "* Machine freelens-capi-health-check-states-workers-c7fpx: Waiting for remediation"
+    observedGeneration: 1
+    reason: Remediating
+    status: "True"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:09:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:50:00Z"
+    message: |-
+      * Machine freelens-capi-health-check-states-workers-c7fpx:
+        * NodeHealthy:
+          * Node.AllConditions: Kubelet stopped posting node status.
+        * HealthCheckSucceeded:
+          * Health check failed:
+              * Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s
+      * Machine freelens-capi-health-check-states-workers-g5rnd:
+        * NodeHealthy:
+          * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+      * Machine freelens-capi-health-check-states-workers-l6tkd:
+        * NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-l6tkd to exist
+        * HealthCheckSucceeded:
+          * Health check failed:
+              * Node failed to report startup in 10m0s
+      And 2 Machines with other issues
+      And 1 Machine with status unknown
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:10:10Z"
+    message: |-
+      * Machines freelens-capi-health-check-states-workers-bk4zt, freelens-capi-health-check-states-workers-c7fpx, freelens-capi-health-check-states-workers-g5rnd, ... (8 more): Condition UpToDate not yet reported
+    observedGeneration: 1
+    reason: UpToDateUnknown
+    status: Unknown
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:09:58Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:09:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 7
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:45:00Z"
+        message: Scaling up MachineSet to 11 replicas (actual 9)
+        reason: ScalingUp
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:00Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:59:58Z"
+        message: 7 of 11 completed
+        reason: UnhealthyNode @ Machine/freelens-capi-health-check-states-workers-c7fpx
+        severity: Warning
+        status: "False"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:45:00Z"
+        message: Scaling up MachineSet to 11 replicas (actual 9)
+        reason: ScalingUp
+        severity: Warning
+        status: "False"
+        type: Resized
+      fullyLabeledReplicas: 11
+      readyReplicas: 7
+  observedGeneration: 1
+  readyReplicas: 5
+  replicas: 11
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-health-check-states,cluster.x-k8s.io/set-name=freelens-capi-health-check-states-workers
+  upToDateReplicas: 0
+  versions:
+  - replicas: 11
+    version: v1.37.0

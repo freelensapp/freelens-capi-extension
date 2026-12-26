@@ -54,6 +54,9 @@ export interface ExpectedMachine {
   // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31); every other is
   // Progressing.
   readonly blocked?: readonly string[];
+  // The words of its activities at the capture, where they are not those that a session reads after an apply: those of a
+  // Machine older at the capture than the threshold of its Provisioning, which the apply creates anew.
+  readonly atCapture?: readonly string[];
   readonly status?: string;
   readonly certificates?: { readonly tone: "warning" | "error"; readonly left: string; readonly threshold: string };
   readonly stages?: Readonly<Record<string, string>>;
@@ -107,6 +110,12 @@ function healthyAt(version: string, name: string, role: ExpectedMachine["role"])
 //
 // On `ip-addresses` of SPEC-0015, P15, the one Machine of its control plane, whose infrastructure machine has its two
 // addresses, Healthy and Idle.
+//
+// On the set of SPEC-0013, P14, whose Cluster is an hour old at the capture: the Machine that no Node reaches and no
+// check judged Unknown, the one that is deleting with no health, the five others that are not `Ready` Unhealthy, and
+// the two that wait for the remediation of their owner Remediating too, whether they have an owner or not. After an
+// apply each that is not available and not deleting reads Provisioning, within its threshold from the apply (D3); at
+// the capture only the two that never had a Node do, past it, as `atCapture` says of the four others.
 export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine[]>> = {
   "control-plane-external-etcd": [healthy("freelens-capi-control-plane-external-etcd-v6d2s-b8q4n", "Control plane")],
   "ip-addresses": [healthy("freelens-capi-ip-addresses-control-plane-q7m4t", "Control plane")],
@@ -324,6 +333,67 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
       "freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq",
     ].map((name) => healthyAt("v1.36.4", name, "Worker")),
   ],
+  "health-check-states": [
+    healthy("freelens-capi-health-check-states-control-plane-w7nqd", "Control plane"),
+    {
+      ...healthy("freelens-capi-health-check-states-alone", "Worker"),
+      node: { text: "freelens-capi-health-check-states-alone", gone: true },
+      condition: "Unhealthy",
+      activities: ["Provisioning", "Remediating"],
+      atCapture: ["Remediating"],
+    },
+    healthy("freelens-capi-health-check-states-workers-bk4zt", "Worker"),
+    {
+      ...healthy("freelens-capi-health-check-states-workers-c7fpx", "Worker"),
+      condition: "Unhealthy",
+      activities: ["Provisioning", "Remediating"],
+      atCapture: ["Remediating"],
+    },
+    {
+      ...healthy("freelens-capi-health-check-states-workers-g5rnd", "Worker"),
+      condition: "Unhealthy",
+      activities: ["Provisioning"],
+      atCapture: ["Idle"],
+    },
+    healthy("freelens-capi-health-check-states-workers-h8wqj", "Worker"),
+    healthy("freelens-capi-health-check-states-workers-j2vmc", "Worker"),
+    {
+      ...healthy("freelens-capi-health-check-states-workers-l6tkd", "Worker"),
+      node: { text: "N/A", gone: false },
+      condition: "Unhealthy",
+      activities: ["Provisioning"],
+    },
+    {
+      ...healthy("freelens-capi-health-check-states-workers-m9xhs", "Worker"),
+      condition: "Unhealthy",
+      activities: ["Provisioning"],
+      atCapture: ["Idle"],
+    },
+    {
+      ...healthy("freelens-capi-health-check-states-workers-n4bgw", "Worker"),
+      condition: "N/A",
+      activities: ["Deleting"],
+      // The stages and the two Pods as those of the draining Machine of `machine-states`.
+      stages: {
+        "pre-drain": "did not run",
+        drain: "in progress",
+        volumes: "not yet",
+        "pre-terminate": "not yet",
+        infrastructure: "not yet",
+        bootstrap: "not yet",
+        node: "not yet",
+      },
+      drainLines: 2,
+    },
+    healthy("freelens-capi-health-check-states-workers-p7ldz", "Worker"),
+    {
+      ...healthy("freelens-capi-health-check-states-workers-q3cyr", "Worker"),
+      node: { text: "N/A", gone: false },
+      condition: "Unknown",
+      activities: ["Provisioning"],
+    },
+    healthy("freelens-capi-health-check-states-workers-r5snk", "Worker"),
+  ],
 };
 
 // The Status of each row of `EXPECTED_MACHINES`, by its state and the name of its Machine, written by hand: the headline
@@ -429,9 +499,32 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
     "freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw": READY,
     "freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq": READY,
   },
+  // The set of SPEC-0013, P14: the first words of the Node of each Machine that has a fault there, before those of its
+  // health check, and those of the check on the one that is annotated, whose Node is ready.
+  "health-check-states": {
+    "freelens-capi-health-check-states-control-plane-w7nqd": READY,
+    "freelens-capi-health-check-states-alone":
+      "NodeHealthy: Node freelens-capi-health-check-states-alone has been deleted while the Machine still exists",
+    "freelens-capi-health-check-states-workers-bk4zt": READY,
+    "freelens-capi-health-check-states-workers-c7fpx":
+      "NodeHealthy: Node.AllConditions: Kubelet stopped posting node status.",
+    "freelens-capi-health-check-states-workers-g5rnd":
+      "NodeHealthy: Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized",
+    "freelens-capi-health-check-states-workers-h8wqj": READY,
+    "freelens-capi-health-check-states-workers-j2vmc": READY,
+    "freelens-capi-health-check-states-workers-l6tkd":
+      "NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-l6tkd to exist",
+    "freelens-capi-health-check-states-workers-m9xhs":
+      "HealthCheckSucceeded: Health check failed: marked for remediation via cluster.x-k8s.io/remediate-machine annotation",
+    "freelens-capi-health-check-states-workers-n4bgw": "Deleting: Machine deletion in progress, stage: DrainingNode",
+    "freelens-capi-health-check-states-workers-p7ldz": READY,
+    "freelens-capi-health-check-states-workers-q3cyr":
+      "NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-q3cyr to exist",
+    "freelens-capi-health-check-states-workers-r5snk": READY,
+  },
 };
 
-// The Machines of every set that holds some, 87 of 35 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 100 of 36 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
@@ -441,6 +534,19 @@ export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-control-plane-single/freelens-capi-control-plane-single-k4n7w-p9r2t",
   "freelens-capi-deleting/freelens-capi-deleting-4kcdh-cgs69",
   "freelens-capi-deleting/freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-control-plane-w7nqd",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-alone",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-bk4zt",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-c7fpx",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-g5rnd",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-h8wqj",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-j2vmc",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-l6tkd",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-m9xhs",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-n4bgw",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-p7ldz",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-q3cyr",
+  "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-r5snk",
   "freelens-capi-healthy/freelens-capi-healthy-d2lgq-zqlcx",
   "freelens-capi-healthy/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
   "freelens-capi-healthy/freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9",

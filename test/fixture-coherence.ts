@@ -14,11 +14,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { CAPTURE_TIME, isTime, objectKey } from "../e2e/scripts/fixtures.mts";
 import { compareReleases } from "../e2e/scripts/pins.mts";
-import { selects } from "../e2e/scripts/states.mts";
+import { healthCheckTargets } from "../e2e/scripts/states.mts";
 import { CONTROL_PLANE, conditionOf, nameOf, ObjectSet, path } from "./status-views";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
-import type { LabelSelector } from "../e2e/scripts/states.mts";
 import type { Condition } from "./status-views";
 
 interface Reference {
@@ -289,20 +288,46 @@ function phaseOfPool(pool: KubeObject, provisioned: boolean): string {
   return asked > ready ? "ScalingUp" : "ScalingDown";
 }
 
-// A Cluster repeats the counters of its control plane, of whatever kind, and adds up those of its MachinePools and of
-// its MachineDeployments (core/reconcilers/cluster/cluster_controller_status.go:121-206, 208-309). It counts a
-// MachineSet and a Machine that it owns itself too: only `machine-without-node` holds one, whose Cluster had not
-// counted it yet.
-function clusterProblems(set: ObjectSet): string[] {
-  const workers = [...set.ofKind("MachinePool"), ...set.ofKind("MachineDeployment")];
+// What a Cluster counts of a worker Machine that it owns itself, which stands for one that is asked: a condition that is
+// not `True` adds nothing, not a zero (core/reconcilers/cluster/cluster_controller_status.go:281-302).
+function countersOfStandAlone(machine: KubeObject): Counters {
+  const { readyReplicas, availableReplicas, upToDateReplicas, ...counters } = countersOfMachines([machine]);
 
+  return {
+    ...counters,
+    desiredReplicas: 1,
+    readyReplicas: readyReplicas || undefined,
+    availableReplicas: availableReplicas || undefined,
+    upToDateReplicas: upToDateReplicas || undefined,
+  };
+}
+
+// A Cluster repeats the counters of its control plane, of whatever kind, and adds up those of its MachinePools, of its
+// MachineDeployments, and of the MachineSets and the worker Machines that it owns itself
+// (core/reconcilers/cluster/cluster_controller_status.go:121-206, 208-309). The Cluster of `machine-without-node` had
+// not counted its MachineSet yet.
+function clusterProblems(set: ObjectSet): string[] {
   return reporting(set, "Cluster").flatMap((cluster) => {
     const reference = path(cluster, "spec", "controlPlaneRef") as Reference;
     const controlPlane = set.named(reference.kind, reference.name);
+    const owned = (kind: string) =>
+      set
+        .ofKind(kind)
+        .filter((object) =>
+          object.metadata.ownerReferences?.some(
+            (owner) => owner.kind === "Cluster" && owner.name === cluster.metadata.name,
+          ),
+        );
+    const workers = [
+      ...[...set.ofKind("MachinePool"), ...set.ofKind("MachineDeployment"), ...owned("MachineSet")].map(countersOf),
+      ...owned("Machine")
+        .filter((machine) => machine.metadata.labels?.["cluster.x-k8s.io/control-plane"] === undefined)
+        .map(countersOfStandAlone),
+    ];
 
     return [
       ...differing(cluster, ["status", "controlPlane"], { ...total([countersOf(controlPlane)]) }),
-      ...differing(cluster, ["status", "workers"], { ...total(workers.map(countersOf)) }),
+      ...differing(cluster, ["status", "workers"], { ...total(workers) }),
     ];
   });
 }
@@ -419,50 +444,71 @@ interface Trigger {
 
 // How many Machines more a MachineHealthCheck lets be remediated: up to the end of the range of its trigger, else up to
 // the number or the percentage, rounded down, and up to all of them with no trigger; none when the unhealthy ones are
-// not within it (core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:321-322, 388, 731-794).
-function remediationsAllowed(trigger: Trigger | undefined, checked: number, unhealthy: number): number {
+// not within it (core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:321-322, 388, 731-794). Undefined
+// for a trigger that fails the pass before it writes any: a range whose end is under its start, or a limit that is
+// neither a number nor a percentage (the same file, 288-291, 775-777, 782-786).
+function remediationsAllowed(trigger: Trigger | undefined, checked: number, unhealthy: number): number | undefined {
   const limit = trigger?.unhealthyLessThanOrEqualTo ?? "100%";
+
+  if (trigger?.unhealthyInRange === undefined && typeof limit === "string" && !/^\d+%$/.test(limit)) return undefined;
+
   const [least, most] = trigger?.unhealthyInRange?.match(/\d+/g)?.map(Number) ?? [
     0,
     typeof limit === "number" ? limit : Math.floor((Number.parseInt(limit, 10) * checked) / 100),
   ];
 
+  if (most < least) return undefined;
   return unhealthy < least || unhealthy > most ? 0 : most - unhealthy;
 }
 
-// A MachineHealthCheck names and counts the Machines that its selector matches, and as healthy those whose check
-// succeeded, but one being deleted or on its way to unhealthy, by a condition of the Machine that the check names (the
-// same controller file, 262-285, and machinehealthcheck_targets.go:297-306, 344-362, 385-418). v1.15 counts the one on
-// its way to unhealthy too, until its time has passed and the check fails
-// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449), so the release of the
-// set says which of the two rules counted it, and the expressions of a check, of v1.15, need not be read here.
-function healthCheckProblems(set: ObjectSet, release: string): string[] {
+// Whether a MachineHealthCheck found a Machine healthy at its last pass: by its verdict, or, with a `templateRef`, by
+// the Node of a Machine that has none, since the check patches no healthy Machine for which it asked no remediation;
+// but neither one being deleted nor one on its way to unhealthy, by a condition of the Machine that the check names
+// (core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:385-418 and
+// machinehealthcheck_controller.go:420-428). v1.15 counts the one on its way to unhealthy too, until its time has
+// passed and the check fails
+// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449), so the release of
+// the set says which of the two rules counted it, and the expressions of a check, of v1.15, need not be read here. The
+// Nodes are not in a set: a Machine that waits for the timeout of a condition of its Node alone counts here as healthy.
+function isHealthyTarget(machine: KubeObject, check: KubeObject, release: string): boolean {
   const countsTheLikely = compareReleases(release, "v1.15.0") >= 0;
+  const external = path(check, "spec", "remediation", "templateRef") !== undefined;
+  const unasked = external && conditionOf(machine, "HealthCheckSucceeded") === undefined;
+  const conditions = path(check, "spec", "checks", "unhealthyMachineConditions") as readonly Condition[] | undefined;
 
-  return reporting(set, "MachineHealthCheck").flatMap((check) => {
-    const { selector, checks, remediation } = check.spec as {
-      selector: LabelSelector;
-      checks?: { unhealthyMachineConditions?: readonly Condition[] };
-      remediation?: { triggerIf?: Trigger };
-    };
-    const targets = set.ofKind("Machine").filter((machine) => selects(selector, machine.metadata.labels));
-    const healthy = targets.filter(
-      (machine) =>
-        isTrue(machine, "HealthCheckSucceeded") &&
-        machine.metadata.deletionTimestamp === undefined &&
-        (countsTheLikely ||
-          !checks?.unhealthyMachineConditions?.some(
-            ({ type, status }) => conditionOf(machine, type)?.status === status,
-          )),
-    ).length;
+  return (
+    (isTrue(machine, "HealthCheckSucceeded") || (unasked && path(machine, "status", "nodeRef") !== undefined)) &&
+    machine.metadata.deletionTimestamp === undefined &&
+    (countsTheLikely || !conditions?.some(({ type, status }) => conditionOf(machine, type)?.status === status))
+  );
+}
 
-    return differing(check, ["status"], {
-      expectedMachines: targets.length,
-      currentHealthy: healthy,
-      remediationsAllowed: remediationsAllowed(remediation?.triggerIf, targets.length, targets.length - healthy),
-      targets: targets.map((machine) => machine.metadata.name),
+// A MachineHealthCheck names and counts the Machines of its Cluster that its selector matches, less those that an
+// annotation keeps out of it, and the healthy ones among them (machinehealthcheck_controller.go:262-285 and
+// machinehealthcheck_targets.go:297-362). A paused one keeps the status of its last pass, which may be older than its
+// spec and than its Machines (machinehealthcheck_controller.go:206-208). A pass that fails on its trigger has counted,
+// and writes neither `RemediationAllowed` nor `status.observedGeneration` (the same file, 209-228, 288-291).
+function healthCheckProblems(set: ObjectSet, release: string): string[] {
+  return reporting(set, "MachineHealthCheck")
+    .filter((check) => !isTrue(check, "Paused"))
+    .flatMap((check) => {
+      const trigger = path(check, "spec", "remediation", "triggerIf") as Trigger | undefined;
+      const targets = healthCheckTargets(set.objects, check);
+      const healthy = targets.filter((machine) => isHealthyTarget(machine, check, release)).length;
+      const allowed = remediationsAllowed(trigger, targets.length, targets.length - healthy);
+
+      return [
+        ...differing(check, ["status"], {
+          expectedMachines: targets.length,
+          currentHealthy: healthy,
+          remediationsAllowed: allowed,
+          targets: targets.length === 0 ? undefined : targets.map((machine) => machine.metadata.name).sort(),
+        }),
+        ...(allowed === undefined && conditionOf(check, "RemediationAllowed") !== undefined
+          ? [`${nameOf(check)}: it says RemediationAllowed, which no pass writes with a trigger that is not valid`]
+          : []),
+      ];
     });
-  });
 }
 
 // No status, and no condition, observed a generation after the one of its object, 1 where the file leaves it out.

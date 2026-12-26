@@ -348,6 +348,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `control-plane-remediating`     | `freelens-capi-control-plane-remediating`   | Written by hand (SPEC-0011, P16): a control plane of three Machines that defers the remediation of its replacement within its retry period, mid rollout |
 | `control-plane-single`          | `freelens-capi-control-plane-single`        | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine, marked by a health check, which the control plane cannot remediate       |
 | `control-plane-external-etcd`   | `freelens-capi-control-plane-external-etcd` | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine that names an external etcd, with no gate of etcd on its Machine          |
+| `health-check-states`           | `freelens-capi-health-check-states`         | Written by hand (SPEC-0013, P14): nine MachineHealthChecks of one Cluster, each in a state of its own, and four MachineDrainRules                       |
 | `remediation`                   | `freelens-capi-remediation`                 | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred                |
 | `no-status`                     | `freelens-capi-no-status`                   | One or two objects of each kind but ExtensionConfig, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster    |
 | `rollout-states`                | `freelens-capi-rollout-states`              | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages          |
@@ -583,6 +584,27 @@ initialization. The README of each names the lines of the sources of the
 release that write each condition and each counter, and what the times do not
 hold.
 
+`health-check-states` is written by hand too (SPEC-0013, P14), for the states
+of a MachineHealthCheck and of a MachineDrainRule that no other set holds: a
+limit reached and one exceeded, a range that is not reached and one that ends
+before it begins, a remediation left to an external controller, a Machine that
+asks to be skipped, and a rule of each behavior. It is one Cluster with no
+topology, which starts from the set of `without-topology` with names of its own
+and without its MachineDeployment, the ClusterResourceSet, its binding and the
+label that it selects, and has thirteen Machines: one of the control plane, one
+with no controller and eleven of one MachineSet, which most of the nine checks
+select by their label `health-check`. The statuses are those that the
+controllers of `v1.14.4` write, and the definitions of `v1.15.1` accept every
+object too: the README of the set names the lines of the sources that write
+each condition and each counter, what `v1.15.1` would write otherwise, the
+counts of one check and two fields of each Machine with a Node, and what is made
+up. The kind of the remediation template that the check `external` names is on
+no cluster, and nothing reads it. The texts that no view may show start with
+`never-shown` in `not-shown`: a type and a status of a condition of a Node, and
+a limit. The definitions accept the three, and the webhook of the project
+refuses the limit. A selector that is not valid is in no set, and unit cases
+alone hold it.
+
 The six sets of a managed topology are written by hand as well (SPEC-0012,
 P15), each one Cluster in a namespace of its own, for states of a ClusterClass
 and of an upgrade that the sets above do not hold, some of which the real
@@ -680,14 +702,15 @@ core ("The captures of Kamaji"), and `Drain not completed yet (started at`,
 before the time at which the drain of a Node started, in the message of the
 `Deleting` of a Machine and in its deprecated conditions that repeat it,
 `DRAIN_TIME_WORDS` of `e2e/scripts/fixtures.mts`, so that the message of the
-draining Machine of `machine-states` keeps the time of its
-`status.deletion.nodeDrainStartTime`, and `"timestamp":"`, before the time of a
-remediation in the annotation `controlplane.cluster.x-k8s.io/remediation-for`
-of the Machine that replaced the remediated one, `REMEDIATION_TIME_WORDS`, so
-that the replacement of `control-plane-remediating` keeps the time of the
-`status.lastRemediation` of its control plane; every other time inside a text
-is still refused. The finalizers of the project hold a deleting object there,
-since no controller removes them, and so does the finalizer of the scripts,
+draining Machine of `machine-states`, and of that of `health-check-states`,
+keeps the time of its `status.deletion.nodeDrainStartTime`, and `"timestamp":"`,
+before the time of a remediation in the annotation
+`controlplane.cluster.x-k8s.io/remediation-for` of the Machine that replaced the
+remediated one, `REMEDIATION_TIME_WORDS`, so that the replacement of
+`control-plane-remediating` keeps the time of the `status.lastRemediation` of
+its control plane; every other time inside a text is still refused. The
+finalizers of the project hold a deleting object there, since no controller
+removes them, and so does the finalizer of the scripts,
 `test-environment.freelens.app/fixture`, which they add to it. Two times are the
 API server's: the creation of every object, at the moment of the run, and the
 deletion of a deleting one, at the moment the scripts delete it.
@@ -853,19 +876,19 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 87 Machines of the 35 sets that hold some, the rows of sixteen of
-these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
+order of the 100 Machines of the 36 sets that hold some, the rows of seventeen
+of these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
 `machine-states`, `control-plane-remediating`, `control-plane-single`,
-`control-plane-external-etcd`, `rollout-states`, the six of a managed topology
-and `ip-addresses`, and, of the details, the tone of the time left of the
-certificates, the state of each stage of a deletion and the lines of the Pods
-that hold a drain; the Cluster and the Role of every row it compares with the
-Machines that it reads back from the cluster through the scripts, every other
-cell of every row, 87 of 35 sets, the Status among them, with what the model and
-the cells give the objects read back, in one `kubectl get` of the kinds of the
-rows (`modelRows` of `machines-checks.ts`), and the sections that the details of
-a Machine show with those that the file of the Machine gives it by the rules of
-SPEC-0008, "The details".
+`control-plane-external-etcd`, `rollout-states`, `health-check-states`, the six
+of a managed topology and `ip-addresses`, and, of the details, the tone of the
+time left of the certificates, the state of each stage of a deletion and the
+lines of the Pods that hold a drain; the Cluster and the Role of every row it
+compares with the Machines that it reads back from the cluster through the
+scripts, every other cell of every row, 100 of 36 sets, the Status among them,
+with what the model and the cells give the objects read back, in one
+`kubectl get` of the kinds of the rows (`modelRows` of `machines-checks.ts`),
+and the sections that the details of a Machine show with those that the file of
+the Machine gives it by the rules of SPEC-0008, "The details".
 
 It is no part of `pnpm test:integration`. It runs through
 `vitest.integration-machines.config.ts`, with `pnpm test:integration:machines`,
@@ -1838,10 +1861,14 @@ keeps the limits that the next section gives, and 176 minutes for its job.
   list of the host draws its rows in the column that the page gives, and whether
   a door could bring the header of the list into view (SPEC-0006, "In Freelens";
   the facts that no probe reached, 1 and 2). Its expectations are those of the
-  capture, which hold until the deletions of `deleting` and `kamaji-deleting`
-  pass their 15 minutes, and that of the draining Machine of `machine-states`,
-  which the scripts delete at the apply, so it fails at its start when the fixtures were applied
-  more than 10 minutes before it, and the configuration of the integration tier
+  capture, but for a state that gives others after an apply, which makes every
+  object anew: `health-check-states` alone, whose Cluster is an hour old at the
+  capture (`AFTER_APPLY` of `overview-expectations.ts`, held by a unit case over
+  every state). They hold until the deletions of `deleting` and
+  `kamaji-deleting` pass their 15 minutes, and those of the draining Machines of
+  `machine-states` and `health-check-states`, which the scripts delete at the
+  apply, so it fails at its start when the fixtures were applied more than 10
+  minutes before it, and the configuration of the integration tier
   runs it first. The session of the two extensions together,
   `integration/__tests__/clusters-kamaji.tests.ts`, installs the Kamaji
   extension, `@freelensapp/kamaji-extension` `2.0.1`, from the file of its
@@ -2636,8 +2663,8 @@ neither from the frame nor through the scripts (SPEC-0012, "Safety", "Tests").
 - **What a view may not show.** The set `topology-states` holds texts marked
   `never-shown-` in places that a view leaves out, the values of the variables
   and what the patches write among them (SPEC-0012, P15). The session takes them
-  from the files of the set (`markedTextsOf` of the same module), and fails when
-  one is in a text of the extension that its cases read.
+  from the files, with those that another set marks (`markedTextsOf` of the same
+  module), and fails when one is in a text of the extension that its cases read.
 - **On the cluster of the real project**, the session of the ClusterClasses
   fails on a request of the frames that is not a GET, to any group, but
   `POST /api/metrics`. It reads the variables and the patches of the class with
@@ -2691,9 +2718,9 @@ it, and it follows these rules:
   read follows the filter and reads again at each mount of a view. Case 4, whose
   identity reads every kind of the page over the whole cluster and may not watch
   every resource of the core group, also chooses the namespaces of every state
-  one by one, 36 for ten kinds, more watches than the budget of a page: it
+  one by one, 38 for ten kinds, more watches than the budget of a page: it
   checks that no watch of the frame waits with no answer, that five kinds are
-  watched in each of those namespaces, 180 watches, and that a notice names the
+  watched in each of those namespaces, 190 watches, and that a notice names the
   other five, read once; then it chooses the last 20, 200 watches, with no such
   notice (SPEC-0004, P19, P34, "Notes and deviations"). These numbers are
   counted from the fixtures, the kinds of the page and the budget: they are

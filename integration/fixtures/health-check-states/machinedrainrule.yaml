@@ -1,0 +1,67 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDrainRule
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  name: 10-logging-first
+  namespace: freelens-capi-health-check-states
+spec:
+  drain:
+    behavior: Drain
+    order: -10
+  pods:
+  - selector:
+      matchLabels:
+        app: logging
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDrainRule
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  name: 20-skip-monitoring
+  namespace: freelens-capi-health-check-states
+spec:
+  drain:
+    behavior: Skip
+  machines:
+  - selector:
+      matchLabels:
+        health-check: at-the-bound
+  pods:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+    selector:
+      matchLabels:
+        app: monitoring
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDrainRule
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  name: 30-wait-jobs
+  namespace: freelens-capi-health-check-states
+spec:
+  drain:
+    behavior: WaitCompleted
+  machines:
+  - clusterSelector:
+      matchLabels:
+        stage: production
+  - clusterSelector:
+      matchLabels:
+        stage: staging
+  pods:
+  - selector:
+      matchExpressions:
+      - key: batch.kubernetes.io/job-name
+        operator: Exists
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDrainRule
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  name: 40-drain-rest
+  namespace: freelens-capi-health-check-states
+spec:
+  drain:
+    behavior: Drain

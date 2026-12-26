@@ -146,6 +146,17 @@ type ExpectedRow = readonly [
 
 const EXPECTED: readonly ExpectedRow[] = [
   ["deleting", "md-0-8dcql-vp49h", "md-0-8dcql", "1 Current", "0/2", "v1.37.0", "N/A", "Deleting", "N/A"],
+  [
+    "health-check-states",
+    "workers",
+    ALONE,
+    "N/A",
+    "5/11",
+    "v1.37.0",
+    "Unhealthy",
+    "Provisioning, Remediating, Replacing",
+    of(5, 11),
+  ],
   ["healthy", "md-0-m9x7h-m5gtb", "md-0-m9x7h", "1 Current", "2/2", "v1.37.0", "Healthy", "Idle", of(2, 2)],
   ["kamaji-healthy", "md-0-7gpjd", "md-0", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
   [

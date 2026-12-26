@@ -347,8 +347,8 @@ src/
   common/parsers/                # The parsers of the status model (SPEC-0003), and what a view may show of the endpoint
                                  #   and the settings of an ExtensionConfig (SPEC-0015, P14), and the order of two IP
                                  #   addresses (ip-address.ts; SPEC-0015, P2), each with its unit test
-  common/status/                 # The status model (SPEC-0003): statusOf and conditionsOf in index.ts, the rules
-                                 #   of each family of kinds, freshness, activity and tone, each with its unit test;
+  common/status/                 # The status model (SPEC-0003): statusOf, conditionsOf and healthCheckOf in index.ts, the
+                                 #   rules of each family of kinds, freshness, activity and tone, each with its unit test;
                                  #   and the one function that keeps back, or cuts, a message that a view never shows whole
                                  #   (shown-message.ts; SPEC-0014, P12)
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
@@ -388,7 +388,8 @@ src/
                                  #   (SPEC-0010, P2), the Machines of an object counted by their health in
                                  #   machine-counts.ts (SPEC-0009, P10), and the tree of a Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
-                                 #   show, the selector of a ClusterResourceSet, the names of the variables and of the
+                                 #   show, the label selector of any kind that has one (label-selector.ts; SPEC-0005, P7;
+                                 #   SPEC-0013, P7), the names of the variables and of the
                                  #   patches with the few members that a view shows beside them (variable-names.ts;
                                  #   SPEC-0012, P1), and the tenant of a KamajiControlPlane with its row (SPEC-0028,
                                  #   P14, P17), what the read of the providers holds, with the lines that the details
@@ -574,8 +575,10 @@ is not, and calling it throws. So:
   so the runtime object is the host's as before.
 - **Per-object logic**: a `static` method that takes the object. The models of
   this extension have none: the status of an object of Cluster API is the
-  status model's, which every view reads through `statusOf` and
-  `conditionsOf` (SPEC-0003), and a view reads the other fields as plain data.
+  status model's, which every view reads through `statusOf`, `conditionsOf`
+  and, for a MachineHealthCheck, `healthCheckOf` (SPEC-0003), with `checksOf`
+  for what the health check of a part of a ClusterClass looks for, and a view
+  reads the other fields as plain data.
 - **Fields**: read `object.spec` and `object.status` through the model's typed
   `ClusterSpec` and `ClusterStatus`.
 - **Forbidden**: instance methods on the subclass; a fallback such as
@@ -2516,7 +2519,7 @@ logged by either process:
   it so, with the Status that `EXPECTED_STATUSES` writes for it, a table of
   its own, by state and name, each with its Cluster a link; every row of every
   set that holds
-  Machines, 87 of 35, its Node, its Version, the word of its Condition, its
+  Machines, 100 of 36, its Node, its Version, the word of its Condition, its
   activities and its Status, against what the model and the cells give its
   Machine on the objects that the session reads back through the scripts, in
   one `kubectl get` of the kinds of the rows, at either of the two moments

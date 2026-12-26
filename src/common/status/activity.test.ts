@@ -35,7 +35,10 @@ import {
   withSpec,
   withStatus,
 } from "../../../test/status-objects";
+import { machineRemediationOf } from "./activity";
+import { readConditions } from "./conditions";
 import { statusOf } from "./index";
+import { MACHINE_RULE } from "./machines";
 
 import type {
   Activities,
@@ -1545,6 +1548,72 @@ describe("Blocked (D4, P14, P18, P21, P33)", () => {
           machines: [cannot(remediation.deletingMachine), remediation.deferredMachine],
         }).state,
       ).toBe("Progressing");
+    });
+  });
+
+  describe("the remediation of a Machine from one of its conditions, for a MachineHealthCheck (SPEC-0013, P5)", () => {
+    type Way = "OwnerRemediated" | "ExternallyRemediated";
+
+    // The Remediating of a Machine of remediation, with its pause as the caller read it.
+    function remediationOf(machine: KubeObjectData, type: Way, isPaused = false): Activity | undefined {
+      const context = contextOf(ofRemediation);
+      const conditions = readConditions(machine, "Machine", context);
+      const pause = { paused: isPaused, since: undefined };
+
+      return machineRemediationOf({ object: machine, rule: MACHINE_RULE, conditions, pause, context }, type, []);
+    }
+
+    const { deferredMachine, deletingMachine } = remediation;
+    const external = withCondition(deferredMachine, "OwnerRemediated", { type: "ExternallyRemediated" });
+
+    it("is the activity of the Machine, from the condition asked alone", () => {
+      const activity = activityOf(deferredMachine, "Remediating", ofRemediation);
+
+      expect(remediationOf(deferredMachine, "OwnerRemediated")).toEqual(activity);
+      expect(remediationOf(deferredMachine, "ExternallyRemediated")).toBeUndefined();
+      expect(remediationOf(external, "OwnerRemediated")).toBeUndefined();
+      expect(remediationOf(external, "ExternallyRemediated")).toMatchObject({
+        name: "Remediating",
+        condition: { type: "ExternallyRemediated" },
+      });
+      expect(remediationOf(withoutStatus(deferredMachine), "OwnerRemediated")).toBeUndefined();
+    });
+
+    it("reads each condition of a Machine that has both", () => {
+      const status = external.status as { conditions: object[] };
+      const both = withStatus(external, {
+        conditions: [
+          ...status.conditions,
+          condition("OwnerRemediated", "False", "CannotBeRemediated", "2025-12-31T23:59:50Z"),
+        ],
+      });
+
+      expect(remediationOf(both, "OwnerRemediated")).toMatchObject({
+        state: "Blocked",
+        since: since("2025-12-31T23:59:50Z"),
+      });
+      // `RemediationDeferred` is a reason of the owner alone (P1).
+      expect(remediationOf(both, "ExternallyRemediated")).toMatchObject({
+        state: "Unknown",
+        since: since("2025-12-31T23:59:55Z"),
+      });
+    });
+
+    it("is read on a Machine that is being deleted, whose activities name the deletion alone", () => {
+      expect(namesOf(deletingMachine, ofRemediation)).toEqual(["Deleting"]);
+      expect(remediationOf(deletingMachine, "OwnerRemediated")).toMatchObject({
+        state: "Progressing",
+        since: since("2025-12-31T23:59:55Z"),
+        condition: { reason: "MachineDeleting" },
+      });
+    });
+
+    it("is Blocked while the Machine is paused (P33), and starts no earlier than its creation (P34)", () => {
+      const created = "2025-12-31T23:59:58Z";
+      const later = withMetadata(deferredMachine, { creationTimestamp: created });
+
+      expect(remediationOf(deferredMachine, "OwnerRemediated", true)?.state).toBe("Blocked");
+      expect(remediationOf(later, "OwnerRemediated")?.since).toEqual(since(created));
     });
   });
 

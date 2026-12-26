@@ -1,0 +1,39 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:00:00Z"
+  name: freelens-capi-health-check-states-control-plane
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:09:58Z"
+  name: freelens-capi-health-check-states-workers
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi

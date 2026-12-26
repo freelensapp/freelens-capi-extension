@@ -87,7 +87,7 @@ function clusterPauses(cluster: KubeObjectData, withAnnotation: boolean, prefix:
 }
 
 // The annotation `cluster.x-k8s.io/paused`, by its presence, whatever its value (SPEC-0001, R4.57).
-function annotationPauses(object: KubeObjectData, prefix: string, notes: Note[]): boolean {
+export function annotationPauses(object: KubeObjectData, prefix: string, notes: Note[]): boolean {
   const value = readEntry(fieldOf(readFields(object.metadata), "annotations"), PAUSED_ANNOTATION);
 
   if (value === UNREADABLE) {
