@@ -38,8 +38,10 @@ import {
   MACHINE_SETS_PAGE,
   MACHINES_PAGE,
   OVERVIEW_PAGE,
+  PROVIDERS_PAGE,
   TREE_PAGE,
 } from "./pages/page-ids";
+import { PAGE_TITLE as PROVIDERS_TITLE, ProvidersPage } from "./pages/providers-page";
 import { viewDoors } from "./pages/view-doors";
 
 import type { Common } from "@freelensapp/extensions";
@@ -49,7 +51,8 @@ import type { Common } from "@freelensapp/extensions";
 // (SPEC-0008, "The page and its sidebar entry"); the pages of the MachineDeployments and of the MachineSets (SPEC-0009,
 // "The pages and their sidebar entries"); the page of the MachinePools (SPEC-0010, "The page and its sidebar entry");
 // the page of the control planes (SPEC-0011, "The page and its sidebar entry"); the page of the ClusterClasses
-// (SPEC-0012, P2); and the page of the IP addresses (SPEC-0015, "Two pages").
+// (SPEC-0012, P2); the page of the IP addresses (SPEC-0015, "Two pages"); and the page of the providers (SPEC-0016,
+// P12).
 export {
   CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
@@ -60,6 +63,7 @@ export {
   MACHINE_SETS_PAGE,
   MACHINES_PAGE,
   OVERVIEW_PAGE,
+  PROVIDERS_PAGE,
   TREE_PAGE,
 };
 
@@ -213,18 +217,29 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <IPAddressesPage {...props} extension={this} />,
       },
     },
+    // The page of the providers, with its one parameter `details`, the manifest label of the provider whose details are
+    // open over its list (SPEC-0016, P12). It lists providers and not the objects of a kind, so none of its kinds is in
+    // `customResources` and none has a panel in the details of the host.
+    {
+      id: PROVIDERS_PAGE,
+      params: { details: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <ProvidersPage {...props} extension={this} />,
+      },
+    },
   ];
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none (SPEC-0004, P4); and its nine children, text only: the overview,
+  // that the page says why a cluster has none (SPEC-0004, P4); and its ten children, text only: the overview,
   // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, the
   // page of the Machines, "Machines", with the order 30, the page of the MachineDeployments, "Machine Deployments",
   // with the order 40, the page of the MachineSets, "Machine Sets", with the order 50 (SPEC-0009, "The pages and their
   // sidebar entries"), the page of the MachinePools, "Machine Pools", with the order 60 (SPEC-0010, P10), the page of
   // the control planes, "Control Planes", with the order 70 (SPEC-0011, P6), the page of the ClusterClasses, "Cluster
-  // Classes", with the order 80 (SPEC-0012, P3), and the page of the IP addresses, "IP Addresses", with the order 120
-  // (SPEC-0015, "Two pages"), the numbers saying the order whatever the order of the registrations, by tens, so that a
-  // page that M2 adds between two renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
+  // Classes", with the order 80 (SPEC-0012, P3), the page of the IP addresses, "IP Addresses", with the order 120
+  // (SPEC-0015, "Two pages"), and the page of the providers, "Providers", with the order 140, the last (SPEC-0016, P12),
+  // the numbers saying the order whatever the order of the registrations, by tens, so that a page that M2 adds between
+  // two renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
     {
       id: ROOT_MENU,
@@ -304,6 +319,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
       title: IPAddressClaim.crd.title,
       target: { pageId: IP_ADDRESSES_PAGE },
       orderNumber: 120,
+      components: {},
+    },
+    {
+      id: PROVIDERS_PAGE,
+      parentId: ROOT_MENU,
+      title: PROVIDERS_TITLE,
+      target: { pageId: PROVIDERS_PAGE },
+      orderNumber: 140,
       components: {},
     },
   ];

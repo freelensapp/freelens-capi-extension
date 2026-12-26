@@ -1210,8 +1210,10 @@ subject are what a view links.
 - **P27.** Proposed: a line of any other shape, with tabs or an odd
   indentation for instance, is kept as text with its indentation; no line is
   dropped, merged or reordered, and the parser gives no meaning to any text.
-  The project changes its messages across minors (R1.32), and the views show
-  the message as the project wrote it. Two readings give meaning, each
+  The project changes its messages across minors (R1.32), and the views show the
+  message as the project wrote it, but for the messages of the table of
+  SPEC-0014, P12, which `shownMessage` cuts before the parser reads them. Two
+  readings give meaning, each
   pinned to this release and checked by the drift watch, both where D4
   names a stop: the text of a hook in the `TopologyReconciled` of a Cluster
   (P18), and the message of a remediation that a rollout makes needless
@@ -2905,3 +2907,12 @@ second, and reads `src/common/parsers/` too.
     ExtensionConfig (SPEC-0015, fact 10).
   - The table "The fixtures of SPEC-0002 give these results" gains the rows of
     `ip-addresses`, with their cases in `src/common/status/fixtures.test.ts`.
+- Amended on 2026-12-26 by SPEC-0016, with its second pull request, for P27: the
+  message of a condition of the seven kinds of the Cluster API Operator is given
+  by the model with each address cut to its scheme, its host and its port, or to
+  its scheme alone, by `shownMessage` of `src/common/status/shown-message.ts`
+  (SPEC-0014, P12). The cut is made where the model reads the condition, before
+  the parser, so that `conditionsOf` and `statusOf` hold nothing of the message
+  as written. No other rule changes, and the messages of every other kind are as
+  the project wrote them until the pull requests of SPEC-0014 and of SPEC-0015
+  add their rows.

@@ -15,11 +15,12 @@
 // details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12, P13): the
 // page of the MachineDeployments, its details and the read of one name no such kind for a list either, nor does the
 // page of the MachineSets, and each takes the references of its objects through the one function that leaves it out.
-// The page of the control planes is held to the same rule (SPEC-0011, P13). And the "Safety" of SPEC-0017: one module
-// names the API, the store or the model of the Events of the host, `events-read.ts`, and one reads what an Event says,
-// `events.ts` of the views, which gives no message but through `shownMessage`. And the endpoint and the settings of an
-// ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`, checked in the two folders of the
-// model too. The test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
+// The page of the control planes is held to the same rule (SPEC-0011, P13), and so is that of the providers (SPEC-0016,
+// "The reads"). And the "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the
+// host, `events-read.ts`, and one reads what an Event says, `events.ts` of the views, which gives no message but through
+// `shownMessage`. And the endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names,
+// `extension-config.ts`, checked in the two folders of the model too. The test reads the files with the modules of Node,
+// which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -588,6 +589,22 @@ const IP_ADDRESS_READS: readonly ModulePart[] = [
 
 const UNREAD_BY_IP_ADDRESSES = /\bMachineHealthCheck(?:Store)?\b|\bSecrets?\b|["'`](?:secrets|machinehealthchecks)\b/;
 
+// The same rule for the page of the providers (SPEC-0016, "The reads"), which reads the Clusters and the Machines for
+// the Clusters that each provider serves: the page, what it takes of `kind-list.tsx`, the parts that it shares with the
+// overview, its drawer with what it takes of the shell of the other kinds, its read and its cells name no KubeadmConfig
+// kind for a list, and follow no reference of a Machine or of a pool. A bootstrap provider is told by the group and the
+// kind that a Machine names, whatever they are.
+const PROVIDERS_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "providers-page.tsx"), references: false },
+  { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "pages", "provider-parts.tsx"), references: false },
+  { module: join("renderer", "details", "provider-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  { module: join("renderer", "reads", "served-clusters-read.ts"), references: false },
+  { module: join("common", "views", "provider-cells.ts"), references: false },
+  { module: join("common", "views", "provider-details.ts"), references: false },
+];
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -978,6 +995,18 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
   it.each(["storeOfModel(MachineHealthCheck)", 'store("secrets")', "Renderer.K8sApi.Secret"])(
     "sees a read that the page of the IP addresses never makes: %s",
     (line) => expect(UNREAD_BY_IP_ADDRESSES.test(line)).toBe(true),
+  );
+
+  it.each(PROVIDERS_READS.map((part) => [part.module, part]))(
+    "are named for a list nowhere in the page of the providers (SPEC-0016, The reads): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+    },
   );
 
   it("are left out of the references by which those reads find what a MachinePool names, which the tree keeps (SPEC-0010, P11)", () => {

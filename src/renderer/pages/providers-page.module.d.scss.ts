@@ -1,0 +1,22 @@
+declare const classNames: {
+  readonly page: "page";
+  readonly header: "header";
+  readonly notices: "notices";
+  readonly list: "list";
+  readonly name: "name";
+  readonly version: "version";
+  readonly namespace: "namespace";
+  readonly recordedBy: "recordedBy";
+  readonly clusters: "clusters";
+  readonly controller: "controller";
+  readonly activity: "activity";
+  readonly condition: "condition";
+  readonly status: "status";
+  readonly age: "age";
+  readonly state: "state";
+  readonly title: "title";
+  readonly count: "count";
+  readonly tooltip: "tooltip";
+  readonly nameButton: "nameButton";
+};
+export = classNames;

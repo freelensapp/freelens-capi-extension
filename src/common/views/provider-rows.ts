@@ -25,14 +25,14 @@
 // of the read of the providers and of the context, and never a store.
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
-import { statusOf } from "../status/index";
+import { conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
 import { readOnceWords, TIME } from "./read-state";
 import { PROVIDER_WORDS } from "./words";
 
 import type { ContractVersion } from "../parsers/contract-label";
-import type { ControllerAvailability, KubeObjectData, ObjectStatus } from "../status/index";
+import type { ConditionsResult, ControllerAvailability, KubeObjectData, ObjectStatus } from "../status/index";
 import type { ProviderSource, ProvidersObjects } from "./providers";
 
 // The types of the providers, in the order of `clusterctl` (C2; R2.87).
@@ -232,14 +232,15 @@ export interface ProviderInventoryEntry {
 }
 
 // An object of the operator that names a provider (SPEC-0016, P1): its identity, the outcome of the model (SPEC-0003,
-// P14), the status of its `Ready`, and the plain fields of its versions and of its contract. No other field of its spec
-// is here (SPEC-0016, P9).
+// P14) with the conditions that it read, their messages cut by `shownMessage` (SPEC-0016, P7), the status of its
+// `Ready`, and the plain fields of its versions and of its contract. No other field of its spec is here (SPEC-0016, P9).
 export interface ProviderOperatorObject {
   readonly kind: string;
   readonly name: string;
   readonly namespace: string;
   readonly createdAt: string | undefined;
   readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
   readonly ready: string | undefined;
   readonly installed: string | undefined;
   readonly wanted: string | undefined;
@@ -287,6 +288,9 @@ export interface ProviderRow {
   // The contracts that the labels of its definitions declare, newest first; none for the core (R1.17).
   readonly contracts: readonly ContractVersion[];
   readonly controller: ProviderController;
+  // Why an object that names it could be there and not be known (SPEC-0016, P11), a sentence for each reason, none where
+  // the sources were read whole: of the kinds of the operator alone, and of those kinds and the inventory.
+  readonly unread: { readonly operator: readonly string[]; readonly records: readonly string[] };
   // The Deployments that carry its label, the source of the column Controller with its objects of the operator; and
   // whether the two disagree, as a Deployment scaled to none while an object of the operator reads `Ready`.
   readonly deployments: readonly ProviderDeploymentLine[];
@@ -421,7 +425,7 @@ function controllerOf(
 }
 
 // The rank of a type in the order of `clusterctl`, a type not known last.
-function typeRank(type: ProviderType | undefined): number {
+export function typeRank(type: ProviderType | undefined): number {
   return type === undefined ? PROVIDER_TYPES.length : PROVIDER_TYPES.indexOf(type);
 }
 
@@ -503,6 +507,7 @@ function operatorObjectOf(object: KubeObjectData, now: number): ProviderOperator
     namespace: namespaceOf(object) ?? "",
     createdAt: textOf(fieldsOf(object.metadata)?.creationTimestamp),
     status: statusOf(object, { now }),
+    conditions: conditionsOf(object, { now }),
     ready: readyOf(object),
     installed: textOf(status?.installedVersion) || undefined,
     wanted: textOf(fieldsOf(object.spec)?.version) || undefined,
@@ -559,6 +564,11 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
       (label) => label !== "",
     ),
   );
+  const recorders = recordersOf(input.providers);
+  const unread = {
+    operator: unreadOf(recorders.operator, input),
+    records: unreadOf([...recorders.inventory, ...recorders.operator], input),
+  };
   const rows = [...labels].map((label): ProviderRow => {
     // Every entry and every object of the operator that names the label, never the first alone (SPEC-0016, P1).
     const entries = (inventory.get(label) ?? []).map(inventoryEntryOf).sort(byNamespace);
@@ -581,7 +591,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
       type,
       version: versionOf(entries, operators, input),
       namespace: namespaceIn(entries, operators, deploymentLines, input),
-      recordedBy: recordedByOf(entries, operators, deploymentLines, kinds, input),
+      recordedBy: recordedByOf(entries, operators, deploymentLines, kinds, unread.records, input),
       inventory: entries,
       operators,
       kinds:
@@ -592,6 +602,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
             : { state: "known", kinds },
       contracts,
       controller: controllerOf(label, deploymentLines, objects, input),
+      unread,
       deployments: deploymentLines,
       disagree: operators.some((each) => disagreeing(deploymentLines, each.ready)),
       clusters: clustersServed(type, kinds, input),
@@ -701,7 +712,7 @@ function notReadYet({ inventory, sources }: ProvidersObjects, some: readonly Pro
 }
 
 // An object as the tooltips name it (SPEC-0016, P3).
-function objectLine(kind: string, object: { readonly namespace: string; readonly name: string }): string {
+export function objectLine(kind: string, object: { readonly namespace: string; readonly name: string }): string {
   return `${kind} ${object.namespace}/${object.name}`;
 }
 
@@ -720,9 +731,10 @@ function recordedByOf(
   operators: readonly ProviderOperatorObject[],
   deployments: readonly ProviderDeploymentLine[],
   kinds: readonly ProviderKind[],
+  unread: readonly string[],
   input: ProvidersPartInput,
 ): ProviderRecord {
-  if (input.servesClusters === false) return { word: "Not known", lines: [PROVIDER_WORDS.clustersNotServed] };
+  if (input.servesClusters === false) return { word: "Not known", lines: unread };
 
   const recorders = recordersOf(input.providers);
   const entryLines = entries.map((entry) => objectLine("Provider", entry));
@@ -742,15 +754,6 @@ function recordedByOf(
   if (entries.length > 0) return { word: "clusterctl", lines: [...entryLines, ...otherNotRead(recorders.operator)] };
   if (operators.length > 0)
     return { word: "Operator", lines: [...operatorLines, ...otherNotRead(recorders.inventory)] };
-
-  const all = [...recorders.inventory, ...recorders.operator];
-
-  if (notReadYet(input.providers, all)) return { word: "Not known", lines: [PROVIDER_WORDS.notReadYet] };
-
-  const unread = [notReadWhyOf(all), notCoveredWhyOf(all)].flatMap((why) =>
-    why === undefined ? [] : [unreadWords(why)],
-  );
-
   if (unread.length > 0) return { word: "Not known", lines: unread };
 
   // The definitions alone name it only where the Deployments were read whole and none does: a refusal is never a "no"
@@ -818,6 +821,17 @@ function unreadWords(why: NotReadWhy | NotCoveredWhy): string {
     : `The ${listed(why.sources)} were read ${whereRead(why.namespaces)}, and not over the whole cluster: reading the rest takes ${why.permission}.`;
 }
 
+// Why some sources could hold an object that is not known (SPEC-0016, P3, P11): the read does not start, one of them was
+// not read yet, whatever the others say, or some were held back or read in some namespaces alone; none where each was
+// read whole.
+function unreadOf(sources: readonly ProviderSource[], input: ProvidersPartInput): readonly string[] {
+  if (input.servesClusters === false) return [PROVIDER_WORDS.clustersNotServed];
+  if (notReadYet(input.providers, sources)) return [PROVIDER_WORDS.notReadYet];
+  return [notReadWhyOf(sources), notCoveredWhyOf(sources)].flatMap((why) =>
+    why === undefined ? [] : [unreadWords(why)],
+  );
+}
+
 // Why no object gives the version of a provider, from the sources that could (P10): one of them not read yet, whatever
 // the others say, as for Recorded by; the inventory or a kind of the operator held back, the inventory first; one of
 // them read in some namespaces alone; a cluster that serves no `Provider` of `clusterctl`; else no object of the
@@ -868,7 +882,7 @@ function whereRead(namespaces: readonly string[]): string {
 }
 
 // The lines of a tooltip as a cell takes them: none, one sentence, or a list.
-function tooltipOf(lines: readonly string[]): string | readonly string[] | undefined {
+export function tooltipOf(lines: readonly string[]): string | readonly string[] | undefined {
   return lines.length < 2 ? lines[0] : lines;
 }
 
@@ -925,13 +939,15 @@ export function clustersWords(row: ProviderRow): { readonly text: string; readon
 }
 
 // The words of the column Type (P10): the type; "Not known", with why, for a label with no prefix of a type that no
-// object of the inventory or of the operator records.
+// object of the inventory or of the operator records, or, while one could and is not known, why (SPEC-0016, P11).
 export function typeWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
   return row.type === undefined
     ? {
         text: "Not known",
         tooltip:
-          "The label of this provider has no prefix of a type of clusterctl, and no object of the inventory of clusterctl or of the Cluster API Operator records its type.",
+          row.unread.records.length === 0
+            ? "The label of this provider has no prefix of a type of clusterctl, and no object of the inventory of clusterctl or of the Cluster API Operator records its type."
+            : `The label of this provider has no prefix of a type of clusterctl. ${row.unread.records.join(" ")}`,
       }
     : { text: row.type, tooltip: undefined };
 }

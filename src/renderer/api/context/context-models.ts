@@ -452,12 +452,13 @@ export class ProviderDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
 
 // The `Provider` of `clusterctl`, at `clusterctl.cluster.x-k8s.io/v1alpha3`, its one version: an entry of the inventory
 // that `clusterctl` keeps of each provider that it installed, in the namespace of that provider, which the read of the
-// providers reads for the overview alone, for the versions, the types and the namespaces of the providers (SPEC-0006,
-// P3, P10, P20; C2). Its fields stand beside its metadata, at the top of the object, where the constructor of the host
-// copies them (SPEC-0006, H14), and the kind has no status. The model types the four of them, written from the schema of
-// the definition of the release, which requires none of them and gives `type` no closed set of values
-// (`providers.yaml`): the type of a provider is told among those of R2.87 by the functions of the views, whose rows keep
-// every field of each entry (SPEC-0016, P1). It is not in `customResources`, since it has no page (SPEC-0004, P1).
+// providers reads for the overview and for the page of the providers alone, for the versions, the types and the
+// namespaces of the providers (SPEC-0006, P3, P10, P20; SPEC-0016, P13; C2). Its fields stand beside its metadata, at
+// the top of the object, where the constructor of the host copies them (SPEC-0006, H14), and the kind has no status. The
+// model types the four of them, written from the schema of the definition of the release, which requires none of them and
+// gives `type` no closed set of values (`providers.yaml`): the type of a provider is told among those of R2.87 by the
+// functions of the views, whose rows keep every field of each entry (SPEC-0016, P1). It is not in `customResources`,
+// since the page of the providers lists providers and not the objects of a kind (SPEC-0016, P12).
 export interface InventoryFields {
   // The name of the provider, such as `kubeadm` for the bootstrap provider of kubeadm.
   readonly providerName?: string;

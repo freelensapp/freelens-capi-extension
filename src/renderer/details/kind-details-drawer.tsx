@@ -125,8 +125,9 @@ export const NO_LINKS: MessageLinks = {
 };
 
 // The Status section of an object from its row, with the lines of the read of the providers, which the page holds
-// (SPEC-0006, P20): that of the kinds of this shell, and of a control plane of another provider, whose drawer is
-// `control-plane-details-drawer.tsx`.
+// (SPEC-0006, P20): that of the kinds of this shell, of a control plane of another provider, whose drawer is
+// `control-plane-details-drawer.tsx`, and of an object of the operator, in the drawer of its provider,
+// `provider-details-drawer.tsx`.
 export const RowStatusView = observer(({ section }: { section: NodeStatusSection }) => {
   const providers = providersObjects();
 

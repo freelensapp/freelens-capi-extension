@@ -586,8 +586,8 @@ describe("the read of the providers for the restricted identity (SPEC-0006, P20)
 
     expect(DEPLOYMENTS).toEqual({ group, version, plural });
     expect(OPERATOR_KINDS).toEqual(OPERATOR_MODELS.map(kindOfModel));
-    // The inventory of `clusterctl`, which the read reads while the overview holds it (SPEC-0006, P3, P20), at the
-    // version and by the resource of its model.
+    // The inventory of `clusterctl`, which the read reads while the overview or the page of the providers holds it
+    // (SPEC-0006, P3, P20; SPEC-0016, P13), at the version and by the resource of its model.
     expect(INVENTORY).toEqual(kindOfModel(ClusterctlProvider));
     expect(PROVIDERS_READ_KINDS).toEqual([DEPLOYMENTS, ...OPERATOR_KINDS, INVENTORY]);
     expect(PAGE_KINDS.filter((each) => each.group === "operator.cluster.x-k8s.io")).toEqual([]);

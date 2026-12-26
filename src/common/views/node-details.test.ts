@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
-import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, REFUSAL, source } from "../../../test/provider-sources";
+import {
+  operatorOfVersions,
+  providerDeployment,
+  providersOf,
+  READ_NO_DEPLOYMENT,
+  REFUSAL,
+  source,
+} from "../../../test/provider-sources";
 import { at, withCondition, withMetadata } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, ipamObjectsOf, sourceOf } from "../../../test/view-sources";
@@ -31,8 +38,10 @@ import {
   machineSetStatusSection,
   machineStatusSection,
   nodeDetailsOf,
+  operatorStatusSection,
   subjectNodes,
 } from "./node-details";
+import { providerRows } from "./provider-rows";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
@@ -2139,5 +2148,63 @@ describe("the Status section of an IPAddressClaim, from its row (SPEC-0015, P7, 
     expect(deleting.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
     expect(deleting.summary).toMatchObject({ type: "Ready", status: "True" });
     expect(paused.activities.map((activity) => [activity.name, activity.pause])).toContainEqual(["Paused", "cluster"]);
+  });
+});
+
+describe("the Status section of an object of the Cluster API Operator, from the row of its provider (SPEC-0016, The details, 1)", () => {
+  function sectionOf(conditions: Parameters<typeof operatorOfVersions>[4], deletionTimestamp?: string) {
+    const object = operatorOfVersions(
+      "CoreProvider",
+      "cluster-api",
+      "capi-system",
+      { installed: "v1.14.4", wanted: "v1.14.4" },
+      conditions,
+    );
+    const [row] = providerRows({
+      now: CAPTURE,
+      definitions: { state: "read", items: [] },
+      providers: providersOf(
+        source("CoreProvider", [{ ...object, metadata: { ...object.metadata, deletionTimestamp } } as KubeObjectData]),
+      ),
+      controllers: { state: "given", record: {} },
+      clusters: [],
+      machines: [],
+    });
+
+    return operatorStatusSection(row.operators[0]);
+  }
+
+  it("sums it up by its Ready, with its issues and its notes, and names no Cluster and no pause", () => {
+    const section = sectionOf([
+      { type: "PreflightCheckPassed", status: "True" },
+      { type: "ProviderInstalled", status: "False", reason: "ComponentsFetchError" },
+      { type: "ProviderUpgraded", status: "False", reason: "Stale" },
+      { type: "Ready", status: "True", reason: "Available" },
+    ]);
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Degraded" });
+    expect(section.restsOn.text).toBe("Ready: True");
+    expect(section.summary).toMatchObject({ type: "Ready", status: "True", reason: "Available" });
+    expect(section.issues.map((issue) => issue.form === "condition" && issue.type)).toEqual(["ProviderInstalled"]);
+    expect(section.notes).toHaveLength(1);
+    expect(section.notes[0]).toContain("ProviderUpgraded");
+    expect(section.phase).toBeUndefined();
+  });
+
+  it("shows the Ready of one that is being deleted, which has no health to rest on it", () => {
+    const section = sectionOf([{ type: "Ready", status: "True", reason: "Available" }], "2026-12-01T09:00:00Z");
+
+    expect(section.health).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(section.summary).toMatchObject({ type: "Ready", status: "True" });
+  });
+
+  it("says that one with no condition writes no Ready yet, with a health not known", () => {
+    const section = sectionOf([]);
+
+    expect(section.health.mark).toMatchObject({ word: "Unknown" });
+    expect(section.restsOn.text).toBe("Ready, not written yet");
+    expect(section.summary).toBeUndefined();
+    expect(section.issues).toEqual([]);
   });
 });

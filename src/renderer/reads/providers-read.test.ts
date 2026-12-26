@@ -972,7 +972,7 @@ describe("the inventory of clusterctl (P3, P20)", () => {
     inventory([entry("cluster-api", "capi-system", "cluster-api", "CoreProvider", "v1.14.4")]);
   });
 
-  it("has no store while no holder needs it, the overview alone needing it", async () => {
+  it("has no store while no holder needs it, the overview and the page of the providers alone needing it", async () => {
     const built = host.builtStores.length;
 
     hold();
@@ -1041,6 +1041,33 @@ describe("the inventory of clusterctl (P3, P20)", () => {
     expect(providersObjects().inventory).toBeUndefined();
     expect(watchOfDeployments.signal.aborted).toBe(false);
     expect(deployments.loadAll.mock.calls).toHaveLength(1);
+  });
+
+  it("is kept, and not read anew, while one of two holders that need it, the overview and the page of the providers, still holds it, and stops as the second lets it go (SPEC-0016, P13)", async () => {
+    const built = host.builtStores.length;
+    const releaseOverview = hold({ inventory: true });
+
+    await settled();
+
+    const releasePage = hold({ inventory: true });
+
+    await settled();
+
+    const [store] = inventoryStores(built);
+    const watch = (store.subscribe.mock.calls[0][0] as { abortController: AbortController }).abortController;
+
+    releaseOverview();
+    await settled();
+    expect(watch.signal.aborted).toBe(false);
+    expect(providersObjects().inventory).toMatchObject({ state: "read", items: [{}] });
+    expect(inventoryStores(built)).toHaveLength(1);
+    expect(store.loadAll.mock.calls).toHaveLength(1);
+    expect(store.subscribe.mock.calls).toHaveLength(1);
+
+    releasePage();
+    await settled();
+    expect(watch.signal.aborted).toBe(true);
+    expect(providersObjects().inventory).toBeUndefined();
   });
 
   it("keeps one store when a holder that needs it takes the read again before that microtask, as at the second run of an effect", async () => {

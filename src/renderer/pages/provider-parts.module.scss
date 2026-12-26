@@ -1,0 +1,17 @@
+// What the two views of the providers share (SPEC-0006, P10, P15; SPEC-0016, P4, P11). It authors no color.
+
+// A notice over the table of the providers.
+.providersNotice {
+  padding: 0.5em;
+  border-left: 3px solid var(--colorWarning);
+}
+
+// The message of an answer of the cluster, with its lines as written.
+.message {
+  white-space: pre-wrap;
+}
+
+.tooltip {
+  white-space: pre-wrap;
+  text-align: left;
+}

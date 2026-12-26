@@ -248,8 +248,9 @@ export const OTHER_CONTROL_PLANE_DEFINITION = definition(
 // their definition as the chart of Kamaji has it: no label of a contract, and `v1alpha1` served and stored.
 export const TENANT_API = api("TenantControlPlane", "kamaji.clastix.io", "v1alpha1", "tenantcontrolplanes");
 
-// The API of the `Provider` of `clusterctl`, the inventory, which the read of the providers reads for the overview
-// alone (SPEC-0006, P3, P20); registered by a case that needs it, so that no other case builds its store.
+// The API of the `Provider` of `clusterctl`, the inventory, which the read of the providers reads for the overview and
+// for the page of the providers (SPEC-0006, P3, P20; SPEC-0016, P13); registered by a case that needs it, so that no
+// other case builds its store.
 export const INVENTORY_API = api("Provider", "clusterctl.cluster.x-k8s.io", "v1alpha3", "providers");
 
 export function tenantDefinition(versions: readonly { name: string; served: boolean; storage: boolean }[]): HostObject {

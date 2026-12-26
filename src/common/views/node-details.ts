@@ -102,12 +102,14 @@ import type {
   MachineSetRow,
 } from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer, PoolStatusCell } from "./machine-pool-cells";
+import type { ProviderOperatorObject } from "./provider-rows";
 import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
 
 const CORE = "cluster.x-k8s.io";
 const IPAM = "ipam.cluster.x-k8s.io";
+const OPERATOR = "operator.cluster.x-k8s.io";
 
 // A link to a node of the tree, by its identity, with the words that it shows.
 export interface NodeLink {
@@ -809,6 +811,24 @@ export function ipAddressClaimStatusSection(row: IPAddressClaimRow): NodeStatusS
     ...section,
     restsOn: { text: address === undefined ? IP_ADDRESS_WORDS.noAddress : `IPAddress ${address}`, tooltip: [] },
   };
+}
+
+// The Status section of an object of the Cluster API Operator, from the row of its provider (SPEC-0016, "The details",
+// 1): that of a node of the tree, with `Ready` as the condition that sums it up. The row holds no field of its spec but
+// its version (SPEC-0016, P9), so the section is given its identity alone, and the kind has no pause and no Cluster.
+export function operatorStatusSection(object: ProviderOperatorObject): NodeStatusSection {
+  const { kind, name, namespace, status, conditions } = object;
+
+  return rowStatusSection(
+    {
+      group: OPERATOR,
+      kind,
+      name,
+      object: { apiVersion: `${OPERATOR}/v1alpha2`, kind, metadata: { name, namespace } },
+    },
+    { status, conditions, pending: false, cluster: "not-found" },
+    "Ready",
+  );
 }
 
 // The Machine of a node, with what the tree computed for it (SPEC-0008, P1): its row, and the nodes of the tree of the

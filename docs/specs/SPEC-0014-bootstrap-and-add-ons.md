@@ -419,7 +419,7 @@ an unknown value.
 one and SPEC-0015 to SPEC-0017: a message that can repeat a text that a user
 wrote is shown, cut as the table says in one place of the code, the function
 `shownMessage` of `src/common/status/shown-message.ts`. The model calls it where
-it reads a condition (`src/common/status/conditions.ts:214`), before the parser,
+it reads a condition (`src/common/status/conditions.ts:223`), before the parser,
 and `src/common/views/events.ts` where it reads the message of an Event
 (SPEC-0017, P3). So it holds in every view of the extension, the overview
 included:
@@ -428,12 +428,30 @@ included:
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Of any object, a line that holds "Failed to prepare spec.files:": the KubeadmConfig, the Machine or the MachinePool that mirrors it (SPEC-0010, P15), what sums up that Machine | The line up to the colon, then "(the rest is not shown: it can quote a file)". The lines that follow go too while they are more indented, or, when those words open the line or its bullet, while they are no less indented: they are the same message (fact 16) |
 | Of a deprecated condition with the reason `DataSecretGenerationFailed`                                                                                                          | "(not shown: it can quote a file)" in the place of the whole                                                                                                                                                                                                     |
-| Of an ExtensionConfig (SPEC-0015, P14) or of a kind of the operator (SPEC-0016, P7)                                                                                             | Each address, from its scheme to the next space or quote, as its scheme, its host and its port, or as its scheme alone when it does not parse; the rest as written                                                                                               |
+| Of an ExtensionConfig (SPEC-0015, P14) or of a kind of the operator (SPEC-0016, P7)                                                                                             | Each address as its scheme, its host and its port, or as its scheme alone when it does not parse or when an `@` follows its host, by the amendment under this table; the rest as written                                                                         |
 | Of an Event with the reason `FailedInitialization` or `FailedScaleUp`, whoever writes it (SPEC-0017, P4)                                                                        | "Not shown: it can repeat the kubeadm configuration of the control plane. The details of the host show it." in the place of the whole                                                                                                                            |
 
+**Amended**, as the maintainer decided on 2026-12-26, with the second pull
+request of SPEC-0016: the paragraph below, and, in the third row, the scheme
+alone when an `@` follows the host. As decided on 2026-12-25, that row took each
+address from its scheme to the next space or quote ("Notes and deviations", with
+what the change costs and what can still show).
+
+An address goes from its scheme to the quote that closes the one before it,
+spaces included, and to the end of the line where none does; with no quote
+before it, to the next space or quote. A quote that is escaped, or that an `@`
+follows before the next space or quote, does not close it. An `@` after the
+first `/`, `?` or `#`, but for that of a digest, as `@sha256:`, leaves the scheme
+alone, since a user or a password with one of those signs not escaped would show
+as the host. After "invalid port", "invalid URL escape" and "invalid character"
+the text in quotes reads "(not shown)": there the library repeats a piece of the
+address that it refused.
+
 The function comes with the first pull request, of the four specs, that needs a
-row, and the others add theirs. It departs from SPEC-0003, P27, which shows a
-message as the project wrote it.
+row, and the others add theirs. Built so far: the row of an Event, with the
+first pull request of SPEC-0017, and, of the third row, the kinds of the
+operator, with the second of SPEC-0016. It departs from SPEC-0003, P27, which
+shows a message as the project wrote it.
 
 ### The states that are not the happy one
 
@@ -664,3 +682,31 @@ delegation for M2, and approved with the spec. Beside them:
   line by line, the types being read instead. That a binding goes when the last
   set that owns it goes (fact 10) is inferred from its owner references. The
   Cluster API Operator has nothing of these kinds.
+
+Amended on 2026-12-26, with the second pull request of SPEC-0016. The first two
+points change the third row of the table of P12, as the maintainer decided on
+2026-12-26; the third says what the rule leaves:
+
+- **Where an address ends, and when its host does not show** (P12): the rule was
+  "from its scheme to the next space or quote, as its scheme, its host and its
+  port". The operator writes in quotes the address that it could not parse
+  (operator:util/util.go:141-145), the case in which a user or a password holds a
+  space, a `/`, a `?` or a `#` that is not escaped, and that rule left a part of
+  it on screen. The amendment errs on the safe side: an address with
+  an `@` in its path, as that of a list of a Go proxy, loses its host.
+- **The piece of an address after its error** (P12): `clusterctl` repeats the
+  error of the library that parses the address
+  (`cluster-api-v1.15.1:cmd/clusterctl/client/config/providers_client.go:611`),
+  which can quote the start of a password as a port.
+- **What can still show** (P12), each case run through the function, none seen in
+  a message of a cluster:
+  - an address with no quotes around it ends at the next space: what follows a
+    space in its user or in its password stays, and what stands before a space
+    in its user reads as the host;
+  - a quote that is not escaped in a user or in a password ends the address when
+    a space comes between it and the `@`, or another quote where quotes stand
+    around the address: what follows it stays;
+  - an error can name on its own, outside any address, the host that it looked
+    for, as `lookup <host>: no such host`: that is the start of a user, or the
+    whole of it, where a `/`, a `?` or a `#` is not escaped in the user or in
+    the password.

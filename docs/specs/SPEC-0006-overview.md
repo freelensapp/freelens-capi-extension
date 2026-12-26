@@ -857,8 +857,9 @@ while it is mounted and shares with every other view of the frame (P20).
     (SPEC-0004, P1), its store built with the API that the host registered for
     it, with no label selector: every object of the kind is an entry of the
     inventory (C2), and the one of the fixtures carries no label (C1), which a
-    selector would leave out; it is read only while the overview holds the read,
-    since no other view shows the inventory (P20);
+    selector would leave out; it is read only while the overview, or the page of
+    the providers of SPEC-0016, holds the read, since no other view shows the
+    inventory (P20);
   - the seven kinds of the operator, with their models and the APIs that the
     host registered for them, with no label selector, every object of them
     standing for a provider (R2.88; SPEC-0003, P14);
@@ -1067,8 +1068,9 @@ its list; and the extension reads through the connection of the host (kit,
 Clusters (README, "Permissions"), and those of the read of the providers, which
 every view makes (P20): `list` and `watch`, over the whole cluster, on the kinds
 of `operator.cluster.x-k8s.io` and on `deployments` of `apps`, and, for the
-overview alone, on `providers` of `clusterctl.cluster.x-k8s.io` (R6.4), which
-no other view asks for (P20); the README says so in the same pull request.
+overview and the page of the providers (SPEC-0016, P13), on `providers` of
+`clusterctl.cluster.x-k8s.io` (R6.4), which no other view asks for (P20); the
+README says so in the same pull request.
 When the user goes from the overview to the page of the Clusters, the
 host loads the namespaces of the filter again for the stores of that page, as it
 does between any two of its lists, since the layout subscribes as it mounts and
@@ -1135,12 +1137,13 @@ the code of the extension on `main`:
   whose delay the probe saw reach 42 ms where the microtask took at most 37.6 ms
   (H17); and a unit case reaches it by awaiting a promise, with no fake timer. A
   holder says what it needs: every view the Deployments and the kinds of the
-  operator, and the overview the `Provider` of `clusterctl` too, whose store
-  starts as the overview takes the read and stops alone as it lets go, as a
+  operator, and the overview and the page of the providers (SPEC-0016, P13) the
+  `Provider` of `clusterctl` too, whose store starts as the first of them takes
+  the read and stops alone as the last lets go, as a
   store of the read of one Cluster starts and stops alone
   (`src/renderer/reads/cluster-namespace-read.ts:17-22, 694-711`). So no view
-  but the overview asks for the permission on the inventory, or shows a refusal
-  of it.
+  but these two asks for the permission on the inventory, or shows a refusal of
+  it.
 - **How a context takes it.** `ContextObjects` of `src/common/views/context.ts`
   loses `operator`, the objects of the operator in the namespaces of the filter,
   and gains what the read of the providers holds, as plain data: its
@@ -5233,3 +5236,23 @@ stays:
     one of those objects does. The rule of the availability is unchanged;
   - `ClusterctlProvider` types the deprecated `watchedNamespace` too, which a row
     now keeps and which the overview does not show.
+- Changed by SPEC-0016, P13, on 2026-12-26, with its second pull request. Where
+  this spec says that the inventory is read while the overview holds the read
+  (P3, P20, and the notes above), the page of the providers holds it too:
+  - the page takes `holdProvidersRead({ inventory: true })` as it mounts and
+    lets it go as it unmounts, as the overview does. The holders were counted
+    already, so the code of the read does not change: the store of the inventory
+    starts with the first of the two, stays while one of them holds it, with no
+    second list, and stops as the last lets it go;
+  - the cell of the controller, the words of a cell and the notice of the
+    providers live in `src/renderer/pages/provider-parts.tsx`, which both pages
+    import. The overview draws what it drew;
+  - a notice of the providers stands over the table of that page too, whose rows
+    come from this read; over any other list, and over a tree, there is still
+    none (P20);
+  - the column Clusters of that page reads 0, with why, for a provider that
+    serves no Cluster, while that of the overview keeps its N/A (P10):
+    SPEC-0016, "Notes and deviations", says why;
+  - the tooltip of a type not known (P10) gives, while the inventory or a kind of
+    the operator was not read whole, why, and no more that no object of theirs
+    records the type, in the overview too (SPEC-0016, P11).

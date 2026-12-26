@@ -29,8 +29,6 @@ declare const classNames: {
   readonly number: "number";
   readonly nameButton: "nameButton";
   readonly namespaceText: "namespaceText";
-  readonly providersNotice: "providersNotice";
-  readonly message: "message";
   readonly filter: "filter";
   readonly filterButton: "filterButton";
   readonly list: "list";

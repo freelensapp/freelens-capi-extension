@@ -426,15 +426,17 @@ Of the settings the keys and never a value, and of a URL no part but its host an
 2026-12-25. By the decision of the same day for four specs, the message of `Discovered` is shown, cut in one place of
 the code, the function `shownMessage` of `src/common/status/shown-message.ts` (SPEC-0014, P12), which the model calls
 where it reads a condition: each address shows its scheme, its host and its port alone, the rest as written (fact 9).
+Where an address ends, and when its scheme alone shows, was amended, as the maintainer decided on 2026-12-26; a part of
+a user or of a password can still show, in the cases that SPEC-0014 lists (P12, "Notes and deviations").
 
 So no view, tooltip, search field, test id, log or error of the extension holds a value of the settings, the path of a
-service, the user name, the password, the path, the query or the fragment of a URL, or the bytes of a bundle. The
-drawer of the host that holds the panel still shows the manifest of `kubectl` and the message as written, which the
-extension cannot change (SPEC-0005, P20). The proof: `src/renderer/read-only.test.ts` fails when another module reads
-or declares a member `clientConfig` or `settings`, by the patterns that it has for the variables of a class; the
-fixtures plant a text of their own, a marker, in each place that these rules hide (P15), and the unit tests and the
-sessions assert that no marker is in what the extension renders; the sessions record the requests of the frame and
-assert no write, no Secret, no Service and no other version (SPEC-0004, "Tests", "Safety").
+service, the user name, the password, the path, the query or the fragment of a URL, or the bytes of a bundle, but for
+those cases in the message. The drawer of the host that holds the panel still shows the manifest of `kubectl` and the
+message as written, which the extension cannot change (SPEC-0005, P20). The proof: `src/renderer/read-only.test.ts`
+fails when another module reads or declares a member `clientConfig` or `settings`, by the patterns that it has for the
+variables of a class; the fixtures plant a text of their own, a marker, in each place that these rules hide (P15), and
+the unit tests and the sessions assert that no marker is in what the extension renders; the sessions record the requests
+of the frame and assert no write, no Secret, no Service and no other version (SPEC-0004, "Tests", "Safety").
 
 ## Tests
 

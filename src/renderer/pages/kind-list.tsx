@@ -23,7 +23,9 @@
 // page, which keeps the rules, but those of the chip, which every page draws alike: `filter-chip.module.scss` has them.
 // Which objects are of a Cluster, and which Clusters of a ClusterClass, `src/common/views/cluster-filter.ts` says. The
 // page of the Clusters (SPEC-0004) takes the chip and the customizer of the header from here (SPEC-0012, P4). The two
-// pages of SPEC-0009 share the whole body of their list, `replica-list.tsx`, over this module.
+// pages of SPEC-0009 share the whole body of their list, `replica-list.tsx`, over this module. The page of the providers
+// (SPEC-0016), whose rows are no objects of a kind, takes from here the head of a column, the state before the list and
+// the cells of the activities, of the health and of the headline.
 
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
@@ -509,11 +511,26 @@ export function LinesCellView({
 }
 
 // The activities, on one line, with every activity, its state, its duration and, when the model says it, why it reads
-// Unknown, in the tooltip of the cell.
-export function ActivityCellView({ cell, cellTestId }: { cell: ActivityCell; cellTestId: string }) {
+// Unknown, in the tooltip of the cell, followed by what the page adds to it, its `children`.
+export function ActivityCellView({
+  cell,
+  children,
+  cellTestId,
+}: {
+  cell: ActivityCell;
+  children?: ReactNode;
+  cellTestId: string;
+}) {
   return (
     <MarksCell
-      tooltip={cell.marks.map((mark, index) => <MarkLine key={`${mark.word}-${index}`} mark={mark} />)}
+      tooltip={
+        <>
+          {cell.marks.map((mark, index) => (
+            <MarkLine key={`${mark.word}-${index}`} mark={mark} />
+          ))}
+          {children}
+        </>
+      }
       data-testid={`${cellTestId}-activities`}
     >
       {cell.marks.map((mark, index) => (

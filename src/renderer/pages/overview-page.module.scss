@@ -162,16 +162,6 @@
   text-overflow: ellipsis;
 }
 
-// The notices of the part of the providers, over its table (P15).
-.providersNotice {
-  padding: 0.5em;
-  border-left: 3px solid var(--colorWarning);
-}
-
-.message {
-  white-space: pre-wrap;
-}
-
 // The buttons of the filter of the list (P7), toggles, the one of the value shown pressed.
 .filter {
   flex: 0 0 auto;

@@ -43,3 +43,188 @@ describe("the message of an event (SPEC-0017, P4)", () => {
     expect(shownMessage({ of: "event", reason: "FailedDrainNode" }, message)).toBe(message);
   });
 });
+
+// The addresses are made up, as the operator repeats that of its `fetchConfig` in the text of an error (SPEC-0016, fact
+// 9).
+describe("the message of a condition of a kind of the operator (SPEC-0014, P12; SPEC-0016, P7)", () => {
+  const shown = (message: string) => shownMessage({ of: "operator" }, message);
+
+  it.each([
+    [
+      "a user, a password, a path, a query and a fragment",
+      "failed to get https://reader:made-up@git.example:8443/team/components?token=made-up#part from the source",
+      "failed to get https://git.example:8443 from the source",
+    ],
+    ["a user alone", "failed to get https://made-up@git.example/x now", "failed to get https://git.example now"],
+    [
+      "another scheme, with a port",
+      "cannot pull oci://registry.example:5000/a/b:v1 now",
+      "cannot pull oci://registry.example:5000 now",
+    ],
+    ["the default port of its scheme", "GET https://git.example:443/a 404", "GET https://git.example 404"],
+    [
+      "two addresses in one message",
+      "https://a.example/one redirects to http://b.example:81/two?x=1",
+      "https://a.example redirects to http://b.example:81",
+    ],
+    [
+      "double quotes around it, as Go writes the error of an address",
+      'Get "https://git.example/a?token=made-up": dial tcp: connection refused',
+      'Get "https://git.example": dial tcp: connection refused',
+    ],
+    [
+      "a sign of the user in its path, which ends no user",
+      "cannot pull oci://registry.example/a@sha256:made-up now",
+      "cannot pull oci://registry.example now",
+    ],
+    ["single quotes around it", "no asset at 'https://git.example/a' yet", "no asset at 'https://git.example' yet"],
+    ["backquotes around it", "no asset at `https://git.example/a` yet", "no asset at `https://git.example` yet"],
+    [
+      "a quote in its password, no part of which is left",
+      "failed to get https://reader:made'up\"made-up@git.example/a now",
+      "failed to get https://git.example now",
+    ],
+    [
+      "a backslash in its password, which some addresses end the host at",
+      "failed to get https://reader:12\\made-up@git.example/a now",
+      "failed to get https://git.example now",
+    ],
+    ["a port that is no number", "failed to get https://git.example:made-up/a now", "failed to get https:// now"],
+    ["no host", "cannot read file:///etc/made-up now", "cannot read file:// now"],
+    // The mark of the sentence is a part of the address until the next space, and is cut with it.
+    ["a full stop after it", "failed to get https://git.example/a?b=c.", "failed to get https://git.example"],
+    [
+      "a comma after it",
+      "failed to get https://git.example/a, then stopped",
+      "failed to get https://git.example then stopped",
+    ],
+    ["a parenthesis after it", "failed (https://git.example/a) twice", "failed (https://git.example twice"],
+    // The operator writes with its quotes the address that it could not parse, a space and a sign not escaped among it.
+    [
+      "a space in its password, between quotes",
+      'failed to parse repository url "https://reader:made up@git.example/a"',
+      'failed to parse repository url "https://git.example"',
+    ],
+    [
+      "a space in its user, between quotes, and words after them",
+      "no asset at 'https://made up@git.example/a' yet",
+      "no asset at 'https://git.example' yet",
+    ],
+    [
+      "a quote that is escaped in its password, between quotes",
+      String.raw`parse "https://reader:made\" up@git.example/a": no`,
+      'parse "https://git.example": no',
+    ],
+    [
+      "a backslash that is escaped at its end, which escapes no quote",
+      String.raw`parse "https://git.example/a\\": made up`,
+      'parse "https://git.example": made up',
+    ],
+    [
+      "a quote that is not escaped in its password, between quotes",
+      'parse "https://reader:made"up@git.example/a": no',
+      'parse "https://git.example": no',
+    ],
+    [
+      "quotes inside a quoted text",
+      String.raw`said "parse \"https://reader:made\\\" up@git.example/a\": no"`,
+      String.raw`said "parse \"https://git.example\": no"`,
+    ],
+    [
+      "the quote of the text around it, which closes it too",
+      String.raw`said "parse \"https://git.example/a" then x`,
+      String.raw`said "parse \"https://git.example" then x`,
+    ],
+    [
+      "a quote that nothing closes, to the end of its line",
+      'parse "https://reader:made up@git.example/a\nnext',
+      'parse "https://git.example\nnext',
+    ],
+    [
+      "another text in quotes after it, with a sign of a user",
+      '"https://a.example","x@b.example"',
+      '"https://a.example","x@b.example"',
+    ],
+    [
+      "a slash in its password, whose start would read as a port",
+      "get https://reader:12/made-up@git.example/a now",
+      "get https:// now",
+    ],
+    [
+      "a slash in its user, whose start would read as the host",
+      "get https://made/up@git.example/a now",
+      "get https:// now",
+    ],
+    ["a question mark in its user", "get https://made?up@git.example/a now", "get https:// now"],
+    ["a number sign in its user", "get https://made#up@git.example/a now", "get https:// now"],
+    ["a slash and then a quote in its password", 'get https://reader:12/made"up@git.example/a now', "get https:// now"],
+    ["a user before the digest of an image", "pull oci://made/up@registry.example/a@sha256:0f now", "pull oci:// now"],
+    [
+      "a piece of it that the library quotes after it, the port",
+      'parse "https://reader:made-up/x@git.example/a": invalid port ":made-up" after host',
+      'parse "https://": invalid port (not shown) after host',
+    ],
+    [
+      "a piece of it that the library quotes after it, an escape",
+      'parse "https://reader:%zz@git.example/a": invalid URL escape "%zz"',
+      'parse "https://git.example": invalid URL escape (not shown)',
+    ],
+    [
+      "a piece of it that the library quotes after it, a character, inside a quoted text",
+      String.raw`said "parse \"https://a<b/c\": invalid character \"<\" in host name"`,
+      String.raw`said "parse \"https://\": invalid character (not shown) in host name"`,
+    ],
+  ])("cuts an address to its scheme, its host and its port, or to its scheme alone: %s", (_what, message, cut) => {
+    expect(shown(message)).toBe(cut);
+  });
+
+  // The limits of the rule, which SPEC-0014 ("Notes and deviations", "What can still show") and the README declare: a
+  // change of the function that cuts one of these changes what they say.
+  it.each([
+    [
+      "what follows a space in its password, with no quotes around it",
+      "get https://reader:made up@git.example/a now",
+      "get https:// up@git.example/a now",
+    ],
+    [
+      "the whole of it, with no quotes around it and a space in its user, whose start reads as the host",
+      "get https://made up:made-up@git.example/a now",
+      "get https://made up:made-up@git.example/a now",
+    ],
+    [
+      "what follows a quote and a space in its password, with no quotes around it",
+      'get https://reader:made"u p@git.example/a now',
+      'get https://"u p@git.example/a now',
+    ],
+    [
+      "what follows a quote and a space in its password, between quotes",
+      'parse "https://reader:made"u p@git.example/a": no',
+      'parse "https://"u p@git.example/a": no',
+    ],
+    [
+      "what follows two quotes in its password, between quotes",
+      'parse "https://reader:made"u"p@git.example/a": no',
+      'parse "https://"u"p@git.example/a": no',
+    ],
+    [
+      "the start of its user, which an error names on its own as the host that it looked for",
+      'Get "https://made/up@git.example/a": dial tcp: lookup made: no such host',
+      'Get "https://": dial tcp: lookup made: no such host',
+    ],
+  ])("can still show %s", (_what, message, cut) => {
+    expect(shown(message)).toBe(cut);
+  });
+
+  it("cuts an address on another line, and keeps the lines", () => {
+    expect(shown("* first\n  * https://git.example/a\n* last: b://")).toBe(
+      "* first\n  * https://git.example\n* last: b://",
+    );
+  });
+
+  it.each(["waiting for the core provider: no address here", "a//b and c:/d are no address", ""])(
+    "shows %j, which has no address, as written",
+    (message) => {
+      expect(shown(message)).toBe(message);
+    },
+  );
+});
