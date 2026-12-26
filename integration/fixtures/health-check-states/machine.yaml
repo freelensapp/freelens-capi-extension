@@ -1,0 +1,1967 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    health-check: no-owner
+  name: freelens-capi-health-check-states-alone
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-health-check-states
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-alone
+    dataSecretName: freelens-capi-health-check-states-alone
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-alone
+  providerID: docker:////freelens-capi-health-check-states-alone
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-alone
+    type: Hostname
+  - address: 172.19.0.31
+    type: InternalIP
+  - address: 172.19.0.31
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: |-
+      * NodeHealthy: Node freelens-capi-health-check-states-alone has been deleted while the Machine still exists
+      * HealthCheckSucceeded:
+        * Health check failed:
+            * Node freelens-capi-health-check-states-alone has been deleted
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: Node freelens-capi-health-check-states-alone has been deleted while the Machine still exists
+    observedGeneration: 1
+    reason: NodeDeleted
+    status: "False"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: Node freelens-capi-health-check-states-alone has been deleted while the Machine still exists
+    observedGeneration: 1
+    reason: NodeDeleted
+    status: "False"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: |-
+      Health check failed:
+        * Node freelens-capi-health-check-states-alone has been deleted
+    observedGeneration: 1
+    reason: NodeDeleted
+    status: "False"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:53:00Z"
+    message: Waiting for remediation
+    observedGeneration: 1
+    reason: WaitingForRemediation
+    status: "False"
+    type: OwnerRemediated
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:53:00Z"
+        reason: NodeNotFound
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:53:00Z"
+        reason: NodeNotFound
+        severity: Warning
+        status: "False"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:53:00Z"
+        reason: NodeNotFound
+        severity: Error
+        status: "False"
+        type: NodeHealthy
+      - lastTransitionTime: "2025-12-31T23:53:00Z"
+        reason: WaitingForRemediation
+        severity: Warning
+        status: "False"
+        type: OwnerRemediated
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: c1db7cf1018753e441442ce1ed8d40d4
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: c1db7cf1018753e441442ce1ed8d40d4
+  nodeRef:
+    name: freelens-capi-health-check-states-alone
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  annotations:
+    pre-terminate.delete.hook.machine.cluster.x-k8s.io/kcp-cleanup: ""
+  creationTimestamp: "2025-12-31T23:00:06Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-health-check-states-control-plane
+  name: freelens-capi-health-check-states-control-plane-w7nqd
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: KubeadmControlPlane
+    name: freelens-capi-health-check-states-control-plane
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-control-plane-w7nqd
+    dataSecretName: freelens-capi-health-check-states-control-plane-w7nqd
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-control-plane-w7nqd
+  providerID: docker:////freelens-capi-health-check-states-control-plane-w7nqd
+  readinessGates:
+  - conditionType: NodeKubeadmLabelsAndTaintsSet
+  - conditionType: APIServerPodHealthy
+  - conditionType: ControllerManagerPodHealthy
+  - conditionType: SchedulerPodHealthy
+  - conditionType: EtcdPodHealthy
+  - conditionType: EtcdMemberHealthy
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-control-plane-w7nqd
+    type: Hostname
+  - address: 172.19.0.19
+    type: InternalIP
+  - address: 172.19.0.19
+    type: ExternalIP
+  certificatesExpiryDate: "2026-12-31T23:00:21Z"
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:00:07Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: UpToDate
+  - lastTransitionTime: "2025-12-31T23:00:10Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:00:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:00:58Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:00:58Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:00:40Z"
+    message: ""
+    observedGeneration: 1
+    reason: Set
+    status: "True"
+    type: NodeKubeadmLabelsAndTaintsSet
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Running
+    status: "True"
+    type: EtcdPodHealthy
+  - lastTransitionTime: "2025-12-31T23:00:40Z"
+    message: ""
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: EtcdMemberHealthy
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Running
+    status: "True"
+    type: APIServerPodHealthy
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Running
+    status: "True"
+    type: ControllerManagerPodHealthy
+  - lastTransitionTime: "2025-12-31T23:00:59Z"
+    message: ""
+    observedGeneration: 1
+    reason: Running
+    status: "True"
+    type: SchedulerPodHealthy
+  - lastTransitionTime: "2025-12-31T23:00:08Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:00:07Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:00:08Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:00:11Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:00:59Z"
+        status: "True"
+        type: APIServerPodHealthy
+      - lastTransitionTime: "2025-12-31T23:00:11Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:00:59Z"
+        status: "True"
+        type: ControllerManagerPodHealthy
+      - lastTransitionTime: "2025-12-31T23:00:40Z"
+        status: "True"
+        type: EtcdMemberHealthy
+      - lastTransitionTime: "2025-12-31T23:00:59Z"
+        status: "True"
+        type: EtcdPodHealthy
+      - lastTransitionTime: "2025-12-31T23:00:33Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:00:58Z"
+        status: "True"
+        type: NodeHealthy
+      - lastTransitionTime: "2025-12-31T23:00:59Z"
+        status: "True"
+        type: SchedulerPodHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:00:39Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: 6ec2a4c018ae851529cc7b25989d897a
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 6ec2a4c018ae851529cc7b25989d897a
+  nodeRef:
+    name: freelens-capi-health-check-states-control-plane-w7nqd
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: at-the-bound
+  name: freelens-capi-health-check-states-workers-bk4zt
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-bk4zt
+    dataSecretName: freelens-capi-health-check-states-workers-bk4zt
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-bk4zt
+  providerID: docker:////freelens-capi-health-check-states-workers-bk4zt
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-bk4zt
+    type: Hostname
+  - address: 172.19.0.20
+    type: InternalIP
+  - address: 172.19.0.20
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: HealthCheckSucceeded
+    status: "True"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: a3401442ae98aa45af3e727340a45664
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: a3401442ae98aa45af3e727340a45664
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-bk4zt
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    external-remediation: "true"
+    health-check: at-the-bound
+  name: freelens-capi-health-check-states-workers-c7fpx
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-c7fpx
+    dataSecretName: freelens-capi-health-check-states-workers-c7fpx
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-c7fpx
+  providerID: docker:////freelens-capi-health-check-states-workers-c7fpx
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-c7fpx
+    type: Hostname
+  - address: 172.19.0.21
+    type: InternalIP
+  - address: 172.19.0.21
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:54:57Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: |-
+      * NodeHealthy:
+        * Node.AllConditions: Kubelet stopped posting node status.
+      * HealthCheckSucceeded:
+        * Health check failed:
+            * Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:54:57Z"
+    message: "* Node.AllConditions: Kubelet stopped posting node status."
+    observedGeneration: 1
+    reason: NodeHealthyUnknown
+    status: Unknown
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:54:57Z"
+    message: "* Node.Ready: Kubelet stopped posting node status."
+    observedGeneration: 1
+    reason: NodeReadyUnknown
+    status: Unknown
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: |-
+      Health check failed:
+        * Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s
+    observedGeneration: 1
+    reason: UnhealthyNode
+    status: "False"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: Waiting for remediation
+    observedGeneration: 1
+    reason: WaitingForRemediation
+    status: "False"
+    type: OwnerRemediated
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: ""
+    observedGeneration: 1
+    reason: WaitingForRemediation
+    status: "False"
+    type: ExternallyRemediated
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:58Z"
+        message: Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s
+        reason: UnhealthyNode
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:58Z"
+        message: Condition Ready on Node is reporting status Unknown with reason NodeStatusUnknown for more than 5m0s
+        reason: UnhealthyNode
+        severity: Warning
+        status: "False"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:54:57Z"
+        message: |-
+          Node condition MemoryPressure is Unknown. Node condition DiskPressure is Unknown. Node condition PIDPressure is Unknown. Node condition Ready is Unknown
+        reason: NodeConditionsFailed
+        status: Unknown
+        type: NodeHealthy
+      - lastTransitionTime: "2025-12-31T23:59:58Z"
+        reason: WaitingForRemediation
+        severity: Warning
+        status: "False"
+        type: OwnerRemediated
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: 74e3bbbe82854f08c2f866a44c900578
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 74e3bbbe82854f08c2f866a44c900578
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-c7fpx
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: at-the-bound
+  name: freelens-capi-health-check-states-workers-g5rnd
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-g5rnd
+    dataSecretName: freelens-capi-health-check-states-workers-g5rnd
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-g5rnd
+  providerID: docker:////freelens-capi-health-check-states-workers-g5rnd
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-g5rnd
+    type: Hostname
+  - address: 172.19.0.22
+    type: InternalIP
+  - address: 172.19.0.22
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:58:00Z"
+    message: |-
+      * NodeHealthy:
+        * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:58:00Z"
+    message: |-
+      * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+    observedGeneration: 1
+    reason: NodeNotHealthy
+    status: "False"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:58:00Z"
+    message: |-
+      * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+    observedGeneration: 1
+    reason: NodeNotReady
+    status: "False"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: HealthCheckSucceeded
+    status: "True"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:58:00Z"
+        message: Node condition Ready is False
+        reason: NodeConditionsFailed
+        severity: Warning
+        status: "False"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: 95ba0d9361b5d9eff8400d9fb4954ecd
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 95ba0d9361b5d9eff8400d9fb4954ecd
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-g5rnd
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  annotations:
+    cluster.x-k8s.io/skip-remediation: ""
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: at-the-bound
+  name: freelens-capi-health-check-states-workers-h8wqj
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-h8wqj
+    dataSecretName: freelens-capi-health-check-states-workers-h8wqj
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-h8wqj
+  providerID: docker:////freelens-capi-health-check-states-workers-h8wqj
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-h8wqj
+    type: Hostname
+  - address: 172.19.0.23
+    type: InternalIP
+  - address: 172.19.0.23
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: 7c30e0d21d4f7ec7498009d9abd4258b
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 7c30e0d21d4f7ec7498009d9abd4258b
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-h8wqj
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: above-the-limit
+  name: freelens-capi-health-check-states-workers-j2vmc
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-j2vmc
+    dataSecretName: freelens-capi-health-check-states-workers-j2vmc
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-j2vmc
+  providerID: docker:////freelens-capi-health-check-states-workers-j2vmc
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-j2vmc
+    type: Hostname
+  - address: 172.19.0.24
+    type: InternalIP
+  - address: 172.19.0.24
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: HealthCheckSucceeded
+    status: "True"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: e3fbb102ec9dd309da5ad1b12b9d16bf
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: e3fbb102ec9dd309da5ad1b12b9d16bf
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-j2vmc
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:45:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: above-the-limit
+  name: freelens-capi-health-check-states-workers-l6tkd
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-l6tkd
+    dataSecretName: freelens-capi-health-check-states-workers-l6tkd
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-l6tkd
+  providerID: docker:////freelens-capi-health-check-states-workers-l6tkd
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-l6tkd
+    type: Hostname
+  - address: 172.19.0.25
+    type: InternalIP
+  - address: 172.19.0.25
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:55:16Z"
+    message: |-
+      * NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-l6tkd to exist
+      * HealthCheckSucceeded:
+        * Health check failed:
+            * Node failed to report startup in 10m0s
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:45:03Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:45:15Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-l6tkd to exist
+    observedGeneration: 1
+    reason: InspectionFailed
+    status: Unknown
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-l6tkd to exist
+    observedGeneration: 1
+    reason: InspectionFailed
+    status: Unknown
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:55:16Z"
+    message: |-
+      Health check failed:
+        * Node failed to report startup in 10m0s
+    observedGeneration: 1
+    reason: NodeStartupTimeout
+    status: "False"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:45:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:55:16Z"
+        message: Node failed to report startup in 10m0s
+        reason: NodeStartupTimeout
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:45:03Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:55:16Z"
+        message: Node failed to report startup in 10m0s
+        reason: NodeStartupTimeout
+        severity: Warning
+        status: "False"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:45:15Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:45:14Z"
+        message: Waiting for a node with matching ProviderID to exist
+        reason: NodeProvisioning
+        severity: Warning
+        status: "False"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:45:14Z"
+  observedGeneration: 1
+  phase: Provisioned
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  annotations:
+    cluster.x-k8s.io/remediate-machine: ""
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: above-the-limit
+  name: freelens-capi-health-check-states-workers-m9xhs
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-m9xhs
+    dataSecretName: freelens-capi-health-check-states-workers-m9xhs
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-m9xhs
+  providerID: docker:////freelens-capi-health-check-states-workers-m9xhs
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-m9xhs
+    type: Hostname
+  - address: 172.19.0.26
+    type: InternalIP
+  - address: 172.19.0.26
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:50:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:50:00Z"
+    message: "* HealthCheckSucceeded: Health check failed: marked for remediation via cluster.x-k8s.io/remediate-machine annotation"
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:50:00Z"
+    message: "Health check failed: marked for remediation via cluster.x-k8s.io/remediate-machine annotation"
+    observedGeneration: 1
+    reason: HasRemediateAnnotation
+    status: "False"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:50:00Z"
+        message: Marked for remediation via remediate-machine annotation
+        reason: HasRemediateMachineAnnotation
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:50:00Z"
+        message: Marked for remediation via remediate-machine annotation
+        reason: HasRemediateMachineAnnotation
+        severity: Warning
+        status: "False"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: 25e3d5cd26d25a534955fd16431d5ff2
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 25e3d5cd26d25a534955fd16431d5ff2
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-m9xhs
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  deletionTimestamp: "2025-12-31T23:59:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: above-the-limit
+  name: freelens-capi-health-check-states-workers-n4bgw
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-n4bgw
+    dataSecretName: freelens-capi-health-check-states-workers-n4bgw
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-n4bgw
+  providerID: docker:////freelens-capi-health-check-states-workers-n4bgw
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-n4bgw
+    type: Hostname
+  - address: 172.19.0.27
+    type: InternalIP
+  - address: 172.19.0.27
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:00Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:00Z"
+    message: "* Deleting: Machine deletion in progress, stage: DrainingNode"
+    observedGeneration: 2
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 2
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: HealthCheckSucceeded
+    status: "True"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:59:00Z"
+    message: |-
+      Drain not completed yet (started at 2025-12-31T23:59:00Z):
+      * Pod default/web-5b7c9d6f48-q2m7x: deletionTimestamp set, but still not removed from the Node
+      * Pod default/store-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs 1 healthy pods and has 1 currently
+    observedGeneration: 2
+    reason: DrainingNode
+    status: "True"
+    type: Deleting
+  deletion:
+    nodeDrainStartTime: "2025-12-31T23:59:00Z"
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:00Z"
+        message: |-
+          Drain not completed yet (started at 2025-12-31T23:59:00Z):
+          * Pod default/web-5b7c9d6f48-q2m7x: deletionTimestamp set, but still not removed from the Node
+          * Pod default/store-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs 1 healthy pods and has 1 currently
+        reason: Draining
+        severity: Info
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:00Z"
+        message: |-
+          Drain not completed yet (started at 2025-12-31T23:59:00Z):
+          * Pod default/web-5b7c9d6f48-q2m7x: deletionTimestamp set, but still not removed from the Node
+          * Pod default/store-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs 1 healthy pods and has 1 currently
+        reason: Draining
+        severity: Info
+        status: "False"
+        type: DrainingSucceeded
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+      - lastTransitionTime: "2025-12-31T23:59:00Z"
+        status: "True"
+        type: PreDrainDeleteHookSucceeded
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:59:00Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: a68919e26fffa36916953ca4cb3a84f2
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: a68919e26fffa36916953ca4cb3a84f2
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-n4bgw
+  observedGeneration: 2
+  phase: Deleting
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    health-check: below-the-range
+  name: freelens-capi-health-check-states-workers-p7ldz
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-p7ldz
+    dataSecretName: freelens-capi-health-check-states-workers-p7ldz
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-p7ldz
+  providerID: docker:////freelens-capi-health-check-states-workers-p7ldz
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-p7ldz
+    type: Hostname
+  - address: 172.19.0.28
+    type: InternalIP
+  - address: 172.19.0.28
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:20:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: HealthCheckSucceeded
+    status: "True"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:20:01Z"
+        status: "True"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: 1f518b94533ec4d6561b84f138e82cdb
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 1f518b94533ec4d6561b84f138e82cdb
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-p7ldz
+  observedGeneration: 1
+  phase: Running
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:45:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    external-remediation: "true"
+    health-check: range-reversed
+  name: freelens-capi-health-check-states-workers-q3cyr
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-q3cyr
+    dataSecretName: freelens-capi-health-check-states-workers-q3cyr
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-q3cyr
+  providerID: docker:////freelens-capi-health-check-states-workers-q3cyr
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-q3cyr
+    type: Hostname
+  - address: 172.19.0.29
+    type: InternalIP
+  - address: 172.19.0.29
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:49:58Z"
+    message: |-
+      * NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-q3cyr to exist
+    observedGeneration: 1
+    reason: ReadyUnknown
+    status: Unknown
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:45:03Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:49:58Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-q3cyr to exist
+    observedGeneration: 1
+    reason: InspectionFailed
+    status: Unknown
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: Waiting for a Node with spec.providerID docker:////freelens-capi-health-check-states-workers-q3cyr to exist
+    observedGeneration: 1
+    reason: InspectionFailed
+    status: Unknown
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:45:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:45:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:49Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:45:03Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:49:58Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:49:57Z"
+        message: Waiting for a node with matching ProviderID to exist
+        reason: NodeProvisioning
+        severity: Warning
+        status: "False"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:49:57Z"
+  observedGeneration: 1
+  phase: Provisioned
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:10:00Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-health-check-states
+    cluster.x-k8s.io/set-name: freelens-capi-health-check-states-workers
+    external-remediation: "true"
+    health-check: external
+  name: freelens-capi-health-check-states-workers-r5snk
+  namespace: freelens-capi-health-check-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-health-check-states-workers
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-health-check-states-workers-r5snk
+    dataSecretName: freelens-capi-health-check-states-workers-r5snk
+  clusterName: freelens-capi-health-check-states
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-health-check-states-workers-r5snk
+  providerID: docker:////freelens-capi-health-check-states-workers-r5snk
+  version: v1.37.0
+status:
+  addresses:
+  - address: freelens-capi-health-check-states-workers-r5snk
+    type: Hostname
+  - address: 172.19.0.30
+    type: InternalIP
+  - address: 172.19.0.30
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:10:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:10:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:10:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:10:50Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:10:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:10:01Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:10:17Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:10:31Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:10:51Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:10:31Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.37.0
+    machineID: c56f85ce12c8b624ffb055d7daa0adad
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: c56f85ce12c8b624ffb055d7daa0adad
+  nodeRef:
+    name: freelens-capi-health-check-states-workers-r5snk
+  observedGeneration: 1
+  phase: Running

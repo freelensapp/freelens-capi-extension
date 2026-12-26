@@ -38,12 +38,13 @@ import {
   ROLES,
   readStatus,
 } from "../../../test/status-views";
-import { statusOf } from "./index";
+import { checksOf, healthCheckOf, statusOf } from "./index";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { Condition, StatusReading } from "../../../test/status-views";
 import type { Activity } from "./activity";
-import type { KubeObjectData, ObjectStatus, StatusContext } from "./index";
+import type { Fields } from "./fields";
+import type { HealthCheckStatus, KubeObjectData, ObjectStatus, StatusContext } from "./index";
 
 const SECOND = 1000;
 // The thresholds of D2: one Machine, which a MachineHealthCheck of these sets leaves at 600 seconds; a deletion; the
@@ -223,6 +224,8 @@ const STATES = [
   "kamaji-not-ready",
   "kamaji-paused",
   "kamaji-deleting",
+  // The set of SPEC-0013, P14, written by hand.
+  "health-check-states",
   // The sets of SPEC-0012, P15, written by hand.
   "topology-states",
   "topology-shared-class",
@@ -3661,6 +3664,420 @@ describe("The claims and the addresses of an IPAM provider, written by hand (SPE
         marks: [],
       });
     }
+  });
+});
+
+describe("The states of a health check and of a drain rule, written by hand (SPEC-0013, P14)", () => {
+  const set = fixture("health-check-states");
+  const NAMESPACE = "freelens-capi-health-check-states";
+  const MACHINE_SET = `${NAMESPACE}-workers`;
+  const HEALTH_OF = { health: "Healthy", issues: [], tone: "health", activities: ["Idle"], marks: [], notes: [] };
+  const machine = (suffix: string) => `machine ${suffix === "alone" ? NAMESPACE : MACHINE_SET}-${suffix}`;
+
+  // What a case asserts of the four outputs of P5: the counts as healthy, unhealthy and waiting; the instants of `next`
+  // with their causes and the state of each unhealthy Machine, both by the suffix of the Machine.
+  function outputsOf(found: HealthCheckStatus | undefined) {
+    const suffix = (each: { name?: string }) => each.name?.split("-").at(-1);
+
+    return {
+      counts: [found?.counts.healthy, found?.counts.unhealthy, found?.counts.waiting],
+      next: found?.next?.map(({ machine: each, at, cause }) =>
+        [suffix(each), offset(at), ...(cause.form === "condition" ? [cause.type, cause.status] : ["no Node"])].join(
+          " ",
+        ),
+      ),
+      unhealthy: found?.unhealthy?.map(({ machine: each, verdict, remediation }) =>
+        [
+          suffix(each),
+          verdict.reason,
+          remediation.state,
+          ...(remediation.state === "marked" ? [remediation.by, remediation.activity.name] : []),
+        ].join(" "),
+      ),
+      held: found?.held,
+    };
+  }
+
+  interface Row {
+    // `RemediationAllowed`, `currentHealthy` of `expectedMachines` and `remediationsAllowed`, as the files hold them.
+    readonly has: readonly [string | undefined, number, number, number | undefined];
+    readonly reading: Partial<Reading>;
+    readonly outputs: ReturnType<typeof outputsOf>;
+  }
+
+  const ROWS: Readonly<Record<string, Row>> = {
+    "at-the-bound": {
+      has: ["True", 1, 3, 0],
+      reading: { health: "Degraded", issues: [machine("c7fpx")] },
+      outputs: {
+        counts: [1, 1, 1],
+        next: ["g5rnd 180s NodeReady False"],
+        unhealthy: ["c7fpx UnhealthyNode marked owner Remediating"],
+        held: [],
+      },
+    },
+    "above-the-limit": {
+      has: ["False", 1, 4, 0],
+      reading: { health: "Degraded", issues: [machine("l6tkd"), machine("m9xhs")] },
+      outputs: {
+        counts: [1, 2, 1],
+        next: [],
+        unhealthy: ["l6tkd NodeStartupTimeout not-marked", "m9xhs HasRemediateAnnotation not-marked"],
+        held: [{ cause: "not-allowed", count: 3, expectedMachines: 4, side: "above" }],
+      },
+    },
+    "below-the-range": {
+      has: ["False", 1, 1, 0],
+      reading: {},
+      outputs: {
+        counts: [1, 0, 0],
+        next: [],
+        unhealthy: [],
+        held: [{ cause: "not-allowed", count: 0, expectedMachines: 1, side: "below" }],
+      },
+    },
+    "range-reversed": {
+      has: [undefined, 0, 1, undefined],
+      reading: { health: "Unknown" },
+      outputs: {
+        counts: [0, 0, 1],
+        next: [],
+        unhealthy: [],
+        held: [{ cause: "trigger-not-valid", because: "range-reversed" }],
+      },
+    },
+    "no-owner": {
+      has: ["True", 0, 1, 0],
+      reading: { health: "Degraded", issues: [machine("alone")] },
+      outputs: { counts: [0, 1, 0], next: [], unhealthy: ["alone NodeDeleted no-owner"], held: [] },
+    },
+    external: {
+      has: ["True", 1, 3, 1],
+      reading: { health: "Degraded", issues: [machine("c7fpx")] },
+      outputs: {
+        counts: [1, 1, 1],
+        // Due: its startup timeout has passed, and the request of the first Machine ends each pass before it.
+        next: ["q3cyr -2s no Node"],
+        unhealthy: ["c7fpx UnhealthyNode marked external Remediating"],
+        held: [{ cause: "not-asked", targets: 1 }],
+      },
+    },
+    "own-pause": {
+      has: ["True", 1, 1, 1],
+      reading: { activities: ["Paused Progressing since -300s"], marks: ["Paused since -300s"] },
+      outputs: { counts: [1, 0, 0], next: [], unhealthy: [], held: [{ cause: "paused", by: "check" }] },
+    },
+    "no-targets": {
+      has: ["True", 0, 0, 0],
+      reading: {},
+      outputs: { counts: [0, 0, 0], next: [], unhealthy: [], held: [] },
+    },
+    "not-shown": {
+      has: [undefined, 1, 1, undefined],
+      reading: { health: "Unknown" },
+      outputs: {
+        counts: [1, 0, 0],
+        next: [],
+        unhealthy: [],
+        held: [{ cause: "trigger-not-valid", because: "limit-not-valid" }],
+      },
+    },
+  };
+
+  it("have a row for each check of the set", () => {
+    expect(
+      set
+        .ofKind("MachineHealthCheck")
+        .map((check) => check.metadata.name)
+        .sort(),
+    ).toEqual(Object.keys(ROWS).sort());
+  });
+
+  for (const [check, { has, reading, outputs }] of Object.entries(ROWS)) {
+    it(`${check}: its health and its mark, then its targets, what can be next, the remediations and what holds them back (P5, P11)`, () => {
+      const object = set.named("MachineHealthCheck", check) as KubeObject;
+      const allowed = conditionOf(object, "RemediationAllowed")?.status;
+      const status = (field: string) => path(object, "status", field);
+
+      expectReachable(only(set, "Cluster"));
+      expect([allowed, status("currentHealthy"), status("expectedMachines"), status("remediationsAllowed")]).toEqual(
+        has,
+      );
+      for (const now of [CAPTURE, PAST]) {
+        const found = set.statusOf(object, now);
+
+        expect(read(found)).toEqual({ ...HEALTH_OF, ...reading });
+        expect(found.remediation?.allowed).toBe(allowed === undefined ? undefined : allowed === "True");
+        expect(
+          outputsOf(healthCheckOf(object as unknown as KubeObjectData, set.contextOf(object, now))),
+          offset(now),
+        ).toEqual(outputs);
+      }
+    });
+  }
+
+  it("keep a verdict that is true inside a timeout and while a Machine is deleted, and give none where no pass writes one (F5, F8)", () => {
+    const verdicts = Object.fromEntries(
+      set
+        .ofKind("Machine")
+        .map((each) => [
+          each.metadata.name.split("-").at(-1),
+          conditionOf(each, "HealthCheckSucceeded")?.status ?? "none",
+        ]),
+    );
+
+    expect(verdicts).toEqual({
+      alone: "False",
+      w7nqd: "none",
+      bk4zt: "True",
+      c7fpx: "False",
+      g5rnd: "True",
+      h8wqj: "none",
+      j2vmc: "True",
+      l6tkd: "False",
+      m9xhs: "False",
+      n4bgw: "True",
+      p7ldz: "True",
+      q3cyr: "none",
+      r5snk: "none",
+    });
+    expectCondition(set.named("Machine", `${MACHINE_SET}-g5rnd`) as KubeObject, "NodeReady", "False");
+    expect(deleted(set.named("Machine", `${MACHINE_SET}-n4bgw`) as KubeObject)).toBeLessThan(CAPTURE);
+  });
+
+  // The readings of its Cluster, its control plane, its MachineSet and its Machines, at the capture and past every
+  // threshold, where only a tone changes.
+  interface Aging {
+    readonly reading: Partial<Reading>;
+    // The tone at the capture and past the thresholds, where it is not that of the health at both.
+    readonly tones?: readonly [string, string];
+  }
+
+  const REMEDIATED_AT = (seconds: number) => ({
+    activities: [`Remediating Progressing since ${seconds}s`],
+    tones: [`progress by Remediating until ${seconds + 600}s`, "warning by Remediating"] as const,
+  });
+  const NEVER_HAD_A_NODE = ["Provisioning Progressing since -900s"];
+  const PARTS: Readonly<Record<string, Aging>> = {
+    [`Cluster ${NAMESPACE}`]: {
+      reading: { health: "Degraded", issues: ["WorkerMachinesReady"], activities: REMEDIATED_AT(-420).activities },
+      tones: REMEDIATED_AT(-420).tones,
+    },
+    [`KubeadmControlPlane ${NAMESPACE}-control-plane`]: { reading: {} },
+    [`MachineSet ${MACHINE_SET}`]: {
+      reading: {
+        health: "Unhealthy",
+        issues: ["MachinesReady"],
+        activities: [
+          "Provisioning Progressing since -900s",
+          "Remediating Progressing since -2s",
+          "Replacing Progressing since -60s",
+        ],
+      },
+      tones: ["progress by Replacing until 840s", "warning by Replacing"],
+    },
+    [`Machine ${NAMESPACE}-alone`]: {
+      reading: {
+        health: "Unhealthy",
+        issues: ["Available", "NodeHealthy", "NodeReady", "HealthCheckSucceeded", "OwnerRemediated"],
+        activities: REMEDIATED_AT(-420).activities,
+      },
+      tones: REMEDIATED_AT(-420).tones,
+    },
+    [`Machine ${NAMESPACE}-control-plane-w7nqd`]: { reading: {} },
+    [`Machine ${MACHINE_SET}-bk4zt`]: { reading: {} },
+    [`Machine ${MACHINE_SET}-c7fpx`]: {
+      reading: {
+        health: "Unhealthy",
+        issues: ["Available", "HealthCheckSucceeded", "OwnerRemediated", "ExternallyRemediated"],
+        activities: REMEDIATED_AT(-2).activities,
+      },
+      tones: REMEDIATED_AT(-2).tones,
+    },
+    [`Machine ${MACHINE_SET}-g5rnd`]: {
+      reading: { health: "Unhealthy", issues: ["Available", "NodeHealthy", "NodeReady"] },
+    },
+    [`Machine ${MACHINE_SET}-h8wqj`]: { reading: {} },
+    [`Machine ${MACHINE_SET}-j2vmc`]: { reading: {} },
+    [`Machine ${MACHINE_SET}-l6tkd`]: {
+      reading: {
+        health: "Unhealthy",
+        issues: ["Available", "HealthCheckSucceeded"],
+        activities: NEVER_HAD_A_NODE,
+      },
+      tones: ["warning by Provisioning", "warning by Provisioning"],
+    },
+    [`Machine ${MACHINE_SET}-m9xhs`]: {
+      reading: { health: "Unhealthy", issues: ["Available", "HealthCheckSucceeded"] },
+    },
+    [`Machine ${MACHINE_SET}-n4bgw`]: {
+      reading: { health: "none: deleting", activities: ["Deleting Progressing since -60s"] },
+    },
+    [`Machine ${MACHINE_SET}-p7ldz`]: { reading: {} },
+    [`Machine ${MACHINE_SET}-q3cyr`]: {
+      reading: { health: "Unknown", issues: ["Available"], activities: NEVER_HAD_A_NODE },
+    },
+    [`Machine ${MACHINE_SET}-r5snk`]: { reading: {} },
+  };
+
+  it("have a row for its Cluster, its control plane, its MachineSet and each of its Machines", () => {
+    const parts = [
+      ...set.ofKind("Cluster"),
+      ...set.ofKind("KubeadmControlPlane", CONTROL_PLANE),
+      ...set.ofKind("MachineSet"),
+      ...set.ofKind("Machine"),
+    ];
+
+    expect(parts.map(name).sort()).toEqual(Object.keys(PARTS).sort());
+  });
+
+  for (const [part, { reading, tones }] of Object.entries(PARTS)) {
+    it(`${part}: its health, its activities and its tone, at the capture and past the thresholds`, () => {
+      const [kind, named] = part.split(" ");
+      const object = set
+        .ofKind(kind, kind === "KubeadmControlPlane" ? CONTROL_PLANE : CORE)
+        .find((each) => each.metadata.name === named) as KubeObject;
+
+      for (const [index, now] of [CAPTURE, PAST].entries()) {
+        expect(read(set.statusOf(object, now)), offset(now)).toEqual({
+          ...HEALTH_OF,
+          ...reading,
+          tone: tones?.[index] ?? "health",
+        });
+      }
+    });
+  }
+
+  it("Deleting, the tone of the Machine that is deleted: terminated, then a warning past its 15 minutes", () => {
+    const deleting = set.named("Machine", `${MACHINE_SET}-n4bgw`) as KubeObject;
+    const toneAt = (now: number) => activitiesOf(set.statusOf(deleting, now)).map((activity) => activity.tone);
+
+    expect(toneAt(CAPTURE)).toEqual(["terminated"]);
+    expect(toneAt(deleted(deleting) + DELETION + SECOND)).toEqual(["warning"]);
+  });
+
+  it("its four MachineDrainRules: no health, since the kind has no status", () => {
+    const rules = set.ofKind("MachineDrainRule");
+
+    expect(rules.map((rule) => rule.metadata.name)).toEqual([
+      "10-logging-first",
+      "20-skip-monitoring",
+      "30-wait-jobs",
+      "40-drain-rest",
+    ]);
+    for (const rule of rules) {
+      expect(read(set.statusOf(rule, CAPTURE))).toEqual({
+        ...HEALTH_OF,
+        health: "none: no status",
+        activities: ["none"],
+      });
+      expect(healthCheckOf(rule as unknown as KubeObjectData, set.contextOf(rule, CAPTURE))).toBeUndefined();
+    }
+  });
+});
+
+describe("The MachineHealthChecks of every set (SPEC-0013, P5; SPEC-0003, P11)", () => {
+  const CHECKS = STATES.flatMap((state) => {
+    const set = fixture(state);
+
+    return set.ofKind("MachineHealthCheck").map((check) => ({ set, check, status: set.statusOf(check, CAPTURE) }));
+  });
+
+  it("have the health, the mark and the fields of the result that they had before the four outputs", () => {
+    const others = CHECKS.flatMap(({ set, check, status }) => {
+      const row = `${status.health.health}, ${status.remediation?.allowed ?? "not known"}`;
+
+      // The state for the name that a topology makes up, the same twice where two checks of a set read alike.
+      return row === "Healthy, true"
+        ? []
+        : [`${set.label}: ${set.label === "health-check-states" ? check.metadata.name : "one"}: ${row}`];
+    });
+
+    expect(CHECKS).toHaveLength(56);
+    expect(others).toEqual([
+      "remediation: one: Degraded, true",
+      "no-status: one: Unknown, not known",
+      "control-plane-remediating: one: Degraded, true",
+      "control-plane-single: one: Degraded, true",
+      "health-check-states: above-the-limit: Degraded, false",
+      "health-check-states: at-the-bound: Degraded, true",
+      "health-check-states: below-the-range: Healthy, false",
+      "health-check-states: external: Degraded, true",
+      "health-check-states: no-owner: Degraded, true",
+      "health-check-states: not-shown: Unknown, not known",
+      "health-check-states: range-reversed: Unknown, not known",
+    ]);
+    for (const { status } of CHECKS) {
+      expect(Object.keys(status)).toEqual([
+        "object",
+        "health",
+        "tone",
+        "activities",
+        "freshness",
+        "phase",
+        "remediation",
+        "notes",
+        "changesAt",
+      ]);
+    }
+  });
+
+  it("count each target once, healthy, unhealthy or waiting, where the status and the Machines are known", () => {
+    const unknown: string[] = [];
+
+    for (const { set, check } of CHECKS) {
+      const found = healthCheckOf(check as unknown as KubeObjectData, set.contextOf(check, CAPTURE));
+      const { healthy, unhealthy, waiting } = found?.counts ?? {};
+
+      if (healthy === undefined || unhealthy === undefined || waiting === undefined) {
+        unknown.push(`${set.label}: ${name(check)}`);
+        continue;
+      }
+      expect(healthy + unhealthy + waiting, `${set.label}: ${name(check)}`).toBe(
+        path(check, "status", "expectedMachines"),
+      );
+    }
+    // Its status is not written yet, so nothing says how many targets it has.
+    expect(unknown).toEqual(["no-status: MachineHealthCheck freelens-capi-no-status-md-0"]);
+  });
+
+  it("look for all that their files name, the expressions of the sets that v1.15 wrote included (F4, F14)", () => {
+    const withExpressions: string[] = [];
+
+    for (const { set, check } of CHECKS) {
+      const found = healthCheckOf(check as unknown as KubeObjectData, set.contextOf(check, CAPTURE))?.checks;
+      const named = (list: string) => ((path(check, "spec", "checks", list) ?? []) as unknown[]).length;
+
+      expect(
+        [found?.startupSeconds, found?.machineConditions.length, found?.nodeConditions.length, found?.expressions],
+        `${set.label}: ${name(check)}`,
+      ).toEqual([
+        path(check, "spec", "checks", "nodeStartupTimeoutSeconds"),
+        named("unhealthyMachineConditions"),
+        named("unhealthyNodeConditions"),
+        named("unhealthyExpressions"),
+      ]);
+      if (found?.expressions !== 0) withExpressions.push(set.label);
+    }
+    expect(withExpressions.sort()).toEqual(["machine-pool-states", "machine-pool-without-machines", "machine-pools"]);
+  });
+
+  it("are read as the health check of the part of the class that sets them, but for the default of the webhook (F4, F9)", () => {
+    const set = fixture("machine-pools");
+    const [check, clusterClass] = ["MachineHealthCheck", "ClusterClass"].map((kind) => only(set, kind));
+    const [deployments] = path(clusterClass, "spec", "workers", "machineDeployments") as unknown[];
+    const read = checksOf(check.spec as Fields);
+    const ofPart = (part: unknown) => checksOf(path(part, "healthCheck") as Fields);
+    const five = (type: string) => ["Unknown", "False"].map((status) => ({ type, status, seconds: 300 }));
+
+    expect(read).toEqual({ startupSeconds: 600, machineConditions: [], nodeConditions: [], expressions: 2 });
+    expect(ofPart(path(clusterClass, "spec", "controlPlane"))).toEqual({ ...read, startupSeconds: undefined });
+    expect(ofPart(deployments)).toEqual({
+      startupSeconds: undefined,
+      machineConditions: five("NodeReady"),
+      nodeConditions: five("Ready"),
+      expressions: 0,
+    });
   });
 });
 

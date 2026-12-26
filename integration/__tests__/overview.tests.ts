@@ -99,10 +99,10 @@ import {
   blockedChanges,
   EXPECTED_CHANGES,
   EXPECTED_LOOKS,
-  EXPECTED_REASONS,
   GROUP_ORDER,
   groupLabel,
   mergedReasons,
+  reasonsAfterApply,
   summedPanel,
   whereLinesOfReasons,
   whereOfReasons,
@@ -126,12 +126,12 @@ const VIEWPORT = { width: 1280, height: 900 };
 const NARROW = { width: 1024, height: 900 };
 
 // The minutes after the apply of the fixtures within which the session starts: the expectations are those of the
-// capture, which hold until the deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes
-// and 47 seconds after the apply, after which their Clusters need a look, and so does that of the draining Machine of
-// `machine-states`, deleted by the scripts at the apply, past which it leaves the group with no health for the one
-// past its threshold; steps 2 to 5, which read them, are estimated
-// to end within about four minutes of the start, an estimate until a run in which they pass measures them. The
-// integration tests run this session first (`vitest.integration.config.ts`).
+// capture, or those after an apply for a state that gives others (`AFTER_APPLY`), which hold until the deletions of
+// `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply, after which
+// their Clusters need a look, and so do those of the draining Machines of `machine-states` and `health-check-states`,
+// deleted by the scripts at the apply, past which each leaves the group with no health for the one past its threshold;
+// steps 2 to 5, which read them, are estimated to end within about four minutes of the start, an estimate until a run in
+// which they pass measures them. The integration tests run this session first (`vitest.integration.config.ts`).
 const WINDOW_MINUTES = 10;
 
 // The left edge of the drawer of the host in a frame 1205 px wide, as the probe of SPEC-0005 measured it (H19).
@@ -1064,7 +1064,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         const where = row.getByTestId("capi-overview-where");
         const text = ((await where.textContent()) ?? "").trim().replace(/ \(\d+ stale\)| \(stale\)/g, "");
 
-        expect(text, id).toBe(whereOfReasons(EXPECTED_REASONS[state] ?? []));
+        expect(text, id).toBe(whereOfReasons(reasonsAfterApply(state) ?? []));
 
         const said = new Map<string, number>();
         // A line names an object, the whole words of its group of P4, which may hold a comma, as "Unhealthy, in
@@ -1082,7 +1082,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
           said.set(key, (said.get(key) ?? 0) + 1);
         }
-        expect(Object.fromEntries(said), id).toEqual(whereLinesOfReasons(EXPECTED_REASONS[state] ?? []));
+        expect(Object.fromEntries(said), id).toEqual(whereLinesOfReasons(reasonsAfterApply(state) ?? []));
       }
 
       // The search cleared and the whole list drawn again, not the row that the last search kept. The Clusters that need a
@@ -1414,7 +1414,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await expect
         .poll(async () => idsOf(await allRowIds(overview)), viewTimeout)
         .toEqual(
-          STATES.filter((state) => (EXPECTED_REASONS[state] ?? []).some((line) => line.startsWith("Machine | ")))
+          STATES.filter((state) => (reasonsAfterApply(state) ?? []).some((line) => line.startsWith("Machine | ")))
             .map((state) => clusterOf(state).id)
             .sort(),
         );
@@ -1460,7 +1460,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         .slice(0, 3)
         .join(" | ");
       const firstIds = STATES.filter((state) =>
-        (EXPECTED_REASONS[state] ?? []).some((line) => line.startsWith(`${firstGroup} | `)),
+        (reasonsAfterApply(state) ?? []).some((line) => line.startsWith(`${firstGroup} | `)),
       )
         .map((state) => clusterOf(state).id)
         .sort();

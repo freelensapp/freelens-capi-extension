@@ -538,6 +538,26 @@ describe("the parts of a class (SPEC-0012, The details of a ClusterClass, 5 to 8
     expect(workers[0].healthCheck).toMatchObject({ nodeConditions: 2, machineConditions: 2, expressions: 0 });
   });
 
+  it("count in a health check what the model reads of a MachineHealthCheck, with no entry that it cannot read (SPEC-0013, P5)", () => {
+    const [Ready, NodeReady] = ["Ready", "NodeReady"].map((type) => ({ type, status: "False", timeoutSeconds: 300 }));
+    const checks = {
+      nodeStartupTimeoutSeconds: 600,
+      unhealthyNodeConditions: [Ready, null, { ...Ready, status: 5 }],
+      unhealthyMachineConditions: [NodeReady, { ...NodeReady, status: "Other" }],
+      unhealthyExpressions: "true",
+    };
+    const { controlPlane } = detailsOf({
+      change: (each) => withSpec(each, { controlPlane: { healthCheck: { checks } } }),
+    });
+
+    expect(controlPlane?.healthCheck).toMatchObject({
+      nodeStartupTimeoutSeconds: 600,
+      nodeConditions: 1,
+      machineConditions: 1,
+      expressions: 0,
+    });
+  });
+
   it("have a control plane with no more than its template, and none for a class that names none", () => {
     expect(detailsOf({ name: "topology-older-generation" }).controlPlane).toMatchObject({
       nameTemplate: undefined,

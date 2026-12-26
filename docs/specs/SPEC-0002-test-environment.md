@@ -845,3 +845,16 @@ fixtures, and the jobs of CI of the two tiers.
     amends "Tests" above too, where the cleaning names `DockerMachineTemplate`,
     and the entry on what the machine of the capture tells of itself; the entry
     on the objects with no status no longer needs to except them.
+- Amended by SPEC-0013, while implementing P14: one more set written by hand,
+  `health-check-states`, one Cluster with no topology in the namespace
+  `freelens-capi-health-check-states`, with nine MachineHealthChecks and four
+  MachineDrainRules, which a capture of every state leaves out
+  (`HAND_WRITTEN_STATES` of the scripts), with its row in the table of the states
+  of TESTING.md, "The fixtures", and what it adds to the sessions that read every
+  state (SPEC-0013, "Changes to the approved specs"). Its README names the
+  release that it is written from, `v1.14.4`, and what `v1.15.1` would write.
+  And one more kind whose generation the first tier raises
+  (`GENERATION_TOGGLES`), a MachineHealthCheck, with a change of
+  `spec.checks.nodeStartupTimeoutSeconds` to 0 and back: a check of the set that
+  is paused has the generation of a change that its controller did not observe
+  (SPEC-0013, "Notes and deviations").

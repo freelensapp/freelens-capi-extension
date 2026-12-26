@@ -29,7 +29,7 @@ import { EXPECTED_MARKS, FIRST_EXPANSIONS, TREE_CLUSTERS } from "../integration/
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { keyAction, TREE_KEYS } from "../src/common/views/tree-keys";
 import { rowsOf } from "../src/common/views/tree-rows";
-import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, STATES } from "./fixture-sets";
 import { readRows } from "./tree-read-rows";
 import { treeSourceOf } from "./tree-sources";
 
@@ -45,6 +45,21 @@ function withRow(rows: readonly ReadRow[], text: string, change: Partial<ReadRow
   return rows.map((row) =>
     `${row.name}${row.role === null ? "" : ` (${row.role})`}` === text ? { ...row, ...change } : row,
   );
+}
+
+// The objects of a state, with its ClusterClass, as the session reads them: created, and deleted for those that are, at
+// the apply, whose moment the API server writes, the capture here (SPEC-0002, "Notes and deviations").
+function applied(state: string): KubeObjectData[] {
+  const at = new Date(CAPTURE).toISOString().replace(".000Z", "Z");
+
+  return (fixtureSetWithClass(state) as unknown as KubeObjectData[]).map((object) => ({
+    ...object,
+    metadata: {
+      ...object.metadata,
+      creationTimestamp: at,
+      ...(object.metadata.deletionTimestamp === undefined ? {} : { deletionTimestamp: at }),
+    },
+  }));
 }
 
 function treeOf(state: string): ClusterTree {
@@ -66,7 +81,7 @@ function shown(rows: readonly TreeRow[]): ShownRow[] {
 
 describe("what the sessions of the tree decide", () => {
   it.each(STATES)("find in the rows of %s the marks of step 1, and nothing else to report", (state) => {
-    const { rows } = readRows(state, { now: CAPTURE + 5 * MINUTE });
+    const { rows } = readRows(state, { now: CAPTURE + 5 * MINUTE, objects: applied(state) });
 
     expect(marksProblems(rows, EXPECTED_MARKS[state])).toEqual([]);
   });

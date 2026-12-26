@@ -295,6 +295,16 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
       "freelens-capi-topology-pending/freelens-capi-topology-pending | Scaling down Progressing | since -17s | warning | N/A From its condition ScalingDown",
     ],
   },
+  // The set of SPEC-0013, P14: its Cluster remediates since the first of the two Machines that wait for their owner, and
+  // does nothing else: its workers are in no MachineDeployment, through which it would provision.
+  "health-check-states": {
+    capture: [
+      "freelens-capi-health-check-states/freelens-capi-health-check-states | Remediating Progressing | since -420s | progress | N/A From its condition Remediating",
+    ],
+    past: [
+      "freelens-capi-health-check-states/freelens-capi-health-check-states | Remediating Progressing | since -420s | warning | N/A From its condition Remediating",
+    ],
+  },
 };
 
 // The groups of "Why" (SPEC-0006, P8).
@@ -489,6 +499,24 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
     "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
     "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
   ],
+  // The set of SPEC-0013, P14, at the capture, where its Cluster is an hour old, so that of its Machines that are not
+  // `Ready` only the two that wait for the remediation of their owner are in progress, the one that never had a Node is
+  // past its threshold, and the two others have no activity. Of its nine checks four are Degraded, each by its first
+  // Machine with a verdict, two Unknown, with no `RemediationAllowed`, one Healthy with the pause of its own annotation,
+  // which P5 counts, and two Healthy, one of them where a remediation is not allowed. Worst first.
+  "health-check-states": [
+    "Machine | Unhealthy | Ready False NotReady | 2 | 1",
+    "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False UnhealthyNode | 2 | 1",
+    "Machine | Unhealthy, past its threshold | Ready False NotReady | 1 | 1",
+    "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False NodeDeleted | 1 | 1",
+    "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False NodeStartupTimeout | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 2 | 1",
+    "Cluster | Degraded, in progress | WorkerMachinesReady False NotReady | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+    "MachineHealthCheck | Unknown | Targets healthy of those expected | 2 | 1",
+    "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
+    "MachineHealthCheck | Healthy, stale | Paused | 1 | 1",
+  ],
 };
 
 // The groups of the numbers and what needs a look (SPEC-0006, P4, P5).
@@ -522,6 +550,8 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
   "ip-addresses": ["Healthy 1"],
   "topology-hook-blocked": ["Healthy 1"],
   "topology-deferred": ["Healthy 1"],
+  // Degraded, in progress: its workers not ready, two of them under remediation (SPEC-0013, P14).
+  "health-check-states": ["Degraded, in progress 1"],
 };
 
 // The six panels of a state, each group with its count as `<words> <count>`, a panel with no object empty, from the
@@ -876,6 +906,24 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     Machine: ["Healthy 2", "Unhealthy, in progress 1"],
     ClusterClass: ["Healthy 1"],
   },
+  // The set of SPEC-0013, P14, at the capture, its Cluster an hour old, with no class and no MachineDeployment: six of
+  // its thirteen Machines Healthy, one deleting, one that no check judged Unknown, and five Unhealthy, two under
+  // remediation, one past its threshold and two with no activity.
+  "health-check-states": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: [
+      "Healthy 6",
+      "With no health 1",
+      "Unknown 1",
+      "Unhealthy, in progress 2",
+      "Unhealthy, past its threshold 1",
+      "Unhealthy 2",
+    ],
+    ClusterClass: [],
+  },
 };
 
 // The Clusters that need a look on a state, by `<namespace>/<name>`, by the rule of P5 from the results of SPEC-0003
@@ -890,6 +938,7 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
 // among them, since an activity is no reason (P5; SPEC-0012, P15).
 export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   deleting: [],
+  "health-check-states": ["freelens-capi-health-check-states/freelens-capi-health-check-states"],
   healthy: [],
   "ip-addresses": [],
   "kamaji-deleting": ["freelens-capi-kamaji-deleting/freelens-capi-kamaji-deleting"],
@@ -927,6 +976,48 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   upgrading: ["freelens-capi-upgrading/freelens-capi-upgrading"],
   "without-topology": [],
 };
+
+// What a session reads of a state after an apply, where it is not what the state gives at the capture: the API server
+// writes the moment of the apply in the times of creation, so the objects of a set whose Cluster is older at the
+// capture than its 30 minutes are within their thresholds again. On the set of SPEC-0013, P14, the five Machines that
+// are Unhealthy all provision, within the threshold of each from the apply, and so are in progress.
+export interface AfterApply {
+  readonly reasons: readonly string[];
+  readonly panels: Readonly<Record<string, readonly string[]>>;
+}
+
+export const AFTER_APPLY: Readonly<Record<string, AfterApply>> = {
+  "health-check-states": {
+    reasons: [
+      "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False UnhealthyNode | 2 | 1",
+      "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False NodeDeleted | 1 | 1",
+      "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False NodeStartupTimeout | 1 | 1",
+      "Machine | Unhealthy, in progress | Ready False NotReady | 5 | 1",
+      "Cluster | Degraded, in progress | WorkerMachinesReady False NotReady | 1 | 1",
+      "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+      "MachineHealthCheck | Unknown | Targets healthy of those expected | 2 | 1",
+      "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
+      "MachineHealthCheck | Healthy, stale | Paused | 1 | 1",
+    ],
+    panels: {
+      Cluster: ["Degraded, in progress 1"],
+      ControlPlane: ["Healthy 1"],
+      MachineDeployment: [],
+      MachinePool: [],
+      Machine: ["Healthy 6", "With no health 1", "Unknown 1", "Unhealthy, in progress 5"],
+      ClusterClass: [],
+    },
+  },
+};
+
+// The groups of "Why" and the six panels of a state as a session reads them after an apply.
+export function reasonsAfterApply(state: string): readonly string[] | undefined {
+  return AFTER_APPLY[state]?.reasons ?? EXPECTED_REASONS[state];
+}
+
+export function panelsAfterApply(state: string): Readonly<Record<string, readonly string[]>> | undefined {
+  return AFTER_APPLY[state]?.panels ?? EXPECTED_PANELS[state];
+}
 
 // What the session of the overview expects with the namespaces of several states selected at once (SPEC-0006, "In
 // Freelens"), from the expectations of each state above, which it adds up: no function of the overview computes them.
@@ -975,7 +1066,7 @@ export function summedPanel(kind: string, states: readonly string[]): PanelGroup
   const sums = new Map<string, { stale: number; count: number }>();
 
   for (const state of states) {
-    const panels = EXPECTED_PANELS[state];
+    const panels = panelsAfterApply(state);
 
     if (panels === undefined) throw new Error(`No panels expected for ${state}`);
     for (const group of (panels[kind] ?? []).map(parsedGroup)) {
@@ -1050,7 +1141,7 @@ export function mergedReasons(states: readonly string[]): string[] {
   const sums = new Map<string, { objects: number; clusters: number }>();
 
   for (const state of states) {
-    const rows = EXPECTED_REASONS[state];
+    const rows = reasonsAfterApply(state);
 
     if (rows === undefined) throw new Error(`No groups of Why expected for ${state}`);
     for (const row of rows) {

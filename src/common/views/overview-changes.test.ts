@@ -362,7 +362,8 @@ describe("eight rows, then the count", () => {
     // progress at the capture, so by its start, the oldest first: the Scaling up and the
     // Provisioning of `machine-states`, whose control plane has scaled up since its first status and whose Machines
     // are the oldest of the sets, the Provisioning of `control-plane-single`, and the Rolling out and the Provisioning of
-    // `control-plane-remediating`; its Remediating, the Upgrading of `topology-states` and the rest are counted.
+    // `control-plane-remediating`; its Remediating and that of `health-check-states`, the Upgrading of
+    // `topology-states` and the rest are counted.
     expect(rows.map((row) => `${row.cluster.name} ${row.activity}`)).toEqual([
       "freelens-capi-topology-deferred Upgrading",
       "freelens-capi-topology-hook-blocked Upgrading",
@@ -374,7 +375,7 @@ describe("eight rows, then the count", () => {
       "freelens-capi-control-plane-remediating Provisioning",
     ]);
     expect(rows.map((row) => row.state)).toEqual([...Array(3).fill("Blocked"), ...Array(5).fill("Progressing")]);
-    expect(more).toBe(40);
+    expect(more).toBe(41);
   });
 
   it("counts none when the rows fit", () => {

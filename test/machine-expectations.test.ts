@@ -143,11 +143,22 @@ function written(row: MachineRow): ExpectedMachine {
   };
 }
 
-// What the list shows of an expected Machine, the fields of the details left out.
+// What the list shows of an expected Machine after an apply, the fields of the details left out.
 function listed(machine: ExpectedMachine): ExpectedMachine {
-  const { certificates: _certificates, stages: _stages, drainLines: _drainLines, ...row } = machine;
+  const {
+    certificates: _certificates,
+    stages: _stages,
+    drainLines: _drainLines,
+    atCapture: _atCapture,
+    ...row
+  } = machine;
 
   return row;
+}
+
+// What the list shows of it at the capture, where its times of creation are those of the file.
+function listedAtCapture(machine: ExpectedMachine): ExpectedMachine {
+  return { ...listed(machine), activities: machine.atCapture ?? machine.activities };
 }
 
 // The order that the host gives the list from the Cluster column, a triple that it compares part by part (P3).
@@ -209,7 +220,7 @@ describe("the rows that the session of the Machines expects", () => {
     (state) => {
       const rows = rowsOf(fixtureSet(state), CAPTURE).sort(byClusterColumn);
 
-      expect(rows.map(written)).toEqual(EXPECTED_MACHINES[state].map(listed));
+      expect(rows.map(written)).toEqual(EXPECTED_MACHINES[state].map(listedAtCapture));
     },
   );
 
@@ -426,11 +437,11 @@ describe("the default order that the session of the Machines expects (P3)", () =
     CAPTURE,
   );
 
-  it("is the order of the Cluster column over the Machines of every set that holds some, 87 of 35 sets", () => {
-    expect(withMachines).toHaveLength(35);
-    expect(rows).toHaveLength(87);
+  it("is the order of the Cluster column over the Machines of every set that holds some, 100 of 36 sets", () => {
+    expect(withMachines).toHaveLength(36);
+    expect(rows).toHaveLength(100);
     expect([...rows].sort(byClusterColumn).map(addressOf)).toEqual(DEFAULT_ORDER);
-    expect(new Set(DEFAULT_ORDER).size).toBe(87);
+    expect(new Set(DEFAULT_ORDER).size).toBe(100);
   });
 
   it("holds the rows of each set of the expectations together, in the order in which the expectations write them", () => {

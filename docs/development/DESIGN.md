@@ -30,11 +30,11 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
 
 ## The status model in lists and details
 
-- Every view takes the status of an object from the two entry points of
-  SPEC-0003, `statusOf` and `conditionsOf`, and adds no rule of status of its
-  own. A count over several objects counts the results of the model, and a
-  mark over several objects is one that the model computes (SPEC-0003, "How
-  a view uses it").
+- Every view takes the status of an object from the three entry points of
+  SPEC-0003, `statusOf`, `conditionsOf` and, for a MachineHealthCheck,
+  `healthCheckOf`, and adds no rule of status of its own. A count over several
+  objects counts the results of the model, and a mark over several objects is
+  one that the model computes (SPEC-0003, "How a view uses it").
 - The context of the model is built from the stores that the view reads
   (SPEC-0001, A2), once for each change of the stores, through indexes by
   Cluster and by owner, and never row by row while a list renders (kit,

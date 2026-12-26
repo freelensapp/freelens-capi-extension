@@ -38,7 +38,14 @@
 // back after a failure (P25), one in a namespace that the filter does not select (P2), and one that the view cannot
 // resolve, are not given either, and the model notes them. An input is never given empty in place of one not read.
 
-import { CLUSTER_NAME_LABEL, claimAddress, claimClusterName, conditionsOf, statusOf } from "../status/index";
+import {
+  CLUSTER_NAME_LABEL,
+  CONTROL_PLANE_LABEL,
+  claimAddress,
+  claimClusterName,
+  conditionsOf,
+  statusOf,
+} from "../status/index";
 import { holdsOf } from "./cluster-view";
 import {
   addressIndexOf,
@@ -1814,9 +1821,7 @@ export interface ClusterParts {
   readonly clusterClass: Referenced | undefined;
 }
 
-// The label of the control plane Machines, and that of the Machines of a MachinePool (SPEC-0001, R3.7;
-// api/core/v1beta2/machine_types.go:31, 48).
-const CONTROL_PLANE_LABEL = "cluster.x-k8s.io/control-plane";
+// The label of the Machines of a MachinePool (SPEC-0001, R3.7; api/core/v1beta2/machine_types.go:48).
 const POOL_NAME_LABEL = "cluster.x-k8s.io/pool-name";
 
 // Whether an object has an owner reference to the Cluster, by group, kind and name, as the project matches it

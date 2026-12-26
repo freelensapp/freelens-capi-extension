@@ -410,7 +410,7 @@ describe("the requests of the page of the ClusterClasses (Safety)", () => {
 });
 
 describe("the marked texts", () => {
-  it("are those that the files of topology-states carry, each once, and no other set holds one", () => {
+  it("are those that the files of topology-states carry, each once, and no other set holds one of them", () => {
     const marked = markedTextsOf(fixtureSet(state));
 
     expect(marked.length).toBeGreaterThan(0);
@@ -420,6 +420,11 @@ describe("the marked texts", () => {
     for (const text of ["never-shown-default", "never-shown-patch-value", "never-shown-variable-value"]) {
       expect(marked).toContain(text);
     }
-    expect(markedTextsOf(STATES.filter((each) => each !== state).flatMap((each) => fixtureSet(each)))).toEqual([]);
+
+    // Another set can mark texts of its own, as health-check-states does (SPEC-0013, P14).
+    const elsewhere = markedTextsOf(STATES.filter((each) => each !== state).flatMap((each) => fixtureSet(each)));
+
+    expect(elsewhere).toContain("never-shown-limit");
+    expect(elsewhere.filter((text) => marked.includes(text))).toEqual([]);
   });
 });

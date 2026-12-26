@@ -11,10 +11,11 @@
 // written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and the
 // others from the lines of the controllers of the release: the states of a Machine of SPEC-0008, P9, and those of a
 // MachinePool of SPEC-0010, P12, which no moment of the real project holds together, the states of a control plane of
-// SPEC-0011, P16, which hold what happens in a workload cluster that the scripts do not reach, the states of a
-// ClusterClass and of a managed topology of SPEC-0012, P15, some of which take a runtime extension, an old version of a
-// template or an upgrade of two steps, and, from the contract and the types alone, the claims and the addresses of
-// SPEC-0015, P15, since the test environment runs no IPAM provider.
+// SPEC-0011, P16, and those of a health check and of a drain rule of SPEC-0013, P14, which hold what happens in a
+// workload cluster that the scripts do not reach, the states of a ClusterClass and of a managed topology of SPEC-0012,
+// P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps, and, from the
+// contract and the types alone, the claims and the addresses of SPEC-0015, P15, since the test environment runs no IPAM
+// provider.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -220,7 +221,7 @@ const HEALTH_CHECK_SKIPS = ["cluster.x-k8s.io/paused", "cluster.x-k8s.io/skip-re
 // from its status: those of its namespace that its selector and the label of its Cluster match, but a Machine
 // with an annotation of HEALTH_CHECK_SKIPS
 // (core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:297-362 and 457-467).
-function healthCheckTargets(objects: readonly KubeObject[], check: KubeObject): KubeObject[] {
+export function healthCheckTargets(objects: readonly KubeObject[], check: KubeObject): KubeObject[] {
   const spec = check.spec as { clusterName?: string; selector?: LabelSelector } | undefined;
 
   return ofKind(objects, "Machine").filter(
@@ -1349,6 +1350,12 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     },
   },
   {
+    name: "health-check-states",
+    namespace: "freelens-capi-health-check-states",
+    title: "The states of a health check and of a drain rule, written by hand",
+    how: "",
+  },
+  {
     name: "topology-states",
     namespace: "freelens-capi-topology-states",
     title: "The states of a ClusterClass, and a managed topology in an upgrade of two steps, written by hand",
@@ -1422,10 +1429,12 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 // hold together (SPEC-0008, P9), three states of a control plane, one of three Machines that defers the remediation of
 // one within its retry period while a part of the replacement is down, an initialized one of one Machine that a health
 // check marked and that cannot be remediated, and one that names an external etcd, which no capture reaches, since the
-// scripts reach no workload cluster (SPEC-0011, P16), the states of a ClusterClass and of a managed topology
-// (SPEC-0012, P15), some of which take a runtime extension, an old version of a template or an upgrade of two steps,
-// and the claims, the addresses and the pools of an IPAM provider, of which the test environment runs none (SPEC-0015,
-// P15). The Cluster of `topology-shared-class` names a class of `topology-states`, and its own set holds none.
+// scripts reach no workload cluster (SPEC-0011, P16), the states of a MachineHealthCheck and of a MachineDrainRule,
+// with the Machines that they need, whose Nodes the scripts do not reach either (SPEC-0013, P14), the states of a
+// ClusterClass and of a managed topology (SPEC-0012, P15), some of which take a runtime extension, an old version of a
+// template or an upgrade of two steps, and the claims, the addresses and the pools of an IPAM provider, of which the
+// test environment runs none (SPEC-0015, P15). The Cluster of `topology-shared-class` names a class of
+// `topology-states`, and its own set holds none.
 export const HAND_WRITTEN_STATES: readonly string[] = [
   "machine-pool-without-machines",
   "machine-pool-states",
@@ -1433,6 +1442,7 @@ export const HAND_WRITTEN_STATES: readonly string[] = [
   "control-plane-remediating",
   "control-plane-single",
   "control-plane-external-etcd",
+  "health-check-states",
   "topology-states",
   "topology-failed",
   "topology-hook-blocked",

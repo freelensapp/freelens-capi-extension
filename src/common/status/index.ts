@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The two entry points of the status model (SPEC-0003, "What it takes and returns"), which every view calls for each
+// The three entry points of the status model (SPEC-0003, "What it takes and returns"), which every view calls for each
 // object it shows, with the context it has, so that no view classifies by a rule of its own.
 //
 // - `statusOf` returns the status of one object: its health, with what it rests on and its issues; the tone of the
@@ -12,6 +12,8 @@
 //   the passing of time alone, so that a view evaluates the object again then, and not at every tick.
 // - `conditionsOf` returns its conditions, in the order that the controllers keep, each with its weight, its parsed
 //   message, the time of its last transition and whether it describes an older generation.
+// - `healthCheckOf` returns what a MachineHealthCheck says beside its health and its mark (SPEC-0013, P5): how many
+//   targets are in each state, what can be next, the remediation of each unhealthy one and what holds it back.
 //
 // The object is the one the host hands over, at the version that A2 names: a kind of Cluster API at `v1beta2`,
 // `Provider` at `v1alpha3` and the kinds of the operator at `v1alpha2`; an object of a provider is read by the role
@@ -19,7 +21,8 @@
 // clock and sends no request, keeps no state, and never throws.
 //
 // Beside them, `readyFieldsOf` and `readContractReady` read the field of a contract that says that an object of a
-// provider is ready (P17), for the view that shows it as a fact of the object.
+// provider is ready (P17), for the view that shows it as a fact of the object, and `checksOf` reads what a health check
+// looks for (SPEC-0013, F4, F14), for the view of a ClusterClass, whose parts have the same checks.
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { activitiesOf } from "./activity";
@@ -36,7 +39,12 @@ import {
 import { isFields } from "./fields";
 import { freshnessOf, withOwnCluster } from "./freshness";
 import { deprecatedFailureOf, healthOf, identityOf, phaseOf, unknownHealth } from "./health";
-import { MACHINE_DRAIN_RULE_RULE, MACHINE_HEALTH_CHECK_RULE, remediationOf } from "./health-checks";
+import {
+  healthCheckStatusOf,
+  MACHINE_DRAIN_RULE_RULE,
+  MACHINE_HEALTH_CHECK_RULE,
+  remediationOf,
+} from "./health-checks";
 import { MACHINE_DEPLOYMENT_RULE, MACHINE_POOL_RULE, MACHINE_RULE, MACHINE_SET_RULE } from "./machines";
 import {
   CLUSTERCTL_PROVIDER_RULE,
@@ -52,12 +60,14 @@ import type { Activities } from "./activity";
 import type { ConditionsResult } from "./conditions";
 import type { FreshnessMark } from "./freshness";
 import type { Health, KindRule, Note, ObjectIdentity, Phase } from "./health";
-import type { RemediationMark } from "./health-checks";
+import type { HealthCheckStatus, RemediationMark } from "./health-checks";
 import type { Tone } from "./tone";
 import type { KubeObjectData, StatusContext } from "./types";
 
 export { readContractReady, readyFieldsOf } from "./contract";
+export { checksOf } from "./health-checks";
 export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
+export { CONTROL_PLANE_LABEL } from "./machines";
 
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
@@ -74,7 +84,19 @@ export type {
   ObjectIdentity,
   Phase,
 } from "./health";
-export type { RemediationMark } from "./health-checks";
+export type {
+  ConditionCheck,
+  HealthCheckChecks,
+  HealthCheckStatus,
+  NextUnhealthy,
+  NextUnhealthyCause,
+  RemediationHold,
+  RemediationMark,
+  RemediationTrigger,
+  TargetCounts,
+  TargetRemediation,
+  UnhealthyTarget,
+} from "./health-checks";
 export type { ClaimAddress } from "./ip-address-claim";
 export type { HealthTone, Tone, ToneSetter } from "./tone";
 export type * from "./types";
@@ -265,4 +287,22 @@ export function conditionsOf(object: KubeObjectData, given: StatusContext): Cond
 
   if (!rule.hasStatus) return { state: "read", conditions: [], notes: [] };
   return readConditions(read, conditionsKindOf(rule), context);
+}
+
+// The four outputs of SPEC-0013, P5; undefined for an object that is not a MachineHealthCheck.
+export function healthCheckOf(object: KubeObjectData, given: StatusContext): HealthCheckStatus | undefined {
+  const read = objectOf(object);
+  const context = contextOf(given);
+  const { rule } = ruleOf(identityOf(read), context);
+
+  if (rule !== MACHINE_HEALTH_CHECK_RULE) return undefined;
+
+  const conditions = readConditions(read, conditionsKindOf(rule), context);
+
+  return healthCheckStatusOf({
+    object: read,
+    conditions,
+    freshness: freshnessOf(rule, read, conditions, context),
+    context,
+  });
 }

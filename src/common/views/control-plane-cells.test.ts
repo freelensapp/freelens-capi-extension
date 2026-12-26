@@ -124,6 +124,9 @@ const LINES: Readonly<Record<string, readonly string[]>> = {
   deleting: [
     "freelens-capi-deleting-4kcdh | freelens-capi-deleting | KubeadmControlPlane | 1/1, set by the topology of its Cluster | v1.37.0 | Yes | Idle | Healthy | Available",
   ],
+  "health-check-states": [
+    "freelens-capi-health-check-states-control-plane | freelens-capi-health-check-states | KubeadmControlPlane | 1/1 | v1.37.0 | Yes | Idle | Healthy | Available",
+  ],
   healthy: [
     "freelens-capi-healthy-d2lgq | freelens-capi-healthy | KubeadmControlPlane | 1/1, set by the topology of its Cluster | v1.37.0 | Yes | Idle | Healthy | Available",
   ],

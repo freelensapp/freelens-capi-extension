@@ -1,30 +1,107 @@
 // What the session of the overview expects with the namespaces of several states selected (SPEC-0006, "In Freelens"),
-// added up from the expectations of each state, with no cluster; and the order and the starts of the rows of "What is
-// changing" that are Blocked, from the objects that a cluster holds, against the rows of the page on the same objects.
+// added up from the expectations of each state, with no cluster; the order and the starts of the rows of "What is
+// changing" that are Blocked, from the objects that a cluster holds, against the rows of the page on the same objects;
+// and what it reads of each state after an apply, whose moment the API server writes in the times of creation, held
+// against what the model gives the files of the sets.
 
 import { describe, expect, it } from "vitest";
 import { CAPTURE_TIME, shiftTimes } from "../e2e/scripts/fixtures.mts";
 import { statesOf } from "../e2e/scripts/sets.mts";
 import {
+  AFTER_APPLY,
   blockedChanges,
+  EXPECTED_LOOKS,
   EXPECTED_PANELS,
   EXPECTED_REASONS,
   GROUP_ORDER,
   groupLabel,
   mergedReasons,
+  panelsAfterApply,
   parsedGroup,
+  reasonsAfterApply,
   summedPanel,
   whereOfReasons,
 } from "../integration/__tests__/overview-expectations";
+import { pausedByAnnotation } from "../src/common/views/cluster-tree";
 import { changeRowsOf } from "../src/common/views/overview-changes";
-import { OVERVIEW_GROUPS } from "../src/common/views/overview-counts";
+import {
+  classReferencesOf,
+  clusterIdOf,
+  clustersThatNeedALook,
+  controlPlaneReferencesOf,
+  OVERVIEW_GROUPS,
+  PANEL_KINDS,
+  panelOf,
+} from "../src/common/views/overview-counts";
+import { reasonsOf } from "../src/common/views/overview-reasons";
 import { COUNT_ORDER } from "../src/common/views/tree-rows";
-import { fixtureSet } from "./fixture-sets";
+import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
 import { ObjectSet } from "./status-views";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 import type { ChangingCluster } from "../integration/__tests__/overview-expectations";
 import type { KubeObjectData } from "../src/common/status/index";
+import type { OverviewObject } from "../src/common/views/overview-counts";
+
+const MINUTE = 60 * 1000;
+
+// The times of the session after the apply, before the deletions of the sets pass their 15 minutes.
+const WINDOW = [1, 14].map((minutes) => CAPTURE + minutes * MINUTE);
+
+// The kinds that the overview reads (SPEC-0006, P5).
+const KINDS = [
+  "Cluster",
+  "KubeadmControlPlane",
+  "KamajiControlPlane",
+  "MachineDeployment",
+  "MachinePool",
+  "MachineSet",
+  "Machine",
+  "MachineHealthCheck",
+  "DevCluster",
+  "ClusterClass",
+];
+
+// The objects of the overview of a state as the session reads them on the cluster of the definitions: created, and
+// deleted for those that are, at the apply, the capture here (SPEC-0002, "Notes and deviations"), each of the one
+// Cluster of its set, a ClusterClass only when that Cluster names it.
+function appliedObjects(state: string, now: number): { cluster: KubeObjectData; objects: OverviewObject[] } {
+  const at = new Date(CAPTURE).toISOString().replace(".000Z", "Z");
+  const objects = fixtureSet(state).map(
+    (object): KubeObject => ({
+      ...object,
+      metadata: {
+        ...object.metadata,
+        creationTimestamp: at,
+        ...(object.metadata.deletionTimestamp === undefined ? {} : { deletionTimestamp: at }),
+      },
+    }),
+  );
+  const set = new ObjectSet(state, objects);
+  const [cluster] = set.ofKind("Cluster") as unknown as KubeObjectData[];
+  const classes = classReferencesOf([cluster]);
+
+  return {
+    cluster,
+    objects: objects
+      .filter((object) => KINDS.includes(object.kind))
+      .filter(
+        (object) =>
+          object.kind !== "ClusterClass" || classes.includes(clusterIdOf(object as unknown as KubeObjectData)),
+      )
+      .map((object) => ({
+        kind: object.kind,
+        name: object.metadata.name,
+        namespace: object.metadata.namespace ?? "",
+        cluster: clusterIdOf(cluster),
+        read: {
+          state: "read",
+          status: set.statusOf(object, now),
+          pausedByAnnotation: pausedByAnnotation(object as unknown as KubeObjectData),
+        },
+      })),
+  };
+}
 
 describe("the expectations of the session of the overview", () => {
   it("write the counts of a kind in the cell Where in the order of the counts of the page, worst first", () => {
@@ -219,4 +296,51 @@ describe("the rows that are Blocked on the cluster of a session", () => {
       );
     });
   }
+});
+
+describe("what the session of the overview reads of a state after an apply", () => {
+  it.each(STATES)(
+    "is on %s the groups of Why, the six panels and the Clusters that need a look of the model",
+    (state) => {
+      for (const now of WINDOW) {
+        const where = `${state}, ${(now - CAPTURE) / MINUTE} minutes after the apply`;
+        const { cluster, objects } = appliedObjects(state, now);
+        const [controlPlane] = controlPlaneReferencesOf([cluster]);
+
+        expect(
+          reasonsOf(objects).groups.map(
+            (group) =>
+              `${group.kind} | ${group.group.words} | ${group.restsOn} | ${group.objects} | ${group.clusters.length}`,
+          ),
+          where,
+        ).toEqual(reasonsAfterApply(state));
+        expect(clustersThatNeedALook(objects), where).toEqual({ pending: false, clusters: EXPECTED_LOOKS[state] });
+        for (const kind of PANEL_KINDS) {
+          const panel = panelOf(
+            kind,
+            objects.filter((object) =>
+              kind === "ControlPlane"
+                ? object.kind === controlPlane?.kind && object.name === controlPlane.name
+                : object.kind === kind,
+            ),
+          );
+
+          expect(
+            panel.state === "counted" ? panel.groups.map((group) => `${group.label} ${group.count}`) : panel.state,
+            `${where}: ${kind}`,
+          ).toEqual(panelsAfterApply(state)?.[kind]);
+        }
+      }
+    },
+  );
+
+  it("is written apart only for a state that gives something else at the capture, and is what the session adds up", () => {
+    expect(Object.keys(AFTER_APPLY)).toEqual(["health-check-states"]);
+    for (const [state, { reasons, panels }] of Object.entries(AFTER_APPLY)) {
+      expect(reasons, state).not.toEqual(EXPECTED_REASONS[state]);
+      expect(panels, state).not.toEqual(EXPECTED_PANELS[state]);
+      expect(mergedReasons([state]), state).toEqual([...reasons].sort((one, other) => one.localeCompare(other)));
+      expect(summedPanel("Machine", [state]), state).toEqual(panels.Machine.map(parsedGroup));
+    }
+  });
 });

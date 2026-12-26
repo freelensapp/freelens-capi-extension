@@ -134,7 +134,7 @@ export interface ActivityInput {
 
 // The three thresholds of D2, in seconds: one Machine, the default that the project gives the time it allows a Node
 // to start (R2.97); the first provisioning of a Cluster; a deletion, after which the project calls it stale (R2.47).
-const MACHINE_SECONDS = 600;
+export const MACHINE_SECONDS = 600;
 const CLUSTER_SECONDS = 1800;
 const DELETION_SECONDS = 900;
 
@@ -894,8 +894,11 @@ function readMachineProvisioning(reading: Reading): void {
 // the transition of that condition.
 function readMachineRemediation(reading: Reading): void {
   const owner = conditionOf(reading.conditions, "OwnerRemediated");
-  const condition = owner ?? conditionOf(reading.conditions, "ExternallyRemediated");
 
+  readRemediationFrom(reading, owner ?? conditionOf(reading.conditions, "ExternallyRemediated"));
+}
+
+function readRemediationFrom(reading: Reading, condition: WeightedCondition | undefined): void {
   if (condition === undefined) return;
 
   const state = stateOf(reading, condition, {
@@ -910,6 +913,22 @@ function readMachineRemediation(reading: Reading): void {
     { start: condition.lastTransitionTime, seconds: machineScopedSeconds(reading) },
     condition,
   );
+}
+
+// The Remediating of a Machine (P21) from one of its two conditions, undefined while it has not that one: for a
+// MachineHealthCheck, which reads the condition of its own way, and reads it on a Machine that is being deleted too,
+// whose activities name the deletion alone (SPEC-0013, P5). It notes what its threshold needs and was not given or
+// cannot be read, as the Machine itself does.
+export function machineRemediationOf(
+  input: ActivityInput,
+  type: "OwnerRemediated" | "ExternallyRemediated",
+  notes: Note[],
+): Activity | undefined {
+  const reading = readingOf(input);
+
+  readRemediationFrom(reading, conditionOf(reading.conditions, type));
+  notes.push(...reading.notes);
+  return reading.activities[0];
 }
 
 // The note of P4 on a kind that writes no `RollingOut`: its Machines differ from its spec while nothing rolls them
@@ -1430,16 +1449,14 @@ export function uniqueNotes(notes: readonly Note[]): Note[] {
   });
 }
 
-export function activitiesOf(input: ActivityInput): Activities {
+// The reading of an object, before any of its activities is read.
+function readingOf(input: ActivityInput): Reading {
   const { object, rule, context } = input;
-  const deleting = deletionOf(object);
-
-  if (!rule.hasStatus && deleting !== true) return { state: "none" };
-
   const notes: Note[] = [];
   const status = readFields(object.status);
   const spec = readFields(object.spec);
-  const reading: Reading = {
+
+  return {
     input,
     clock: clockOf(object, rule, context, notes),
     status: status === UNREADABLE ? undefined : status,
@@ -1449,10 +1466,19 @@ export function activitiesOf(input: ActivityInput): Activities {
     notes,
     unknown: false,
   };
+}
+
+export function activitiesOf(input: ActivityInput): Activities {
+  const { object, rule } = input;
+  const deleting = deletionOf(object);
+
+  if (!rule.hasStatus && deleting !== true) return { state: "none" };
+
+  const reading = readingOf(input);
 
   // Every start held to the creation, and the age of a Machine, read it (P34, D3).
   if (reading.clock.creation.state === "unavailable") {
-    notes.push({ code: "field-unreadable", field: "metadata.creationTimestamp" });
+    reading.notes.push({ code: "field-unreadable", field: "metadata.creationTimestamp" });
   }
 
   // A deleting object does nothing but its deletion, held while it is paused (D3, P33).
@@ -1476,10 +1502,12 @@ export function activitiesOf(input: ActivityInput): Activities {
 
   if (claim) readClaimWait(reading);
   // An object with no status yet, or one that cannot be read (P1).
+  const status = readFields(object.status);
+
   if (
     (status === undefined && !claim) ||
     status === UNREADABLE ||
-    spec === UNREADABLE ||
+    readFields(object.spec) === UNREADABLE ||
     input.conditions.state === "unknown"
   ) {
     reading.unknown = true;

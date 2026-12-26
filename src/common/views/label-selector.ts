@@ -3,23 +3,31 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The selection of the Clusters of a ClusterResourceSet (SPEC-0005, P7), read as its controller reads its
-// `spec.clusterSelector` (core/reconcilers/clusterresourceset/clusterresourceset_controller.go:260-288): a label
-// selector of Kubernetes, whose `matchLabels` each ask a label of that value, and whose `matchExpressions` each ask, by
-// their operator, a label with one of their values (In), with none of them or no such label (NotIn), the label
-// (Exists), or no such label (DoesNotExist). An empty or absent selector selects no Cluster, as the controller decides,
-// unlike a selector of Kubernetes elsewhere; and so does one that Kubernetes refuses to convert, since the controller
-// then selects nothing (clusterresourceset_controller.go:265-268): an operator that it does not know, In or NotIn with
-// no values, Exists or DoesNotExist with some, a field that is not of its type, a key that is not the key of a label,
-// or a value that is not the value of a label, as the syntax of the labels of Kubernetes gives them. The admission
-// webhook of the project refuses such a selector (core/webhooks/admission/clusterresourceset.go:78-84), which a
-// cluster without that webhook may hold.
+// A label selector of Kubernetes, for every kind that has one (SPEC-0005, P7; SPEC-0013, P7 and P11): which labels it
+// selects, whether Kubernetes accepts it, and the text that the views write for it. Its `matchLabels` each ask a label
+// of that value, and its `matchExpressions` each ask, by their operator, a label with one of their values (In), with
+// none of them or no such label (NotIn), the label (Exists), or no such label (DoesNotExist).
+//
+// Kubernetes takes an empty selector as everything and a null one as nothing. What a controller of Cluster API does with
+// an empty or an absent field is its own, so the caller says it: everything, as for a health check and a drain rule,
+// which read an absent selector as an empty one, or nothing, as for the controller of a ClusterResourceSet
+// (core/reconcilers/clusterresourceset/clusterresourceset_controller.go:260-288).
+//
+// A selector that Kubernetes refuses to convert is not valid and selects nothing: one that is not a mapping, an operator
+// that it does not know, In or NotIn with no values, Exists or DoesNotExist with some, a field that is not of its type,
+// a key that is not the key of a label, or a value that is not the value of a label, as the syntax of the labels of
+// Kubernetes gives them. The schema of a kind lets some of these through, and a webhook may refuse them, so a cluster
+// without that webhook may hold one.
 
 import { fieldsOf, isFields, listOf, textOf } from "./objects";
 
 import type { Fields } from "./objects";
 
-type Requirement = (labels: Fields) => boolean;
+// One thing that a selector asks: whether some labels hold it, and its text.
+interface Requirement {
+  readonly isMet: (labels: Fields) => boolean;
+  readonly text: string;
+}
 
 // A name of a label key, and a value of a label: 63 characters at most, letters and digits at its two ends, letters,
 // digits, `-`, `_` and `.` between them; a value may also be empty. The prefix of a key, before its one `/`, is a DNS
@@ -59,26 +67,36 @@ function requirementOf(value: unknown): Requirement | undefined {
   if (key === undefined || operator === undefined || !isKey(key)) return undefined;
   if (written !== undefined && !Array.isArray(written)) return undefined;
   if (values.some((entry) => typeof entry !== "string" || !isValue(entry))) return undefined;
+
+  const isHeld = (labels: Fields) => has(labels, key) && values.includes(labels[key]);
+
   switch (operator) {
     case "In":
-      return values.length === 0 ? undefined : (labels) => has(labels, key) && values.includes(labels[key]);
+      return values.length === 0 ? undefined : { isMet: isHeld, text: `${key} in (${values.join(", ")})` };
     case "NotIn":
-      return values.length === 0 ? undefined : (labels) => !has(labels, key) || !values.includes(labels[key]);
+      return values.length === 0
+        ? undefined
+        : { isMet: (labels) => !isHeld(labels), text: `${key} notin (${values.join(", ")})` };
     case "Exists":
-      return values.length > 0 ? undefined : (labels) => has(labels, key);
+      return values.length > 0 ? undefined : { isMet: (labels) => has(labels, key), text: key };
     case "DoesNotExist":
-      return values.length > 0 ? undefined : (labels) => !has(labels, key);
+      return values.length > 0 ? undefined : { isMet: (labels) => !has(labels, key), text: `!${key}` };
     default:
       return undefined;
   }
 }
 
-// The requirements of a selector: one for each label of `matchLabels`, and one for each expression; undefined when
-// Kubernetes refuses the selector.
+// The requirements of a selector: one for each label of `matchLabels`, then one for each expression, none for an absent
+// or an empty one; undefined when Kubernetes refuses the selector.
 function requirementsOf(selector: unknown): Requirement[] | undefined {
+  if (selector === undefined || selector === null) return [];
+
   const fields = fieldsOf(selector);
-  const matchLabels = fields?.matchLabels;
-  const matchExpressions = fields?.matchExpressions;
+
+  if (fields === undefined) return undefined;
+
+  const matchLabels = fields.matchLabels;
+  const matchExpressions = fields.matchExpressions;
 
   if (matchLabels !== undefined && !isFields(matchLabels)) return undefined;
   if (matchExpressions !== undefined && !Array.isArray(matchExpressions)) return undefined;
@@ -92,19 +110,38 @@ function requirementsOf(selector: unknown): Requirement[] | undefined {
   if (expressions.includes(undefined)) return undefined;
   return [
     ...labels.map(
-      ([key, value]): Requirement =>
-        (written) =>
-          has(written, key) && written[key] === value,
+      ([key, value]): Requirement => ({
+        isMet: (written) => has(written, key) && written[key] === value,
+        text: `${key}=${value}`,
+      }),
     ),
     ...(expressions as Requirement[]),
   ];
 }
 
-// Whether a selector of a ClusterResourceSet selects a Cluster with these labels.
-export function selectorSelects(selector: unknown, labels: unknown): boolean {
+// What an absent or an empty selector selects, which each controller decides for its own (SPEC-0013, P11).
+export type EmptySelection = "none" | "all";
+
+// Whether a selector selects an object with these labels; one that is not valid selects nothing.
+export function selectorSelects(selector: unknown, labels: unknown, whenEmpty: EmptySelection = "none"): boolean {
   const requirements = requirementsOf(selector);
   const written = fieldsOf(labels) ?? {};
 
-  if (requirements === undefined || requirements.length === 0) return false;
-  return requirements.every((requirement) => requirement(written));
+  if (requirements === undefined) return false;
+  if (requirements.length === 0) return whenEmpty === "all";
+  return requirements.every((requirement) => requirement.isMet(written));
+}
+
+// Whether Kubernetes would accept a selector (SPEC-0013, P11), an absent and an empty one included.
+export function selectorIsValid(selector: unknown): boolean {
+  return requirementsOf(selector) !== undefined;
+}
+
+// The form in which every view writes a selector (SPEC-0013, P7): `key=value`, `key in (a, b)`, `key notin (a)`, `key`
+// and `!key`, joined by commas; the words `empty` for an absent or an empty one, which a kind whose empty selector
+// selects nothing gives; and undefined for one that is not valid.
+export function selectorText(selector: unknown, empty = "all"): string | undefined {
+  const requirements = requirementsOf(selector);
+
+  return requirements?.length === 0 ? empty : requirements?.map((requirement) => requirement.text).join(", ");
 }

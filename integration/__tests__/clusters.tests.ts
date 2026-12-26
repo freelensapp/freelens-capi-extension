@@ -432,6 +432,16 @@ const EXPECTED: ExpectedRow[] = [
     stale: false,
     poolsUnknown: 0,
   },
+  // The set of SPEC-0013, P14: Degraded from the readiness of its workers, and Remediating for the two Machines that wait
+  // for their owner; not Provisioning, since its workers are in no MachineDeployment and its control plane is available.
+  {
+    state: "health-check-states",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
 ];
 
 type Fields = Record<string, unknown>;

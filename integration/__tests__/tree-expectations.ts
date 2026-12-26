@@ -36,6 +36,7 @@ export const TENANT_NOT_ENABLED =
 // The namespace and the name of the Cluster of each state (docs/development/TESTING.md, "The fixtures").
 export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   deleting: "freelens-capi-deleting",
+  "health-check-states": "freelens-capi-health-check-states",
   healthy: "freelens-capi-healthy",
   "machine-pool-without-machines": "freelens-capi-pool-without-machines",
   "machine-pool-states": "freelens-capi-pool-states",
@@ -1048,6 +1049,69 @@ Cluster freelens-capi-topology-pending
     MachineHealthCheck freelens-capi-topology-pending-md-4-t4zdj
     MachineHealthCheck freelens-capi-topology-pending-w9tbc
 `,
+  // The set of SPEC-0013, P14: a MachineSet with no MachineDeployment over it, the Machine with no owner after it, the
+  // nine checks by name, and no MachineDrainRule, which is no node of the tree (SPEC-0005, P8).
+  "health-check-states": `
+Cluster freelens-capi-health-check-states
+  DevCluster freelens-capi-health-check-states (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-health-check-states-control-plane
+    Machine freelens-capi-health-check-states-control-plane-w7nqd
+      DevMachine freelens-capi-health-check-states-control-plane-w7nqd (infrastructure machine)
+      KubeadmConfig freelens-capi-health-check-states-control-plane-w7nqd
+    Templates
+      DevMachineTemplate freelens-capi-health-check-states-control-plane (template)
+  Workers
+    MachineSet freelens-capi-health-check-states-workers
+      Machine freelens-capi-health-check-states-workers-bk4zt
+        DevMachine freelens-capi-health-check-states-workers-bk4zt (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-bk4zt
+      Machine freelens-capi-health-check-states-workers-c7fpx
+        DevMachine freelens-capi-health-check-states-workers-c7fpx (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-c7fpx
+      Machine freelens-capi-health-check-states-workers-g5rnd
+        DevMachine freelens-capi-health-check-states-workers-g5rnd (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-g5rnd
+      Machine freelens-capi-health-check-states-workers-h8wqj
+        DevMachine freelens-capi-health-check-states-workers-h8wqj (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-h8wqj
+      Machine freelens-capi-health-check-states-workers-j2vmc
+        DevMachine freelens-capi-health-check-states-workers-j2vmc (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-j2vmc
+      Machine freelens-capi-health-check-states-workers-l6tkd
+        DevMachine freelens-capi-health-check-states-workers-l6tkd (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-l6tkd
+      Machine freelens-capi-health-check-states-workers-m9xhs
+        DevMachine freelens-capi-health-check-states-workers-m9xhs (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-m9xhs
+      Machine freelens-capi-health-check-states-workers-n4bgw
+        DevMachine freelens-capi-health-check-states-workers-n4bgw (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-n4bgw
+      Machine freelens-capi-health-check-states-workers-p7ldz
+        DevMachine freelens-capi-health-check-states-workers-p7ldz (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-p7ldz
+      Machine freelens-capi-health-check-states-workers-q3cyr
+        DevMachine freelens-capi-health-check-states-workers-q3cyr (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-q3cyr
+      Machine freelens-capi-health-check-states-workers-r5snk
+        DevMachine freelens-capi-health-check-states-workers-r5snk (infrastructure machine)
+        KubeadmConfig freelens-capi-health-check-states-workers-r5snk
+      Templates
+        DevMachineTemplate freelens-capi-health-check-states-workers (template)
+        KubeadmConfigTemplate freelens-capi-health-check-states-workers
+    Machine freelens-capi-health-check-states-alone
+      DevMachine freelens-capi-health-check-states-alone (infrastructure machine)
+      KubeadmConfig freelens-capi-health-check-states-alone
+  Health checks
+    MachineHealthCheck above-the-limit
+    MachineHealthCheck at-the-bound
+    MachineHealthCheck below-the-range
+    MachineHealthCheck external
+    MachineHealthCheck no-owner
+    MachineHealthCheck no-targets
+    MachineHealthCheck not-shown
+    MachineHealthCheck own-pause
+    MachineHealthCheck range-reversed
+`,
 };
 
 // A row of an outline: its depth under the Cluster and its text.
@@ -1927,6 +1991,66 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       "IPAddress fulfilled-v6",
       "IPAddress no-condition",
     ),
+  ],
+  // The set of SPEC-0013, P14, its objects created by the apply, so each Machine that is not available and not deleting
+  // Provisioning within its threshold (D3): the two that wait for their owner Remediating too, and with them the
+  // MachineSet, which replaces the one that is deleting, and the Cluster, which has no part to provision through. The
+  // checks by P11 of SPEC-0003: four with a Machine judged unhealthy, two on which no pass ended, one paused by its own
+  // annotation, and two Healthy, one of them where no remediation is allowed.
+  "health-check-states": [
+    {
+      text: "Cluster freelens-capi-health-check-states",
+      health: "Degraded",
+      tones: IN_FLIGHT,
+      activities: ["Remediating"],
+    },
+    {
+      text: "MachineSet freelens-capi-health-check-states-workers",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Remediating", "Replacing"],
+    },
+    ...["alone", "workers-c7fpx"].map((name) => ({
+      text: `Machine freelens-capi-health-check-states-${name}`,
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Remediating"],
+    })),
+    ...["g5rnd", "l6tkd", "m9xhs"].map((name) => ({
+      text: `Machine freelens-capi-health-check-states-workers-${name}`,
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+    })),
+    {
+      text: "Machine freelens-capi-health-check-states-workers-q3cyr",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning"],
+    },
+    ...deleting("Machine freelens-capi-health-check-states-workers-n4bgw"),
+    ...healthyIdle(
+      "KubeadmControlPlane freelens-capi-health-check-states-control-plane",
+      "Machine freelens-capi-health-check-states-control-plane-w7nqd",
+      ...["bk4zt", "h8wqj", "j2vmc", "p7ldz", "r5snk"].map(
+        (name) => `Machine freelens-capi-health-check-states-workers-${name}`,
+      ),
+      "MachineHealthCheck below-the-range",
+      "MachineHealthCheck no-targets",
+    ),
+    ...["above-the-limit", "at-the-bound", "external", "no-owner"].map((name) => ({
+      text: `MachineHealthCheck ${name}`,
+      health: "Degraded",
+      tones: ["warning"],
+      activities: ["Idle"],
+    })),
+    ...pausedHealthy("MachineHealthCheck own-pause"),
+    ...["not-shown", "range-reversed"].map((name) => ({
+      text: `MachineHealthCheck ${name}`,
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Idle"],
+    })),
   ],
   "no-status": [
     { ...unknown("Cluster freelens-capi-no-status")[0], note: POOL_NOTE },

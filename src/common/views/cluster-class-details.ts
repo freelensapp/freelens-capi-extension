@@ -10,11 +10,11 @@
 // the variables and of the patches, with the members beside them, from `variable-names.ts` alone (P1).
 
 import { parseKubernetesVersion } from "../parsers/kubernetes-version";
-import { conditionsOf } from "../status/index";
+import { checksOf, conditionsOf } from "../status/index";
 import { classClustersCountOf, countedInEvery, countedWhere, countOfNoun, healthCounts, NAMED } from "./class-clusters";
 import { compareVersions, conditionOf } from "./cluster-cells";
 import { conditionViews, weightTone } from "./cluster-details";
-import { countOf, fieldsOf, groupOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
+import { fieldsOf, groupOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead, refusalLine } from "./read-state";
 import { failuresOf } from "./reference-sections";
 import { classTemplateRuleOf } from "./references";
@@ -492,20 +492,22 @@ function amountOf(value: unknown): string | undefined {
   return typeof value === "number" ? String(value) : written(value);
 }
 
-function healthCheckOf(part: Fields | undefined): ClassHealthCheck | undefined {
+// What the check looks for is read as that of a MachineHealthCheck, by `checksOf` of the status model alone (SPEC-0013,
+// P5): an entry that the model cannot read is in no count.
+function classHealthCheckOf(part: Fields | undefined): ClassHealthCheck | undefined {
   const healthCheck = fieldsOf(part?.healthCheck);
 
   if (healthCheck === undefined) return undefined;
 
-  const checks = fieldsOf(healthCheck.checks);
+  const checks = checksOf(healthCheck);
   const remediation = fieldsOf(healthCheck.remediation);
   const triggerIf = fieldsOf(remediation?.triggerIf);
 
   return {
-    nodeStartupTimeoutSeconds: countOf(checks?.nodeStartupTimeoutSeconds),
-    nodeConditions: listOf(checks?.unhealthyNodeConditions).length,
-    machineConditions: listOf(checks?.unhealthyMachineConditions).length,
-    expressions: listOf(checks?.unhealthyExpressions).length,
+    nodeStartupTimeoutSeconds: checks.startupSeconds,
+    nodeConditions: checks.nodeConditions.length,
+    machineConditions: checks.machineConditions.length,
+    expressions: checks.expressions,
     trigger: ["unhealthyLessThanOrEqualTo", "unhealthyInRange"].flatMap((member) => {
       const amount = amountOf(triggerIf?.[member]);
 
@@ -538,7 +540,7 @@ function controlPlaneSection(spec: Fields | undefined): ControlPlaneClassView | 
     machines: classTemplateOf(part.machineInfrastructure),
     kind: "ControlPlaneClass",
     fields: machineFieldsOf(part),
-    healthCheck: healthCheckOf(part),
+    healthCheck: classHealthCheckOf(part),
   };
 }
 
@@ -613,7 +615,7 @@ function workerSection(
     // The type of a class of MachinePools has none of the three (fact 3).
     deletionOrder: ofDeployments ? written(fieldsOf(part.deletion)?.order) : undefined,
     strategy: ofDeployments ? strategyOf(part) : undefined,
-    healthCheck: ofDeployments ? healthCheckOf(part) : undefined,
+    healthCheck: ofDeployments ? classHealthCheckOf(part) : undefined,
     usedBy: usedByOf(row, clusters, of, name),
   };
 }

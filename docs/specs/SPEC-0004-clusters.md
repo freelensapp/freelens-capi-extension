@@ -3396,8 +3396,8 @@ No question is open.
   - the restricted session holds 3 at the end of its case 4 ("In Freelens, on
     the definitions and the fixtures"), whose identity may not watch every
     resource of the core group: the namespaces of every state chosen one by one,
-    36 for the ten kinds of the page, are five kinds followed, 180 watches in
-    the place of 360, and a notice that names the other five; then the last 20
+    38 for the ten kinds of the page, are five kinds followed, 190 watches in
+    the place of 380, and a notice that names the other five; then the last 20
     of them, whose Clusters name a KamajiControlPlane as those of the first 20
     do not, are every kind followed, 200 watches, and no such notice. The
     session of the overview holds 2 (SPEC-0006, "Notes and deviations"). Both

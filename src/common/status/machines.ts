@@ -40,6 +40,10 @@ import {
 import type { HealthBasis, HealthInput, HealthOutcome, Issue, KindRule, Note } from "./health";
 import type { MachineObject } from "./types";
 
+// The label of a control plane Machine, by its presence, whatever its value (SPEC-0001, R3.7;
+// api/core/v1beta2/machine_types.go:31).
+export const CONTROL_PLANE_LABEL = "cluster.x-k8s.io/control-plane";
+
 export const MACHINE_PHASES = [
   "Pending",
   "Provisioning",

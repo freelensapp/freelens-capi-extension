@@ -1032,8 +1032,11 @@ How the rules read the objects:
   `matchLabels` and its `matchExpressions`, with the operators of a label
   selector of Kubernetes, against the labels of the Cluster; an empty or absent
   selector selects no Cluster, and a Cluster with a deletion timestamp is
-  selected by none (clusterresourceset_controller.go:260-288). Its binding
-  places it whatever the selector says, as long as the binding names it.
+  selected by none (clusterresourceset_controller.go:260-288). What an empty or
+  absent selector selects is the third argument of `selectorSelects`, `"none"`
+  by default, which is this rule: a kind whose controller reads it as "all"
+  says so (SPEC-0013, P11). Its binding places it whatever the selector says, as
+  long as the binding names it.
 - Each object is one row. A template is owned by the Cluster, through an owner
   reference with no flag of controller that the controller of the object that
   names it adds (R3.3; machineset_controller.go:1886-1899), and the class by
@@ -1097,7 +1100,8 @@ says (P12).
   applying to every Machine, and applies the first that matches each Pod
   (drain.go:168-219; filters.go:362-374). A rule is a policy of the namespace
   for the Pods of a workload cluster, which the extension never reads (A2), and
-  has no status (SPEC-0003, P16).
+  has no status (SPEC-0003, P16). SPEC-0013 settles it: a rule is no node
+  of the tree, and has a page of its own.
 - **The remediation requests** that a MachineHealthCheck creates for an
   unhealthy Machine, of the kind of its remediation template without the word
   `Template`, named as the Machine, with an owner reference to it (R3.15;
@@ -1127,8 +1131,10 @@ Cluster, which A13 counts among what a view of one Cluster loads, the
 remediation requests of its MachineHealthChecks and their remediation
 templates are for SPEC-0013, "Health checks and drain rules:
 MachineHealthChecks with their targets and remediations, MachineDrainRules",
-in M2 (ROADMAP.md:60). The IPAddressClaims of the Cluster, which A13 names, are
-in the tree (P21).
+in M2 (ROADMAP.md, "M2"). Settled by SPEC-0013: none of the three is a node of
+the tree. A rule is in the page and in the details of the rules, and a request
+and its template are text, not read (SPEC-0013, P7, P9, P10). The
+IPAddressClaims of the Cluster, which A13 names, are in the tree (P21).
 
 ### Every node
 
@@ -2303,7 +2309,10 @@ the tree live in `src/common/views/`, whose program has neither the DOM nor Node
 - `src/common/views/label-selector.test.ts` (P7): `matchLabels`, each operator
   of `matchExpressions`, both together; an empty selector, and an absent one,
   which select no Cluster; seen failing once against a matcher that takes an
-  empty selector for every Cluster, as a drain rule would (filters.go:362-374).
+  empty selector for every Cluster, as a drain rule would (filters.go:362-374);
+  and, for SPEC-0013, P11, the same two with each value of the third argument,
+  a selector that is not valid, which selects nothing with either, and the text
+  of a selector.
 - `src/common/views/tree-rows.test.ts` (P11, P13 to P16): the expansion at first
   of each state, `healthy` with the first level alone, `rolling-out` down to
   the new Machine, `paused` with nothing expanded for the pause of the Cluster
@@ -4122,3 +4131,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   one that names its Cluster by the label alone, so the session of the tree reads
   them in Freelens, and not the unit tests alone. A capture is still missing,
   since the development provider makes no claim.
+- Amended by SPEC-0013, P11, while implementing its first pull request: for P7,
+  `selectorSelects` of `src/common/views/label-selector.ts` takes as its third
+  argument what an absent or empty selector selects, `"none"` by default, so what
+  the tree calls does not change; the module, which had the words of the
+  ClusterResourceSets alone, serves every selector of labels. For P8, the
+  MachineDrainRules, which this spec left to SPEC-0013, are no node of the tree.
