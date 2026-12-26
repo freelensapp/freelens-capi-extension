@@ -846,8 +846,9 @@ order of the sources, the Deployments first, whichever is refused first over the
 whole cluster, as far as 25 watches go, the share of that read in what the
 browser holds open, and the others are read once (SPEC-0006, "Notes and
 deviations"). The model of that inventory, `ClusterctlProvider` of
-`src/renderer/api/context/context-models.ts`, types `providerName`, `type` and
-`version`, which stand beside the metadata of the object, and has no status.
+`src/renderer/api/context/context-models.ts`, types `providerName`, `type`,
+`version` and the deprecated `watchedNamespace`, which stand beside the metadata
+of the object, and has no status.
 The model of those Deployments,
 `ProviderDeployment` of `src/renderer/api/context/context-models.ts`, keeps of
 each its name, its namespace, its `uid`, its `resourceVersion`, its `selfLink`,

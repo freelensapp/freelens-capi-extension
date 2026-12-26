@@ -1,20 +1,29 @@
-// Cases of SPEC-0006, "Tests", "Unit", `overview-providers.test.ts` (P10): the rows from the definitions of the first
-// tier, in the order of the types of `clusterctl` and then of their labels, each with its kinds, their served and
-// storage versions and their contract labels, the core with no contract; no row for the Cluster API Operator nor for
-// the inventory, whose definitions carry no label of a provider; the `Provider` of `no-status` giving its row its
-// version, its type and its namespace; a `Provider` of a provider that no definition names, its kinds N/A with the
+// Cases of SPEC-0016, "Tests", "Unit", P1 to P3, and of SPEC-0006, "Tests", "Unit" (P10): the rows from the definitions
+// of the first tier, in the order of the types of `clusterctl` and then of their labels, each with its kinds, their
+// served and storage versions and their contract labels, the core with no contract; no row for the Cluster API Operator
+// nor for the inventory, whose definitions carry no label of a provider; the `Provider` of `no-status` giving its row
+// its version, its type and its namespace; a `Provider` of a provider that no definition names, its kinds N/A with the
 // reason; the version from the operator; the column Controller from `controllers`, the availability that the model
 // takes in every view, and "Not known" with why; the Deployments of a provider for the tooltip; and the Clusters that
-// each provider serves. The definitions are written here, synthetic, with the labels of the release, as those of
-// `test/host-stores.ts` are: a copy of a definition of the project would reproduce its text (SPEC-0004, P30).
+// each provider serves; every object that names a provider, the words of Version and of Namespace from the operator and
+// from the inventory, and what records it. The definitions are written here, synthetic, with the labels of the release,
+// as those of `test/host-stores.ts` are: a copy of a definition of the project would reproduce its text (SPEC-0004,
+// P30).
 
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import {
+  inventoryEntry,
+  operatorOfVersions,
+  providerDeployment,
+  source as readSource,
+} from "../../../test/provider-sources";
 import { statusOf } from "../status/index";
 import {
   clustersWords,
   contractsDeclared,
   contractWords,
+  controllerSourceLines,
   controllerWhy,
   kindsWords,
   namespaceWords,
@@ -23,11 +32,11 @@ import {
   typeOfLabel,
   typeWords,
   versionWords,
-} from "./overview-providers";
+} from "./provider-rows";
 import { PROVIDER_LABEL } from "./providers";
 
 import type { KubeObjectData } from "../status/index";
-import type { ProviderRow, ProvidersPartInput } from "./overview-providers";
+import type { ProviderRow, ProvidersPartInput } from "./provider-rows";
 import type { ProviderSource, ProvidersObjects } from "./providers";
 
 const CONTRACT_V1BETA2 = "cluster.x-k8s.io/v1beta2";
@@ -175,10 +184,11 @@ describe("the rows of the providers", () => {
     const [provider] = ofKind<KubeObjectData>(fixtureSet("no-status"), "Provider");
     const row = providerRows(input({ inventory: [provider] })).find((each) => each.label === "infrastructure-docker");
 
-    expect([row?.version, row?.type, row?.namespace]).toEqual([
-      { state: "known", version: "v1.14.4", from: "inventory" },
+    expect([row?.version, row?.type, row?.namespace, row?.recordedBy]).toEqual([
+      { state: "inventory", versions: ["v1.14.4"] },
       "InfrastructureProvider",
-      "freelens-capi-no-status",
+      { state: "known", namespaces: ["freelens-capi-no-status"], inventory: [] },
+      { word: "clusterctl", lines: ["Provider freelens-capi-no-status/infrastructure-docker"] },
     ]);
   });
 
@@ -195,8 +205,8 @@ describe("the rows of the providers", () => {
 
     expect(row).toMatchObject({
       type: "IPAMProvider",
-      version: { state: "known", version: "v1.0.3" },
-      namespace: "capi-ipam-system",
+      version: { state: "inventory", versions: ["v1.0.3"] },
+      namespace: { state: "known", namespaces: ["capi-ipam-system"], inventory: [] },
       kinds: { state: "na", why: "no-definition" },
     });
   });
@@ -222,8 +232,8 @@ describe("the rows of the providers", () => {
     ).find((each) => each.label === "bootstrap-kubeadm");
 
     expect([row?.version, row?.namespace]).toEqual([
-      { state: "known", version: "v1.14.4", from: "operator" },
-      "capi-kubeadm-bootstrap-system",
+      { state: "operator", values: [{ installed: "v1.14.4", wanted: undefined }], inventory: [] },
+      { state: "known", namespaces: ["capi-kubeadm-bootstrap-system"], inventory: [] },
     ]);
   });
 
@@ -522,77 +532,6 @@ function rowOf(rows: ReturnType<typeof providerRows>, label: string) {
   return rows.find((row) => row.label === label);
 }
 
-describe("the column Namespace", () => {
-  it("is that of the object of the inventory, else of the object of the operator, else of the Deployment, as P10 orders them", () => {
-    const entry: KubeObjectData = {
-      apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
-      kind: "Provider",
-      metadata: { name: "cluster-api", namespace: "capi-system" },
-      providerName: "cluster-api",
-      type: "CoreProvider",
-      version: "v1.14.4",
-    } as KubeObjectData;
-    const object = operatorObject("CoreProvider", "cluster-api", "capi-operator-system", "v1.14.4", "v1.14.4", "True");
-    const controller = deployment("capi-controller-manager", "capi-deployments", "cluster-api");
-    const namespaceOf = (providers: ProvidersObjects) =>
-      rowOf(providerRows(input({ providers })), "cluster-api")?.namespace;
-
-    expect(
-      namespaceOf({
-        sources: [source("deployments", [controller]), source("controllers", [object])],
-        inventory: source("inventory", [entry]),
-      }),
-    ).toBe("capi-system");
-    expect(namespaceOf({ sources: [source("deployments", [controller]), source("controllers", [object])] })).toBe(
-      "capi-operator-system",
-    );
-    expect(namespaceOf({ sources: [source("deployments", [controller]), source("controllers", [])] })).toBe(
-      "capi-deployments",
-    );
-  });
-});
-
-describe("the column Version, from the objects of the operator (SPEC-0003, P14)", () => {
-  const now = Date.UTC(2026, 0, 1, 0, 5);
-  const withOperator = (object: KubeObjectData) =>
-    providerRows(input({ now, providers: { sources: [source("deployments", []), source("controllers", [object])] } }));
-
-  it("is the installed version followed by Upgrading while the model gives it", () => {
-    const row = rowOf(
-      withOperator(operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.15.0", "v1.14.4", "True")),
-      "cluster-api",
-    );
-
-    expect(row?.version).toEqual({ state: "known", version: "v1.14.4", from: "operator", activity: "Upgrading" });
-    expect(row?.version === undefined ? undefined : versionWords(row.version)).toEqual({
-      text: "v1.14.4 Upgrading",
-      tooltip: undefined,
-    });
-  });
-
-  it("is Provisioning and the version that it installs while none is installed, and Provisioning alone while none is set", () => {
-    const installing = rowOf(
-      withOperator(operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", undefined, "False")),
-      "cluster-api",
-    );
-    const unset = rowOf(
-      withOperator(operatorObject("CoreProvider", "cluster-api", "capi-system", undefined, undefined, undefined)),
-      "cluster-api",
-    );
-
-    expect(installing?.version).toEqual({ state: "provisioning", version: "v1.14.4" });
-    expect(installing?.version === undefined ? undefined : versionWords(installing.version)).toEqual({
-      text: "Provisioning v1.14.4",
-      tooltip: "No version is installed yet.",
-    });
-    expect(unset?.version).toEqual({ state: "provisioning", version: undefined });
-    expect(unset?.version === undefined ? undefined : versionWords(unset.version)).toEqual({
-      text: "Provisioning",
-      tooltip: "No version is installed, and none is set yet.",
-    });
-  });
-});
-
 describe("the source of the column Controller", () => {
   it("names each Deployment with its Available and its available replicas, no replica running for one scaled to none, and the object of the operator, which disagrees", () => {
     const scaled = {
@@ -615,16 +554,18 @@ describe("the source of the column Controller", () => {
         name: "capi-controller-manager",
         namespace: "capi-system",
         available: "True",
+        reason: undefined,
+        since: undefined,
         availableReplicas: 0,
         noReplicaRuns: true,
       },
     ]);
     // The health of the object of the operator is the word that the model gives it (SPEC-0003, P14).
-    expect(row?.operator).toEqual({
+    expect(row?.operators[0]).toMatchObject({
       kind: "CoreProvider",
       name: "cluster-api",
       ready: "True",
-      health: (statusOf(object, { now: 0 }).health as { readonly health: string }).health,
+      status: { health: statusOf(object, { now: 0 }).health },
     });
     expect(row?.disagree).toBe(true);
     expect(row?.controller).toEqual({ state: "known", availability: { available: false, reason: "no replica runs" } });
@@ -643,7 +584,7 @@ describe("the source of the column Controller", () => {
       "cluster-api",
     );
 
-    expect([row?.controller, row?.deployments, row?.operator?.ready, row?.disagree]).toEqual([
+    expect([row?.controller, row?.deployments, row?.operators[0]?.ready, row?.disagree]).toEqual([
       { state: "known", availability: { available: true } },
       [],
       "True",
@@ -769,10 +710,15 @@ describe("the states of the read of the providers (P15)", () => {
       namespaces: ["freelens-capi-healthy"],
       permission,
     });
-    expect(row === undefined ? undefined : versionWords(row.version).tooltip).toBe(
+    expect(row === undefined ? undefined : versionWords(row).tooltip).toBe(
       `The Provider objects of clusterctl were read in freelens-capi-healthy alone, and not over the whole cluster: reading the rest takes ${permission}.`,
     );
-    expect(row?.namespaceWhy).toEqual({ why: "not-covered", namespaces: ["freelens-capi-healthy"], permission });
+    expect(row?.namespace).toEqual({
+      state: "na",
+      why: "not-covered",
+      namespaces: ["freelens-capi-healthy"],
+      permission,
+    });
     expect(row === undefined ? undefined : namespaceWords(row).tooltip).toBe(
       `The objects that would name its namespace were read in freelens-capi-healthy alone: reading the rest takes ${permission}.`,
     );
@@ -797,12 +743,11 @@ describe("the states of the read of the providers (P15)", () => {
       items: [],
       failures: [{ refused: false, message: "etcdserver: request timed out" }],
     };
-    const versionOf = (providers: ProvidersObjects) =>
-      rowOf(providerRows(input({ providers })), "cluster-api")?.version;
-    const held = versionOf({ sources: [source("deployments", [])], inventory });
-    const failed = versionOf({ sources: [source("deployments", []), operator], inventory: source("inventory", []) });
+    const coreOf = (providers: ProvidersObjects) => rowOf(providerRows(input({ providers })), "cluster-api");
+    const held = coreOf({ sources: [source("deployments", [])], inventory });
+    const failed = coreOf({ sources: [source("deployments", []), operator], inventory: source("inventory", []) });
 
-    expect(held).toEqual({
+    expect(held?.version).toEqual({
       state: "na",
       why: "not-read",
       sources: ["Provider objects of clusterctl"],
@@ -811,7 +756,12 @@ describe("the states of the read of the providers (P15)", () => {
     expect(held === undefined ? undefined : versionWords(held).tooltip).toBe(
       "The Provider objects of clusterctl could not be read over the whole cluster: reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster.",
     );
-    expect(failed).toEqual({ state: "na", why: "not-read", sources: ["CoreProviders"], permission: undefined });
+    expect(failed?.version).toEqual({
+      state: "na",
+      why: "not-read",
+      sources: ["CoreProviders"],
+      permission: undefined,
+    });
     expect(failed === undefined ? undefined : versionWords(failed).tooltip).toBe(
       "The CoreProviders could not be read over the whole cluster.",
     );
@@ -932,10 +882,10 @@ describe("the states of the read of the providers (P15)", () => {
     for (const row of rows) {
       expect([row.version, row.namespace, row.controller], row.label).toEqual([
         { state: "na", why: "clusters-not-served" },
-        undefined,
+        { state: "na", why: "clusters-not-served" },
         { state: "not-known", why: "clusters-not-served" },
       ]);
-      expect(versionWords(row.version).tooltip).toBe(
+      expect(versionWords(row).tooltip).toBe(
         "The providers are read only where the cluster serves the Clusters at v1beta2.",
       );
       expect(controllerWhy(row.controller)).toBe(
@@ -950,15 +900,15 @@ describe("the states of the read of the providers (P15)", () => {
     const rows = providerRows(input({ providers }));
 
     expect(rowOf(rows, "infrastructure-docker")?.version).toEqual({
-      state: "known",
-      version: "v1.14.4",
-      from: "operator",
+      state: "operator",
+      values: [{ installed: "v1.14.4", wanted: undefined }],
+      inventory: [],
     });
     expect(providersNotices(providers)).toEqual([]);
 
-    const core = rowOf(rows, "cluster-api")?.version;
+    const core = rowOf(rows, "cluster-api");
 
-    expect(core).toEqual({ state: "na", why: "inventory-not-served" });
+    expect(core?.version).toEqual({ state: "na", why: "inventory-not-served" });
     expect(core === undefined ? undefined : versionWords(core).tooltip).toContain("serves no Provider of clusterctl");
   });
 });
@@ -998,7 +948,7 @@ describe("the tooltips of an N/A (P10)", () => {
 
     expect(namespaceWords(rowOf(named, "cluster-api") as ProviderRow)).toEqual({
       text: "capi-system",
-      tooltip: undefined,
+      tooltip: "capi-system",
     });
     expect(namespaceWords(rowOf(named, "bootstrap-kubeadm") as ProviderRow)).toEqual({
       text: "N/A",
@@ -1031,7 +981,7 @@ describe("the tooltips of an N/A (P10)", () => {
     });
     expect(clustersWords(rowOf(rows, "control-plane-kamaji") as ProviderRow)).toEqual({
       text: "N/A",
-      tooltip: "No field of a Cluster that the overview reads names a kind of this provider.",
+      tooltip: "No field of a Cluster that was read names a kind of this provider.",
     });
     expect(clustersWords(rowOf(providerRows(input()), "cluster-api") as ProviderRow)).toEqual({
       text: "0",
@@ -1081,5 +1031,612 @@ describe("the tooltips of an N/A (P10)", () => {
       tooltip: ["The definitions of the core carry no contract label."],
     });
     expect(contractWords(kubeadm)).toEqual({ text: "v1beta2, v1beta1", tooltip: [] });
+  });
+});
+
+const DOCKER = "infrastructure-docker";
+const NAMED_BY_DEFINITION = "Named by its definition.";
+const NOT_UPDATED =
+  "clusterctl wrote the entry of the inventory, and the Cluster API Operator does not update the entry.";
+
+// The row of `infrastructure-docker` from the objects that name it, every source read over the whole cluster.
+function dockerRow(
+  objects: {
+    readonly entries?: readonly KubeObjectData[];
+    readonly operators?: readonly KubeObjectData[];
+    readonly deployments?: readonly KubeObjectData[];
+  },
+  options: Partial<ProvidersPartInput> = {},
+): ProviderRow {
+  const providers: ProvidersObjects = {
+    sources: [
+      readSource("deployments", objects.deployments ?? []),
+      readSource("InfrastructureProvider", objects.operators ?? []),
+    ],
+    inventory: readSource("inventory", objects.entries ?? []),
+  };
+
+  return rowOf(providerRows(input({ providers, ...options })), DOCKER) as ProviderRow;
+}
+
+function docker(namespace: string, versions: { readonly wanted?: string; readonly installed?: string }) {
+  return operatorOfVersions("InfrastructureProvider", "docker", namespace, versions);
+}
+
+function entry(namespace: string, version?: string) {
+  return inventoryEntry(DOCKER, namespace, version === undefined ? {} : { version });
+}
+
+describe("every object that names a provider (SPEC-0016, P1)", () => {
+  it("is kept, the entries and the objects of the operator in the order of their namespaces", () => {
+    const row = dockerRow({
+      entries: [entry("ns-b", "v1.14.4"), entry("ns-a", "v1.14.3")],
+      operators: [docker("ns-d", { installed: "v1.14.4" }), docker("ns-c", { installed: "v1.14.3" })],
+    });
+
+    expect(row.inventory.map((each) => each.namespace)).toEqual(["ns-a", "ns-b"]);
+    expect(row.operators.map((each) => each.namespace)).toEqual(["ns-c", "ns-d"]);
+  });
+
+  it("gives its plain fields: those of an entry, those of an object of the operator with the outcome of the model, and the reason and the time of a Deployment", () => {
+    const conditions = ["Ready", "ProviderInstalled", "PreflightCheckPassed"].map((type) => ({ type, status: "True" }));
+    const object = operatorOfVersions(
+      "InfrastructureProvider",
+      "docker",
+      "capd-system",
+      { installed: "v1.14.3", wanted: "v1.14.4" },
+      conditions,
+    );
+    const row = dockerRow({
+      entries: [
+        inventoryEntry(DOCKER, "capd-system", {
+          providerName: "docker",
+          type: "InfrastructureProvider",
+          version: "v1.13.2",
+          watchedNamespace: "team-a",
+        }),
+      ],
+      operators: [{ ...object, status: { ...(object.status as object), contract: "v1beta2" } } as KubeObjectData],
+      deployments: [
+        providerDeployment("capd-controller-manager", "capd-system", DOCKER, "False", {
+          reason: "MinimumReplicasUnavailable",
+          since: "2026-01-02T00:00:00Z",
+        }),
+      ],
+    });
+
+    expect(row.inventory).toEqual([
+      {
+        name: DOCKER,
+        namespace: "capd-system",
+        providerName: "docker",
+        type: "InfrastructureProvider",
+        version: "v1.13.2",
+        watchedNamespace: "team-a",
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    expect(row.operators).toEqual([
+      {
+        kind: "InfrastructureProvider",
+        name: "docker",
+        namespace: "capd-system",
+        createdAt: "2026-01-01T00:00:00Z",
+        status: statusOf(
+          { ...object, status: { ...(object.status as object), contract: "v1beta2" } } as KubeObjectData,
+          { now: 0 },
+        ),
+        ready: "True",
+        installed: "v1.14.3",
+        wanted: "v1.14.4",
+        contract: "v1beta2",
+      },
+    ]);
+    expect(row.operators[0]?.status.health.health).toBe("Healthy");
+    expect(row.deployments).toMatchObject([
+      { available: "False", reason: "MinimumReplicasUnavailable", since: "2026-01-02T00:00:00Z" },
+    ]);
+  });
+
+  it("takes the type from the first entry that writes one of the seven, past an unknown one", () => {
+    const label = "acme-one";
+    const row = rowOf(
+      providerRows(
+        input({
+          inventory: [
+            inventoryEntry(label, "ns-b", { type: "AddonProvider" }),
+            inventoryEntry(label, "ns-a", { type: "SomethingElse" }),
+          ],
+        }),
+      ),
+      label,
+    );
+
+    expect(row?.type).toBe("AddonProvider");
+    expect(row?.inventory.map((each) => each.type)).toEqual(["SomethingElse", "AddonProvider"]);
+  });
+
+  it("takes the type from an entry before the kind of an object of the operator", () => {
+    const row = dockerRow({
+      entries: [inventoryEntry(DOCKER, "capd-system", { type: "AddonProvider" })],
+      operators: [docker("capd-system", {})],
+    });
+
+    expect(row.type).toBe("AddonProvider");
+  });
+
+  it("says N/A in the source of the column Controller for an object of the operator that is deleting, which has no health", () => {
+    const object = docker("capd-system", { installed: "v1.14.4" });
+    const row = dockerRow({
+      operators: [{ ...object, metadata: { ...object.metadata, deletionTimestamp: "2026-01-02T00:00:00Z" } }],
+    });
+
+    expect(row.operators[0]?.status.health.health).toBe("none");
+    expect(controllerSourceLines(row)).toEqual(["InfrastructureProvider capd-system/docker: Ready not written, N/A"]);
+  });
+
+  it("has a line of its own in the source of the column Controller, two of one name apart by their namespaces, the second alone disagreeing", () => {
+    const withReady = (namespace: string, status: string) =>
+      operatorOfVersions("InfrastructureProvider", "docker", namespace, { installed: "v1.14.4" }, [
+        { type: "Ready", status },
+      ]);
+    const row = dockerRow({
+      operators: [withReady("ns-a", "True"), withReady("ns-b", "False")],
+      deployments: [providerDeployment("capd-controller-manager", "ns-a", DOCKER, "True", { availableReplicas: 1 })],
+    });
+    const health = (index: number) => row.operators[index]?.status.health.health;
+
+    expect(row.disagree).toBe(true);
+    expect(controllerSourceLines(row)).toEqual([
+      "Deployment ns-a/capd-controller-manager: Available True, 1 available replica",
+      `InfrastructureProvider ns-a/docker: Ready True, ${health(0)}`,
+      `InfrastructureProvider ns-b/docker: Ready False, ${health(1)}`,
+      "The Deployments and the object of the Cluster API Operator do not agree.",
+    ]);
+  });
+});
+
+describe("the column Version (SPEC-0016, P2)", () => {
+  it.each([
+    ["one bare version", { installed: "v1.14.4", wanted: "v1.14.4" }, "v1.14.4", undefined],
+    ["no spec.version", { installed: "v1.14.4" }, "v1.14.4", undefined],
+    [
+      "a higher version wanted",
+      { installed: "v1.14.3", wanted: "v1.14.4" },
+      "v1.14.3, wanted v1.14.4",
+      "v1.14.3, wanted v1.14.4",
+    ],
+    [
+      "a lower version wanted",
+      { installed: "v1.14.4", wanted: "v1.13.0" },
+      "v1.14.4, wanted v1.13.0",
+      "v1.14.4, wanted v1.13.0",
+    ],
+    [
+      "none installed and one set",
+      { wanted: "v1.14.4" },
+      "Provisioning v1.14.4",
+      ["Provisioning v1.14.4", "No version is installed yet."],
+    ],
+    ["none installed and none set", {}, "Provisioning", "No version is installed, and none is set yet."],
+    [
+      "an empty version installed",
+      { installed: "", wanted: "v1.14.4" },
+      "Provisioning v1.14.4",
+      ["Provisioning v1.14.4", "No version is installed yet."],
+    ],
+    [
+      "an empty version set",
+      { installed: "", wanted: "" },
+      "Provisioning",
+      "No version is installed, and none is set yet.",
+    ],
+  ])("says of one object of the operator, for %s, its words and its tooltip", (_case, versions, text, tooltip) => {
+    expect(versionWords(dockerRow({ operators: [docker("capd-system", versions)] }))).toEqual({ text, tooltip });
+  });
+
+  it.each([
+    [
+      "another version than the one installed",
+      { installed: "v1.14.4" },
+      "v1.13.2",
+      "v1.14.4, inventory v1.13.2",
+      ["v1.14.4, inventory v1.13.2", NOT_UPDATED],
+    ],
+    ["the version installed", { installed: "v1.14.4" }, "v1.14.4", "v1.14.4", undefined],
+    [
+      "the version wanted, which is another than the one installed",
+      { installed: "v1.14.3", wanted: "v1.14.4" },
+      "v1.14.4",
+      "v1.14.3, wanted v1.14.4, inventory v1.14.4",
+      ["v1.14.3, wanted v1.14.4, inventory v1.14.4", NOT_UPDATED],
+    ],
+    [
+      "another version than the one being installed",
+      { wanted: "v1.14.4" },
+      "v1.13.2",
+      "Provisioning v1.14.4, inventory v1.13.2",
+      ["Provisioning v1.14.4, inventory v1.13.2", "No version is installed yet.", NOT_UPDATED],
+    ],
+    [
+      "the version being installed",
+      { wanted: "v1.14.4" },
+      "v1.14.4",
+      "Provisioning v1.14.4",
+      ["Provisioning v1.14.4", "No version is installed yet."],
+    ],
+    [
+      "a version while none is installed or set",
+      {},
+      "v1.13.2",
+      "Provisioning, inventory v1.13.2",
+      ["Provisioning, inventory v1.13.2", "No version is installed, and none is set yet.", NOT_UPDATED],
+    ],
+    ["no version", { installed: "v1.14.4" }, undefined, "v1.14.4", undefined],
+  ])(
+    "says of one object of the operator beside an entry with %s, its words and its tooltip",
+    (_case, versions, inventory, text, tooltip) => {
+      const row = dockerRow({
+        entries: [entry("capd-system", inventory)],
+        operators: [docker("capd-system", versions)],
+      });
+
+      expect(versionWords(row)).toEqual({ text, tooltip });
+    },
+  );
+
+  it("says each distinct value of two objects in the order of the namespaces, by a semicolon, with a line for each object, then the inventory", () => {
+    const operators = [
+      docker("ns-b", { installed: "v1.14.4" }),
+      docker("ns-a", { installed: "v1.14.3", wanted: "v1.14.4" }),
+    ];
+    const lines = [
+      "InfrastructureProvider ns-a/docker: v1.14.3, wanted v1.14.4",
+      "InfrastructureProvider ns-b/docker: v1.14.4",
+    ];
+
+    expect(versionWords(dockerRow({ operators }))).toEqual({
+      text: "v1.14.3, wanted v1.14.4; v1.14.4",
+      tooltip: ["v1.14.3, wanted v1.14.4; v1.14.4", ...lines],
+    });
+    expect(versionWords(dockerRow({ operators, entries: [entry("ns-a", "v1.13.2")] }))).toEqual({
+      text: "v1.14.3, wanted v1.14.4; v1.14.4; inventory v1.13.2",
+      tooltip: ["v1.14.3, wanted v1.14.4; v1.14.4; inventory v1.13.2", ...lines, NOT_UPDATED],
+    });
+  });
+
+  it("keeps apart two objects with one version installed of which one alone wants another", () => {
+    const operators = [
+      docker("ns-a", { installed: "v1.14.3" }),
+      docker("ns-b", { installed: "v1.14.3", wanted: "v1.14.4" }),
+    ];
+
+    expect(versionWords(dockerRow({ operators })).text).toBe("v1.14.3; v1.14.3, wanted v1.14.4");
+  });
+
+  it("says the equal value of two objects once, with a line for each", () => {
+    const operators = [docker("ns-a", { installed: "v1.14.4" }), docker("ns-b", { installed: "v1.14.4" })];
+
+    expect(versionWords(dockerRow({ operators }))).toEqual({
+      text: "v1.14.4",
+      tooltip: ["InfrastructureProvider ns-a/docker: v1.14.4", "InfrastructureProvider ns-b/docker: v1.14.4"],
+    });
+  });
+
+  it("says Provisioning on the line of each of two objects that have none installed, and no sentence for the two", () => {
+    const operators = [docker("ns-a", { wanted: "v1.14.4" }), docker("ns-b", {})];
+
+    expect(versionWords(dockerRow({ operators }))).toEqual({
+      text: "Provisioning v1.14.4; Provisioning",
+      tooltip: [
+        "Provisioning v1.14.4; Provisioning",
+        "InfrastructureProvider ns-a/docker: Provisioning v1.14.4",
+        "InfrastructureProvider ns-b/docker: Provisioning",
+      ],
+    });
+  });
+
+  it("says Provisioning of an object of the operator with no status, whose activities the model leaves unknown", () => {
+    const { status: _status, ...object } = docker("capd-system", { wanted: "v1.14.4" });
+    const row = dockerRow({ operators: [object as KubeObjectData] });
+
+    expect(versionWords(row).text).toBe("Provisioning v1.14.4");
+    expect(row.operators[0]?.status.activities).toMatchObject({ activities: [], idle: false, unknown: true });
+  });
+
+  it("reads an empty version of an entry as none", () => {
+    const row = dockerRow({ entries: [entry("ns-a", ""), entry("ns-b", "v1.14.4"), entry("ns-c", "v1.14.3")] });
+
+    expect(row.inventory[0]?.version).toBeUndefined();
+    expect(versionWords(row).tooltip).toContain("Provider ns-a/infrastructure-docker: no version");
+  });
+
+  it("is N/A as not read yet while a source that could give it is pending, or while no read is started", () => {
+    const pending = { state: "pending" } as const;
+    const held = { state: "held" } as const;
+    const notYet = { text: "N/A", tooltip: "The objects that record a provider were not read yet." };
+    const of = (providers: ProvidersObjects) => versionWords(dockerRow({}, { providers }));
+
+    expect(of({ sources: [] })).toEqual(notYet);
+    expect(of({ sources: [], inventory: readSource("inventory", [], pending) })).toEqual(notYet);
+    expect(
+      of({
+        sources: [readSource("InfrastructureProvider", [], pending)],
+        inventory: readSource("inventory", [], held),
+      }),
+    ).toEqual(notYet);
+    expect(of({ sources: [readSource("deployments", [], pending)], inventory: readSource("inventory", []) })).toEqual({
+      text: "N/A",
+      tooltip: "No object of the inventory of clusterctl or of the Cluster API Operator names this provider.",
+    });
+  });
+
+  it("says each distinct version of the entries alone in the order of their namespaces, a line for each entry", () => {
+    const two = dockerRow({ entries: [entry("ns-c"), entry("ns-b", "v1.14.3"), entry("ns-a", "v1.14.4")] });
+    const one = dockerRow({ entries: [entry("ns-b", "v1.14.4"), entry("ns-a", "v1.14.4")] });
+
+    expect(two.version).toEqual({ state: "inventory", versions: ["v1.14.4", "v1.14.3"] });
+    expect(versionWords(two)).toEqual({
+      text: "v1.14.4, v1.14.3",
+      tooltip: [
+        "v1.14.4, v1.14.3",
+        "Provider ns-a/infrastructure-docker: v1.14.4",
+        "Provider ns-b/infrastructure-docker: v1.14.3",
+        "Provider ns-c/infrastructure-docker: no version",
+      ],
+    });
+    expect(versionWords(one)).toEqual({ text: "v1.14.4", tooltip: undefined });
+  });
+
+  it("is N/A for an entry with no version, with a sentence of its own, unless a source that could give one was not read", () => {
+    const entries = [entry("capd-system")];
+    const refused = dockerRow(
+      {},
+      {
+        providers: {
+          sources: [readSource("InfrastructureProvider", [], { state: "held" })],
+          inventory: readSource("inventory", entries),
+        },
+      },
+    );
+
+    expect(versionWords(dockerRow({ entries }))).toEqual({
+      text: "N/A",
+      tooltip: "The inventory of clusterctl names this provider, and its entry has no version.",
+    });
+    expect(versionWords(refused).tooltip).toBe("The InfrastructureProviders could not be read over the whole cluster.");
+  });
+});
+
+describe("the column Namespace (SPEC-0016, P2)", () => {
+  it("is that of the object of the operator, then the one of an entry in another, with the whole text and the entry in its tooltip", () => {
+    const operators = [docker("capd-system", { installed: "v1.14.4" })];
+
+    expect(namespaceWords(dockerRow({ operators, entries: [entry("capd-system")] }))).toEqual({
+      text: "capd-system",
+      tooltip: "capd-system",
+    });
+    expect(namespaceWords(dockerRow({ operators, entries: [entry("old-system")] }))).toEqual({
+      text: "capd-system, inventory old-system",
+      tooltip: ["capd-system, inventory old-system", NOT_UPDATED],
+    });
+  });
+
+  it("is each distinct one of the objects of the operator, in their order, with each other one of the entries", () => {
+    const row = dockerRow({
+      operators: [docker("ns-c", {}), docker("ns-b", {})],
+      entries: [entry("ns-d"), entry("ns-b"), entry("ns-a")],
+      deployments: [providerDeployment("capd-controller-manager", "ns-e", DOCKER, "True")],
+    });
+
+    expect(row.namespace).toEqual({ state: "known", namespaces: ["ns-b", "ns-c"], inventory: ["ns-a", "ns-d"] });
+    expect(namespaceWords(row).text).toBe("ns-b, ns-c, inventory ns-a, ns-d");
+  });
+
+  it("is each of the entries alone, before those of the Deployments", () => {
+    const row = dockerRow({
+      entries: [entry("ns-b"), entry("ns-a")],
+      deployments: [providerDeployment("capd-controller-manager", "ns-e", DOCKER, "True")],
+    });
+
+    expect(namespaceWords(row)).toEqual({ text: "ns-a, ns-b", tooltip: "ns-a, ns-b" });
+  });
+
+  it("passes to the entries, then to the Deployments, where no object of the operator gives a namespace", () => {
+    const operators = [docker("", { installed: "v1.14.4" })];
+    const deployments = [providerDeployment("capd-controller-manager", "ns-e", DOCKER, "True")];
+
+    expect(namespaceWords(dockerRow({ operators, entries: [entry("ns-a")], deployments })).text).toBe("ns-a");
+    expect(namespaceWords(dockerRow({ operators, deployments })).text).toBe("ns-e");
+  });
+
+  it("is each distinct one of the Deployments, in the order of the namespaces, where nothing records the provider", () => {
+    const row = dockerRow({
+      deployments: [
+        providerDeployment("a", "ns-b", DOCKER, "True"),
+        providerDeployment("b", "ns-a", DOCKER, "True"),
+        providerDeployment("c", "ns-b", DOCKER, "True"),
+      ],
+    });
+
+    expect(row.deployments.map((each) => each.namespace)).toEqual(["ns-b", "ns-a", "ns-b"]);
+    expect(row.namespace).toEqual({ state: "known", namespaces: ["ns-a", "ns-b"], inventory: [] });
+  });
+});
+
+describe("the column Namespace while the read has not ended (SPEC-0016, P2)", () => {
+  it("is N/A as not read yet while any source is pending, the Deployments among them, or while no read is started", () => {
+    const pending = { state: "pending" } as const;
+    const notYet = { text: "N/A", tooltip: "The objects that would name its namespace were not read yet." };
+    const of = (providers: ProvidersObjects) => namespaceWords(dockerRow({}, { providers }));
+
+    expect(of({ sources: [] })).toEqual(notYet);
+    expect(of({ sources: [readSource("deployments", [], pending)], inventory: readSource("inventory", []) })).toEqual(
+      notYet,
+    );
+    expect(of({ sources: [readSource("deployments", [])], inventory: readSource("inventory", [], pending) })).toEqual(
+      notYet,
+    );
+  });
+});
+
+describe("what records a provider (SPEC-0016, P3)", () => {
+  const entries = [entry("ns-b", "v1.14.4"), entry("ns-a", "v1.14.4")];
+  const operators = [docker("ns-d", { installed: "v1.14.4" }), docker("ns-c", { installed: "v1.14.4" })];
+  const manager = providerDeployment("capd-controller-manager", "capd-system", DOCKER, "True");
+  const part = { over: "namespaces", namespaces: ["team-a"], after: [] } as const;
+  const refusal = { refused: true, message: "it is forbidden" };
+  const recorded = (providers: ProvidersObjects) => dockerRow({}, { providers }).recordedBy;
+
+  it("is clusterctl, Operator or the two, with every object that names it", () => {
+    expect(dockerRow({ entries }).recordedBy).toEqual({
+      word: "clusterctl",
+      lines: ["Provider ns-a/infrastructure-docker", "Provider ns-b/infrastructure-docker"],
+    });
+    expect(dockerRow({ operators }).recordedBy).toEqual({
+      word: "Operator",
+      lines: ["InfrastructureProvider ns-c/docker", "InfrastructureProvider ns-d/docker"],
+    });
+    expect(dockerRow({ entries, operators }).recordedBy).toEqual({
+      word: "clusterctl and Operator",
+      lines: [
+        "Provider ns-a/infrastructure-docker",
+        "Provider ns-b/infrastructure-docker",
+        "InfrastructureProvider ns-c/docker",
+        "InfrastructureProvider ns-d/docker",
+        NOT_UPDATED,
+      ],
+    });
+  });
+
+  it("is Not recorded where neither names it and the two were read whole, with the Deployments and the definitions that do", () => {
+    expect(dockerRow({ deployments: [manager] }).recordedBy).toEqual({
+      word: "Not recorded",
+      lines: ["Named by Deployment capd-system/capd-controller-manager.", NAMED_BY_DEFINITION],
+    });
+    expect(dockerRow({}).recordedBy).toEqual({
+      word: "Not recorded",
+      lines: [NAMED_BY_DEFINITION, "Deleting a provider leaves its definitions."],
+    });
+    expect(rowOf(providerRows(input({ inventory: [] })), "cluster-api")?.recordedBy.lines).toEqual([
+      "Named by its 2 definitions.",
+      "Deleting a provider leaves its definitions.",
+    ]);
+  });
+
+  it("counts a source that the cluster does not serve, and one read once and not followed, as read", () => {
+    const inventory = readSource("inventory", []);
+    const kind = readSource("InfrastructureProvider", []);
+    const deployments = readSource("deployments", []);
+
+    expect(recorded({ sources: [deployments, kind] }).word).toBe("Not recorded");
+    expect(recorded({ sources: [deployments], inventory }).word).toBe("Not recorded");
+    expect(recorded({ sources: [deployments] }).word).toBe("Not recorded");
+    expect(recorded({ sources: [], inventory }).word).toBe("Not recorded");
+    expect(
+      recorded({
+        sources: [deployments, readSource("InfrastructureProvider", [], { notFollowed: true })],
+        inventory: readSource("inventory", [], { notFollowed: true }),
+      }).word,
+    ).toBe("Not recorded");
+  });
+
+  it("does not wait for the Deployments, which record nothing, held back, read in part or pending, and then does not say that the definitions alone are left", () => {
+    for (const options of [{ state: "held", failures: [refusal] }, { cover: part }, { state: "pending" }] as const) {
+      expect(
+        recorded({
+          sources: [readSource("deployments", [], options), readSource("InfrastructureProvider", [])],
+          inventory: readSource("inventory", []),
+        }),
+      ).toEqual({
+        word: "Not recorded",
+        lines: [NAMED_BY_DEFINITION],
+      });
+    }
+    expect(recorded({ sources: [], inventory: readSource("inventory", []) }).lines).toEqual([NAMED_BY_DEFINITION]);
+  });
+
+  it("is Not known while a source that could name it was held back or read in some namespaces alone, with the sentence of each", () => {
+    const inventoryHeld =
+      "The Provider objects of clusterctl could not be read over the whole cluster: reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster.";
+    const operatorHeld =
+      "The InfrastructureProviders could not be read over the whole cluster: reading them takes list and watch on infrastructureproviders of operator.cluster.x-k8s.io over the whole cluster.";
+    const inventoryPart =
+      "The Provider objects of clusterctl were read in team-a alone, and not over the whole cluster: reading the rest takes list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster, with list on namespaces.";
+    const operatorPart =
+      "The InfrastructureProviders were read in team-a alone, and not over the whole cluster: reading the rest takes list and watch on infrastructureproviders of operator.cluster.x-k8s.io over the whole cluster, with list on namespaces.";
+    const held = { state: "held", failures: [refusal] } as const;
+    const deployments = readSource("deployments", [manager]);
+    const of = (inventory: Parameters<typeof readSource>[2], operator: Parameters<typeof readSource>[2]) =>
+      recorded({
+        sources: [deployments, readSource("InfrastructureProvider", [], operator)],
+        inventory: readSource("inventory", [], inventory),
+      });
+
+    expect(of(held, {})).toEqual({ word: "Not known", lines: [inventoryHeld] });
+    expect(of({}, held)).toEqual({ word: "Not known", lines: [operatorHeld] });
+    expect(of({ cover: part }, {})).toEqual({ word: "Not known", lines: [inventoryPart] });
+    expect(of({}, { cover: part })).toEqual({ word: "Not known", lines: [operatorPart] });
+    expect(of({ cover: part }, held)).toEqual({ word: "Not known", lines: [operatorHeld, inventoryPart] });
+  });
+
+  it("is Not known while a source that could name it is pending, or while no read is started", () => {
+    const notYet = { word: "Not known", lines: ["The objects that record a provider were not read yet."] };
+    const pending = { state: "pending" } as const;
+    const deployments = readSource("deployments", []);
+
+    expect(recorded({ sources: [deployments], inventory: readSource("inventory", [], pending) })).toEqual(notYet);
+    expect(
+      recorded({
+        sources: [deployments, readSource("InfrastructureProvider", [], pending)],
+        inventory: readSource("inventory", []),
+      }),
+    ).toEqual(notYet);
+    expect(recorded({ sources: [] })).toEqual(notYet);
+  });
+
+  it("is Not known where the cluster does not serve the Clusters at v1beta2, where the read does not start", () => {
+    const notServed = {
+      word: "Not known",
+      lines: ["The providers are read only where the cluster serves the Clusters at v1beta2."],
+    };
+
+    expect(dockerRow({}, { servesClusters: false, providers: { sources: [] } }).recordedBy).toEqual(notServed);
+    expect(dockerRow({ entries }, { servesClusters: false }).recordedBy).toEqual(notServed);
+  });
+
+  it("names, under clusterctl or Operator, the other source that was not read whole", () => {
+    const refused = recorded({
+      sources: [
+        readSource("CoreProvider", [], { state: "held", failures: [refusal] }),
+        readSource("InfrastructureProvider", [], { cover: part }),
+        readSource("BootstrapProvider", []),
+      ],
+      inventory: readSource("inventory", [entry("ns-a")]),
+    });
+    const inPart = recorded({
+      sources: [readSource("InfrastructureProvider", [docker("ns-c", {})])],
+      inventory: readSource("inventory", [], { cover: part }),
+    });
+    const pending = recorded({
+      sources: [readSource("InfrastructureProvider", [docker("ns-c", {})])],
+      inventory: readSource("inventory", [], { state: "pending" }),
+    });
+
+    expect(refused).toEqual({
+      word: "clusterctl",
+      lines: [
+        "Provider ns-a/infrastructure-docker",
+        "The CoreProviders and InfrastructureProviders were not read over the whole cluster: whether they record this provider too is not known.",
+      ],
+    });
+    expect(pending).toEqual(inPart);
+    expect(inPart).toEqual({
+      word: "Operator",
+      lines: [
+        "InfrastructureProvider ns-c/docker",
+        "The Provider objects of clusterctl were not read over the whole cluster: whether they record this provider too is not known.",
+      ],
+    });
   });
 });

@@ -3,35 +3,36 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The rows of the part "Providers" of the overview (SPEC-0006, P10): one row for each provider that one of these names,
-// by its manifest label (C2):
+// The rows of the providers, and their words, for every view that lists them (SPEC-0016, P1; SPEC-0006, P10): one row for
+// each provider that one of these names, by its manifest label (C2):
 //
 // - a definition of the store of definitions of the host that carries the label `cluster.x-k8s.io/provider`, by its
 //   value (C1), with its kind, its group, its served and its storage versions and its contract labels, read by the
 //   parser of SPEC-0003 (R1.16, R1.17, R7.18);
 // - a `Provider` of the inventory of `clusterctl`, by its name, the manifest label of its provider (C2; R3.19), with its
-//   version, its type and its namespace;
+//   version, its type and its namespace (SPEC-0016, P1);
 // - an object of a kind of the Cluster API Operator, by the label that its kind and its name make, as the model finds
 //   it (SPEC-0003, P24), with its `status.installedVersion` (R2.88);
 // - a Deployment that carries the label of a provider, by its value (C1, C5), with its name and its namespace.
 //
 // The rows come in the order of the types of `clusterctl`, core, bootstrap, control plane, infrastructure, IPAM, runtime
 // extension, add-on (C2), a type not known last, then by their labels. The column Controller is the availability that
-// `controllers` gives the model in every view, from the same read of the providers (P20), so that the part and the
-// marks never disagree. A provider serves: for the core, every Cluster; for a provider of control planes, the Clusters
-// whose `spec.controlPlaneRef` names a kind of its definitions, by group and kind; for one of infrastructure, those
-// whose `spec.infrastructureRef` does; for one of bootstrap, those with a Machine whose `spec.bootstrap.configRef`
-// does; for a provider of a type not known, none. The functions read plain data, the objects of the read of the
-// providers and of the context, and never a store.
+// `controllers` gives the model in every view, from the same read of the providers (P20), so that a view of the
+// providers and the marks never disagree. A provider serves: for the core, every Cluster; for a provider of control
+// planes, the Clusters whose `spec.controlPlaneRef` names a kind of its definitions, by group and kind; for one of
+// infrastructure, those whose `spec.infrastructureRef` does; for one of bootstrap, those with a Machine whose
+// `spec.bootstrap.configRef` does; for a provider of a type not known, none. The functions read plain data, the objects
+// of the read of the providers and of the context, and never a store.
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
 import { readOnceWords, TIME } from "./read-state";
+import { PROVIDER_WORDS } from "./words";
 
 import type { ContractVersion } from "../parsers/contract-label";
-import type { ControllerAvailability, KubeObjectData } from "../status/index";
+import type { ControllerAvailability, KubeObjectData, ObjectStatus } from "../status/index";
 import type { ProviderSource, ProvidersObjects } from "./providers";
 
 // The types of the providers, in the order of `clusterctl` (C2; R2.87).
@@ -121,26 +122,28 @@ function providerKindOf(definition: KubeObjectData): ProviderKind | undefined {
   };
 }
 
-// The definitions as the overview reads them: those of the store of definitions of the host, or the reason why they
+// The definitions as a view reads them: those of the store of definitions of the host, or the reason why they
 // could not be listed, a refusal of `list` on `customresourcedefinitions` among them (P10, P15).
 export type ProviderDefinitions =
   { readonly state: "read"; readonly items: readonly KubeObjectData[] } | { readonly state: "not-listed" };
 
-// The version of a provider: that of its `Provider`, else the one that its object of the operator installed, followed
-// by the activity Upgrading while the model gives it (SPEC-0003, P14); while the object of the operator is
-// Provisioning, which it is exactly while no version is installed, the version that it installs, its `spec.version`,
-// or none while that is not set either; N/A, with why, where none of them gives one: the inventory or a kind of the
-// operator held back, or read in some namespaces alone, by their nouns, with the namespaces read and the permission
-// that covers the rest, never that no object names it (P10).
-export type ProviderVersion =
+// What an object of the operator says of the version of its provider (SPEC-0016, P2): the one installed, its
+// `status.installedVersion`, none while nothing is installed; and the one wanted, its `spec.version`, given only while it
+// differs from the one installed or while none is installed.
+export interface OperatorVersion {
+  readonly installed: string | undefined;
+  readonly wanted: string | undefined;
+}
+
+// Why no object gives the version of a provider (SPEC-0006, P10, P15): nothing that was read names it, or an entry of
+// the inventory does and has no version; the cluster does not serve the inventory, or the Clusters at v1beta2; a source
+// that could give it was not read yet; or one held back, or read in some namespaces alone, by its noun, with the
+// namespaces read and the permission that covers the rest, never that no object names it.
+export type ProviderVersionWhy =
   | {
-      readonly state: "known";
-      readonly version: string;
-      readonly from: "inventory" | "operator";
-      readonly activity?: "Upgrading";
+      readonly state: "na";
+      readonly why: "no-object" | "no-version" | "inventory-not-served" | "clusters-not-served" | "not-read-yet";
     }
-  | { readonly state: "provisioning"; readonly version: string | undefined }
-  | { readonly state: "na"; readonly why: "no-object" | "inventory-not-served" | "clusters-not-served" }
   | {
       readonly state: "na";
       readonly why: "not-read";
@@ -155,6 +158,18 @@ export type ProviderVersion =
       readonly namespaces: readonly string[];
       readonly permission: string;
     };
+
+// The version of a provider (SPEC-0016, P2): from its objects of the operator, each distinct value in the order of the
+// namespaces, with the other versions that entries of the inventory have; from the entries alone, each distinct version
+// in the same order; else N/A with why.
+export type ProviderVersion =
+  | {
+      readonly state: "operator";
+      readonly values: readonly OperatorVersion[];
+      readonly inventory: readonly string[];
+    }
+  | { readonly state: "inventory"; readonly versions: readonly string[] }
+  | ProviderVersionWhy;
 
 // The kinds of a provider, N/A with why where the definitions could not be listed or none carries its label.
 export type ProviderKinds =
@@ -197,29 +212,64 @@ export interface ProviderDeploymentLine {
   readonly name: string;
   readonly namespace: string;
   readonly available: string | undefined;
+  // The reason and the last transition of its `Available`, as written (SPEC-0016, P1).
+  readonly reason: string | undefined;
+  readonly since: string | undefined;
   readonly availableReplicas: number;
   // `Available` `True` with no available replica: no replica runs (P10).
   readonly noReplicaRuns: boolean;
 }
 
-// The object of the operator of a provider, as the tooltip of the column Controller names it: its kind, its name, the
-// status of its `Ready` and the word of its health by the model (SPEC-0003, P14, P24).
-export interface ProviderOperatorLine {
-  readonly kind: string;
+// An entry of the inventory of `clusterctl` that names a provider (SPEC-0016, P1).
+export interface ProviderInventoryEntry {
   readonly name: string;
-  readonly ready: string | undefined;
-  readonly health: string;
+  readonly namespace: string;
+  readonly providerName: string | undefined;
+  readonly type: string | undefined;
+  readonly version: string | undefined;
+  readonly watchedNamespace: string | undefined;
+  readonly createdAt: string | undefined;
 }
 
-// Why the column Namespace is N/A (P10): no object that the read of the providers holds names the provider; the read
-// could not hold them, with the resources of the sources held back, whose permission the tooltip gives; the read
-// covered some namespaces alone, with them and the permission that covers the rest; or the cluster does not serve the
-// Clusters at v1beta2, where the providers are not read (P15).
+// An object of the operator that names a provider (SPEC-0016, P1): its identity, the outcome of the model (SPEC-0003,
+// P14), the status of its `Ready`, and the plain fields of its versions and of its contract. No other field of its spec
+// is here (SPEC-0016, P9).
+export interface ProviderOperatorObject {
+  readonly kind: string;
+  readonly name: string;
+  readonly namespace: string;
+  readonly createdAt: string | undefined;
+  readonly status: ObjectStatus;
+  readonly ready: string | undefined;
+  readonly installed: string | undefined;
+  readonly wanted: string | undefined;
+  readonly contract: string | undefined;
+}
+
+// What records a provider (SPEC-0016, P3), in the order of its table: never who installed it, which no object says.
+export type RecordedByWord = "clusterctl" | "Operator" | "clusterctl and Operator" | "Not recorded" | "Not known";
+
+export interface ProviderRecord {
+  readonly word: RecordedByWord;
+  // The lines of its tooltip, never none.
+  readonly lines: readonly string[];
+}
+
+// Why the column Namespace is N/A (P10): no object that the read of the providers holds names the provider; a source of
+// the read was not read yet; the read could not hold them, with the resources of the sources held back, whose
+// permission the tooltip gives; the read covered some namespaces alone, with them and the permission that covers the
+// rest; or the cluster does not serve the Clusters at v1beta2, where the providers are not read (P15).
 export type ProviderNamespaceWhy =
-  | { readonly why: "no-object" }
+  | { readonly why: "no-object" | "not-read-yet" }
   | { readonly why: "not-read"; readonly resources: readonly string[] }
   | { readonly why: "not-covered"; readonly namespaces: readonly string[]; readonly permission: string }
   | { readonly why: "clusters-not-served" };
+
+// The namespace of a provider (SPEC-0016, P2): from its objects of the operator, with the others that hold an entry of
+// the inventory; else those of its entries; else those of its Deployments; each once, in their order; or N/A with why.
+export type ProviderNamespace =
+  | { readonly state: "known"; readonly namespaces: readonly string[]; readonly inventory: readonly string[] }
+  | ({ readonly state: "na" } & ProviderNamespaceWhy);
 
 export interface ProviderRow {
   readonly label: string;
@@ -227,25 +277,26 @@ export interface ProviderRow {
   // says; undefined where none of them says one, a type not known.
   readonly type: ProviderType | undefined;
   readonly version: ProviderVersion;
-  // The namespace of its object of the inventory, else of its object of the operator, else of its Deployment.
-  readonly namespace: string | undefined;
-  // Why it is N/A; undefined while a namespace is given.
-  readonly namespaceWhy: ProviderNamespaceWhy | undefined;
+  readonly namespace: ProviderNamespace;
+  // What records it (SPEC-0016, P3), and every object that names its label, in the order of the namespaces and of the
+  // names, never the first alone (SPEC-0016, P1).
+  readonly recordedBy: ProviderRecord;
+  readonly inventory: readonly ProviderInventoryEntry[];
+  readonly operators: readonly ProviderOperatorObject[];
   readonly kinds: ProviderKinds;
   // The contracts that the labels of its definitions declare, newest first; none for the core (R1.17).
   readonly contracts: readonly ContractVersion[];
   readonly controller: ProviderController;
-  // The source of the column Controller, for its tooltip: the Deployments that carry its label, and its object of the
-  // operator; and whether the two disagree, as a Deployment scaled to none whose object of the operator reads `Ready`.
+  // The Deployments that carry its label, the source of the column Controller with its objects of the operator; and
+  // whether the two disagree, as a Deployment scaled to none while an object of the operator reads `Ready`.
   readonly deployments: readonly ProviderDeploymentLine[];
-  readonly operator: ProviderOperatorLine | undefined;
   readonly disagree: boolean;
   // The Clusters that it serves, by `<namespace>/<name>`.
   readonly clusters: readonly string[];
 }
 
-// What the part of the providers reads: the definitions, what the read of the providers holds, the `controllers` that
-// the context of the overview gives the model, and the Clusters and the Machines of the namespaces read.
+// What a view of the providers reads: the definitions, what the read of the providers holds, the `controllers` that
+// the context of the view gives the model, and the Clusters and the Machines of the namespaces read.
 export interface ProvidersPartInput {
   // Whether the cluster serves the Clusters at v1beta2, the one state in which the read of the providers starts (P3,
   // P15); true when not given.
@@ -391,17 +442,18 @@ function operatorUnknown(objects: readonly KubeObjectData[]): ProviderController
 
 function deploymentLineOf(deployment: KubeObjectData): ProviderDeploymentLine {
   const status = fieldsOf(deployment.status);
-  const available = textOf(
-    listOf(status?.conditions)
-      .map((entry) => fieldsOf(entry))
-      .find((entry) => entry?.type === "Available")?.status,
-  );
+  const condition = listOf(status?.conditions)
+    .map((entry) => fieldsOf(entry))
+    .find((entry) => entry?.type === "Available");
+  const available = textOf(condition?.status);
   const availableReplicas = countOf(status?.availableReplicas) ?? 0;
 
   return {
     name: nameOf(deployment) ?? "",
     namespace: namespaceOf(deployment) ?? "",
     available,
+    reason: textOf(condition?.reason),
+    since: textOf(condition?.lastTransitionTime),
     availableReplicas,
     noReplicaRuns: available === "True" && availableReplicas === 0,
   };
@@ -426,7 +478,47 @@ function disagreeing(deployments: readonly ProviderDeploymentLine[], ready: stri
   return (available && ready === "False") || (notAvailable && ready === "True");
 }
 
-// The rows of the part of the providers, in the order of the types of `clusterctl`, then of their labels.
+// An entry of the inventory, whose fields stand beside its metadata (C2).
+function inventoryEntryOf(object: KubeObjectData): ProviderInventoryEntry {
+  const fields = fieldsOf(object);
+
+  return {
+    name: nameOf(object) ?? "",
+    namespace: namespaceOf(object) ?? "",
+    providerName: textOf(fields?.providerName),
+    type: textOf(fields?.type),
+    version: textOf(fields?.version) || undefined,
+    watchedNamespace: textOf(fields?.watchedNamespace) || undefined,
+    createdAt: textOf(fieldsOf(object.metadata)?.creationTimestamp),
+  };
+}
+
+// An object of the operator, with the outcome of the model at the time of the evaluation.
+function operatorObjectOf(object: KubeObjectData, now: number): ProviderOperatorObject {
+  const status = fieldsOf(object.status);
+
+  return {
+    kind: textOf(object.kind) ?? "",
+    name: nameOf(object) ?? "",
+    namespace: namespaceOf(object) ?? "",
+    createdAt: textOf(fieldsOf(object.metadata)?.creationTimestamp),
+    status: statusOf(object, { now }),
+    ready: readyOf(object),
+    installed: textOf(status?.installedVersion) || undefined,
+    wanted: textOf(fieldsOf(object.spec)?.version) || undefined,
+    contract: textOf(status?.contract) || undefined,
+  };
+}
+
+// The order of the objects of a row: their namespaces, then their names (SPEC-0016, P2).
+function byNamespace(
+  one: { readonly namespace: string; readonly name: string },
+  other: { readonly namespace: string; readonly name: string },
+): number {
+  return one.namespace.localeCompare(other.namespace) || one.name.localeCompare(other.name);
+}
+
+// The rows of the providers, in the order of the types of `clusterctl`, then of their labels.
 export function providerRows(input: ProvidersPartInput): ProviderRow[] {
   const definitions = input.definitions.state === "read" ? input.definitions.items : [];
   const kindsByLabel = new Map<string, ProviderKind[]>();
@@ -438,10 +530,15 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     if (label !== undefined && kind !== undefined) kindsByLabel.set(label, [...(kindsByLabel.get(label) ?? []), kind]);
   }
 
-  const inventory = new Map(itemsOf(input.providers.inventory).map((entry) => [nameOf(entry) ?? "", entry]));
+  const inventory = new Map<string, KubeObjectData[]>();
   const operator = new Map<string, KubeObjectData[]>();
   const deployments = new Map<string, KubeObjectData[]>();
 
+  for (const item of itemsOf(input.providers.inventory)) {
+    const label = nameOf(item) ?? "";
+
+    inventory.set(label, [...(inventory.get(label) ?? []), item]);
+  }
   for (const source of input.providers.sources) {
     for (const item of itemsOf(source)) {
       if (source.feeds === "controllers") {
@@ -463,62 +560,30 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     ),
   );
   const rows = [...labels].map((label): ProviderRow => {
-    const entry = inventory.get(label);
+    // Every entry and every object of the operator that names the label, never the first alone (SPEC-0016, P1).
+    const entries = (inventory.get(label) ?? []).map(inventoryEntryOf).sort(byNamespace);
     const objects = operator.get(label) ?? [];
-    const [object] = objects;
+    const operators = objects.map((each) => operatorObjectOf(each, input.now ?? 0)).sort(byNamespace);
     const ownDeployments = [...(deployments.get(label) ?? [])].sort((one, other) =>
       (nameOf(one) ?? "").localeCompare(nameOf(other) ?? ""),
     );
-    // The fields of an entry of the inventory stand beside its metadata (C2).
-    const entryFields = fieldsOf(entry);
-    const recorded = textOf(entryFields?.type);
-    const kindOfObject = textOf(object?.kind);
-    const type = isProviderType(recorded) ? recorded : isProviderType(kindOfObject) ? kindOfObject : typeOfLabel(label);
+    const type =
+      [...entries.map((entry) => entry.type), ...operators.map((each) => each.kind)].find(isProviderType) ??
+      typeOfLabel(label);
     const kinds = kindsByLabel.get(label) ?? [];
-    const inventoryVersion = textOf(entryFields?.version);
-    const installed = textOf(fieldsOf(object?.status)?.installedVersion);
-    const objectStatus = object === undefined ? undefined : statusOf(object, { now: input.now ?? 0 });
-    const activities = objectStatus?.activities.state === "read" ? objectStatus.activities.activities : [];
-    const upgrading = activities.some((activity) => activity.name === "Upgrading");
-    const provisioning = activities.some((activity) => activity.name === "Provisioning");
-    const version: ProviderVersion =
-      input.servesClusters === false
-        ? { state: "na", why: "clusters-not-served" }
-        : inventoryVersion !== undefined
-          ? {
-              state: "known",
-              version: inventoryVersion,
-              from: "inventory",
-              ...(upgrading ? { activity: "Upgrading" } : {}),
-            }
-          : provisioning
-            ? { state: "provisioning", version: textOf(fieldsOf(object?.spec)?.version) || undefined }
-            : installed !== undefined && installed !== ""
-              ? {
-                  state: "known",
-                  version: installed,
-                  from: "operator",
-                  ...(upgrading ? { activity: "Upgrading" } : {}),
-                }
-              : versionWhyOf(input);
     const contracts = (["v1beta2", "v1beta1"] as const).filter((contract) =>
       kinds.some((kind) => kind.contracts.includes(contract)),
     );
     const deploymentLines = ownDeployments.map(deploymentLineOf);
-    const ready = object === undefined ? undefined : readyOf(object);
-    const namespace =
-      input.servesClusters === false
-        ? undefined
-        : ((entry === undefined ? undefined : namespaceOf(entry)) ??
-          (object === undefined ? undefined : namespaceOf(object)) ??
-          (ownDeployments[0] === undefined ? undefined : namespaceOf(ownDeployments[0])));
 
     return {
       label,
       type,
-      version,
-      namespace,
-      namespaceWhy: namespace === undefined ? namespaceWhyOf(input) : undefined,
+      version: versionOf(entries, operators, input),
+      namespace: namespaceIn(entries, operators, deploymentLines, input),
+      recordedBy: recordedByOf(entries, operators, deploymentLines, kinds, input),
+      inventory: entries,
+      operators,
       kinds:
         input.definitions.state === "not-listed"
           ? { state: "na", why: "not-listed" }
@@ -528,21 +593,179 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
       contracts,
       controller: controllerOf(label, deploymentLines, objects, input),
       deployments: deploymentLines,
-      operator:
-        object === undefined || objectStatus === undefined
-          ? undefined
-          : {
-              kind: textOf(object.kind) ?? "",
-              name: nameOf(object) ?? "",
-              ready,
-              health: objectStatus.health.health === "none" ? "N/A" : objectStatus.health.health,
-            },
-      disagree: disagreeing(deploymentLines, ready),
+      disagree: operators.some((each) => disagreeing(deploymentLines, each.ready)),
       clusters: clustersServed(type, kinds, input),
     };
   });
 
   return rows.sort((one, other) => typeRank(one.type) - typeRank(other.type) || one.label.localeCompare(other.label));
+}
+
+// Values each once, in the order in which they come, without the empty ones.
+function distinct(values: readonly (string | undefined)[]): string[] {
+  return [...new Set(values.filter((value): value is string => value !== undefined && value !== ""))];
+}
+
+// What an object of the operator says of its version (SPEC-0016, P2): the version wanted only while it differs, as text,
+// from the one installed, in either direction, or while none is installed.
+function operatorVersionOf(object: ProviderOperatorObject): OperatorVersion {
+  const { installed, wanted } = object;
+
+  return { installed, wanted: wanted === installed ? undefined : wanted };
+}
+
+// The version of a provider (SPEC-0016, P2), from its entries and its objects of the operator, both in the order of the
+// namespaces. The objects of the operator come first, since the operator updates no entry; an entry adds its version
+// where it is another than the one installed, or than the one being installed while none is.
+function versionOf(
+  entries: readonly ProviderInventoryEntry[],
+  operators: readonly ProviderOperatorObject[],
+  input: ProvidersPartInput,
+): ProviderVersion {
+  if (input.servesClusters === false) return { state: "na", why: "clusters-not-served" };
+
+  const versions = distinct(entries.map((entry) => entry.version));
+
+  if (operators.length > 0) {
+    const values = operators
+      .map(operatorVersionOf)
+      .filter(
+        (value, index, all) =>
+          all.findIndex((other) => other.installed === value.installed && other.wanted === value.wanted) === index,
+      );
+    const shown = new Set(values.map((value) => value.installed ?? value.wanted));
+
+    return { state: "operator", values, inventory: versions.filter((version) => !shown.has(version)) };
+  }
+  if (versions.length > 0) return { state: "inventory", versions };
+
+  const why = versionWhyOf(input);
+
+  // An entry that names the provider and has no version, once no other source could give one.
+  return entries.length > 0 && why.why === "no-object" ? { state: "na", why: "no-version" } : why;
+}
+
+// The namespace of a provider (SPEC-0016, P2), from the same objects: those of its objects of the operator, then the
+// others that hold an entry; else those of its entries; else those of its Deployments, whose lines come in the order of
+// their names.
+function namespaceIn(
+  entries: readonly ProviderInventoryEntry[],
+  operators: readonly ProviderOperatorObject[],
+  deployments: readonly ProviderDeploymentLine[],
+  input: ProvidersPartInput,
+): ProviderNamespace {
+  if (input.servesClusters === false) return { state: "na", why: "clusters-not-served" };
+
+  const ofOperators = distinct(operators.map((object) => object.namespace));
+  const ofEntries = distinct(entries.map((entry) => entry.namespace));
+
+  if (ofOperators.length > 0) {
+    return {
+      state: "known",
+      namespaces: ofOperators,
+      inventory: ofEntries.filter((namespace) => !ofOperators.includes(namespace)),
+    };
+  }
+  if (ofEntries.length > 0) return { state: "known", namespaces: ofEntries, inventory: [] };
+
+  const ofDeployments = distinct(deployments.map((deployment) => deployment.namespace)).sort((one, other) =>
+    one.localeCompare(other),
+  );
+
+  return ofDeployments.length > 0
+    ? { state: "known", namespaces: ofDeployments, inventory: [] }
+    : { state: "na", ...namespaceWhyOf(input) };
+}
+
+// The sources of the kinds that record a provider (SPEC-0016, P2, P3): the inventory, where the cluster serves it, and
+// the kinds of the operator; never the Deployments, which record nothing.
+function recordersOf({ inventory, sources }: ProvidersObjects): {
+  readonly inventory: readonly ProviderSource[];
+  readonly operator: readonly ProviderSource[];
+} {
+  return {
+    inventory: inventory === undefined ? [] : [inventory],
+    operator: sources.filter((source) => source.feeds === "controllers"),
+  };
+}
+
+// Whether a source was read over the whole cluster (SPEC-0016, P3), once and not followed as well.
+function readWhole(source: ProviderSource): boolean {
+  return source.state === "read" && !readInPart(source);
+}
+
+// Whether some sources of the read were not read yet: one of them is pending, or no read has started, so that neither a
+// kind that the cluster does not serve nor one that names nothing can be told (SPEC-0016, P3, P11).
+function notReadYet({ inventory, sources }: ProvidersObjects, some: readonly ProviderSource[]): boolean {
+  return (sources.length === 0 && inventory === undefined) || some.some((source) => source.state === "pending");
+}
+
+// An object as the tooltips name it (SPEC-0016, P3).
+function objectLine(kind: string, object: { readonly namespace: string; readonly name: string }): string {
+  return `${kind} ${object.namespace}/${object.name}`;
+}
+
+// A Deployment as the tooltips name it, in words alone: only the read of the providers and its model hold the literal of
+// the kind (SPEC-0006, "Safety").
+function deploymentWords(deployment: ProviderDeploymentLine): string {
+  return `Deployment ${deployment.namespace}/${deployment.name}`;
+}
+
+// What records a provider (SPEC-0016, P3), with the lines of its tooltip, from the objects read alone: the objects that
+// name it, with the sources that were not read whole and could record it too; else, where every source was read whole,
+// what names it; else why it is not known. Where the cluster does not serve the Clusters at v1beta2 the read does not
+// start, and nothing is known.
+function recordedByOf(
+  entries: readonly ProviderInventoryEntry[],
+  operators: readonly ProviderOperatorObject[],
+  deployments: readonly ProviderDeploymentLine[],
+  kinds: readonly ProviderKind[],
+  input: ProvidersPartInput,
+): ProviderRecord {
+  if (input.servesClusters === false) return { word: "Not known", lines: [PROVIDER_WORDS.clustersNotServed] };
+
+  const recorders = recordersOf(input.providers);
+  const entryLines = entries.map((entry) => objectLine("Provider", entry));
+  const operatorLines = operators.map((object) => objectLine(object.kind, object));
+  const otherNotRead = (others: readonly ProviderSource[]) => {
+    const nouns = others.filter((source) => !readWhole(source)).map((source) => source.noun);
+
+    return nouns.length === 0 ? [] : [PROVIDER_WORDS.otherNotRead(listed(nouns))];
+  };
+
+  if (entries.length > 0 && operators.length > 0) {
+    return {
+      word: "clusterctl and Operator",
+      lines: [...entryLines, ...operatorLines, PROVIDER_WORDS.entryNotUpdated],
+    };
+  }
+  if (entries.length > 0) return { word: "clusterctl", lines: [...entryLines, ...otherNotRead(recorders.operator)] };
+  if (operators.length > 0)
+    return { word: "Operator", lines: [...operatorLines, ...otherNotRead(recorders.inventory)] };
+
+  const all = [...recorders.inventory, ...recorders.operator];
+
+  if (notReadYet(input.providers, all)) return { word: "Not known", lines: [PROVIDER_WORDS.notReadYet] };
+
+  const unread = [notReadWhyOf(all), notCoveredWhyOf(all)].flatMap((why) =>
+    why === undefined ? [] : [unreadWords(why)],
+  );
+
+  if (unread.length > 0) return { word: "Not known", lines: unread };
+
+  // The definitions alone name it only where the Deployments were read whole and none does: a refusal is never a "no"
+  // (SPEC-0016, P3, P11).
+  const deploymentsOf = input.providers.sources.filter((source) => source.feeds === "deployments");
+  const definitionsAlone = deployments.length === 0 && deploymentsOf.length > 0 && deploymentsOf.every(readWhole);
+
+  return {
+    word: "Not recorded",
+    lines: [
+      ...(deployments.length === 0 ? [] : [PROVIDER_WORDS.namedByDeployments(deployments.map(deploymentWords))]),
+      ...(kinds.length === 0 ? [] : [PROVIDER_WORDS.namedByDefinitions(kinds.length)]),
+      ...(definitionsAlone ? [PROVIDER_WORDS.definitionsLeft] : []),
+    ],
+  };
 }
 
 // The namespaces that the sources read in some namespaces alone covered, each once.
@@ -556,44 +779,67 @@ function readInPart(source: ProviderSource): boolean {
   return source.state === "read" && source.cover?.over === "namespaces";
 }
 
-// Why no object gives the version of a provider, from the sources that could (P10): the inventory or a kind of the
-// operator held back, the inventory first, with the permission for a refusal; one of them read in some namespaces
-// alone, with the namespaces and the permission that covers the rest; a cluster that serves no `Provider` of
-// `clusterctl`; else no object of the inventory or of the operator names it.
-function versionWhyOf(input: ProvidersPartInput): Extract<ProviderVersion, { state: "na" }> {
-  const { sources, inventory } = input.providers;
-  const versions = [
-    ...(inventory === undefined ? [] : [inventory]),
-    ...sources.filter((source) => source.feeds === "controllers"),
-  ];
-  const held = versions.filter((source) => source.state === "held");
-  const partial = versions.filter(readInPart);
+type NotReadWhy = Extract<ProviderVersionWhy, { readonly why: "not-read" }>;
+type NotCoveredWhy = Extract<ProviderVersionWhy, { readonly why: "not-covered" }>;
 
-  if (held.length > 0) {
-    const refused = held.filter((source) => source.failures.some((failure) => failure.refused));
+// The sources held back among some, by their nouns, with the permission for a refusal (P10); undefined for none.
+function notReadWhyOf(sources: readonly ProviderSource[]): NotReadWhy | undefined {
+  const held = sources.filter((source) => source.state === "held");
+  const refused = held.filter((source) => source.failures.some((failure) => failure.refused));
 
-    return {
+  if (held.length === 0) return undefined;
+  return {
+    state: "na",
+    why: "not-read",
+    sources: held.map((source) => source.noun),
+    permission: refused.length === 0 ? undefined : `list and watch on ${resourcesOf(refused)} over the whole cluster`,
+  };
+}
+
+// The sources read in some namespaces alone among some, with the namespaces and the permission that covers the rest
+// (P10); undefined for none.
+function notCoveredWhyOf(sources: readonly ProviderSource[]): NotCoveredWhy | undefined {
+  const partial = sources.filter(readInPart);
+
+  if (partial.length === 0) return undefined;
+  return {
+    state: "na",
+    why: "not-covered",
+    sources: partial.map((source) => source.noun),
+    namespaces: namespacesCovered(partial),
+    permission: `list and watch on ${resourcesOf(partial)} over the whole cluster, with list on namespaces`,
+  };
+}
+
+// The sentence of the sources that were not read whole, the same for Version and for Recorded by (SPEC-0016, P3, P11).
+function unreadWords(why: NotReadWhy | NotCoveredWhy): string {
+  return why.why === "not-read"
+    ? `The ${listed(why.sources)} could not be read over the whole cluster${why.permission === undefined ? "." : `: reading them takes ${why.permission}.`}`
+    : `The ${listed(why.sources)} were read ${whereRead(why.namespaces)}, and not over the whole cluster: reading the rest takes ${why.permission}.`;
+}
+
+// Why no object gives the version of a provider, from the sources that could (P10): one of them not read yet, whatever
+// the others say, as for Recorded by; the inventory or a kind of the operator held back, the inventory first; one of
+// them read in some namespaces alone; a cluster that serves no `Provider` of `clusterctl`; else no object of the
+// inventory or of the operator names it.
+function versionWhyOf(input: ProvidersPartInput): ProviderVersionWhy {
+  const recorders = recordersOf(input.providers);
+  const all = [...recorders.inventory, ...recorders.operator];
+
+  if (notReadYet(input.providers, all)) return { state: "na", why: "not-read-yet" };
+  return (
+    notReadWhyOf(all) ??
+    notCoveredWhyOf(all) ?? {
       state: "na",
-      why: "not-read",
-      sources: held.map((source) => source.noun),
-      permission: refused.length === 0 ? undefined : `list and watch on ${resourcesOf(refused)} over the whole cluster`,
-    };
-  }
-  if (partial.length > 0) {
-    return {
-      state: "na",
-      why: "not-covered",
-      sources: partial.map((source) => source.noun),
-      namespaces: namespacesCovered(partial),
-      permission: `list and watch on ${resourcesOf(partial)} over the whole cluster, with list on namespaces`,
-    };
-  }
-  return { state: "na", why: inventory === undefined ? "inventory-not-served" : "no-object" };
+      why: recorders.inventory.length === 0 ? "inventory-not-served" : "no-object",
+    }
+  );
 }
 
 // Why no object names the namespace of a provider: the cluster does not serve the Clusters at v1beta2; a source of the
-// read held back, the inventory among them, which could have named it; one read in some namespaces alone, the
-// inventory among them, whose objects in the others could name it; else nothing that the read holds names it.
+// read, the Deployments among them, not read yet; one held back, the inventory among them, which could have named it;
+// one read in some namespaces alone, the inventory among them, whose objects in the others could name it; else nothing
+// that the read holds names it.
 function namespaceWhyOf(input: ProvidersPartInput): ProviderNamespaceWhy {
   const { sources, inventory } = input.providers;
   const all = [...sources, ...(inventory === undefined ? [] : [inventory])];
@@ -601,6 +847,7 @@ function namespaceWhyOf(input: ProvidersPartInput): ProviderNamespaceWhy {
   const partial = all.filter(readInPart);
 
   if (input.servesClusters === false) return { why: "clusters-not-served" };
+  if (notReadYet(input.providers, all)) return { why: "not-read-yet" };
   if (held.length > 0)
     return { why: "not-read", resources: held.map((source) => `${source.resource} of ${source.group}`) };
   if (partial.length > 0) {
@@ -620,29 +867,50 @@ function whereRead(namespaces: readonly string[]): string {
     : `in ${namespaces.join(", ")} alone`;
 }
 
-// The words of the column Namespace and of the tooltip of an N/A (P10, P15).
-export function namespaceWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
-  if (row.namespace !== undefined) return { text: row.namespace, tooltip: undefined };
-  switch (row.namespaceWhy?.why) {
+// The lines of a tooltip as a cell takes them: none, one sentence, or a list.
+function tooltipOf(lines: readonly string[]): string | readonly string[] | undefined {
+  return lines.length < 2 ? lines[0] : lines;
+}
+
+// The words of the column Namespace (SPEC-0016, P2) and of the tooltip of an N/A (P10, P15). The tooltip of a known one
+// starts with the whole text, since the cell can be cut.
+export function namespaceWords(row: ProviderRow): {
+  readonly text: string;
+  readonly tooltip: string | readonly string[] | undefined;
+} {
+  const { namespace } = row;
+
+  if (namespace.state === "known") {
+    const inInventory = namespace.inventory.length > 0;
+    const text = [
+      ...namespace.namespaces,
+      ...(inInventory ? [PROVIDER_WORDS.inventory(namespace.inventory)] : []),
+    ].join(", ");
+
+    return { text, tooltip: tooltipOf([text, ...(inInventory ? [PROVIDER_WORDS.entryNotUpdated] : [])]) };
+  }
+  switch (namespace.why) {
     case "not-read":
       return {
         text: "N/A",
-        tooltip: `The objects that would name its namespace could not be read: reading them takes list and watch on ${row.namespaceWhy.resources.join(", ")} over the whole cluster, with list on namespaces.`,
+        tooltip: `The objects that would name its namespace could not be read: reading them takes list and watch on ${namespace.resources.join(", ")} over the whole cluster, with list on namespaces.`,
       };
     case "not-covered":
       return {
         text: "N/A",
-        tooltip: `The objects that would name its namespace were read ${whereRead(row.namespaceWhy.namespaces)}: reading the rest takes ${row.namespaceWhy.permission}.`,
+        tooltip: `The objects that would name its namespace were read ${whereRead(namespace.namespaces)}: reading the rest takes ${namespace.permission}.`,
       };
     case "clusters-not-served":
-      return { text: "N/A", tooltip: "The providers are read only where the cluster serves the Clusters at v1beta2." };
+      return { text: "N/A", tooltip: PROVIDER_WORDS.clustersNotServed };
+    case "not-read-yet":
+      return { text: "N/A", tooltip: PROVIDER_WORDS.namespaceNotReadYet };
     default:
       return { text: "N/A", tooltip: "No object that the read of the providers holds names this provider." };
   }
 }
 
 // The words of the column Clusters (P10): the number of the Clusters that the provider serves, every Cluster for the
-// core; N/A, with its tooltip, for another provider that no field of a Cluster that the overview reads names.
+// core; N/A, with its tooltip, for another provider that no field of a Cluster that was read names.
 export function clustersWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
   if (row.type === undefined) {
     return {
@@ -651,7 +919,7 @@ export function clustersWords(row: ProviderRow): { readonly text: string; readon
     };
   }
   if (row.clusters.length === 0 && row.type !== "CoreProvider") {
-    return { text: "N/A", tooltip: "No field of a Cluster that the overview reads names a kind of this provider." };
+    return { text: "N/A", tooltip: "No field of a Cluster that was read names a kind of this provider." };
   }
   return { text: String(row.clusters.length), tooltip: undefined };
 }
@@ -709,45 +977,104 @@ export function contractWords(row: ProviderRow): { readonly text: string; readon
   };
 }
 
-// The words of the column Version and of its tooltip (P10, P15).
-export function versionWords(version: ProviderVersion): {
+// What an object of the operator says of its version, in words (SPEC-0016, P2).
+function operatorVersionWords({ installed, wanted }: OperatorVersion): string {
+  if (installed === undefined) return PROVIDER_WORDS.provisioning(wanted);
+  return `${installed}${wanted === undefined ? "" : PROVIDER_WORDS.wanted(wanted)}`;
+}
+
+// The words of the column Version and of its tooltip (SPEC-0016, P2; SPEC-0006, P10, P15). A tooltip starts with the
+// whole text of a cell that holds more than one version, since the cell can be cut; then each object where there is
+// more than one; that none is installed; and why the inventory has another version.
+export function versionWords(row: ProviderRow): {
   readonly text: string;
-  readonly tooltip: string | undefined;
+  readonly tooltip: string | readonly string[] | undefined;
 } {
+  const { version } = row;
+
   switch (version.state) {
-    case "known":
+    case "operator": {
+      const { values, inventory } = version;
+      const inInventory = inventory.length > 0;
+      // A value can hold a comma of its own, so that more than one of them stand apart by semicolons.
+      const text = [
+        ...values.map(operatorVersionWords),
+        ...(inInventory ? [PROVIDER_WORDS.inventory(inventory)] : []),
+      ].join(values.length > 1 ? "; " : ", ");
+      const [value] = values;
+      // One version, or the word Provisioning, with nothing after it.
+      const bare = values.length === 1 && !inInventory && value?.wanted === undefined;
+      const oneNotInstalled = row.operators.length === 1 && value !== undefined && value.installed === undefined;
+
       return {
-        text: version.activity === undefined ? version.version : `${version.version} Upgrading`,
-        tooltip: undefined,
+        text,
+        tooltip: tooltipOf([
+          ...(bare ? [] : [text]),
+          ...(row.operators.length > 1
+            ? row.operators.map(
+                (object) => `${objectLine(object.kind, object)}: ${operatorVersionWords(operatorVersionOf(object))}`,
+              )
+            : []),
+          ...(oneNotInstalled
+            ? [value.wanted === undefined ? PROVIDER_WORDS.notInstalledNorSet : PROVIDER_WORDS.notInstalled]
+            : []),
+          ...(inInventory ? [PROVIDER_WORDS.entryNotUpdated] : []),
+        ]),
       };
-    case "provisioning":
-      return version.version === undefined
-        ? { text: "Provisioning", tooltip: "No version is installed, and none is set yet." }
-        : { text: `Provisioning ${version.version}`, tooltip: "No version is installed yet." };
+    }
+    case "inventory": {
+      const text = version.versions.join(", ");
+
+      return {
+        text,
+        tooltip:
+          version.versions.length < 2
+            ? undefined
+            : [
+                text,
+                ...row.inventory.map(
+                  (entry) => `${objectLine("Provider", entry)}: ${entry.version ?? PROVIDER_WORDS.noVersion}`,
+                ),
+              ],
+      };
+    }
     case "na":
-      switch (version.why) {
-        case "not-read":
-          return {
-            text: "N/A",
-            tooltip: `The ${listed(version.sources)} could not be read over the whole cluster${version.permission === undefined ? "." : `: reading them takes ${version.permission}.`}`,
-          };
-        case "not-covered":
-          return {
-            text: "N/A",
-            tooltip: `The ${listed(version.sources)} were read ${whereRead(version.namespaces)}, and not over the whole cluster: reading the rest takes ${version.permission}.`,
-          };
-        default:
-          return { text: "N/A", tooltip: NA_VERSION[version.why] };
-      }
+      return {
+        text: "N/A",
+        tooltip:
+          version.why === "not-read" || version.why === "not-covered" ? unreadWords(version) : NA_VERSION[version.why],
+      };
   }
 }
 
-const NA_VERSION: Readonly<Record<"no-object" | "inventory-not-served" | "clusters-not-served", string>> = {
+const NA_VERSION: Readonly<
+  Record<"no-object" | "no-version" | "inventory-not-served" | "clusters-not-served" | "not-read-yet", string>
+> = {
   "no-object": "No object of the inventory of clusterctl or of the Cluster API Operator names this provider.",
+  "no-version": "The inventory of clusterctl names this provider, and its entry has no version.",
   "inventory-not-served":
     "This cluster serves no Provider of clusterctl, as a management cluster that the Cluster API Operator alone installed, and no object of the operator names this provider.",
-  "clusters-not-served": "The providers are read only where the cluster serves the Clusters at v1beta2.",
+  "clusters-not-served": PROVIDER_WORDS.clustersNotServed,
+  "not-read-yet": PROVIDER_WORDS.notReadYet,
 };
+
+// The source of the column Controller, for its tooltip (P10): each Deployment of the provider with its name, its
+// namespace, its `Available` and its available replicas, "no replica runs" for one that writes `Available` `True` with
+// none, each of its objects of the operator with its health, and whether the two disagree.
+export function controllerSourceLines(row: ProviderRow): string[] {
+  return [
+    ...row.deployments.map(
+      (deployment) =>
+        `${deploymentWords(deployment)}: Available ${deployment.available ?? "not written"}, ${deployment.availableReplicas} available ${deployment.availableReplicas === 1 ? "replica" : "replicas"}${deployment.noReplicaRuns ? ", no replica runs" : ""}`,
+    ),
+    ...row.operators.map((object) => {
+      const { health } = object.status.health;
+
+      return `${object.kind} ${object.namespace}/${object.name}: Ready ${object.ready ?? "not written"}, ${health === "none" ? "N/A" : health}`;
+    }),
+    ...(row.disagree ? ["The Deployments and the object of the Cluster API Operator do not agree."] : []),
+  ];
+}
 
 // The words of "Not known" in the column Controller, always with why (P10).
 export function controllerWhy(controller: ProviderController): string | undefined {
@@ -776,7 +1103,7 @@ export function controllerWhy(controller: ProviderController): string | undefine
     case "operators-disagree":
       return "No Deployment of this provider was read, and the objects of the Cluster API Operator that name it do not agree on Ready.";
     case "clusters-not-served":
-      return "The providers are read only where the cluster serves the Clusters at v1beta2.";
+      return PROVIDER_WORDS.clustersNotServed;
     case "not-covered":
       return `The controllers were read ${whereRead(controller.namespaces)}: reading the rest takes ${controller.permission}.`;
   }
@@ -787,7 +1114,7 @@ function listed(nouns: readonly string[]): string {
   return nouns.length < 2 ? (nouns[0] ?? "") : `${nouns.slice(0, -1).join(", ")} and ${nouns[nouns.length - 1]}`;
 }
 
-// A notice over the table of the part of the providers, for a source of the read (P3, P15): one that could not be
+// A notice over the table of the providers, for a source of the read (P3, P15): one that could not be
 // read, with the message of each answer and, for a refusal, the permission and what a user may be granted; one read
 // once and not followed, with its time, and why where it was read namespace by namespace, past the share of the read
 // (P3); one that did not cover the whole cluster, with the namespaces that it read, or none, the refusal over the whole
@@ -806,9 +1133,9 @@ function wholeClusterPermission(source: ProviderSource): string {
   return `list and watch on ${source.resource} of ${source.group} over the whole cluster, with list on namespaces`;
 }
 
-// Whether every read that the part of the providers of the overview says has ended its first read: every source of the
-// read and the inventory, while the overview holds it. Until then the part shows the spinner in the place of its
-// notices and of its rows, so that its words are the same whatever the order in which the reads end, each refusal in
+// Whether every read that a view of the providers says has ended its first read: every source of the
+// read and the inventory, while such a view holds it. Until then it shows the spinner in the place of its notices and
+// of its rows, so that its words are the same whatever the order in which the reads end, each refusal in
 // the order of `providersNotices` (P15). The other views wait for the sources alone (`providersReadEnded`).
 export function providersPartEnded(providers: ProvidersObjects): boolean {
   return providersReadEnded(providers) && providers.inventory?.state !== "pending";
@@ -869,7 +1196,7 @@ export function providersNotices(providers: ProvidersObjects): ProvidersNotice[]
   });
 }
 
-// The words of the part of the providers when it holds no row (P15). That no definition carries the label of a provider
+// The words of a view of the providers when it holds no row (P15). That no definition carries the label of a provider
 // and that no source of the read names one, only where the definitions were read and every read of a source ended
 // without a refusal; otherwise what could not be read, since a refusal is never an empty part: the definitions not
 // listed, a source held back, a source read in some namespaces alone after a refusal over the whole cluster. Where the

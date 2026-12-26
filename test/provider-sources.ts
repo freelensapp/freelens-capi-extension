@@ -25,6 +25,20 @@ const DESCRIPTORS: Readonly<
     group: "operator.cluster.x-k8s.io",
     feeds: "controllers",
   },
+  BootstrapProvider: {
+    kind: "BootstrapProvider",
+    noun: "BootstrapProviders",
+    resource: "bootstrapproviders",
+    group: "operator.cluster.x-k8s.io",
+    feeds: "controllers",
+  },
+  inventory: {
+    kind: "Provider",
+    noun: "Provider objects of clusterctl",
+    resource: "providers",
+    group: "clusterctl.cluster.x-k8s.io",
+    feeds: "inventory",
+  },
   InfrastructureProvider: {
     kind: "InfrastructureProvider",
     noun: "InfrastructureProviders",
@@ -42,10 +56,10 @@ export interface SourceOptions {
   readonly readAt?: number;
 }
 
-// A source of the read: the Deployments, or a kind of the operator by its kind, read over the whole cluster unless the
-// case says otherwise.
+// A source of the read: the Deployments, a kind of the operator by its kind, or the inventory of `clusterctl`, read over
+// the whole cluster unless the case says otherwise.
 export function source(
-  which: "deployments" | "CoreProvider" | "InfrastructureProvider",
+  which: "deployments" | "inventory" | "CoreProvider" | "BootstrapProvider" | "InfrastructureProvider",
   items: readonly KubeObjectData[],
   options: SourceOptions = {},
 ): ProviderSource {
@@ -130,6 +144,57 @@ export function operatorObject(
     status: {
       conditions: [{ type: "Ready", status: ready, reason, message: "", lastTransitionTime: "2025-12-31T23:00:00Z" }],
     },
+  } as KubeObjectData;
+}
+
+// An object of a kind of the operator as its versions say it (SPEC-0016, P2), with the conditions that a case gives.
+export function operatorOfVersions(
+  kind: string,
+  name: string,
+  namespace: string,
+  versions: { readonly wanted?: string; readonly installed?: string },
+  conditions: readonly { readonly type: string; readonly status: string; readonly reason?: string }[] = [],
+): KubeObjectData {
+  return {
+    apiVersion: "operator.cluster.x-k8s.io/v1alpha2",
+    kind,
+    metadata: {
+      name,
+      namespace,
+      uid: `${kind}-${namespace}-${name}`,
+      resourceVersion: "1",
+      creationTimestamp: "2026-01-01T00:00:00Z",
+    },
+    spec: versions.wanted === undefined ? {} : { version: versions.wanted },
+    status: {
+      ...(versions.installed === undefined ? {} : { installedVersion: versions.installed }),
+      conditions: conditions.map((condition) => ({ ...condition, lastTransitionTime: "2026-01-01T00:00:00Z" })),
+    },
+  } as KubeObjectData;
+}
+
+// An entry of the inventory of `clusterctl`, by the manifest label of its provider, with the fields that a case gives.
+export function inventoryEntry(
+  label: string,
+  namespace: string,
+  fields: {
+    readonly providerName?: string;
+    readonly type?: string;
+    readonly version?: string;
+    readonly watchedNamespace?: string;
+  } = {},
+): KubeObjectData {
+  return {
+    apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
+    kind: "Provider",
+    metadata: {
+      name: label,
+      namespace,
+      uid: `Provider-${namespace}-${label}`,
+      resourceVersion: "1",
+      creationTimestamp: "2026-01-01T00:00:00Z",
+    },
+    ...fields,
   } as KubeObjectData;
 }
 
