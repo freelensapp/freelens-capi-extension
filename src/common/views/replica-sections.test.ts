@@ -316,9 +316,7 @@ describe("the rows of the template (SPEC-0010, P2)", () => {
   it("say what follows the taints of a MachineDeployment and of a MachineSet, and nothing for a MachinePool", () => {
     const noteOf = (kind: TemplateKind) => rowsOf(kind, templateFieldsOf(FULL)).find(({ id }) => id === "taints")?.note;
 
-    expect(noteOf("MachineSet")).toBe(
-      "Reach the Node only with the feature gate MachineTaintPropagation, off at Cluster API v1.14.4.",
-    );
+    expect(noteOf("MachineSet")).toBe("Reach the Node only while the feature gate MachineTaintPropagation is on.");
     expect(noteOf("MachineDeployment")).toBe(noteOf("MachineSet"));
     expect(noteOf("MachinePool")).toBeUndefined();
   });

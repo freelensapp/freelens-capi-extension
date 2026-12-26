@@ -945,9 +945,9 @@ describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
       "did not run",
       "not yet",
       "skipped" + "The Machine names no bootstrap object.",
-      // The limit of the Node counts from the start of the deletion at v1.14.4, which its tooltip says: the stub of
-      // the host renders a tooltip after what it is the tooltip of.
-      `not yet, limit ${Common.Util.formatDuration(10_000)} from the start of the deletion${MACHINE_DETAIL_WORDS.nodeLimitNote}`,
+      // What the limit of the Node counts from is in its tooltip alone, for each release: the stub of the host renders a
+      // tooltip after what it is the tooltip of.
+      `not yet, limit ${Common.Util.formatDuration(10_000)}${MACHINE_DETAIL_WORDS.nodeLimitNote}`,
     ]);
     expect(
       within(screen.getAllByTestId("capi-machine-stage")[6]).getByTestId("capi-machine-stage-limit-tooltip")
@@ -955,6 +955,25 @@ describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
     ).toBe(MACHINE_DETAIL_WORDS.nodeLimitNote);
     expect(screen.getAllByTestId("capi-machine-stage-limit-tooltip")).toHaveLength(1);
     expect(screen.queryByTestId("capi-machine-deletion-other")).toBeNull();
+  });
+
+  it("says the limit of a Node stage that has a start of its own with no tooltip, as v1.15 writes it", () => {
+    deleting({
+      ...DELETION,
+      stages: [
+        stage("node", "Node", {
+          state: "in-progress",
+          startedAt: start,
+          limit: { seconds: 3600 },
+          limitFrom: "stage",
+        }),
+      ],
+    });
+
+    expect(screen.getByTestId("capi-machine-stage-limit").textContent).toBe(
+      `, limit ${Common.Util.formatDuration(3_600_000)}`,
+    );
+    expect(screen.queryByTestId("capi-machine-stage-limit-tooltip")).toBeNull();
   });
 
   it("reads a stage in progress as skipped by its limit at the instant at which it reaches it, with no tick of the view before", () => {

@@ -736,6 +736,125 @@ it("lists several activities at once, in the order of H2", () => {
   ]);
 });
 
+describe("the reasons of a rollout and of an in-place update that v1.15 adds (P1, D4, P18)", () => {
+  // The MachineDeployment of rolling-out and the control plane of upgrading, with another reason of their `RollingOut`:
+  // cluster-api-v1.15.1:api/core/v1beta2/machinedeployment_types.go:163-172 and
+  // cluster-api-v1.15.1:api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:250-259.
+  const ofParts = { machinePools: [], machines: [], healthChecks: [] };
+  const KINDS = [
+    [
+      "a MachineDeployment",
+      rollingOut.machineDeployment,
+      { ...ofRollingOut, machines: [rollingOut.oldMachine, rollingOut.newMachine] },
+    ],
+    ["a KubeadmControlPlane", upgrading.kubeadmControlPlane, { cluster: upgrading.cluster, machines: [] }],
+  ] as const;
+  const withReason = (object: KubeObjectData, reason: string) => withCondition(object, "RollingOut", { reason });
+
+  it.each(KINDS)("reads the Rolling out of %s Blocked for RolloutBlocked, with no threshold", (_, object, context) => {
+    expect(activityOf(withReason(object, "RolloutBlocked"), "Rolling out", context)).toMatchObject({
+      state: "Blocked",
+      threshold: undefined,
+      tone: "warning",
+    });
+  });
+
+  it.each(KINDS)(
+    "reads the Rolling out of %s Progressing for WaitingForRolloutDecision, with the threshold that RollingOut has",
+    (_, object, context) => {
+      const waiting = withReason(object, "WaitingForRolloutDecision");
+      const rolling = activityOf(object, "Rolling out", context);
+      const passesAt = rolling.threshold?.passesAt ?? Number.NaN;
+
+      expect(activityOf(waiting, "Rolling out", context)).toMatchObject({
+        state: "Progressing",
+        since: rolling.since,
+        threshold: { seconds: 600, passesAt },
+        tone: "progress",
+      });
+      expect(activityOf(waiting, "Rolling out", { ...context, now: passesAt - 1 }).tone).toBe("progress");
+      expect(activityOf(waiting, "Rolling out", { ...context, now: passesAt }).tone).toBe("warning");
+    },
+  );
+
+  it.each(KINDS)(
+    "reads the Rolling out of %s Unknown for InternalError and for a reason of no release",
+    (_, object, context) => {
+      for (const reason of ["InternalError", "RolloutPostponed"]) {
+        expect(activityOf(withReason(object, reason), "Rolling out", context).state, reason).toBe("Unknown");
+      }
+    },
+  );
+
+  it("reads the Updating of a Machine Blocked for InPlaceUpdateBlocked, as for InPlaceUpdateFailed", () => {
+    // cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:203-204.
+    const held = withCondition(healthy.workerMachine, "Updating", { status: "True", reason: "InPlaceUpdateBlocked" });
+
+    expect(activityOf(held, "Updating", ofHealthy)).toMatchObject({
+      state: "Blocked",
+      threshold: undefined,
+      tone: "warning",
+    });
+  });
+
+  it("reads the Updating of a Machine Unknown for InternalError, which v1.15 writes where the call of the hook fails", () => {
+    // cluster-api-v1.15.1:core/reconcilers/machine/machine_controller_inplace_update.go:98-101, 187-226.
+    const failed = withCondition(healthy.workerMachine, "Updating", { status: "True", reason: "InternalError" });
+
+    expect(activityOf(failed, "Updating", ofHealthy).state).toBe("Unknown");
+  });
+
+  it("reads the state from the reason alone, with the message of either release: a text never makes it Blocked (D4)", () => {
+    // The second message is of a rollout that spec.paused holds
+    // (cluster-api-v1.15.1:core/reconcilers/machinedeployment/machinedeployment_status.go:230-264).
+    const context = { ...ofRollingOut, machines: [rollingOut.oldMachine, rollingOut.newMachine] };
+
+    for (const message of [
+      "Rolling out 1 not up-to-date replicas",
+      "Rolling out 1 not up-to-date replicas:\n* Blocked because spec.paused is set to true",
+    ]) {
+      const rolling = withCondition(rollingOut.machineDeployment, "RollingOut", { reason: "RollingOut", message });
+
+      expect(activityOf(rolling, "Rolling out", context).state, message).toBe("Progressing");
+      expect(activityOf(withSpec(rolling, { paused: true }), "Rollout paused", context).state, message).toBe(
+        "Progressing",
+      );
+    }
+  });
+
+  it("holds the Rolling out of a Cluster Blocked while each part that rolls out is, and not with one that is not", () => {
+    const blockedPart = rollingOutPart(withReason(rollingOut.machineDeployment, "RolloutBlocked"));
+    const ofCluster = (parts: ObjectStatus[]) =>
+      activityOf(rollingOut.cluster, "Rolling out", { ...ofParts, parts: { machineDeployments: parts } });
+
+    expect(ofCluster([blockedPart])).toMatchObject({ state: "Blocked", tone: "warning" });
+    expect(ofCluster([blockedPart, rollingOutPart()])).toMatchObject({ state: "Progressing" });
+  });
+
+  it("reads Rollout paused, Blocked and with no time, for RolloutBlocked under spec.paused", () => {
+    const held = withSpec(withReason(rollingOut.machineDeployment, "RolloutBlocked"), { paused: true });
+    const context = { ...ofRollingOut, machines: [rollingOut.oldMachine, rollingOut.newMachine] };
+
+    expect(namesOf(held, context)).not.toContain("Rolling out");
+    expect(activityOf(held, "Rollout paused", context)).toMatchObject({
+      state: "Blocked",
+      since: undefined,
+      threshold: undefined,
+      tone: "warning",
+    });
+  });
+
+  it("reads no Rolling out, and the note of P4, for RolloutBlocked under OnDelete", () => {
+    const onDelete = withSpec(withReason(rollingOut.machineDeployment, "RolloutBlocked"), {
+      rollout: { strategy: { type: "OnDelete" } },
+    });
+    const read = activitiesOf(onDelete, { ...ofRollingOut, machines: [rollingOut.oldMachine, rollingOut.newMachine] });
+
+    expect(read.activities.map(({ name }) => name)).not.toContain("Rolling out");
+    expect(read.notes).toEqual([{ code: "machines-differ-from-spec" }]);
+  });
+});
+
 describe("the note of P4", () => {
   it("shows the note, and not Rolling out, for a MachineDeployment under OnDelete with RollingOut True", () => {
     // The MachineDeployment of rolling-out under the strategy OnDelete.
@@ -1046,6 +1165,18 @@ describe("a control plane of a provider (P1)", () => {
       unknown: false,
     });
     expect(namesOf(active, asControlPlane)).toEqual([name]);
+  });
+
+  it("reads Rolling out Blocked for RolloutBlocked, and Progressing for a reason of its own, an open set", () => {
+    const withReason = (reason: string) =>
+      activityOf(
+        withCondition(providerControlPlane, "RollingOut", { status: "True", reason }),
+        "Rolling out",
+        asControlPlane,
+      );
+
+    expect(withReason("RolloutBlocked").state).toBe("Blocked");
+    expect(withReason("RolloutPostponed").state).toBe("Progressing");
   });
 
   it("reads Unknown when it writes none of them, and so does its Cluster with it in parts", () => {

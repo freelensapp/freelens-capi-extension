@@ -182,19 +182,22 @@ the pre-review pass, which has a spec of its own at the end of M1.
     what it left out; nothing kept that the machine of the capture tells of
     itself, the kernel and the boot of a Node replaced and its swap left out,
     the identifiers of each container and the architecture kept, and the
-    capacity of a DevMachineTemplate and of a DockerMachineTemplate replaced,
-    none given to a template that has none; the finalizers of the project
-    kept, and the one of the scripts not; the generation of an object observed
-    at its generation, paused, deleting, deleting and observed before, and
-    with no status; refused, a status that observed a later generation, and a
-    Secret; a cleaned object the same when cleaned again;
+    capacity of a DevMachineTemplate replaced, none given to a template that
+    has none; the finalizers of the project kept, and the one of the scripts
+    not; the generation of an object observed at its generation, paused,
+    deleting, deleting and observed before, and with no status; refused, a
+    status that observed a later generation, and a Secret; a cleaned
+    object the same when cleaned again;
   - the apply of a fixture: the owners first; refused, an owner that the set
     does not hold, and owners in a cycle; the times moved to the run, and the
     times and the generation that the API server writes left to it; a deleting
     object held by the finalizer of the scripts; a paused Cluster changed back
     and forth to its generation, and a DevMachine once, deep in its spec;
     refused, a generation that the first tier cannot give a kind; an object
-    read back compared with its file, the times of the API server apart;
+    read back compared with its file, the times of the API server apart; a set
+    that fails twice counted once, with every failure said;
+  - the kinds that the scripts read in a namespace: none of the Docker kinds,
+    and the kind of every object of the fixture sets;
   - the YAML of the fixtures: an object written as kubectl writes it, and read
     back; the values that a plain value cannot be quoted, and those that it can
     written plain; a text of several lines, or one past the width of yamlfmt,
@@ -350,8 +353,7 @@ fixtures, and the jobs of CI of the two tiers.
   swap of the machine it runs on, and a node of the development provider runs
   on the machine of the capture. The development provider writes the
   processors and the memory of its Docker host, the machine of the capture,
-  into `status.capacity` of every DevMachineTemplate, and its controller of
-  DockerMachineTemplates does the same
+  into `status.capacity` of every DevMachineTemplate
   (test/infrastructure/docker/internal/controllers/devmachinetemplate_controller.go:65-88).
   Decided while implementing: a capture replaces the version of the kernel and
   the identifier of the boot, which the schema requires, with values of its
@@ -422,10 +424,11 @@ fixtures, and the jobs of CI of the two tiers.
   least, within a second of the creation of most kinds. No ExtensionConfig is
   among them: the real project runs without the feature RuntimeSDK, as the
   quick start of the book does, and the webhook of ExtensionConfig refuses one
-  then (core/webhooks/admission/extensionconfig.go:81-87). Neither are the
-  Docker kinds of the development provider, which no template of the release
-  uses and no set holds. No kind of the Cluster API Operator has a fixture: the
-  real project does not run the operator.
+  then (core/webhooks/admission/extensionconfig.go:81-87). The Docker kinds of
+  the development provider, which no template of the release uses and no set
+  holds, are no kinds of the fixtures (amended on 2026-12-26, below). No kind of
+  the Cluster API Operator has a fixture: the real project does not run the
+  operator.
 - Decided while implementing: `machine-pool-without-machines` is written by
   hand from the set of `machine-pools`, in a namespace of its own, without the
   Machines of the pool and what they own, and with the status that R2.66 to
@@ -710,3 +713,20 @@ fixtures, and the jobs of CI of the two tiers.
   deviations"). The required check keeps its name, "integration tests", which
   names no release, and the cluster, the pins, the fixtures and the captures do
   not change.
+- Amended on 2026-12-26, decided while implementing, under the delegation for M2,
+  for the review of the milestone:
+  - the six Docker kinds of the development provider, `dockerclusters`,
+    `dockermachines`, `dockermachinepools` and their templates, leave
+    `FIXTURE_RESOURCES`, and DockerMachineTemplate leaves the kinds whose
+    capacity a capture replaces. No set and no script makes an object of
+    theirs, and `v1.15` does not serve them
+    (cluster-api-v1.15.1:test/infrastructure/docker/config/crd/bases). The
+    scripts read a namespace with the whole list in one `kubectl get`, which
+    fails whole when it names a kind that the cluster does not serve, so on that
+    release no fixture could be applied, checked or captured. At `v1.14.4` the
+    shorter list reads the same objects. The pins do not change;
+  - `pnpm e2e:fixtures:check` counted its failures as sets, and could say that 52
+    of 26 sets do not read back, when each of the 26 failed both its comparison
+    and its removal. It says how many sets of those checked "do not read back
+    as their files, or could not be removed", each counted once, and every
+    failure under it.

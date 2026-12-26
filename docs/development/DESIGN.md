@@ -614,16 +614,17 @@ variable (SPEC-0006, P4, P16).
   project wrote the start, and a stage behind "started" and, where the data
   hold its end, "lasted" with a duration. A limit reads "limit" and a
   duration, and "no limit" where the object holds none, never a limit of the
-  view's own, and is said of a stage in progress, not yet or skipped; the limit
-  of the Node stage adds "from the start of the deletion" where the project
-  counts it from there, with why in its tooltip (SPEC-0008, P6).
+  view's own, and is said of a stage in progress, not yet or skipped; while the
+  object holds no start of the Node stage, the tooltip of its limit says what
+  each release of Cluster API counts it from, and the words beside the limit do
+  not (SPEC-0008, P6).
 - A readiness gate of a Machine shows its type, the condition of that type in
   the weight of SPEC-0003, or "not written yet", and "polarity" with its
   polarity as written; the gates that a KubeadmControlPlane sets on its
   Machines add "of its KubeadmControlPlane". A taint shows its key and, as
   written, "value", "effect" and "propagation", each before what the taint
-  holds, with the note that the taints reach the Node only with the feature
-  gate `MachineTaintPropagation`, off at Cluster API `v1.14.4` (SPEC-0008, "The
+  holds, with the note that the taints reach the Node only while the feature
+  gate `MachineTaintPropagation` is on, which names no default (SPEC-0008, "The
   details", 9, 10).
 - A view of one Machine says its states in the words of a view of one
   Cluster, with its own kind: the spinner of the host, "No Machine

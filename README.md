@@ -64,7 +64,8 @@ says why, with the permission it takes.
 
 - Freelens >= 2.2.0
 - Cluster API that serves `cluster.x-k8s.io/v1beta2`, from v1.11; the
-  extension follows the release v1.14.4
+  extension follows the release v1.14.4, on which it is tested, and also reads
+  the words of v1.15
 
 ## Supported APIs
 

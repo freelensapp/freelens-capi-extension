@@ -658,7 +658,7 @@ const DELETION_COMPLETED = "DeletionCompleted";
 
 // The field of `status.deletion` that holds the start of a stage (api/core/v1beta2/machine_types.go:728-755): the
 // infrastructure and the bootstrap stages have none, and the Node stage has one from v1.15 alone
-// (cluster-api-v1.15.0-beta.1:api/core/v1beta2/machine_types.go:775-780).
+// (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:783-787).
 const START_FIELDS: Readonly<Partial<Record<StageId, string>>> = {
   "pre-drain": "waitForPreDrainHookStartTime",
   drain: "nodeDrainStartTime",
@@ -688,7 +688,9 @@ export interface StageView {
   readonly endedAt: Time | undefined;
   // The limit from `spec.deletion`, or "none" where the project sets none; undefined for a stage that has no limit.
   readonly limit: { readonly seconds: number } | "none" | undefined;
-  // What the limit counts from: the start of the stage, or, for the Node at v1.14.4, the start of the deletion.
+  // What the limit counts from: the start of the stage, or the start of the deletion for the Node while the status
+  // holds no start of its stage. Before the stage starts, "deletionTimestamp" names what v1.14 counts from, since the
+  // status does not tell the release: the view then says no "from" beside the limit, and its tooltip says both.
   readonly limitFrom: "stage" | "deletionTimestamp" | undefined;
   // Why it was skipped or did not run, when the view can tell, or that it cannot.
   readonly why: string | undefined;
@@ -913,7 +915,9 @@ function deletionSection(
     const start = starts[place];
     const limit = limitOf(id);
     // The Node stage counts its limit from its own start at v1.15, and from the start of the deletion at v1.14.4,
-    // which writes it no start time (fact 9; machine_controller.go:672).
+    // which writes it no start time (fact 9; machine_controller.go:672). v1.15 writes that start before it tries the
+    // deletion, so before `DeletingNode`: a stage in progress with none is of v1.14
+    // (cluster-api-v1.15.1:core/reconcilers/machine/machine_controller.go:656-677).
     const limitFrom: StageView["limitFrom"] =
       limit === undefined ? undefined : id === "node" && start === undefined ? "deletionTimestamp" : "stage";
     const measured = limitFrom === "deletionTimestamp" ? deletion : start;

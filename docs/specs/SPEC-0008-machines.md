@@ -4,7 +4,8 @@
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
-  changes, `v1.15.0-beta.1`, commit `7c5d60c`
+  changes, `v1.15.0-beta.1`, commit `7c5d60c`, and `v1.15.1`, commit
+  `b56eefa`, for the amendment of 2026-12-26
 - **Freelens:** 2.1.0, tag `v2.1.0`
 - **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md),
   [SPEC-0003](SPEC-0003-status-model.md), [SPEC-0004](SPEC-0004-clusters.md),
@@ -42,6 +43,7 @@ fact that neither holds, it cites the source.
 | ---------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kubernetes-sigs/cluster-api`            | `v1.14.4`, `4356c154f4a7`   | The types and the definition of Machine at `v1beta2`; the Machine controller, its phases, its status and its deletion flow; the Node that the controller reads in the workload cluster; the book, "Machine" of the concepts and "Machine deletion process" |
 | `kubernetes-sigs/cluster-api`            | `v1.15.0-beta.1`, `7c5d60c` | What the next minor changes in a Machine: `status.deletion.nodeDeletionStartTime` and the default of the gate `MachineTaintPropagation`                                                                                                                    |
+| `kubernetes-sigs/cluster-api`            | `v1.15.1`, `b56eefa`        | The same two, in the release, for the amendment of 2026-12-26                                                                                                                                                                                              |
 | `freelensapp/freelens`                   | `v2.1.0`, `c4700f9`         | The list layout, the drawer, the details of the host, the stores and their subscriptions, the navigation, the themes, as SPEC-0004 read them                                                                                                               |
 | `freelensapp/freelens-example-extension` | `5c75d60`                   | The template, which the kit pins                                                                                                                                                                                                                           |
 
@@ -290,7 +292,9 @@ the sources where this spec needs more than SPEC-0001 holds:
    core/webhooks/admission/machine.go:74-78;
    core/reconcilers/machine/machine_controller.go:149-150, 660-677, 730-763;
    cluster-api-v1.15.0-beta.1:api/core/v1beta2/machine_types.go:548, 775-780;
-   cluster-api-v1.15.0-beta.1:core/reconcilers/machine/machine_controller.go:663-664).
+   cluster-api-v1.15.0-beta.1:core/reconcilers/machine/machine_controller.go:663-664;
+   cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:547-552, 783-787;
+   cluster-api-v1.15.1:core/reconcilers/machine/machine_controller.go:659-677, 776-793).
 10. **The readiness gates and the taints.** `spec.readinessGates`, each a
     condition type with a polarity, add to the summary `Ready` (SPEC-0001,
     R2.46); a KubeadmControlPlane sets four on every control plane Machine,
@@ -300,7 +304,8 @@ the sources where this spec needs more than SPEC-0001 holds:
     on by default at `v1.15` (api/core/v1beta2/machine_types.go:492-507;
     api/core/v1beta2/common_types.go:436-489;
     core/reconcilers/machine/machine_controller_noderef.go:338-345;
-    feature/feature.go:111; cluster-api-v1.15.0-beta.1:pkg/features/features.go:118).
+    feature/feature.go:111; cluster-api-v1.15.0-beta.1:pkg/features/features.go:118;
+    cluster-api-v1.15.1:pkg/features/features.go:118).
 11. **What the host shows of a Machine.** The details of the host show the
     metadata, the printer columns of the definition, the conditions painted by
     their status, which paints `Deleting` at rest, `False`, as an error, and a
@@ -434,7 +439,7 @@ Deletion          started 10:14:02, 4m12s
   Pre-terminate    not yet
   Infrastructure   not yet
   Bootstrap        not yet
-  Node             not yet, limit 10s from the start of the deletion
+  Node             not yet, limit 10s
 ```
 
 ### What the view reads
@@ -661,9 +666,10 @@ inside an error boundary of its own:
 9. **Readiness gates**: each type with its polarity, and the state of the
    condition of that type on the Machine, in the weight of SPEC-0003; the
    gates of a KubeadmControlPlane named as its (SPEC-0001, R2.55).
-10. **Taints**: each key, value, effect and propagation as written, and, at
-    `v1.14.4`, the words that they reach the Node only with the gate
-    `MachineTaintPropagation` (fact 10).
+10. **Taints**: each key, value, effect and propagation as written, and the
+    words that they reach the Node only while the feature gate
+    `MachineTaintPropagation` is on, which name no default, since it is not the
+    same in the two releases (fact 10).
 11. **Conditions**, each with its weight, as every view shows them (SPEC-0004,
     "The details").
 
@@ -714,12 +720,14 @@ the infrastructure machine is gone or deleting, and past their limit, and the
 volumes when the Node is unreachable. A stage past its limit reads skipped by
 its limit, never in progress, since the controller moves
 on (fact 9); the view adds no limit where the project sets none. The deletion
-of the Node, at `v1.14.4`, is measured from the `deletionTimestamp`, and its
-tooltip says so, since a limit of 10 seconds that has passed before the stage
-starts reads otherwise as a stage that was never tried; at `v1.15` it is
-measured from a start time of its own (fact 9): the view reads the start time
-when the status has it and the `deletionTimestamp` otherwise, so that both
-releases read right.
+of the Node is measured from the `deletionTimestamp` at `v1.14` and from a
+start time of its own at `v1.15` (fact 9): the view reads the start time when
+the status has it and the `deletionTimestamp` otherwise. While the status has
+none, the words beside the limit say no more than the limit, and its tooltip
+says what each release counts it from, so that both releases read right: before
+the stage starts nothing in the object tells the release, and a stage in
+progress with no start time, which `v1.14` alone gives, keeps the same words, so
+that the limit has one form.
 
 ### The reads
 
@@ -1271,8 +1279,8 @@ milestone:
     `Deleting` has passed it, since the controller returns until the object of
     each is deleted (core/reconcilers/machine/machine_controller.go:471-686);
     in progress, it shows no start and no duration, since the project wrote
-    none (DESIGN.md, "Time and duration"; SPEC-0003, P34), and the limit of the
-    Node stage says that it counts from the start of the deletion. The
+    none (DESIGN.md, "Time and duration"; SPEC-0003, P34), and the tooltip of
+    the limit of the Node stage says what each release counts it from. The
     bootstrap stage did not run for a Machine that names no bootstrap object.
   - A stage behind, with a start time, reads skipped by its limit when it
     lasted its limit, told from the start of the stage after it, and done when
@@ -1306,13 +1314,11 @@ milestone:
     (core/webhooks/admission/machine.go:73-77), which then holds them, as
     every Machine of the fixtures does. The view adds no limit that the object
     does not hold.
-  - A Node stage that has not started has no start time at either release, so
-    its limit reads as counted from the start of the deletion, with the
-    tooltip of `v1.14.4`, also on a management cluster at `v1.15`, which
-    counts it from the start of the stage and writes that start only as the
-    stage starts. The view cannot tell the release before then: "both releases
-    read right" holds from the start of the stage on, and not for the state
-    not yet, a question for the review of M2.
+  - A Node stage that has not started has no start time at either release, and
+    the view cannot tell the release before then. The question that this left
+    for the review of M2, a limit that read as counted from the start of the
+    deletion also at `v1.15`, is answered by the amendment of 2026-12-26, at
+    the end of these notes.
 - **The gates, the owner and the references.** A gate is named as of its
   KubeadmControlPlane only when the Machine is controlled by one and its type
   is one of the six that such a control plane sets
@@ -1333,9 +1339,9 @@ milestone:
 - **The words that the sections add** to those of "Words": the note that the
   label of the name of the control plane holds a hash of the name when the
   name is longer than 63 characters; "data Secret" and "not read: this
-  extension never reads a Secret"; "from the start of the deletion" and the
-  note of what the limit of the Node stage counts from at `v1.14.4`; the note
-  of the taints; and the labels of the seven stages, all in
+  extension never reads a Secret"; the note of what the limit of the Node stage
+  counts from at `v1.14` and at `v1.15`; the note of the
+  taints; and the labels of the seven stages, all in
   `src/common/views/words.ts` and in DESIGN.md, "Words". The component writes
   a few more beside them, which DESIGN.md, "Words" lists too: "copy" and
   "copied" on the button labelled "Copy the provider ID"; "since", "started"
@@ -2275,3 +2281,23 @@ in a light theme; the others ran after it ("The planted runs", above).
     Machine until now, take its version, a string;
   - the session with the real project runs on 2.2.0, the one release of its
     workflow (SPEC-0002, "Notes and deviations").
+- Amended on 2026-12-26, so that the details say nothing false on a management
+  cluster at `v1.15`: one sentence that is true on both releases takes the place
+  of two that were true at `v1.14.4` alone. The pinned release does not change,
+  and the view never asks which one it reads. Decided while implementing, under
+  the delegation for M2, for the review of the milestone:
+  - the limit of the Node stage (P6) reads `limit 10s` alone while the status has
+    no start of that stage, and its tooltip reads "Cluster API v1.14 counts it
+    from the start of the deletion, v1.15 from the start of this stage". The
+    words "from the start of the deletion" beside the limit go. A stage in
+    progress with no start time, which `v1.14` alone gives, since `v1.15` writes
+    the start before it tries, has the same words and the same tooltip, and
+    reads skipped by its limit as before, counted from the deletion;
+  - the tooltip no longer says that the limit can have passed before the stage
+    starts and that the controller then tries for one window of retries: that is
+    true at `v1.14` alone, and fact 9 keeps it;
+  - the words of the taints ("The details", 10) read "Reach the Node only while
+    the feature gate MachineTaintPropagation is on", in one constant that the
+    template of a MachineDeployment and of a MachineSet takes too
+    (SPEC-0010, P2). They named the default of `v1.14.4`, off, and at `v1.15` it
+    is on.

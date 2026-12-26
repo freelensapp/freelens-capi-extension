@@ -1035,7 +1035,7 @@ describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", 
   });
 
   it("the Node stage counts its limit from its own start time when the status has one, as v1.15 writes it", () => {
-    // cluster-api-v1.15.0-beta.1: machine_controller.go:663-664, 778-793.
+    // cluster-api-v1.15.1:core/reconcilers/machine/machine_controller.go:662-664, 779-793.
     const shape = (start: number): Deletion => ({
       since: 600,
       reason: "DeletingNode",
@@ -1050,6 +1050,12 @@ describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", 
       limitFrom: "stage",
     });
     expect(stagesOf(leaving(shape(-30))).node).toMatchObject({ state: "skipped", why: PAST_LIMIT });
+  });
+
+  it("the note on the limit of the Node stage says what each release counts it from", () => {
+    expect(MACHINE_DETAIL_WORDS.nodeLimitNote).toBe(
+      "Cluster API v1.14 counts it from the start of the deletion, v1.15 from the start of this stage",
+    );
   });
 
   it("with no Node, the Node stages are skipped together, whatever the view read of the Cluster", () => {
@@ -1443,7 +1449,10 @@ describe("the readiness gates and the taints (SPEC-0008, The details 9 and 10; f
       { key: "example.com/dedicated", value: "batch", effect: "NoSchedule", propagation: "Always" },
       { key: "example.com/warming", value: undefined, effect: "NoExecute", propagation: "OnInitialization" },
     ]);
-    expect(MACHINE_DETAIL_WORDS.taintsNote).toContain("MachineTaintPropagation");
+    // The words name no default of the gate and no release: the default is not the same in the two (fact 10).
+    expect(MACHINE_DETAIL_WORDS.taintsNote).toBe(
+      "Reach the Node only while the feature gate MachineTaintPropagation is on",
+    );
   });
 });
 

@@ -299,7 +299,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `control-plane-single`          | `freelens-capi-control-plane-single`        | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine, marked by a health check, which the control plane cannot remediate       |
 | `control-plane-external-etcd`   | `freelens-capi-control-plane-external-etcd` | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine that names an external etcd, with no gate of etcd on its Machine          |
 | `remediation`                   | `freelens-capi-remediation`                 | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred                |
-| `no-status`                     | `freelens-capi-no-status`                   | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster   |
+| `no-status`                     | `freelens-capi-no-status`                   | One or two objects of each kind but ExtensionConfig, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster    |
 | `rollout-states`                | `freelens-capi-rollout-states`              | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages          |
 | `topology-states`               | `freelens-capi-topology-states`             | Written by hand (SPEC-0012, P15): five ClusterClasses, each in a state of its own, and a topology of the first at one step of an upgrade of two         |
 | `topology-failed`               | `freelens-capi-topology-failed`             | Written by hand (SPEC-0012, P15): a topology that is not reconciled, since its ClusterClass names a template that is not there                          |
@@ -355,10 +355,9 @@ the README of each set repeats:
   those that kind makes for each container, and are kept, and so is the
   architecture, which names only a family of processors. The development
   provider writes the processors and the memory of the machine into
-  `status.capacity` of every DevMachineTemplate, and of every
-  DockerMachineTemplate, which a fixture replaces with `cpu: "4"` and
-  `memory: 8Gi`, `HOST_CAPACITY` of `e2e/scripts/fixtures.mts`, the same for
-  every template.
+  `status.capacity` of every DevMachineTemplate, which a fixture replaces with
+  `cpu: "4"` and `memory: 8Gi`, `HOST_CAPACITY` of `e2e/scripts/fixtures.mts`,
+  the same for every template.
 - Nothing else is renamed: the names are those of the workload clusters of the
   captures, and the addresses those of the network of Docker that ran them.
 
