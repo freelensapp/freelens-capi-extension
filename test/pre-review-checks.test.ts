@@ -23,6 +23,7 @@ import {
   keyboardProblems,
   largeSizeProblems,
   linkedName,
+  missingParts,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -46,10 +47,15 @@ import {
   underOf,
   widthProblems,
 } from "../e2e/scripts/pre-review-checks.mts";
-import { enterDetails, followedReferences, keyboardControlsOf } from "../integration/__tests__/pre-review-walk";
+import {
+  enterDetails,
+  entryDrawn,
+  followedReferences,
+  keyboardControlsOf,
+} from "../integration/__tests__/pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "../integration/__tests__/tree-checks";
 
-import type { Locator } from "playwright";
+import type { Frame, Locator } from "playwright";
 
 import type { Entry, Place } from "../e2e/scripts/pre-review-catalog.mts";
 import type { FocusControl, MarkColors, MarkContrast, Opened } from "../e2e/scripts/pre-review-checks.mts";
@@ -119,6 +125,20 @@ describe("the checks of every entry (P9)", () => {
       `${WHERE}: the part the title was found 2 times, not once`,
       `${WHERE}: the columns are Name, Age, not Age, Name`,
     ]);
+  });
+
+  it("wait for each part, and for the empty state of the list of an entry that a rule judges on it", () => {
+    const head = { label: "the columns", titles: CLUSTERS_COLUMNS, expected: CLUSTERS_COLUMNS };
+
+    expect(missingParts([head, { label: "the row Tree", count: 1 }])).toEqual([]);
+    expect(
+      missingParts([
+        { ...head, titles: [] },
+        { label: "the row Tree", count: 0 },
+      ]),
+    ).toEqual(["the columns", "the row Tree"]);
+    expect(missingParts([head], 0)).toEqual(["the empty state of the list"]);
+    expect(missingParts([head], 1)).toEqual([]);
   });
 
   it("fail on a reader that read nothing on an entry with something to read", () => {
@@ -1200,6 +1220,58 @@ describe("the focus into the details before Escape (P11)", () => {
 
     expect(await enterDetails(none.details, 50)).toEqual({ controls: 0, inside: false });
     expect(none.calls).toEqual([]);
+  });
+});
+
+describe("an entry of a list with no row (P10)", () => {
+  // The page of the Clusters as the host draws it while it loads: the head of the list from the first look, and the
+  // empty state only from the look `drawnAt`, or never.
+  const pageOf = (drawnAt: number) => {
+    let looks = 0;
+    const root = {
+      waitFor: async () => undefined,
+      getByTestId: () => ({ count: async () => 0 }),
+      locator: (selector: string) => {
+        if (selector === ".NoItems") return { count: async () => (++looks >= drawnAt ? 1 : 0) };
+        if (selector.endsWith(".TableHead .TableCell")) return { evaluateAll: async () => [...CLUSTERS_COLUMNS] };
+        return { count: async () => 1 };
+      },
+    };
+    const frame = {
+      getByTestId: () => root,
+      locator: () => ({ evaluateAll: async () => [] }),
+      evaluate: async () => true,
+    };
+
+    return { frame: frame as unknown as Frame, root: root as unknown as Locator, looks: () => looks };
+  };
+  const entryOf = (state: string) => {
+    const entry = CATALOG.find((each) => each.place === "clusters" && each.state === state);
+
+    if (entry === undefined) throw new Error(`no entry of the Clusters in the state ${state}`);
+    return entry;
+  };
+
+  it("is drawn once the host shows the empty state, which comes after the head of the list", async () => {
+    for (const state of ["empty", "no-match"]) {
+      const page = pageOf(3);
+
+      expect(await entryDrawn(page.frame, entryOf(state), 5000)).toBe(page.root);
+      expect(page.looks()).toBe(3);
+    }
+  });
+
+  it("fails and names the empty state when the host never shows it", async () => {
+    await expect(entryDrawn(pageOf(Number.POSITIVE_INFINITY).frame, entryOf("empty"), 150)).rejects.toThrow(
+      /the parts of clusters empty, missing the empty state of the list$/,
+    );
+  });
+
+  it("does not wait for it where the list has rows", async () => {
+    const page = pageOf(Number.POSITIVE_INFINITY);
+
+    expect(await entryDrawn(page.frame, entryOf("every-state"), 150)).toBe(page.root);
+    expect(page.looks()).toBe(0);
   });
 });
 

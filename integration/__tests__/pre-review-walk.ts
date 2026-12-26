@@ -41,6 +41,7 @@ import {
   judgedCells,
   keyboardProblems,
   largeSizeProblems,
+  missingParts,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -827,6 +828,16 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
   }
 }
 
+// The empty state of the list of an entry: that of a list of the host, `.NoItems`, where the sessions read it
+// (`clusters-restricted.tests.ts`), and in the tree the count of its search, with no node that matches (SPEC-0005, P15).
+function emptyStateOf(frame: Frame, entry: Entry): Locator {
+  const root = rootOf(frame, entry);
+
+  return entry.place === "cluster-tree"
+    ? root.getByTestId("capi-tree-matches").filter({ hasText: /^0 nodes match$/ })
+    : root.locator(".NoItems");
+}
+
 // The address of the details of the host of an object of Cluster API, by the plural of its kind and its address,
 // `<namespace>/<name>`, as the panel of the extension opens in them (P7).
 function hostDetailsAddress(plural: string, address: string): string {
@@ -1039,6 +1050,14 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     }
   }
 
+  return entryDrawn(frame, entry);
+}
+
+// The subtree of an entry once it shows what its checks read and its photograph takes: the parts of the entry, and the
+// empty state of its list where a rule judges it. A list draws its head before it is loaded and its empty state only
+// after, so that the wait for the columns let the walk read that state too early: the scheduled run failed for it once,
+// on the page of the Clusters with no Cluster, "empty-state: nothing read".
+export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): Promise<Locator> {
   const root = rootOf(frame, entry);
   let missing: string[] = [];
 
@@ -1046,12 +1065,17 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     await root.waitFor({ state: "visible", timeout: 60 * 1000 });
     // The parts of the entry, each at least once, before any check reads the page: every wait is for the expected
     // content, never for a time.
-    await until(`the parts of ${entry.place} ${entry.state}`, async () => {
-      missing = (await readParts(root, entry.parts))
-        .filter((part) => ("count" in part ? part.count === 0 : part.titles.length === 0))
-        .map((part) => part.label);
-      return missing.length === 0;
-    });
+    await until(
+      `the parts of ${entry.place} ${entry.state}`,
+      async () => {
+        missing = missingParts(
+          await readParts(root, entry.parts),
+          entry.rules.includes("empty-state") ? await emptyStateOf(frame, entry).count() : undefined,
+        );
+        return missing.length === 0;
+      },
+      timeout,
+    );
     // The events of the object read, where its details have their section, so that no check, no link that the walk
     // follows and no screenshot meets the spinner that the section shows until then (SPEC-0017, P6).
     await until(
@@ -1371,26 +1395,15 @@ export async function checkEntry(
     measured.push(...overflow.measured);
   }
   if (has("empty-state")) {
-    // The list of the host draws its empty state in `.NoItems`, where the sessions read it
-    // (`clusters-restricted.tests.ts`), with its words in either of its two forms (`emptyStateProblems`): on the page of
-    // the Machines for a search that matches nothing, where the page leaves the words to the host (SPEC-0008, "Notes and
-    // deviations", the words of the Empty state).
-    if (ofHost) {
-      const texts = await root
-        .locator(".NoItems")
-        .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
+    const texts = await emptyStateOf(target.frame, entry).evaluateAll((elements) =>
+      elements.map((element) => (element.textContent ?? "").trim()),
+    );
 
-      count("empty-state", texts.length);
-      push("empty-state", emptyStateProblems(where, texts));
-    } else {
-      count(
-        "empty-state",
-        await root
-          .getByTestId("capi-tree-matches")
-          .filter({ hasText: /^0 nodes match$/ })
-          .count(),
-      );
-    }
+    count("empty-state", texts.length);
+    // The words of the host, in either of its two forms (`emptyStateProblems`): on the page of the Machines for a search
+    // that matches nothing, where the page leaves the words to the host (SPEC-0008, "Notes and deviations", the words of
+    // the Empty state).
+    if (ofHost) push("empty-state", emptyStateProblems(where, texts));
     // The tree says that no node matches, with the count of its search (SPEC-0005, P15), and holds no row.
     if (entry.place === "cluster-tree") {
       const rows = await treeOf(target.frame).locator('[role="row"][id]').count();
