@@ -19,8 +19,14 @@ import {
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { withCondition, withMetadata, withSpec } from "../../../test/status-objects";
+import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
-import { COLUMNS, MachineDeploymentsPage, TABLE_ID } from "./machine-deployments-page-v1beta2";
+import {
+  COLUMNS,
+  MachineDeploymentPageSource,
+  MachineDeploymentsPage,
+  TABLE_ID,
+} from "./machine-deployments-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -34,7 +40,11 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // for the kind MachineDeployment, the states that are not the happy one, each kind refused with what the rows leave out,
 // the spinner in the place of what a read that is pending would say, the time that a result of the status model names,
 // the read of the providers, the filter by Cluster with its chip and its words (P5, P15), and the details that the name
-// opens, from the row of the page, with their states and their focus (SPEC-0004, P6, P13, P15). The values of the cells
+// opens, with their states and their focus (SPEC-0004, P6, P13, P15). And the part of the fourth pull request: the whole
+// content of the details with the ways that lead from them to the other views, the links of the Template section with no
+// store of the KubeadmConfigTemplates (P11, P12), the details of a MachineDeployment outside the namespaces of the
+// filter through stores of their own, with their end when the object is deleted (P13), and the reads that the page
+// publishes for the panel in the details of the host. The values of the cells
 // have their cases in `machine-deployment-cells.test.ts` and in `replica-cells.test.ts`, on every set of the fixtures.
 //
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
@@ -290,6 +300,10 @@ function title(): string | null {
 }
 
 const headerText = () => screen.getByTestId("host-header").textContent;
+
+// The stores that the details of a MachineDeployment outside the filter built for themselves and loaded, in every case
+// of this file: the stub keeps the stores of a frame, and a file is one frame.
+const OUTSIDE_STORES = new Set<unknown>();
 
 beforeEach(() => {
   host.reset();
@@ -822,8 +836,8 @@ describe("the clock of the page (SPEC-0003, What it takes and returns)", () => {
   });
 });
 
-describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, P6, P13, P15)", () => {
-  it("make the name of a row a button, which opens the details of its MachineDeployment, titled as the host writes the kind, with the metadata of the host, the owners as text and the Status section, and stops at it", async () => {
+describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P6, P13, P15)", () => {
+  it("make the name of a row a button, which opens the details of its MachineDeployment, titled as the host writes the kind, with every section of the spec, and stops at it", async () => {
     const { param } = await opened();
     const name = nameOf(FIRST);
 
@@ -841,10 +855,21 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
       [
         ...screen.getByTestId("capi-machine-deployment-details-view").querySelectorAll("[data-testid*='-section-']"),
       ].map((section) => section.getAttribute("data-testid")),
+    ).toEqual([
+      "capi-details-section-metadata",
+      "capi-details-section-status",
+      "capi-machine-deployment-section-place",
+      "capi-machine-deployment-section-replicas",
+      "capi-machine-deployment-section-versions",
+      "capi-machine-deployment-section-rollout",
+      "capi-machine-deployment-section-machines",
+      "capi-machine-deployment-section-template",
+      "capi-machine-deployment-section-remediation",
+      "capi-details-section-conditions",
       // The events of the MachineDeployment, which the details read as they open, come last (SPEC-0017, P1, P2).
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
+      "capi-details-section-events",
+    ]);
     expect(screen.getByTestId("capi-details-owners").textContent).toContain(`Cluster ${HEALTHY}`);
-    expect(within(screen.getByTestId("capi-details-owners")).queryByRole("button")).toBeNull();
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
 
     fireEvent.click(screen.getByTestId("capi-machine-deployment-details-close"));
@@ -900,15 +925,64 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
     expect(document.activeElement).toBe(nameOf(FIRST));
   });
 
-  it("say that the namespace of a MachineDeployment outside the namespaces of the filter is not selected, that a value that is not <namespace>/<name> names no MachineDeployment, and that one not found in a namespace read is not there", async () => {
-    const { param } = await opened({ details: "freelens-capi-paused/freelens-capi-paused-md-0-vzf8f" });
+  it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of a MachineSet of the rollout, and the node of the KubeadmConfigTemplate in the tree (P9, P11, P12)", async () => {
+    await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED}` });
 
-    expect(title()).toBe("MachineDeployment: freelens-capi-paused-md-0-vzf8f");
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      "The namespace freelens-capi-paused is not selected in the namespace filter, so the page has not read it.",
+    const press = (element: HTMLElement) => {
+      host.navigateExtension.mockClear();
+      fireEvent.click(within(element).getByRole("button"));
+      return host.navigateExtension.mock.calls;
+    };
+    const cluster = [["clusters", { details: `${ROLLING}/${ROLLING}` }]];
+
+    expect(press(screen.getByTestId("capi-details-owners"))).toEqual(cluster);
+    expect(press(screen.getByTestId("capi-machine-deployment-place-cluster"))).toEqual(cluster);
+
+    const sets = screen.getAllByTestId("capi-machine-deployment-set-name");
+
+    expect(sets.map((set) => set.textContent).sort()).toEqual([`${ROLLED}-k525t`, `${ROLLED}-xkg62`]);
+    for (const set of sets) {
+      expect(press(set)).toEqual([["machine-sets", { details: `${ROLLING}/${set.textContent}` }]]);
+    }
+    expect(press(screen.getByTestId("capi-machine-deployment-bootstrap-reference"))).toEqual([
+      [
+        "cluster-tree",
+        {
+          cluster: `${ROLLING}/${ROLLING}`,
+          details: `bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/${ROLLING}-md-0-zq7j4`,
+        },
+      ],
+    ]);
+    // None of them closes the details, or opens those of the host.
+    expect(title()).toBe(`MachineDeployment: ${ROLLED}`);
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
+  it("link the infrastructure template to the details of the host when the page read it, and show it as text with why when its namespace, which was read, does not hold it, with no store of the KubeadmConfigTemplates (P12; SPEC-0004, P18)", async () => {
+    const built = host.builtStores.length;
+    const { stores } = await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED}` });
+    const reference = () => screen.getByTestId("capi-machine-deployment-infrastructure-reference");
+
+    expect(reference().querySelector("a")?.textContent).toContain(`${ROLLING}-md-0-hcxz5`);
+    expect(kindsOf(adaptersOf(lastLayout()))).not.toContain("KubeadmConfigTemplate");
+    // The namespace is one that the page reads: the details read it from the page, with no store of their own but that
+    // of the events of the MachineDeployment, which no page reads (SPEC-0017, P2).
+    expect(
+      withoutProvidersRead(host.builtStores.slice(built) as { api: { kind: string } }[]).map(({ api }) => api.kind),
+    ).toEqual(["Event"]);
+
+    act(() => stores.devMachineTemplates.set([]));
+
+    expect(reference().querySelector("a")).toBeNull();
+    expect(reference().textContent).toContain(`${ROLLING}-md-0-hcxz5`);
+    expect(screen.getByTestId("capi-machine-deployment-section-template").textContent).toContain(
+      "No such object is in the namespace of the Cluster.",
     );
+  });
 
-    act(() => param.set("no-slash"));
+  it("say that a value that is not <namespace>/<name> names no MachineDeployment, and that one not found in a namespace read is not there", async () => {
+    const { param } = await opened({ details: "no-slash" });
+
     expect(title()).toBe("MachineDeployment");
     expect(screen.getByTestId("capi-details-invalid").textContent).toBe(
       'The address names no MachineDeployment: the value of details is "no-slash", which is not <namespace>/<name>.',
@@ -920,7 +994,7 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
     );
   });
 
-  it("show the spinner while the MachineDeployments of the namespace load, and say that they are held back after a load that failed there", async () => {
+  it("show the spinner while the MachineDeployments of the namespace load, and say that they could not be read, and why, after a load that failed there", async () => {
     const stores = serving();
 
     hold(stores, ["rollout-states"]);
@@ -928,16 +1002,17 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
     render(pageOf(detailsParam(FIRST)));
 
     expect(
-      within(screen.getByTestId("capi-machine-deployment-details")).getByTestId("capi-details-spinner"),
+      within(screen.getByTestId("capi-machine-deployment-details")).getByTestId("capi-details-loading"),
     ).toBeDefined();
     expect(title()).toBe(`MachineDeployment: ${WORKERS}`);
 
-    stores.machineDeployments && (stores.machineDeployments.failures = [refusal("machinedeployments", HEALTHY)]);
+    stores.machineDeployments &&
+      (stores.machineDeployments.failures = [new Error("Failed to load", { cause: new Error("socket hang up") })]);
     await loadEvery([HEALTHY, ROLLOUTS]);
 
-    expect(screen.queryByTestId("capi-details-spinner")).toBeNull();
+    expect(screen.queryByTestId("capi-details-loading")).toBeNull();
     expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
-      `The MachineDeployments of the namespace ${HEALTHY} could not be read, and are held back until a load of them ends well.`,
+      `The MachineDeployments of the namespace ${HEALTHY} could not be readFailed to load: socket hang up`,
     );
   });
 
@@ -996,7 +1071,7 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
   });
 
-  it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachineDeployment once it is opened, the boundary being keyed by the address", async () => {
+  it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachineDeployment once it is opened", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
     if (metadata === undefined) throw new Error("The stub of the metadata of the host draws nothing.");
@@ -1020,6 +1095,252 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
 
     expect(drawer().queryByText("TypeError: the metadata failed")).toBeNull();
     expect(drawer().getByTestId("capi-machine-deployment-details-view")).toBeDefined();
+  });
+
+  it("take away the error view of what their view itself threw once another MachineDeployment is opened, the boundary of the drawer being keyed by the address", async () => {
+    const { param } = await opened();
+    const { machineDeployments } = MachineDeploymentPageSource.prototype;
+
+    // The page takes its rows from its model, so its list does not see what the reads of the details throw.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(MachineDeploymentPageSource.prototype, "machineDeployments").mockImplementation(function (
+      this: MachineDeploymentPageSource,
+    ) {
+      if (param.get() === FIRST) throw new TypeError("the reads failed");
+      return machineDeployments.call(this);
+    });
+    onTestFinished(() => {
+      vi.mocked(console.error).mockRestore();
+      vi.mocked(MachineDeploymentPageSource.prototype.machineDeployments).mockRestore();
+    });
+
+    const drawer = () => screen.getByTestId("capi-machine-deployment-details");
+
+    act(() => param.set(FIRST));
+    expect(within(drawer()).getByText("TypeError: the reads failed").className).toBe("ErrorBoundary");
+    expect(rowNames()).toEqual(ORDER);
+
+    act(() => param.set(`${ROLLOUTS}/${ON_DELETE}`));
+    expect(drawer().querySelector(".ErrorBoundary")).toBeNull();
+    expect(within(drawer()).getByTestId("capi-details-health").textContent).toBe("Healthy");
+  });
+});
+
+// The details of a MachineDeployment whose namespace the page does not read (SPEC-0009, P13): opened by their address,
+// they read through stores of their own, as a view of one Cluster does (SPEC-0004, P31), and the state that said that the
+// namespace is not selected is gone.
+describe("the details of a MachineDeployment outside the namespaces of the filter (SPEC-0009, P13)", () => {
+  interface OwnStore {
+    readonly api: { kind: string };
+    readonly loadAll: ReturnType<typeof vi.fn>;
+    readonly subscribe: ReturnType<typeof vi.fn>;
+    readonly items: HostObject[] & { replace(items: HostObject[]): void };
+    // The reload of a watch of the store, which fails, and which works when the store tries it again.
+    failReload(error: Error): void;
+    recoverReload(): void;
+  }
+
+  const OUTSIDE = `${ROLLING}/${ROLLED}`;
+
+  const settle = async () => {
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+  };
+
+  // The page with the namespace of `healthy` alone in the filter, and the cluster holding the objects of `rolling-out`
+  // too, which the stores of a view of its own read, each kind through the API that the host registered for it, the
+  // KubeadmConfigTemplates and the kinds that the view does not read among them.
+  async function openedOutside(value: string) {
+    const built = host.builtStores.length;
+    const stores = serving([
+      ...EVERY_DEFINITION,
+      definition(
+        "kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io",
+        "bootstrap.cluster.x-k8s.io",
+        "KubeadmConfigTemplate",
+        {
+          "cluster.x-k8s.io/v1beta1": "v1beta1",
+          "cluster.x-k8s.io/v1beta2": "v1beta2",
+          "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+        },
+      ),
+    ]);
+    const param = detailsParam(value);
+    const objects = fixtureSet("rolling-out").map((object) => hostObject(object as unknown as Record<string, unknown>));
+
+    for (const [name, api] of Object.entries(TREE_APIS)) if (name !== "devMachineTemplates") host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    hold(stores, ["healthy"]);
+    select([HEALTHY]);
+    render(pageOf(param));
+    await loadEvery([HEALTHY]);
+    await loadEvery([HEALTHY], ["DevMachineTemplate"]);
+    await settle();
+    return { stores, param, own: () => host.builtStores.slice(built) as unknown as OwnStore[] };
+  }
+
+  // The store of the context of the frame, which one of these cases may be the first to build, is never loaded.
+  afterEach(() => {
+    for (const store of host.builtStores as unknown as OwnStore[]) {
+      if (store.loadAll.mock.calls.length > 0) OUTSIDE_STORES.add(store);
+    }
+  });
+
+  const ownDeployments = (own: () => OwnStore[]) =>
+    own().find((store) => store.api.kind === "MachineDeployment" && store.items.length > 0);
+
+  it("read the MachineDeployment, its MachineSets, their Machines, its Cluster, the MachineHealthChecks and its infrastructure template through stores of their own, in its namespace alone, and show its sections as those of any, with no load of a store of the page", async () => {
+    const { stores, own } = await openedOutside(OUTSIDE);
+    const view = within(screen.getByTestId("capi-machine-deployment-details-view"));
+
+    expect(title()).toBe(`MachineDeployment: ${ROLLED}`);
+    // The state of the second pull request, which read nothing for one outside the filter, is gone.
+    expect(screen.queryByTestId("capi-details-outside")).toBeNull();
+    expect(view.getByTestId("capi-details-health").textContent).toBe("Degraded");
+    expect(view.getAllByTestId("capi-machine-deployment-set")).toHaveLength(2);
+    expect(view.getByTestId("capi-machine-deployment-machine-counts").textContent).toMatch(/^3 Machines: /);
+    expect(view.getByTestId("capi-machine-deployment-infrastructure-reference").querySelector("a")).not.toBeNull();
+    // The KubeadmConfigTemplate opens its node in the tree, never the details of the host, with no read of it (P12).
+    expect(view.getByTestId("capi-machine-deployment-bootstrap-reference").querySelector("a")).toBeNull();
+    expect(
+      within(view.getByTestId("capi-machine-deployment-bootstrap-reference")).getByRole("button").textContent,
+    ).toContain(`${ROLLING}-md-0-zq7j4`);
+
+    // Stores of its own, built for the view, each loaded on the namespace of the object alone and then subscribed: that
+    // of its events among them, which every drawer of one object has (SPEC-0017, P2).
+    const kinds = [
+      "MachineDeployment",
+      "MachineSet",
+      "Machine",
+      "Cluster",
+      "MachineHealthCheck",
+      "DevMachineTemplate",
+      "Event",
+    ];
+    const read = (withoutProvidersRead(own() as never) as unknown as OwnStore[]).filter(
+      (store) => store.loadAll.mock.calls.length > 0,
+    );
+
+    // No other kind, whose APIs the host registered all the same.
+    expect(read.map((store) => store.api.kind).sort()).toEqual([...kinds].sort());
+    for (const store of read) {
+      expect(
+        store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces),
+        store.api.kind,
+      ).toEqual([[ROLLING]]);
+      expect(store.subscribe, store.api.kind).toHaveBeenCalledTimes(1);
+    }
+    // The page loads nothing for it: the stores of the layout are loaded on the namespaces of the filter alone.
+    for (const store of Object.values(stores)) {
+      for (const [options] of store?.loadAll.mock.calls ?? []) {
+        expect((options as { namespaces?: string[] } | undefined)?.namespaces, store?.api.kind).toEqual([HEALTHY]);
+      }
+    }
+    expect(rowNames()).toEqual([WORKERS]);
+  });
+
+  it("say when and why the MachineDeployments of its namespace could not be read again, which no notice of the page says, until the reload works (SPEC-0004, P25, P26)", async () => {
+    const { own } = await openedOutside(OUTSIDE);
+    const deployments = ownDeployments(own);
+    const said = () => screen.queryAllByTestId("capi-details-read-failure").map((read) => read.textContent);
+
+    expect(said()).toEqual([]);
+
+    act(() => deployments?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(said()).toEqual([
+      expect.stringMatching(/^The MachineDeployments could not be read again, at .*socket hang up$/),
+    ]);
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Degraded");
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+
+    act(() => deployments?.recoverReload());
+
+    expect(said()).toEqual([]);
+  });
+
+  it("keep what the details showed when that MachineDeployment is deleted, and say so, and say of an address that names none that its namespace, which was read, holds none", async () => {
+    const { param, own } = await openedOutside(OUTSIDE);
+    const link = () => screen.getByTestId("capi-machine-deployment-infrastructure-reference").querySelector("a");
+    const shown = link()?.textContent;
+
+    expect(shown).toContain(`${ROLLING}-md-0-hcxz5`);
+    // The watch of the view takes its MachineDeployment away.
+    act(() => ownDeployments(own)?.items.replace([]));
+    await settle();
+
+    expect(screen.getByTestId("capi-details-gone").textContent).toBe(
+      "This MachineDeployment is not there any more: what it showed is kept until the details close.",
+    );
+    // What it showed is kept as it was, the link of a template that the view no longer reads included.
+    expect(link()?.textContent).toBe(shown);
+    expect(screen.getAllByTestId("capi-machine-deployment-set")).toHaveLength(2);
+
+    act(() => param.set(`${ROLLING}/no-such-deployment`));
+    await settle();
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No MachineDeployment ${ROLLING}/no-such-deployment is in the namespace ${ROLLING}, which was read.`,
+    );
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+  });
+
+  it("end their subscriptions, and let go of the read of the providers that they held beside the page, when they close", async () => {
+    const { param, own } = await openedOutside(OUTSIDE);
+    const signals = (withoutProvidersRead(own() as never) as unknown as OwnStore[]).flatMap((store) =>
+      store.subscribe.mock.calls.map(
+        ([options]) => (options as { abortController: AbortController }).abortController.signal,
+      ),
+    );
+
+    // One for each of the six kinds, and that of the events (SPEC-0017, P2).
+    expect(signals).toHaveLength(7);
+    expect(signals.some((signal) => signal.aborted)).toBe(false);
+    expect(heldProvidersRead()?.holders).toBe(2);
+
+    act(() => param.clear());
+    await settle();
+
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(heldProvidersRead()?.holders).toBe(1);
+  });
+});
+
+describe("the reads that the page publishes (SPEC-0009, P13; SPEC-0004, P16)", () => {
+  it("are published while the page is mounted, with its MachineDeployments, the templates of a provider that they name and no member of another page, whatever the filter by Cluster, and withdrawn as it unmounts", async () => {
+    expect(mountedPageSource()).toBeUndefined();
+    await opened({ cluster: FILTER });
+
+    const source = mountedPageSource() as MachineDeploymentPageSource;
+
+    expect(source).toBeInstanceOf(MachineDeploymentPageSource);
+    expect(source.reads.filter?.namespaces).toEqual([HEALTHY, ROLLOUTS]);
+    expect(rowNames()).toEqual([WORKERS]);
+    expect(
+      source
+        .machineDeployments()
+        .items.map((deployment) => deployment.metadata.name)
+        .sort(),
+    ).toEqual([...ORDER].sort());
+    expect(source.machineDeployments().key).toBe(source.kinds()[0].key);
+    expect(source.kinds().map((kind) => kind.kind)).toEqual(["MachineDeployment", ...EVERY_KIND]);
+    expect(
+      source
+        .clusters()
+        .items.map((cluster) => cluster.metadata.name)
+        .sort(),
+    ).toEqual([HEALTHY, ROLLOUTS]);
+    expect([...source.providerObjects().keys()]).toEqual(["infrastructure.cluster.x-k8s.io/DevMachineTemplate"]);
+    // The indexes of the list, built once for the list and for the details.
+    expect(source.index()).toBe(source.index());
+    // The views of one Machine and of one MachinePool take the reads of a page by their members `machines` and
+    // `machinePools`, which these have not.
+    expect("machines" in source).toBe(false);
+    expect("machinePools" in source).toBe(false);
+
+    cleanup();
+    expect(mountedPageSource()).toBeUndefined();
   });
 });
 
@@ -1434,16 +1755,17 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34; SPEC-0009, The 
     cleanup();
     render(pageOf());
 
-    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20), and those of
-    // the events are of the details that the cases before this one opened (SPEC-0017, P2). A test file is one frame:
-    // every case above and below shares this one store.
+    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20), those of the
+    // events are of the details that the cases before this one opened (SPEC-0017, P2), and those of the details outside
+    // the filter, which the cases of P13 above opened, are of those details. A test file is one frame: every case above
+    // and below shares this one store.
     const frameStores = (
       withoutProvidersRead(host.builtStores) as {
         api: { kind?: string };
         loadAll: ReturnType<typeof vi.fn>;
         subscribe: ReturnType<typeof vi.fn>;
       }[]
-    ).filter(({ api }) => api.kind !== "Event");
+    ).filter((store) => store.api.kind !== "Event" && !OUTSIDE_STORES.has(store));
 
     expect(frameStores.map(({ api }) => api.kind)).toEqual(["Cluster"]);
     expect(frameStores[0].loadAll).not.toHaveBeenCalled();

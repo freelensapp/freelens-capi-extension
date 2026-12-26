@@ -1353,6 +1353,33 @@ export function clusterClassRowOf(
   };
 }
 
+// A MachineSet that a MachineDeployment controls, as its row of the list of the MachineSets, with the Machines that it
+// controls, for the Rollout section of the details of the MachineDeployment (SPEC-0009, P9): one row for a MachineSet on
+// its page, in that section, and as the current one of a row of the list of the MachineDeployments, so that it reads
+// alike in the three.
+export interface DeploymentSetRow extends MachineSetRow {
+  // The Machines that it controls, or how they are not given.
+  readonly machines: readonly MachineObject[] | InputState;
+}
+
+// Every MachineSet that a MachineDeployment controls, the highest revision first, or how they are not given.
+export function deploymentSetsOf(
+  index: ContextIndex,
+  deployment: MachineDeploymentObject,
+  now: number,
+  memo: StatusMemo,
+): readonly DeploymentSetRow[] | InputState {
+  const namespace = namespaceOf(deployment) ?? "";
+  const { machineSets } = controlledSetsOf(index, deployment, namespace);
+
+  return typeof machineSets === "string"
+    ? machineSets
+    : byRevision(machineSets).map((set) => ({
+        ...machineSetRowOf(index, set, now, memo),
+        machines: controlledMachinesOf(index, set, "cluster.x-k8s.io", namespace),
+      }));
+}
+
 // An object of a provider that a MachinePool names, its infrastructure pool or its bootstrap config, with what the
 // model computes for it, for the mark and the issues of its reference in the details of the pool (SPEC-0010, P15;
 // SPEC-0003, "Objects of a provider"). Its context is the one that the tree of the Cluster gives the same object, so

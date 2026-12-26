@@ -22,6 +22,7 @@ import {
   contextVersions,
   controlledMachinesOf,
   controlPlaneRowOf,
+  deploymentSetsOf,
   indexContext,
   listedControlPlanesOf,
   machineDeploymentRowOf,
@@ -1912,6 +1913,83 @@ describe("the row of a MachineDeployment of its own list (SPEC-0009, What the vi
 
       expect(row.current).toBeUndefined();
       expect(memo.computed).toBe(1);
+    });
+  });
+
+  describe("every MachineSet that it controls (SPEC-0009, P9)", () => {
+    const CURRENT = "freelens-capi-rolling-out-md-0-t96dp-k525t";
+    const OLD = "freelens-capi-rolling-out-md-0-t96dp-xkg62";
+    const objects = fixtureSet("rolling-out") as KubeObjectData[];
+    const setsOf = (given: readonly KubeObjectData[], options: IndexOptions = {}, memo = new StatusMemo()) =>
+      deploymentSetsOf(indexWith(given, options), deploymentOf(given), CAPTURE, memo);
+    const rowsOf = (given: readonly KubeObjectData[], options: IndexOptions = {}, memo = new StatusMemo()) => {
+      const sets = setsOf(given, options, memo);
+
+      if (typeof sets === "string") throw new Error(`The MachineSets are ${sets}`);
+      return sets;
+    };
+
+    it("is given with the highest revision first, whatever the order of the store", () => {
+      const revised = objects.map((object) =>
+        object.metadata.name === OLD
+          ? withMetadata(object, { annotations: { ...object.metadata.annotations, [REVISION]: "10" } })
+          : object,
+      );
+
+      for (const given of [objects, [...objects].reverse()]) {
+        expect(rowsOf(given).map(({ set }) => set.metadata.name)).toEqual([CURRENT, OLD]);
+      }
+      expect(rowsOf(revised).map(({ set }) => set.metadata.name)).toEqual([OLD, CURRENT]);
+    });
+
+    it("has the Machines that it controls alone, and what the model computes with them", () => {
+      const rows = rowsOf(objects);
+
+      for (const { set, status, machines } of rows) {
+        const own = objects.filter(
+          (object) =>
+            object.kind === "Machine" &&
+            object.metadata.ownerReferences?.some((owner) => owner.name === set.metadata.name) === true,
+        );
+
+        expect(machines).toEqual(own);
+        expect(status).toEqual(
+          statusOf(set, {
+            now: CAPTURE,
+            cluster: objects.find((object) => object.kind === "Cluster") as ClusterObject,
+            machines: own as never[],
+            healthChecks: objects.filter((object) => object.kind === "MachineHealthCheck") as never[],
+            controllers: indexWith(objects).controllers.record,
+          }),
+        );
+      }
+      expect(rows.map(({ machines }) => machines.length)).toEqual([1, 2]);
+      expect(rows.map(({ conditions }) => conditions.state)).toEqual(["read", "read"]);
+    });
+
+    it("has the one result of the current MachineSet of the row of the list, with one memo", () => {
+      const memo = new StatusMemo();
+      const index = indexWith(objects);
+      const row = machineDeploymentRowOf(index, deploymentOf(objects), CAPTURE, memo);
+      const sets = deploymentSetsOf(index, deploymentOf(objects), CAPTURE, memo);
+
+      expect(row.current).toBeDefined();
+      expect(typeof sets === "string" ? undefined : sets[0].status).toBe(row.current);
+      // The MachineDeployment and its two MachineSets, each computed once.
+      expect(memo.computed).toBe(3);
+    });
+
+    it("is not given while the MachineSets load, are held back or are outside the filter, and never given as none", () => {
+      expect(setsOf(objects, { pending: [KEYS.machineSets] })).toBe("pending");
+      expect(setsOf(objects, { refused: [KEYS.machineSets] })).toBe("held");
+      expect(setsOf(objects, { filter: ["other"] })).toBe("not-read");
+      expect(setsOf(fixtureSet("no-status") as KubeObjectData[])).toEqual([]);
+    });
+
+    it("stands with its Machines not given, and waits for an input of the model", () => {
+      expect(rowsOf(objects, { refused: [KEYS.machines] }).map(({ machines }) => machines)).toEqual(["held", "held"]);
+      expect(rowsOf(objects, { pending: [KEYS.machines] }).map(({ pending }) => pending)).toEqual([true, true]);
+      expect(rowsOf(objects).map(({ pending }) => pending)).toEqual([false, false]);
     });
   });
 });

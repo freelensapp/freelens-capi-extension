@@ -30,7 +30,7 @@ import {
 } from "./machine-pool-cells";
 import { machinePoolStatusSection } from "./node-details";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import { clusterRefusal, flagOf, lookup, referenceView } from "./reference-sections";
+import { clusterPlaceOf, flagOf, lookup, referenceView } from "./reference-sections";
 import { countersOf, MACHINE_POOL_WORKERS, TOPOLOGY_OWNED, versionsOf } from "./replica-cells";
 import { counterRows, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
@@ -39,10 +39,10 @@ import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS } f
 import type { KubeObjectData, MachinePoolObject } from "../status/index";
 import type { ConditionView, SubjectTarget } from "./cluster-details";
 import type { ContextIndex, MachinePoolRow, ProviderKindObjects, StatusMemo } from "./context";
-import type { PlaceSection } from "./machine-details";
 import type { InfrastructurePoolRead, MachineKindAnswer, ReadyNodesRow } from "./machine-pool-cells";
 import type { NodeStatusSection } from "./node-details";
 import type {
+  ClusterPlace,
   ObjectReference,
   ReferenceResult,
   ReferenceSection,
@@ -81,21 +81,13 @@ function templateSpecOf(pool: MachinePoolObject): Readonly<Record<string, unknow
 // Place ("The details", 3)
 
 export interface MachinePoolPlace {
-  // The Cluster that `spec.clusterName` names, as the section Place of a Machine holds it.
-  readonly cluster: PlaceSection["cluster"];
+  readonly cluster: ClusterPlace;
   readonly topology: TopologyRow;
 }
 
 function placeSection(index: ContextIndex, { pool, cluster }: MachinePoolRow): MachinePoolPlace {
-  const namespace = namespaceOf(pool) ?? "";
-
   return {
-    cluster: {
-      namespace,
-      name: textOf(fieldsOf(pool.spec)?.clusterName) ?? "",
-      read: cluster,
-      ...clusterRefusal(index, cluster, namespace),
-    },
+    cluster: clusterPlaceOf(index, pool, cluster),
     topology: topologyRow(
       labelOf(pool, TOPOLOGY_OWNED) !== undefined,
       labelOf(pool, MACHINE_POOL_WORKERS.nameLabel),

@@ -704,11 +704,12 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the pages of the MachineDeployments and of the MachineSets and the entry of the sidebar of each, until the seventh pull request of SPEC-0009, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses, its entry and the panel of the ClusterClasses, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines and of the MachinePools, their entries of the sidebar and their panels by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010)", () => {
+  it("list as pending the pages of the MachineDeployments and of the MachineSets, the entry of the sidebar of each and the panel of the MachineDeployments, until the seventh pull request of SPEC-0009, the page of the control planes and its entry of the sidebar, until the ninth of SPEC-0011, and the page of the ClusterClasses, its entry and the panel of the ClusterClasses, until the fifth of SPEC-0012, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines and of the MachinePools, their entries of the sidebar and their panels by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
+      "kubeObjectDetailItems MachineDeployment cluster.x-k8s.io/v1beta2",
       "clusterPages machine-sets",
       "clusterPageMenus machine-sets under cluster-api",
       "clusterPages control-planes",
@@ -719,6 +720,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ]);
     expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
     expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
+      /the seventh pull request of SPEC-0009/,
+    );
+    expect(PENDING_VIEWS["kubeObjectDetailItems MachineDeployment cluster.x-k8s.io/v1beta2"]).toMatch(
       /the seventh pull request of SPEC-0009/,
     );
     expect(PENDING_VIEWS["clusterPages machine-sets"]).toMatch(/the seventh pull request of SPEC-0009/);

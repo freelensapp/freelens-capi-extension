@@ -72,6 +72,7 @@ import {
 import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
 import {
+  ClusterValue,
   CopyButton,
   capitalized,
   Disclosure,
@@ -263,36 +264,21 @@ function OwnerValue({ owner, links }: { owner: OwnerRead; links: MachineLinks })
 
 function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow; links: MachineLinks }) {
   const { cluster } = place;
-  // The words of the Cluster column of the list, for a Cluster that the view did not read (SPEC-0004, P18).
-  const cell = clusterCell(row);
 
   return (
     <div data-testid="capi-machine-section-place">
       <DrawerTitle>Place</DrawerTitle>
       <DrawerItem name="Cluster" data-testid="capi-machine-place-cluster">
-        {typeof cluster.read === "object" ? (
-          <TextButton
-            onOpen={() => links.openCluster(cluster.namespace, cluster.name)}
-            opens={links.opensCluster(cluster.namespace, cluster.name)}
-          >
-            {cluster.name}
-          </TextButton>
-        ) : cluster.read === "pending" ? (
-          <>
-            {`${cell.text} `}
-            <Pending />
-          </>
-        ) : (
-          // Text, with why: "Not read." and the reason, or the reason alone for a Cluster that its namespace, which
-          // was read, does not hold (DESIGN.md, "Words"; SPEC-0005, P12).
-          <>
-            {cell.text}
-            <p className={styles.remark} data-testid="capi-machine-place-cluster-unread">
-              {cluster.read === "not-found" ? (cell.tooltip ?? "") : `Not read. ${cell.tooltip ?? ""}`}
-            </p>
-            <Refusal messages={cluster.messages} permission={cluster.permission} of={OF_MACHINE} />
-          </>
-        )}
+        <ClusterValue
+          cluster={cluster}
+          // The words of the Cluster column of the list, for a Cluster that the view did not read (SPEC-0004, P18).
+          cell={clusterCell(row)}
+          door={{
+            open: () => links.openCluster(cluster.namespace, cluster.name),
+            opens: links.opensCluster(cluster.namespace, cluster.name),
+          }}
+          of={OF_MACHINE}
+        />
       </DrawerItem>
       <DrawerItem name="Owner" data-testid="capi-machine-place-owner">
         <OwnerValue owner={place.owner} links={links} />

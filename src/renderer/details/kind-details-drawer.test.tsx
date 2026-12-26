@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 
 import type { NodeStatusSection } from "../../common/views/node-details";
 
-// The shell of the details that a page shows from the row of its list (SPEC-0009, SPEC-0010, "Pull requests"). Its
+// The shell of the details that a page shows from the row of its list (SPEC-0009, "Pull requests", 3). Its
 // states, their words, the object that is not there any more and the focus are cases of the pages that take it; these
 // are the case of its error boundary, with a planted error, and those of the Status section that the kinds draw alike,
 // whose rows are cases of the pages too.
@@ -44,17 +44,17 @@ describe("an error in the sections of a kind (SPEC-0004, P15)", () => {
     ["in the function that makes them", broken],
     ["in one of them", () => <Broken />],
   ])("stays inside the details and leaves the list, %s", (_where, sections) => {
-    const object = objectsOfStates(["healthy"]).find(({ kind }) => kind === "MachineDeployment");
+    const object = objectsOfStates(["healthy"]).find(({ kind }) => kind === "MachineSet");
 
-    if (object === undefined) throw new Error("No MachineDeployment in the fixture of healthy");
+    if (object === undefined) throw new Error("No MachineSet in the fixture of healthy");
     // React says on the console each error that a boundary keeps.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     render(
       <>
         <p>the list</p>
         <KindDetailsDrawer
-          kind="MachineDeployment"
-          noun="MachineDeployments"
+          kind="MachineSet"
+          noun="MachineSets"
           testId="the-details"
           viewTestId="the-details-view"
           address={parseDetailsAddress(`${object.getNs()}/${object.getName()}`)}
@@ -73,7 +73,7 @@ describe("an error in the sections of a kind (SPEC-0004, P15)", () => {
   });
 });
 
-describe("the Status section of an object from its row (SPEC-0009, Pull requests, 2, 3; SPEC-0006, P20)", () => {
+describe("the Status section of an object from its row (SPEC-0009, Pull requests, 3; SPEC-0006, P20)", () => {
   const DEPLOYMENTS = "/apis/apps/v1/deployments";
   const NAMESPACE = "freelens-capi-healthy";
   // The status of an object that a controller which is not available makes stale, with a message that names a Cluster.

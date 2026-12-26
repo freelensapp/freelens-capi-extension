@@ -146,7 +146,7 @@ const MACHINE_SETS: ReplicaListSpec<MachineSet, MachineSetPageKinds, MachineSetR
   contextOf: contextObjectsOf,
   rowOf: (index, set, now, memo) => machineSetRowOf(index, set as unknown as MachineSetObject, now, memo),
   cellsOf: rowCells,
-  Drawer: MachineSetDetailsDrawer,
+  details: { from: "row", Drawer: MachineSetDetailsDrawer },
 };
 
 export type MachineSetsPageProps = ReplicaPageProps;

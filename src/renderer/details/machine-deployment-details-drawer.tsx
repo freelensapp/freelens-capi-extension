@@ -3,45 +3,59 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The details of a MachineDeployment of the second pull request of SPEC-0009 (SPEC-0009, "Pull requests", 2): the shell
-// of `kind-details-drawer.tsx`, which shows from the row of the page alone the metadata of the host, the states of the
-// address and the MachineDeployment that is not there any more, with the Status section that the tree of a Cluster
-// shows for the same object: the health, what it rests on and the source of its tone, the activities, the marks of
-// freshness, the condition `Available` with its message nested, the issues, the notes, with the lines of the read of
-// the providers after them (SPEC-0006, P20), and the phase (SPEC-0004, P10), as the shell draws it. The sections of
-// SPEC-0009, "The details", come with the fourth pull request, with the stores that read a MachineDeployment of a
-// namespace that the filter does not select (P13).
+// The details of a MachineDeployment (SPEC-0009, "The details", P7): a drawer over the list of its page, in the frame
+// that the details of every kind share (`details-drawer.tsx`; SPEC-0004, P15), open while the parameter `details` of the
+// page names a MachineDeployment (SPEC-0004, P6).
+//
+// Its content is the view of one MachineDeployment of `machine-deployment-details.tsx`, with the metadata of the host:
+// from the reads of the page when the page reads the namespace of the object, and otherwise through stores of its own,
+// so that a MachineDeployment opened by its address outside the namespaces of the filter shows as any other (P13). The
+// view says the states that are not the happy one, an object that is not there any more among them, which keeps what it
+// showed. A value of the parameter that is not `<namespace>/<name>` is said here, as written.
 
-import { machineDeploymentStatusSection } from "../../common/views/node-details";
-import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
-import { KindDetailsDrawer, RowStatusView } from "./kind-details-drawer";
+import { observer } from "mobx-react";
+import { detailsAddressOf } from "../../common/views/details-address";
+import { DetailsDrawer, drawerTitleOf, InvalidAddress } from "./details-drawer";
+import { SourcedMachineDeploymentView } from "./machine-deployment-details";
 
-import type { MachineDeploymentRow } from "../../common/views/context";
-import type { KindDetailsDrawerProps } from "./kind-details-drawer";
+import type { DetailsAddress } from "../../common/views/details-address";
+import type { ViewHost } from "./cluster-details-v1beta2";
+import type { MachineDeploymentSource } from "./machine-deployment-details";
 
-const DETAILS_TEST_ID = "capi-machine-deployment-details";
+const KIND = "MachineDeployment";
 
-// A MachineDeployment as the page read it: the object of the host and its row.
-interface ShownMachineDeployment {
-  readonly object: MachineDeployment;
-  readonly row: MachineDeploymentRow;
+export interface MachineDeploymentDetailsDrawerProps {
+  readonly address: DetailsAddress;
+  // The reads of the page, which the details take when the page reads the namespace of the MachineDeployment.
+  readonly page: MachineDeploymentSource;
+  readonly host: ViewHost;
+  // Clears the parameter of the page.
+  readonly close: () => void;
+  // Gives the focus to the name of a MachineDeployment in the list, by its address.
+  readonly focusName: (address: string) => void;
 }
 
-type MachineDeploymentDetailsDrawerProps = Pick<
-  KindDetailsDrawerProps<ShownMachineDeployment>,
-  "address" | "state" | "close" | "focusName"
->;
-
-export function MachineDeploymentDetailsDrawer(props: MachineDeploymentDetailsDrawerProps) {
-  return (
-    <KindDetailsDrawer
-      {...props}
-      kind={MachineDeployment.kind}
-      noun="MachineDeployments"
-      testId={DETAILS_TEST_ID}
-      viewTestId={`${DETAILS_TEST_ID}-view`}
+export const MachineDeploymentDetailsDrawer = observer(
+  ({ address, page, host, close, focusName }: MachineDeploymentDetailsDrawerProps) => (
+    <DetailsDrawer
+      testId="capi-machine-deployment-details"
+      open={address.state !== "closed"}
+      title={drawerTitleOf(address, KIND)}
+      address={address.state === "cluster" ? detailsAddressOf(address.namespace, address.name) : undefined}
+      close={close}
+      focusName={focusName}
     >
-      {({ row }) => <RowStatusView section={machineDeploymentStatusSection(row)} />}
-    </KindDetailsDrawer>
-  );
-}
+      {address.state === "cluster" ? (
+        <SourcedMachineDeploymentView
+          page={page}
+          namespace={address.namespace}
+          name={address.name}
+          host={host}
+          metadata={true}
+        />
+      ) : address.state === "invalid" ? (
+        <InvalidAddress kind={KIND} value={address.value} />
+      ) : null}
+    </DetailsDrawer>
+  ),
+);

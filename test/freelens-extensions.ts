@@ -1030,17 +1030,19 @@ interface StubTableProps {
 }
 
 // The table of the host (freelens:packages/core/src/renderer/components/table/table.tsx): an element with its classes
-// alone, the head that the page gives it, and its rows; with `virtual`, the rows that `getTableRow` gives for its
-// items, inside the virtual list of the host, an element of the class `VirtualList`, which takes the class of the
-// table too, around the element of the list that scrolls, of the class `list`
-// (freelens:packages/core/src/renderer/components/virtual-list/virtual-list.tsx). The virtual list draws the rows of
-// its window, all of them here unless a test gives the window (`host.drawnRows`), and draws them again on its own when a
-// test scrolls it (`host.scrollRows`). The `Table` of the extension API is the table of the host given its
-// dependencies by `withInjectables`, which renders it with the props that a layout effect of its own stored
-// (freelens:packages/core/src/renderer/components/table/table.tsx:316-323; `withInjectables` of
+// alone, the head that the page gives it, and its rows, which are the elements of the type `TableRow` that it is given:
+// of any other child, a component around a `TableRow` among them, it draws nothing (table.tsx:263 at v2.2.0). With
+// `virtual`, they are the rows that `getTableRow` gives for its items, inside the virtual list of the host, an element
+// of the class `VirtualList`, which takes the class of the table too, around the element of the list that scrolls, of
+// the class `list` (freelens:packages/core/src/renderer/components/virtual-list/virtual-list.tsx). The virtual list
+// draws the rows of its window, all of them here unless a test gives the window (`host.drawnRows`), and draws them
+// again on its own when a test scrolls it (`host.scrollRows`). The `Table` of the extension API is the table of the
+// host given its dependencies by `withInjectables`, which renders it with the props that a layout effect of its own
+// stored (freelens:packages/core/src/renderer/components/table/table.tsx:316-323; `withInjectables` of
 // @ogre-tools/injectable-react 27.0.0, the version of the catalog of Freelens), so the table draws what a render of a
 // page gives it in the commit after that render, and its head with its rows; so does the stub. Its calls are recorded,
-// one for each render of the page, so that a test reads the props that a page gave at each render.
+// one for each render of the page, so that a test reads the props that a page gave at each render. The test id of a
+// table is of the stub alone: the host drops it, and a session finds a table by an element around it.
 const Table = vi.fn((props: StubTableProps) =>
   React.createElement(DrawnLater<StubTableProps>, { drawn: DrawnTable, props }),
 );
@@ -1085,7 +1087,7 @@ const DrawnTable = React.memo((props: StubTableProps) => {
           drawn.map((id) => getTableRow?.(id) ?? null),
         ),
       )
-    : content.filter((child) => child.type !== TableHead);
+    : content.filter((child) => child.type === TableRow);
 
   return React.createElement(
     "div",
