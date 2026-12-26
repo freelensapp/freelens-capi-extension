@@ -137,7 +137,9 @@ else:
   `v1beta2`, the control planes of the other providers that the Clusters read
   name, each kind at the version that the contract label of its definition
   gives, the Machines that a control plane controls, which give the status
-  model its Provisioning, its Replacing and its Remediating, the
+  model its Provisioning, its Replacing and its Remediating, and the sections
+  Rollout, Remediation and Certificates of the details of a
+  KubeadmControlPlane their rows for each member (SPEC-0011, P12), the
   MachineHealthChecks, for the threshold of their tone, and the templates of the
   infrastructure machines that the KubeadmControlPlanes read name, each kind at
   the version of its contract, for the link of the details (SPEC-0011, "What the

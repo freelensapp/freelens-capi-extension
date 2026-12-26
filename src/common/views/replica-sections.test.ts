@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { replicasSetBy } from "./machine-pool-cells";
 import { fieldsOf } from "./objects";
 import {
@@ -12,7 +12,14 @@ import {
   versionsOf,
   versionText,
 } from "./replica-cells";
-import { counterRows, templateFieldsOf, templateRows, topologyRow, versionRows } from "./replica-sections";
+import {
+  counterRows,
+  rolloutAfterOf,
+  templateFieldsOf,
+  templateRows,
+  topologyRow,
+  versionRows,
+} from "./replica-sections";
 
 import type { ClusterObject, KubeObjectData } from "../status/index";
 import type { TemplateFields, TemplateKind, TemplateRow } from "./replica-sections";
@@ -20,9 +27,10 @@ import type { TemplateFields, TemplateKind, TemplateRow } from "./replica-sectio
 // The cases of SPEC-0010, "Tests", "Unit", `replica-sections.test.ts` (P2): the four groups of rows, for a MachinePool
 // and, by the same functions, for a MachineSet and a MachineDeployment of the fixtures of SPEC-0002, the kinds that
 // SPEC-0009 gives them, but for who sets the replicas of a MachineSet, whose function comes with its list ("Notes and
-// deviations"); the format of each row of the template, set and unset; and the words of each kind. A value that the
-// fixtures do not hold is written by the case. The rules under the rows, of `replica-cells.ts`, are read here as the
-// rows take them.
+// deviations"); the format of each row of the template, set and unset; and the words of each kind. With them the
+// instant of the row Rollout after, of a KubeadmControlPlane and of a MachineDeployment (SPEC-0011, P12; SPEC-0009,
+// P9). A value that the fixtures do not hold is written by the case. The rules under the rows, of `replica-cells.ts`,
+// are read here as the rows take them.
 
 function objectOf(state: string, kind: string): KubeObjectData {
   const [object] = ofKind<KubeObjectData>(fixtureSet(state), kind);
@@ -238,6 +246,32 @@ describe("the row Topology (SPEC-0010, P1; SPEC-0009, The details, 3)", () => {
     expect(topologyRow(true, undefined, label)).toEqual({
       text: "N/A, managed by the topology of its Cluster",
       tooltip: "It carries no label topology.cluster.x-k8s.io/pool-name, which holds its name in the topology.",
+    });
+  });
+});
+
+describe("the instant of the row Rollout after (SPEC-0011, P12; SPEC-0009, P9)", () => {
+  it.each([
+    ["KubeadmControlPlane", "control-plane-remediating", "2025-12-31T23:50:00Z"],
+    ["MachineDeployment", "rolling-out", "2025-12-31T23:59:38Z"],
+  ])("of a %s of the fixtures is read from its spec.rollout, passed from that instant on", (kind, state, text) => {
+    const rollout = fieldsOf(objectOf(state, kind).spec)?.rollout;
+    const instant = Date.parse(text);
+    const time = { state: "written", text };
+
+    expect(rolloutAfterOf(rollout, instant - 1)).toEqual({ time, passed: false, at: instant });
+    expect(rolloutAfterOf(rollout, instant)).toEqual({ time, passed: true, at: undefined });
+    expect(rolloutAfterOf(rollout, CAPTURE)).toEqual({ time, passed: true, at: undefined });
+  });
+
+  it("is none while the field, or the rollout, is unset, and neither passed nor ahead for a text that is no time", () => {
+    for (const rollout of [undefined, {}, { strategy: { type: "RollingUpdate" } }]) {
+      expect(rolloutAfterOf(rollout, CAPTURE)).toBeUndefined();
+    }
+    expect(rolloutAfterOf({ after: "2025-02-30T00:00:00Z" }, CAPTURE)).toEqual({
+      time: { state: "unavailable" },
+      passed: false,
+      at: undefined,
     });
   });
 });

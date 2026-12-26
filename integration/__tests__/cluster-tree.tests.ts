@@ -895,7 +895,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       // The details of the node of a KubeadmControlPlane show the sections that its page shows, in the place of the
       // facts of the node, after the rows Topology and Made from, whose template is text there, since it is no node of
       // the tree (SPEC-0011, P5).
-      for (const section of ["replicas", "versions", "template"]) {
+      for (const section of ["replicas", "rollout", "remediation", "versions", "certificates", "template"]) {
         await drawer.getByTestId(`capi-control-plane-section-${section}`).waitFor(viewTimeout);
       }
 
@@ -912,6 +912,17 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       await drawer.getByTestId("capi-control-plane-infrastructure-reference").getByRole("button").click();
       await detailsShow("DevMachineTemplate: freelens-capi-healthy-rclml");
       expect(addressOf().details).toBe(template.id);
+      await noHostDetails();
+      await clickName(tree, plane.id);
+      await detailsShow("KubeadmControlPlane: freelens-capi-healthy-d2lgq");
+
+      // A member is a node of the tree too: its name in the Certificates selects it (SPEC-0011, P12).
+      await drawer
+        .getByTestId("capi-control-plane-certificates-member")
+        .getByRole("button", { name: "Open Machine freelens-capi-healthy-d2lgq-zqlcx" })
+        .click();
+      await detailsShow("Machine: freelens-capi-healthy-d2lgq-zqlcx");
+      expect(addressOf().details).toBe(machine.id);
       await noHostDetails();
       await clickName(tree, plane.id);
       await detailsShow("KubeadmControlPlane: freelens-capi-healthy-d2lgq");

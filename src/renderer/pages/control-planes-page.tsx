@@ -17,9 +17,9 @@
 // of the Clusters, the one store that the page always has, and the rows are objects of its dependent stores: the
 // KubeadmControlPlanes, the kinds of control plane of the other providers that the Clusters read name, through the
 // definitions read by name (SPEC-0004, P3), and the Machines and the MachineHealthChecks that the model of a control
-// plane reads; no KubeadmConfig, which the tree alone lists, and no KubeadmControlPlaneTemplate, which no page lists
-// (P13, "Safety"), also when a Cluster names one of them as its control plane; and no field of the kubeadm
-// configuration of a control plane (P4).
+// plane reads, and that of its Machines, which the details of a KubeadmControlPlane name (P12); no KubeadmConfig,
+// which the tree alone lists, and no KubeadmControlPlaneTemplate, which no page lists (P13, "Safety"), also when a
+// Cluster names one of them as its control plane; and no field of the kubeadm configuration of a control plane (P4).
 // The page reads them through the subscription of the layout (SPEC-0004, P19), each through one adapter, within the
 // budget of the watches of a page, keys the layout by the set of its stores, holds the read of the providers as the
 // page of the Clusters holds it (SPEC-0006, P20), and says what the host hands it of the reads in words, in the place
@@ -179,8 +179,9 @@ const NONE: KindObjects<never> = { key: undefined, items: [] };
 
 // The context of the page (SPEC-0011, "What the view reads"). The model of a control plane takes its Cluster, the
 // Machines that it controls, the MachineHealthChecks of its namespace and the read of the providers (SPEC-0003, "What
-// it takes and returns"). The MachineSets, the MachineDeployments, the MachinePools and the ClusterClasses, which no
-// rule of the model of a control plane reads, are given as not served, so that the indexes build nothing of them.
+// it takes and returns"), and that of a Machine, for the members in the details, no other kind. The MachineSets, the
+// MachineDeployments, the MachinePools and the ClusterClasses, which no rule of the two reads, are given as not
+// served, so that the indexes build nothing of them.
 function contextObjectsOf(reads: ReadsState, kinds: ControlPlanePageKinds): ContextObjects {
   return {
     reads,

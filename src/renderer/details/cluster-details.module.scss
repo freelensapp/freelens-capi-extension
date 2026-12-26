@@ -122,6 +122,17 @@
   overflow-wrap: anywhere;
 }
 
+// The rows named by a member of a control plane (SPEC-0011, P12): the name of a Machine wraps in the column of the
+// labels, as the labels of the conditions do, between its words and anywhere in a word that the column does not hold,
+// and never widens it, and the lines of its button start where a text does.
+.member > :global(.name) {
+  overflow-wrap: anywhere;
+
+  button {
+    text-align: start;
+  }
+}
+
 // The nested table of the parts: the kind and the name give their room first, the marks of state keep theirs. The host
 // gives the cells of a table one width, with a rule that weighs more than a class alone (`.Table.autoSize .TableCell`,
 // freelens:table.scss:10-14 at v2.2.0), so the width of a column names its table and its cell too. The numbers are in em

@@ -225,12 +225,15 @@ describe("the focus of the buttons of the view (kit, Interaction and performance
   });
 });
 
-describe("the labels of the conditions in the details", () => {
+describe("the labels that hold a long name in the details", () => {
   // A long name wraps in the column of the labels of the host, so that the marks of its row stay in line.
-  it("wrap anywhere in a name that the column does not hold", () => {
+  it.each([
+    ["a condition", ".condition"],
+    ["a member of a control plane", ".member"],
+  ])("wrap anywhere in the name of %s that the column does not hold", (_name, row) => {
     const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
 
-    expect(declarationsOf(details, ".condition > :global(.name)")).toBe("overflow-wrap: anywhere;");
+    expect(declarationsOf(details, `${row} > :global(.name)`)).toMatch(/^overflow-wrap: anywhere;/);
   });
 });
 

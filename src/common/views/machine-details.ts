@@ -28,8 +28,8 @@
 // adds no limit and no threshold where the project sets none. The Status section is the component's, from the row, as
 // the details of a Cluster show it.
 
-import { parseTime } from "../parsers/time";
-import { conditionViews, messageLines, parsedTimeOf } from "./cluster-details";
+import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates";
+import { conditionViews, messageLines } from "./cluster-details";
 import { inputStateOf } from "./context";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
@@ -49,7 +49,8 @@ import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
 
 import type { ConditionsResult, MachineObject, WeightedCondition } from "../status/index";
-import type { Mark, Time, Tone } from "./cluster-cells";
+import type { CertificatesSection, CertificatesThreshold, Start } from "./certificates";
+import type { Mark, Time } from "./cluster-cells";
 import type { ConditionView, MessageLineView } from "./cluster-details";
 import type { ContextIndex, MachineClusterInput, MachineRow, ProviderKindObjects } from "./context";
 import type { Role } from "./machine-cells";
@@ -64,6 +65,8 @@ import type {
 import type { UnreadReason } from "./references";
 import type { GateName, TaintView } from "./replica-sections";
 
+export type { CertificatesSection } from "./certificates";
+
 const CORE = "cluster.x-k8s.io";
 
 // The KubeadmControlPlane, the one control plane whose threshold of the certificates the view reads (P5), and whose
@@ -75,7 +78,8 @@ const KUBEADM_KIND = "KubeadmControlPlane";
 // characters (fact 3; api/core/v1beta2/machine_types.go:52).
 const CONTROL_PLANE_NAME_LABEL = "cluster.x-k8s.io/control-plane-name";
 
-function conditionOf(conditions: ConditionsResult, type: string): WeightedCondition | undefined {
+// The condition of a type, of the conditions that the model read.
+export function conditionOf(conditions: ConditionsResult, type: string): WeightedCondition | undefined {
   return conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
 }
 
@@ -83,19 +87,6 @@ function written(value: unknown): string | undefined {
   const text = textOf(value);
 
   return text === undefined || text === "" ? undefined : text;
-}
-
-// A time that the project wrote, with its instant when it is a time of the calendar (SPEC-0003, P30).
-interface Start {
-  readonly time: Time;
-  readonly instant: number | undefined;
-}
-
-function startOf(value: unknown): Start | undefined {
-  const parsed = parseTime(value);
-  const time = parsedTimeOf(parsed);
-
-  return time === undefined ? undefined : { time, instant: parsed.state === "accepted" ? parsed.instant : undefined };
 }
 
 // Place ("The details", 3)
@@ -446,31 +437,9 @@ function versionsSection(row: MachineRow): VersionsSection {
   };
 }
 
-// Certificates ("The details", 6; P5; fact 8)
+// Certificates ("The details", 6; P5; fact 8), whose expiry and tone are those of `certificates.ts`
 
-const MILLISECONDS_PER_DAY = 86_400_000;
-
-export interface CertificatesSection {
-  // `status.certificatesExpiryDate`: undefined when the Machine reports none, which reads N/A.
-  readonly expiresAt: Time | undefined;
-  // The tone of the time left: an error once the date has passed, whoever the control plane is; a warning while the
-  // date is within the threshold of its KubeadmControlPlane, which is when the control plane rolls the Machine; none
-  // otherwise (P5). It is no issue of the health, which the status model does not derive from dates.
-  readonly tone: Tone | undefined;
-  // The threshold of its control plane: the days of `spec.rollout.before.certificatesExpiryDays` of its
-  // KubeadmControlPlane; none where that sets none; a control plane of another provider, for which the view knows
-  // none; or a KubeadmControlPlane that the view could not read, or has not read yet.
-  readonly threshold:
-    | { readonly state: "days"; readonly days: number }
-    | { readonly state: "none" }
-    | { readonly state: "other-provider"; readonly kind: string }
-    | { readonly state: "not-read"; readonly why: string }
-    | { readonly state: "pending" };
-  // The tooltip of N/A, or of a time left that has no tone.
-  readonly why: string | undefined;
-}
-
-function thresholdOf(index: ContextIndex, machine: MachineObject, owner: OwnerRead): CertificatesSection["threshold"] {
+function thresholdOf(index: ContextIndex, machine: MachineObject, owner: OwnerRead): CertificatesThreshold {
   const controller = ownersOf(machine).find((each) => each.controller);
 
   // A control plane Machine that no control plane controls has no threshold.
@@ -484,11 +453,8 @@ function thresholdOf(index: ContextIndex, machine: MachineObject, owner: OwnerRe
   const object = index.controlPlanes
     .get(`${KUBEADM_GROUP}/${KUBEADM_KIND}`)
     ?.get(`${namespaceOf(machine) ?? ""}/${controller.name}`);
-  const days = countOf(fieldsOf(fieldsOf(fieldsOf(object?.spec)?.rollout)?.before)?.certificatesExpiryDays);
 
-  // Unset, the field is 0, which is no threshold: the control plane rolls nothing for the certificates (fact 8;
-  // util/collections/machine_filters.go:235-238).
-  return days === undefined || days === 0 ? { state: "none" } : { state: "days", days };
+  return certificatesThresholdOf(object);
 }
 
 function certificatesSection(
@@ -502,55 +468,7 @@ function certificatesSection(
   // The date exists on a control plane Machine alone (fact 8).
   if (roleOf(machine) !== MACHINE_WORDS.controlPlane) return undefined;
 
-  const status = fieldsOf(machine.status);
-  const expiry = startOf(status?.certificatesExpiryDate);
-  const threshold = thresholdOf(index, machine, owner);
-
-  if (expiry === undefined) {
-    return {
-      expiresAt: undefined,
-      tone: undefined,
-      threshold,
-      why:
-        written(fieldsOf(status?.nodeRef)?.name) === undefined
-          ? "Not set yet: the control plane provider writes the expiry once the Machine has a Node."
-          : "Not set: the control plane provider of this Machine has written no expiry.",
-    };
-  }
-  if (expiry.instant === undefined) {
-    return {
-      expiresAt: expiry.time,
-      tone: undefined,
-      threshold,
-      why: "The project wrote a time that is not valid.",
-    };
-  }
-
-  const left = expiry.instant - now;
-  // The control plane rolls a Machine once the reconcile time plus the days is after the expiry (fact 8;
-  // util/collections/machine_filters.go:243).
-  const tone: Tone | undefined =
-    left <= 0
-      ? "error"
-      : threshold.state === "days" && left < threshold.days * MILLISECONDS_PER_DAY
-        ? "warning"
-        : undefined;
-  const why = (): string | undefined => {
-    switch (threshold.state) {
-      case "days":
-        return undefined;
-      case "none":
-        return "Its control plane sets no threshold: nothing rolls the Machine for its certificates.";
-      case "other-provider":
-        return `Its control plane is a ${threshold.kind}, of another provider: the view knows no threshold for it.`;
-      case "not-read":
-        return `The view could not read its control plane, so it knows no threshold. ${threshold.why}`.trim();
-      case "pending":
-        return "Its control plane is still loading.";
-    }
-  };
-
-  return { expiresAt: expiry.time, tone, threshold, why: tone === undefined ? why() : undefined };
+  return certificatesOf(machine, thresholdOf(index, machine, owner), now);
 }
 
 // Bootstrap and Infrastructure ("The details", 8; P8)

@@ -286,6 +286,7 @@ export const REPLICA_DETAIL_WORDS = {
   annotations: "Annotations",
   heldAnnotation: (key: string) =>
     `${key}: held, and not shown, since it copies the spec of the object as it was applied`,
+  machinesOutside: "Not read. The Machines of this namespace are not read: it is not selected in the namespace filter.",
 } as const;
 
 // The words of the details of a MachinePool (SPEC-0010, "The details", "Words"; DESIGN.md, "Words"): what the project
@@ -325,7 +326,6 @@ export const MACHINE_POOL_DETAIL_WORDS = {
   machinesDeleting: "None: this MachinePool is deleting.",
   machinesAsked: "None: this MachinePool is asked 0 replicas.",
   machinesKeptAs: (kind: string) => `kept by its provider as ${kind}`,
-  machinesOutside: "Not read. The Machines of this namespace are not read: it is not selected in the namespace filter.",
   machinesCounted:
     "The Machines that this MachinePool controls, by their owner references. A Machine that carries the labels of the pool and has no controller is in the counters of the controller, and not in this count.",
   userDataSecret: (name: string) =>
@@ -358,7 +358,8 @@ export const CONTROL_PLANE_WORDS = {
 // The words of the details of a KubeadmControlPlane (SPEC-0011, "The details of a KubeadmControlPlane", "Words";
 // DESIGN.md, "Words"): what the project counts in each of its counters (fact 3); what follows from its pause (fact 13)
 // and from a workload cluster that it cannot reach (fact 7); the template that it was made from, which is no node of a
-// tree (P5); and the rows of its own spec in the section Template, with what a change of it does (P4; facts 8, 14).
+// tree (P5); the rows of its own spec in the section Template, with what a change of it does (P4; facts 8, 14); and the
+// rows of its rollout, of its remediation and of the certificates of its members (P12; facts 8 to 12).
 export const CONTROL_PLANE_DETAIL_WORDS = {
   countsDesired: "The Machines that this control plane is asked.",
   countsCurrent: "The Machines that it controls, those that are deleting among them.",
@@ -381,4 +382,34 @@ export const CONTROL_PLANE_DETAIL_WORDS = {
   gatesNote: "The control plane adds its own to every Machine: four, and six when it manages etcd.",
   templateChange:
     "A change of the version, of the infrastructure template or of the kubeadm configuration rolls the Machines out. A change of the labels, of the annotations or of the three limits of the deletion reaches the Machines in place.",
+  // Rollout, Remediation and Certificates (P12).
+  openMachine: (name: string) => `Open Machine ${name}`,
+  strategy: "Strategy",
+  maxSurge: (count: string) => `max surge ${count}`,
+  maxSurgeNote:
+    "With 1 the control plane creates a Machine before it deletes one, up to one above the desired. With 0 it deletes one first.",
+  rolloutAfter: "Rollout after",
+  passed: "passed",
+  rolloutAfterNote: "The Machines created before this instant are rolled once it has passed.",
+  upToDate: "Up to date",
+  upToDateOf: (count: string, desired: string) => `${count} of ${desired} Machines`,
+  upToDateNote:
+    "What holds a rollout is in the messages of Scaling up and of Scaling down, which the section Status shows while the control plane has one of the two.",
+  notUpToDate: "Not up to date",
+  maxRetries: "Max retries",
+  noBound: "no bound",
+  retryPeriod: "Retry period",
+  noRetryPeriod: "none",
+  retryPeriodNote: "A retry then starts at once.",
+  minHealthyPeriod: "Min healthy period",
+  minHealthyPeriodDefault: "1h, the default of the controller",
+  minHealthyPeriodNote: "A Machine that fails after that time starts a new count of the retries.",
+  lastRemediation: "Last",
+  retry: (count: number) => (count === 0 ? "no retry" : `retry ${count}`),
+  retryNote: "A retry is the remediation of a Machine that replaced a remediated one.",
+  noRemediationYet: "none yet",
+  pendingRemediation: "Pending",
+  threshold: "Threshold",
+  expiry: "Expiry",
+  noThreshold: "no threshold: this control plane rolls nothing for the certificates",
 } as const;

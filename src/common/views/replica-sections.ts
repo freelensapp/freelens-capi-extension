@@ -17,14 +17,17 @@
 // It takes data and never an object of one kind, and derives no health and no activity. The rules under the rows, what a
 // counter reads, who sets the replicas and the versions reported, are those of the cells of the lists
 // (`replica-cells.ts`), so that an object reads alike in its list and in its details. The row Topology of the section
-// Place, which every kind with replicas has too (SPEC-0010, P1; SPEC-0009, P7), is here with them.
+// Place, which every kind with replicas has too (SPEC-0010, P1; SPEC-0009, P7), is here with them, and so is the instant
+// of the row Rollout after, which a KubeadmControlPlane and a MachineDeployment have (SPEC-0011, P12; SPEC-0009, P9).
 
 import { annotationsOf } from "./annotations";
+import { startOf } from "./certificates";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
 import { counterText, reportedVersions, versionText } from "./replica-cells";
 import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
 
 import type { KubeObjectData } from "../status/index";
+import type { Time } from "./cluster-cells";
 import type { CountersWord, ObjectVersions } from "./replica-cells";
 
 function written(value: unknown): string | undefined {
@@ -118,6 +121,28 @@ export function topologyRow(owned: boolean, name?: string, label?: string): Topo
     text: `${name ?? "N/A"}, ${REPLICA_DETAIL_WORDS.managedByTopology}`,
     tooltip: name === undefined ? REPLICA_DETAIL_WORDS.noTopologyLabel(label) : undefined,
   };
+}
+
+// The rollout
+
+// The `after` of a `spec.rollout`, the instant from which the Machines created before it are rolled: whether it has
+// passed, and the instant while it is still to come, for the clock of the view.
+export interface RolloutAfter {
+  readonly time: Time;
+  readonly passed: boolean;
+  readonly at: number | undefined;
+}
+
+// Of the value of `spec.rollout`, whatever the kind that holds it; undefined while unset, which has no row.
+export function rolloutAfterOf(rollout: unknown, now: number): RolloutAfter | undefined {
+  const start = startOf(fieldsOf(rollout)?.after);
+
+  if (start === undefined) return undefined;
+
+  // A time that is not one of the calendar is neither passed nor ahead.
+  const passed = start.instant !== undefined && start.instant <= now;
+
+  return { time: start.time, passed, at: passed ? undefined : start.instant };
 }
 
 // The template of the Machines

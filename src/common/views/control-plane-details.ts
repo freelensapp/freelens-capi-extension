@@ -8,13 +8,22 @@
 // open: over the list of its page, and in the details of its node in the tree. They give identities and never the target
 // of a link, which the caller gives the component (`src/renderer/details/control-plane-details.tsx`). What a cell of the
 // list says of the same fact is its function, called here (`control-plane-cells.ts`); the counters, the versions and the
-// template are those of the kinds with replicas (`replica-sections.ts`; SPEC-0010, P2). The Members, the Rollout, the
-// Remediation and the Certificates come with their pull requests ("Pull requests", 4, 5).
+// template are those of the kinds with replicas (`replica-sections.ts`; SPEC-0010, P2); the Rollout, the Remediation and
+// the Certificates, which rest on the Machines that it controls, are in `control-plane-rollout.ts` (P12). The Members
+// come with their pull request ("Pull requests", 4).
 //
 // Nothing here reads the kubeadm configuration of a control plane (P4): one row says that it is not shown.
 
 import { conditionViews } from "./cluster-details";
 import { clusterCell, replicasSetBy, versionsOf } from "./control-plane-cells";
+import {
+  memberCertificatesSection,
+  memberResultsOf,
+  memberStatusesOf,
+  remediationSection,
+  rolloutSection,
+} from "./control-plane-rollout";
+import { nextChangeOf } from "./next-change";
 import { controlPlaneStatusSection } from "./node-details";
 import { annotationOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { clusterRefusal, referenceView } from "./reference-sections";
@@ -26,9 +35,10 @@ import { CONTROL_PLANE_DETAIL_WORDS, CONTROL_PLANE_WORDS } from "./words";
 
 import type { KubeObjectData } from "../status/index";
 import type { ConditionView, MessageLineView } from "./cluster-details";
-import type { ContextIndex, ControlPlaneRow, MachineClusterInput, ProviderKindObjects } from "./context";
+import type { ContextIndex, ControlPlaneRow, MachineClusterInput, ProviderKindObjects, StatusMemo } from "./context";
+import type { ControlPlaneCertificates, ControlPlaneRemediation, ControlPlaneRollout } from "./control-plane-rollout";
 import type { NodeStatusSection } from "./node-details";
-import type { ClusterPlace, ObjectReference } from "./reference-sections";
+import type { ClusterPlace, ObjectReference, ReferenceResult } from "./reference-sections";
 import type { ReplicasSetBy } from "./replica-cells";
 import type { CounterRow, TemplateFields, TopologyRow, VersionRows } from "./replica-sections";
 import type { ReplicaCounter } from "./tree-cells";
@@ -38,6 +48,11 @@ export interface ControlPlaneDetailsInput {
   readonly row: ControlPlaneRow;
   // The kinds of a provider that the view read, by `group/kind`, the templates of the infrastructure machines among them.
   readonly kinds: ReadonlyMap<string, ProviderKindObjects> | undefined;
+  // The time of the view, and its memo of the results of the model, for the Machines that the control plane controls.
+  readonly now: number;
+  readonly memo: StatusMemo;
+  // In the tree, what it computed for each of its nodes, by the identity of the node.
+  readonly statusOf?: (node: string) => ReferenceResult | undefined;
 }
 
 // Place ("The details", 3)
@@ -84,9 +99,14 @@ export interface ControlPlaneDetails {
   readonly status: NodeStatusSection;
   readonly place: ControlPlanePlace;
   readonly replicas: ControlPlaneReplicas;
+  readonly rollout: ControlPlaneRollout;
+  readonly remediation: ControlPlaneRemediation;
   readonly versions: VersionRows;
+  readonly certificates: ControlPlaneCertificates;
   readonly template: ControlPlaneTemplate;
   readonly conditions: readonly ConditionView[] | undefined;
+  // The earliest time after `now` at which one of the sections says something else, for the clock of the view.
+  readonly nextChange: number | undefined;
 }
 
 const CLONED_FROM_GROUP_KIND = "cluster.x-k8s.io/cloned-from-groupkind";
@@ -171,8 +191,10 @@ function templateSection(
 
 // Every section of the details of a KubeadmControlPlane that is its own, from its row (P5).
 export function controlPlaneDetailsOf(input: ControlPlaneDetailsInput): ControlPlaneDetails {
-  const { index, row } = input;
+  const { index, row, now } = input;
   const place = placeSection(index, row);
+  const members = memberResultsOf(input);
+  const rollout = rolloutSection(row, members, now);
   const conditions = conditionViews(row.conditions);
 
   return {
@@ -180,8 +202,12 @@ export function controlPlaneDetailsOf(input: ControlPlaneDetailsInput): ControlP
     status: controlPlaneStatusSection(row),
     place,
     replicas: replicasSection(row),
+    rollout,
+    remediation: remediationSection(row, members),
     versions: versionRows(versionsOf(row)),
+    certificates: memberCertificatesSection(row, members, now),
     template: templateSection(input, place, conditions ?? []),
     conditions,
+    nextChange: nextChangeOf([row.status, ...memberStatusesOf(members), { changesAt: rollout.after?.at }], now),
   };
 }

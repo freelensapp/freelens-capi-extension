@@ -42,7 +42,7 @@ import { countersOf, MACHINE_POOL_WORKERS, TOPOLOGY_OWNED, versionsOf } from "./
 import { counterRows, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
 import { countsOfObjects, countWords } from "./tree-rows";
-import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS } from "./words";
+import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
 
 import type { KubeObjectData, MachineObject, MachinePoolObject } from "../status/index";
 import type { ConditionView, SubjectTarget } from "./cluster-details";
@@ -263,7 +263,7 @@ function machinesSection(input: MachinePoolDetailsInput, answer: MachineKindAnsw
   if (typeof machines === "string") {
     return {
       state: "not-read",
-      why: MACHINE_POOL_DETAIL_WORDS.machinesOutside,
+      why: REPLICA_DETAIL_WORDS.machinesOutside,
       messages: [],
       permission: undefined,
     };

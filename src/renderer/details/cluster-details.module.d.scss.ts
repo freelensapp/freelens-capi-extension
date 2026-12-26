@@ -13,6 +13,7 @@ declare const classNames: {
   readonly remark: "remark";
   readonly state: "state";
   readonly condition: "condition";
+  readonly member: "member";
   readonly table: "table";
   readonly kind: "kind";
   readonly partName: "partName";
