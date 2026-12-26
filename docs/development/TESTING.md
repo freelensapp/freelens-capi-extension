@@ -88,11 +88,13 @@ What the walk decides is tested with no app: its catalog by
 the scroll of a window before a screenshot by `test/pre-review-settle.test.ts`,
 on a fake window, and by `test/pre-review-settle-scroll.test.ts`, on a
 document of jsdom, what it reads of the error views of the host by
-`test/pre-review-error-views.test.ts`, on another, and the tie of its catalog to
-the registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
-"Tests", "Unit"). `pnpm test:real-project` runs the
-tests of the real tier, and `pnpm test:integration:real-project` the sessions
-of the real tier in Freelens dev ("Tests of the real tier").
+`test/pre-review-error-views.test.ts` and of the rows of the details, those of
+the events among them, by `test/pre-review-events-rows.test.ts`, each on another,
+and the tie of its catalog to the registrations of the extension by
+`src/renderer/index.test.tsx` (SPEC-0007, "Tests", "Unit").
+`pnpm test:real-project` runs the tests of the real tier, and
+`pnpm test:integration:real-project` the sessions of the real tier in Freelens
+dev ("Tests of the real tier").
 
 ## The test environment
 
@@ -1075,7 +1077,11 @@ outside the window. P12 lists those screenshots.
   every entry they also read the error views of the host that the frame shows in
   the place of a part, each a problem of the check of the errors, with the first
   line of its error: an error is logged once, as it is caught, while its view
-  stays, so an entry can show one whose error came before it opened.
+  stays, so an entry can show one whose error came before it opened. Of the
+  links of the section Events of the details, which are as many as its rows, one
+  is followed for each entry, that of the newest event, read again just before
+  the click, since an event can arrive or go between two openings of an entry
+  (SPEC-0007, "Notes and deviations").
 - **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
   of both frames, checks it when the run names one
   (`integration/__tests__/theme-shots.ts`, which the session of the tree
@@ -2180,7 +2186,8 @@ it, and it follows these rules:
   as the frame of a cluster does, and read in `default` what the start page of
   Freelens reads there for a user who may not list the Nodes, the overview of
   the workloads, and every kind that the page and the tree of a Cluster read,
-  with those of the providers of the fixtures; read by their names, the
+  with those of the providers of the fixtures, and the events of the core group,
+  which the details of an object read (SPEC-0017, P2); read by their names, the
   definitions are those of the control plane and of the infrastructure cluster
   that the Clusters name, and those of the infrastructure machines and of their
   templates that the tree of `healthy` reads. The kinds of the read of the
@@ -2210,7 +2217,10 @@ it, and it follows these rules:
   not followed, and the mark of the read of the namespaces of the filter, with
   the line of what it covered; cases 12 and 13 check the part of the providers
   of the overview too, with the refusal of each read and Not known, and with the
-  read made once and not followed and the notice over its parts. Cases 1 and 2
+  read made once and not followed and the notice over its parts. The details of
+  the host, which hold the panel, list the events of each namespace of the
+  filter: that of the Deployments, in case 15, is the one whose events are
+  refused, and the case waits for that refusal. Cases 1 and 2
   open the overview too, Partial and Restricted for the Clusters, the panel of
   the Clusters and that of the Machines Not counted, since the page holds a kind
   back in both namespaces of a load that failed in one; case 10 grants the read
@@ -2256,10 +2266,7 @@ it, and it follows these rules:
   which it makes and removes: no mark in the rows, and the line of the refusal,
   once, in the details and in the panel of the Machine in the details of the
   host, which it opens by their address over the page and closes by their close
-  icon, the lists of the events refused there as in case 12: the details of the
-  host list the events of each namespace of the filter and, by a field selector,
-  those of their object alone, and the case waits for the refusal of every one
-  of those lists.
+  icon, with no list of the events refused.
   The filter of case 17 and the panel of case 19 are the two places of the
   Machines that the session walks beside the page and its details (SPEC-0008,
   "Changes to the approved specs", SPEC-0007). Each of the four leaves out the

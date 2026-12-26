@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { EXPECTED_MACHINES, MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
@@ -47,7 +48,9 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // set; the shared sections of P1 equal between the page, the panel and the tree for the same Machine, the draining one
 // of the set among them, and the targets of their links different; and the states of a view of one Machine. What the
 // sections hold is the case of `machine-details.test.ts`; these cases render it. And the case of SPEC-0010, P14: the
-// owner of a Machine of a MachinePool opens the details of that pool on the page of its kind, but in the tree.
+// owner of a Machine of a MachinePool opens the details of that pool on the page of its kind, but in the tree. And those
+// of SPEC-0017 for these details (P1, P6, P7): the section Events last, where the details have it; its cases are in
+// `events-section.test.tsx`.
 
 // The function of the details of a Machine, as its view imports it, which a case makes give what throws.
 vi.mock("../../common/views/machine-details", async (importOriginal) => {
@@ -62,6 +65,7 @@ const CONTROL_PLANE = `${HEALTHY}-d2lgq-zqlcx`;
 const MACHINE_SET = `${HEALTHY}-md-0-m9x7h-m5gtb`;
 const machineId = (name: string) => `cluster.x-k8s.io/Machine/${name}`;
 const DAY = 86_400_000;
+const EVENTS_SECTION = "capi-details-section-events";
 
 // The set of P9, its five Machines, and what the session of the Machines expects of each.
 const P9 = MACHINE_STATES.state;
@@ -1214,7 +1218,8 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
   };
 
   // A worker, which a MachineSet owns, and a control plane Machine, which a KubeadmControlPlane owns and which has
-  // its Certificates and its readiness gates.
+  // its Certificates and its readiness gates. The section Events is no shared section: the page and the tree end with
+  // it, and the panel has none (SPEC-0017, P1, P7), so it is left out of what the three show alike.
   it.each([
     ["a worker Machine", "healthy", WORKER, `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`, []],
     [
@@ -1249,7 +1254,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
         <MachineView source={source} namespace={HEALTHY} name={machine} host={pageHost} metadata={true} />,
       );
       const pageRoot = page.getByTestId("capi-machine-details-view");
-      const ofPage = wordsOf(pageRoot, ["capi-details-section-metadata", "capi-machine-section-place"]);
+      const ofPage = wordsOf(pageRoot, ["capi-details-section-metadata", "capi-machine-section-place", EVENTS_SECTION]);
       const pageSections = sectionIds(pageRoot);
       const cluster = within(page.getByTestId("capi-machine-place-cluster")).getByRole("button");
       const owner = within(page.getByTestId("capi-machine-place-owner")).getByRole("button");
@@ -1289,7 +1294,9 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       const panelRoot = panel.getByTestId("capi-machine-details-view");
       const ofPanel = wordsOf(panelRoot, ["capi-machine-section-place"]);
 
-      expect(sectionIds(panelRoot)).toEqual(pageSections.filter((id) => id !== "capi-details-section-metadata"));
+      expect(sectionIds(panelRoot)).toEqual(
+        pageSections.filter((id) => id !== "capi-details-section-metadata" && id !== EVENTS_SECTION),
+      );
       expect(ofPanel).toEqual(ofPage);
       expect(
         within(panel.getByTestId("capi-machine-place-owner")).getByRole("button").getAttribute("data-capi-opens"),
@@ -1321,7 +1328,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
         />,
       );
       const treeRoot = tree.getByTestId("capi-node-details");
-      const ofTree = wordsOf(treeRoot, ["capi-node-section-metadata", "capi-node-section-place"]);
+      const ofTree = wordsOf(treeRoot, ["capi-node-section-metadata", "capi-node-section-place", EVENTS_SECTION]);
 
       expect(ofTree).toEqual(ofPage);
       expect(Object.keys(ofTree)).toEqual([
@@ -2034,5 +2041,90 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     expect(screen.getByTestId("capi-machine-more").getAttribute("aria-expanded")).toBe("true");
     rerender(node(other));
     expect(screen.getByTestId("capi-machine-more").getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("the events of a Machine (SPEC-0017, P1, P4, P6, P7)", () => {
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+  };
+  // An event about the Machine of the cases, in its namespace.
+  const eventOf = (name: string, source: MachineSource, type: string) => ({
+    apiVersion: "v1",
+    kind: "Event",
+    metadata: { name, namespace: HEALTHY, uid: `uid-of-${name}` },
+    involvedObject: {
+      kind: "Machine",
+      name: WORKER,
+      uid: source.machines().items.find((item) => item.metadata.name === WORKER)?.metadata.uid,
+    },
+    type,
+    reason: "FailedCreate",
+    message: name,
+  });
+  const messages = () => screen.getAllByTestId("capi-event-message").map((message) => message.textContent);
+
+  it("are the last section of the details of the extension, whose first line is that of the newest Warning", async () => {
+    const source = sourceOf(stateView("healthy"));
+
+    host.cluster.set("/api/v1/events", { items: [eventOf("refused", source, "Warning")], failures: [] });
+    render(<MachineView source={source} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />);
+    await settle();
+
+    const root = screen.getByTestId("capi-machine-details-view");
+
+    expect(sectionIds(root).slice(-2)).toEqual(["capi-details-section-conditions", EVENTS_SECTION]);
+    expect(root.lastElementChild).toBe(screen.getByTestId(EVENTS_SECTION));
+    expect(root.firstElementChild?.textContent).toBe("Newest warning: FailedCreate");
+    expect(messages()).toEqual(["refused"]);
+  });
+
+  it("are not in the panel in the details of the host, neither the section nor the line, and it reads none", async () => {
+    const source = sourceOf(stateView("healthy"));
+    const withdraw = publishPageSource(source);
+    const object = source.machines().items.find((item) => item.metadata.name === WORKER) as unknown as Machine;
+    const built = host.builtStores.length;
+
+    host.cluster.set("/api/v1/events", { items: [eventOf("refused", source, "Warning")], failures: [] });
+    render(<MachinePanel object={object} {...viewHostOfMocks()} />);
+    await settle();
+    withdraw();
+
+    expect(sectionIds(screen.getByTestId("capi-machine-details-view"))).toContain("capi-details-section-status");
+    expect(screen.queryByTestId(EVENTS_SECTION)).toBeNull();
+    expect(screen.queryByTestId("capi-events-newest-warning")).toBeNull();
+    expect(host.builtStores).toHaveLength(built);
+  });
+
+  it("stay, still live, with a Machine that is not there any more, their line above the one that says so", async () => {
+    const source = sourceOf(stateView("healthy"));
+    const without: MachineSource = {
+      ...source,
+      machines: () => ({
+        ...source.machines(),
+        items: source.machines().items.filter((item) => item.metadata.name !== WORKER),
+      }),
+    };
+    const view = (of: MachineSource) => (
+      <MachineView source={of} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />
+    );
+
+    host.cluster.set("/api/v1/events", { items: [eventOf("before", source, "Warning")], failures: [] });
+
+    const { rerender } = render(view(source));
+
+    await settle();
+
+    const { items } = host.builtStores.at(-1) as { readonly items: unknown[] };
+
+    rerender(view(without));
+    await settle();
+    act(() => runInAction(() => items.push(eventOf("long after", source, "Normal"))));
+
+    const [first, second] = screen.getByTestId("capi-machine-details-view").children;
+
+    expect(messages()).toEqual(["before", "long after"]);
+    expect(first.textContent).toBe("Newest warning: FailedCreate");
+    expect(second).toBe(screen.getByTestId("capi-details-gone"));
   });
 });

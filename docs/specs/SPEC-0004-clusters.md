@@ -3211,7 +3211,8 @@ No question is open.
     filter, which the store of the events reads
     (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-171).
     An identity that may not list events is refused on both, and the restricted
-    session waits for every one of those refusals;
+    session waited for every one of those refusals until SPEC-0017 gave its
+    identity the events of the namespaces of the fixtures (below);
   - for P29 and P33, the sessions run on 2.2.0 alone and find an extension by
     its card on the Extensions page (SPEC-0002 and SPEC-0028, "Notes and
     deviations").
@@ -3401,3 +3402,23 @@ No question is open.
     the restricted identity opens is counted, not measured. No other
     case of the restricted session selects more than a few namespaces one by
     one.
+- Amended by SPEC-0017, in its first pull request, as its "Changes to the
+  approved specs" says:
+  - for "The details", those of a Cluster that the extension opens, over a list
+    and at the root of its tree, end with the section Events, after the
+    conditions, and start with a line that names the newest Warning, when the
+    events of the Cluster hold one (SPEC-0017, P1, P4). For P16, the panel in
+    the details of the host has neither, since the host draws a section of the
+    events there itself (SPEC-0017, P7). For P31, the read of the events is no
+    part of the stores of a view of one Cluster: one list and one watch of its
+    own, in the namespace of the Cluster and by its `uid`, while its details are
+    open (SPEC-0017, P2). For P19, that watch is one more over the page: of the
+    256 streams of the browser it takes one of the few that the budget leaves to
+    the lists and the GETs, so `WATCH_BUDGET` stays at 200;
+  - for P23, each access grants `get`, `list` and `watch` on the events of the
+    core group where it grants the kinds of the page, in `default` and in the
+    namespaces of the fixtures, or over the whole cluster. The details of the
+    extension and those of the host then read them with no refusal, but for the
+    list that the details of the host send for the namespace of the Deployments
+    of the session of the controllers, once the filter selects it, in case 15,
+    which waits for that refusal (SPEC-0006, "Notes and deviations").

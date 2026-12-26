@@ -139,22 +139,51 @@ async function readControlsOnceDrawn(root: Locator): Promise<Control[]> {
   return controls;
 }
 
+// The section of the events in the details of an object, which the panel in the details of the host has not (SPEC-0017,
+// P1, P7).
+const EVENTS_SECTION = '[data-testid="capi-details-section-events"]';
+
+// A reference of the details as the walk reads it: a link, and whether it is one of the section of the events, or a
+// button that says what it opens.
+export type ReadReference =
+  | { readonly tag: "a"; readonly text: string; readonly href: string; readonly ofEvents: boolean }
+  | { readonly tag: "button"; readonly text: string; readonly opens: string };
+
 // The references of the details of the extension, or of the panel: an `a` with an `href`, which `MaybeLink` of the
 // host draws, or a `button` with the attribute `data-capi-opens`, which `TextButton` draws (P10).
-export async function readReferences(
-  root: Locator,
-): Promise<({ tag: "a"; text: string; href: string } | { tag: "button"; text: string; opens: string })[]> {
-  return root.evaluate((element) =>
-    [...element.querySelectorAll("a[href], button[data-capi-opens]")].map((control) =>
-      control.tagName === "A"
-        ? { tag: "a" as const, text: (control.textContent ?? "").trim(), href: control.getAttribute("href") ?? "" }
-        : {
-            tag: "button" as const,
-            text: (control.textContent ?? "").trim(),
-            opens: control.getAttribute("data-capi-opens") ?? "",
-          },
-    ),
+export async function readReferences(root: Locator): Promise<ReadReference[]> {
+  return root.evaluate(
+    (element, events) =>
+      [...element.querySelectorAll("a[href], button[data-capi-opens]")].map((control) =>
+        control.tagName === "A"
+          ? {
+              tag: "a" as const,
+              text: (control.textContent ?? "").trim(),
+              href: control.getAttribute("href") ?? "",
+              ofEvents: control.closest(events) !== null,
+            }
+          : {
+              tag: "button" as const,
+              text: (control.textContent ?? "").trim(),
+              opens: control.getAttribute("data-capi-opens") ?? "",
+            },
+      ),
+    EVENTS_SECTION,
   );
+}
+
+function isOfEvents(reference: ReadReference): boolean {
+  return reference.tag === "a" && reference.ofEvents;
+}
+
+// The references that the walk follows, of those that it read in the details of an entry (P10): every one, but of the
+// links of the section of the events, one for each row, the first alone, that of the newest event, since the section
+// draws the newest first (SPEC-0017, P4). Each of them opens the details of the host for its Event in the same way, and
+// each would open the entry once more, where a live cluster keeps many events about one object.
+export function followedReferences(references: readonly ReadReference[]): ReadReference[] {
+  const newest = references.find(isOfEvents);
+
+  return references.filter((reference) => !isOfEvents(reference) || reference === newest);
 }
 
 // What a reader of a list read of the rows drawn: the cells by the id of the head of their column, null for a cell
@@ -461,42 +490,66 @@ export async function readHeaderParts(root: Locator): Promise<Box[][]> {
 // are those of the rows that the views of the extension draw: the rows of the labels, the annotations and the
 // finalizers that the metadata of the host draws itself, `.DrawerItem.labelsOnly`, pull their value over the column of
 // the label by a negative margin, on purpose (freelens:drawer-item.scss:53-57), and are no parts of the extension.
+// The section of the events, the one table of the details, gives the same for its cells: each as a row by the title of
+// its column, and the boxes of the cells of a row, with those of its head. Two of its cells are not read for raw digits,
+// the message, which is the text of the writer of the event, and the count, a number of times (SPEC-0007, "Notes and
+// deviations").
 export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow[]; boxes: Box[][]; texts: Text[] }> {
-  return root.evaluate((element) => {
+  return root.evaluate((element, eventsSection) => {
     const items = [...element.querySelectorAll(".DrawerItem")].filter(
       (item) => item.querySelector(":scope > .name") !== null && item.querySelector(":scope > .value") !== null,
     );
+    const boxOf = (name: string, of: Element): Box => {
+      const { left, top, right, bottom } = of.getBoundingClientRect();
+
+      return { name, left, top, right, bottom };
+    };
+    // The cells of the head of the table of the events and of each of its rows, by the title of their column.
+    const cellsOf = (row: Element) => [...row.querySelectorAll(":scope > .TableCell")];
+    const heads = [...element.querySelectorAll(`${eventsSection} .TableHead`)];
+    const titles = heads.flatMap(cellsOf).map((cell) => (cell.textContent ?? "").trim());
+    const events = [...element.querySelectorAll(`${eventsSection} .TableRow`)].map((row, index) =>
+      cellsOf(row).map((cell, place) => ({
+        title: titles[place] ?? "",
+        label: `${titles[place] ?? place} of the event ${index + 1}`,
+        value: (cell.textContent ?? "").trim(),
+        cell,
+      })),
+    );
 
     return {
-      rows: items.map((item) => ({
-        label: (item.querySelector(":scope > .name")?.textContent ?? "").trim(),
-        value: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
-      })),
-      boxes: items
-        .filter((item) => !item.classList.contains("labelsOnly"))
-        .map((item) => {
-          const label = item.querySelector(":scope > .name") as Element;
-          const value = item.querySelector(":scope > .value") as Element;
-          const name = (label.textContent ?? "").trim();
-          const [first, second] = [label.getBoundingClientRect(), value.getBoundingClientRect()];
+      rows: [
+        ...items.map((item) => ({
+          label: (item.querySelector(":scope > .name")?.textContent ?? "").trim(),
+          value: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
+        })),
+        ...events.flat().map(({ label, value }) => ({ label, value })),
+      ],
+      boxes: [
+        ...items
+          .filter((item) => !item.classList.contains("labelsOnly"))
+          .map((item) => {
+            const label = item.querySelector(":scope > .name") as Element;
+            const value = item.querySelector(":scope > .value") as Element;
+            const name = (label.textContent ?? "").trim();
 
-          return [
-            { name: `the label ${name}`, left: first.left, top: first.top, right: first.right, bottom: first.bottom },
-            {
-              name: `the value of ${name}`,
-              left: second.left,
-              top: second.top,
-              right: second.right,
-              bottom: second.bottom,
-            },
-          ];
-        }),
-      texts: items.map((item) => ({
-        where: `the row ${(item.querySelector(":scope > .name")?.textContent ?? "").trim()}`,
-        text: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
-      })),
+            return [boxOf(`the label ${name}`, label), boxOf(`the value of ${name}`, value)];
+          }),
+        ...heads.map((head) => cellsOf(head).map((cell, place) => boxOf(`the title ${titles[place]}`, cell))),
+        ...events.map((cells) => cells.map(({ label, cell }) => boxOf(`the cell ${label}`, cell))),
+      ],
+      texts: [
+        ...items.map((item) => ({
+          where: `the row ${(item.querySelector(":scope > .name")?.textContent ?? "").trim()}`,
+          text: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
+        })),
+        ...events
+          .flat()
+          .filter(({ title }) => title !== "Message" && title !== "Count")
+          .map(({ label, value }) => ({ where: `the cell ${label}`, text: value })),
+      ],
     };
-  });
+  }, EVENTS_SECTION);
 }
 
 // The token of each tone of a mark, by the name of its class (src/renderer/components/marks.module.scss).
@@ -999,6 +1052,12 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
         .map((part) => part.label);
       return missing.length === 0;
     });
+    // The events of the object read, where its details have their section, so that no check, no link that the walk
+    // follows and no screenshot meets the spinner that the section shows until then (SPEC-0017, P6).
+    await until(
+      `the events of ${entry.place} ${entry.state} to be read`,
+      async () => (await root.getByTestId("capi-events-loading").count()) === 0,
+    );
   } catch (error) {
     // The parts that the entry did not find, and the error views in the place of the page or of a part of it, so that a
     // run names them.
@@ -1377,8 +1436,9 @@ export async function checkEntry(
   return { problems, measured, read, byRule };
 }
 
-// Follows every reference of the details of an entry, each from the entry opened again, and judges what it opened
-// (P10): the object that it named, and no state of an object that is not found.
+// Follows the references of the details of an entry, every one but those of the older events (`followedReferences`),
+// each from the entry opened again, and judges what it opened (P10): the object that it named, and no state of an
+// object that is not found.
 export async function followReferences(
   target: WalkTarget,
   entry: Entry,
@@ -1386,10 +1446,17 @@ export async function followReferences(
 ): Promise<{ problems: string[]; followed: number }> {
   const where = entryName(entry);
   const problems: string[] = [];
-  const references = await readReferences(await openEntry(target, entry));
+  const references = followedReferences(await readReferences(await openEntry(target, entry)));
+  let followed = 0;
 
-  for (const [index, reference] of references.entries()) {
+  for (const [index, read] of references.entries()) {
     const root = index === 0 ? rootOf(target.frame, entry) : await openEntry(target, entry);
+    // The link of the newest event, its text and its address, read again just before the click, since on a live cluster
+    // an event comes, and one goes, between two reads (SPEC-0017, P5); where none is left there is nothing to follow.
+    const reference = isOfEvents(read) ? (await readReferences(root)).find(isOfEvents) : read;
+
+    if (reference === undefined) continue;
+
     const since = Date.now();
     // A second reference with the same text, or the same target, is followed through its own control, by its place
     // among those that share it.
@@ -1400,12 +1467,16 @@ export async function followReferences(
           ? reference.tag === "a" && each.text === reference.text
           : reference.tag === "button" && each.opens === reference.opens,
       ).length;
+    // The link of an event by its address, since many events share a reason, and a newer one that comes before the
+    // click takes the first row.
     const control =
       reference.tag === "a"
-        ? root
-            .locator("a[href]")
-            .filter({ hasText: new RegExp(`^\\s*${escaped(reference.text)}\\s*$`) })
-            .nth(same)
+        ? reference.ofEvents
+          ? root.locator(EVENTS_SECTION).locator(`a[href="${reference.href}"]`)
+          : root
+              .locator("a[href]")
+              .filter({ hasText: new RegExp(`^\\s*${escaped(reference.text)}\\s*$`) })
+              .nth(same)
         : root.locator(`button[data-capi-opens="${reference.opens}"]`).nth(same);
     // The title of the details of the extension that the reference is followed from, under which a link of the host
     // opens its details; none for the panel, which is inside the details of the host.
@@ -1414,6 +1485,7 @@ export async function followReferences(
     const address = await target.frame.evaluate(() => window.location.href);
 
     await control.click();
+    followed++;
     // What a reference opens, each by what shows it: the details of the host, for a link, with their title or the
     // words of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes
     // active; the tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved
@@ -1464,7 +1536,7 @@ export async function followReferences(
       ),
     );
   }
-  return { problems, followed: references.length };
+  return { problems, followed };
 }
 
 // The resize of a column (P10): under the command alone, on one entry of the page of the Clusters, after the last
@@ -1570,14 +1642,20 @@ export async function userDataOf(window: Page): Promise<string> {
   });
 }
 
+// The buttons of the events in the details of an object, which open nothing and say so by no `data-capi-opens`: the
+// first line of the details, the newest Warning, and the one that draws the rows past the newest 20 (SPEC-0017, P4).
+// The keyboard path names each by its test id, since it reads its name twice, and the text of the first holds an age
+// and that of the second the number of the events, which change between the two reads.
+const EVENTS_BUTTONS = '[data-testid="capi-events-newest-warning"], [data-testid="capi-events-more"]';
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters, the `TextButton` of the details, the panel and the details
 // of a node, the buttons that say what they open, and the element of the tree, one stop, whose focus the row of its
 // active node draws; on the page of the Machines the button of the name of each row, the link of its Cluster and the
 // chips of the filter by Cluster (SPEC-0008, "Keyboard and focus") and of that by owner (SPEC-0009, P10), and in the
-// details of a Machine the buttons that say what they open, "More" and the copy of the provider ID, each a button of
-// the extension.
-function keyboardControlsOf(entry: Entry): string {
+// details of a Machine the buttons that say what they open, "More" and the copy of the provider ID; and in the details
+// of any object the buttons of its events, each a button of the extension.
+export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button';
@@ -1586,11 +1664,11 @@ function keyboardControlsOf(entry: Entry): string {
     case "machines":
       return '[data-testid="capi-machine-name"] button, [data-testid="capi-machine-cluster-link"], [data-testid="capi-machines-cluster-chip"], [data-testid="capi-machines-owner-chip"]';
     case "machine-details":
-      return 'button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"]';
+      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${EVENTS_BUTTONS}`;
     case "sidebar":
       throw new Error(`${entryName(entry)}: the sidebar draws no control of the extension for the keyboard path`);
     default:
-      return "button[data-capi-opens]";
+      return `button[data-capi-opens], ${EVENTS_BUTTONS}`;
   }
 }
 
@@ -1647,10 +1725,12 @@ export async function checkKeyboard(
   const { frame } = target;
   const keyboard = target.session.window.keyboard;
   const root = rootOf(frame, entry);
-  const selector = keyboardControlsOf(entry);
+  // What both reads of the names of the controls take: the controls of the place, and those named by their test ids.
+  const names = { selector: keyboardControlsOf(entry), events: EVENTS_BUTTONS };
+  const { selector } = names;
   // The name of an element as the path writes it, and how it shows its focus, read in the frame.
   const stopOf = () =>
-    root.evaluate((element, selector): TabStop | undefined => {
+    root.evaluate((element, { selector, events }): TabStop | undefined => {
       const active = document.activeElement;
 
       if (!document.hasFocus() || active === null || active === document.body) return undefined;
@@ -1663,6 +1743,7 @@ export async function checkKeyboard(
         const given =
           each.getAttribute("data-capi-machine") ??
           each.getAttribute("data-capi-cluster") ??
+          (each.matches(events) ? each.getAttribute("data-testid") : null) ??
           each.getAttribute("aria-label");
 
         if (given !== null && given.trim() !== "") return given.trim();
@@ -1723,7 +1804,7 @@ export async function checkKeyboard(
         ofExtension,
         host: forms.length === 0 ? "nothing found" : forms.join(", "),
       };
-    }, selector);
+    }, names);
   const problems: string[] = [];
   const stops: TabStop[] = [];
 
@@ -1749,12 +1830,13 @@ export async function checkKeyboard(
   }
 
   const controls = await root.evaluate(
-    (element, selector) =>
+    (element, { selector, events }) =>
       [...element.querySelectorAll(selector)].map((control) => ({
         name: `${control.tagName.toLowerCase()} ${
           (
             control.getAttribute("data-capi-machine") ??
               control.getAttribute("data-capi-cluster") ??
+              (control.matches(events) ? control.getAttribute("data-testid") : null) ??
               control.getAttribute("aria-label") ??
               ((control as HTMLElement).innerText ?? control.textContent ?? "").trim().slice(0, 40)
           ) ||
@@ -1763,7 +1845,7 @@ export async function checkKeyboard(
         }`,
         disabled: (control as HTMLButtonElement).disabled === true,
       })),
-    selector,
+    names,
   );
   const token = await frame.evaluate(() => {
     const probe = document.createElement("span");

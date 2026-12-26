@@ -23,9 +23,9 @@ import type { ProviderSource, ProvidersObjects } from "./providers";
 // How many watches one page may hold open (P19). The browser holds 256 streams open on the one session over which the
 // frame talks to its cluster, and what is sent past them, a watch, a list or a GET, waits with no answer and no error
 // until another ends, which a watch does not. Of the 256, the frame holds about 11 itself, a view of one Cluster over
-// the page up to about 12, and the read of the providers its share, the 25 below; the few left serve the lists and the
-// GETs. Measured in Freelens at v2.2.0 on 2026-12-25: with 200 watches of a page none waits, with 260 the last 15 get
-// no answer.
+// the page up to about 12, the events of the object that the details show one (SPEC-0017, P2), and the read of the
+// providers its share, the 25 below; the few left serve the lists and the GETs. Measured in Freelens at v2.2.0 on
+// 2026-12-25: with 200 watches of a page none waits, with 260 the last 15 get no answer.
 export const WATCH_BUDGET = 200;
 
 // The share of the read of the providers, which every view holds beside the reads of its page (SPEC-0006, P3, P20).

@@ -294,8 +294,10 @@ src/
                                  #   with a template of Machines has (replica-sections.tsx; SPEC-0010, P2); the frame of
                                  #   the drawers of the kinds (details-drawer.tsx), and on it the shell of the kinds
                                  #   whose whole details are not there yet, the MachineDeployments (SPEC-0009), from the
-                                 #   row of their list alone (kind-details-drawer.tsx); and how the drawers close and
-                                 #   give the focus back, in one module (drawer-focus.ts)
+                                 #   row of their list alone (kind-details-drawer.tsx); how the drawers close and give
+                                 #   the focus back, in one module (drawer-focus.ts); and the events of the object of a
+                                 #   drawer, its last section and the line of its newest Warning (events-section.tsx;
+                                 #   SPEC-0017, P1, P4)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7) or of
@@ -308,12 +310,15 @@ src/
                                  #   `clusterctl` while the overview holds it (SPEC-0006, P3, P20); the kinds of both
                                  #   lists of the Clusters, the page of the Clusters and the overview, and of the lists
                                  #   of the Machines, of the MachineDeployments and of the MachinePools, in
-                                 #   page-stores.ts
+                                 #   page-stores.ts; and the read of the events of one object (events-read.ts;
+                                 #   SPEC-0017, P2)
   renderer/components/           # The marks of state and the notices, which the views share
   renderer/icons/                # The icon of the root entry of the sidebar
   common/parsers/                # The parsers of the status model (SPEC-0003), each with its unit test
   common/status/                 # The status model (SPEC-0003): statusOf and conditionsOf in index.ts, the rules
-                                 #   of each family of kinds, freshness, activity and tone, each with its unit test
+                                 #   of each family of kinds, freshness, activity and tone, each with its unit test;
+                                 #   and the one function that keeps back a message that a view never shows
+                                 #   (shown-message.ts; SPEC-0014, P12)
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
                                  #   the references, the availability of a kind, the objects of the Cluster of a filter
                                  #   (cluster-filter.ts; SPEC-0009, P5), when a view evaluates the model again
@@ -337,8 +342,9 @@ src/
                                  #   (SPEC-0006, P20), and the functions of the overview: its address, its numbers
                                  #   and what needs a look, the evaluation in slices, the filter of its list, and the
                                  #   rows of "Why", of "What is changing" and of its providers (SPEC-0006, P2 to P5,
-                                 #   P7 to P10, P12), and the objects of each Cluster with the cell Where of its list
-                                 #   (P6), each tested
+                                 #   P7 to P10, P12), the objects of each Cluster with the cell Where of its list
+                                 #   (P6), and the rows, the states and the words of the events of an object
+                                 #   (events.ts; SPEC-0017, P3, P4, P6), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
@@ -954,6 +960,30 @@ the lists draw alike, the Cluster, the activities and the health.
   page puts its own way in the place of the one that it opens in itself, as the page of the MachinePools opens the
   details of a pool with its own parameter and keeps its filter (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, P3, P9,
   P14).
+- Every drawer of the extension that shows one object keeps its sections inside `ObjectEvents` of
+  `src/renderer/details/events-section.tsx`, the conditions last, within the element that holds them and the
+  `ErrorBoundary` around it. It is the one line that a new drawer takes for the events of its object (SPEC-0017, P1):
+
+  ```tsx
+  <ObjectEvents object={object as unknown as KubeObjectData}>{/* the sections of the drawer */}</ObjectEvents>
+  ```
+
+  It holds the read of the events of that object and draws, in this order, the line of the newest Warning, when there is
+  one, the sections, and the section Events. With `undefined`, which a node of the tree that is no object, or whose
+  object was not read, gives it, or with an object that has no uid, it draws the sections alone. The shell of the kinds
+  whose whole details are not there yet, `KindDetailsDrawer` of `src/renderer/details/kind-details-drawer.tsx`, takes
+  the line for each of them. The panels in the details of the host do not use it, since the host draws the events of
+  the object there itself (SPEC-0017, P7).
+  - The rows, the states and every word of the section are computed in `src/common/views/events.ts`, over plain data,
+    and the component decides nothing. The message of an event reaches a view through `shownMessage` of
+    `src/common/status/shown-message.ts` alone, which keeps back those that can repeat the configuration of a control
+    plane (SPEC-0017, P4).
+  - The read is `ObjectEventsRead` of `src/renderer/reads/events-read.ts`: a store and an API of its own, built with the
+    `KubeApi` of the extension API and `autoRegister` false, as those of the Deployments of the providers, with own
+    properties `getWatchUrl`, which gives the field selector to the watch, and `watch`, which sees the refusal that the
+    store of the host tells no view. That module alone names the API, the store or the model of the Events of the host,
+    which `src/renderer/read-only.test.ts` checks, and nothing loads or subscribes the event store of the host
+    (SPEC-0017, P2, "Safety").
 - The host renders a cluster page with `params` only. A page gets the extension from the registration, which passes
   the `params` of the host on
   (`Page: (props: Common.Types.PageComponentProps) => <ClustersPage {...props} extension={this} />`), with the page
@@ -1763,14 +1793,16 @@ logged by either process:
   cluster wrote it, the two namespaces read and the permission that covers the
   rest, and, with every namespace selected, which the host reads over the whole
   cluster, no mark and the refusal in the details, the row read once the details
-  no longer say the namespace that the read reached before. The details of the
-  host that cases 12, 13 and 15 open list the events of each namespace of the
-  filter and, by a field selector, those of their object alone, neither of which
-  the identity may list: each case waits for the refusal of every one of those
-  lists before the frame leaves the page (`refusalsNotSeen` and
-  `selectedListsNotRefused` of `expected-refusals.ts`), since one that came
-  later would count as an error, and Freelens dev, which mounts the details
-  twice, sends the second list twice at one address.
+  no longer say the namespace that the read reached before. Every access grants
+  the events too, where it grants the kinds of the page, in `default` and in the
+  namespaces of the fixtures or over the whole cluster (`EVENTS`, among the
+  `READ_KINDS` of `restricted-access.ts`), since the details of an object read
+  them in its namespace (SPEC-0017, P2). The details of the host that cases 12,
+  13 and 15 open list the events of each namespace of the filter: the namespace
+  of the Deployments, which the filter of case 15 selects, is the one whose
+  events the identity may not list, and that case waits for the refusal of that
+  list before the frame leaves the page (`refusalsNotSeen` of
+  `expected-refusals.ts`), since one that came later would count as an error.
   Cases 12 and 13 open the overview too: its part of the providers says the
   refusal of each read, the message of the answer and the permission, with Not
   known in its column Controller and no notice over its parts; and the read
@@ -1836,8 +1868,8 @@ logged by either process:
   refusal, once, and the note that the availability of the controller of
   `cluster-api` is not known, then the same line and the same note in the panel
   of that Machine in the details of the host, opened by their address over the
-  page and closed by their close icon, the lists of the events refused there as
-  in case 12. With `TEST_PLANT_MACHINES_GRANTED` each of the
+  page and closed by their close icon, with no list of the events refused, as in
+  case 12. With `TEST_PLANT_MACHINES_GRANTED` each of the
   four takes its access with nothing refused (`grantedWhole` of
   `restricted-access.ts`), so that its first check fails with its words, and
   with `TEST_PLANT_KUBEADM_CONFIG_READ` case 18 lists the KubeadmConfigs of

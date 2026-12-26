@@ -1,0 +1,83 @@
+// The section Events of the details of an object, and the line of its newest Warning (SPEC-0017, P4). The columns share
+// the room as those of the section of the host do
+// (freelens:packages/core/src/renderer/components/events/kube-event-details.module.scss at v2.2.0). The host breaks a
+// cell anywhere and cuts what does not fit; here a text wraps between its words, and anywhere in a word that the column
+// does not hold, so that a long message is whole in a narrow drawer and nothing scrolls sideways.
+
+.newest {
+  margin-bottom: var(--margin);
+}
+
+// A button whose words wrap keeps them on the left, where a button centers them.
+.button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+// The focus that the line of the newest Warning gives the title: an outline in a token of the theme, as that of the
+// buttons, after a press of the keyboard alone.
+.title:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.loading {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+}
+
+.table {
+  margin-bottom: 0.5em;
+
+  .reason,
+  .message,
+  .source,
+  .count,
+  .lastSeen {
+    align-items: flex-start;
+    line-height: 1.4;
+  }
+}
+
+.reason {
+  flex: 1.2 0 0;
+  min-width: 0;
+}
+
+.message {
+  flex: 2.8 0 0;
+  min-width: 0;
+}
+
+.source {
+  flex: 1.5 0 0;
+  min-width: 0;
+}
+
+// The two narrow columns keep the room of their values, and that of the count the room of its title.
+.count,
+.lastSeen {
+  min-width: calc(6ch + 2 * var(--padding));
+}
+
+.count {
+  flex: 0.4 0 0;
+  justify-content: flex-end;
+}
+
+.lastSeen {
+  flex: 0.9 0 0;
+}
+
+// The content of a cell in one block, since the cell of the host is a row of flexible boxes.
+.text {
+  min-width: 0;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+// A message with the lines of its writer.
+.written {
+  white-space: pre-wrap;
+}

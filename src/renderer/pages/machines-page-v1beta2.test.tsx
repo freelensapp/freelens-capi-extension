@@ -560,6 +560,8 @@ describe("the details of the extension (SPEC-0004, P6, P13, P15; decided while i
       "capi-machine-section-infrastructure",
       "capi-machine-section-gates",
       "capi-details-section-conditions",
+      // The events of the Machine, which the details read as they open (SPEC-0017, P1, P2).
+      "capi-details-section-events",
     ]);
 
     fireEvent.click(screen.getByTestId("capi-machine-details-close"));

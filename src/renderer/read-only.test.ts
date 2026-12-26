@@ -13,12 +13,15 @@
 // of a Machine through the one function that leaves the KubeadmConfig out; and so do, for a MachinePool, its page, its
 // details and the read of one (SPEC-0010, P11, "Safety"). And the KubeadmConfigTemplates of SPEC-0009 (P12): the page of
 // the MachineDeployments names no such kind for a list either, and takes the references of a MachineDeployment through
-// the one function that leaves it out. The test reads the files with the modules of Node, which tests may import
+// the one function that leaves it out. And the "Safety" of SPEC-0017: one module names the API, the store or the model
+// of the Events of the host, `events-read.ts`, and one reads what an Event says, `events.ts` of the views, which gives
+// no message but through `shownMessage`. The test reads the files with the modules of Node, which tests may import
 // (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { eventRowsOf } from "../common/views/events";
 import {
   isKubeadmConfig,
   machineObjectReferencesOf,
@@ -27,6 +30,8 @@ import {
   providerTemplateReferencesOf,
   templateReferencesOf,
 } from "../common/views/references";
+
+import type { KubeObjectData } from "../common/status/index";
 
 const SOURCES = join(process.cwd(), "src");
 const FOLDERS = [join(SOURCES, "renderer"), join(SOURCES, "common", "views")];
@@ -185,6 +190,31 @@ const DEPLOYMENT_MODULES = [
   join("renderer", "reads", "providers-read.ts"),
   join("renderer", "api", "context", "context-models.ts"),
 ];
+
+// The Events of Kubernetes (SPEC-0017, "Safety"): no module but `events-read.ts` names the API and the store in which
+// the host keeps those of the namespaces of its filter, `eventApi` and `eventStore`, or their classes; the model class,
+// `Renderer.K8sApi.KubeEvent`, whose `apiBase` reaches that store through `apiManager.getStore`, or the type of its
+// data; the literal of the kind, "Event"; the address of the Events; nor the group `events.k8s.io`, which serves the
+// same objects. The names that the section and its read give to parts of their own, and those of an event of the page,
+// such as `KeyboardEvent`, are none of these.
+const EVENTS = new RegExp(
+  [
+    "\\b(?:eventApi|eventStore)\\b",
+    "\\bKubeEvent(?:Api|Data)?\\b",
+    "\\b(?:Kube)?EventStore\\b",
+    "[\"'`]Event[\"'`]",
+    "\\/api\\/v1\\/(?:\\S+\\/)?events\\b",
+    "\\bevents\\.k8s\\.io\\b",
+  ].join("|"),
+);
+const EVENTS_READ_MODULE = join("renderer", "reads", "events-read.ts");
+
+// What an Event says is read in the model of its views alone, `events.ts`, which finds the events about an object by
+// `involvedObject` and gives each message through `shownMessage` (SPEC-0017, P4): `events-read.ts` names that field in
+// its selector. A module that read an Event by itself could show a message that is kept back there.
+const EVENTS_MODEL_MODULE = join("common", "views", "events.ts");
+const INVOLVED_OBJECT = /\binvolvedObject\b/;
+const SHOWN_MESSAGE = /\bshownMessage\s*\(/;
 
 // The KubeadmConfigs (SPEC-0008, "Safety"; decided by the maintainer on 2026-12-08): the details of the host of a
 // KubeadmConfig hold its edit, its delete and its whole content, the join tokens among it, and the list of the kind
@@ -465,6 +495,77 @@ describe("the Deployments, read by the read of the providers alone (SPEC-0006, S
     ["const deployments = Renderer.K8sApi.MachineDeployment;"],
   ])("finds no word of the views: %s", (line) => {
     expect(DEPLOYMENTS.test(line)).toBe(false);
+  });
+});
+
+describe("the Events of Kubernetes, read by one read and told by one model (SPEC-0017, Safety, P4)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+
+  it("have their API, their store and their model of the host named by events-read.ts alone", () => {
+    expect(modules.filter((module) => EVENTS.test(codeOf(module.source))).map((module) => module.name)).toEqual([
+      EVENTS_READ_MODULE,
+    ]);
+  });
+
+  it("say what they hold in the model of the section alone, which gives a message through shownMessage", () => {
+    expect(
+      modules
+        .filter((module) => INVOLVED_OBJECT.test(codeOf(module.source)))
+        .map((module) => module.name)
+        .toSorted(),
+    ).toEqual([EVENTS_MODEL_MODULE, EVENTS_READ_MODULE]);
+    expect(codeOf(modules.find((module) => module.name === EVENTS_MODEL_MODULE)?.source ?? "")).toMatch(SHOWN_MESSAGE);
+  });
+
+  // The two reasons under which the control plane writes the refusal of its own kubeadm configuration, with an entry of
+  // its files or of its users in it (SPEC-0017, E10; R3.36). The words of this one are made up.
+  it.each(["FailedInitialization", "FailedScaleUp"])(
+    "give a view nothing of the message of %s, in any field of a row",
+    (reason) => {
+      const event = {
+        apiVersion: "v1",
+        kind: "Event",
+        metadata: { name: "e", namespace: "n", uid: "of-the-event" },
+        involvedObject: { kind: "KubeadmControlPlane", name: "cp", uid: "u" },
+        reason,
+        message: 'spec.users[0]: Invalid value: {"name":"planted"}: planted',
+      } as unknown as KubeObjectData;
+      const rows = eventRowsOf([event], "u");
+
+      expect(rows.map((row) => row.reason)).toEqual([reason]);
+      expect(JSON.stringify(rows)).not.toContain("planted");
+    },
+  );
+
+  it.each([
+    ["const { eventApi } = Renderer.K8sApi;"],
+    ["const events = Renderer.K8sApi.eventStore.items;"],
+    ["const api = new Renderer.K8sApi.KubeEventApi({ autoRegister: false });"],
+    ["const store = Renderer.K8sApi.apiManager.getStore(Renderer.K8sApi.KubeEvent.apiBase);"],
+    ["const { KubeEvent } = Renderer.K8sApi;"],
+    ["type Data = Renderer.K8sApi.KubeEventData;"],
+    ["class OwnStore extends Renderer.K8sApi.EventStore {}"],
+    ["class OwnStore extends Renderer.K8sApi.KubeEventStore {}"],
+    ['const api = Renderer.K8sApi.apiManager.getApiByKind("Event", "v1");'],
+    ['const api = Renderer.K8sApi.apiManager.getApi("/api/v1/events");'],
+    ["const address = `/api/v1/namespaces/${namespace}/events`;"],
+    ['const group = "events.k8s.io";'],
+  ])("finds a planted line: %s", (line) => {
+    expect(EVENTS.test(line)).toBe(true);
+  });
+
+  it.each([
+    ["<ObjectEvents object={view.cluster}>"],
+    ["export const EventsSection = observer(({ object, read }: EventsSectionProps) => {"],
+    ["const rows = eventRowsOf(read.events, read.uid);"],
+    ['const store = eventsStoreOf({ fieldSelector: "type=Warning", onWatchRefused });'],
+    ["#dispatch(event: ReadEvent): void {"],
+    ["const onKeyDown = (event: KeyboardEvent<HTMLElement>) => event.stopPropagation();"],
+    ["const onClick = (event: MouseEvent) => event.preventDefault();"],
+    ['title: "Events",'],
+    ["const read = new ObjectEventsRead({ uid, namespace });"],
+  ])("finds no name of the section, of its read or of an event of the page: %s", (line) => {
+    expect(EVENTS.test(line)).toBe(false);
   });
 });
 

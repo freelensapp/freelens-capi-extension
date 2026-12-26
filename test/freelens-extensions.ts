@@ -328,6 +328,14 @@ class LensExtensionKubeObject {
   }
 }
 
+// The model of the Events of the host, with the names that its API is built from
+// (freelens:packages/kube-object/src/specifics/events.ts:43-48, at v2.2.0).
+class KubeEvent extends LensExtensionKubeObject {
+  static readonly kind = "Event";
+  static readonly namespaced = true;
+  static readonly apiBase = "/api/v1/events";
+}
+
 // What a store of the extension's own class reads, by the base of its API: the
 // objects of the cluster, in every namespace, and the failures of the lists of
 // some namespaces, each with its namespace. The next load of a namespace that
@@ -426,6 +434,13 @@ export abstract class WatchedStore {
   }
 }
 
+// The value of a field of an object by its path, such as `involvedObject.uid`.
+function fieldOf(object: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>((value, name) => (value as Record<string, unknown> | undefined)?.[name], object);
+}
+
 // The base of the stores of the extension's own class: building one sends
 // nothing, and its getter `context` gives the context of the frame. A load
 // reads the objects of its namespaces from what the test set of the cluster
@@ -492,20 +507,23 @@ class KubeObjectStore extends WatchedStore {
 
   // The objects that a list gives, each built with the class of the objects of its API when the API has one, as the
   // API of the host builds them (freelens kube-api.ts at v2.2.0: 624-650); as they are otherwise.
-  // The objects of a list keep, of what the cluster holds, those that match the label selector of the query of the
-  // store, as the API server answers a list with one: `key` or `key=value` (SPEC-0006, H15).
+  // The objects of a list keep, of what the cluster holds, those that match the label selector and the field selector
+  // of the query of the store, as the API server answers a list with one: `key` or `key=value` for a label (SPEC-0006,
+  // H15), and `path=value` for a field, each path of an object that a case gives (SPEC-0017, E6).
   #objectsOf(items: readonly unknown[]): never[] {
     const { objectConstructor } = this.api as { objectConstructor?: new (data: unknown) => unknown };
-    const selector = (this as { readonly query?: { readonly labelSelector?: string } }).query?.labelSelector;
-    const [key, value] = selector?.split("=") ?? [];
-    const selected =
-      key === undefined
-        ? items
-        : items.filter((item) => {
-            const labels = (item as { metadata?: { labels?: Record<string, string> } }).metadata?.labels ?? {};
+    const { labelSelector, fieldSelector } =
+      (this as { readonly query?: { readonly labelSelector?: string; readonly fieldSelector?: string } }).query ?? {};
+    const [key, value] = labelSelector?.split("=") ?? [];
+    const fields = (fieldSelector?.split(",") ?? []).map((field) => field.split("="));
+    const selected = items.filter((item) => {
+      const labels = (item as { metadata?: { labels?: Record<string, string> } }).metadata?.labels ?? {};
 
-            return Object.hasOwn(labels, key) && (value === undefined || labels[key] === value);
-          });
+      return (
+        (key === undefined || (Object.hasOwn(labels, key) && (value === undefined || labels[key] === value))) &&
+        fields.every(([path, wanted]) => fieldOf(item, path) === wanted)
+      );
+    });
 
     return (
       objectConstructor === undefined ? selected : selected.map((item) => new objectConstructor(item))
@@ -533,6 +551,23 @@ class KubeObjectStore extends WatchedStore {
   }
 }
 
+// The options of a watch that the API of the tests reads, and what it keeps of each watch: the address that the host
+// would send it to, its options, and whether it has ended, by the function that it gave or by the controller of its
+// caller.
+export interface StubWatchOptions {
+  readonly namespace?: string;
+  readonly query?: Record<string, unknown>;
+  readonly resourceVersionKey?: string;
+  readonly abortController?: AbortController;
+  readonly callback?: (event: unknown, answer: unknown) => void;
+}
+
+export interface StubWatch {
+  readonly url: string;
+  readonly options: StubWatchOptions;
+  ended: boolean;
+}
+
 interface StubKubeApiOptions {
   objectConstructor?: { kind?: string; namespaced?: boolean; apiBase?: string };
   autoRegister?: boolean;
@@ -542,13 +577,17 @@ interface StubKubeApiOptions {
 // base, the resource version that its last list or watch event kept for each namespace, and the address of a watch,
 // built as the host builds it, the query of the listing with `watch` and the resource version, that of the key given
 // when there is one, as for the watch of one object, else that of the namespace, then the query given, its label
-// selector joined (freelens kube-api.ts at v2.2.0: 553-564, 590-600, 926-932).
+// selector joined (freelens kube-api.ts at v2.2.0: 553-564, 590-600, 926-932). A watch sends nothing and waits: a test
+// answers it through the callback of its options (934-1169). The store of the tests asks for none as it is subscribed,
+// where that of the host does, so a test that needs one asks the API itself.
 class StubKubeApi {
   readonly kind: string;
   readonly apiBase: string;
   readonly isNamespaced: boolean;
   readonly apiVersionWithGroup: string;
   readonly objectConstructor: StubKubeApiOptions["objectConstructor"];
+  // The watches that were asked of the API, in their order.
+  readonly watches: StubWatch[] = [];
   readonly #resourceVersions = new Map<string, string>();
 
   constructor({ objectConstructor }: StubKubeApiOptions) {
@@ -583,6 +622,18 @@ class StubKubeApi {
       .map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : String(value)]);
 
     return `${path}?${new URLSearchParams(entries).toString()}`;
+  }
+
+  watch(options: StubWatchOptions = {}): () => void {
+    const url = this.getWatchUrl(options.namespace, options.query, options.resourceVersionKey);
+    const watch: StubWatch = { url, options, ended: false };
+    const end = () => {
+      watch.ended = true;
+    };
+
+    options.abortController?.signal.addEventListener("abort", end, { once: true });
+    this.watches.push(watch);
+    return end;
   }
 }
 
@@ -1415,6 +1466,7 @@ export const Renderer = {
   },
   K8sApi: {
     LensExtensionKubeObject,
+    KubeEvent,
     // Building an API of the extension's own registers it with the host, unless `autoRegister` is false. As the host
     // builds it, `KubeApi` is a function that returns an object of a class of its own, `StubKubeApi`, so that the
     // object that `new` gives a class that extends it has the prototype of that class, and a method that the subclass
