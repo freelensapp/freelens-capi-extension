@@ -2,7 +2,7 @@
 // in the order of Kubernetes, and what reads Unknown.
 
 import { describe, expect, it } from "vitest";
-import { parseContractLabel } from "./contract-label";
+import { compareApiVersions, parseContractLabel } from "./contract-label";
 
 const V1BETA2 = "cluster.x-k8s.io/v1beta2";
 const V1BETA1 = "cluster.x-k8s.io/v1beta1";
@@ -103,5 +103,41 @@ describe("the contract label of a definition", () => {
     ["a label that is not a string", { [V1BETA2]: 2, [V1BETA1]: "v1beta1" }],
   ])("reads %s as Unknown, and does not throw", (_, labels) => {
     expect(parseContractLabel(labels)).toEqual(UNKNOWN);
+  });
+});
+
+describe("the order of two versions by the priority of Kubernetes (SPEC-0015, P4)", () => {
+  it("puts the stable ones first, then beta, then alpha, each by its numbers, and the others last by their name", () => {
+    const versions = [
+      "foo1",
+      "v1alpha1",
+      "v9",
+      "v1",
+      "bar",
+      "v1beta1",
+      "v2",
+      "v11alpha2",
+      "v1beta2",
+      "v10",
+      "v1alpha10",
+    ];
+
+    expect(versions.toSorted(compareApiVersions)).toEqual([
+      "v10",
+      "v9",
+      "v2",
+      "v1",
+      "v1beta2",
+      "v1beta1",
+      "v11alpha2",
+      "v1alpha10",
+      "v1alpha1",
+      "bar",
+      "foo1",
+    ]);
+  });
+
+  it("says that a version is no higher than itself, of the form or not", () => {
+    expect([compareApiVersions("v1beta1", "v1beta1"), compareApiVersions("foo", "foo")]).toEqual([0, 0]);
   });
 });

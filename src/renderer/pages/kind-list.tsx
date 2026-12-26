@@ -5,8 +5,8 @@
 
 // What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), those of the MachineDeployments
 // and of the MachineSets (SPEC-0009), that of the MachinePools (SPEC-0010), that of the control planes of every
-// provider (SPEC-0011) and that of the ClusterClasses (SPEC-0012), in one place, so that a change of one of these rules
-// is made once (SPEC-0010, "Notes and deviations"):
+// provider (SPEC-0011), that of the ClusterClasses (SPEC-0012) and that of the IP addresses (SPEC-0015), in one place, so
+// that a change of one of these rules is made once (SPEC-0010, "Notes and deviations"):
 //
 // - Around the rows, the head of a column, whether the cluster serves a kind, from the registry of the host and its
 //   store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of a filter,
@@ -108,9 +108,10 @@ export function olderVersionWords(versions: readonly string[], noun: string, gro
   return `This cluster serves ${noun} at ${versions.join(", ")} alone, which this extension does not read: it reads ${group}/${CLUSTER_VERSION}, which came with Cluster API v1.11`;
 }
 
-// What a state before the list says (SPEC-0004, P20), for a kind of the group of the Clusters and its plural.
-export function kindAvailabilityWords(state: NotListed, kind: string, noun: string): ReactNode {
-  const served = `${CLUSTER_GROUP}/${CLUSTER_VERSION}`;
+// What a state before the list says (SPEC-0004, P20), for a kind and its plural, with the group of the kind, that of the
+// Clusters unless it has another, as the IPAddressClaim has (SPEC-0015, "Two pages").
+export function kindAvailabilityWords(state: NotListed, kind: string, noun: string, group = CLUSTER_GROUP): ReactNode {
+  const served = `${group}/${CLUSTER_VERSION}`;
 
   switch (state.state) {
     case "checking":
@@ -122,7 +123,7 @@ export function kindAvailabilityWords(state: NotListed, kind: string, noun: stri
         </>
       );
     case "older": {
-      const [before, after] = olderVersionWords(state.versions, noun).split(served);
+      const [before, after] = olderVersionWords(state.versions, noun, group).split(served);
 
       return (
         <>
@@ -479,8 +480,9 @@ export function TooltipLines({ lines }: { lines: readonly string[] }) {
 
 // A cell of one text, with lines of its own in the tooltip and no mark: the versions of the kinds with replicas and the
 // Revision of a MachineSet (SPEC-0009, P3, P4), the Kind, the Version and Initialized of a control plane (SPEC-0011,
-// "The list", P8), and the Clusters, the two references and the Workers of a ClusterClass (SPEC-0012, "The list"). A
-// list may give its text as a link, its child. With no line the host gives the cell its own text, whole.
+// "The list", P8), the Clusters, the two references and the Workers of a ClusterClass (SPEC-0012, "The list"), and the
+// Pool and the Address of an IPAddressClaim (SPEC-0015, P2). A list may give its text as a link, its child. With no line
+// the host gives the cell its own text, whole.
 export function LinesCellView({
   cell,
   testId,

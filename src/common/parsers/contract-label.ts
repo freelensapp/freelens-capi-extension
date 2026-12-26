@@ -86,3 +86,16 @@ export function parseContractLabel(labels: unknown): ContractLabel {
   }
   return { state: "unknown" };
 }
+
+// The order of two versions of a group by the priority of Kubernetes, the highest first, as the host sorts the served
+// versions of a definition (SPEC-0015, P4): stable, beta, alpha, each by its numbers, then the others by their name.
+export function compareApiVersions(one: string, other: string): number {
+  const [first, second] = [rank(one), rank(other)];
+
+  if (first !== undefined && second !== undefined) {
+    return isLater(first, second) ? -1 : isLater(second, first) ? 1 : 0;
+  }
+  if (first !== undefined) return -1;
+  if (second !== undefined) return 1;
+  return one < other ? -1 : one > other ? 1 : 0;
+}

@@ -72,7 +72,7 @@ import {
   treeCellsOf,
 } from "./tree-cells";
 import { VIRTUAL_NAMES } from "./tree-rows";
-import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DEPLOYMENT_DETAIL_WORDS, ROLE_WORDS } from "./words";
+import { CONTROL_PLANE_DETAIL_WORDS, IP_ADDRESS_WORDS, MACHINE_DEPLOYMENT_DETAIL_WORDS, ROLE_WORDS } from "./words";
 
 import type {
   Activity,
@@ -95,6 +95,7 @@ import type {
   ContextObjects,
   ControlPlaneClusterInput,
   ControlPlaneRow,
+  IPAddressClaimRow,
   MachineDeploymentRow,
   MachinePoolRow,
   MachineRow,
@@ -106,6 +107,7 @@ import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
 
 const CORE = "cluster.x-k8s.io";
+const IPAM = "ipam.cluster.x-k8s.io";
 
 // A link to a node of the tree, by its identity, with the words that it shows.
 export interface NodeLink {
@@ -775,6 +777,37 @@ export function controlPlaneStatusSection(row: ControlPlaneRow): NodeStatusSecti
     ...(status.freshness.some(({ cause }) => cause === "Workload cluster unreachable")
       ? { unreachable: CONTROL_PLANE_DETAIL_WORDS.checksKeepLast }
       : {}),
+  };
+}
+
+// The Status section of an IPAddressClaim, from its row (SPEC-0015, P7, Status), for the minimal details of its page:
+// `Ready` is the condition that its types define (fact 2).
+export function ipAddressClaimStatusSection(row: IPAddressClaimRow): NodeStatusSection {
+  const { claim } = row;
+  const { health } = row.status;
+  const shown = rowStatusSection(
+    { group: IPAM, kind: "IPAddressClaim", name: nameOf(claim) ?? "", object: claim },
+    { ...row, cluster: row.cluster === "none" ? "not-found" : row.cluster },
+    "Ready",
+  );
+  // A definition of the pool that was read and names no provider is not one that was not read ("Notes and deviations").
+  const section = {
+    ...shown,
+    notes: row.status.notes.flatMap((note) =>
+      row.poolNamesNoProvider && note.code === "input-not-given" && note.input === "provider"
+        ? [IP_ADDRESS_WORDS.poolNoProvider]
+        : (noteWords(note) ?? []),
+    ),
+  };
+
+  // With no `Ready`, the health rests on the address that the claim names (SPEC-0003, P13).
+  if (health.health === "none" || health.restsOn.form !== "address") return section;
+
+  const { address } = health.restsOn;
+
+  return {
+    ...section,
+    restsOn: { text: address === undefined ? IP_ADDRESS_WORDS.noAddress : `IPAddress ${address}`, tooltip: [] },
   };
 }
 

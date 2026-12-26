@@ -209,10 +209,31 @@ else:
   never holds: the ClusterClasses, the Clusters and the templates of the
   providers that this class names, and no other kind (SPEC-0012, P14;
   `src/renderer/reads/cluster-namespace-read.ts`);
+- for the page of the IP addresses, through the stores of the host, in the
+  namespaces of the filter, the IPAddressClaims as the store of its list, and,
+  as its dependent stores, the Clusters, for the pause of a claim, for the floor
+  of the threshold of its wait and for the link to its Cluster; the IPAddresses,
+  each joined in the row of its claim, or said in a notice over the list when it
+  is the address of none; the Machines, one of which names the owner of a claim
+  as its infrastructure machine, and which no model of a claim takes; and the
+  pools that the claims name, of the kinds whose objects have a namespace, each
+  kind at the version of the next point, of which it reads the name, the
+  deletion and the conditions, and no field of the spec (SPEC-0015, "What the
+  views read", P4, P5, P8, P9; `ipAddressPageKinds` of
+  `src/renderer/reads/page-stores.ts`). A pool of a kind with no namespace is a
+  link by its definition alone and is not read, until the fourth pull request of
+  SPEC-0015 brings the reads of such kinds, and a kind of Cluster API, which is
+  no pool, is not read for a claim that names it as one. The page lists no
+  MachineHealthCheck, since no rule of the model of a claim reads one, and no
+  KubeadmConfig, and it reads no Secret. It holds the read of the providers as
+  the page of the Clusters does (SPEC-0006, P20);
 - the objects of the providers that those kinds reference, at the version
-  that the contract label of their definition gives;
+  that the contract label of their definition gives, and, for an IPAM pool
+  whose definition carries no such label, at its storage version when it is
+  served, else at the served version of the highest priority (SPEC-0015, P4);
 - the definitions of those kinds, from the store of definitions of the host,
-  or each read by its name when the user may not list them, for those labels;
+  or each read by its name when the user may not list them, for those labels,
+  and, for the pools, for their versions and their scope;
 - for a Cluster whose control plane is a KamajiControlPlane, and only while
   the Kamaji extension of the organization, `@freelensapp/kamaji-extension`,
   is enabled in Freelens, the TenantControlPlanes of `kamaji.clastix.io` at

@@ -273,7 +273,8 @@ served version of the highest priority, the one that the host reads
 (`DefinitionData`) gains its versions for it. The pools are read as the infrastructure machines of the page of the
 Machines are (SPEC-0008, P8): of each its name, its deletion timestamp and its conditions, and no field of its spec.
 A pool that is there is a link to the details of the host (DESIGN.md, "Links to the objects of providers"); one that
-is not there, whose definition could not be read, or whose group is empty is text with why.
+is not there, whose definition could not be read, or whose group is empty is text with why. One whose kind has no
+namespace is a link by its definition alone, and is not read ("Notes and deviations").
 
 **P5.** Proposed as a change of SPEC-0003: the Cluster of a claim is `spec.clusterName`, else the label
 `cluster.x-k8s.io/cluster-name`, in the namespace of the claim, for the views, as the tree reads it (SPEC-0005, P21),
@@ -310,7 +311,8 @@ tree. The tree keeps its nodes where SPEC-0005, P7 puts them, each address under
 
 **P9.** A notice above the list holds every IPAddress read that is the address of no claim by P8, since no row shows
 it: "<n> addresses with no claim", then for each the address, a button that opens its details, and why: "claim <name>
-not found", "claim <name> has another address" or "claim <name> does not own it". It shows five, then "Show all <n>".
+not found", "claim <name> has another address", "claim <name> names IPAddress <other>, not found" ("Notes and
+deviations") or "claim <name> does not own it". It shows five, then "Show all <n>".
 It follows the search, which the page reads from the parameter `search` of the host with `createPageParam`
 (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41;
 freelens:packages/core/src/extensions/renderer-api/navigation.ts:55), and, with `cluster`, holds those whose claim
@@ -599,9 +601,9 @@ Each updates the documents of "Scope" that it changes.
   each kind", P34 and D2; P12, in "Freshness". The sentence "Nothing marks that" under the table of ClusterClass and
   ExtensionConfig gives way to P12 and to the two causes that stay unmarked, and loses the warm-up (fact 10).
   "Captures still missing": the ExtensionConfigs are given as static objects. P27, by SPEC-0014, P12.
-- **SPEC-0004**, "The details": the door of P13, with no read. P18: two links more show with no read of their target,
-  the pool in the tree (P7) and the ExtensionConfig of a class (P13); the details that they open say when it is not
-  there.
+- **SPEC-0004**, "The details": the door of P13, with no read. P18: three links more show with no read of their
+  target, the pool whose kind has no namespace on the page "IP Addresses" (P4), the pool in the tree (P7) and the
+  ExtensionConfig of a class (P13); the details that they open say when it is not there.
 - **SPEC-0005**: P20 and DESIGN.md, "What the details never show", gain the ExtensionConfig; P6, P8, P9, P17 and
   DESIGN.md, "Departures from the kit": the definition of a pool is read, the pool is a link by P4 and no longer text,
   still no node; the shared sections of P7.
@@ -635,7 +637,7 @@ Found on 2026-12-25, while writing P16, and not decided: a pool can have no name
 scope (ipam:17-24), fact 1 infers the namespace of the claim, and the candidate of P16 has two kinds of pool with none,
 which a claim of any namespace can name. As P2, line 3 and P7 are written, such a pool would read as not found. It is to
 be settled in P4 when this spec is read again at the move to `v1.15.x`, before the second pull request, which reads the
-pools.
+pools. Settled with that pull request, below.
 
 Decided while drafting, under the delegation for M2:
 
@@ -667,8 +669,9 @@ for M2:
   say that its Cluster was not read. A field that is not text cannot be compared, and takes the Cluster that is given.
 - **The definitions of the two pools** carry no label `cluster.x-k8s.io/provider`, so the provider of a claim is not
   known on the fixtures, as before with `no-status`. The second pull request, which reads the definitions of the pools,
-  decides whether it wants one. PrefixPool, the one with no contract label, serves `v1beta1` beside `v1alpha1`, its
-  storage version, so that the storage version is not that of the highest priority, which is what P4 decides between.
+  decides whether it wants one: it wants none (below). PrefixPool, the one with no contract label, serves `v1beta1`
+  beside `v1alpha1`, its storage version, so that the storage version is not that of the highest priority, which is
+  what P4 decides between.
 - **A `Ready` `False` with the reason `InternalError`** does not make the wait of a claim Unknown: P6 names three
   reasons that block it, and every other reason leaves it Progressing. SPEC-0003, P1, says so.
 - **What the cluster of the definitions gets** is one list, `definitionsToApply` of `e2e/scripts/manifests.mts`, which a
@@ -712,3 +715,77 @@ for M2:
   half times or more what the entries up to it take, as the unit case asks. The Machine of the set is one of the 87, in
   35 sets, that the session of the Machines expects.
 - No view shows an ExtensionConfig yet, so P12 and P14 are proved by the unit tests alone until the fourth pull request.
+
+Decided while implementing the second pull request, the page of the IP addresses, under the delegation for M2:
+
+- **A pool of a kind with no namespace** (P4), the point found on 2026-12-25: its definition says so, in `spec.scope`.
+  Such a pool is a link by its definition alone, to the object with no namespace, and its tooltip says that the page
+  does not read it. It is never "not found", and Status says nothing of its `Ready`. The page reads the pools of the
+  kinds with a namespace alone; to read the others takes the reads of a kind with no namespace, which the fourth pull
+  request brings.
+- **The version of a pool** (P4): a contract label decides when it is there, and one that names no version that the
+  extension knows leaves the pool as text, as for every other reference. The storage version, then the served one of
+  the highest priority, are for a definition with no contract label: neither of the two that the extension reads, those
+  of `v1beta2` and of `v1beta1`, or an empty one. The label of an older contract alone counts as none. With no version
+  served, the pool is text and is not read.
+- **A pool of a kind of Cluster API**, which `spec.poolRef` can name, since its schema checks the form of a kind and
+  not which one it is, is text with why, and the page opens no store for it: without this, a claim that names a
+  KubeadmConfig would make the page list them ("Safety").
+- **The words of a pool that is text** are its own where those of the other references speak of a contract label, which
+  a pool may lack, or of the namespace of the Cluster, which a claim may not name. The other reasons keep the words that
+  every reference has.
+- **The provider of a claim**, for Controller not available, is the label `cluster.x-k8s.io/provider` of the definition
+  of its pool; while the definition loads the marks of the row wait. With no such label no mark shows, and the Status
+  section of the details says why, "The definition of its pool names no provider, so whether the controller of that
+  provider is available is not known.": the note of the model alone would say that the definition was not read. This
+  closes the point that the first pull request left: the definitions of the fixtures keep no such label, and a unit
+  case proves the rule on a definition of its own.
+- **A claim that names no Cluster** has its marks at once, with no failure noted: the model is told that no Cluster was
+  read. The page reads no MachineHealthCheck, since no rule of the model of a claim reads one.
+- **Whether a claim waits** is the activity Provisioning of the status model (P6), which the cells read and never work
+  out again.
+- **The IPAddresses that could not be read**: Address says "Not read." with the permission also for a claim with no
+  `addressRef`. "No address yet" would say what the page did not check, since a claim can control an address that it
+  does not name (P8). For a namespace that the filter does not select, and for a cluster that does not serve the kind,
+  the Address and the Machine say that instead of the permission.
+- **Several addresses that one claim controls**, with no `addressRef`: the first by name is that of the claim, and the
+  others are in the notice, with "claim <name> has another address".
+- **A claim whose `addressRef` names an IPAddress that is not there**, while another IPAddress names that claim: P9 had
+  no reason for it. The notice says "claim <name> names IPAddress <other>, not found", as the row of the claim says of
+  the same address, and never that the claim has another one: this is where an operator looks for a lost address.
+- **The notice of P9** takes the addresses of the namespaces whose claims and whose addresses are both read. Under
+  `cluster` it keeps those whose claim is there and is of that Cluster, so an address whose claim is not there leaves
+  it: nothing says whose it was. Its search is the rule of the host over the address, with and without its prefix, the
+  gateway, the name, the kind and the name of the pool, the name of the claim and the namespace. One address reads "1
+  address with no claim".
+- **How that notice shows**: in the tone of information, since an address with no claim is a fact and no read that
+  failed. Its title alone is announced. "Show all <n>" keeps its words, says whether it is open, and closes the entries
+  again; another filter or another search starts from the first five. The notices over the list take half of the page at
+  most, and scroll.
+- **The tooltip of the Machine, the Pool and the Address** begins with the text of the cell, which the column may cut,
+  when the cell has more to say; the group of a pool comes after it. N/A is not repeated there.
+- **While an input of the model loads**, the Activity, the Condition and the Status show the spinner of the host, and
+  the search does not match the words of the first two.
+- **`details` with three parts** is a value that names no object until the third pull request, which gives an address
+  its details. Until then the details of a claim are those of the kinds whose sections are not there yet: the metadata
+  of the host, the owners as text, the Status section and the events (SPEC-0017).
+- **The filter by Cluster** comes with this pull request, with its chip (P1, U6); the way to it from the details of a
+  Cluster is of the third (P13).
+- **What sorts last**: in ascending order, a claim with no Cluster, no Machine and no owner, no address or no Status
+  comes last in that column, and, in the default sort, a row whose marks still wait for a read. An address that cannot
+  be read as one sorts by its text, after those that can and before the missing ones.
+- **The two models** left the module of the models of the context for modules of their own, as those of every kind with
+  a page, though IPAddress has none: both have the whole types of the release (SPEC-0001, A4), and the tree takes them
+  from there.
+- **The widths of the list**: ten columns, by the method of the list of the Machines (SPEC-0008, "Notes and deviations",
+  the widths of the list) from the widths of the list of the control planes (SPEC-0011, "Notes and deviations"), then
+  measured in Freelens 2.2.0, in windows 1024 and 1280 px wide: nothing scrolled sideways, but at 1280 px
+  "Provisioning", the state of a claim that waits, was cut. The Activity took the room of that word from the Cluster and
+  from the Machine, and the sum is the same. The numbers are in one place,
+  `src/renderer/pages/ip-addresses-page.module.scss`.
+- **No session opens the page yet**: the page and its entry of the sidebar are among the views that the pass lists as
+  pending until the fifth pull request. The sessions that count the children of the root entry, and that read the
+  Custom Resources tree of the host, which loses `ipaddressclaims` and keeps `ipaddresses`, expect them, and were not
+  run on a cluster as this entry was written.
+- **What SPEC-0005 says of a pool** does not change with this pull request: in the tree it is text, and no node, until
+  the third, which shares the sections of P7.

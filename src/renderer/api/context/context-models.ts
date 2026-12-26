@@ -23,13 +23,17 @@
 // `../kubeadm-control-plane/kubeadm-control-plane-v1beta2.ts`, whole but for its kubeadm configuration (SPEC-0011, "The
 // models", P3), and the ClusterClass, `../cluster-class/cluster-class-v1beta2.ts`, whole but for its variables and its
 // patches (SPEC-0012, "The model of a ClusterClass", P1), which stay among the models of the context for the same
-// reason, as parts of a Cluster.
+// reason, as parts of a Cluster. The IPAddressClaim, `../ip-address-claim/ip-address-claim-v1beta2.ts`, which has
+// a page, and the IPAddress, `../ip-address/ip-address-v1beta2.ts`, whose objects that page joins in its rows
+// (SPEC-0015, "Scope", P1), have models of their own too, and stay among the models of the tree.
 //
 // None of the models that this module declares is in `customResources`: they have no page, and there they would leave
 // the Custom Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
 
 import { Renderer } from "@freelensapp/extensions";
 import { ClusterClass } from "../cluster-class/cluster-class-v1beta2";
+import { IPAddress } from "../ip-address/ip-address-v1beta2";
+import { IPAddressClaim } from "../ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
@@ -39,7 +43,6 @@ import { MachineSet } from "../machine-set/machine-set-v1beta2";
 import type {
   ClusterResourceSetBindingObject,
   ClusterResourceSetObject,
-  IPAddressClaimObject,
   KubeadmConfigObject,
   MachineHealthCheckObject,
   OperatorProviderObject,
@@ -348,67 +351,6 @@ export class ClusterResourceSetBindingStore extends Renderer.K8sApi.KubeObjectSt
   ClusterResourceSetBindingApi
 > {}
 
-// The spec of the status model: the Cluster that a claim names, and its pool (api/ipam/v1beta2/ipaddressclaim_types.go:44-53).
-export class IPAddressClaim extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<IPAddressClaimObject>,
-  IPAddressClaimObject["spec"]
-> {
-  declare kind: "IPAddressClaim";
-  declare apiVersion: "ipam.cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "IPAddressClaim";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/ipam.cluster.x-k8s.io/v1beta2/ipaddressclaims";
-
-  static readonly crd: CRD = {
-    apiVersions: ["ipam.cluster.x-k8s.io/v1beta2"],
-    plural: "ipaddressclaims",
-    singular: "ipaddressclaim",
-  };
-}
-
-export class IPAddressClaimApi extends Renderer.K8sApi.KubeApi<IPAddressClaim> {}
-export class IPAddressClaimStore extends Renderer.K8sApi.KubeObjectStore<IPAddressClaim, IPAddressClaimApi> {}
-
-// The spec of an IPAddress, which has no status (SPEC-0001, R3.18; api/ipam/v1beta2/ipaddress_types.go:24-87): its
-// claim, its pool, the address, its prefix and its gateway.
-export interface IPAddressSpec {
-  claimRef: IPAddressClaimReference;
-  poolRef: IPPoolReference;
-  address: string;
-  prefix: number;
-  gateway?: string;
-}
-
-export interface IPAddressClaimReference {
-  name: string;
-}
-
-export interface IPPoolReference {
-  name: string;
-  kind: string;
-  apiGroup: string;
-}
-
-export class IPAddress extends Renderer.K8sApi.LensExtensionKubeObject<Metadata, never, IPAddressSpec> {
-  declare kind: "IPAddress";
-  declare apiVersion: "ipam.cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "IPAddress";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/ipam.cluster.x-k8s.io/v1beta2/ipaddresses";
-
-  static readonly crd: CRD = {
-    apiVersions: ["ipam.cluster.x-k8s.io/v1beta2"],
-    plural: "ipaddresses",
-    singular: "ipaddress",
-  };
-}
-
-export class IPAddressApi extends Renderer.K8sApi.KubeApi<IPAddress> {}
-export class IPAddressStore extends Renderer.K8sApi.KubeObjectStore<IPAddress, IPAddressApi> {}
-
 // The Deployments that carry the label of a provider, at `apps/v1`, which the read of the providers reads for the
 // availability of the controller of each provider (SPEC-0006, P3, P10): decided by the maintainer on 2026-11-29, the
 // label and the availability alone; decided under the delegation for M1 on 2026-11-30, the identity of the object read.
@@ -592,3 +534,5 @@ export const TREE_MODELS = [
   IPAddressClaim,
   IPAddress,
 ] as const;
+
+export type TreeModel = (typeof TREE_MODELS)[number];

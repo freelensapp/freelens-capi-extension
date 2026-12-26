@@ -21,13 +21,17 @@ import {
   isClusterApiKind,
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
+  poolReferenceOf,
   providerTemplateReferencesOf,
+  resolvePool,
   resolveReference,
 } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
 import { MachineHealthCheck } from "../api/context/context-models";
+import { IPAddress } from "../api/ip-address/ip-address-v1beta2";
+import { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
@@ -37,9 +41,9 @@ import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type { KubeObjectData } from "../../common/status/index";
 import type { KindDescriptor, KindFeeds } from "../../common/views/read-state";
-import type { ContractReference, ResolvedReference } from "../../common/views/references";
+import type { ContractReference, ResolvedPool, ResolvedReference } from "../../common/views/references";
 import type { TenantGate } from "../../common/views/tenant";
-import type { ContextModel } from "../api/context/context-models";
+import type { ContextModel, TreeModel } from "../api/context/context-models";
 import type { DefinitionReads } from "./definitions";
 import type { HostStore } from "./store-adapter";
 
@@ -159,6 +163,18 @@ export function clusterClassesKind(store: AnyStore): ReadKind & { readonly store
   };
 }
 
+// The IPAddressClaims as the rows of their page (SPEC-0015, P1).
+export function ipAddressClaimsKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: IPAddressClaim.kind,
+    noun: "IPAddressClaims",
+    feeds: "rows",
+    group: "ipam.cluster.x-k8s.io",
+    resource: IPAddressClaim.crd.plural,
+  };
+}
+
 export interface ContextKinds {
   readonly machines: ReadKind;
   readonly machineSets: ReadKind;
@@ -229,6 +245,13 @@ export function machineObjectKinds(
   return providerKinds(references, definitions, "machine-objects");
 }
 
+// The store of the host for a kind of a provider at a version, when the host registered an API for it.
+function storeOfKind(kind: string, apiVersion: string): AnyStore | undefined {
+  const api = Renderer.K8sApi.apiManager.getApiByKind(kind, apiVersion);
+
+  return api === undefined ? undefined : (Renderer.K8sApi.apiManager.getStore(api) as AnyStore | undefined);
+}
+
 function providerKinds(
   references: readonly ContractReference[],
   definitions: DefinitionReads,
@@ -242,13 +265,8 @@ function providerKinds(
     if (kinds.has(id)) continue;
 
     const resolution = resolveReference(reference, definitions.readOf(reference.apiGroup, reference.kind));
-    let store: AnyStore | undefined;
+    const store = resolution.state === "resolved" ? storeOfKind(reference.kind, resolution.apiVersion) : undefined;
 
-    if (resolution.state === "resolved") {
-      const api = Renderer.K8sApi.apiManager.getApiByKind(reference.kind, resolution.apiVersion);
-
-      store = api === undefined ? undefined : (Renderer.K8sApi.apiManager.getStore(api) as AnyStore | undefined);
-    }
     kinds.set(id, {
       ...descriptorOf(
         store,
@@ -395,7 +413,7 @@ export interface MachinePageKinds {
 }
 
 // A kind of Cluster API that a page reads through its model, with what it feeds there.
-function modelKind(model: ContextModel, noun: string, feeds: KindFeeds): ReadKind {
+function modelKind(model: ContextModel | TreeModel, noun: string, feeds: KindFeeds): ReadKind {
   return descriptorOf(
     storeOfModel(model),
     model.kind,
@@ -843,4 +861,81 @@ export function clusterClassPageKinds(
   const readKinds = [clusters, ...templates.values()];
 
   return { clusters, templates, readKinds, stores: uniqueStores([clusterClassesKind(classStore), ...readKinds]) };
+}
+
+// A kind of pool that the claims of their page name, resolved by the rule of a pool (SPEC-0015, P4). It has no store
+// while its definition is not read, and none for a kind with no namespace, which the page does not read ("Notes and
+// deviations").
+export interface PoolKind extends ReadKind {
+  readonly resolution: ResolvedPool;
+}
+
+// What the page of the IP addresses reads beside its rows (SPEC-0015, "What the views read"), the store of each once, in
+// the order of the page (SPEC-0004, P19):
+//
+// - the Clusters, as the context of the model of a claim, for its pause and the floor of its wait, and for the link of
+//   the Cluster column (P5);
+// - the IPAddresses, joined in the rows and held by the notice (P8, P9);
+// - the Machines, one of which names the owner of a claim (P5), and which no model of a claim takes;
+// - the kinds of pool that the claims read name, each through its definition (P4).
+//
+// It names no MachineHealthCheck and no other kind of the context, which no rule of the model of a claim reads
+// (SPEC-0003, "What it takes and returns"), no Secret and no KubeadmConfig ("Safety").
+export interface IPAddressPageKinds {
+  // The kinds of pool that the claims name, by `group/kind`, sorted, for the GET of the definitions that the store of
+  // definitions does not give (SPEC-0004, P3).
+  readonly referenceIds: readonly string[];
+  readonly clusters: ReadKind;
+  readonly addresses: ReadKind;
+  readonly machines: ReadKind;
+  readonly pools: ReadonlyMap<string, PoolKind>;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+// The claims are those that the page read, in the namespaces that it has loaded, whatever a filter of the list shows of
+// them, so that a filter changes no store.
+export function ipAddressPageKinds(
+  items: readonly KubeObjectData[],
+  claimStore: PageStore,
+  definitions: DefinitionReads,
+): IPAddressPageKinds {
+  const references = new Map<string, ContractReference>();
+
+  for (const claim of items) {
+    const reference = poolReferenceOf(claim);
+
+    // No kind of Cluster API is a pool, whatever a claim names, so none is read for one ("Safety").
+    if (reference === undefined || isClusterApiKind(reference.apiGroup, reference.kind)) continue;
+    references.set(`${reference.apiGroup}/${reference.kind}`, reference);
+  }
+
+  const clusters = contextClustersKind("claim-clusters");
+  const addresses = modelKind(IPAddress, "IPAddresses", "claim-addresses");
+  const machines = modelKind(Machine, "Machines", "claim-machines");
+  const pools = new Map([...references].map(([id, reference]) => [id, poolKind(reference, definitions)]));
+  const readKinds = [clusters, addresses, machines, ...pools.values()];
+
+  return {
+    referenceIds: [...references.keys()].sort(),
+    clusters,
+    addresses,
+    machines,
+    pools,
+    readKinds,
+    stores: uniqueStores([ipAddressClaimsKind(claimStore), ...readKinds]),
+  };
+}
+
+// The kind of a pool, through its definition, with the store that the host has for it at the version of P4.
+function poolKind(reference: ContractReference, definitions: DefinitionReads): PoolKind {
+  const { apiGroup, kind } = reference;
+  const resolution = resolvePool(reference, definitions.readOf(apiGroup, kind));
+  const resolved = resolution.state === "resolved" ? resolution : undefined;
+  const store = resolved?.namespaced === true ? storeOfKind(kind, resolved.apiVersion) : undefined;
+
+  return {
+    ...descriptorOf(store, kind, `${kind} objects`, "claim-pools", apiGroup, resolved?.plural ?? kind.toLowerCase()),
+    resolution,
+  };
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { providerRows } from "../../../common/views/provider-rows";
 import { ClusterClass } from "../cluster-class/cluster-class-v1beta2";
+import { IPAddress } from "../ip-address/ip-address-v1beta2";
+import { IPAddressClaim } from "../ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
@@ -17,8 +19,6 @@ import {
   ControlPlaneProvider,
   CoreProvider,
   InfrastructureProvider,
-  IPAddress,
-  IPAddressClaim,
   IPAMProvider,
   KubeadmConfig,
   KubeadmConfigTemplate,

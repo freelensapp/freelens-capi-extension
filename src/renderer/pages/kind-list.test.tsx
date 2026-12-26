@@ -13,6 +13,7 @@ import {
   ClusterChip,
   KindChip,
   KindListModel,
+  kindAvailabilityWords,
   LinesCellView,
   ReferenceCellView,
   useKindListReads,
@@ -67,6 +68,33 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe("what a state before the list says (SPEC-0004, P20)", () => {
+  const wordsOf = (...asked: Parameters<typeof kindAvailabilityWords>) => {
+    const { container, unmount } = render(<div>{kindAvailabilityWords(...asked)}</div>);
+    const said = { text: container.textContent, served: container.querySelector("code")?.textContent };
+
+    unmount();
+    return said;
+  };
+
+  it.each([
+    [undefined, "cluster.x-k8s.io/v1beta2"],
+    ["ipam.cluster.x-k8s.io", "ipam.cluster.x-k8s.io/v1beta2"],
+  ])(
+    "names the group of the kind, that of the Clusters when the page gives none: %s (SPEC-0015, Two pages)",
+    (group, served) => {
+      expect(wordsOf({ state: "not-installed" }, "Kind", "Kinds", group)).toEqual({
+        text: `Cluster API is not installed in this cluster: it serves no Kind at ${served}`,
+        served,
+      });
+      expect(wordsOf({ state: "older", versions: ["v1beta1", "v1alpha1"] }, "Kind", "Kinds", group)).toEqual({
+        text: `This cluster serves Kinds at v1beta1, v1alpha1 alone, which this extension does not read: it reads ${served}, which came with Cluster API v1.11`,
+        served,
+      });
+    },
+  );
 });
 
 describe("the reads of the page of a list", () => {

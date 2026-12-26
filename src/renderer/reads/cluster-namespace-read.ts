@@ -121,10 +121,6 @@ import {
   ClusterResourceSetBinding,
   ClusterResourceSetBindingStore,
   ClusterResourceSetStore,
-  IPAddress,
-  IPAddressClaim,
-  IPAddressClaimStore,
-  IPAddressStore,
   KubeadmConfig,
   KubeadmConfigStore,
   KubeadmConfigTemplate,
@@ -132,6 +128,8 @@ import {
   MachineHealthCheck,
   MachineHealthCheckStore,
 } from "../api/context/context-models";
+import { IPAddress, IPAddressStore } from "../api/ip-address/ip-address-v1beta2";
+import { IPAddressClaim, IPAddressClaimStore } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import {
   KubeadmControlPlane,
   KubeadmControlPlaneStore,

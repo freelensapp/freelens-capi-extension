@@ -3449,3 +3449,17 @@ No question is open.
     case before them read; and its case 14 opens the details of a class as well
     (SPEC-0012, "Notes and deviations"). The limit of the step of that session
     does not change.
+- Amended by SPEC-0015, in its second pull request, as its "Changes to the
+  approved specs" says, for P3: the read of a definition gives, beside the
+  contract label and the plural, the versions of the kind, each with whether it
+  is served and whether it is the one stored, and whether its objects have a
+  namespace. Both serve the pools of the page of the IP addresses alone
+  (SPEC-0015, P4), whose definition may carry no contract label; the control
+  plane and the infrastructure cluster of a Cluster keep the rule of P3, and a
+  definition of theirs with no label still leaves the reference as text. The
+  definitions are read as before, from the store of the host or with one GET by
+  name, which now goes out for the kinds of the pools that the claims name too.
+  For P18: the pool of an IPAddressClaim whose kind has no namespace is a link by
+  its definition alone, though no store of the page holds it, and its tooltip
+  says that the page does not read it (SPEC-0015, P4, "Notes and deviations").
+  Every other pool of that page follows P18.

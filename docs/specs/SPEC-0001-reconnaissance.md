@@ -4026,3 +4026,14 @@ healthy and rolling out, or unhealthy and provisioning.
   and when one still fails the manager ends
   (core/reconcilers/extensionconfig/warmup.go; SPEC-0015, fact 10). The two
   other cases of R2.37 stand.
+- Amended by SPEC-0015, with its second pull request, on 2026-12-26: A2 has one
+  rule more, for the pool that an IPAddressClaim names. Its reference gives a
+  group, a kind and a name, and the contract of the IPAM providers asks for no
+  contract label on the definition of a pool (SPEC-0015, fact 6). When that
+  definition carries none, the version is its storage version when it is served,
+  else the served version of the highest priority, in the order of Kubernetes,
+  the one that the host reads (SPEC-0015, P4). A label that is there decides, as
+  for every other kind of a provider, also when it names no version that the
+  extension knows, and the pool is then text; the label of a contract older than
+  `v1beta1` counts as none, as it does everywhere. That version is thereby one that
+  A2 names, for the last point of A3. The rule reaches no kind but a pool.

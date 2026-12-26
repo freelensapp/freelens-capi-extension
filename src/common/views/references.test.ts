@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fixtureSet, STATES } from "../../../test/fixture-sets";
+import { ipamPoolDefinitions } from "../../../e2e/scripts/manifests.mts";
+import { parseDocuments } from "../../../e2e/scripts/yaml.mts";
+import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { POOL_DEFINITIONS } from "../../../test/view-sources";
 import {
   classReferenceOf,
   classTemplateRuleOf,
@@ -18,14 +21,16 @@ import {
   machineReferencesOf,
   objectReferenceOf,
   opensInTree,
+  poolReferenceOf,
   providerTemplateReferencesOf,
+  resolvePool,
   resolveReference,
   targetReadOf,
   templateReferencesOf,
 } from "./references";
 
 import type { ClusterObject, KubeObjectData } from "../status/index";
-import type { DefinitionData } from "./references";
+import type { DefinitionData, DefinitionVersion } from "./references";
 
 // The cases of SPEC-0004, "Tests", "Unit", `references.test.ts` (P3): the version of a reference of the contract, from
 // the labels of the definition of its kind, which the release of Cluster API v1.14.4 gives its kubeadm and
@@ -767,5 +772,187 @@ describe("the rule of a template that a class names (SPEC-0012, P8)", () => {
     ["infrastructure.cluster.x-k8s.io/v1beta2", "KubeadmConfigTemplate", "provider"],
   ])("of a %s %s is %s", (apiVersion, kind, rule) => {
     expect(classTemplateRuleOf(apiVersion, kind)).toBe(rule);
+  });
+});
+
+describe("the pool of an IPAddressClaim (SPEC-0015, P4)", () => {
+  const GROUP = "ipam.example.test";
+  const poolRef = { apiGroup: GROUP, kind: "ExamplePool", name: "blue" };
+
+  function pools(changes: Partial<DefinitionData> = {}): DefinitionData {
+    return {
+      name: `examplepools.${GROUP}`,
+      group: GROUP,
+      kind: "ExamplePool",
+      plural: "examplepools",
+      labels: undefined,
+      versions: [],
+      namespaced: true,
+      ...changes,
+    };
+  }
+
+  // A version of a definition from its name, with `stored` for the storage version and `gone` for one not served.
+  function versions(...names: readonly string[]): DefinitionVersion[] {
+    return names.map((name) => ({
+      name: name.split(" ")[0],
+      served: !name.includes("gone"),
+      storage: name.includes("stored"),
+    }));
+  }
+
+  const versionOf = (definition: DefinitionData) => {
+    const resolution = resolvePool(poolRef, { state: "read", definition });
+
+    return resolution.state === "resolved" ? resolution.apiVersion : resolution;
+  };
+
+  it("takes the version of the contract label, whatever the storage version is, as every other reference", () => {
+    const definition = pools({
+      labels: { "cluster.x-k8s.io/v1beta2": "v1alpha2", "cluster.x-k8s.io/provider": "ipam-example" },
+      versions: versions("v1alpha1 stored", "v1alpha2", "v1"),
+    });
+
+    expect(resolvePool(poolRef, { state: "read", definition })).toEqual({
+      state: "resolved",
+      reference: poolRef,
+      apiVersion: `${GROUP}/v1alpha2`,
+      plural: "examplepools",
+      contract: "v1beta2",
+      provider: "ipam-example",
+      namespaced: true,
+    });
+  });
+
+  it("takes the storage version of a definition with no contract label, and not the served one of the highest priority, with no contract and with the provider that it names", () => {
+    const definition = pools({
+      labels: { "cluster.x-k8s.io/provider": "ipam-example" },
+      versions: versions("v1", "v1alpha1 stored"),
+    });
+
+    expect(resolvePool(poolRef, { state: "read", definition })).toEqual({
+      state: "resolved",
+      reference: poolRef,
+      apiVersion: `${GROUP}/v1alpha1`,
+      plural: "examplepools",
+      contract: undefined,
+      provider: "ipam-example",
+      namespaced: true,
+    });
+    // An empty label is none, as the parser of the label reads it.
+    expect(versionOf({ ...definition, labels: { "cluster.x-k8s.io/v1beta2": "" } })).toBe(`${GROUP}/v1alpha1`);
+  });
+
+  it("takes the served version of the highest priority when the storage version is not served", () => {
+    expect(versionOf(pools({ versions: versions("v1alpha1 stored gone", "v1beta1", "v1beta2", "v1alpha2") }))).toBe(
+      `${GROUP}/v1beta2`,
+    );
+  });
+
+  it("gives no version when the cluster serves none", () => {
+    expect(versionOf(pools({ versions: versions("v1 stored gone", "v1beta1 gone") }))).toEqual({
+      state: "unresolved",
+      reference: poolRef,
+      reason: "version-not-served",
+      failure: undefined,
+    });
+  });
+
+  it("does not fall back from a contract label that names no version that the extension knows", () => {
+    expect(
+      versionOf(pools({ labels: { "cluster.x-k8s.io/v1beta2": "next" }, versions: versions("v1 stored") })),
+    ).toMatchObject({ state: "unresolved", reason: "no-known-version" });
+  });
+
+  it("says that a kind has no namespace, by either rule", () => {
+    const definition = pools({ namespaced: false, versions: versions("v1 stored") });
+    const labelled = { ...definition, labels: { "cluster.x-k8s.io/v1beta2": "v1" } };
+
+    for (const each of [definition, labelled]) {
+      expect(resolvePool(poolRef, { state: "read", definition: each })).toMatchObject({
+        apiVersion: `${GROUP}/v1`,
+        namespaced: false,
+      });
+    }
+  });
+
+  it.each([
+    [{ state: "pending" } as const, { state: "pending", reference: poolRef }],
+    [{ state: "not-served" } as const, { state: "unresolved", reason: "not-served", failure: undefined }],
+    [
+      { state: "refused", failure: { refused: true, message: "forbidden" } } as const,
+      { state: "unresolved", reason: "definition-refused", failure: { refused: true, message: "forbidden" } },
+    ],
+    [
+      { state: "failed", failure: { refused: false, message: "reset" } } as const,
+      { state: "unresolved", reason: "definition-failed", failure: { refused: false, message: "reset" } },
+    ],
+  ])("says why with a definition that is not read: %o", (read, expected) => {
+    expect(resolvePool(poolRef, read)).toMatchObject(expected);
+  });
+
+  it("reaches no kind but a pool: another reference to a kind with no contract label has no version still", () => {
+    const definition = pools({ versions: versions("v1 stored") });
+
+    expect(versionOf(definition)).toBe(`${GROUP}/v1`);
+    expect(resolveReference(poolRef, { state: "read", definition })).toEqual({
+      state: "unresolved",
+      reference: poolRef,
+      reason: "no-known-version",
+      failure: undefined,
+    });
+  });
+
+  it("is named by a group, a kind and a name; one with an empty group names no kind (fact 6)", () => {
+    const claim = (spec: unknown) => ({ kind: "IPAddressClaim", metadata: {}, spec }) as KubeObjectData;
+
+    expect(poolReferenceOf(claim({ poolRef }))).toEqual(poolRef);
+    expect(poolReferenceOf(claim({ poolRef: { ...poolRef, apiGroup: "" } }))).toBeUndefined();
+    expect(poolReferenceOf(claim({}))).toBeUndefined();
+    for (const object of ofKind<KubeObjectData>(fixtureSet("ip-addresses"), "IPAddress")) {
+      expect(poolReferenceOf(object)).toEqual((object.spec as { poolRef: unknown }).poolRef);
+    }
+  });
+
+  it("resolves the two kinds of the test environment to v1alpha1, one by its label and one by its storage version", () => {
+    const definitions = ipamPoolDefinitions().flatMap((text) =>
+      parseDocuments(text).map((object) => definitionOf(object as unknown as KubeObjectData) as DefinitionData),
+    );
+
+    expect(definitions.map((each) => [each.kind, each.versions, each.namespaced])).toEqual([
+      ["AddressPool", [{ name: "v1alpha1", served: true, storage: true }], true],
+      [
+        "PrefixPool",
+        [
+          { name: "v1alpha1", served: true, storage: true },
+          { name: "v1beta1", served: true, storage: false },
+        ],
+        true,
+      ],
+    ]);
+    for (const definition of definitions) {
+      const reference = { apiGroup: definition.group, kind: definition.kind, name: "ready" };
+      const resolution = resolvePool(reference, { state: "read", definition });
+      const ofTests = definitionOf(POOL_DEFINITIONS[definition.kind as keyof typeof POOL_DEFINITIONS]);
+
+      expect(resolution).toMatchObject({
+        apiVersion: `${definition.group}/v1alpha1`,
+        contract: definition.kind === "AddressPool" ? "v1beta2" : undefined,
+      });
+      // The definitions that the other cases take give the same answer.
+      expect(resolvePool(reference, { state: "read", definition: ofTests as DefinitionData })).toEqual(resolution);
+    }
+  });
+
+  it("reads the versions and the scope of a definition, a version with no name left out and a missing field as false", () => {
+    const object = definition(`examplepools.${GROUP}`, GROUP, "ExamplePool");
+    const read = (spec: Record<string, unknown>) =>
+      definitionOf({ ...object, spec: { ...(object.spec as Record<string, unknown>), ...spec } });
+
+    expect(read({ versions: [{ name: "v1", served: true }, { served: true }, "v2"] })?.versions).toEqual([
+      { name: "v1", served: true, storage: false },
+    ]);
+    expect(definitionOf(object)?.versions).toEqual([]);
+    expect([read({ scope: "Cluster" })?.namespaced, read({})?.namespaced]).toEqual([false, true]);
   });
 });

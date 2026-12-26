@@ -566,6 +566,28 @@ const CLUSTER_CLASS_READS: readonly ModulePart[] = [
   },
 ];
 
+// The same rule for the page of the IP addresses (SPEC-0015, "Safety"): the page, what it takes of `kind-list.tsx`, its
+// notice, its drawer with the shell that it takes, and the part of `page-stores.ts` that names its kinds name no
+// KubeadmConfig kind for a list and follow no reference of a Machine or of a pool of Machines; and they name no Secret
+// and no MachineHealthCheck, which no rule of the model of a claim reads ("What the views read"). What the page reads of
+// a provider is the pool that a claim names, which the cases of `reads/page-stores.test.ts` and of
+// `pages/ip-addresses-page-v1beta2.test.tsx` prove by behaviour.
+const IP_ADDRESS_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "ip-addresses-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "pages", "unclaimed-addresses.tsx"), references: false },
+  { module: join("renderer", "details", "ip-address-claim-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function ipAddressPageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
+const UNREAD_BY_IP_ADDRESSES = /\bMachineHealthCheck(?:Store)?\b|\bSecrets?\b|["'`](?:secrets|machinehealthchecks)\b/;
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -934,6 +956,29 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
     expect(code).not.toMatch(EVERY_POOL_REFERENCE);
   });
+
+  it.each(
+    IP_ADDRESS_READS.map((part) => [
+      part.from === undefined ? part.module : `${part.module}, ${part.from.replace(/^export |\($/g, "")}`,
+      part,
+    ]),
+  )(
+    "are named for a list nowhere in the page of the IP addresses, and neither are the Secrets and the MachineHealthChecks (SPEC-0015, Safety): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      expect(code).not.toMatch(UNREAD_BY_IP_ADDRESSES);
+    },
+  );
+
+  it.each(["storeOfModel(MachineHealthCheck)", 'store("secrets")', "Renderer.K8sApi.Secret"])(
+    "sees a read that the page of the IP addresses never makes: %s",
+    (line) => expect(UNREAD_BY_IP_ADDRESSES.test(line)).toBe(true),
+  );
 
   it("are left out of the references by which those reads find what a MachinePool names, which the tree keeps (SPEC-0010, P11)", () => {
     const pool = {

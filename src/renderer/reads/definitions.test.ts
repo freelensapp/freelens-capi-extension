@@ -1,6 +1,6 @@
 import { observable, runInAction } from "mobx";
 import { describe, expect, it, vi } from "vitest";
-import { DEFINITIONS } from "../../../test/host-stores";
+import { DEFINITIONS, hostObject } from "../../../test/host-stores";
 import { DefinitionReads } from "./definitions";
 
 import type { Renderer } from "@freelensapp/extensions";
@@ -64,6 +64,29 @@ describe("the definitions of the references (P3)", () => {
     await vi.waitFor(() => expect(reads.readOf(KCP.group, KCP.kind).state).toBe("read"));
 
     expect(get.mock.calls).toEqual([[KCP_DEFINITION]]);
+  });
+
+  it("give, from a GET as from the store, the versions and the scope of a definition, for the version of a pool (SPEC-0015, P4)", async () => {
+    const versions = [
+      { name: "v1alpha1", served: false, storage: true },
+      { name: "v1", served: true, storage: false },
+    ];
+    const { host: definitionsHost, get } = host({ isLoaded: false, failedLoading: true, items: [] });
+    const reads = new DefinitionReads(definitionsHost);
+    const { kind, group } = KCP;
+    const object = hostObject({
+      ...DEFINITIONS[1],
+      spec: { group, names: { kind, plural: "kubeadmcontrolplanes" }, scope: "Cluster", versions },
+    }) as unknown as HostObject;
+    const read = { state: "read", definition: { versions, namespaced: false } };
+
+    get.mockResolvedValueOnce(object);
+    reads.request([KCP]);
+    await vi.waitFor(() => expect(reads.readOf(group, kind)).toMatchObject(read));
+
+    const stored = host({ isLoaded: true, failedLoading: false, items: [object] });
+
+    expect(new DefinitionReads(stored.host).readOf(group, kind)).toMatchObject(read);
   });
 
   it("say refused for a GET that the cluster refuses, and not served for a kind with no API, which it never asks for", async () => {

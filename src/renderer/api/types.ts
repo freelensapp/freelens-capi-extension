@@ -39,6 +39,14 @@ export interface V1Beta1Condition {
   message?: string;
 }
 
+// The pool that an IPAddressClaim and an IPAddress name, in their namespace: its name, its kind and its group, with no
+// version (api/ipam/v1beta2/ipaddress_types.go:63-88).
+export interface IPPoolReference {
+  name: string;
+  kind: string;
+  apiGroup: string;
+}
+
 // The polarity of a condition that a gate names (api/core/v1beta2/cluster_types.go:524-536).
 export type ConditionPolarity = "Positive" | "Negative";
 

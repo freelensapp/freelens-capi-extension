@@ -5,6 +5,7 @@
 import { classTemplateKey, providerTemplatesOf } from "../src/common/views/cluster-class-details";
 import { indexContext } from "../src/common/views/context";
 import { NO_READS, reduceReads } from "../src/common/views/read-state";
+import { definitionOf, resolvePool } from "../src/common/views/references";
 import { DefinitionReads } from "../src/renderer/reads/definitions";
 import { CAPTURE, fixtureSet } from "./fixture-sets";
 import { hostObject } from "./host-stores";
@@ -16,7 +17,7 @@ import type { ClassTemplateObjects } from "../src/common/views/cluster-class-det
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
 import type { ProvidersObjects } from "../src/common/views/providers";
 import type { KindDescriptor, KindFeeds, ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
-import type { ResolvedReference } from "../src/common/views/references";
+import type { DefinitionRead, ResolvedPool, ResolvedReference } from "../src/common/views/references";
 import type { TenantGate } from "../src/common/views/tenant";
 import type { ClusterClassSource } from "../src/renderer/details/cluster-class-details";
 import type { ClusterSource } from "../src/renderer/reads/cluster-source";
@@ -308,5 +309,124 @@ export function classSourceOf(objects: readonly HostObject[], options: ClassSour
       { ...descriptorOf("clusters"), feeds: "class-clusters" },
       ...kinds,
     ],
+  };
+}
+
+// The kinds that the page of the IP addresses reads (SPEC-0015, "What the views read"), by the key of their store, with
+// the two kinds of pool of the set `ip-addresses`.
+export const POOL_GROUP = "ipam.test-environment.freelens.app";
+
+export const IPAM_KEYS = {
+  clusters: "/apis/cluster.x-k8s.io/v1beta2/clusters",
+  machines: "/apis/cluster.x-k8s.io/v1beta2/machines",
+  claims: "/apis/ipam.cluster.x-k8s.io/v1beta2/ipaddressclaims",
+  addresses: "/apis/ipam.cluster.x-k8s.io/v1beta2/ipaddresses",
+  addressPools: `/apis/${POOL_GROUP}/v1alpha1/addresspools`,
+  prefixPools: `/apis/${POOL_GROUP}/v1alpha1/prefixpools`,
+} as const;
+
+export type IpamKind = keyof typeof IPAM_KEYS;
+
+// The definitions of the two kinds of pool, as the cluster of the definitions has them (`ipamPoolDefinitions` of
+// `e2e/scripts/manifests.mts`, which the cases of P4 read): AddressPool with a contract label, PrefixPool with none and
+// a storage version that is not the served one of the highest priority.
+function poolDefinition(kind: string, labels: Record<string, string>, versions: readonly string[]): KubeObjectData {
+  const plural = `${kind.toLowerCase()}s`;
+
+  return {
+    apiVersion: "apiextensions.k8s.io/v1",
+    kind: "CustomResourceDefinition",
+    metadata: { name: `${plural}.${POOL_GROUP}`, labels },
+    spec: {
+      group: POOL_GROUP,
+      names: { kind, plural },
+      scope: "Namespaced",
+      versions: versions.map((name, index) => ({ name, served: true, storage: index === 0 })),
+    },
+  };
+}
+
+export const POOL_DEFINITIONS = {
+  AddressPool: poolDefinition("AddressPool", { "cluster.x-k8s.io/v1beta2": "v1alpha1" }, ["v1alpha1"]),
+  PrefixPool: poolDefinition("PrefixPool", {}, ["v1alpha1", "v1beta1"]),
+} as const;
+
+export interface IpamOptions {
+  // The kinds whose load has not ended, those refused in every namespace of their load, and those with no store.
+  readonly pending?: readonly IpamKind[];
+  readonly held?: readonly IpamKind[];
+  readonly notServed?: readonly IpamKind[];
+  // The namespaces that the page read, those of the objects by default, and those that the filter selects.
+  readonly loaded?: readonly string[];
+  readonly filter?: readonly string[];
+  // What the read of the providers holds, its Deployments read with none not available by default.
+  readonly providers?: ProvidersObjects;
+  // The read of the definition of a kind of pool, by its kind, in the place of `POOL_DEFINITIONS`; `not-served` for any
+  // kind that neither names.
+  readonly definitions?: Readonly<Record<string, DefinitionRead>>;
+}
+
+// What the page of the IP addresses gives the context for these objects: the kinds that it reads, the pools by the kinds
+// that the claims name, each resolved by its definition, and no other kind of the context.
+export function ipamObjectsOf(objects: readonly KubeObjectData[], options: IpamOptions = {}): ContextObjects {
+  const loaded = options.loaded ?? [...new Set(objects.map((object) => object.metadata.namespace ?? ""))].sort();
+  const events: ReadEvent[] = [
+    { type: "filter-changed", namespaces: [...(options.filter ?? loaded)], selectedAll: false },
+  ];
+
+  for (const [id, name] of (Object.keys(IPAM_KEYS) as IpamKind[]).entries()) {
+    const kind = IPAM_KEYS[name];
+
+    events.push({ type: "load-started", kind, id, namespaces: [...loaded] });
+    if (options.pending?.includes(name)) continue;
+    if (options.held?.includes(name)) {
+      events.push({ type: "load-failed", kind, id, failure: { refused: true, message: `${name} is forbidden` } });
+    }
+    events.push({ type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: CAPTURE });
+  }
+
+  const of = (name: IpamKind, kind: string): KindObjects<never> => ({
+    key: options.notServed?.includes(name) ? undefined : IPAM_KEYS[name],
+    items: objects.filter((object) => object.kind === kind) as never[],
+  });
+  const none = { key: undefined, items: [] };
+  const definitions: Record<string, DefinitionRead> = {
+    ...Object.fromEntries(
+      Object.entries(POOL_DEFINITIONS).map(([kind, object]) => {
+        const definition = definitionOf(object);
+
+        return [kind, definition === undefined ? { state: "pending" } : { state: "read", definition }];
+      }),
+    ),
+    ...options.definitions,
+  };
+  const pools = new Map<string, KindObjects & { readonly resolution: ResolvedPool }>();
+
+  for (const claim of objects.filter((object) => object.kind === "IPAddressClaim")) {
+    const { apiGroup, kind, name } = (claim.spec as { poolRef: { apiGroup: string; kind: string; name: string } })
+      .poolRef;
+
+    if (apiGroup === "") continue;
+
+    const resolution = resolvePool({ apiGroup, kind, name }, definitions[kind] ?? { state: "not-served" });
+    const read = resolution.state === "resolved" && resolution.namespaced;
+    const objectsOfKind =
+      kind === "AddressPool" ? of("addressPools", kind) : kind === "PrefixPool" ? of("prefixPools", kind) : none;
+
+    pools.set(`${apiGroup}/${kind}`, { ...(read ? objectsOfKind : none), resolution });
+  }
+
+  return {
+    reads: events.reduce(reduceReads, NO_READS),
+    clusters: of("clusters", "Cluster"),
+    machines: of("machines", "Machine"),
+    machineSets: none,
+    machineDeployments: none,
+    machinePools: none,
+    healthChecks: none,
+    clusterClasses: none,
+    providers: options.providers ?? READ_NO_DEPLOYMENT,
+    controlPlanes: new Map(),
+    ipam: { claims: of("claims", "IPAddressClaim"), addresses: of("addresses", "IPAddress"), pools },
   };
 }

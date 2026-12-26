@@ -43,12 +43,12 @@ import { ClusterClassStore } from "../api/cluster-class/cluster-class-v1beta2";
 import {
   ClusterResourceSetBindingStore,
   ClusterResourceSetStore,
-  IPAddressClaimStore,
-  IPAddressStore,
   KubeadmConfigStore,
   KubeadmConfigTemplateStore,
   MachineHealthCheckStore,
 } from "../api/context/context-models";
+import { IPAddressStore } from "../api/ip-address/ip-address-v1beta2";
+import { IPAddressClaimStore } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlaneStore } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { MachineStore } from "../api/machine/machine-v1beta2";
 import { MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";

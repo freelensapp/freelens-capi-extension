@@ -17,6 +17,7 @@ import { entryBeforeOpening, extensionName, extensionPageAddress } from "../../i
 import { host } from "../../test/freelens-extensions";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
+import { IPAddressClaim } from "./api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
@@ -26,6 +27,7 @@ import CapiRenderer, {
   CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
   CONTROL_PLANES_PAGE,
+  IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
@@ -47,6 +49,7 @@ import type * as ClusterClassesModule from "./pages/cluster-classes-page-v1beta2
 import type * as TreeModule from "./pages/cluster-tree-page";
 import type * as PageModule from "./pages/clusters-page-v1beta2";
 import type * as ControlPlanesModule from "./pages/control-planes-page";
+import type * as IPAddressesModule from "./pages/ip-addresses-page-v1beta2";
 import type * as MachineDeploymentsModule from "./pages/machine-deployments-page-v1beta2";
 import type * as MachinePoolsModule from "./pages/machine-pools-page-v1beta2";
 import type * as MachineSetsModule from "./pages/machine-sets-page-v1beta2";
@@ -154,6 +157,20 @@ vi.mock("./pages/control-planes-page", async (importOriginal) => {
   };
 });
 
+const ipAddressesProps = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("./pages/ip-addresses-page-v1beta2", async (importOriginal) => {
+  const actual = await importOriginal<typeof IPAddressesModule>();
+
+  return {
+    ...actual,
+    IPAddressesPage: (props: IPAddressesModule.IPAddressesPageProps) => {
+      ipAddressesProps.push(props);
+      return <actual.IPAddressesPage {...props} />;
+    },
+  };
+});
+
 vi.mock("./pages/machine-pools-page-v1beta2", async (importOriginal) => {
   const actual = await importOriginal<typeof MachinePoolsModule>();
 
@@ -239,12 +256,15 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // parameter `details` alone (P7); the seventh child of the root entry, "Control Planes", at 70 (P6); the model of
 // KubeadmControlPlane in `customResources`; no panel of the control planes yet, and no page, no entry and no model of
 // the KubeadmControlPlaneTemplates (P13); and its two registrations among those of `PENDING_VIEWS`. And those of
-// SPEC-0012, "Tests", "Unit", for its second pull request: nine pages, the last that of the ClusterClasses with the
-// parameter `details` alone (P2); the last child of the root entry, "Cluster Classes", at 80 (P3); `customResources`
-// with its model; and the parameter `class` of the page of the Clusters (P4). For its third one: the panel of the
-// ClusterClasses, the last, at priority 250, registered as it is too and given the ways to the other views (P7, P9).
-// For its fifth one: the three registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk
-// (SPEC-0012, "The pass of SPEC-0007").
+// SPEC-0012, "Tests", "Unit", for its second pull request: the page of the ClusterClasses with the parameter `details`
+// alone (P2); the eighth child of the root entry, "Cluster Classes", at 80 (P3); `customResources` with its model; and
+// the parameter `class` of the page of the Clusters (P4). For its third one: the panel of the ClusterClasses, the last,
+// at priority 250, registered as it is too and given the ways to the other views (P7, P9). For its fifth one: the three
+// registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk (SPEC-0012, "The pass of
+// SPEC-0007"). And those of SPEC-0015, "Tests", "Unit", for its second pull request: ten pages, the last that of the IP
+// addresses with the parameters `cluster` and `details`; the last child of the root entry, "IP Addresses", at 120; the
+// model of IPAddressClaim in `customResources`, and never that of IPAddress; no panel of either yet; and its two
+// registrations among those of `PENDING_VIEWS`.
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({
@@ -283,7 +303,7 @@ afterEach(() => {
 });
 
 describe("the registrations of the renderer", () => {
-  it("register nine pages, the page of the Clusters, with the parameters details and class, given the extension from the registration", () => {
+  it("register ten pages, the page of the Clusters, with the parameters details and class, given the extension from the registration", () => {
     const renderer = extension();
     const { Page } = renderer.clusterPages[0].components;
     const params = { details: { get: () => "" } } as unknown as Sdk.Types.PageComponentProps["params"];
@@ -298,6 +318,7 @@ describe("the registrations of the renderer", () => {
       MACHINE_POOLS_PAGE,
       CONTROL_PLANES_PAGE,
       CLUSTER_CLASSES_PAGE,
+      IP_ADDRESSES_PAGE,
     ]);
     expect(CLUSTERS_PAGE).toBe("clusters");
     // The address of the Cluster whose details are open, and that of the ClusterClass whose Clusters alone the list
@@ -463,7 +484,7 @@ describe("the registrations of the renderer", () => {
     expect((controlPlanesProps[0] as ControlPlanesModule.ControlPlanesPageProps).extension).toBe(renderer);
   });
 
-  it("register the page of the ClusterClasses, last, with the parameter details alone, given the extension from the registration (SPEC-0012, P2; SPEC-0004, P6)", () => {
+  it("register the page of the ClusterClasses, with the parameter details alone, given the extension from the registration (SPEC-0012, P2; SPEC-0004, P6)", () => {
     const renderer = extension();
     const classes = renderer.clusterPages[8];
     const { Page } = classes.components;
@@ -482,6 +503,30 @@ describe("the registrations of the renderer", () => {
     expect((clusterClassesProps[0] as ClusterClassesModule.ClusterClassesPageProps).extension).toBe(renderer);
   });
 
+  it("register the page of the IP addresses, with the parameters cluster and details, given the extension from the registration (SPEC-0015, Two pages; SPEC-0008, P2; SPEC-0004, P6)", () => {
+    const renderer = extension();
+    const page = renderer.clusterPages.find(({ id }) => id === IP_ADDRESSES_PAGE);
+    const params = {
+      cluster: { get: () => "" },
+      details: { get: () => "" },
+    } as unknown as Sdk.Types.PageComponentProps["params"];
+
+    if (page === undefined) throw new Error("No page of the IP addresses");
+
+    const { Page } = page.components;
+
+    expect(IP_ADDRESSES_PAGE).toBe("ip-addresses");
+    // The address of the Cluster whose claims alone the list shows, and that of the claim whose details are open, each
+    // `<namespace>/<name>`, empty while none is.
+    expect(page.params).toEqual({ cluster: "", details: "" });
+
+    ipAddressesProps.length = 0;
+    render(<Page params={params} />);
+
+    expect(ipAddressesProps).toEqual([{ params, extension: renderer }]);
+    expect((ipAddressesProps[0] as IPAddressesModule.IPAddressesPageProps).extension).toBe(renderer);
+  });
+
   it.each([
     CLUSTERS_PAGE,
     TREE_PAGE,
@@ -492,6 +537,7 @@ describe("the registrations of the renderer", () => {
     MACHINE_POOLS_PAGE,
     CONTROL_PLANES_PAGE,
     CLUSTER_CLASSES_PAGE,
+    IP_ADDRESSES_PAGE,
   ])(
     "leave to the boundary of the host what the page %s throws, registered as it is, with none of the extension around it",
     (id) => {
@@ -532,17 +578,18 @@ describe("the registrations of the renderer", () => {
       MACHINE_POOLS_PAGE,
       CONTROL_PLANES_PAGE,
       CLUSTER_CLASSES_PAGE,
+      IP_ADDRESSES_PAGE,
     ]);
   });
 
-  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and eight children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachineSets fifth at 50, the MachinePools sixth at 60, the control planes seventh at 70, the ClusterClasses last at 80 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3)", () => {
+  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and nine children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachineSets fifth at 50, the MachinePools sixth at 60, the control planes seventh at 70, the ClusterClasses eighth at 80, the IP addresses last at 120 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0015, Two pages)", () => {
     const [root, ...children] = extension().clusterPageMenus;
 
     expect(root).toMatchObject({ id: ROOT_MENU, title: "Cluster API", target: { pageId: CLUSTERS_PAGE } });
     expect(root.components.Icon).toBeTypeOf("function");
     expect(root.parentId).toBeUndefined();
     expect(root.visible).toBeUndefined();
-    expect(children).toHaveLength(8);
+    expect(children).toHaveLength(9);
     expect(children[0]).toMatchObject({
       parentId: ROOT_MENU,
       title: "Management Cluster",
@@ -596,7 +643,7 @@ describe("the registrations of the renderer", () => {
       target: { pageId: CONTROL_PLANES_PAGE },
       orderNumber: 70,
     });
-    // The eighth child and the last, text only, with the order 80 (SPEC-0012, P3).
+    // The eighth child, text only, with the order 80 (SPEC-0012, P3).
     expect(children[7]).toMatchObject({
       id: CLUSTER_CLASSES_PAGE,
       parentId: ROOT_MENU,
@@ -604,7 +651,16 @@ describe("the registrations of the renderer", () => {
       target: { pageId: CLUSTER_CLASSES_PAGE },
       orderNumber: 80,
     });
-    expect(children.map((child) => child.orderNumber)).toEqual([10, 20, 30, 40, 50, 60, 70, 80]);
+    // The last child, text only, with the order 120, titled with what its page is for and not with a kind (SPEC-0015,
+    // "Two pages").
+    expect(children[8]).toMatchObject({
+      id: IP_ADDRESSES_PAGE,
+      parentId: ROOT_MENU,
+      title: "IP Addresses",
+      target: { pageId: IP_ADDRESSES_PAGE },
+      orderNumber: 120,
+    });
+    expect(children.map((child) => child.orderNumber)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 120]);
     for (const child of children) expect(child.components.Icon).toBeUndefined();
   });
 
@@ -627,6 +683,7 @@ describe("the registrations of the renderer", () => {
       MACHINE_POOLS_PAGE,
       CONTROL_PLANES_PAGE,
       CLUSTER_CLASSES_PAGE,
+      IP_ADDRESSES_PAGE,
     ];
 
     expect(extensionName).toBe(name);
@@ -641,7 +698,7 @@ describe("the registrations of the renderer", () => {
     expect(entryBeforeOpening(extensionPageAddress("clusters", "@freelensapp/other-extension"))).toBeUndefined();
   });
 
-  it("list in customResources the models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane and of ClusterClass, the kinds with a page, and no model of the context, nor of the KubeadmControlPlaneTemplates, which no page lists (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011, P13; SPEC-0012)", () => {
+  it("list in customResources the models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass and of IPAddressClaim, the kinds with a page, and no model of the context, nor of the KubeadmControlPlaneTemplates and of the IPAddresses, which no page lists (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011, P13; SPEC-0012; SPEC-0015, P1)", () => {
     expect(extension().customResources).toEqual([
       Cluster,
       Machine,
@@ -650,6 +707,7 @@ describe("the registrations of the renderer", () => {
       MachinePool,
       KubeadmControlPlane,
       ClusterClass,
+      IPAddressClaim,
     ]);
   });
 
@@ -684,7 +742,7 @@ describe("the registrations of the renderer", () => {
     expect(300 - (clusterClass.priority ?? 50)).toBe(50);
     // In the order of their entries of the sidebar. No panel of the MachineSets yet, which comes with the fifth pull
     // request of SPEC-0009 ("Pull requests", 5), nor of the KubeadmControlPlanes, whose panel comes with the sixth of
-    // SPEC-0011.
+    // SPEC-0011, nor of the IPAddressClaims and of the IPAddresses, whose panels come with the third of SPEC-0015.
     expect(renderer.kubeObjectDetailItems.map((item) => item.kind)).toEqual([
       "Cluster",
       "Machine",
@@ -954,7 +1012,8 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     // theirs (SPEC-0010 and SPEC-0012, "The pass of SPEC-0007"): of those no view is pending. The pages of the
     // MachineDeployments and of the MachineSets, the entry of the sidebar of each and the panel of the
     // MachineDeployments are pending until the seventh pull request of SPEC-0009 brings the sessions of its two pages,
-    // and the page of the control planes and its entry until the ninth of SPEC-0011 brings theirs.
+    // the page of the control planes and its entry until the ninth of SPEC-0011 brings theirs, and the page of the IP
+    // addresses and its entry until the fifth of SPEC-0015 brings theirs.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
@@ -963,6 +1022,8 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus machine-sets under cluster-api",
       "clusterPages control-planes",
       "clusterPageMenus control-planes under cluster-api",
+      "clusterPages ip-addresses",
+      "clusterPageMenus ip-addresses under cluster-api",
     ]);
     expect(viewName({ field: "clusterPages", id: "machine-deployments" }) in PENDING_VIEWS).toBe(true);
     expect(
@@ -981,6 +1042,10 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     );
     expect(viewName({ field: "clusterPages", id: CONTROL_PLANES_PAGE }) in PENDING_VIEWS).toBe(true);
     expect(viewName({ field: "clusterPageMenus", id: CONTROL_PLANES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS).toBe(
+      true,
+    );
+    expect(viewName({ field: "clusterPages", id: IP_ADDRESSES_PAGE }) in PENDING_VIEWS).toBe(true);
+    expect(viewName({ field: "clusterPageMenus", id: IP_ADDRESSES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS).toBe(
       true,
     );
     for (const view of [

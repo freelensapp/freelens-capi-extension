@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
 import {
   operatorObject,
@@ -11,6 +11,7 @@ import {
 } from "../../../test/provider-sources";
 import { withCondition, withMetadata, withStatus } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
+import { hostObjects, ipamObjectsOf, POOL_DEFINITIONS } from "../../../test/view-sources";
 import { conditionsOf, statusOf } from "../status/index";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
@@ -24,6 +25,7 @@ import {
   controlPlaneRowOf,
   deploymentSetsOf,
   indexContext,
+  ipAddressClaimRowOf,
   listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
@@ -32,12 +34,14 @@ import {
   StatusMemo,
 } from "./context";
 import { NO_READS, reduceReads } from "./read-state";
-import { classReferenceOf } from "./references";
+import { classReferenceOf, definitionOf } from "./references";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { IpamKind, IpamOptions } from "../../../test/view-sources";
 import type {
   ClusterClassObject,
   ClusterObject,
+  IPAddressClaimObject,
   KubeObjectData,
   MachineDeploymentObject,
   MachinePoolObject,
@@ -45,10 +49,17 @@ import type {
   OperatorProviderObject,
   StatusContext,
 } from "../status/index";
-import type { ContextIndex, ContextObjects, ControlPlaneRow, MachineDeploymentRow, MachineSetRow } from "./context";
+import type {
+  ContextIndex,
+  ContextObjects,
+  ControlPlaneRow,
+  IPAddressClaimRow,
+  MachineDeploymentRow,
+  MachineSetRow,
+} from "./context";
 import type { ProvidersObjects } from "./providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
-import type { ResolvedReference } from "./references";
+import type { DefinitionData, DefinitionRead, ResolvedReference } from "./references";
 
 // The cases of SPEC-0004, "Tests", "Unit", `context.test.ts`: the context of the status model for each Cluster of the
 // fixtures of SPEC-0002, built from the stores that the page reads, in the namespaces that each store has loaded.
@@ -2704,5 +2715,221 @@ describe("the row of a ClusterClass and the Clusters of each (SPEC-0012, P4, Wha
 
     rowOf(indexOf(changed), classOf(changed), memo);
     expect(memo.computed).toBe(4);
+  });
+});
+
+describe("the row of an IPAddressClaim of its own list (SPEC-0015, P1, P4, P5, P8, What the views read)", () => {
+  const NAMESPACE = "freelens-capi-ip-addresses";
+  const PROVIDER = "ipam-example";
+
+  function objectsOfSet(): KubeObjectData[] {
+    return hostObjects(fixtureSet("ip-addresses")) as unknown as KubeObjectData[];
+  }
+
+  function rowIn(objects: ContextObjects, name: string, memo = new StatusMemo()): IPAddressClaimRow {
+    const index = indexContext(objects);
+    const claim = objects.ipam?.claims.items.find((each) => each.metadata.name === name);
+
+    if (claim === undefined) throw new Error(`no claim ${name}`);
+    return ipAddressClaimRowOf(index, claim, CAPTURE, memo);
+  }
+
+  const rowOf = (name: string, options: IpamOptions = {}) => rowIn(ipamObjectsOf(objectsOfSet(), options), name);
+
+  // The definition of the AddressPools with the label of its provider, which no definition of the fixtures has.
+  const LABELLED: DefinitionRead = {
+    state: "read",
+    definition: definitionOf(
+      withMetadata(POOL_DEFINITIONS.AddressPool, {
+        labels: { "cluster.x-k8s.io/v1beta2": "v1alpha1", "cluster.x-k8s.io/provider": PROVIDER },
+      }),
+    ) as DefinitionData,
+  };
+  const STOPPED = providersOf(
+    source("deployments", [providerDeployment("ipam", "ipam-system", PROVIDER, "False", { reason: "Stopped" })]),
+  );
+
+  it("gives every claim of the fixtures what the model says of it with its Cluster, and what it is joined to", () => {
+    const objects = objectsOfSet();
+    const index = indexContext(ipamObjectsOf(objects));
+    const cluster = objects.find((object) => object.kind === "Cluster") as ClusterObject;
+    const rows = ofKind<IPAddressClaimObject>(objects as never, "IPAddressClaim").map((claim) => {
+      const row = ipAddressClaimRowOf(index, claim, CAPTURE, new StatusMemo());
+      const given = typeof row.cluster === "object";
+
+      expect(row.claim).toBe(claim);
+      expect(row.pending).toBe(false);
+      expect(row.status).toEqual(
+        statusOf(claim, { now: CAPTURE, healthChecks: [], controllers: {}, ...(given ? { cluster } : {}) }),
+      );
+      expect(row.inputs).toEqual({
+        cluster: given ? "given" : "not-read",
+        healthChecks: "given",
+        controllers: "given",
+      });
+      return [
+        claim.metadata.name,
+        row.clusterName,
+        given ? "given" : row.cluster,
+        row.machine.state,
+        row.pool.read.state,
+        row.address.state,
+      ];
+    });
+
+    expect(rows).toEqual([
+      ["by-label", NAMESPACE, "given", "none", "found", "none"],
+      ["cluster-gone", "freelens-capi-gone", "not-found", "none", "found", "none"],
+      ["deleting", NAMESPACE, "given", "none", "found", "none"],
+      ["deprecated-ready", NAMESPACE, "given", "none", "found", "none"],
+      ["exhausted", NAMESPACE, "given", "none", "found", "none"],
+      ["fulfilled", NAMESPACE, "given", "found", "found", "found"],
+      ["fulfilled-v6", NAMESPACE, "given", "found", "found", "found"],
+      ["no-cluster", undefined, "none", "none", "found", "none"],
+      ["no-condition", NAMESPACE, "given", "none", "found", "found"],
+      ["no-kind", NAMESPACE, "given", "none", "unread", "none"],
+      ["no-pool", NAMESPACE, "given", "none", "unread", "none"],
+      ["pool-not-ready", NAMESPACE, "given", "none", "found", "none"],
+      ["waiting", NAMESPACE, "given", "none", "found", "none"],
+    ]);
+  });
+
+  it("is pending while its Cluster, the read of the providers or the definition of its pool loads, and for no other read", () => {
+    const pendingWith = (options: IpamOptions) => rowOf("waiting", options).pending;
+    const loading = providersOf(source("deployments", [], { state: "pending" }));
+
+    expect(pendingWith({ pending: ["clusters"] })).toBe(true);
+    expect(pendingWith({ providers: loading })).toBe(true);
+    expect(pendingWith({ definitions: { AddressPool: { state: "pending" } } })).toBe(true);
+    expect(pendingWith({ pending: ["machines", "addresses", "addressPools"] })).toBe(false);
+  });
+
+  it("is pending for a claim whose kind of pool the page has not taken from the claims yet", () => {
+    const objects = ipamObjectsOf(objectsOfSet());
+    const row = rowIn(
+      { ...objects, ipam: { ...(objects.ipam as NonNullable<ContextObjects["ipam"]>), pools: new Map() } },
+      "waiting",
+    );
+
+    expect(row.pool.read).toEqual({ state: "pending" });
+    expect(row.pending).toBe(true);
+  });
+
+  it("waits for no Cluster for a claim that names none, whose input is not read", () => {
+    const row = rowOf("no-cluster", { pending: ["clusters"] });
+
+    expect(row).toMatchObject({ pending: false, cluster: "none", clusterName: undefined });
+    expect(row.inputs.cluster).toBe("not-read");
+    // The model notes no Cluster that it was not given, since the claim names none.
+    expect(row.status.notes.filter((note) => note.code === "input-not-given" && note.input === "cluster")).toEqual([]);
+  });
+
+  it("gives the model the Cluster of the label, so that the claim reads Paused with it (P5)", () => {
+    const paused = objectsOfSet();
+    const cluster = paused.find((object) => object.kind === "Cluster") as { spec?: Record<string, unknown> };
+
+    cluster.spec = { ...cluster.spec, paused: true };
+    expect(rowIn(ipamObjectsOf(paused), "by-label").status.freshness.map((mark) => mark.cause)).toEqual(["Paused"]);
+    expect(rowIn(ipamObjectsOf(paused), "no-cluster").status.freshness).toEqual([]);
+  });
+
+  it("takes the provider of the definition of its pool, for Controller not available, and none from a definition with no label", () => {
+    const marked = rowOf("waiting", { definitions: { AddressPool: LABELLED }, providers: STOPPED });
+
+    expect(marked.status.freshness).toMatchObject([{ cause: "Controller not available", provider: PROVIDER }]);
+    expect(rowOf("waiting", { providers: STOPPED }).status.freshness).toEqual([]);
+    expect(
+      rowOf("fulfilled-v6", { definitions: { AddressPool: LABELLED }, providers: STOPPED }).status.freshness,
+    ).toEqual([]);
+  });
+
+  it("gives the conditions of its pool as the model reads them, by its label or without one", () => {
+    const { read } = rowOf("pool-not-ready").pool;
+
+    expect(read).toMatchObject({
+      state: "found",
+      conditions: {
+        state: "read",
+        conditions: [{ type: "Ready", status: "False", reason: "NoPrefix", weight: "Issue" }],
+      },
+    });
+    expect(rowOf("fulfilled-v6").pool.read).toMatchObject({
+      state: "found",
+      conditions: { state: "read", conditions: [] },
+    });
+
+    // In the context of the role that the reference of a claim gives it, with the contract that its definition names.
+    const memo = new StatusMemo();
+    const asked = vi.spyOn(memo, "conditions");
+
+    rowIn(ipamObjectsOf(objectsOfSet()), "waiting", memo);
+    rowIn(ipamObjectsOf(objectsOfSet()), "fulfilled-v6", memo);
+    expect(
+      asked.mock.calls.flatMap(([object, { role, contract }]) =>
+        object.kind === "IPAddressClaim" ? [] : [[object.kind, role, contract]],
+      ),
+    ).toEqual([
+      ["AddressPool", "ipam-pool", "v1beta2"],
+      ["PrefixPool", "ipam-pool", undefined],
+    ]);
+  });
+
+  it("gives no Machine, no address and no pool of a kind that is not read, never one for another", () => {
+    const states = (options: IpamOptions) => {
+      const { machine, address, pool } = rowOf("fulfilled", options);
+
+      return [machine.state, address.state, pool.read.state];
+    };
+    const kinds: readonly IpamKind[] = ["machines", "addresses", "addressPools"];
+
+    expect(states({})).toEqual(["found", "found", "found"]);
+    expect(states({ pending: kinds })).toEqual(["pending", "pending", "pending"]);
+    expect(states({ held: kinds })).toEqual(["held", "held", "unread"]);
+    expect(states({ notServed: kinds })).toEqual(["not-served", "not-served", "unread"]);
+    expect(rowOf("fulfilled", { held: ["addresses"] }).address).toEqual({ state: "held", name: "fulfilled" });
+  });
+
+  it("holds an index of these kinds only for a view that gives them", () => {
+    const { ipam: _, ...objects } = ipamObjectsOf(objectsOfSet());
+
+    expect(indexContext(objects).ipam).toBeUndefined();
+    expect(contextVersions({ ...objects })).not.toContain("IPAddressClaim");
+    expect(indexContext(ipamObjectsOf(objectsOfSet())).ipam?.claims).toHaveLength(
+      ofKind(fixtureSet("ip-addresses"), "IPAddressClaim").length,
+    );
+  });
+
+  it("changes the version of the indexes with a claim, an address, a pool and the resolution of a kind, and with nothing else", () => {
+    const objects = objectsOfSet();
+    const versionWith = (kind: string) =>
+      contextVersions(
+        ipamObjectsOf(
+          objects.map((object) => (object.kind === kind ? withMetadata(object, { resourceVersion: "2" }) : object)),
+        ),
+      );
+    const before = contextVersions(ipamObjectsOf(objects));
+
+    expect(contextVersions(ipamObjectsOf([...objects]))).toBe(before);
+    for (const kind of ["IPAddressClaim", "IPAddress", "AddressPool", "PrefixPool", "Machine", "Cluster"]) {
+      expect(versionWith(kind), kind).not.toBe(before);
+    }
+    expect(versionWith("DevMachine")).toBe(before);
+    expect(contextVersions(ipamObjectsOf(objects, { definitions: { AddressPool: LABELLED } }))).not.toBe(before);
+  });
+
+  it("computes a result once while nothing that it takes changes", () => {
+    const objects = objectsOfSet();
+    const memo = new StatusMemo();
+
+    rowIn(ipamObjectsOf(objects), "waiting", memo);
+
+    const { computed } = memo;
+
+    // The claim and its pool.
+    expect(computed).toBe(2);
+    rowIn(ipamObjectsOf(objects), "waiting", memo);
+    expect(memo.computed).toBe(computed);
+    rowIn(ipamObjectsOf(objects, { definitions: { AddressPool: LABELLED } }), "waiting", memo);
+    expect(memo.computed).toBe(computed + 2);
   });
 });

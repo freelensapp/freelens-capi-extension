@@ -38,11 +38,26 @@
 // back after a failure (P25), one in a namespace that the filter does not select (P2), and one that the view cannot
 // resolve, are not given either, and the model notes them. An input is never given empty in place of one not read.
 
-import { CLUSTER_NAME_LABEL, conditionsOf, statusOf } from "../status/index";
+import { CLUSTER_NAME_LABEL, claimAddress, claimClusterName, conditionsOf, statusOf } from "../status/index";
+import { holdsOf } from "./cluster-view";
+import {
+  addressIndexOf,
+  addressOfClaim,
+  controllerOwnerOf,
+  machineOfOwner,
+  machinesByInfrastructure,
+} from "./ip-addresses";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
 import { countReadOf, isLoaded, namespaceRead, readOnceAt } from "./read-state";
-import { classReferenceOf, contractReferenceOf, isKubeadmControlPlane, targetReadOf } from "./references";
+import {
+  classReferenceOf,
+  contractReferenceOf,
+  isClusterApiKind,
+  isKubeadmControlPlane,
+  poolReferenceOf,
+  targetReadOf,
+} from "./references";
 import { byRevision, isCurrent } from "./revisions";
 
 import type { ContractVersion } from "../parsers/contract-label";
@@ -67,9 +82,11 @@ import type {
   OperatorProviderObject,
   StatusContext,
 } from "../status/index";
+import type { AddressIndex, AddressOfClaim } from "./ip-addresses";
+import type { Owner } from "./objects";
 import type { ProvidersObjects } from "./providers";
-import type { CountRead, NamespaceRead, ReadsState } from "./read-state";
-import type { ResolvedReference, UnreadReason } from "./references";
+import type { CountRead, NamespaceRead, ReadFailure, ReadsState } from "./read-state";
+import type { ResolvedPool, ResolvedReference, UnreadReason } from "./references";
 import type { TenantObjects } from "./tenant";
 
 // The objects of a kind that the page reads: the key under which the reads of the page follow its store, undefined
@@ -103,6 +120,19 @@ export interface TreeKindObjects {
   readonly providers: ReadonlyMap<string, ProviderKindObjects>;
 }
 
+// The objects of the kinds that the page of the IP addresses adds (SPEC-0015, "What the views read"), which no other view
+// gives: the claims, which are its rows, the IPAddresses, and the pools that the claims name, by `group/kind`, each at
+// the version of P4.
+export interface IpamObjects {
+  readonly claims: KindObjects<IPAddressClaimObject>;
+  readonly addresses: KindObjects;
+  readonly pools: ReadonlyMap<string, PoolKindObjects>;
+}
+
+export interface PoolKindObjects extends KindObjects {
+  readonly resolution: ResolvedPool;
+}
+
 export interface ContextObjects {
   readonly reads: ReadsState;
   // The Clusters, which the model of a Machine takes as its `cluster` (SPEC-0003, "What it takes and returns";
@@ -129,6 +159,8 @@ export interface ContextObjects {
   // (SPEC-0028, P16): no index holds them, no model takes them and the tree makes no node of them (P13). A view that
   // gives none reads none, as while the Kamaji extension is not enabled.
   readonly tenants?: TenantObjects;
+  // The kinds of the page of the IP addresses (SPEC-0015).
+  readonly ipam?: IpamObjects;
 }
 
 // How an input of the context of a Cluster was given.
@@ -197,6 +229,19 @@ export interface ContextIndex {
   readonly controlPlanes: ReadonlyMap<string, ReadonlyMap<string, KubeObjectData>>;
   readonly infrastructures: ReadonlyMap<string, ReadonlyMap<string, KubeObjectData>>;
   readonly controllers: Controllers;
+  // What the rows of the page of the IP addresses and its notice find, undefined for a view that gives no `ipam`
+  // (SPEC-0015, P5, P8, P9).
+  readonly ipam: IpamIndex | undefined;
+}
+
+// The IPAddressClaims and the IPAddresses of the namespaces whose read is done, the addresses by name and by claim, the
+// Machines by their infrastructure machine, and the pools, by `group/kind` and by `<namespace>/<name>`.
+export interface IpamIndex {
+  readonly claims: readonly IPAddressClaimObject[];
+  readonly addresses: readonly KubeObjectData[];
+  readonly addressIndex: AddressIndex;
+  readonly machines: ReadonlyMap<string, MachineObject>;
+  readonly pools: ReadonlyMap<string, ReadonlyMap<string, KubeObjectData>>;
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {
@@ -435,7 +480,7 @@ function controllersOf(objects: ContextObjects): Controllers {
 // The objects of the kinds of a provider that the references name, by kind and by their namespace and name.
 function byKindAndName(
   reads: ReadsState,
-  kinds: ReadonlyMap<string, ProviderKindObjects>,
+  kinds: ReadonlyMap<string, KindObjects>,
 ): Map<string, Map<string, KubeObjectData>> {
   const index = new Map<string, Map<string, KubeObjectData>>();
 
@@ -446,6 +491,19 @@ function byKindAndName(
     index.set(kind, byName);
   }
   return index;
+}
+
+// The indexes of the page of the IP addresses (SPEC-0015, P5, P8, P9).
+function ipamIndexOf(reads: ReadsState, ipam: IpamObjects, machines: readonly MachineObject[]): IpamIndex {
+  const addresses = readItems(reads, ipam.addresses);
+
+  return {
+    claims: readItems(reads, ipam.claims),
+    addresses,
+    addressIndex: addressIndexOf(addresses),
+    machines: machinesByInfrastructure(machines),
+    pools: byKindAndName(reads, ipam.pools),
+  };
 }
 
 // The indexes of the context, built once for each change of the stores that the page reads.
@@ -499,17 +557,19 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     controlPlanes,
     infrastructures: byKindAndName(reads, objects.infrastructures ?? new Map()),
     controllers: controllersOf(objects),
+    ipam: objects.ipam === undefined ? undefined : ipamIndexOf(reads, objects.ipam, machines),
   };
 }
 
 // What the indexes of the context read of the stores, as one text: the key, the identity and the version of every
-// object of each kind, and how each reference of a control plane or of an infrastructure cluster resolves. A view
+// object of each kind, and how each reference of a control plane, an infrastructure cluster or a pool resolves. A view
 // builds the indexes again when this text or the state of the reads changes, and for nothing else; the arrays of the
 // stores are no key, since the host changes them in place (AGENTS.md, "Rules That Fail Silently").
 export function contextVersions(objects: ContextObjects): string {
   const infrastructures = objects.infrastructures ?? new Map<string, ProviderKindObjects>();
-  const { tree } = objects;
+  const { tree, ipam } = objects;
   const providers = tree?.providers ?? new Map<string, ProviderKindObjects>();
+  const pools = ipam?.pools ?? new Map<string, PoolKindObjects>();
   // The Clusters count only for a view that gives them: the text of a view that gives none does not change.
   const kinds: readonly KindObjects[] = [
     ...(objects.clusters === undefined ? [] : [objects.clusters]),
@@ -533,8 +593,9 @@ export function contextVersions(objects: ContextObjects): string {
           tree.ipAddresses,
           ...providers.values(),
         ]),
+    ...(ipam === undefined ? [] : [ipam.claims, ipam.addresses, ...pools.values()]),
   ];
-  const resolutions = [...objects.controlPlanes, ...infrastructures, ...providers].map(
+  const resolutions = [...objects.controlPlanes, ...infrastructures, ...providers, ...pools].map(
     ([id, kind]) => `${id}=${JSON.stringify(kind.resolution)}`,
   );
 
@@ -1025,14 +1086,19 @@ export interface MachineRow {
   readonly controllersReadOnce: number | undefined;
 }
 
-// The Cluster that `spec.clusterName` of an object names in its namespace, a Machine (SPEC-0008, fact 2), a MachinePool
-// (SPEC-0010, "The list", Cluster), a MachineDeployment or a MachineSet (SPEC-0009, fact 2), from the index.
-function clusterOfNamed(index: ContextIndex, object: KubeObjectData, namespace: string): MachineClusterInput {
+// The Cluster that an object names in its namespace, from the index: by `spec.clusterName`, a Machine (SPEC-0008, fact
+// 2), a MachinePool (SPEC-0010, "The list", Cluster), a MachineDeployment or a MachineSet (SPEC-0009, fact 2), or by the
+// name given, that of an IPAddressClaim (SPEC-0015, P5).
+function clusterOfNamed(
+  index: ContextIndex,
+  object: KubeObjectData,
+  namespace: string,
+  name = textOf(fieldsOf(object.spec)?.clusterName) ?? "",
+): MachineClusterInput {
   const state = inputStateOf(index.objects.reads, index.objects.clusters?.key, namespace);
 
   if (state !== "given") return state;
 
-  const name = textOf(fieldsOf(object.spec)?.clusterName) ?? "";
   const found = index.clusters.get(scoped(namespace, name));
 
   return found === undefined ? "not-found" : { object: found };
@@ -1060,7 +1126,8 @@ function givenStateOf(objects: readonly KubeObjectData[] | InputState): InputSta
 
 // What a control plane of a list has in the place of what `rowResultOf` finds by itself: its Cluster, which its spec
 // does not name, and what the reference of that Cluster and the definition of its kind say of it, its role, the
-// contract and the provider (SPEC-0003, P15; SPEC-0011, P1, P2).
+// contract and the provider (SPEC-0003, P15; SPEC-0011, P1, P2). So has an IPAddressClaim, whose Cluster is that of its
+// field or of its label, and whose provider is that of the definition of its pool (SPEC-0015, P5; SPEC-0003, P24).
 interface GivenByReference {
   readonly cluster: MachineClusterInput;
   readonly of: Pick<StatusContext, "role" | "contract" | "provider">;
@@ -1546,6 +1613,185 @@ export function controlPlaneRowOf(
 // A worker Machine, with its conditions, whose `Available` the Cluster counts (P17).
 export interface MachinePart extends Part {
   readonly conditions: ConditionsResult;
+}
+
+// The Cluster of a claim (SPEC-0015, P5), as the lists give the Cluster of any object, or none, for a claim that names
+// none.
+export type ClaimClusterInput = MachineClusterInput | "none";
+
+// The Machine of a claim (SPEC-0015, P5): the one that names its controller owner; no controller owner at all; or the
+// owner alone, with no Machine that names it, or with how the Machines of its namespace were not read.
+export type ClaimMachine =
+  | { readonly state: "none" }
+  | { readonly state: "found"; readonly owner: Owner; readonly object: MachineObject }
+  | { readonly state: "not-found" | "not-served" | Exclude<InputState, "given">; readonly owner: Owner };
+
+// The pool of a claim (SPEC-0015, P4), by the group, the kind and the name of its reference as written: read, with its
+// conditions as the status model reads them; known by its definition alone, for a kind with no namespace, which the page
+// does not read ("Notes and deviations"); still being read; or not read, with why.
+export interface ClaimPool {
+  readonly group: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly read:
+    | { readonly state: "found"; readonly object: KubeObjectData; readonly conditions: ConditionsResult }
+    | { readonly state: "by-definition"; readonly selfLink: string }
+    | { readonly state: "pending" }
+    | {
+        readonly state: "unread";
+        // `cluster-api-kind` for a kind of Cluster API, which is no pool and which the page never reads ("Safety").
+        readonly reason: UnreadReason | "no-group" | "cluster-api-kind";
+        readonly failures: readonly ReadFailure[];
+      };
+}
+
+// The IPAddress of a claim (SPEC-0015, P8), or how the IPAddresses of its namespace were not read, with the name that
+// the claim gives.
+export type ClaimAddressInput =
+  AddressOfClaim | { readonly state: "not-served" | Exclude<InputState, "given">; readonly name: string | undefined };
+
+// An IPAddressClaim of the list with what the model computes for it (SPEC-0015, P1, "What the views read"; SPEC-0003,
+// "What it takes and returns": a claim takes its Cluster, the controllers and the provider that the definition of its
+// pool names), and with what the row joins to it.
+export interface IPAddressClaimRow {
+  readonly claim: IPAddressClaimObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // An input of the model is not loaded yet, the definition of its pool, which names its provider, among them: the marks
+  // of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  // The name of the Cluster by the field or the label of P5, and that Cluster.
+  readonly clusterName: string | undefined;
+  readonly cluster: ClaimClusterInput;
+  readonly machine: ClaimMachine;
+  readonly pool: ClaimPool;
+  // The definition of its pool was read and names no provider, which is not a definition that was not read.
+  readonly poolNamesNoProvider: boolean;
+  readonly address: ClaimAddressInput;
+  readonly inputs: Readonly<Partial<Record<"cluster" | "controllers" | "healthChecks", InputState>>>;
+  // The time of a read of the providers that is not followed (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+// The Machine of a claim (P5), from the Machines of its namespace.
+function machineOfClaim(index: ContextIndex, claim: IPAddressClaimObject, namespace: string): ClaimMachine {
+  const owner = controllerOwnerOf(claim);
+
+  if (owner === undefined) return { state: "none" };
+
+  const state = inputStateOf(index.objects.reads, index.objects.machines.key, namespace);
+
+  if (state !== "given") return { state, owner };
+
+  const machine = index.ipam === undefined ? undefined : machineOfOwner(owner, namespace, index.ipam.machines);
+
+  return machine === undefined ? { state: "not-found", owner } : { state: "found", owner, object: machine };
+}
+
+// The IPAddress of a claim (P8), from the IPAddresses of its namespace, or how they were not read.
+function addressInputOf(index: ContextIndex, claim: IPAddressClaimObject, namespace: string): ClaimAddressInput {
+  const state = inputStateOf(index.objects.reads, index.objects.ipam?.addresses.key, namespace);
+
+  if (state !== "given" || index.ipam === undefined) {
+    return { state: state === "given" ? "not-read" : state, name: claimAddress(claim).name };
+  }
+  return addressOfClaim(claim, index.ipam.addressIndex);
+}
+
+// The pool of a claim (P4), with its conditions as the model reads them for the role of a pool (SPEC-0003, P15), from the
+// resolution of its kind and the read of that kind in the namespace of the claim.
+function poolOfClaim(
+  index: ContextIndex,
+  claim: IPAddressClaimObject,
+  namespace: string,
+  now: number,
+  memo: StatusMemo,
+): ClaimPool {
+  const written = fieldsOf(fieldsOf(claim.spec)?.poolRef);
+  const [group, kind, name] = [written?.apiGroup, written?.kind, written?.name].map((value) => textOf(value) ?? "");
+  const pool = { group, kind, name };
+  const unread = (reason: "no-group" | "cluster-api-kind") =>
+    ({ ...pool, read: { state: "unread", reason, failures: [] } }) as const;
+
+  if (poolReferenceOf(claim) === undefined) return unread("no-group");
+  if (isClusterApiKind(group, kind)) return unread("cluster-api-kind");
+
+  const { reads } = index.objects;
+  const id = `${group}/${kind}`;
+  const objects = index.objects.ipam?.pools.get(id);
+  const resolution = objects?.resolution;
+
+  if (resolution?.state === "resolved" && !resolution.namespaced) {
+    const selfLink = `/apis/${resolution.apiVersion}/${resolution.plural}/${name}`;
+
+    return { ...pool, read: { state: "by-definition", selfLink } };
+  }
+
+  const object = index.ipam?.pools.get(id)?.get(scoped(namespace, name));
+
+  if (object !== undefined && resolution?.state === "resolved") {
+    const { controllers } = index;
+    const context: StatusContext = {
+      now,
+      ...(controllers.state === "given" || controllers.state === "held" ? { controllers: controllers.record } : {}),
+      role: "ipam-pool",
+      ...(resolution.contract === undefined ? {} : { contract: resolution.contract }),
+      ...(resolution.provider === undefined ? {} : { provider: resolution.provider }),
+    };
+    const conditions = memo.conditions(object, context, contextKeyOf(object, context, controllers.version));
+
+    return { ...pool, read: { state: "found", object, conditions } };
+  }
+
+  const key = objects?.key;
+  const holds = key === undefined ? { load: undefined, refresh: undefined } : holdsOf(reads, key, namespace);
+  const read = targetReadOf(
+    resolution,
+    key === undefined ? "not-served" : namespaceRead(reads, key, namespace),
+    [...(holds.load?.failures ?? []), ...(holds.refresh?.failures ?? [])],
+    false,
+  );
+
+  return { ...pool, read: read.state === "found" ? { state: "pending" } : read };
+}
+
+// The row of one IPAddressClaim of the list (SPEC-0015, P1, P2): the context of the model is the Cluster of P5, which a
+// claim that names none does not have, the controllers and the provider that the definition of its pool names, and no
+// Machine; with it, what the row joins to the claim, each as it was read. The row is pending while an input of the model
+// loads, the definition of the pool among them, and for no other read.
+export function ipAddressClaimRowOf(
+  index: ContextIndex,
+  claim: IPAddressClaimObject,
+  now: number,
+  memo: StatusMemo,
+): IPAddressClaimRow {
+  const namespace = namespaceOf(claim) ?? "";
+  const named = claimClusterName(claim);
+  const clusterName = typeof named === "string" ? named : undefined;
+  const cluster = clusterName === undefined ? "none" : clusterOfNamed(index, claim, namespace, clusterName);
+  const pool = poolOfClaim(index, claim, namespace, now, memo);
+  const resolution = index.objects.ipam?.pools.get(`${pool.group}/${pool.kind}`)?.resolution;
+  const provider = resolution?.state === "resolved" ? resolution.provider : undefined;
+  const result = rowResultOf(index, claim, now, memo, undefined, {
+    // The input of a claim that names no Cluster is not read, with nothing that failed.
+    cluster: cluster === "none" ? "not-found" : cluster,
+    of: provider === undefined ? {} : { provider },
+  });
+  // The kind of a pool that is still being read says no more of the provider: only its definition holds the row back.
+  const definitionPending =
+    pool.read.state === "pending" && (resolution === undefined || resolution.state === "pending");
+
+  return {
+    claim,
+    ...result,
+    pending: result.pending || definitionPending,
+    clusterName,
+    cluster,
+    machine: machineOfClaim(index, claim, namespace),
+    pool,
+    poolNamesNoProvider: resolution?.state === "resolved" && provider === undefined,
+    address: addressInputOf(index, claim, namespace),
+  };
 }
 
 // The details of a Cluster (P17): its row, and each of its parts with what the model computes for it, or how it is not
