@@ -10,7 +10,7 @@ import { StatusMemo } from "../src/common/views/context";
 import { treeCellsOf } from "../src/common/views/tree-cells";
 import { rowDomId } from "../src/common/views/tree-keys";
 import { countsOf, firstExpansion, rowsOf } from "../src/common/views/tree-rows";
-import { CAPTURE, fixtureSet } from "./fixture-sets";
+import { CAPTURE, fixtureSetWithClass } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
 import type { ReadRow } from "../integration/__tests__/tree-outline";
@@ -23,7 +23,7 @@ export interface ReadOptions extends TreeSourceOptions {
   readonly now?: number;
   // Every node expanded, by default, or the expansion at first.
   readonly expansion?: "all" | "first";
-  // The objects of the set, those of the state by default.
+  // The objects of the set, by default those of the state with the ClusterClass that its Cluster names elsewhere.
   readonly objects?: readonly KubeObjectData[];
 }
 
@@ -34,7 +34,7 @@ function poolsWords(count: number): string {
 // The tree of the Cluster of a state, and its rows as the page draws them and the sessions read them, in their order.
 export function readRows(state: string, options: ReadOptions = {}): { tree: ClusterTree; rows: ReadRow[] } {
   const { now = CAPTURE, expansion = "all", objects, ...source } = options;
-  const set = objects ?? (fixtureSet(state) as unknown as KubeObjectData[]);
+  const set = objects ?? (fixtureSetWithClass(state) as unknown as KubeObjectData[]);
   const clusters = set.filter((object) => object.kind === "Cluster");
 
   if (clusters.length !== 1) throw new Error(`The set of ${state} holds ${clusters.length} Clusters`);

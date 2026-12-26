@@ -1,0 +1,199 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-7wq2k
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyMachineConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: NodeReady
+    - status: "False"
+      timeoutSeconds: 300
+      type: NodeReady
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-topology-states
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/control-plane: ""
+      topology.cluster.x-k8s.io/owned: ""
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:42Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:42Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 1
+  observedGeneration: 1
+  remediationsAllowed: 1
+  targets:
+  - freelens-capi-topology-states-7wq2k-m9tgf
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-0-rz8kw
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyMachineConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: NodeReady
+    - status: "False"
+      timeoutSeconds: 300
+      type: NodeReady
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-topology-states
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 50%
+  selector:
+    matchLabels:
+      topology.cluster.x-k8s.io/deployment-name: md-0
+      topology.cluster.x-k8s.io/owned: ""
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:57Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:57Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 2
+  observedGeneration: 1
+  remediationsAllowed: 0
+  targets:
+  - freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+  - freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-1-jd5hr
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-states
+spec:
+  checks:
+    nodeStartupTimeoutSeconds: 600
+    unhealthyMachineConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: NodeReady
+    - status: "False"
+      timeoutSeconds: 300
+      type: NodeReady
+    unhealthyNodeConditions:
+    - status: Unknown
+      timeoutSeconds: 300
+      type: Ready
+    - status: "False"
+      timeoutSeconds: 300
+      type: Ready
+  clusterName: freelens-capi-topology-states
+  remediation:
+    templateRef:
+      apiVersion: remediation.example.com/v1
+      kind: RebootRemediationTemplate
+      name: topology-full-batch-worker-remediation
+    triggerIf:
+      unhealthyInRange: "[0-2]"
+  selector:
+    matchLabels:
+      topology.cluster.x-k8s.io/deployment-name: md-1
+      topology.cluster.x-k8s.io/owned: ""
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:42Z"
+    message: ""
+    observedGeneration: 1
+    reason: RemediationAllowed
+    status: "True"
+    type: RemediationAllowed
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  currentHealthy: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:42Z"
+        status: "True"
+        type: RemediationAllowed
+  expectedMachines: 1
+  observedGeneration: 1
+  remediationsAllowed: 2
+  targets:
+  - freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz

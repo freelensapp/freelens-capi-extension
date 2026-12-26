@@ -1,8 +1,12 @@
 // What the session of the overview expects with the namespaces of several states selected (SPEC-0006, "In Freelens"),
-// added up from the expectations of each state, with no cluster.
+// added up from the expectations of each state, with no cluster; and the order and the starts of the rows of "What is
+// changing" that are Blocked, from the objects that a cluster holds, against the rows of the page on the same objects.
 
 import { describe, expect, it } from "vitest";
+import { CAPTURE_TIME, shiftTimes } from "../e2e/scripts/fixtures.mts";
+import { statesOf } from "../e2e/scripts/sets.mts";
 import {
+  blockedChanges,
   EXPECTED_PANELS,
   EXPECTED_REASONS,
   GROUP_ORDER,
@@ -12,8 +16,15 @@ import {
   summedPanel,
   whereOfReasons,
 } from "../integration/__tests__/overview-expectations";
+import { changeRowsOf } from "../src/common/views/overview-changes";
 import { OVERVIEW_GROUPS } from "../src/common/views/overview-counts";
 import { COUNT_ORDER } from "../src/common/views/tree-rows";
+import { fixtureSet } from "./fixture-sets";
+import { ObjectSet } from "./status-views";
+
+import type { KubeObject } from "../e2e/scripts/fixtures.mts";
+import type { ChangingCluster } from "../integration/__tests__/overview-expectations";
+import type { KubeObjectData } from "../src/common/status/index";
 
 describe("the expectations of the session of the overview", () => {
   it("write the counts of a kind in the cell Where in the order of the counts of the page, worst first", () => {
@@ -79,4 +90,133 @@ describe("the expectations of the session of the overview", () => {
     expect(mergedReasons(["healthy"])).toEqual([]);
     expect(mergedReasons(Object.keys(EXPECTED_REASONS)).length).toBeGreaterThan(0);
   });
+});
+
+describe("the rows that are Blocked on the cluster of a session", () => {
+  const SINGLE = "freelens-capi-control-plane-single/freelens-capi-control-plane-single";
+  const HOOK = "freelens-capi-topology-hook-blocked/freelens-capi-topology-hook-blocked";
+  const DEFERRED = "freelens-capi-topology-deferred/freelens-capi-topology-deferred";
+  const BLOCKED_STATES = ["topology-deferred", "topology-hook-blocked", "control-plane-single"];
+
+  // A Cluster as the cluster holds it, with the time of its creation and that of the condition that its row names,
+  // both of the evening of the run that showed the order, beside a condition that no row reads.
+  const created = (creation: string, type: string, transition: string): ChangingCluster => ({
+    metadata: { creationTimestamp: `2026-12-25T${creation}Z` },
+    status: {
+      conditions: [
+        { type: "Available", lastTransitionTime: "2026-12-25T23:59:59Z" },
+        { type, lastTransitionTime: `2026-12-25T${transition}Z` },
+      ],
+    },
+  });
+  // What a run in CI held of the three Clusters: created in the order of the apply, their conditions older, in the
+  // reverse order.
+  const RUN: Readonly<Record<string, ChangingCluster>> = {
+    [SINGLE]: created("23:02:05", "Remediating", "23:01:35"),
+    [HOOK]: created("23:02:19", "TopologyReconciled", "22:58:49"),
+    [DEFERRED]: created("23:02:21", "TopologyReconciled", "22:54:21"),
+  };
+
+  it("start at the creation of their Cluster when their condition is older, and come by that start, never by the time of the condition alone", () => {
+    expect(blockedChanges(BLOCKED_STATES, (id) => RUN[id])).toEqual([
+      { cluster: SINGLE, activity: "Remediating Blocked", since: "2026-12-25T23:02:05.000Z" },
+      { cluster: HOOK, activity: "Upgrading Blocked", since: "2026-12-25T23:02:19.000Z" },
+      { cluster: DEFERRED, activity: "Upgrading Blocked", since: "2026-12-25T23:02:21.000Z" },
+    ]);
+  });
+
+  it("start at the time of their condition when it came after the creation", () => {
+    const later: typeof RUN = { ...RUN, [SINGLE]: created("23:02:05", "Remediating", "23:02:20") };
+
+    expect(blockedChanges(BLOCKED_STATES, (id) => later[id]).map(({ cluster, since }) => [cluster, since])).toEqual([
+      [HOOK, "2026-12-25T23:02:19.000Z"],
+      [SINGLE, "2026-12-25T23:02:20.000Z"],
+      [DEFERRED, "2026-12-25T23:02:21.000Z"],
+    ]);
+  });
+
+  it("come by the namespace of their Cluster when they start in the same second", () => {
+    const together = Object.fromEntries(
+      Object.entries(RUN).map(([id, held]) => [
+        id,
+        { ...held, metadata: { creationTimestamp: "2026-12-25T23:02:30Z" } },
+      ]),
+    );
+
+    expect(
+      blockedChanges(["topology-hook-blocked", "topology-deferred", "control-plane-single"], (id) => together[id]).map(
+        ({ cluster }) => cluster,
+      ),
+    ).toEqual([SINGLE, DEFERRED, HOOK]);
+  });
+
+  it("fail on a Cluster that holds no time for the condition of its row, or no creation", () => {
+    const none = (id: string, held: ChangingCluster) => () =>
+      blockedChanges(BLOCKED_STATES, (each) => (each === id ? held : RUN[each]));
+
+    expect(none(HOOK, created("23:02:19", "Ready", "22:58:49"))).toThrow(
+      `No start on the cluster for ${HOOK} | Upgrading Blocked | N/A From its condition TopologyReconciled`,
+    );
+    expect(none(SINGLE, { ...RUN[SINGLE], metadata: {} })).toThrow(`No start on the cluster for ${SINGLE}`);
+    expect(() => blockedChanges(["no-such-state"], (id) => RUN[id])).toThrow("No changes expected");
+  });
+
+  // The Clusters of every set as the apply leaves them, one set after the other with so many seconds between two: every
+  // time of a set moved to the moment of its apply, which is the creation of each of its objects.
+  function appliedApart(seconds: number): { clusters: KubeObject[]; sets: ObjectSet[]; now: number } {
+    const moments = statesOf(["all"]).map(({ name }, place) => ({ name, at: 3600 + place * seconds }));
+    const sets = moments.map(({ name, at }) => {
+      const creationTimestamp = shiftTimes(CAPTURE_TIME, at);
+
+      return new ObjectSet(
+        name,
+        shiftTimes(fixtureSet(name), at).map((object) => ({
+          ...object,
+          metadata: { ...object.metadata, creationTimestamp },
+        })),
+      );
+    });
+
+    return {
+      clusters: sets.flatMap((set) => set.ofKind("Cluster")),
+      sets,
+      now: Date.parse(CAPTURE_TIME) + (moments.at(-1)?.at ?? 0) * 1000,
+    };
+  }
+
+  for (const [seconds, words] of [
+    [2, "one after the other"],
+    [0, "in the same second"],
+  ] as const) {
+    it(`are the first rows of the page, in its order and with its starts, with every set applied ${words} (SPEC-0003, P34; SPEC-0006, P9)`, () => {
+      const { clusters, sets, now } = appliedApart(seconds);
+      const rows = changeRowsOf(
+        sets.flatMap((set) =>
+          set.ofKind("Cluster").map((cluster) => ({
+            cluster: cluster as unknown as KubeObjectData,
+            status: set.statusOf(cluster, now),
+          })),
+        ),
+      );
+      const blocked = blockedChanges(
+        sets.map((set) => set.label),
+        (id) =>
+          clusters.find(
+            ({ metadata }) => `${metadata.namespace}/${metadata.name}` === id,
+          ) as unknown as ChangingCluster,
+      );
+
+      expect(blocked).toHaveLength(3);
+      expect(
+        rows.slice(0, blocked.length + 1).map(({ cluster, activity, state, since }) => ({
+          cluster: `${cluster.namespace}/${cluster.name}`,
+          activity: state === "Blocked" ? `${activity} ${state}` : "another",
+          since: since?.state === "written" ? new Date(since.text).toISOString() : "none",
+        })),
+      ).toEqual([...blocked, expect.objectContaining({ activity: "another" })]);
+      expect(blocked.map(({ cluster }) => cluster)).toEqual(
+        seconds === 0 ? [SINGLE, DEFERRED, HOOK] : [SINGLE, HOOK, DEFERRED],
+      );
+    });
+  }
 });

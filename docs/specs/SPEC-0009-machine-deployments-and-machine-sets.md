@@ -2481,7 +2481,8 @@ Decided while implementing the files of P14, under the delegation for M2:
   requests" and "Changes to the approved specs" say 13. The three sets of
   SPEC-0011, P16 bring the walk to 103 entries, with the limits that
   SPEC-0011, "Notes and deviations" gives and the two runs that measured the
-  103 there, in the place of a run with the 97.
+  103 there, in the place of a run with the 97, and the six of SPEC-0012, P15
+  to 115, with those that SPEC-0012, "Notes and deviations" gives.
 - The session of the Machines expects the rows of the set, its six Machines, the
   three of the two old MachineSets with the mark Not up to date at the version
   wanted (`EXPECTED_MACHINES` of `integration/__tests__/machine-expectations.ts`),

@@ -1,0 +1,556 @@
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-pending-md-0-z4thq
+  creationTimestamp: "2025-12-31T23:48:45Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-pending-md-0-j8xwd
+    cluster.x-k8s.io/set-name: freelens-capi-topology-pending-md-0-j8xwd-r5vcl
+    machine-template-hash: 316463638-r5vcl
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.13:6443
+        caCertHashes:
+        - sha256:6e03c4f42baf622b30f8b8f303f09a6ffd7228cf56d32b353f5e372da539a41c
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-pending-md-1-c8zfg
+  creationTimestamp: "2025-12-31T23:48:45Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-pending-md-1-q2lpv
+    cluster.x-k8s.io/set-name: freelens-capi-topology-pending-md-1-q2lpv-n7dbj
+    machine-template-hash: 3633507659-n7dbj
+    topology.cluster.x-k8s.io/deployment-name: md-1
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.13:6443
+        caCertHashes:
+        - sha256:6e03c4f42baf622b30f8b8f303f09a6ffd7228cf56d32b353f5e372da539a41c
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-pending-md-2-l4wbz
+  creationTimestamp: "2025-12-31T23:48:45Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-pending-md-2-v5nqr
+    cluster.x-k8s.io/set-name: freelens-capi-topology-pending-md-2-v5nqr-m8jxc
+    machine-template-hash: 1637917164-m8jxc
+    topology.cluster.x-k8s.io/deployment-name: md-2
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.13:6443
+        caCertHashes:
+        - sha256:6e03c4f42baf622b30f8b8f303f09a6ffd7228cf56d32b353f5e372da539a41c
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-pending-md-3-j2xml
+  creationTimestamp: "2025-12-31T23:48:45Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-pending-md-3-d9krs
+    cluster.x-k8s.io/set-name: freelens-capi-topology-pending-md-3-d9krs-h5qgt
+    machine-template-hash: 3850533357-h5qgt
+    topology.cluster.x-k8s.io/deployment-name: md-3
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.13:6443
+        caCertHashes:
+        - sha256:6e03c4f42baf622b30f8b8f303f09a6ffd7228cf56d32b353f5e372da539a41c
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-pending-md-4-v8cgn
+  creationTimestamp: "2025-12-31T23:48:45Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-pending-md-4-t4zdj
+    cluster.x-k8s.io/set-name: freelens-capi-topology-pending-md-4-t4zdj-k9lhb
+    machine-template-hash: 4237266439-k9lhb
+    topology.cluster.x-k8s.io/deployment-name: md-4
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.13:6443
+        caCertHashes:
+        - sha256:6e03c4f42baf622b30f8b8f303f09a6ffd7228cf56d32b353f5e372da539a41c
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:02Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:59:41Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-topology-pending-w9tbc
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-w9tbc-h7qnf
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-w9tbc-h7qnf
+spec:
+  clusterConfiguration:
+    apiServer:
+      certSANs:
+      - localhost
+      - 127.0.0.1
+      - 0.0.0.0
+      - host.docker.internal
+      extraArgs:
+      - name: admission-control-config-file
+        value: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+      extraVolumes:
+      - hostPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+        mountPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+        name: admission-pss
+        pathType: File
+        readOnly: true
+  files:
+  - path: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+  joinConfiguration:
+    controlPlane: {}
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.13:6443
+        caCertHashes:
+        - sha256:6e03c4f42baf622b30f8b8f303f09a6ffd7228cf56d32b353f5e372da539a41c
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:45Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:45Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:59:45Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:59:44Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-w9tbc-h7qnf
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:45Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:45Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:59:45Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    machine.cluster.x-k8s.io/certificates-expiry: "2026-12-31T23:48:45Z"
+  creationTimestamp: "2025-12-31T23:48:31Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-topology-pending-w9tbc
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-w9tbc-k2mzt
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-pending-w9tbc-k2mzt
+spec:
+  clusterConfiguration:
+    apiServer:
+      certSANs:
+      - localhost
+      - 127.0.0.1
+      - 0.0.0.0
+      - host.docker.internal
+      extraArgs:
+      - name: admission-control-config-file
+        value: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+      extraVolumes:
+      - hostPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+        mountPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+        name: admission-pss
+        pathType: File
+        readOnly: true
+    controlPlaneEndpoint: 172.19.0.13:6443
+  files:
+  - path: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+  initConfiguration:
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-pending-w9tbc-k2mzt
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1

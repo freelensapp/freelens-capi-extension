@@ -77,6 +77,11 @@ function healthy(name: string, role: ExpectedMachine["role"]): ExpectedMachine {
   };
 }
 
+// The same Machine at an older version wanted, which its Node reports, as an upgrade that is under way leaves it.
+function healthyAt(version: string, name: string, role: ExpectedMachine["role"]): ExpectedMachine {
+  return { ...healthy(name, role), version: { text: version } };
+}
+
 // The rows that are written by hand, by state, each set in the default order of the list. By the
 // results of SPEC-0003, "The fixtures of SPEC-0002 give these results": on `healthy` every Machine `Ready`; on
 // `machine-without-node` the Machine that no Node reaches, Unknown and Provisioning, beside the two of its Cluster; on
@@ -234,6 +239,87 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
     healthy("freelens-capi-rollout-states-percentages-6zn7d-l6bqz", "Worker"),
     healthy("freelens-capi-rollout-states-percentages-6zn7d-ps7t6", "Worker"),
   ],
+  // The sets of SPEC-0012, P15. A Machine whose own MachineDeployment still waits for its upgrade, held by a hook,
+  // deferred or behind the control plane, is at the older version and up to date, with no mark. On `topology-states`,
+  // at one step of its upgrade: the Machine of the old MachineSet carries the mark Not up to date; the new one of the
+  // rollout, with no Node yet, reads Unhealthy and Provisioning; and of the two of the MachinePool, whose Nodes the
+  // provider names after the Cluster, the new one is Healthy and the old one, Not up to date, drains, with no health.
+  "topology-states": [
+    healthyAt("v1.36.4", "freelens-capi-topology-states-7wq2k-m9tgf", "Control plane"),
+    {
+      ...healthy("freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b", "Worker"),
+      version: { text: "v1.35.2", mark: "Not up to date" },
+    },
+    {
+      ...healthyAt("v1.36.4", "freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp", "Worker"),
+      node: { text: "N/A", gone: false },
+      condition: "Unhealthy",
+      activities: ["Provisioning"],
+    },
+    healthyAt("v1.35.2", "freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz", "Worker"),
+    {
+      ...healthyAt("v1.36.4", "worker-5tmpgw", "Worker"),
+      node: { text: "freelens-capi-topology-states-worker-5tmpgw", gone: false },
+    },
+    {
+      name: "worker-k9djxr",
+      role: "Worker",
+      node: { text: "freelens-capi-topology-states-worker-k9djxr", gone: false },
+      version: { text: "v1.35.2", mark: "Not up to date" },
+      condition: "N/A",
+      activities: ["Deleting"],
+      // The stages as those of the draining Machine of `machine-states`, one Pod holding the drain.
+      stages: {
+        "pre-drain": "did not run",
+        drain: "in progress",
+        volumes: "not yet",
+        "pre-terminate": "not yet",
+        infrastructure: "not yet",
+        bootstrap: "not yet",
+        node: "not yet",
+      },
+      drainLines: 1,
+    },
+  ],
+  "topology-shared-class": [
+    healthy("freelens-capi-topology-shared-class-b6njv-l4zhm", "Control plane"),
+    healthy("freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr", "Worker"),
+  ],
+  // A topology that fails leaves its Machines as they were.
+  "topology-failed": [
+    healthy("freelens-capi-topology-failed-tlqr9-6l74g", "Control plane"),
+    healthy("freelens-capi-topology-failed-md-0-8f9bq-p6hf4-sm95z", "Worker"),
+  ],
+  "topology-hook-blocked": [
+    healthyAt("v1.36.4", "freelens-capi-topology-hook-blocked-tgp7l-nzf4v", "Control plane"),
+    healthyAt("v1.36.4", "freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj", "Worker"),
+  ],
+  "topology-deferred": [
+    healthy("freelens-capi-topology-deferred-n4wzk-7bvcm", "Control plane"),
+    healthy("freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr", "Worker"),
+    healthyAt("v1.36.4", "freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc", "Worker"),
+    healthyAt("v1.36.4", "freelens-capi-topology-deferred-md-2-r9gpz-l7csb-d4whv", "Worker"),
+  ],
+  // The new control plane Machine with no Node yet, the first one Not up to date, and the five workers that wait.
+  "topology-pending": [
+    {
+      ...healthy("freelens-capi-topology-pending-w9tbc-h7qnf", "Control plane"),
+      node: { text: "N/A", gone: false },
+      condition: "Unhealthy",
+      activities: ["Provisioning"],
+    },
+    {
+      ...healthy("freelens-capi-topology-pending-w9tbc-k2mzt", "Control plane"),
+      version: { text: "v1.36.4", mark: "Not up to date" },
+    },
+    ...[
+      "freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp",
+      "freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt",
+      "freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd",
+      "freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw",
+      "freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq",
+    ].map((name) => healthyAt("v1.36.4", name, "Worker")),
+  ],
 };
 
 // The Status of each row of `EXPECTED_MACHINES`, by its state and the name of its Machine, written by hand: the headline
@@ -242,6 +328,11 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
 // them, none of which carries a time that the apply moves. It stands apart from the rows, which the unit cases of the
 // page compare whole with the cells that they read.
 const READY = "Ready";
+
+// The words of a Machine that joins its Cluster, as its provider writes them, with the commands of its bootstrap that
+// have run.
+const joining = (done: string) =>
+  `InfrastructureReady: BootstrapCompleted: Running boostrap command [ /bin/sh -c echo started > /run/cluster-api/capd.bootstrap.started && kubeadm join --ignore-preflight-errors=SystemVerification,Swap,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables --config /run/kubeadm/kubeadm-join-config.yaml  && echo success > /run/cluster-api/bootstrap-success.complete ] (${done})`;
 
 export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "control-plane-external-etcd": {
@@ -295,9 +386,45 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
     "freelens-capi-rollout-states-percentages-6zn7d-l6bqz": READY,
     "freelens-capi-rollout-states-percentages-6zn7d-ps7t6": READY,
   },
+  // The sets of SPEC-0012, P15: every Machine `Ready` but the two that join their Cluster and the one that drains.
+  "topology-states": {
+    "freelens-capi-topology-states-7wq2k-m9tgf": READY,
+    "freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b": READY,
+    "freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp": joining("8 of 8"),
+    "freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz": READY,
+    "worker-5tmpgw": READY,
+    "worker-k9djxr": "Deleting: Machine deletion in progress, stage: DrainingNode",
+  },
+  "topology-shared-class": {
+    "freelens-capi-topology-shared-class-b6njv-l4zhm": READY,
+    "freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr": READY,
+  },
+  "topology-failed": {
+    "freelens-capi-topology-failed-tlqr9-6l74g": READY,
+    "freelens-capi-topology-failed-md-0-8f9bq-p6hf4-sm95z": READY,
+  },
+  "topology-hook-blocked": {
+    "freelens-capi-topology-hook-blocked-tgp7l-nzf4v": READY,
+    "freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj": READY,
+  },
+  "topology-deferred": {
+    "freelens-capi-topology-deferred-n4wzk-7bvcm": READY,
+    "freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr": READY,
+    "freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc": READY,
+    "freelens-capi-topology-deferred-md-2-r9gpz-l7csb-d4whv": READY,
+  },
+  "topology-pending": {
+    "freelens-capi-topology-pending-w9tbc-h7qnf": joining("33 of 33"),
+    "freelens-capi-topology-pending-w9tbc-k2mzt": READY,
+    "freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp": READY,
+    "freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt": READY,
+    "freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd": READY,
+    "freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw": READY,
+    "freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq": READY,
+  },
 };
 
-// The Machines of every set that holds some, 62 of 27 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 85 of 33 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
@@ -353,6 +480,29 @@ export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-scaling-up-held/freelens-capi-scaling-up-held-jr7rd-gztx4",
   "freelens-capi-scaling-up-held/freelens-capi-scaling-up-held-jr7rd-phjh4",
   "freelens-capi-scaling-up-held/freelens-capi-scaling-up-held-md-0-fn7vm-v7kvn-7zkkm",
+  "freelens-capi-topology-deferred/freelens-capi-topology-deferred-n4wzk-7bvcm",
+  "freelens-capi-topology-deferred/freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr",
+  "freelens-capi-topology-deferred/freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc",
+  "freelens-capi-topology-deferred/freelens-capi-topology-deferred-md-2-r9gpz-l7csb-d4whv",
+  "freelens-capi-topology-failed/freelens-capi-topology-failed-tlqr9-6l74g",
+  "freelens-capi-topology-failed/freelens-capi-topology-failed-md-0-8f9bq-p6hf4-sm95z",
+  "freelens-capi-topology-hook-blocked/freelens-capi-topology-hook-blocked-tgp7l-nzf4v",
+  "freelens-capi-topology-hook-blocked/freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-w9tbc-h7qnf",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-w9tbc-k2mzt",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw",
+  "freelens-capi-topology-pending/freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq",
+  "freelens-capi-topology-shared-class/freelens-capi-topology-shared-class-b6njv-l4zhm",
+  "freelens-capi-topology-shared-class/freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr",
+  "freelens-capi-topology-states/freelens-capi-topology-states-7wq2k-m9tgf",
+  "freelens-capi-topology-states/freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b",
+  "freelens-capi-topology-states/freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp",
+  "freelens-capi-topology-states/freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz",
+  "freelens-capi-topology-states/worker-5tmpgw",
+  "freelens-capi-topology-states/worker-k9djxr",
   "freelens-capi-upgrading/freelens-capi-upgrading-52g8b-2xtlv",
   "freelens-capi-upgrading/freelens-capi-upgrading-52g8b-xr8w4",
   "freelens-capi-upgrading/freelens-capi-upgrading-md-0-82krw-g5cdv-zqqm9",

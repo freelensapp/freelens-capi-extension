@@ -156,6 +156,24 @@ describe("what the sessions of the tree decide", () => {
     ]);
   });
 
+  it("report the Upgrading of a Cluster read Blocked that the expectation does not name so, and one that it names Blocked read Progressing or in another tone (SPEC-0012, P15)", () => {
+    const { rows } = readRows("topology-hook-blocked", { now: CAPTURE + 5 * MINUTE });
+    const cluster = "Cluster freelens-capi-topology-hook-blocked";
+    const marks = EXPECTED_MARKS["topology-hook-blocked"];
+    const read = (state: string, tone: string) =>
+      marksProblems(withRow(rows, cluster, { activities: [{ word: "Upgrading", state, tone }] }), marks);
+
+    expect(marks.find((each) => each.text === cluster)?.blocked).toEqual(["Upgrading"]);
+    expect(
+      marksProblems(
+        rows,
+        marks.map((each) => (each.text === cluster ? { ...each, blocked: undefined } : each)),
+      ),
+    ).toEqual([`${cluster}: Upgrading is Blocked, expected Progressing`]);
+    expect(read("", "warning")).toEqual([`${cluster}: Upgrading is Progressing, expected Blocked`]);
+    expect(read("Blocked", "info")).toEqual([`${cluster}: Upgrading in the tone info, expected warning`]);
+  });
+
   it("read a cell as one line when each of its texts lies on one line, the marks that stand into its padding included, and report a text on two lines or a box beyond its row", () => {
     // The pieces of a text on one line start at the same height, within half the height of a piece.
     expect(linesOf([])).toBe(0);

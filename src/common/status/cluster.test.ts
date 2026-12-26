@@ -24,8 +24,8 @@ import { statusOf } from "./index";
 
 import type { ClusterObject, Health, KubeObjectData, ObjectStatus, StatusContext } from "./index";
 
-// The parts of the Cluster are given, with none, and its ClusterClass, quick-start, the class of every Cluster of the
-// fixtures with a topology, so that the Cluster notes nothing that a case does not test.
+// The parts of the Cluster are given, with none, and its ClusterClass, quick-start, the class of every Cluster with a
+// topology that the cases read, so that the Cluster notes nothing that a case does not test.
 function statusOfCluster(cluster: KubeObjectData, context: Partial<StatusContext> = {}): ObjectStatus {
   return statusOf(
     cluster,

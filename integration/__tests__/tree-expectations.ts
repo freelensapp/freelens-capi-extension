@@ -58,6 +58,12 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   "scaling-down": "freelens-capi-scaling-down",
   "scaling-up": "freelens-capi-scaling-up",
   "scaling-up-held": "freelens-capi-scaling-up-held",
+  "topology-deferred": "freelens-capi-topology-deferred",
+  "topology-failed": "freelens-capi-topology-failed",
+  "topology-hook-blocked": "freelens-capi-topology-hook-blocked",
+  "topology-pending": "freelens-capi-topology-pending",
+  "topology-shared-class": "freelens-capi-topology-shared-class",
+  "topology-states": "freelens-capi-topology-states",
   upgrading: "freelens-capi-upgrading",
   "without-topology": "freelens-capi-without-topology",
 };
@@ -751,6 +757,226 @@ Cluster freelens-capi-rollout-states
       ConfigMap cni-kindnet [applied]
     ClusterResourceSetBinding freelens-capi-rollout-states
 `,
+  // The six sets of the managed topologies of SPEC-0012, P15, written by hand: none holds a ClusterResourceSet, so no
+  // tree has the node Add-ons. The Cluster of `topology-states` with three kinds of workers, the MachineDeployment that
+  // rolls out with its two MachineSets, and the MachinePool with its two Machines, the one that drains the second; of the
+  // five ClusterClasses of its namespace, only the one that its topology names is in its tree.
+  "topology-states": `
+Cluster freelens-capi-topology-states
+  DevCluster freelens-capi-topology-states-lr6dz (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-topology-states-7wq2k
+    Machine freelens-capi-topology-states-7wq2k-m9tgf
+      DevMachine freelens-capi-topology-states-7wq2k-m9tgf (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-states-7wq2k-m9tgf
+    Templates
+      DevMachineTemplate freelens-capi-topology-states-4hvnc (template)
+  Workers
+    MachineDeployment freelens-capi-topology-states-md-0-rz8kw
+      MachineSet freelens-capi-topology-states-md-0-rz8kw-5xcjq
+        Machine freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+          DevMachine freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+      MachineSet freelens-capi-topology-states-md-0-rz8kw-tv2md
+        Machine freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+          DevMachine freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+      Templates
+        DevMachineTemplate freelens-capi-topology-states-md-0-2bkvx (template)
+        KubeadmConfigTemplate freelens-capi-topology-states-md-0-gq9ls
+    MachineDeployment freelens-capi-topology-states-md-1-jd5hr
+      MachineSet freelens-capi-topology-states-md-1-jd5hr-c8wtn
+        Machine freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz
+          DevMachine freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz
+      Templates
+        DevMachineTemplate freelens-capi-topology-states-md-1-9fdrl (template)
+        KubeadmConfigTemplate freelens-capi-topology-states-md-1-xk7pm
+    MachinePool freelens-capi-topology-states-mp-0-h2sgt
+      DevMachinePool freelens-capi-topology-states-mp-0-q4wcf (infrastructure machine pool)
+      KubeadmConfig freelens-capi-topology-states-mp-0-6zvbn
+      Machine worker-5tmpgw
+        DevMachine worker-5tmpgw (infrastructure machine)
+      Machine worker-k9djxr
+        DevMachine worker-k9djxr (infrastructure machine)
+  ClusterClass topology-full
+  Health checks
+    MachineHealthCheck freelens-capi-topology-states-7wq2k
+    MachineHealthCheck freelens-capi-topology-states-md-0-rz8kw
+    MachineHealthCheck freelens-capi-topology-states-md-1-jd5hr
+`,
+  // Its ClusterClass is one of `topology-states`, in another namespace, which its row names too (SPEC-0005, P9).
+  "topology-shared-class": `
+Cluster freelens-capi-topology-shared-class
+  DevCluster freelens-capi-topology-shared-class-w2xfd (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-topology-shared-class-b6njv
+    Machine freelens-capi-topology-shared-class-b6njv-l4zhm
+      DevMachine freelens-capi-topology-shared-class-b6njv-l4zhm (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-shared-class-b6njv-l4zhm
+    Templates
+      DevMachineTemplate freelens-capi-topology-shared-class-8rkqs (template)
+  Workers
+    MachineDeployment freelens-capi-topology-shared-class-md-0-p7cvg
+      MachineSet freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx
+        Machine freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr
+          DevMachine freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr
+      Templates
+        DevMachineTemplate freelens-capi-topology-shared-class-md-0-vt8hj (template)
+        KubeadmConfigTemplate freelens-capi-topology-shared-class-md-0-mf5zb
+  ClusterClass freelens-capi-topology-states/topology-full
+  Health checks
+    MachineHealthCheck freelens-capi-topology-shared-class-b6njv
+    MachineHealthCheck freelens-capi-topology-shared-class-md-0-p7cvg
+`,
+  "topology-failed": `
+Cluster freelens-capi-topology-failed
+  DevCluster freelens-capi-topology-failed-2ptrs (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-topology-failed-tlqr9
+    Machine freelens-capi-topology-failed-tlqr9-6l74g
+      DevMachine freelens-capi-topology-failed-tlqr9-6l74g (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-failed-tlqr9-6l74g
+    Templates
+      DevMachineTemplate freelens-capi-topology-failed-676qd (template)
+  Workers
+    MachineDeployment freelens-capi-topology-failed-md-0-8f9bq
+      MachineSet freelens-capi-topology-failed-md-0-8f9bq-p6hf4
+        Machine freelens-capi-topology-failed-md-0-8f9bq-p6hf4-sm95z
+          DevMachine freelens-capi-topology-failed-md-0-8f9bq-p6hf4-sm95z (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-failed-md-0-8f9bq-p6hf4-sm95z
+      Templates
+        DevMachineTemplate freelens-capi-topology-failed-md-0-srh7r (template)
+        KubeadmConfigTemplate freelens-capi-topology-failed-md-0-wn9dq
+  ClusterClass topology-failed
+  Health checks
+    MachineHealthCheck freelens-capi-topology-failed-md-0-8f9bq
+    MachineHealthCheck freelens-capi-topology-failed-tlqr9
+`,
+  "topology-hook-blocked": `
+Cluster freelens-capi-topology-hook-blocked
+  DevCluster freelens-capi-topology-hook-blocked-nb7rd (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-topology-hook-blocked-tgp7l
+    Machine freelens-capi-topology-hook-blocked-tgp7l-nzf4v
+      DevMachine freelens-capi-topology-hook-blocked-tgp7l-nzf4v (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-hook-blocked-tgp7l-nzf4v
+    Templates
+      DevMachineTemplate freelens-capi-topology-hook-blocked-w5kvn (template)
+  Workers
+    MachineDeployment freelens-capi-topology-hook-blocked-md-0-5z68p
+      MachineSet freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt
+        Machine freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj
+          DevMachine freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj
+      Templates
+        DevMachineTemplate freelens-capi-topology-hook-blocked-md-0-sx5qz (template)
+        KubeadmConfigTemplate freelens-capi-topology-hook-blocked-md-0-9qwgk
+  ClusterClass topology-hook-blocked
+  Health checks
+    MachineHealthCheck freelens-capi-topology-hook-blocked-md-0-5z68p
+    MachineHealthCheck freelens-capi-topology-hook-blocked-tgp7l
+`,
+  "topology-deferred": `
+Cluster freelens-capi-topology-deferred
+  DevCluster freelens-capi-topology-deferred-q8rtd (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-topology-deferred-n4wzk
+    Machine freelens-capi-topology-deferred-n4wzk-7bvcm
+      DevMachine freelens-capi-topology-deferred-n4wzk-7bvcm (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-deferred-n4wzk-7bvcm
+    Templates
+      DevMachineTemplate freelens-capi-topology-deferred-j6xhp (template)
+  Workers
+    MachineDeployment freelens-capi-topology-deferred-md-0-t5lqx
+      MachineSet freelens-capi-topology-deferred-md-0-t5lqx-gw8nd
+        Machine freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr
+          DevMachine freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr
+      Templates
+        DevMachineTemplate freelens-capi-topology-deferred-md-0-v7mbt (template)
+        KubeadmConfigTemplate freelens-capi-topology-deferred-md-0-c9pjs
+    MachineDeployment freelens-capi-topology-deferred-md-1-h4dxw
+      MachineSet freelens-capi-topology-deferred-md-1-h4dxw-z6rqk
+        Machine freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc
+          DevMachine freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc
+      Templates
+        DevMachineTemplate freelens-capi-topology-deferred-md-1-x5fjm (template)
+        KubeadmConfigTemplate freelens-capi-topology-deferred-md-1-b2tvg
+    MachineDeployment freelens-capi-topology-deferred-md-2-r9gpz
+      MachineSet freelens-capi-topology-deferred-md-2-r9gpz-l7csb
+        Machine freelens-capi-topology-deferred-md-2-r9gpz-l7csb-d4whv
+          DevMachine freelens-capi-topology-deferred-md-2-r9gpz-l7csb-d4whv (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-deferred-md-2-r9gpz-l7csb-d4whv
+      Templates
+        DevMachineTemplate freelens-capi-topology-deferred-md-2-m2xjf (template)
+        KubeadmConfigTemplate freelens-capi-topology-deferred-md-2-k6nqt
+  ClusterClass topology-deferred
+  Health checks
+    MachineHealthCheck freelens-capi-topology-deferred-md-0-t5lqx
+    MachineHealthCheck freelens-capi-topology-deferred-md-1-h4dxw
+    MachineHealthCheck freelens-capi-topology-deferred-md-2-r9gpz
+    MachineHealthCheck freelens-capi-topology-deferred-n4wzk
+`,
+  "topology-pending": `
+Cluster freelens-capi-topology-pending
+  DevCluster freelens-capi-topology-pending-p5zgh (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-topology-pending-w9tbc
+    Machine freelens-capi-topology-pending-w9tbc-h7qnf
+      DevMachine freelens-capi-topology-pending-w9tbc-h7qnf (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-pending-w9tbc-h7qnf
+    Machine freelens-capi-topology-pending-w9tbc-k2mzt
+      DevMachine freelens-capi-topology-pending-w9tbc-k2mzt (infrastructure machine)
+      KubeadmConfig freelens-capi-topology-pending-w9tbc-k2mzt
+    Templates
+      DevMachineTemplate freelens-capi-topology-pending-l8dkr (template)
+  Workers
+    MachineDeployment freelens-capi-topology-pending-md-0-j8xwd
+      MachineSet freelens-capi-topology-pending-md-0-j8xwd-r5vcl
+        Machine freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp
+          DevMachine freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-pending-md-0-j8xwd-r5vcl-b9gnp
+      Templates
+        DevMachineTemplate freelens-capi-topology-pending-md-0-f6skm (template)
+        KubeadmConfigTemplate freelens-capi-topology-pending-md-0-z4thq
+    MachineDeployment freelens-capi-topology-pending-md-1-q2lpv
+      MachineSet freelens-capi-topology-pending-md-1-q2lpv-n7dbj
+        Machine freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt
+          DevMachine freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-pending-md-1-q2lpv-n7dbj-x4rwt
+      Templates
+        DevMachineTemplate freelens-capi-topology-pending-md-1-t9hks (template)
+        KubeadmConfigTemplate freelens-capi-topology-pending-md-1-c8zfg
+    MachineDeployment freelens-capi-topology-pending-md-2-v5nqr
+      MachineSet freelens-capi-topology-pending-md-2-v5nqr-m8jxc
+        Machine freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd
+          DevMachine freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-pending-md-2-v5nqr-m8jxc-g2tpd
+      Templates
+        DevMachineTemplate freelens-capi-topology-pending-md-2-p7fvh (template)
+        KubeadmConfigTemplate freelens-capi-topology-pending-md-2-l4wbz
+    MachineDeployment freelens-capi-topology-pending-md-3-d9krs
+      MachineSet freelens-capi-topology-pending-md-3-d9krs-h5qgt
+        Machine freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw
+          DevMachine freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-pending-md-3-d9krs-h5qgt-z8ncw
+      Templates
+        DevMachineTemplate freelens-capi-topology-pending-md-3-b6vfp (template)
+        KubeadmConfigTemplate freelens-capi-topology-pending-md-3-j2xml
+    MachineDeployment freelens-capi-topology-pending-md-4-t4zdj
+      MachineSet freelens-capi-topology-pending-md-4-t4zdj-k9lhb
+        Machine freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq
+          DevMachine freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq (infrastructure machine)
+          KubeadmConfig freelens-capi-topology-pending-md-4-t4zdj-k9lhb-r6wsq
+      Templates
+        DevMachineTemplate freelens-capi-topology-pending-md-4-x2pmf (template)
+        KubeadmConfigTemplate freelens-capi-topology-pending-md-4-v8cgn
+  ClusterClass topology-pending
+  Health checks
+    MachineHealthCheck freelens-capi-topology-pending-md-0-j8xwd
+    MachineHealthCheck freelens-capi-topology-pending-md-1-q2lpv
+    MachineHealthCheck freelens-capi-topology-pending-md-2-v5nqr
+    MachineHealthCheck freelens-capi-topology-pending-md-3-d9krs
+    MachineHealthCheck freelens-capi-topology-pending-md-4-t4zdj
+    MachineHealthCheck freelens-capi-topology-pending-w9tbc
+`,
 };
 
 // A row of an outline: its depth under the Cluster and its text.
@@ -777,14 +1003,16 @@ export function outlineRows(outline: string): OutlineRow[] {
 // its health, N/A for an object with none, the tones that the table allows that health at the time of the session,
 // which runs within 25 minutes of the apply of the fixtures, so within or past a threshold, its activities in their
 // order, none for a kind with no status, whose cell says N/A, the word stale, and the note of the MachinePools of
-// unknown health. The ClusterClass of `no-status` is in no tree, since its Cluster has no topology.
+// unknown health. The ClusterClass of `no-status` is in no tree, since its Cluster has no topology, and neither are the
+// four of `topology-states` that its Cluster does not name.
 export interface ExpectedMarks {
   readonly text: string;
   readonly health: string;
   readonly tones: readonly string[];
   readonly activities: readonly string[];
   // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31): the Remediating of a
-  // Machine that its control plane cannot remediate, and of its owners (SPEC-0011, P16). Every other is Progressing.
+  // Machine that its control plane cannot remediate, and of its owners (SPEC-0011, P16), and the Upgrading of a Cluster
+  // that a hook or its deferred MachineDeployments hold (SPEC-0012, P15). Every other is Progressing.
   readonly blocked?: readonly string[];
   readonly stale?: boolean;
   readonly note?: string;
@@ -795,6 +1023,7 @@ export interface ExpectedMarks {
 export const IN_FLIGHT: readonly string[] = ["info", "warning"];
 
 const OK: readonly string[] = ["ok"];
+const ERROR: readonly string[] = ["error"];
 const VAGUE: readonly string[] = ["vague"];
 
 // The tones of each activity of the fixtures that is Progressing: Idle in the tone of progress, Unknown vague, Paused
@@ -1121,6 +1350,132 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       tones: OK,
       activities: ["Rollout paused"],
     },
+  ],
+  // The six sets of SPEC-0012, P15. The workers of `topology-states` take the first step of its upgrade: its first
+  // MachineDeployment has a new Machine with no Node yet, which makes it and the Cluster Degraded, and scales the old one
+  // down, and its MachinePool drains its old Machine. Its control plane, which waits for them, and its second
+  // MachineDeployment, which an annotation defers, are Idle: part of the Cluster moves, so its Upgrading is Progressing.
+  // The DevMachine of the new Machine has the tone of its own health, its Cluster past its first provisioning.
+  "topology-states": [
+    {
+      text: "Cluster freelens-capi-topology-states",
+      health: "Degraded",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    },
+    {
+      text: "MachineDeployment freelens-capi-topology-states-md-0-rz8kw",
+      health: "Degraded",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Rolling out", "Scaling down"],
+    },
+    {
+      text: "MachineSet freelens-capi-topology-states-md-0-rz8kw-tv2md",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+    },
+    {
+      text: "Machine freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+    },
+    {
+      text: "DevMachine freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp (infrastructure machine)",
+      health: "Unhealthy",
+      tones: ERROR,
+      activities: ["Idle"],
+    },
+    {
+      text: "MachinePool freelens-capi-topology-states-mp-0-h2sgt",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Scaling down", "Unknown"],
+    },
+    ...deleting("Machine worker-k9djxr"),
+    ...healthyIdle(
+      "KubeadmControlPlane freelens-capi-topology-states-7wq2k",
+      "MachineSet freelens-capi-topology-states-md-0-rz8kw-5xcjq",
+      "MachineDeployment freelens-capi-topology-states-md-1-jd5hr",
+      "MachineSet freelens-capi-topology-states-md-1-jd5hr-c8wtn",
+      "Machine freelens-capi-topology-states-7wq2k-m9tgf",
+      "Machine freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b",
+      "Machine freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz",
+      "Machine worker-5tmpgw",
+      "ClusterClass topology-full",
+    ),
+  ],
+  // Its class is in the namespace of `topology-states`, where the session applies it with every other set, and its
+  // `Available` holds the gate that its own list declares in place of the one of its class.
+  "topology-shared-class": healthyIdle(
+    "Cluster freelens-capi-topology-shared-class",
+    "KubeadmControlPlane freelens-capi-topology-shared-class-b6njv",
+    "MachineDeployment freelens-capi-topology-shared-class-md-0-p7cvg",
+    "ClusterClass freelens-capi-topology-states/topology-full",
+  ),
+  // A topology that cannot be reconciled, for its class: `Available` is `False` while no part changed and none moves, so
+  // the Cluster is Unhealthy in the tone of its health, and only the mark of its class says more.
+  "topology-failed": [
+    { text: "Cluster freelens-capi-topology-failed", health: "Unhealthy", tones: ERROR, activities: ["Idle"] },
+    { ...healthyIdle("ClusterClass topology-failed")[0], stale: true },
+    ...healthyIdle(
+      "KubeadmControlPlane freelens-capi-topology-failed-tlqr9",
+      "MachineDeployment freelens-capi-topology-failed-md-0-8f9bq",
+    ),
+  ],
+  // The two upgrades that wait for a user, Blocked in the tone of a warning at any time: one that a hook holds before
+  // anything moves, and one that the annotation of a MachineDeployment defers for it and for the one after it, every
+  // other part at the new version.
+  "topology-hook-blocked": [
+    {
+      text: "Cluster freelens-capi-topology-hook-blocked",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Upgrading"],
+      blocked: ["Upgrading"],
+    },
+    ...healthyIdle(
+      "KubeadmControlPlane freelens-capi-topology-hook-blocked-tgp7l",
+      "MachineDeployment freelens-capi-topology-hook-blocked-md-0-5z68p",
+      "ClusterClass topology-hook-blocked",
+    ),
+  ],
+  "topology-deferred": [
+    {
+      text: "Cluster freelens-capi-topology-deferred",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Upgrading"],
+      blocked: ["Upgrading"],
+    },
+    ...healthyIdle(
+      "KubeadmControlPlane freelens-capi-topology-deferred-n4wzk",
+      "MachineDeployment freelens-capi-topology-deferred-md-0-t5lqx",
+      "MachineDeployment freelens-capi-topology-deferred-md-1-h4dxw",
+      "MachineDeployment freelens-capi-topology-deferred-md-2-r9gpz",
+      "ClusterClass topology-deferred",
+    ),
+  ],
+  // As `upgrading`, with five MachineDeployments that wait for the control plane, which only the message of the Cluster
+  // says, so each is Idle.
+  "topology-pending": [
+    ...["Cluster freelens-capi-topology-pending", "KubeadmControlPlane freelens-capi-topology-pending-w9tbc"].map(
+      (text) => ({
+        text,
+        health: "Degraded",
+        tones: IN_FLIGHT,
+        activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+      }),
+    ),
+    ...healthyIdle(
+      "MachineDeployment freelens-capi-topology-pending-md-0-j8xwd",
+      "MachineDeployment freelens-capi-topology-pending-md-1-q2lpv",
+      "MachineDeployment freelens-capi-topology-pending-md-2-v5nqr",
+      "MachineDeployment freelens-capi-topology-pending-md-3-d9krs",
+      "MachineDeployment freelens-capi-topology-pending-md-4-t4zdj",
+      "ClusterClass topology-pending",
+    ),
   ],
   "machine-pools": [
     { text: "Cluster freelens-capi-machine-pools", health: "Degraded", tones: IN_FLIGHT, activities: ["Provisioning"] },

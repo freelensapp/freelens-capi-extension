@@ -12,7 +12,7 @@
 // match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress, navigateCluster } from "./extension-helpers";
-import { writeSearch } from "./list-search";
+import { listedRows, waitForRow, writeSearch } from "./list-search";
 import { rendered, titleOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
@@ -262,11 +262,7 @@ export async function machineRows(page: Locator): Promise<ReadMachineRow[]> {
  */
 export async function machineRow(page: Locator, name: string): Promise<Locator> {
   await writeSearch(page.locator(SEARCH), name);
-  await until(`the search of the page of the Machines to keep the rows of ${name} alone`, async () => {
-    const names = await page.getByTestId("capi-machine-name").allTextContents();
-
-    return names.length > 0 && names.every((listed) => listed.includes(name));
-  });
+  await waitForRow(() => listedRows(page, "data-capi-machine"), name);
 
   const row = rowNamed(page, name);
 

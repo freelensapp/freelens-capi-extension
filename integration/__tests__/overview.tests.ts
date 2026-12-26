@@ -28,9 +28,10 @@
 //    `control-plane-kamaji` and of `control-plane-kubeadm`, each writing `show` and moving the focus to the button of
 //    the filter, in view; whether the page could bring the header of the list into view there, which it records; and
 //    the same doors by the keyboard (P8, P10, P14);
-// 6. what is changing: the rows of the expectations in the order of P9, the button that shows every Cluster that is
-//    changing; the name of a Cluster opening its details at 480 px of the frame, Escape closing them with the focus
-//    back on the name, and the part of the column Through opening the tree at its node (P9, P11);
+// 6. what is changing: the rows of the expectations in the order of P9, those that are Blocked with the start that the
+//    objects of the cluster give them, the button that shows every Cluster that is changing; the name of a Cluster
+//    opening its details at 480 px of the frame, Escape closing them with the focus back on the name, and the part of
+//    the column Through opening the tree at its node (P9, P11);
 // 7. the providers: the five rows in their order, `infrastructure-docker` with the inventory of `no-status`, the others
 //    N/A with why, their types, and Not known with why in the column Controller; the inventory read whatever the
 //    filter selects (P3, P10);
@@ -85,8 +86,9 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { entryBeforeOpening, extensionPageAddress, ROOT_ENTRY } from "./extension-pages";
-import { writeSearch } from "./list-search";
+import { listedRows, waitForRow, writeSearch } from "./list-search";
 import {
+  blockedChanges,
   EXPECTED_CHANGES,
   EXPECTED_LOOKS,
   EXPECTED_REASONS,
@@ -105,6 +107,7 @@ import type { Frame, Locator, Page } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
 import type { AppSession, SentRequest } from "./extension-helpers";
+import type { ChangingCluster } from "./overview-expectations";
 import type { MeasuredMarksCell } from "./tree-checks";
 
 const viewTimeout = { timeout: 60 * 1000 };
@@ -214,6 +217,13 @@ function stateOfCluster(id: string): string {
   if (found === undefined) throw new Error(`No state has the Cluster ${id}`);
   return found;
 }
+
+// The class of a Cluster that takes it from the namespace of another state, by the id of the Cluster: the search of the
+// list reads it, as that of the page of the Clusters does, and the list has no column for it (SPEC-0004, P7, P14;
+// SPEC-0012, P15).
+const CLASSES_ELSEWHERE: Readonly<Record<string, string>> = {
+  [clusterOf("topology-shared-class").id]: `${clusterOf("topology-states").namespace}/topology-full`,
+};
 
 // The Clusters that need a look over every state, by their ids, sorted.
 const LOOKS = STATES.flatMap((state) => EXPECTED_LOOKS[state] ?? []).sort();
@@ -355,17 +365,17 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     return [...addresses].sort();
   }
 
-  // Every Cluster that the list keeps, read by scrolling it from its top to its end.
-  async function allRowIds(overview: Locator): Promise<string[]> {
+  // Reads the list at each place of its scroll, from its top to its end, half its height at a time, and scrolls it back
+  // to its top: the list draws the rows of its window alone, fewer than the Clusters that need a look of every state.
+  async function atEveryPlace(overview: Locator, read: () => Promise<void>): Promise<void> {
     const scroller = listOf(overview).locator(".VirtualList .list, .VirtualList > div").first();
-    const seen = new Set<string>();
 
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
     for (;;) {
       await rendered(scroller);
-      for (const id of await rowIds(overview)) seen.add(id);
+      await read();
 
       const moved = await scroller.evaluate((element) => {
         const before = element.scrollTop;
@@ -378,6 +388,15 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     }
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
+    });
+  }
+
+  // Every Cluster that the list keeps, read by scrolling it from its top to its end.
+  async function allRowIds(overview: Locator): Promise<string[]> {
+    const seen = new Set<string>();
+
+    await atEveryPlace(overview, async () => {
+      for (const id of await rowIds(overview)) seen.add(id);
     });
     return [...seen].sort();
   }
@@ -990,8 +1009,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect(Object.fromEntries(said), id).toEqual(whereLinesOfReasons(EXPECTED_REASONS[state] ?? []));
       }
 
-      // The search cleared and the whole list drawn again, every Cluster that needs a look in the twenty rows of its
-      // height, so that the checks of the cells and of the order read every row, not the one that the last search kept.
+      // The search cleared and the whole list drawn again, not the row that the last search kept. The Clusters that need a
+      // look are more than the twenty rows of its height, so the checks of the cells and of the order read it by scrolling
+      // (SPEC-0012, "Notes and deviations").
       await search(overview, "");
       await until("the list of every Cluster that needs a look, drawn again", async () => {
         const ids = await rowIds(overview);
@@ -1000,70 +1020,89 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       });
       expect(LOOKS.length).toBeGreaterThan(1);
 
+      // What is read of the rows drawn at each place, by Cluster, in the order of the list.
+      const wrapped = new Set<string>();
+      const measuredCells = new Map<string, MeasuredMarksCell>();
+      const words = new Map<string, string>();
+
       // Every cell of the rows drawn one line, read from the lines that the browser gives each text, and the parts of
       // the cells of Activity and Condition at least 2 px apart (SPEC-0004, P12).
-      const lines = await listOf(overview).evaluate((list) =>
-        [...list.querySelectorAll(".TableRow")].flatMap((row) =>
-          [...row.querySelectorAll(":scope > .TableCell")].flatMap((cell) => {
-            // The boxes of the lines of each text of the cell, in the order of their tops: a box that starts below
-            // the bottom of the line before it starts a line of its own, so that texts of different heights on one
-            // line, a mark and a note, make one line.
-            const boxes: { top: number; bottom: number }[] = [];
-            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const readLines = () =>
+        listOf(overview).evaluate((list) =>
+          [...list.querySelectorAll(".TableRow")].flatMap((row) =>
+            [...row.querySelectorAll(":scope > .TableCell")].flatMap((cell) => {
+              // The boxes of the lines of each text of the cell, in the order of their tops: a box that starts below
+              // the bottom of the line before it starts a line of its own, so that texts of different heights on one
+              // line, a mark and a note, make one line.
+              const boxes: { top: number; bottom: number }[] = [];
+              const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
 
-            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-              if ((node.textContent ?? "").trim() === "" || node.parentElement?.closest('[role="tooltip"]')) continue;
+              for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+                if ((node.textContent ?? "").trim() === "" || node.parentElement?.closest('[role="tooltip"]')) continue;
 
-              const range = document.createRange();
+                const range = document.createRange();
 
-              range.selectNodeContents(node);
-              for (const rect of range.getClientRects()) {
-                if (rect.width > 0) boxes.push({ top: rect.top, bottom: rect.bottom });
+                range.selectNodeContents(node);
+                for (const rect of range.getClientRects()) {
+                  if (rect.width > 0) boxes.push({ top: rect.top, bottom: rect.bottom });
+                }
               }
-            }
-            boxes.sort((one, other) => one.top - other.top);
+              boxes.sort((one, other) => one.top - other.top);
 
-            let lineCount = 0;
-            let bottom = Number.NEGATIVE_INFINITY;
+              let lineCount = 0;
+              let bottom = Number.NEGATIVE_INFINITY;
 
-            for (const box of boxes) {
-              if (box.top >= bottom - 1) lineCount += 1;
-              bottom = Math.max(bottom, box.bottom);
-            }
-            return lineCount > 1 ? [`${(cell.textContent ?? "").trim()}: ${lineCount} lines`] : [];
-          }),
-        ),
-      );
-
-      expect(lines).toEqual([]);
-
-      const cells: MeasuredMarksCell[] = await listOf(overview).evaluate((list) =>
-        [...list.querySelectorAll(".TableRow")].flatMap((row) =>
-          [
-            ...row.querySelectorAll<HTMLElement>(
-              '[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]',
-            ),
-          ].map((cell) => ({
-            row: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
-            testId: cell.getAttribute("data-testid") ?? "",
-            parts: [...cell.children].flatMap((part) => {
-              const box = part.getBoundingClientRect();
-
-              return part.getAttribute("role") === "tooltip" || box.width === 0 || box.height === 0
-                ? []
-                : [{ text: (part.textContent ?? "").trim(), left: box.left, right: box.right }];
+              for (const box of boxes) {
+                if (box.top >= bottom - 1) lineCount += 1;
+                bottom = Math.max(bottom, box.bottom);
+              }
+              return lineCount > 1 ? [`${(cell.textContent ?? "").trim()}: ${lineCount} lines`] : [];
             }),
-          })),
-        ),
-      );
+          ),
+        );
 
-      expect(cells.length).toBeGreaterThan(0);
-      expect(partsProblems(cells)).toEqual([]);
+      const readCells = (): Promise<MeasuredMarksCell[]> =>
+        listOf(overview).evaluate((list) =>
+          [...list.querySelectorAll(".TableRow")].flatMap((row) =>
+            [
+              ...row.querySelectorAll<HTMLElement>(
+                '[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]',
+              ),
+            ].map((cell) => ({
+              row: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
+              testId: cell.getAttribute("data-testid") ?? "",
+              parts: [...cell.children].flatMap((part) => {
+                const box = part.getBoundingClientRect();
+
+                return part.getAttribute("role") === "tooltip" || box.width === 0 || box.height === 0
+                  ? []
+                  : [{ text: (part.textContent ?? "").trim(), left: box.left, right: box.right }];
+              }),
+            })),
+          ),
+        );
+
+      const readWords = () =>
+        rowsOf(overview).evaluateAll((rows) =>
+          rows.map((row) => ({
+            id: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
+            word: row.querySelector('[data-testid="capi-cluster-health"]')?.getAttribute("data-word") ?? "",
+          })),
+        );
+
+      await atEveryPlace(overview, async () => {
+        for (const line of await readLines()) wrapped.add(line);
+        for (const cell of await readCells()) measuredCells.set(`${cell.row} ${cell.testId}`, cell);
+        for (const { id, word } of await readWords()) if (!words.has(id)) words.set(id, word);
+      });
+
+      expect([...wrapped]).toEqual([]);
+      expect(idsOf([...words.keys()])).toEqual(LOOKS);
+      expect(measuredCells.size).toBeGreaterThan(0);
+      expect(partsProblems([...measuredCells.values()])).toEqual([]);
 
       // Sorted by Condition at first, worst first (P6).
-      const healths = await rowsOf(overview).evaluateAll((rows) =>
-        rows.map((row) => row.querySelector('[data-testid="capi-cluster-health"]')?.getAttribute("data-word") ?? ""),
-      );
+      const healths = [...words.values()];
       const ranks = healths.map((word) => {
         const rank = HEALTH_RANK.indexOf(word);
 
@@ -1134,16 +1173,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
   // The row of a Cluster in the list, found once the search of the host keeps only the rows that match its name: until
   // the search has filtered, a hover or a click lands where the whole list has the row (AGENTS.md, "Workflows"). The
   // name of a Cluster of the fixtures may be in another, as `freelens-capi-scaling-up` in `freelens-capi-scaling-up-held`,
-  // so the rows kept are those whose address holds the name.
+  // or in the class of another, so the rows kept are those that hold the name, and the row is the one of the id.
   async function rowOfCluster(overview: Locator, id: string): Promise<Locator> {
-    const name = id.slice(id.indexOf("/") + 1);
-
-    await search(overview, name);
-    await until(`the rows of the search of ${name}`, async () => {
-      const ids = await rowIds(overview);
-
-      return ids.includes(id) && ids.every((each) => each.includes(name));
-    });
+    await search(overview, id.slice(id.indexOf("/") + 1));
+    await waitForRow(() => listedRows(listOf(overview), "data-capi-cluster"), id, CLASSES_ELSEWHERE);
     return rowsOf(overview).filter({ has: opened().frame.locator(`[data-capi-cluster="${id}"]`) });
   }
 
@@ -1485,16 +1518,30 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         ).toBe(true);
       }
 
-      // The rows of the activities that are Blocked, in the tone of a warning when every other is within its threshold.
-      const blocked = expected
-        .map((line) => line.split(" | "))
-        .filter(([, activity]) => activity?.endsWith(" Blocked"));
+      // The rows of the activities that are Blocked, in the tone of a warning when every other is within its threshold: the
+      // first of the panel, the oldest of them first (P9), each with the start that the model gives it from what the
+      // cluster holds of its Cluster now (`blockedChanges`). The start is the creation of the Cluster where the condition
+      // is older than it, as the conditions of these sets are, and the apply creates the sets one after the other: a page
+      // that read the time of the condition alone would show other starts, in the reverse of this order.
+      const blocked = blockedChanges(STATES, (id) => {
+        const [namespace, name] = id.split("/");
 
-      expect(blocked.map(([cluster, activity]) => `${cluster} | ${activity}`)).toEqual([
-        `${clusterOf("control-plane-single").id} | Remediating Blocked`,
-      ]);
-      expect(rows[0]?.cluster).toBe(clusterOf("control-plane-single").id);
-      expect(rows[0]?.cells[1]).toMatch(/^Remediating Blocked\b/);
+        return JSON.parse(
+          cluster.kubectl([
+            ...["get", "clusters.v1beta2.cluster.x-k8s.io", name],
+            ...["--namespace", namespace, "--output", "json"],
+          ]),
+        ) as ChangingCluster;
+      });
+      // What a row shows of its activity, without the time since its start that follows the words, and its start, whatever
+      // the time zone in which the host writes it, or its words when it has none.
+      const shownOf = ([, activity = "", since = ""]: readonly string[]) =>
+        `${activity.replace(/ \d.*$/, "")} | ${Number.isNaN(Date.parse(since)) ? since : new Date(since).toISOString()}`;
+
+      expect(blocked.length, "the activities that are Blocked, whose order the step checks").toBeGreaterThan(1);
+      expect(rows.slice(0, blocked.length).map(({ cluster: id, cells }) => `${id} | ${shownOf(cells)}`)).toEqual(
+        blocked.slice(0, rows.length).map(({ cluster: id, activity, since }) => `${id} | ${activity} | ${since}`),
+      );
 
       const pausedAt = rows.findIndex((row) => (row.cells[1] ?? "").startsWith("Paused"));
 

@@ -4,6 +4,8 @@
 // expectation. The unit tests of the functions of the overview read them, and the sessions of the overview in Freelens
 // will read them with the page, as `tree-expectations.ts` serves both.
 
+import { byCodeUnits } from "../../e2e/scripts/fixtures.mts";
+
 // The rows of "What is changing" (SPEC-0006, P9).
 //
 // For each state, the rows of its Cluster at the capture and 30 minutes and one second after it, past every threshold,
@@ -15,9 +17,10 @@
 // activity of its Cluster that is Progressing in the tone of progress, Deleting and Paused apart, which have a tone of
 // their own, a Cluster whose control plane is initialized provisioning through the oldest of its parts that provision;
 // past the thresholds that Provisioning has ended on the sets whose parts no longer provision, and every activity in
-// progress is in the tone of a warning, as the one activity that is Blocked, the Remediating of `control-plane-single`,
-// is at both times (SPEC-0003, P31). `healthy` and `kamaji-healthy`, whose activity is Unknown (SPEC-0028, P9), have
-// none, nor has any set whose Cluster is Idle or Unknown alone.
+// progress is in the tone of a warning, as the activities that are Blocked, the Remediating of `control-plane-single`
+// and the Upgrading of `topology-hook-blocked` and of `topology-deferred`, are at both times (SPEC-0003, P31).
+// `healthy` and `kamaji-healthy`, whose activity is Unknown (SPEC-0028, P9), have none, nor has any set whose Cluster is
+// Idle or Unknown alone.
 export interface ChangeExpectation {
   readonly capture: readonly string[];
   readonly past: readonly string[];
@@ -224,6 +227,59 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
   "without-topology": NONE,
   // The set of SPEC-0009, P14: its Cluster Idle, its rollouts moving no Machine.
   "rollout-states": NONE,
+  // The sets of SPEC-0012, P15. `topology-states`: one step of its upgrade under way, in its first MachineDeployment and
+  // its MachinePool, so its Upgrading is Progressing, its second MachineDeployment deferred, and it provisions through
+  // the new Machine of the first, past the thresholds too, since a Machine with no Node is still provisioning.
+  "topology-states": {
+    capture: [
+      "freelens-capi-topology-states/freelens-capi-topology-states | Upgrading Progressing | since -118s | progress | N/A From its condition TopologyReconciled",
+      "freelens-capi-topology-states/freelens-capi-topology-states | Provisioning Progressing | since -43s | progress | MachineDeployment freelens-capi-topology-states-md-0-rz8kw",
+      "freelens-capi-topology-states/freelens-capi-topology-states | Rolling out Progressing | since -43s | progress | N/A From its condition RollingOut",
+      "freelens-capi-topology-states/freelens-capi-topology-states | Scaling down Progressing | since -41s | progress | N/A From its condition ScalingDown",
+    ],
+    past: [
+      "freelens-capi-topology-states/freelens-capi-topology-states | Upgrading Progressing | since -118s | warning | N/A From its condition TopologyReconciled",
+      "freelens-capi-topology-states/freelens-capi-topology-states | Provisioning Progressing | since -43s | warning | MachineDeployment freelens-capi-topology-states-md-0-rz8kw",
+      "freelens-capi-topology-states/freelens-capi-topology-states | Rolling out Progressing | since -43s | warning | N/A From its condition RollingOut",
+      "freelens-capi-topology-states/freelens-capi-topology-states | Scaling down Progressing | since -41s | warning | N/A From its condition ScalingDown",
+    ],
+  },
+  "topology-shared-class": NONE,
+  // `topology-failed`: a topology that cannot be reconciled changes nothing.
+  "topology-failed": NONE,
+  // The two upgrades that wait for a user, Blocked from their start: one before anything moves, for its hook, and one
+  // once every other part is at the new version, for the MachineDeployments that an annotation defers.
+  "topology-hook-blocked": {
+    capture: [
+      "freelens-capi-topology-hook-blocked/freelens-capi-topology-hook-blocked | Upgrading Blocked | since -210s | warning | N/A From its condition TopologyReconciled",
+    ],
+    past: [
+      "freelens-capi-topology-hook-blocked/freelens-capi-topology-hook-blocked | Upgrading Blocked | since -210s | warning | N/A From its condition TopologyReconciled",
+    ],
+  },
+  "topology-deferred": {
+    capture: [
+      "freelens-capi-topology-deferred/freelens-capi-topology-deferred | Upgrading Blocked | since -480s | warning | N/A From its condition TopologyReconciled",
+    ],
+    past: [
+      "freelens-capi-topology-deferred/freelens-capi-topology-deferred | Upgrading Blocked | since -480s | warning | N/A From its condition TopologyReconciled",
+    ],
+  },
+  // `topology-pending`: as `upgrading`, since its five MachineDeployments wait and change nothing.
+  "topology-pending": {
+    capture: [
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Upgrading Progressing | since -20s | progress | N/A From its condition TopologyReconciled",
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Provisioning Progressing | since -19s | progress | KubeadmControlPlane freelens-capi-topology-pending-w9tbc",
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Rolling out Progressing | since -18s | progress | N/A From its condition RollingOut",
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Scaling down Progressing | since -17s | progress | N/A From its condition ScalingDown",
+    ],
+    past: [
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Upgrading Progressing | since -20s | warning | N/A From its condition TopologyReconciled",
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Provisioning Progressing | since -19s | warning | KubeadmControlPlane freelens-capi-topology-pending-w9tbc",
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Rolling out Progressing | since -18s | warning | N/A From its condition RollingOut",
+      "freelens-capi-topology-pending/freelens-capi-topology-pending | Scaling down Progressing | since -17s | warning | N/A From its condition ScalingDown",
+    ],
+  },
 };
 
 // The groups of "Why" (SPEC-0006, P8).
@@ -384,6 +440,31 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
   // The set of SPEC-0009, P14: every object Healthy, the MachineDeployment whose rollouts are paused among them, since
   // Rollout paused is an activity and no mark (SPEC-0003, "The fixtures of SPEC-0002 give these results").
   "rollout-states": [],
+  // The sets of SPEC-0012, P15. `topology-states`: the new Machine, with no Node, rests on its `Ready`, and with it its
+  // MachineSet, its MachineDeployment and the Cluster, as on `rolling-out`; no reason are the MachinePool, Healthy while
+  // it scales down, its Machine that drains within its 15 minutes, and the four classes that no Cluster names.
+  "topology-states": [
+    "Cluster | Degraded, in progress | WorkerMachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachineDeployment | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
+  "topology-shared-class": [],
+  // `topology-failed`: the Cluster, with no activity, in the tone of its health, and its ClusterClass, Healthy but for
+  // the mark Older generation, which P5 counts.
+  "topology-failed": [
+    "Cluster | Unhealthy | Available False NotAvailable | 1 | 1",
+    "ClusterClass | Healthy, stale | Older generation | 1 | 1",
+  ],
+  // An upgrade that is Blocked is an activity, and no reason to look (P5): every object of both sets is Healthy.
+  "topology-hook-blocked": [],
+  "topology-deferred": [],
+  // `topology-pending`: as `upgrading`.
+  "topology-pending": [
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+  ],
 };
 
 // The groups of the numbers and what needs a look (SPEC-0006, P4, P5).
@@ -406,6 +487,15 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
   "machine-without-node": ["Healthy 1"],
   // Healthy, with the mark Paused, a mark of freshness, so in the group of the stale Healthy (SPEC-0003, `paused`).
   paused: ["Healthy, stale 1"],
+  // The sets of SPEC-0012, P15: Degraded, in progress at the capture, a new Machine not ready, of the workers of the one
+  // and of the control plane of the other; Unhealthy in the tone of its health, with nothing in progress, for a topology
+  // that fails; and Healthy for the others, the two whose upgrade is Blocked among them.
+  "topology-states": ["Degraded, in progress 1"],
+  "topology-pending": ["Degraded, in progress 1"],
+  "topology-failed": ["Unhealthy 1"],
+  "topology-shared-class": ["Healthy 1"],
+  "topology-hook-blocked": ["Healthy 1"],
+  "topology-deferred": ["Healthy 1"],
 };
 
 // The six panels of a state, each group with its count as `<words> <count>`, a panel with no object empty, from the
@@ -497,6 +587,64 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     MachinePool: [],
     Machine: ["Healthy 6"],
     ClusterClass: [],
+  },
+  // The sets of SPEC-0012, P15. `topology-states`: the MachineDeployment that rolls out Degraded and the deferred one
+  // Healthy; the MachinePool Healthy while it scales down; of the six Machines the new one of the rollout Unhealthy, in
+  // progress, and the one that drains with no health; and of the five classes of its namespace the one that its Cluster
+  // names.
+  "topology-states": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1", "Degraded, in progress 1"],
+    MachinePool: ["Healthy 1"],
+    Machine: ["Healthy 4", "With no health 1", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  // Its class is the one that the Cluster of `topology-states` names, in the namespace of that set, which counts it: a
+  // class counts once however many Clusters name it (P4).
+  "topology-shared-class": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2"],
+    ClusterClass: [],
+  },
+  // A topology that fails for its class: the Cluster Unhealthy, its class Healthy with the mark Older generation, and
+  // every part Healthy as it was.
+  "topology-failed": {
+    Cluster: ["Unhealthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2"],
+    ClusterClass: ["Healthy, stale 1"],
+  },
+  // The two upgrades that are Blocked, an activity and no health: every object Healthy.
+  "topology-hook-blocked": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "topology-deferred": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 3"],
+    MachinePool: [],
+    Machine: ["Healthy 4"],
+    ClusterClass: ["Healthy 1"],
+  },
+  // As `upgrading`, with five MachineDeployments of one Machine each.
+  "topology-pending": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: ["Healthy 5"],
+    MachinePool: [],
+    Machine: ["Healthy 6", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
   },
   healthy: {
     Cluster: ["Healthy 1"],
@@ -694,7 +842,8 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
 // Every other state: a Cluster Unhealthy or Degraded, as every row of SPEC-0003 with a summary `False` gives it, or
 // Unknown with no status, needs a look; so does that of `kamaji-deleting`, whose KamajiControlPlane, deleting within
 // its 15 minutes, keeps the mark Older generation, which P5 counts whatever the health; those whose objects are all
-// Healthy, or Healthy with the mark Paused alone, need none (SPEC-0028, P1, P9).
+// Healthy, or Healthy with the mark Paused alone, need none (SPEC-0028, P1, P9), the two whose Upgrading is Blocked
+// among them, since an activity is no reason (P5; SPEC-0012, P15).
 export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   deleting: [],
   healthy: [],
@@ -723,6 +872,12 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   "scaling-down": ["freelens-capi-scaling-down/freelens-capi-scaling-down"],
   "scaling-up": ["freelens-capi-scaling-up/freelens-capi-scaling-up"],
   "scaling-up-held": ["freelens-capi-scaling-up-held/freelens-capi-scaling-up-held"],
+  "topology-deferred": [],
+  "topology-failed": ["freelens-capi-topology-failed/freelens-capi-topology-failed"],
+  "topology-hook-blocked": [],
+  "topology-pending": ["freelens-capi-topology-pending/freelens-capi-topology-pending"],
+  "topology-shared-class": [],
+  "topology-states": ["freelens-capi-topology-states/freelens-capi-topology-states"],
   upgrading: ["freelens-capi-upgrading/freelens-capi-upgrading"],
   "without-topology": [],
 };
@@ -792,6 +947,55 @@ export function summedPanel(kind: string, states: readonly string[]): PanelGroup
 
     return sum === undefined ? [] : [{ words, ...sum }];
   });
+}
+
+// What the start of an activity of a Cluster is read from, on the cluster of a session.
+export interface ChangingCluster {
+  readonly metadata: { readonly creationTimestamp?: string };
+  readonly status?: {
+    readonly conditions?: readonly { readonly type: string; readonly lastTransitionTime?: string }[];
+  };
+}
+
+// The rows of the activities that are Blocked over several states, the first of "What is changing", in the order in
+// which the page draws them on a cluster (SPEC-0006, P9): the oldest start first, and those of the same second by the
+// namespace of their Cluster and then by its name. No set has two on one Cluster, which the page would draw in the order
+// of the closed set. The start is not the offset that the rows of the capture write, but what the model reads on the
+// cluster, from the Cluster as `read` gives it by its id: the time of the condition that the row names, held to the
+// creation of the Cluster (SPEC-0003, P34). The API server writes the creation at the apply, and the apply moves every
+// time of a set to its own moment, so a condition that the capture found older than the apply is older than its Cluster.
+export function blockedChanges(
+  states: readonly string[],
+  read: (cluster: string) => ChangingCluster,
+): { cluster: string; activity: string; since: string }[] {
+  return states
+    .flatMap((state) => {
+      const expected = EXPECTED_CHANGES[state];
+
+      if (expected === undefined) throw new Error(`No changes expected for ${state}`);
+      return expected.capture
+        .map((row) => row.split(" | "))
+        .filter(([, activity]) => activity.endsWith(" Blocked"))
+        .map(([cluster, activity, , , through]) => {
+          const type = /^N\/A From its condition (\S+)$/.exec(through)?.[1];
+          const { metadata, status } = read(cluster);
+          const condition = status?.conditions?.find((each) => each.type === type);
+          const start = Math.max(
+            Date.parse(metadata.creationTimestamp ?? ""),
+            Date.parse(condition?.lastTransitionTime ?? ""),
+          );
+
+          if (Number.isNaN(start)) throw new Error(`No start on the cluster for ${cluster} | ${activity} | ${through}`);
+          return { cluster, activity, start };
+        });
+    })
+    .sort((one, other) => {
+      const [namespace, name] = one.cluster.split("/");
+      const [otherNamespace, otherName] = other.cluster.split("/");
+
+      return one.start - other.start || byCodeUnits(namespace, otherNamespace) || byCodeUnits(name, otherName);
+    })
+    .map(({ cluster, activity, start }) => ({ cluster, activity, since: new Date(start).toISOString() }));
 }
 
 // The groups of "Why" over several states, each `<kind> | <group> | <rests on> | <objects> | <Clusters>`, those of the

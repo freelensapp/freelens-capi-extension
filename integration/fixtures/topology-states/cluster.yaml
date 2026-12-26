@@ -1,0 +1,274 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  annotations:
+    runtime.cluster.x-k8s.io/pending-hooks: AfterClusterUpgrade,AfterWorkersUpgrade
+    topology.cluster.x-k8s.io/upgrade-concurrency: "2"
+    topology.internal.cluster.x-k8s.io/upgrade-step: v1.36.4
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  finalizers:
+  - cluster.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states
+  namespace: freelens-capi-topology-states
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+      - 192.168.0.0/16
+    serviceDomain: cluster.local
+    services:
+      cidrBlocks:
+      - 10.128.0.0/12
+  controlPlaneEndpoint:
+    host: 172.19.0.18
+    port: 6443
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KubeadmControlPlane
+    name: freelens-capi-topology-states-7wq2k
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevCluster
+    name: freelens-capi-topology-states-lr6dz
+  topology:
+    classRef:
+      name: topology-full
+    controlPlane:
+      replicas: 1
+    variables:
+    - name: registryMirror
+      value: never-shown-variable-value
+    - name: nodeProfile
+      value: standard
+    - name: controlPlanePort
+      value: 6443
+    - name: nodeBanner
+      value: true
+    version: v1.37.0
+    workers:
+      machineDeployments:
+      - class: default-worker
+        name: md-0
+        replicas: 1
+        variables:
+          overrides:
+          - name: registryMirror
+            value: never-shown-override-value
+      - class: batch-worker
+        metadata:
+          annotations:
+            topology.cluster.x-k8s.io/defer-upgrade: ""
+        name: md-1
+        replicas: 1
+      machinePools:
+      - class: default-worker
+        name: mp-0
+        replicas: 1
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:05Z"
+    message: |-
+      * TopologyReconciled:
+        * Cluster is upgrading to v1.37.0
+            * KubeadmControlPlane pending upgrade to version v1.37.0
+            * MachineDeployment freelens-capi-topology-states-md-0-rz8kw upgrading to version v1.36.4 (v1.37.0 pending)
+            * MachineDeployment freelens-capi-topology-states-md-1-jd5hr upgrade to version v1.36.4 deferred using defer-upgrade or hold-upgrade-sequence annotations
+            * MachinePool freelens-capi-topology-states-mp-0-h2sgt upgrading to version v1.36.4 (v1.37.0 pending)
+    observedGeneration: 2
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 2
+    reason: ProbeSucceeded
+    status: "True"
+    type: RemoteConnectionProbe
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: ControlPlaneInitialized
+  - lastTransitionTime: "2025-12-31T23:59:05Z"
+    message: ""
+    observedGeneration: 2
+    reason: Available
+    status: "True"
+    type: ControlPlaneAvailable
+  - lastTransitionTime: "2025-12-31T23:49:54Z"
+    message: ""
+    observedGeneration: 2
+    reason: Available
+    status: "True"
+    type: WorkersAvailable
+  - lastTransitionTime: "2025-12-31T23:58:02Z"
+    message: |-
+      Cluster is upgrading to v1.37.0
+        * KubeadmControlPlane pending upgrade to version v1.37.0
+        * MachineDeployment freelens-capi-topology-states-md-0-rz8kw upgrading to version v1.36.4 (v1.37.0 pending)
+        * MachineDeployment freelens-capi-topology-states-md-1-jd5hr upgrade to version v1.36.4 deferred using defer-upgrade or hold-upgrade-sequence annotations
+        * MachinePool freelens-capi-topology-states-mp-0-h2sgt upgrading to version v1.36.4 (v1.37.0 pending)
+    observedGeneration: 2
+    reason: ClusterUpgrading
+    status: "False"
+    type: TopologyReconciled
+  - lastTransitionTime: "2025-12-31T23:59:17Z"
+    message: |-
+      * MachineDeployment freelens-capi-topology-states-md-0-rz8kw:
+        * Rolling out 1 not up-to-date replicas
+          * Version v1.35.2, v1.36.4 required
+    observedGeneration: 2
+    reason: RollingOut
+    status: "True"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:48:29Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: "* MachineDeployment freelens-capi-topology-states-md-0-rz8kw: Scaling down from 2 to 1 replicas"
+    observedGeneration: 2
+    reason: ScalingDown
+    status: "True"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:37Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:14Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: ControlPlaneMachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: |-
+      * Machine freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp:
+        * InfrastructureReady:
+          * BootstrapCompleted: Running boostrap command [ /bin/sh -c echo started > /run/cluster-api/capd.bootstrap.started && kubeadm join --ignore-preflight-errors=SystemVerification,Swap,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables --config /run/kubeadm/kubeadm-join-config.yaml  && echo success > /run/cluster-api/bootstrap-success.complete ] (8 of 8)
+        * NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp to exist
+        * example.com/StorageReady: Condition not yet reported
+    observedGeneration: 2
+    reason: NotReady
+    status: "False"
+    type: WorkerMachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:14Z"
+    message: ""
+    observedGeneration: 2
+    reason: UpToDate
+    status: "True"
+    type: ControlPlaneMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:59:17Z"
+    message: |-
+      * Machine freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b:
+        * Version v1.35.2, v1.36.4 required
+    observedGeneration: 2
+    reason: NotUpToDate
+    status: "False"
+    type: WorkerMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:49:35Z"
+    message: ""
+    observedGeneration: 2
+    reason: BackupsScheduled
+    status: "True"
+    type: example.com/BackupsReady
+  - lastTransitionTime: "2025-12-31T23:48:28Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:29Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  controlPlane:
+    availableReplicas: 1
+    desiredReplicas: 1
+    readyReplicas: 1
+    replicas: 1
+    upToDateReplicas: 1
+    upgradePlan:
+    - version: v1.37.0
+    versions:
+    - replicas: 1
+      version: v1.36.4
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:14Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:05Z"
+        status: "True"
+        type: ControlPlaneInitialized
+      - lastTransitionTime: "2025-12-31T23:59:14Z"
+        status: "True"
+        type: ControlPlaneReady
+      - lastTransitionTime: "2025-12-31T23:48:32Z"
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:16Z"
+        message: |-
+          Cluster is upgrading to v1.37.0
+            * KubeadmControlPlane pending upgrade to version v1.37.0
+            * MachineDeployment freelens-capi-topology-states-md-0-rz8kw upgrading to version v1.36.4 (v1.37.0 pending)
+            * MachineDeployment freelens-capi-topology-states-md-1-jd5hr upgrade to version v1.36.4 deferred using defer-upgrade or hold-upgrade-sequence annotations
+            * MachinePool freelens-capi-topology-states-mp-0-h2sgt upgrading to version v1.36.4 (v1.37.0 pending)
+        reason: ClusterUpgrading
+        severity: Info
+        status: "False"
+        type: TopologyReconciled
+  failureDomains:
+  - controlPlane: true
+    name: fd1
+  - controlPlane: true
+    name: fd2
+  - controlPlane: true
+    name: fd3
+  - controlPlane: true
+    name: fd4
+  - controlPlane: true
+    name: fd5
+  - controlPlane: false
+    name: fd6
+  - controlPlane: false
+    name: fd7
+  - controlPlane: false
+    name: fd8
+  initialization:
+    controlPlaneInitialized: true
+    infrastructureProvisioned: true
+  observedGeneration: 2
+  phase: Provisioned
+  workers:
+    availableReplicas: 3
+    desiredReplicas: 3
+    readyReplicas: 3
+    replicas: 5
+    upToDateReplicas: 3
+    upgradePlan:
+    - version: v1.36.4
+    - version: v1.37.0
+    versions:
+    - replicas: 3
+      version: v1.35.2
+    - replicas: 2
+      version: v1.36.4

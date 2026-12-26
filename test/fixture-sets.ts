@@ -7,6 +7,7 @@ import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFixtureSet } from "../e2e/scripts/fixtures.mts";
+import { SET_STATES } from "../e2e/scripts/sets.mts";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 
@@ -26,6 +27,41 @@ export const STATES: readonly string[] = readdirSync(FOLDER)
 
 export function fixtureSet(state: string): KubeObject[] {
   return readFixtureSet(join(FOLDER, state));
+}
+
+// The objects of a state with the ClusterClass that the topology of its Cluster names in another namespace, taken from
+// the set of that namespace (SPEC-0012, P15): the class of `topology-shared-class` is one of `topology-states`, where
+// the sessions find it, since they apply every set. A state whose Cluster names no class of another namespace is the
+// objects of its files alone.
+export function fixtureSetWithClass(state: string): KubeObject[] {
+  const objects = fixtureSet(state);
+  const elsewhere = ofKind<{ metadata: { namespace?: string }; spec?: { topology?: { classRef?: ClassReference } } }>(
+    objects,
+    "Cluster",
+  ).flatMap(({ metadata, spec }) => {
+    const { name, namespace } = spec?.topology?.classRef ?? {};
+
+    return namespace === undefined || namespace === metadata.namespace ? [] : [classOf(namespace, name)];
+  });
+
+  return [...objects, ...elsewhere];
+}
+
+// The reference of a topology to its class (cluster-api:api/core/v1beta2/cluster_types.go, ClusterClassRef).
+interface ClassReference {
+  name?: string;
+  namespace?: string;
+}
+
+function classOf(namespace: string, name: string | undefined): KubeObject {
+  const state = SET_STATES.find((set) => set.namespace === namespace)?.name;
+  const found =
+    state === undefined
+      ? undefined
+      : ofKind(fixtureSet(state), "ClusterClass").find((item) => item.metadata.name === name);
+
+  if (found === undefined) throw new Error(`No set holds the ClusterClass ${namespace}/${name}`);
+  return found;
 }
 
 // The objects of a kind of a set.

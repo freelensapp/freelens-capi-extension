@@ -58,7 +58,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { writeSearch } from "./list-search";
+import { listedRows, waitForRow, writeSearch } from "./list-search";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { TENANT_NOT_ENABLED } from "./tree-expectations";
 
@@ -360,6 +360,63 @@ const EXPECTED: ExpectedRow[] = [
     poolsUnknown: 0,
   },
   { state: "kamaji-deleting", health: "N/A", tones: [], activities: ["Deleting"], stale: false, poolsUnknown: 0 },
+  // The sets of SPEC-0012, P15, by the rows of `src/common/status/fixtures.test.ts`. `topology-states`: one step of an
+  // upgrade in one MachineDeployment and one MachinePool, Degraded from the new Machine of the first, which has no Node.
+  {
+    state: "topology-states",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // Its ClusterClass is the one of the set above, in the namespace of that set.
+  {
+    state: "topology-shared-class",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // Its topology cannot be reconciled, for its class: Unhealthy in the tone of its health, since nothing is in progress.
+  {
+    state: "topology-failed",
+    health: "Unhealthy",
+    tones: ["error"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // The two whose upgrade waits for a user, Healthy: one for a hook that an annotation holds, one for the
+  // MachineDeployments that an annotation defers.
+  {
+    state: "topology-hook-blocked",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Upgrading"],
+    blocked: ["Upgrading"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "topology-deferred",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Upgrading"],
+    blocked: ["Upgrading"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // As `upgrading`: its control plane upgrades, and its five MachineDeployments wait.
+  {
+    state: "topology-pending",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
 ];
 
 type Fields = Record<string, unknown>;
@@ -736,16 +793,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   // The row of a Cluster, found by a search of its name, once the list shows only the rows that the search keeps and
   // the marks of the row no longer show the spinner. The search of the host filters the list 250 ms after its input
   // changes (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41): until then the row is where
-  // the whole list has it, and a hover or a click there lands on nothing once the row moves to the top.
+  // the whole list has it, and a hover or a click there lands on nothing once the row moves to the top. The search keeps
+  // the rows that hold the name in any of their cells: that of the Cluster whose class is in the namespace of
+  // `topology-states` stays beside the row of that one (P14; SPEC-0012, P15).
   async function rowOf(page: Locator, name: string): Promise<Locator> {
     await writeSearch(page.locator('input[placeholder^="Search"]'), name);
-    await expect
-      .poll(async () => {
-        const names = await page.getByTestId("capi-cluster-name").allTextContents();
-
-        return names.length > 0 && names.every((listed) => listed.includes(name));
-      }, viewTimeout)
-      .toBe(true);
+    await waitForRow(() => listedRows(page, "data-capi-cluster"), name);
 
     const row = rowNamed(page, name);
 
