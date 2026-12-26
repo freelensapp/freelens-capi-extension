@@ -3645,6 +3645,14 @@ these were decided while implementing it:
     of the page of the Clusters alone; and closing them takes the parameter
     `kube-details` out of the address
     (freelens:get-details-url.injectable.ts:24-30 at `v2.2.0`).
+- Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+  under the delegation for M2, for the entry of 2026-12-25 above on the README of
+  a set: none of the nine sets was captured again, and their READMEs keep
+  `v1.14.4`. `kamajiReadmeVersions` of `e2e/scripts/kamaji.mts` reads from each
+  README the versions of Cluster API, of the provider, of Kamaji and of
+  Kubernetes of the tenant, and, where its text names them, the version of the
+  upgrade and the one that was refused; `test/environment.test.ts` compares the
+  README with the text that the scripts write for those versions.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two

@@ -3,38 +3,38 @@ kind: Machine
 metadata:
   annotations:
     pre-terminate.delete.hook.machine.cluster.x-k8s.io/kcp-cleanup: ""
-  creationTimestamp: "2025-12-31T23:58:43Z"
+  creationTimestamp: "2025-12-31T23:58:05Z"
   finalizers:
   - machine.cluster.x-k8s.io
   labels:
     cluster.x-k8s.io/cluster-name: freelens-capi-machine-pools
     cluster.x-k8s.io/control-plane: ""
-    cluster.x-k8s.io/control-plane-name: freelens-capi-machine-pools-xcx9m
+    cluster.x-k8s.io/control-plane-name: freelens-capi-machine-pools-ft5nz
     topology.cluster.x-k8s.io/owned: ""
-  name: freelens-capi-machine-pools-xcx9m-m5lvm
+  name: freelens-capi-machine-pools-ft5nz-q58rs
   namespace: freelens-capi-machine-pools
   ownerReferences:
   - apiVersion: controlplane.cluster.x-k8s.io/v1beta2
     blockOwnerDeletion: true
     controller: true
     kind: KubeadmControlPlane
-    name: freelens-capi-machine-pools-xcx9m
+    name: freelens-capi-machine-pools-ft5nz
 spec:
   bootstrap:
     configRef:
       apiGroup: bootstrap.cluster.x-k8s.io
       kind: KubeadmConfig
-      name: freelens-capi-machine-pools-xcx9m-m5lvm
-    dataSecretName: freelens-capi-machine-pools-xcx9m-m5lvm
+      name: freelens-capi-machine-pools-ft5nz-q58rs
+    dataSecretName: freelens-capi-machine-pools-ft5nz-q58rs
   clusterName: freelens-capi-machine-pools
   deletion:
     nodeDeletionTimeoutSeconds: 10
-  failureDomain: fd1
+  failureDomain: fd4
   infrastructureRef:
     apiGroup: infrastructure.cluster.x-k8s.io
     kind: DevMachine
-    name: freelens-capi-machine-pools-xcx9m-m5lvm
-  providerID: docker:////freelens-capi-machine-pools-xcx9m-m5lvm
+    name: freelens-capi-machine-pools-ft5nz-q58rs
+  providerID: docker:////freelens-capi-machine-pools-ft5nz-q58rs
   readinessGates:
   - conditionType: NodeKubeadmLabelsAndTaintsSet
   - conditionType: APIServerPodHealthy
@@ -45,21 +45,21 @@ spec:
   version: v1.37.0
 status:
   addresses:
-  - address: freelens-capi-machine-pools-xcx9m-m5lvm
+  - address: freelens-capi-machine-pools-ft5nz-q58rs
     type: Hostname
-  - address: 172.19.0.12
+  - address: 172.19.0.13
     type: InternalIP
-  - address: 172.19.0.12
+  - address: 172.19.0.13
     type: ExternalIP
-  certificatesExpiryDate: "2026-12-31T23:58:58Z"
+  certificatesExpiryDate: "2026-12-31T23:58:27Z"
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:45Z"
+  - lastTransitionTime: "2025-12-31T23:58:07Z"
     message: ""
     observedGeneration: 1
     reason: NotReady
     status: "False"
     type: Available
-  - lastTransitionTime: "2025-12-31T23:59:16Z"
+  - lastTransitionTime: "2025-12-31T23:59:12Z"
     message: |-
       * NodeHealthy:
         * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
@@ -67,87 +67,93 @@ status:
     reason: NotReady
     status: "False"
     type: Ready
-  - lastTransitionTime: "2025-12-31T23:58:44Z"
+  - lastTransitionTime: "2025-12-31T23:58:05Z"
     message: ""
     observedGeneration: 1
     reason: UpToDate
     status: "True"
     type: UpToDate
-  - lastTransitionTime: "2025-12-31T23:58:47Z"
+  - lastTransitionTime: "2025-12-31T23:58:09Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: BootstrapConfigReady
-  - lastTransitionTime: "2025-12-31T23:59:09Z"
+  - lastTransitionTime: "2025-12-31T23:58:45Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: InfrastructureReady
-  - lastTransitionTime: "2025-12-31T23:59:16Z"
+  - lastTransitionTime: "2025-12-31T23:59:12Z"
     message: |-
       * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
     observedGeneration: 1
     reason: NodeNotHealthy
     status: "False"
     type: NodeHealthy
-  - lastTransitionTime: "2025-12-31T23:59:06Z"
+  - lastTransitionTime: "2025-12-31T23:58:37Z"
     message: |-
       * Node.Ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
     observedGeneration: 1
     reason: NodeNotReady
     status: "False"
     type: NodeReady
-  - lastTransitionTime: "2025-12-31T23:59:17Z"
+  - lastTransitionTime: "2025-12-31T23:59:13Z"
     message: ""
     observedGeneration: 1
     reason: Set
     status: "True"
     type: NodeKubeadmLabelsAndTaintsSet
-  - lastTransitionTime: "2025-12-31T23:59:20Z"
+  - lastTransitionTime: "2025-12-31T23:59:13Z"
     message: ""
     observedGeneration: 1
     reason: Running
     status: "True"
     type: EtcdPodHealthy
-  - lastTransitionTime: "2025-12-31T23:59:17Z"
+  - lastTransitionTime: "2025-12-31T23:59:13Z"
     message: ""
     observedGeneration: 1
     reason: Healthy
     status: "True"
     type: EtcdMemberHealthy
-  - lastTransitionTime: "2025-12-31T23:59:41Z"
+  - lastTransitionTime: "2025-12-31T23:59:13Z"
     message: ""
     observedGeneration: 1
     reason: Running
     status: "True"
     type: APIServerPodHealthy
-  - lastTransitionTime: "2025-12-31T23:59:41Z"
+  - lastTransitionTime: "2025-12-31T23:59:13Z"
     message: ""
     observedGeneration: 1
     reason: Running
     status: "True"
     type: ControllerManagerPodHealthy
-  - lastTransitionTime: "2025-12-31T23:59:41Z"
+  - lastTransitionTime: "2025-12-31T23:59:13Z"
     message: ""
     observedGeneration: 1
     reason: Running
     status: "True"
     type: SchedulerPodHealthy
-  - lastTransitionTime: "2025-12-31T23:58:45Z"
+  - lastTransitionTime: "2025-12-31T23:59:28Z"
+    message: ""
+    observedGeneration: 1
+    reason: HealthCheckSucceeded
+    status: "True"
+    type: HealthCheckSucceeded
+  - lastTransitionTime: "2025-12-31T23:58:07Z"
     message: ""
     observedGeneration: 1
     reason: NotUpdating
     status: "False"
     type: Updating
-  - lastTransitionTime: "2025-12-31T23:58:44Z"
+  - lastTransitionTime: "2025-12-31T23:58:06Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
     status: "False"
     type: Paused
-  - lastTransitionTime: "2025-12-31T23:58:45Z"
+  - lastTransitionTime: "2025-12-31T23:58:07Z"
     message: ""
     observedGeneration: 1
     reason: NotDeleting
@@ -156,42 +162,44 @@ status:
   deprecated:
     v1beta1:
       conditions:
-      - lastTransitionTime: "2025-12-31T23:58:48Z"
+      - lastTransitionTime: "2025-12-31T23:58:21Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:41Z"
+      - lastTransitionTime: "2025-12-31T23:59:13Z"
         status: "True"
         type: APIServerPodHealthy
-      - lastTransitionTime: "2025-12-31T23:58:48Z"
+      - lastTransitionTime: "2025-12-31T23:58:10Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:41Z"
+      - lastTransitionTime: "2025-12-31T23:59:13Z"
         status: "True"
         type: ControllerManagerPodHealthy
-      - lastTransitionTime: "2025-12-31T23:59:17Z"
+      - lastTransitionTime: "2025-12-31T23:59:13Z"
         status: "True"
         type: EtcdMemberHealthy
-      - lastTransitionTime: "2025-12-31T23:59:20Z"
+      - lastTransitionTime: "2025-12-31T23:59:13Z"
         status: "True"
         type: EtcdPodHealthy
-      - lastTransitionTime: "2025-12-31T23:59:09Z"
-        reason: Ready
+      - lastTransitionTime: "2025-12-31T23:59:28Z"
+        status: "True"
+        type: HealthCheckSucceeded
+      - lastTransitionTime: "2025-12-31T23:58:21Z"
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:16Z"
+      - lastTransitionTime: "2025-12-31T23:59:12Z"
         message: Node condition Ready is False
         reason: NodeConditionsFailed
         severity: Warning
         status: "False"
         type: NodeHealthy
-      - lastTransitionTime: "2025-12-31T23:59:41Z"
+      - lastTransitionTime: "2025-12-31T23:59:13Z"
         status: "True"
         type: SchedulerPodHealthy
-  failureDomain: fd1
+  failureDomain: fd4
   initialization:
     bootstrapDataSecretCreated: true
     infrastructureProvisioned: true
-  lastUpdated: "2025-12-31T23:59:16Z"
+  lastUpdated: "2025-12-31T23:59:12Z"
   nodeInfo:
     architecture: amd64
     bootID: 00000000-0000-4000-8000-000000000000
@@ -199,34 +207,36 @@ status:
     kernelVersion: 6.12.0-test-environment
     kubeProxyVersion: ""
     kubeletVersion: v1.37.0
-    machineID: 5e7ff49bd73c4ae39cfebe21a0a01423
+    machineID: 3a7b03bb29d24351a4cd7117107098ce
     operatingSystem: linux
     osImage: Debian GNU/Linux 13 (trixie)
-    systemUUID: 5e7ff49bd73c4ae39cfebe21a0a01423
+    runningInUserNamespace: false
+    systemUUID: 3a7b03bb29d24351a4cd7117107098ce
   nodeRef:
-    name: freelens-capi-machine-pools-xcx9m-m5lvm
+    name: freelens-capi-machine-pools-ft5nz-q58rs
   observedGeneration: 1
   phase: Running
+  version: v1.37.0
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: Machine
 metadata:
-  creationTimestamp: "2025-12-31T23:59:47Z"
+  creationTimestamp: "2025-12-31T23:59:45Z"
   finalizers:
   - machine.cluster.x-k8s.io
   labels:
     cluster.x-k8s.io/cluster-name: freelens-capi-machine-pools
-    cluster.x-k8s.io/pool-name: freelens-capi-machine-pools-mp-0-s48vb
+    cluster.x-k8s.io/pool-name: freelens-capi-machine-pools-mp-0-th24z
     topology.cluster.x-k8s.io/owned: ""
     topology.cluster.x-k8s.io/pool-name: mp-0
-  name: worker-c6khcq
+  name: worker-bpnyd0
   namespace: freelens-capi-machine-pools
   ownerReferences:
   - apiVersion: cluster.x-k8s.io/v1beta2
     blockOwnerDeletion: true
     controller: true
     kind: MachinePool
-    name: freelens-capi-machine-pools-mp-0-s48vb
+    name: freelens-capi-machine-pools-mp-0-th24z
 spec:
   bootstrap:
     dataSecretName: ""
@@ -236,77 +246,77 @@ spec:
   infrastructureRef:
     apiGroup: infrastructure.cluster.x-k8s.io
     kind: DevMachine
-    name: worker-c6khcq
-  providerID: docker:////freelens-capi-machine-pools-worker-c6khcq
+    name: worker-bpnyd0
+  providerID: docker:////freelens-capi-machine-pools-worker-bpnyd0
   version: v1.37.0
 status:
   addresses:
-  - address: freelens-capi-machine-pools-worker-c6khcq
+  - address: freelens-capi-machine-pools-worker-bpnyd0
     type: Hostname
-  - address: 172.19.0.17
+  - address: 172.19.0.14
     type: InternalIP
-  - address: 172.19.0.17
+  - address: 172.19.0.14
     type: ExternalIP
   conditions:
-  - lastTransitionTime: "2025-12-31T23:59:49Z"
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
     message: ""
     observedGeneration: 1
     reason: NotReady
     status: "False"
     type: Available
-  - lastTransitionTime: "2025-12-31T23:59:49Z"
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
     message: |-
       * NodeHealthy:
-        * Node.Ready: [container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized, CSINode is not yet initialized]
+        * Node.Ready: [container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized, failed to initialize CSINode: error updating CSINode annotation: timed out waiting for the condition; caused by: nodes "freelens-capi-machine-pools-worker-bpnyd0" not found]
     observedGeneration: 1
     reason: NotReady
     status: "False"
     type: Ready
-  - lastTransitionTime: "2025-12-31T23:59:47Z"
+  - lastTransitionTime: "2025-12-31T23:59:45Z"
     message: ""
     observedGeneration: 1
     reason: UpToDate
     status: "True"
     type: UpToDate
-  - lastTransitionTime: "2025-12-31T23:59:49Z"
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
     message: ""
     observedGeneration: 1
     reason: DataSecretProvided
     status: "True"
     type: BootstrapConfigReady
-  - lastTransitionTime: "2025-12-31T23:59:55Z"
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
     message: ""
     observedGeneration: 1
     reason: Ready
     status: "True"
     type: InfrastructureReady
-  - lastTransitionTime: "2025-12-31T23:59:55Z"
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
     message: |-
-      * Node.Ready: [container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized, CSINode is not yet initialized]
+      * Node.Ready: [container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized, failed to initialize CSINode: error updating CSINode annotation: timed out waiting for the condition; caused by: nodes "freelens-capi-machine-pools-worker-bpnyd0" not found]
     observedGeneration: 1
     reason: NodeNotHealthy
     status: "False"
     type: NodeHealthy
-  - lastTransitionTime: "2025-12-31T23:59:54Z"
+  - lastTransitionTime: "2025-12-31T23:59:53Z"
     message: |-
-      * Node.Ready: [container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized, CSINode is not yet initialized]
+      * Node.Ready: [container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized, failed to initialize CSINode: error updating CSINode annotation: timed out waiting for the condition; caused by: nodes "freelens-capi-machine-pools-worker-bpnyd0" not found]
     observedGeneration: 1
     reason: NodeNotReady
     status: "False"
     type: NodeReady
-  - lastTransitionTime: "2025-12-31T23:59:49Z"
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
     message: ""
     observedGeneration: 1
     reason: NotUpdating
     status: "False"
     type: Updating
-  - lastTransitionTime: "2025-12-31T23:59:48Z"
+  - lastTransitionTime: "2025-12-31T23:59:46Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
     status: "False"
     type: Paused
-  - lastTransitionTime: "2025-12-31T23:59:49Z"
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
     message: ""
     observedGeneration: 1
     reason: NotDeleting
@@ -315,14 +325,13 @@ status:
   deprecated:
     v1beta1:
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:51Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
-        reason: Ready
+      - lastTransitionTime: "2025-12-31T23:59:51Z"
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         message: Node condition Ready is False
         reason: NodeConditionsFailed
         severity: Warning
@@ -330,7 +339,7 @@ status:
         type: NodeHealthy
   initialization:
     infrastructureProvisioned: true
-  lastUpdated: "2025-12-31T23:59:55Z"
+  lastUpdated: "2025-12-31T23:59:54Z"
   nodeInfo:
     architecture: amd64
     bootID: 00000000-0000-4000-8000-000000000000
@@ -338,11 +347,13 @@ status:
     kernelVersion: 6.12.0-test-environment
     kubeProxyVersion: ""
     kubeletVersion: v1.37.0
-    machineID: c5a89e42313a400bb3bf236f8de5457e
+    machineID: 18df170e63334e38af7b2169ad543ac0
     operatingSystem: linux
     osImage: Debian GNU/Linux 13 (trixie)
-    systemUUID: c5a89e42313a400bb3bf236f8de5457e
+    runningInUserNamespace: false
+    systemUUID: 18df170e63334e38af7b2169ad543ac0
   nodeRef:
-    name: freelens-capi-machine-pools-worker-c6khcq
+    name: freelens-capi-machine-pools-worker-bpnyd0
   observedGeneration: 1
   phase: Running
+  version: v1.37.0

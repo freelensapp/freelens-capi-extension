@@ -11,26 +11,26 @@
   "clusterApi": {
     "datasource": "github-releases",
     "depName": "kubernetes-sigs/cluster-api",
-    "version": "v1.14.4",
-    "commit": "4356c154f4a76b8939748ef7ebc2d0793ffe47e8",
+    "version": "v1.15.1",
+    "commit": "b56eefae9e83115018d55dcd0e449a9322545f92",
     "workloadKubernetesVersion": "v1.37.0",
     "workloadKubernetesUpgradeFrom": "v1.36.4",
     "assets": {
-      "core-components.yaml": "0030264eb0a0d90ebacc9da8f6bbb717bee32e45ffadc4a74784fb5ad7b9bb0b",
-      "bootstrap-components.yaml": "cf805775f24d197581b06e938bcd0eb9a9ed49d675f67e0f689ce7b71e5e397c",
-      "control-plane-components.yaml": "7fecb41843dcff7e05ab539dbe497c050a9aa7c888d4fb68be12d3c1805be438",
-      "infrastructure-components-development.yaml": "b37e8da93a6d68f4f66ceacf505ef1bd271b38a120a06b7bcabceaa8b6ee639f",
+      "core-components.yaml": "5e071a7813d8243614c34ff5d060d95b844edc20703b356696d175350c488966",
+      "bootstrap-components.yaml": "5a8fc5d650ade99232f05e8613652dd3c49880328e86bcd4c986dd8196487d3d",
+      "control-plane-components.yaml": "9967f212812a55d444c3109e7ab44bb8649c06dc77236ba061c59840e74d09b1",
+      "infrastructure-components-development.yaml": "2db37d8180d3fb7943576af4c44b0350c3cb09ec5bc5aaf4288f1112801facc2",
       "cluster-template-development.yaml": "7dd5249f22a4ce0fbe667d1c764dd5919775f81847bceb2aa16fc5acb138b99b",
       "cluster-template-development-mp.yaml": "1f59b93e3c5439a7227d66a3d06a7ac0f584db07bfeee0a85cfa99dff2a45956",
-      "clusterclass-quick-start.yaml": "85d414afc4af00e4ff4472cec46ab49a6aa85cb839a771b44ab0a6c7f6c8e24e",
-      "metadata.yaml": "c470906f551ac3e3e9aedc9a3e733b5a5994428693df43e95f65ea67c035f9fe",
-      "clusterctl-darwin-amd64": "279842ecb14e89006395583e822fe0b0015aec497c490755690a71e83ac985a4",
-      "clusterctl-darwin-arm64": "bdd7e8dd0863f9c996f508b7525a86a0b894f36c6b05335b2659a1d928e8d20e",
-      "clusterctl-linux-amd64": "c7301a8515ed329562b06c958463051dd55d9649fac591393f5df54a868fa79b",
-      "clusterctl-linux-arm64": "25a693b888a307f68ea00f9a251aa02971026bc2795b518142a565737902289f"
+      "clusterclass-quick-start.yaml": "9cc6fb1b38e12a725be71275e67e58faf0520c5add21da72036aaa4113aca9c2",
+      "metadata.yaml": "82a36f78f0e16b547b23de41e2bceb0e8349de5188ec9eb5f7780b5d8cb5177d",
+      "clusterctl-darwin-amd64": "a85bf2e81c46804755474026de63b433bc9df7978bd68b13545b5fbcded6fa5a",
+      "clusterctl-darwin-arm64": "4338136e22724a0659956865425fdcddf438378340012e647fc3617c9db5c0fa",
+      "clusterctl-linux-amd64": "861c8f60bf400fe1a809ea055cbeff8684d842675df43146d540b15cf4c8591b",
+      "clusterctl-linux-arm64": "a2aa6ce6303bfca67f9e1e93e14c7f700df25203493d5dc37345df39ce505ade"
     },
     "sources": {
-      "cmd/clusterctl/config/crd/bases/clusterctl.cluster.x-k8s.io_providers.yaml": "6402bb22f0b3b6439c5571081a340cc052ccbc4a7c42a2f77c1d291c45eb3402",
+      "cmd/clusterctl/config/crd/bases/clusterctl.cluster.x-k8s.io_providers.yaml": "fc9ae5500f8d2cea6f06d82b3c95f2c12f2bfdbda27cfc4665f2496595c6cdbd",
       "test/e2e/data/cni/kindnet/kindnet.yaml": "01af8774780d5899f3e03136c004f628f7fbf75fbadad0010a6cec27a2c6ed5f"
     }
   },
@@ -39,8 +39,8 @@
     "depName": "kindest/node",
     "version": "v1.37.0",
     "supported": {
-      "from": "v1.33",
-      "to": "v1.37"
+      "from": "v1.34",
+      "to": "v1.38"
     }
   },
   "clusterApiOperator": {

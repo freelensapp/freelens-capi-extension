@@ -5,7 +5,7 @@ metadata:
     cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size: "6"
     cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size: "2"
     cluster.x-k8s.io/replicas-managed-by: external-autoscaler
-  creationTimestamp: "2025-12-31T23:58:52Z"
+  creationTimestamp: "2025-12-31T23:58:13Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -43,7 +43,7 @@ spec:
 status:
   availableReplicas: 4
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:53Z"
+  - lastTransitionTime: "2025-12-31T23:58:14Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -53,17 +53,17 @@ status:
     v1beta1:
       availableReplicas: 4
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 4
@@ -99,7 +99,7 @@ status:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:52Z"
+  creationTimestamp: "2025-12-31T23:58:13Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -163,7 +163,7 @@ spec:
 status:
   availableReplicas: 30
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:53Z"
+  - lastTransitionTime: "2025-12-31T23:58:14Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -173,17 +173,17 @@ status:
     v1beta1:
       availableReplicas: 30
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 30
@@ -323,7 +323,7 @@ status:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:52Z"
+  creationTimestamp: "2025-12-31T23:58:13Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -359,7 +359,13 @@ spec:
 status:
   availableReplicas: 0
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:53Z"
+  - lastTransitionTime: "2025-12-31T23:58:18Z"
+    message: ""
+    observedGeneration: 1
+    reason: NoReplicas
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:58:14Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -369,17 +375,17 @@ status:
     v1beta1:
       availableReplicas: 2
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 2
@@ -406,7 +412,7 @@ kind: MachinePool
 metadata:
   annotations:
     cluster.x-k8s.io/paused: ""
-  creationTimestamp: "2025-12-31T23:58:52Z"
+  creationTimestamp: "2025-12-31T23:58:13Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -451,17 +457,17 @@ status:
     v1beta1:
       availableReplicas: 1
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 1
@@ -485,7 +491,7 @@ status:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:52Z"
+  creationTimestamp: "2025-12-31T23:58:13Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -513,7 +519,7 @@ spec:
       version: v1.37.0
 status:
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:53Z"
+  - lastTransitionTime: "2025-12-31T23:58:14Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -522,17 +528,20 @@ status:
   deprecated:
     v1beta1:
       conditions:
-      - lastTransitionTime: "2025-12-31T23:58:53Z"
+      - lastTransitionTime: "2025-12-31T23:58:14Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:58:53Z"
+      - lastTransitionTime: "2025-12-31T23:58:14Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:58:54Z"
+      - lastTransitionTime: "2025-12-31T23:58:17Z"
         message: Waiting for the instances of the pool
         reason: NotReady
         status: "False"
         type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:09Z"
+        status: "True"
+        type: ReplicasReady
   initialization:
     bootstrapDataSecretCreated: true
     infrastructureProvisioned: false
@@ -543,7 +552,7 @@ status:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:37Z"
+  creationTimestamp: "2025-12-31T23:57:58Z"
   deletionTimestamp: "2025-12-31T23:59:57Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
@@ -588,7 +597,7 @@ spec:
 status:
   availableReplicas: 2
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:38Z"
+  - lastTransitionTime: "2025-12-31T23:57:59Z"
     message: ""
     observedGeneration: 2
     reason: NotPaused
@@ -598,17 +607,17 @@ status:
     v1beta1:
       availableReplicas: 2
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 2
@@ -636,7 +645,7 @@ status:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:37Z"
+  creationTimestamp: "2025-12-31T23:57:58Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -680,7 +689,7 @@ spec:
 status:
   availableReplicas: 3
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:38Z"
+  - lastTransitionTime: "2025-12-31T23:57:59Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -690,17 +699,17 @@ status:
     v1beta1:
       availableReplicas: 3
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 3
@@ -732,7 +741,7 @@ status:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachinePool
 metadata:
-  creationTimestamp: "2025-12-31T23:58:37Z"
+  creationTimestamp: "2025-12-31T23:57:58Z"
   finalizers:
   - machinepool.cluster.x-k8s.io
   labels:
@@ -775,7 +784,7 @@ spec:
 status:
   availableReplicas: 2
   conditions:
-  - lastTransitionTime: "2025-12-31T23:58:38Z"
+  - lastTransitionTime: "2025-12-31T23:57:59Z"
     message: ""
     observedGeneration: 1
     reason: NotPaused
@@ -785,17 +794,17 @@ status:
     v1beta1:
       availableReplicas: 2
       conditions:
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: Ready
-      - lastTransitionTime: "2025-12-31T23:59:44Z"
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
         status: "True"
         type: BootstrapReady
-      - lastTransitionTime: "2025-12-31T23:59:54Z"
+      - lastTransitionTime: "2025-12-31T23:59:52Z"
         reason: Ready
         status: "True"
         type: InfrastructureReady
-      - lastTransitionTime: "2025-12-31T23:59:55Z"
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
         status: "True"
         type: ReplicasReady
       readyReplicas: 2

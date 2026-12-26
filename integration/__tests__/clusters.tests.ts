@@ -27,9 +27,10 @@
 // of `kamaji-healthy` from the frame, and with TEST_PLANT_SECRET_READ the Secrets of that namespace, each through the
 // API of the host: the runs that show those two checks failing once.
 //
-// Step 1 holds while the fixtures are young: the first change of the words of a row of the fixtures comes 28 minutes
-// after their times, when three states end their Provisioning (SPEC-0004, "Notes and deviations"). The session fails
-// at its start, saying so, when the Clusters of the fixtures were created more than 25 minutes before it.
+// Step 1 holds while the fixtures are young: the first change of the words of a row of the fixtures comes 30 minutes
+// after their apply, when a Provisioning, which counts from the creation of a Machine, ends (SPEC-0002, "Notes and
+// deviations"). The session fails at its start, saying so, when the Clusters of the fixtures were created more than 25
+// minutes before it.
 
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -436,6 +437,11 @@ type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields | undefined =>
   typeof value === "object" && value !== null ? (value as Fields) : undefined;
 
+// A line that is a subject alone, with no words of its own: the type of a condition, or a kind with the names of its
+// objects. A line that ends with a colon can have words, as `Cluster is upgrading to v1.37.0:`, which v1.15 writes
+// (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:228).
+const SUBJECT_ALONE = /^(?:\S+|[A-Z]\w* [^\s,:]+(?:, [^\s,:]+)*(?:, \.\.\. \(\d+ more\))?):$/;
+
 // The headline of a message (P11): its first line, without its indentation and bullet; when that line is a subject
 // with no words of its own, such as `* WorkersAvailable:`, the subject and the first line under it with words, each
 // without its indentation and bullet.
@@ -452,7 +458,7 @@ function headlineOf(message: string): string {
     under.push(line);
   }
 
-  const worded = under.map(bare).find((text) => text !== "" && !text.endsWith(":"));
+  const worded = under.map(bare).find((text) => text !== "" && !SUBJECT_ALONE.test(text));
 
   return worded === undefined ? bare(first) : `${bare(first)} ${worded}`;
 }

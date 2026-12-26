@@ -109,6 +109,13 @@ export interface UnhealthyMachineCondition {
   timeoutSeconds: number;
 }
 
+// An expression of CEL after which a health check takes a Machine for unhealthy, with the message that says so, from
+// v1.15 on (cluster-api-v1.15.1:api/core/v1beta2/machinehealthcheck_types.go:283-319).
+export interface UnhealthyExpression {
+  expression: string;
+  message: string;
+}
+
 export interface MachineHealthCheckRemediationTemplateReference {
   kind: string;
   name: string;

@@ -12,6 +12,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { CAPTURE_TIME, isTime, objectKey } from "../e2e/scripts/fixtures.mts";
+import { compareReleases } from "../e2e/scripts/pins.mts";
 import { selects } from "../e2e/scripts/states.mts";
 import { CONTROL_PLANE, conditionOf, nameOf, ObjectSet, path } from "./status-views";
 
@@ -214,7 +215,10 @@ function deploymentProblems(set: ObjectSet): string[] {
 // (machinepool_controller_noderef.go:140-142), a count that a pool with none leaves out
 // (api/core/v1beta2/machinepool_types.go:240). A pool takes the replicas once its provider provisioned it
 // (machinepool_controller_phases.go:310-329), and counts its Nodes once it lists a provider ID, so that a pool with none
-// has no deprecated counter (machinepool_controller_noderef.go:104-107).
+// has no deprecated counter (machinepool_controller_noderef.go:104-107). Only from v1.15 on has a pool the condition
+// `MachinesUpToDate`, and never one whose provider keeps no Machines, from which the controller takes it away; it is
+// `True` when that of each Machine is, and while there is none
+// (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-190).
 function poolProblems(set: ObjectSet): string[] {
   return reporting(set, "MachinePool").flatMap((each) => {
     const reference = path(each, "spec", "template", "spec", "infrastructureRef") as Reference;
@@ -222,10 +226,12 @@ function poolProblems(set: ObjectSet): string[] {
     const provisioned = path(each, "status", "initialization", "infrastructureProvisioned") === true;
     const replicas = provisioned ? (path(provided, "status", "replicas") as number | undefined) : undefined;
     const desired = countersOf(each).desiredReplicas;
-    const expected: Counters =
-      path(provided, "status", "infrastructureMachineKind") === undefined
-        ? { replicas, readyReplicas: replicas, availableReplicas: replicas, upToDateReplicas: desired }
-        : { ...countersOfMachines(set.controlledBy(each, "Machine")), replicas };
+    const withMachines = path(provided, "status", "infrastructureMachineKind") !== undefined;
+    const machines = set.controlledBy(each, "Machine");
+    const expected: Counters = withMachines
+      ? { ...countersOfMachines(machines), replicas }
+      : { replicas, readyReplicas: replicas, availableReplicas: replicas, upToDateReplicas: desired };
+    const upToDate = conditionOf(each, "MachinesUpToDate");
     const listed = ((path(each, "spec", "providerIDList") ?? []) as string[]).length > 0;
     const missing = Number(replicas ?? 0) - Number(path(each, ...DEPRECATED, "availableReplicas") ?? 0);
 
@@ -238,6 +244,14 @@ function poolProblems(set: ObjectSet): string[] {
           ? { unavailableReplicas: missing === 0 ? undefined : missing }
           : { readyReplicas: undefined, availableReplicas: undefined, unavailableReplicas: undefined },
       ),
+      ...(upToDate !== undefined && !withMachines
+        ? [`${nameOf(each)}: it has the condition MachinesUpToDate, and its provider keeps no Machines`]
+        : []),
+      ...(upToDate !== undefined &&
+      withMachines &&
+      (upToDate.status === "True") !== machines.every((machine) => isTrue(machine, "UpToDate"))
+        ? [`${nameOf(each)}: its condition MachinesUpToDate is ${upToDate.status}, and not what its Machines say`]
+        : []),
     ];
   });
 }
@@ -403,8 +417,13 @@ function remediationsAllowed(trigger: Trigger | undefined, checked: number, unhe
 
 // A MachineHealthCheck names and counts the Machines that its selector matches, and as healthy those whose check
 // succeeded, but one being deleted or on its way to unhealthy, by a condition of the Machine that the check names (the
-// same controller file, 262-285, and machinehealthcheck_targets.go:297-306, 344-362, 385-418).
-function healthCheckProblems(set: ObjectSet): string[] {
+// same controller file, 262-285, and machinehealthcheck_targets.go:297-306, 344-362, 385-418). v1.15 counts the one on
+// its way to unhealthy too, until its time has passed and the check fails
+// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449), so the release of the
+// set says which of the two rules counted it, and the expressions of a check, of v1.15, need not be read here.
+function healthCheckProblems(set: ObjectSet, release: string): string[] {
+  const countsTheLikely = compareReleases(release, "v1.15.0") >= 0;
+
   return reporting(set, "MachineHealthCheck").flatMap((check) => {
     const { selector, checks, remediation } = check.spec as {
       selector: LabelSelector;
@@ -416,7 +435,10 @@ function healthCheckProblems(set: ObjectSet): string[] {
       (machine) =>
         isTrue(machine, "HealthCheckSucceeded") &&
         machine.metadata.deletionTimestamp === undefined &&
-        !checks?.unhealthyMachineConditions?.some(({ type, status }) => conditionOf(machine, type)?.status === status),
+        (countsTheLikely ||
+          !checks?.unhealthyMachineConditions?.some(
+            ({ type, status }) => conditionOf(machine, type)?.status === status,
+          )),
     ).length;
 
     return differing(check, ["status"], {
@@ -669,10 +691,10 @@ const RULES = [
   timeProblems,
 ];
 
-// One line for each disagreement of the objects of a set, none when they agree. A Cluster whose class is in another
-// namespace is read with it (`fixtureSetWithClass`).
-export function coherenceProblems(objects: readonly KubeObject[]): string[] {
+// One line for each disagreement of the objects of a set, none when they agree, by the release of Cluster API that its
+// README names. A Cluster whose class is in another namespace is read with it (`fixtureSetWithClass`).
+export function coherenceProblems(objects: readonly KubeObject[], release: string): string[] {
   const set = new ObjectSet("", objects);
 
-  return RULES.flatMap((rule) => rule(set));
+  return RULES.flatMap((rule) => rule(set, release));
 }
