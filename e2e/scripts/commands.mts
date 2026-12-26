@@ -8,7 +8,8 @@
 //
 //   up              the real project: a kind cluster that mounts the socket of Docker, Cluster API installed
 //                   by the pinned clusterctl, and two workload clusters of the development provider
-//   up-definitions  the definitions alone: a kind cluster with the definitions of the releases, as they are
+//   up-definitions  the definitions alone: a kind cluster with the definitions of the releases, as they are, and two
+//                   kinds of pool of the test environment
 //   down            deletes the kind clusters that the scripts created, and the containers of their workload
 //                   clusters
 //   demo            says how to open the cluster of the real project in Freelens
@@ -99,7 +100,8 @@ import {
 import {
   chartDefinitions,
   clusterctlConfiguration,
-  customResourceDefinitions,
+  definitionsToApply,
+  ipamPoolDefinitions,
   KAMAJI_PROVIDER,
   kamajiCluster,
   kindConfiguration,
@@ -111,7 +113,6 @@ import {
   metallbPool,
   PROVIDERS,
   poolAddress,
-  relabeledDefinitions,
   S7,
 } from "./manifests.mts";
 import {
@@ -949,32 +950,27 @@ async function upDefinitions(): Promise<void> {
     content: await pinnedContent(sourceFile(pins, DOWNLOADS, CLUSTER_API_SOURCES[0])),
   });
 
-  const definitions = files.flatMap(({ name, content }) => {
-    const found = customResourceDefinitions(content.toString("utf8"));
+  const kamajiChart: { name: string; text: string }[] = [];
 
-    ensure(found.length, `${name} has no definition`);
-    return found;
-  });
-
-  // Those of the Kamaji control plane provider, with the label of the provider that clusterctl gives them, and those of
-  // the TenantControlPlane and of the DataStore, as the chart of Kamaji has them (SPEC-0028, P8).
-  definitions.push(
-    ...relabeledDefinitions(
-      (await pinnedContent(kamajiProviderAsset(pins, DOWNLOADS, "control-plane-components.yaml"))).toString("utf8"),
-      KAMAJI_PROVIDER.label,
-    ),
-  );
   for (const path of KAMAJI_CHART_DEFINITIONS) {
-    const found = customResourceDefinitions(
-      (await pinnedContent(kamajiChartFile(pins, DOWNLOADS, path))).toString("utf8"),
-    );
-
-    ensure(found.length === 1, `${path} of the chart of Kamaji does not hold one definition`);
-    definitions.push(...found);
+    kamajiChart.push({
+      name: path,
+      text: (await pinnedContent(kamajiChartFile(pins, DOWNLOADS, path))).toString("utf8"),
+    });
   }
 
+  const definitions = definitionsToApply({
+    releases: files.map(({ name, content }) => ({ name, text: content.toString("utf8") })),
+    kamajiProvider: (
+      await pinnedContent(kamajiProviderAsset(pins, DOWNLOADS, "control-plane-components.yaml"))
+    ).toString("utf8"),
+    kamajiChart,
+  });
+
   ensureKindCluster(DEFINITIONS, pins.managementKubernetes.version);
-  console.log(`Applying ${definitions.length} definitions, as the releases have them`);
+  console.log(
+    `Applying ${definitions.length} definitions, as the releases have them but for ${ipamPoolDefinitions().length} of the test environment`,
+  );
 
   const names = lines(
     kubectl(

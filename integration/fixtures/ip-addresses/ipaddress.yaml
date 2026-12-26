@@ -1,0 +1,138 @@
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddress
+metadata:
+  creationTimestamp: "2025-12-31T23:19:53Z"
+  finalizers:
+  - ipam.cluster.x-k8s.io/protect-address
+  name: fulfilled
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: ipam.cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: IPAddressClaim
+    name: fulfilled
+  - apiVersion: ipam.test-environment.freelens.app/v1alpha1
+    blockOwnerDeletion: true
+    controller: false
+    kind: AddressPool
+    name: ready
+spec:
+  address: 10.10.0.11
+  claimRef:
+    name: fulfilled
+  gateway: 10.10.0.1
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+  prefix: 24
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddress
+metadata:
+  creationTimestamp: "2025-12-31T23:19:53Z"
+  finalizers:
+  - ipam.cluster.x-k8s.io/protect-address
+  name: fulfilled-v6
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: ipam.cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: IPAddressClaim
+    name: fulfilled-v6
+  - apiVersion: ipam.test-environment.freelens.app/v1alpha1
+    blockOwnerDeletion: true
+    controller: false
+    kind: PrefixPool
+    name: unreported
+spec:
+  address: fd00:10:10::11
+  claimRef:
+    name: fulfilled-v6
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: PrefixPool
+    name: unreported
+  prefix: 64
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddress
+metadata:
+  creationTimestamp: "2025-12-31T23:25:01Z"
+  finalizers:
+  - ipam.cluster.x-k8s.io/protect-address
+  name: no-condition
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: ipam.cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: IPAddressClaim
+    name: no-condition
+  - apiVersion: ipam.test-environment.freelens.app/v1alpha1
+    blockOwnerDeletion: true
+    controller: false
+    kind: AddressPool
+    name: ready
+spec:
+  address: 10.10.0.12
+  claimRef:
+    name: no-condition
+  gateway: 10.10.0.1
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+  prefix: 24
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddress
+metadata:
+  creationTimestamp: "2025-12-31T23:23:00Z"
+  finalizers:
+  - ipam.cluster.x-k8s.io/protect-address
+  name: orphan
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: ipam.test-environment.freelens.app/v1alpha1
+    blockOwnerDeletion: true
+    controller: false
+    kind: AddressPool
+    name: ready
+spec:
+  address: 10.10.0.13
+  claimRef:
+    name: released
+  gateway: 10.10.0.1
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+  prefix: 24
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddress
+metadata:
+  creationTimestamp: "2025-12-31T23:24:00Z"
+  finalizers:
+  - ipam.cluster.x-k8s.io/protect-address
+  name: other
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: ipam.test-environment.freelens.app/v1alpha1
+    blockOwnerDeletion: true
+    controller: false
+    kind: AddressPool
+    name: ready
+spec:
+  address: 10.10.0.14
+  claimRef:
+    name: fulfilled
+  gateway: 10.10.0.1
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+  prefix: 24

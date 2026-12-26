@@ -1,0 +1,223 @@
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:51:00Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-ip-addresses
+  name: by-label
+  namespace: freelens-capi-ip-addresses
+spec:
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:52:00Z"
+  name: cluster-gone
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-gone
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:30:00Z"
+  deletionTimestamp: "2025-12-31T23:58:00Z"
+  generation: 2
+  name: deleting
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:53:00Z"
+  name: deprecated-ready
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+status:
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:53:01Z"
+        message: The address is not allocated yet
+        reason: WaitingForAddress
+        severity: Info
+        status: "False"
+        type: Ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:40:00Z"
+  name: exhausted
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:40:01Z"
+    message: No free address in AddressPool ready
+    observedGeneration: 1
+    reason: PoolExhausted
+    status: "False"
+    type: Ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:19:52Z"
+  name: fulfilled
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: DevMachine
+    name: freelens-capi-ip-addresses-control-plane-q7m4t
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+status:
+  addressRef:
+    name: fulfilled
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:19:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:19:52Z"
+  name: fulfilled-v6
+  namespace: freelens-capi-ip-addresses
+  ownerReferences:
+  - apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: DevMachine
+    name: freelens-capi-ip-addresses-control-plane-q7m4t
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: PrefixPool
+    name: unreported
+status:
+  addressRef:
+    name: fulfilled-v6
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:19:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:35:00Z"
+  name: no-cluster
+  namespace: freelens-capi-ip-addresses
+spec:
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:25:00Z"
+  name: no-condition
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready
+status:
+  addressRef:
+    name: no-condition
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:57:00Z"
+  name: no-kind
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: RetiredPool
+    name: retired
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:56:00Z"
+  name: no-pool
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: gone
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:54:00Z"
+  name: pool-not-ready
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: not-ready
+---
+apiVersion: ipam.cluster.x-k8s.io/v1beta2
+kind: IPAddressClaim
+metadata:
+  creationTimestamp: "2025-12-31T23:55:00Z"
+  name: waiting
+  namespace: freelens-capi-ip-addresses
+spec:
+  clusterName: freelens-capi-ip-addresses
+  poolRef:
+    apiGroup: ipam.test-environment.freelens.app
+    kind: AddressPool
+    name: ready

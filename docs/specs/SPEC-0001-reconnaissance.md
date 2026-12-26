@@ -4018,3 +4018,11 @@ healthy and rolling out, or unhealthy and provisioning.
   recorder of the controller of the Clusters, with the seven others and what
   each writes in SPEC-0017, E7 to E9, in the place of the one call that it
   cited.
+- Amended by SPEC-0015, with its first pull request, on 2026-12-26: R2.37 counts
+  the time while the registry warms up among those when the status of an
+  ExtensionConfig is not written. With `RuntimeSDK` on, the warm-up itself
+  copies the CA of every ExtensionConfig, calls its discovery and writes its
+  status, a paused one included; it tries again every 2 seconds for 60 seconds,
+  and when one still fails the manager ends
+  (core/reconcilers/extensionconfig/warmup.go; SPEC-0015, fact 10). The two
+  other cases of R2.37 stand.

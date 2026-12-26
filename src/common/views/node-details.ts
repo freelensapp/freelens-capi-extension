@@ -33,7 +33,7 @@
 // patches are in the sections that every view of a class shares, with nothing of them but what SPEC-0012, P1 lists.
 
 import { parseTime } from "../parsers/time";
-import { conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
+import { claimAddress, conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
 import { activityCell, conditionOf, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
 import {
@@ -1233,7 +1233,7 @@ function factsOf(
       });
     }
 
-    const address = textOf(fieldsOf(fieldsOf(object.status)?.addressRef)?.name);
+    const address = claimAddress(object).name;
     const id = address === undefined ? undefined : addressOf("ipam.cluster.x-k8s.io", "IPAddress", address);
 
     if (id !== undefined && tree.nodes.has(id)) {

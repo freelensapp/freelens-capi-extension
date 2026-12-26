@@ -600,6 +600,18 @@ fixtures, and the jobs of CI of the two tiers.
   set and unset: three classes of these sets have the generation of a change
   that their controller did not observe (SPEC-0012, "Changes to the approved
   specs" and "Notes and deviations").
+- Amended by SPEC-0015, while implementing P15: one more set written by hand,
+  `ip-addresses`, of one Cluster in a namespace of its own, with the claims and
+  the addresses of an IPAM provider and its pools, which a capture of every
+  state leaves out (`HAND_WRITTEN_STATES` of the scripts), with its row in the
+  table of the states of TESTING.md, "The fixtures". And two definitions that no
+  project publishes, AddressPool and PrefixPool of the group
+  `ipam.test-environment.freelens.app`, which the scripts write and the cluster
+  of the definitions alone installs: the first tier no longer serves only the
+  definitions of the projects. The commands of the fixtures read the two kinds
+  on that cluster and on no other, so one made before this change takes them
+  when `pnpm e2e:cluster:up:definitions` runs again (SPEC-0015, "Changes to the
+  approved specs" and "Notes and deviations").
 - Decided by the maintainer on 2026-12-23, amending "CI" above and what later
   specs say of when a suite runs. The hosted runners are shared by every
   repository of the organization, twenty jobs at a time, and the long suites
@@ -768,8 +780,8 @@ fixtures, and the jobs of CI of the two tiers.
     of the workload cluster included, since that pin can move by itself. The
     test accepts the release of the pins or an earlier one, sets no lower bound,
     and holds the list of the sets by release: `v1.15.1` for `machine-pools`,
-    `machine-pool-without-machines` and `machine-pool-states`, `v1.14.4` for
-    every other.
+    `machine-pool-without-machines`, `machine-pool-states` and `ip-addresses`,
+    `v1.14.4` for every other.
   - `machine-pools` was captured again on the real project at `v1.15.1`, with new
     names, and the tests name the new ones. What that release writes otherwise in
     it: `status.initialization.provisioned` in place of `status.ready` in the
