@@ -1587,12 +1587,13 @@ outside the window. P12 lists those screenshots.
   (`TOPOLOGY_STATES`). On the demo cluster: the entry of the sidebar, the page
   in `default` and the details of `quick-start`. The page, its entry of the
   sidebar and its panel are no longer listed as pending. The pages of the
-  MachineDeployments, of the MachineSets, of the control planes, of the IP
-  addresses and of the providers, each with its entry of the sidebar, and the
-  panels of the MachineDeployments, of the MachineSets and of the
-  KubeadmControlPlanes in the details of the host still are, until the pull
+  MachineDeployments, of the MachineSets, of the control planes, of the health
+  checks, of the IP addresses and of the providers, each with its entry of the
+  sidebar, and the panels of the MachineDeployments, of the MachineSets and of
+  the KubeadmControlPlanes in the details of the host still are, until the pull
   requests of their sessions (SPEC-0009, "Pull requests", 7; SPEC-0011, "Pull
-  requests", 9; SPEC-0015, "Pull requests", 5; SPEC-0016, "Pull requests", 4).
+  requests", 9; SPEC-0013, "Pull requests", 5; SPEC-0015, "Pull requests", 5;
+  SPEC-0016, "Pull requests", 4).
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no

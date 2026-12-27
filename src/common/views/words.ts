@@ -722,6 +722,29 @@ export const CONTROL_PLANE_MEMBER_WORDS = {
   counted: "The Machines that this control plane controls, by their owner references.",
 } as const;
 
+// The words of the list of the health checks (SPEC-0013, P2; DESIGN.md, "Words"): the targets, how many of them are
+// unhealthy and their names, whether remediation is allowed (SPEC-0003, P11), and, of what holds a remediation back (P5),
+// the two causes that this list says, a trigger that is not valid and a remediation that is not allowed; and what the
+// health of a check rests on (P6, 2). A value that is not written yet reads as those of the kinds with replicas, above.
+export const HEALTH_CHECK_WORDS = {
+  healthyTargets: (healthy: number, expected: number) => `${healthy} of ${expected} healthy`,
+  targetsHealthy: (healthy: number | undefined, expected: number | undefined) =>
+    `${healthy ?? "N/A"} of ${expected ?? "N/A"} targets healthy`,
+  noTargets: "No targets",
+  noTargetsNote: "no Machine matches its selector, or each is skipped",
+  machinesNotRead: "the Machines were not read",
+  moreNames: (count: number) => `and ${count} more`,
+  allowed: "Allowed",
+  notAllowed: "Not allowed",
+  moreAllowed: (count: number) => `${count} more`,
+  rangeReversed: "The range ends before it begins: remediation never starts",
+  limitNotValid: "The limit is not valid: remediation never starts",
+  notHealthy: (count: number, expected: number) => `${count} of ${expected} targets are not healthy`,
+  aboveLimit: ", above the limit",
+  belowRange: ", below the range",
+  remediationNotAllowed: "Remediation is not allowed",
+} as const;
+
 // The words of the view of the IP addresses (SPEC-0015, P2, P4, P9; DESIGN.md, "Words"): why a claim has no Cluster, no
 // Machine and no address, in the tooltip of each cell; the lines of its Status, with why it is N/A; why a pool is text,
 // or a link that rests on its definition alone, and what the details say when that definition names no provider; and the

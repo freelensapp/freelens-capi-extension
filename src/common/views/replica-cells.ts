@@ -440,6 +440,16 @@ export function replicasStatusCell(status: ObjectStatus, conditions: ConditionsR
 
 // The search (SPEC-0009, P6)
 
+// The words that the columns of state show of an object, its health, stale and each activity with its state, which the
+// search of a list matches; never the N/A of a cell that has no value.
+export function stateSearchWords({ health, activity }: { health: HealthCell; activity: ActivityCell }): string[] {
+  return [
+    ...(health.mark === undefined ? [] : [health.mark.word]),
+    ...(health.stale.length > 0 ? ["stale"] : []),
+    ...activity.marks.flatMap((mark) => [mark.word, ...(mark.state === undefined ? [] : [mark.state])]),
+  ];
+}
+
 // The words of a row that the columns of every kind of the spec show, which the search matches next to the fields that
 // `getSearchFields()` of the host gives: the Cluster, the version wanted and the versions reported, the health, stale,
 // each activity with its state, and the text of the Status cell; never the N/A of a cell that has no value. The columns
@@ -457,9 +467,7 @@ export function replicaSearchWords(cells: {
     ...(cells.cluster.text === "N/A" ? [] : [cells.cluster.text]),
     ...(cells.version.wanted === undefined ? [] : [cells.version.wanted]),
     ...cells.version.reported,
-    ...(state?.health.mark === undefined ? [] : [state.health.mark.word]),
-    ...(state !== undefined && state.health.stale.length > 0 ? ["stale"] : []),
-    ...(state?.activity.marks ?? []).flatMap((mark) => [mark.word, ...(mark.state === undefined ? [] : [mark.state])]),
+    ...(state === undefined ? [] : stateSearchWords(state)),
     ...(state?.status.reported === true && state.status.text !== "N/A" ? [state.status.text] : []),
   ];
 }

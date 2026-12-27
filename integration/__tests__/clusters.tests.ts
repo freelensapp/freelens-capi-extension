@@ -1893,12 +1893,13 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     240 * 1000,
   );
 
-  // The eight kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines, since SPEC-0010 the
+  // The kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines, since SPEC-0010 the
   // MachinePools, since SPEC-0009 the MachineDeployments and the MachineSets, since SPEC-0011 the KubeadmControlPlanes
-  // (P6), since SPEC-0012 the ClusterClasses and since SPEC-0015 the IPAddressClaims (P1), are left out of the tree; the
-  // MachineHealthChecks, which have no page before SPEC-0013, and the KubeadmControlPlaneTemplates and the IPAddresses,
-  // which have none, prove that the group of each is there.
-  it("leaves no entry for the Clusters, the Machines, the MachineDeployments, the MachineSets, the MachinePools, the KubeadmControlPlanes, the ClusterClasses and the IPAddressClaims in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0015)", async () => {
+  // (P6), since SPEC-0012 the ClusterClasses, since SPEC-0013 the MachineHealthChecks (P13) and since SPEC-0015 the
+  // IPAddressClaims (P1), are left out of the tree; the MachineDrainRules, which have no page before the fourth pull
+  // request of SPEC-0013, and the KubeadmControlPlaneTemplates and the IPAddresses, which have none, prove that the
+  // group of each is there.
+  it("leaves no entry for the Clusters, the Machines, the MachineDeployments, the MachineSets, the MachinePools, the KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks and the IPAddressClaims in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0015)", async () => {
     const cluster = opened();
     const group = "sidebar-item-custom-resource-group-cluster.x-k8s.io";
     const controlPlanes = "sidebar-item-custom-resource-group-controlplane.cluster.x-k8s.io";
@@ -1917,10 +1918,10 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await expand("sidebar-item-custom-resources");
     }
     await cluster.getByTestId(group).waitFor(viewTimeout);
-    if (!(await cluster.getByTestId(`${group}/machinehealthchecks`).count())) {
+    if (!(await cluster.getByTestId(`${group}/machinedrainrules`).count())) {
       await expand(group);
     }
-    await cluster.getByTestId(`${group}/machinehealthchecks`).waitFor(viewTimeout);
+    await cluster.getByTestId(`${group}/machinedrainrules`).waitFor(viewTimeout);
     await cluster.getByTestId(controlPlanes).waitFor(viewTimeout);
     if (!(await cluster.getByTestId(`${controlPlanes}/kubeadmcontrolplanetemplates`).count())) {
       await expand(controlPlanes);
@@ -1939,6 +1940,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     expect(await cluster.getByTestId(`${group}/machinepools`).count()).toBe(0);
     expect(await cluster.getByTestId(`${controlPlanes}/kubeadmcontrolplanes`).count()).toBe(0);
     expect(await cluster.getByTestId(`${group}/clusterclasses`).count()).toBe(0);
+    expect(await cluster.getByTestId(`${group}/machinehealthchecks`).count()).toBe(0);
     expect(await cluster.getByTestId(`${ipam}/ipaddressclaims`).count()).toBe(0);
     expect(await session?.errors()).toEqual([]);
   });

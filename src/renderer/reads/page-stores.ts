@@ -29,12 +29,12 @@ import {
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
-import { MachineHealthCheck } from "../api/context/context-models";
 import { IPAddress } from "../api/ip-address/ip-address-v1beta2";
 import { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
+import { MachineHealthCheck } from "../api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "../api/machine-set/machine-set-v1beta2";
 import { tenantApi, tenantGate } from "./tenant-reads";
@@ -160,6 +160,18 @@ export function clusterClassesKind(store: AnyStore): ReadKind & { readonly store
     feeds: "rows",
     group: "cluster.x-k8s.io",
     resource: ClusterClass.crd.plural,
+  };
+}
+
+// The MachineHealthChecks as the rows of their page (SPEC-0013, P1).
+export function machineHealthChecksKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: MachineHealthCheck.kind,
+    noun: "MachineHealthChecks",
+    feeds: "rows",
+    group: "cluster.x-k8s.io",
+    resource: MachineHealthCheck.crd.plural,
   };
 }
 
@@ -860,6 +872,25 @@ export function clusterClassPageKinds(
   const readKinds = [clusters, ...templates.values()];
 
   return { clusters, templates, readKinds, stores: uniqueStores([clusterClassesKind(classStore), ...readKinds]) };
+}
+
+// What the page of the health checks reads (SPEC-0013, P13), the store of each once, in the order of the page (SPEC-0004,
+// P19): the Clusters, for the pause and for the link of the Cluster column, and the Machines, of which the model of a
+// check takes those that its targets name (SPEC-0003, P11). It names no kind of a provider, so it asks for no definition,
+// and no Secret, no KubeadmConfig, no Node and no template or request of a remediation ("The reads").
+export interface MachineHealthCheckPageKinds {
+  readonly clusters: ReadKind;
+  readonly machines: ReadKind;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function machineHealthCheckPageKinds(checkStore: PageStore): MachineHealthCheckPageKinds {
+  const clusters = contextClustersKind("check-clusters");
+  const machines = modelKind(Machine, "Machines", "check-machines");
+  const readKinds = [clusters, machines];
+
+  return { clusters, machines, readKinds, stores: uniqueStores([machineHealthChecksKind(checkStore), ...readKinds]) };
 }
 
 // A kind of pool that the claims of their page name, resolved by the rule of a pool (SPEC-0015, P4). It has no store

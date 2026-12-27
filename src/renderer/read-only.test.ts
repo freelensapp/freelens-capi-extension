@@ -664,6 +664,25 @@ const IP_ADDRESS_READS: readonly ModulePart[] = [
 
 const UNREAD_BY_IP_ADDRESSES = /\bMachineHealthCheck(?:Store)?\b|\bSecrets?\b|["'`](?:secrets|machinehealthchecks)\b/;
 
+// The same rule for the page of the health checks (SPEC-0013, P13): the page, what it takes of `kind-list.tsx`, its drawer
+// with the shell that it takes, and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a
+// list and follow no reference of a Machine or of a pool of Machines; and they name no Secret, no Node, no Pod and no
+// `templateRef`, the reference of a check to the template of its remediation requests, which no view of the spec reads.
+const HEALTH_CHECK_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machine-health-checks-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "details", "machine-health-check-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machineHealthCheckPageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
+const UNREAD_BY_HEALTH_CHECKS = /\b(?:Secret|Node|Pod)s?\b|["'`](?:secrets|nodes|pods)\b|\btemplateRef\b/;
+
 // The same rule for the page of the providers (SPEC-0016, "The reads"), which reads the Clusters and the Machines for
 // the Clusters that each provider serves: the page, what it takes of `kind-list.tsx`, the parts that it shares with the
 // overview, its drawer with what it takes of the shell of the other kinds, its read and its cells name no KubeadmConfig
@@ -1115,6 +1134,33 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
   it.each(["storeOfModel(MachineHealthCheck)", 'store("secrets")', "Renderer.K8sApi.Secret"])(
     "sees a read that the page of the IP addresses never makes: %s",
     (line) => expect(UNREAD_BY_IP_ADDRESSES.test(line)).toBe(true),
+  );
+
+  it.each(
+    HEALTH_CHECK_READS.map((part) => [
+      part.from === undefined ? part.module : `${part.module}, ${part.from.replace(/^export |\($/g, "")}`,
+      part,
+    ]),
+  )(
+    "are named for a list nowhere in the page of the health checks, and neither are the Secrets, the Nodes, the Pods and the template of a remediation (SPEC-0013, P13): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      expect(code).not.toMatch(UNREAD_BY_HEALTH_CHECKS);
+    },
+  );
+
+  it.each([
+    "Renderer.K8sApi.Secret",
+    'store("nodes")',
+    "Renderer.K8sApi.podsApi, Pod",
+    "check.spec.remediation?.templateRef",
+  ])("sees a read that the page of the health checks never makes: %s", (line) =>
+    expect(UNREAD_BY_HEALTH_CHECKS.test(line)).toBe(true),
   );
 
   it.each(PROVIDERS_READS.map((part) => [part.module, part]))(

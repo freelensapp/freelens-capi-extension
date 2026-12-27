@@ -5,8 +5,9 @@
 
 // What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), those of the MachineDeployments
 // and of the MachineSets (SPEC-0009), that of the MachinePools (SPEC-0010), that of the control planes of every
-// provider (SPEC-0011), that of the ClusterClasses (SPEC-0012) and that of the IP addresses (SPEC-0015), in one place, so
-// that a change of one of these rules is made once (SPEC-0010, "Notes and deviations"):
+// provider (SPEC-0011), that of the ClusterClasses (SPEC-0012), that of the health checks (SPEC-0013) and that of the IP
+// addresses (SPEC-0015), in one place, so that a change of one of these rules is made once (SPEC-0010, "Notes and
+// deviations"):
 //
 // - Around the rows, the head of a column, whether the cluster serves a kind, from the registry of the host and its
 //   store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of a filter,
@@ -17,7 +18,8 @@
 //   and what the page does with those reads from its effects.
 // - In the rows, the cells that the lists draw alike: an object that the row names, the Cluster among them, but for a
 //   ClusterClass, which is of none, the activities, the health, the headline of the status, and a text with the lines
-//   of its tooltip; the Status of a MachinePool is a cell of its own (SPEC-0010, "The list").
+//   of its tooltip; the Status of a MachinePool is a cell of its own (SPEC-0010, "The list"), and a MachineHealthCheck
+//   has none (SPEC-0013, P2).
 //
 // Each takes the kind, the noun and the prefix of the test ids of its page, and the class names of the stylesheet of its
 // page, which keeps the rules, but those of the chip, which every page draws alike: `filter-chip.module.scss` has them.
@@ -482,9 +484,10 @@ export function TooltipLines({ lines }: { lines: readonly string[] }) {
 
 // A cell of one text, with lines of its own in the tooltip and no mark: the versions of the kinds with replicas and the
 // Revision of a MachineSet (SPEC-0009, P3, P4), the Kind, the Version and Initialized of a control plane (SPEC-0011,
-// "The list", P8), the Clusters, the two references and the Workers of a ClusterClass (SPEC-0012, "The list"), and the
-// Pool and the Address of an IPAddressClaim (SPEC-0015, P2). A list may give its text as a link, its child. With no line
-// the host gives the cell its own text, whole.
+// "The list", P8), the Clusters, the two references and the Workers of a ClusterClass (SPEC-0012, "The list"), the
+// Targets and the Unhealthy of a MachineHealthCheck (SPEC-0013, P2), and the Pool and the Address of an IPAddressClaim
+// (SPEC-0015, P2). A list may give its text as a link, its child. With no line the host gives the cell its own text,
+// whole.
 export function LinesCellView({
   cell,
   testId,

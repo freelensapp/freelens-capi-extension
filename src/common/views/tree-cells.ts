@@ -29,6 +29,7 @@ import {
 } from "./cluster-cells";
 import { noBasisWords, noteWords } from "./cluster-details";
 import { kindWords, unreadWords } from "./cluster-tree";
+import { targetsBasisText } from "./health-check-cells";
 import {
   countersWordOf,
   infrastructurePoolOf,
@@ -689,7 +690,7 @@ function objectStatus(
       return { text: cell.text, tooltip: cell.lines };
     }
     case "targets": {
-      const text = `${basis.currentHealthy ?? "N/A"} of ${basis.expectedMachines ?? "N/A"} targets healthy`;
+      const text = targetsBasisText(basis);
       const allowed = remediation?.allowed === true ? "Yes" : remediation?.allowed === false ? "No" : "Unknown";
 
       return {

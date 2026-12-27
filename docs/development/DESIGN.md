@@ -149,6 +149,11 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   The list of the ClusterClasses, of ten columns too, takes its widths from
   that of the MachineDeployments by the same method, and a measure of its own
   in the app changed none (SPEC-0012, "Notes and deviations").
+  The list of the health checks, of nine columns, has widths worked out by the
+  same method, and a measure of its own in the app gave the Remediation the
+  room of its number, and at 1024 px the Targets and the Condition that of
+  their words, most of it from the Unhealthy (SPEC-0013, "Notes and
+  deviations", the widths of the list).
   The list of the IP addresses, of ten columns too, has widths worked out by
   the same method, and a measure of its own in the app gave the Activity the
   room of "Provisioning", from the Cluster and from the Machine (SPEC-0015,
@@ -217,7 +222,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     first sentence whatever that field says, and, for one whose
     Machines the view did not read, the reason,
     "Not read, so not given to the status model: its Machines."; for a
-    MachineHealthCheck, `<healthy> of <expected> targets healthy`; for an
+    MachineHealthCheck, `<healthy> of <expected> targets healthy`, in the tree
+    and in the Status section of its details, while its list, where the column
+    Targets says it, has no Status column (SPEC-0013, P2, P6); for an
     IPAddressClaim that writes no `Ready`, in the tree, the name of the
     IPAddress of `status.addressRef`, and, in the list of the IP addresses,
     whose column Address shows it, why the claim waits, or N/A ("Words"); for a
@@ -377,12 +384,13 @@ variable (SPEC-0006, P4, P16).
   the first line of the message of `Deleting`, or, with no message, "No health:
   the MachineDeployment is deleting", or the MachineSet (SPEC-0009, "The
   lists"); in the list of the ClusterClasses it says "No health: the
-  ClusterClass is deleting", and in that of the IP addresses "No health: the
-  IPAddressClaim is deleting". A MachinePool that is deleting is the exception,
-  since the project writes no stage for a pool: in its list, the cells Condition
-  and Status read N/A with "No health: the MachinePool is deleting", and on its
-  node in the tree with "No health: it is deleting.", neither with a word of
-  a stage (SPEC-0010, P17).
+  ClusterClass is deleting", in that of the health checks "No health: the
+  MachineHealthCheck is deleting", and in that of the IP addresses "No health:
+  the IPAddressClaim is deleting". A MachinePool that is deleting is the
+  exception, since the project writes no stage for a pool: in its list, the
+  cells Condition and Status read N/A with "No health: the MachinePool is
+  deleting", and on its node in the tree with "No health: it is deleting.",
+  neither with a word of a stage (SPEC-0010, P17).
 - The role of an object of a provider is said in the words of the closed set of
   SPEC-0003, the eight of `ProviderRole`: infrastructure cluster, control plane,
   infrastructure machine, bootstrap config, infrastructure machine pool, IPAM
@@ -998,6 +1006,37 @@ variable (SPEC-0006, P4, P16).
   stands in the place of the members, with the spinner or with why. The section
   gives no instant at which a member will be rolled, since the project writes
   none (SPEC-0011, P12, "Notes and deviations").
+- The list of the health checks has, between the Namespace and the columns of
+  state, the columns "Cluster", "Targets", "Unhealthy" and "Remediation", and no
+  Status, since no condition sums a check up (SPEC-0013, P2). Targets reads
+  "<healthy> of <expected> healthy", or "No targets" where the check counts
+  none, with "no Machine matches its selector, or each is skipped"; Unhealthy a
+  number, 0 included, with the names of ten targets at most in the tooltip, then
+  "and <n> more". A value that is missing is N/A: Targets, while one of its two
+  counts is, and Remediation with "not written yet", or with the message of a
+  condition that is written and says neither, and Unhealthy with "the Machines
+  were not read", or with "not written yet" while the check holds neither its
+  targets nor their number.
+- Remediation is the mark "Allowed" or "Not allowed" of SPEC-0003, P11, in the
+  token of the weight of its condition, and after Allowed, where the limit is
+  under the number of the targets, "<n> more", 0 included. The tooltip of Not
+  allowed says "<n> of <expected> targets are not healthy, above the limit", or
+  ", below the range", or "Remediation is not allowed" when the counts tell
+  neither, and the tooltip of either mark ends with the condition and its message.
+  The tooltip of a cell that has such lines begins with the text of the cell,
+  whole, since the column can cut it, as in Targets and in Unhealthy.
+  A trigger that no pass can read says "The range ends before it begins:
+  remediation never starts" or "The limit is not valid: remediation never
+  starts", in the tooltip of the N/A, or before the other lines in that of a mark
+  left from an earlier pass (SPEC-0013, P2, P5, "Notes and deviations").
+- The columns of that list sort by what needs a look: Targets by how many are
+  not healthy, the most first, "No targets" right before a count of 0; Unhealthy
+  by its number, the highest first; Remediation with Not allowed first, then
+  Allowed with a number, the lowest first, Allowed alone, and Not allowed below
+  the range, which asks for nothing. In each a missing value comes last in that
+  order, before only the rows that show the spinner. The search matches the
+  names of the targets of a check, "No targets" and "Not allowed", and not
+  "Allowed", which is a part of the other (SPEC-0013, P2).
 - The list of the IP addresses says, for a value that a claim does not have,
   which one is missing (SPEC-0015, P2): N/A with "This claim names no Cluster",
   with "No controller owner" and with "No address yet", or "IPAddress <name> not
@@ -1321,6 +1360,12 @@ variable (SPEC-0006, P4, P16).
   that are not the happy one"; SPEC-0009, P15).
 - The list of the control planes with no row says "No control planes in the
   selected namespaces" (SPEC-0011, "The states that are not the happy one").
+- The list of the health checks with no row says "No MachineHealthChecks in the
+  selected namespaces", and under the filter by Cluster "No MachineHealthChecks
+  of <cluster> in <namespace>"; for a namespace that the page did not read, and
+  for a value that names no Cluster, it says what the list of the Machines says,
+  with its own kind. Its filter shows as the chip of that list (SPEC-0013, P3,
+  "The states that are not the happy one").
 - The list of the IP addresses with no row says "No IPAddressClaims in the
   selected namespaces", and under the filter by Cluster "No IPAddressClaims of
   <cluster> in <namespace>"; for a namespace that the page did not read, and for
@@ -1484,6 +1529,9 @@ variable (SPEC-0006, P4, P16).
   role for its title, "Control Planes", and its details the kind of their
   object, "KubeadmControlPlane: <name>" (SPEC-0011, P6) or
   "KubeadmControlPlaneTemplate: <name>" (SPEC-0011, P13).
+  The page of the MachineHealthChecks is titled "Machine Health Checks", its
+  three words apart, and its details "MachineHealthCheck: <name>" (SPEC-0013,
+  P1).
   The page of the IPAddressClaims is titled "IP Addresses", after what an
   operator looks for, and its details "IPAddressClaim: <name>" (SPEC-0015, "Two
   pages"). The page of the providers is "Providers", and its details have the
@@ -1510,14 +1558,14 @@ variable (SPEC-0006, P4, P16).
   sixth, with 60 (SPEC-0010, P10), the page of the control planes, "Control
   Planes", the seventh, with 70 (SPEC-0011, P6), the page of the
   ClusterClasses, "Cluster Classes", the eighth, with 80 (SPEC-0012, P3), the
-  page of the IP addresses, "IP Addresses", the ninth, with 120, the orders
-  between the two left to the kinds whose rows of the roadmap come before
-  (SPEC-0015, "Two pages"), and the page of the providers, "Providers", the
-  tenth and the last, with 140 (SPEC-0016, P12).
-  The target of the root entry stays the page of the Clusters,
-  which no user sees: a click on an entry with children only expands or
-  collapses it, and it is active while one of its children is, whatever its
-  target (SPEC-0006, P1).
+  page of the health checks, "Machine Health Checks", the ninth, with 90
+  (SPEC-0013, P1), the page of the IP addresses, "IP Addresses", the tenth, with
+  120, the orders between the two left to the kinds whose rows of the roadmap
+  come before (SPEC-0015, "Two pages"), and the page of the providers,
+  "Providers", the eleventh and the last, with 140 (SPEC-0016, P12). The target
+  of the root entry stays the page of the Clusters, which no user sees: a click
+  on an entry with children only expands or collapses it, and it is active while
+  one of its children is, whatever its target (SPEC-0006, P1).
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
   (SPEC-0001, A7; SPEC-0004, P19). Its rows keep an empty cell of the menu,
@@ -1534,6 +1582,7 @@ variable (SPEC-0006, P4, P16).
   `clusterApiMachinesTable`, `clusterApiMachineDeploymentsTable`,
   `clusterApiMachineSetsTable`, `clusterApiMachinePoolsTable`,
   `clusterApiControlPlanesTable`, `clusterApiClusterClassesTable`,
+  `clusterApiMachineHealthChecksTable`,
   `clusterApiIPAddressClaimsTable` and `clusterApiProvidersTable`, since the
   host keeps the sort of every list by its id in one place that every extension
   shares (SPEC-0004, P5). A list sorts at first by the column that its spec
@@ -1542,9 +1591,10 @@ variable (SPEC-0006, P4, P16).
   plane first (SPEC-0008, P3), the MachineSets by their Cluster, whose order is
   the Cluster, the MachineDeployment, Stand-alone last, the revision, the
   highest first, then the name, so that the MachineSets of one MachineDeployment
-  read together (SPEC-0009, P6), the MachineDeployments, the MachinePools and
-  the control planes by their Cluster, then the name (SPEC-0009, P6; SPEC-0010,
-  P13; SPEC-0011, P9), and the ClusterClasses, which belong to no Cluster, by
+  read together (SPEC-0009, P6), the MachineDeployments, the MachinePools, the
+  control planes and the health checks by their Cluster, then the name
+  (SPEC-0009, P6; SPEC-0010, P13; SPEC-0011, P9; SPEC-0013, P2), and the
+  ClusterClasses, which belong to no Cluster, by
   their name, then the namespace (SPEC-0012, P5). The IPAddressClaims sort by
   their Activity instead, since the first question of their page is who waits:
   those that wait for an address first, the oldest first, then the others by
@@ -1735,7 +1785,12 @@ variable (SPEC-0006, P4, P16).
   (SPEC-0011, P11). A value that names no object has a state of its own, and
   reads nothing; whether a value of the right form names a control plane of
   another provider, the page says once the Clusters of its namespace are read,
-  since they alone tell it. The parameter `details` of the page of the IP
+  since they alone tell it. The parameter `details` of the page of the health
+  checks, `machine-health-checks`, is `<namespace>/<name>` of a
+  MachineHealthCheck, whose details are, until the third pull request of
+  SPEC-0013 gives them their other sections, the metadata of the host, the
+  owners as text, the Status section of the row and the events (SPEC-0013, P1,
+  P6, "Pull requests", 2, 3). The parameter `details` of the page of the IP
   addresses, `ip-addresses`, is `<namespace>/<name>` of an IPAddressClaim, whose
   details are, until the third pull request of SPEC-0015 gives them their
   sections, the metadata of the host, the owners as text, the Status section of
@@ -1767,7 +1822,10 @@ variable (SPEC-0006, P4, P16).
   MachinePools takes the same parameter by the same rules, for the
   MachinePools of one Cluster, with the same chip, and the details of a Cluster
   open it from the row "List" of the workers (SPEC-0010, "The page and its
-  sidebar entry"). The page of the IP addresses takes it too, with the same
+  sidebar entry"). The page of the health checks takes it by the same rules, for
+  the MachineHealthChecks of one Cluster, with the same chip; the details of a
+  Cluster open it from the third pull request of SPEC-0013 on (SPEC-0013, P3,
+  P12). The page of the IP addresses takes it too, with the same
   chip, for the claims whose field `spec.clusterName`, or else whose label
   `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
   open it from the third pull request of SPEC-0015 on (SPEC-0015, P1, P5, P13).

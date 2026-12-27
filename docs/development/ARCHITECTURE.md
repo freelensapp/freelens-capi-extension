@@ -240,6 +240,17 @@ else:
   never holds: the ClusterClasses, the Clusters and the templates of the
   providers that this class names, and no other kind (SPEC-0012, P14;
   `src/renderer/reads/cluster-namespace-read.ts`);
+- for the page of the health checks, through the stores of the host, in the
+  namespaces of the filter, the MachineHealthChecks as the store of its list,
+  and, as its dependent stores, the Clusters, for the pause of a check and for
+  the link to its Cluster, and the Machines, of which the status model takes
+  those of the Cluster of the check that its targets name, for its health and
+  for the targets that are unhealthy (SPEC-0013, P2, P5, P13;
+  `machineHealthCheckPageKinds` of `src/renderer/reads/page-stores.ts`). It
+  names no kind of a provider, so it asks for no definition of one, and it
+  lists no KubeadmConfig, no Node, no Pod, and neither the template nor the
+  request of a remediation, and reads no Secret. It holds the read of the
+  providers as the page of the Clusters does (SPEC-0006, P20);
 - for the page of the IP addresses, through the stores of the host, in the
   namespaces of the filter, the IPAddressClaims as the store of its list, and,
   as its dependent stores, the Clusters, for the pause of a claim, for the floor

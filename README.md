@@ -15,10 +15,10 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" has ten children,
+In the sidebar of a cluster, the entry "Cluster API" has eleven children,
 "Management Cluster", "Workload Clusters", "Machines", "Machine Deployments",
 "Machine Sets", "Machine Pools", "Control Planes", "Cluster Classes",
-"IP Addresses" and "Providers".
+"Machine Health Checks", "IP Addresses" and "Providers".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -95,6 +95,18 @@ events, and counts that Cluster alone. The class of a row of "Workload Clusters"
 opens them as well, whether or not the filter selects the namespace of the
 class.
 
+"Machine Health Checks" lists the MachineHealthChecks of the namespaces that the
+namespace filter selects, live. Each row shows the Cluster of the check, how
+many of its targets, the Machines that it watches, are healthy, how many are
+unhealthy, with the names of ten of them at most in the tooltip, whether its
+limit allows a remediation, with how many more when a limit can stop it, what
+the check is doing and its health.
+Where remediation is not allowed, the tooltip says why: too many targets are not
+healthy, or fewer than its range asks. The search also matches the names of the
+targets, so that the name of a Machine finds the checks that watch it. A click
+on a row, or Enter on its name, opens the details of the check: its metadata,
+its state and the events about it.
+
 "Providers" lists the providers installed in the management cluster, whatever
 the namespace filter selects, live. Each row shows the version and the namespace
 of a provider, what records it, the inventory of `clusterctl`, the Cluster API
@@ -119,14 +131,15 @@ permission it takes, and what rests on it reads Not known or N/A.
 
 ### cluster.x-k8s.io
 
-| API Version | Kind                | Scope      | Description                                                                         |
-| ----------- | ------------------- | ---------- | ----------------------------------------------------------------------------------- |
-| v1beta2     | `Cluster`           | Namespaced | The workload clusters: a page with their list and details                           |
-| v1beta2     | `Machine`           | Namespaced | The Machines of the workload clusters: a page with their list and details           |
-| v1beta2     | `MachineDeployment` | Namespaced | The MachineDeployments of the workload clusters: a page with their list and details |
-| v1beta2     | `MachineSet`        | Namespaced | The MachineSets of the workload clusters: a page with their list and details        |
-| v1beta2     | `MachinePool`       | Namespaced | The MachinePools of the workload clusters: a page with their list and details       |
-| v1beta2     | `ClusterClass`      | Namespaced | The classes of the workload clusters: a page with their list and details            |
+| API Version | Kind                 | Scope      | Description                                                                                    |
+| ----------- | -------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| v1beta2     | `Cluster`            | Namespaced | The workload clusters: a page with their list and details                                      |
+| v1beta2     | `Machine`            | Namespaced | The Machines of the workload clusters: a page with their list and details                      |
+| v1beta2     | `MachineDeployment`  | Namespaced | The MachineDeployments of the workload clusters: a page with their list and details            |
+| v1beta2     | `MachineSet`         | Namespaced | The MachineSets of the workload clusters: a page with their list and details                   |
+| v1beta2     | `MachinePool`        | Namespaced | The MachinePools of the workload clusters: a page with their list and details                  |
+| v1beta2     | `ClusterClass`       | Namespaced | The classes of the workload clusters: a page with their list and details                       |
+| v1beta2     | `MachineHealthCheck` | Namespaced | The health checks of the Machines of the workload clusters: a page with their list and details |
 
 ### controlplane.cluster.x-k8s.io
 
@@ -174,18 +187,18 @@ Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
 details of a MachineDeployment, of a MachineSet and of a MachinePool, the pages
-of the control planes, of the ClusterClasses, of the IP addresses and of the
-providers, and the details of a KubeadmControlPlane and of a ClusterClass, also
-reads, over the whole cluster and whatever namespaces the filter selects, what
-tells whether the controller of each provider runs: the Deployments that carry
-the label `cluster.x-k8s.io/provider`, of which it reads the label and the
-availability alone, and the objects of the Cluster API Operator; and the
-overview and the page of the providers, for the versions, the types and the
-namespaces of the providers, the `Provider` objects of `clusterctl`, the
-inventory that `clusterctl` writes as it installs them, which no other view
-reads. It reads them once for all the views of a cluster, and keeps of a
-Deployment its name, its namespace, its `uid`, its `resourceVersion`, its
-`selfLink`, its labels, and of its status its `Available` condition and the
+of the control planes, of the ClusterClasses, of the health checks, of the IP
+addresses and of the providers, and the details of a KubeadmControlPlane and of
+a ClusterClass, also reads, over the whole cluster and whatever namespaces the
+filter selects, what tells whether the controller of each provider runs: the
+Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
+the label and the availability alone, and the objects of the Cluster API
+Operator; and the overview and the page of the providers, for the versions, the
+types and the namespaces of the providers, the `Provider` objects of
+`clusterctl`, the inventory that `clusterctl` writes as it installs them, which
+no other view reads. It reads them once for all the views of a cluster, and
+keeps of a Deployment its name, its namespace, its `uid`, its `resourceVersion`,
+its `selfLink`, its labels, and of its status its `Available` condition and the
 counts of its replicas. Each needs `list` and `watch` over the whole cluster:
 
 | Read                                                                          | Group                         | Resources                                                                                                                                                 |
@@ -506,6 +519,25 @@ select, count the Clusters of the namespace of the class alone, and say so. The
 list of the ClusterClasses returns each class whole, the values of its variables
 and its patches included: the views read none of those.
 
+The page of the health checks reads these, in the namespaces that the namespace
+filter selects, or over the whole cluster when it selects every namespace or
+more of them than a page watches one by one (below), each needing `get`, `list`
+and `watch` there:
+
+| Read                                                                           | Group              | Resources              |
+| ------------------------------------------------------------------------------ | ------------------ | ---------------------- |
+| The MachineHealthChecks, the rows of the page                                  | `cluster.x-k8s.io` | `machinehealthchecks`  |
+| The Cluster of a check, with its pause, and the Machines that its targets name | `cluster.x-k8s.io` | `clusters`, `machines` |
+
+Without the Machines, the list keeps every row with its Targets and its
+Remediation, which the check itself holds, while Unhealthy reads N/A and the
+health of a check whose targets are not all healthy reads Unknown, since the
+count alone does not tell a target that starts from one that failed; without the
+Clusters, the Cluster of a row is text, and its pause, its first provisioning
+and its probe of the workload cluster are not read. The page says each such read
+over its list, with the message of the cluster and the permission. It reads no
+Node, no Pod, and neither the template nor the request of a remediation.
+
 The page of the IP addresses reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
 more of them than a page watches one by one (below), each needing `get`, `list`
@@ -580,8 +612,8 @@ extension offers neither.
 
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
-a KubeadmControlPlaneTemplate, a ClusterClass, an IPAddressClaim or a node of
-the tree, end with the events about it, and the tree
+a KubeadmControlPlaneTemplate, a ClusterClass, a MachineHealthCheck, an
+IPAddressClaim or a node of the tree, end with the events about it, and the tree
 says which of its objects have a Warning. While they are open, the extension
 reads:
 
@@ -647,7 +679,8 @@ definition stores, when the cluster serves it, else the served one of the
 highest priority.
 The page of the ClusterClasses and the details of a ClusterClass read no
 definition for the templates that a class names, since the class writes the
-version of each.
+version of each. The page of the health checks reads none for a kind of a
+provider, since it shows no object of one.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

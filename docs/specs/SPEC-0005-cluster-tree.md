@@ -4204,3 +4204,11 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     and that the first rows are drawn before it ends, and logs the time to the
     first rows and that of the list, with no limit on either (SPEC-0017, "In
     Freelens", 5; TESTING.md, "The large Cluster of the session of the tree").
+- Amended by SPEC-0013, in its second pull request, as its "Changes to the
+  approved specs" says, for P6: the model of a MachineHealthCheck is that of
+  `src/renderer/api/machine-health-check/machine-health-check-v1beta2.ts`, with
+  the whole types of the kind (SPEC-0013, P13), and no more one of
+  `context-models.ts`. The reads of the tree do not change. The text of what the
+  health of a check rests on, in its row, comes from the function that gives it
+  to the Status section of its details, `targetsBasisText` of
+  `src/common/views/health-check-cells.ts`, with the same words as before.

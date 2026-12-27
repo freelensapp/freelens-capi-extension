@@ -35,6 +35,8 @@ import {
   ipAddressPageKinds,
   machineDeploymentPageKinds,
   machineDeploymentsKind,
+  machineHealthCheckPageKinds,
+  machineHealthChecksKind,
   machinePageKinds,
   machinePoolPageKinds,
   machinePoolsKind,
@@ -1554,5 +1556,40 @@ describe("the kinds of the page of the IP addresses (SPEC-0015, What the views r
 
     expect([without.addresses.store, without.machines.store]).toEqual([undefined, undefined]);
     expect(without.stores).toEqual([added.claims, stores.clusters]);
+  });
+});
+
+// The kinds of the page of the health checks (SPEC-0013, P13; SPEC-0004, P19): the Clusters and the Machines, which the
+// status model of a check takes, and nothing of what a check, a Machine or a Cluster names.
+describe("the kinds of a page of the health checks (SPEC-0013, P13)", () => {
+  const kindsFor = () => machineHealthCheckPageKinds(stores.healthChecks as unknown as PageStore);
+
+  it("are the Clusters and the Machines, with what each feeds, the store of the checks first and each store once, and no other kind that the cluster serves", () => {
+    const kinds = kindsFor();
+
+    expect(machineHealthChecksKind(stores.healthChecks as unknown as PageStore)).toMatchObject({
+      kind: "MachineHealthCheck",
+      noun: "MachineHealthChecks",
+      feeds: "rows",
+      group: "cluster.x-k8s.io",
+      resource: "machinehealthchecks",
+    });
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.noun, kind.feeds, kind.group, kind.resource])).toEqual([
+      ["Cluster", "Clusters", "check-clusters", "cluster.x-k8s.io", "clusters"],
+      ["Machine", "Machines", "check-machines", "cluster.x-k8s.io", "machines"],
+    ]);
+    expect(kinds.readKinds).toEqual([kinds.clusters, kinds.machines]);
+    expect(kinds.stores).toEqual([stores.healthChecks, stores.clusters, stores.machines]);
+  });
+
+  it("keep a kind that the cluster does not serve, with no store, and name no store of it", () => {
+    host.reset();
+    stores = serve(["healthChecks", "machines"]);
+
+    const kinds = kindsFor();
+
+    expect([kinds.clusters.store, kinds.machines.store]).toEqual([undefined, stores.machines]);
+    expect(kinds.clusters).toMatchObject({ kind: "Cluster", noun: "Clusters", feeds: "check-clusters" });
+    expect(kinds.stores).toEqual([stores.healthChecks, stores.machines]);
   });
 });

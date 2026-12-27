@@ -2209,14 +2209,16 @@ export function placeEnds(
 // request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass (SPEC-0009, "Pull
 // requests", 7). The page of the control planes, its entry of the sidebar (SPEC-0011, P6) and the panel of the
 // KubeadmControlPlanes in the details of the host (SPEC-0011, P15) are pending until the ninth pull request of
-// SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 6, 9), the page of the IP addresses and its entry of
-// the sidebar until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 5), and the page of the
-// providers and its entry of the sidebar (SPEC-0016, P12) until the fourth pull request of SPEC-0016, which brings
-// theirs (SPEC-0016, "Pull requests", 2, 4).
+// SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 6, 9), the page of the health checks and its entry of
+// the sidebar (SPEC-0013, P1) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2, 5), the
+// page of the IP addresses and its entry of the sidebar until the fifth of SPEC-0015, which brings theirs (SPEC-0015,
+// "Pull requests", 2, 5), and the page of the providers and its entry of the sidebar (SPEC-0016, P12) until the fourth
+// pull request of SPEC-0016, which brings theirs (SPEC-0016, "Pull requests", 2, 4).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
 const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the sessions of the page of the control planes";
+const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the health checks";
 const IP_ADDRESSES_PENDING = "the fifth pull request of SPEC-0015, the sessions of the page of the IP addresses";
 const PROVIDERS_PENDING = "the fourth pull request of SPEC-0016, the sessions of the page of the providers";
 
@@ -2230,6 +2232,8 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages control-planes": CONTROL_PLANES_PENDING,
   "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
   "kubeObjectDetailItems KubeadmControlPlane controlplane.cluster.x-k8s.io/v1beta2": CONTROL_PLANES_PENDING,
+  "clusterPages machine-health-checks": HEALTH_CHECKS_PENDING,
+  "clusterPageMenus machine-health-checks under cluster-api": HEALTH_CHECKS_PENDING,
   "clusterPages ip-addresses": IP_ADDRESSES_PENDING,
   "clusterPageMenus ip-addresses under cluster-api": IP_ADDRESSES_PENDING,
   "clusterPages providers": PROVIDERS_PENDING,

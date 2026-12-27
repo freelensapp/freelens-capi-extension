@@ -2857,6 +2857,8 @@ maintainer, under the delegation for M2, each for the review of the milestone:
   Clusters told that the tree of the host held the group `cluster.x-k8s.io` by
   the entry of the MachineSets, which leave the tree with their page. The entry
   of the MachineHealthChecks tells it now, a kind with no page before SPEC-0013.
+  Since the second pull request of SPEC-0013 gives that kind its page, the entry
+  of the MachineDrainRules tells it, a kind with no page before the fourth.
 - **The order of the registrations.** The page, its entry, `customResources` and
   `PENDING_VIEWS` follow the order of the sidebar, the MachineSets between the
   MachineDeployments and the MachinePools, and the root entry has eight

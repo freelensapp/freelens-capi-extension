@@ -12,7 +12,7 @@ import {
 import { withCondition, withMetadata, withStatus } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, ipamObjectsOf, POOL_DEFINITIONS } from "../../../test/view-sources";
-import { conditionsOf, statusOf } from "../status/index";
+import { conditionsOf, healthCheckOf, statusOf } from "../status/index";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
   clusterClassRowOf,
@@ -26,6 +26,7 @@ import {
   controllersOf,
   controlPlaneRowOf,
   deploymentSetsOf,
+  healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
   listedControlPlanesOf,
@@ -48,6 +49,7 @@ import type {
   IPAddressClaimObject,
   KubeObjectData,
   MachineDeploymentObject,
+  MachineHealthCheckObject,
   MachinePoolObject,
   MachineSetObject,
   OperatorProviderObject,
@@ -57,6 +59,7 @@ import type {
   ContextIndex,
   ContextObjects,
   ControlPlaneRow,
+  HealthCheckRow,
   IPAddressClaimRow,
   MachineDeploymentRow,
   MachineSetRow,
@@ -2979,5 +2982,227 @@ describe("the row of an IPAddressClaim of its own list (SPEC-0015, P1, P4, P5, P
     expect(memo.computed).toBe(computed);
     rowIn(ipamObjectsOf(objects, { definitions: { AddressPool: LABELLED } }), "waiting", memo);
     expect(memo.computed).toBe(computed + 2);
+  });
+});
+
+describe("the row of a MachineHealthCheck of its own list (SPEC-0013, P2, P13; SPEC-0003, P11)", () => {
+  const SET = "health-check-states";
+  const GIVEN = { cluster: "given", machines: "given", healthChecks: "given", controllers: "given" };
+
+  function checkOf(objects: readonly KubeObjectData[], name: string): MachineHealthCheckObject {
+    const found = objects.find((object) => object.kind === "MachineHealthCheck" && object.metadata.name === name);
+
+    if (found === undefined) throw new Error(`no MachineHealthCheck ${name}`);
+    return found as MachineHealthCheckObject;
+  }
+
+  function rowOf(
+    name: string,
+    options: IndexOptions & {
+      readonly objects?: readonly KubeObjectData[];
+      readonly memo?: StatusMemo;
+      readonly now?: number;
+    } = {},
+  ): HealthCheckRow {
+    const objects = options.objects ?? fixtureSet(SET);
+
+    return healthCheckRowOf(
+      indexWith(objects, options),
+      checkOf(objects, name),
+      options.now ?? CAPTURE,
+      options.memo ?? new StatusMemo(),
+    );
+  }
+
+  const unhealthyOf = (row: HealthCheckRow) =>
+    row.outputs.unhealthy?.map(({ machine }) => machine.name?.replace(`freelens-capi-${SET}-`, ""));
+
+  // The set with the Machines whose name ends so changed.
+  const withMachine = (end: string, change: (machine: KubeObjectData) => KubeObjectData | undefined) =>
+    (fixtureSet(SET) as KubeObjectData[]).flatMap((object) =>
+      object.kind === "Machine" && object.metadata.name?.endsWith(end) === true ? (change(object) ?? []) : [object],
+    );
+
+  it.each(STATES.filter((state) => ofKind(fixtureSet(state), "MachineHealthCheck").length > 0))(
+    "gives each MachineHealthCheck of %s the status of the overview, and what the model returns with the Machines that its targets name",
+    (state) => {
+      const objects = fixtureSet(state) as KubeObjectData[];
+      const index = indexWith(objects);
+      const checks = objects.filter((object) => object.kind === "MachineHealthCheck") as MachineHealthCheckObject[];
+
+      for (const check of checks) {
+        const cluster = objects.find(
+          (each) => each.kind === "Cluster" && each.metadata.name === check.spec?.clusterName,
+        ) as ClusterObject;
+        const targets = check.status?.targets ?? [];
+        const machines = targets.map((name) =>
+          objects.find((each) => each.kind === "Machine" && each.metadata.name === name),
+        );
+        const context: StatusContext = {
+          now: CAPTURE,
+          cluster,
+          machines: machines.filter((machine) => machine !== undefined) as never[],
+          healthChecks: checks,
+          controllers: index.controllers.record,
+        };
+        const parts = clusterObjectsOf(index, cluster, CAPTURE, new StatusMemo()).healthChecks;
+        const part = typeof parts === "string" ? undefined : parts.find((each) => each.object === check);
+        const row = healthCheckRowOf(index, check, CAPTURE, new StatusMemo());
+
+        expect(part).toBeDefined();
+        expect(row.status).toEqual(part?.status);
+        expect(row.status).toEqual(statusOf(check, context));
+        expect(row.conditions).toEqual(conditionsOf(check, context));
+        expect(row.outputs).toEqual(healthCheckOf(check, context));
+        expect(row.check).toBe(check);
+        expect(row.cluster).toEqual({ object: cluster });
+        expect(row.inputs).toEqual(GIVEN);
+        expect(row.pending).toBe(false);
+      }
+    },
+  );
+
+  it("holds the fields of every row and the outputs, and nothing of the context that they were computed with", () => {
+    expect(Object.keys(rowOf("at-the-bound")).sort()).toEqual([
+      "check",
+      "cluster",
+      "conditions",
+      "controllersReadOnce",
+      "inputs",
+      "outputs",
+      "pending",
+      "status",
+    ]);
+  });
+
+  it.each([
+    ["machines", KEYS.machines],
+    ["cluster", CLUSTERS],
+    ["healthChecks", KEYS.healthChecks],
+  ] as const)("is pending while the %s of its namespace load, with no mark computed without them", (input, key) => {
+    const row = rowOf("at-the-bound", { pending: [key] });
+
+    expect(row.pending).toBe(true);
+    expect(row.inputs).toEqual({ ...GIVEN, [input]: "pending" });
+    expect(row.outputs.unhealthy === undefined).toBe(input === "machines");
+    if (input === "cluster") expect(row.cluster).toBe("pending");
+  });
+
+  it("is pending while the read of the providers has not answered", () => {
+    const row = rowOf("at-the-bound", { providers: providersOf(source("deployments", [], { state: "pending" })) });
+
+    expect(row.pending).toBe(true);
+    expect(row.inputs).toEqual({ ...GIVEN, controllers: "pending" });
+  });
+
+  it("gives no Machines when they were not read: its unhealthy targets are not known, and it is Unknown where the counts do not say", () => {
+    const row = rowOf("at-the-bound", { refused: [KEYS.machines] });
+
+    expect(row.inputs).toEqual({ ...GIVEN, machines: "held" });
+    expect(row.pending).toBe(false);
+    expect(row.outputs.unhealthy).toBeUndefined();
+    expect(row.status.health.health).toBe("Unknown");
+    // The same check with its Machines read.
+    expect(unhealthyOf(rowOf("at-the-bound"))).toEqual(["workers-c7fpx"]);
+    expect(rowOf("at-the-bound").status.health.health).toBe("Degraded");
+    // Every target of this one is healthy, which its counts alone say.
+    expect(rowOf("below-the-range", { refused: [KEYS.machines] }).status.health.health).toBe("Healthy");
+  });
+
+  it("gives an empty list of Machines on a cluster that serves none", () => {
+    const row = rowOf("at-the-bound", {
+      change: (objects) => ({ ...objects, machines: { key: undefined, items: [] } }),
+    });
+
+    expect(row.inputs).toEqual(GIVEN);
+    expect(row.outputs.unhealthy).toEqual([]);
+  });
+
+  it("takes the Machines that its targets name alone, each once, and leaves out a target that has no Machine", () => {
+    // `m9xhs`, unhealthy too, is a target of another check of the same Cluster.
+    expect(unhealthyOf(rowOf("above-the-limit"))).toEqual(["workers-l6tkd", "workers-m9xhs"]);
+    expect(unhealthyOf(rowOf("above-the-limit", { objects: withMachine("-l6tkd", () => undefined) }))).toEqual([
+      "workers-m9xhs",
+    ]);
+
+    const twice = (fixtureSet(SET) as KubeObjectData[]).map((object) =>
+      object.kind === "MachineHealthCheck" && object.metadata.name === "above-the-limit"
+        ? withStatus(object, {
+            targets: [...((object as MachineHealthCheckObject).status?.targets ?? [])].flatMap((name) => [name, name]),
+          })
+        : object,
+    );
+
+    expect(unhealthyOf(rowOf("above-the-limit", { objects: twice }))).toEqual(["workers-l6tkd", "workers-m9xhs"]);
+  });
+
+  it("leaves out a Machine of the name of a target that is of another Cluster", () => {
+    const objects = withMachine("-c7fpx", (machine) =>
+      withMetadata(machine, { labels: { ...machine.metadata.labels, [NAMES_LABEL]: "another" } }),
+    );
+
+    expect(unhealthyOf(rowOf("at-the-bound", { objects }))).toEqual([]);
+  });
+
+  it("keeps what the model gave while nothing changes, and computes the outputs alone again once their own time has come", () => {
+    const memo = new StatusMemo();
+    const first = rowOf("at-the-bound", { memo });
+    const again = rowOf("at-the-bound", { memo, now: CAPTURE + 1000 });
+    const { computed } = memo;
+
+    // The timeout of the condition of `g5rnd` passes 180 seconds after the time of the set, and the threshold of the
+    // remediation of `c7fpx`, 10 minutes, began 2 seconds before it (the README of the set). The status names no time.
+    const threshold = CAPTURE + 598_000;
+
+    expect(first.outputs.changesAt).toBe(CAPTURE + 180_000);
+    expect(first.status.changesAt).toBeUndefined();
+    expect(again.outputs).toBe(first.outputs);
+    expect(again.status).toBe(first.status);
+    expect(computed).toBe(1);
+
+    const due = rowOf("at-the-bound", { memo, now: CAPTURE + 180_000 });
+
+    expect(due.outputs).not.toBe(first.outputs);
+    expect(due.outputs.changesAt).toBe(threshold);
+    expect(due.status).toBe(first.status);
+    expect(due.conditions).toBe(first.conditions);
+    expect(memo.computed).toBe(1);
+    expect(rowOf("at-the-bound", { memo, now: threshold - 1 }).outputs).toBe(due.outputs);
+
+    const last = rowOf("at-the-bound", { memo, now: threshold });
+
+    expect(last.outputs.changesAt).toBeUndefined();
+    // With no other time to come, they hold.
+    expect(rowOf("at-the-bound", { memo, now: threshold + 1000 }).outputs).toBe(last.outputs);
+    expect(last.status).toBe(first.status);
+    expect(memo.computed).toBe(1);
+  });
+
+  it("computes them again when a target changes", () => {
+    const memo = new StatusMemo();
+    const failing = withMachine("-g5rnd", (machine) =>
+      withMetadata(withCondition(machine, "HealthCheckSucceeded", { status: "False" }), { resourceVersion: "2" }),
+    );
+
+    expect(unhealthyOf(rowOf("at-the-bound", { memo }))).toEqual(["workers-c7fpx"]);
+    expect(unhealthyOf(rowOf("at-the-bound", { memo, objects: failing }))).toEqual(["workers-c7fpx", "workers-g5rnd"]);
+    expect(memo.computed).toBe(2);
+  });
+
+  it("computes them for a key that it does not hold, also when no status was asked with it before", () => {
+    const memo = new StatusMemo();
+    const check = checkOf(fixtureSet(SET), "at-the-bound");
+    const machines = ofKind(fixtureSet(SET), "Machine").filter((machine) =>
+      machine.metadata.name?.endsWith("-c7fpx"),
+    ) as never[];
+
+    expect(memo.healthCheck(check, { now: CAPTURE }, "without")?.unhealthy).toBeUndefined();
+    expect(memo.healthCheck(check, { now: CAPTURE, machines }, "with")?.unhealthy).toHaveLength(1);
+  });
+
+  it("gives none for an object that is not a MachineHealthCheck", () => {
+    const [cluster] = ofKind<ClusterObject>(fixtureSet(SET), "Cluster");
+
+    expect(new StatusMemo().healthCheck(cluster, { now: CAPTURE }, "key")).toBeUndefined();
   });
 });
