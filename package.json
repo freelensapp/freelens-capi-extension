@@ -54,6 +54,7 @@
     "test:integration:cluster-classes": "vitest run --config vitest.integration-cluster-classes.config.ts",
     "test:integration:events": "vitest run --config vitest.integration-events.config.ts",
     "test:integration:cluster-resource-sets": "vitest run --config vitest.integration-cluster-resource-sets.config.ts",
+    "test:integration:providers": "vitest run --config vitest.integration-providers.config.ts",
     "test:real-project": "vitest run --config vitest.real-project.config.ts",
     "e2e:cluster:up": "node e2e/scripts/environment.mts up",
     "e2e:cluster:up:definitions": "node e2e/scripts/environment.mts up-definitions",

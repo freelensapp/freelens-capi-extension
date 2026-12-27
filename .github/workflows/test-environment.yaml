@@ -49,6 +49,8 @@ on:
       - integration/__tests__/overview-real.tests.ts
       - integration/__tests__/pre-review-real.tests.ts
       - integration/__tests__/pre-review-walk.ts
+      - integration/__tests__/providers-page.ts
+      - integration/__tests__/providers-real.tests.ts
       - integration/__tests__/real-project-checks.ts
       - integration/__tests__/reported-errors.ts
       - integration/__tests__/request-checks.ts
@@ -536,10 +538,11 @@ jobs:
 
       # The sessions of the real tier in Freelens dev (SPEC-0004, "With the real project"; SPEC-0005, "With the real
       # project"; SPEC-0006, "With the real project"; SPEC-0008, "With the real project"; SPEC-0010, "With the real
-      # project"; SPEC-0012, "With the real project"): the view, the tree of a Cluster and the overview against
-      # clusterctl, the overview against `clusterctl upgrade plan` too, the Machines against kubectl, the MachinePool
-      # against both, the ClusterClass and the topologies against both with no write, and S6 with the Sveltos extension,
-      # which open the cluster of the real project through the profile and reach it through the scripts, which check the
+      # project"; SPEC-0012, "With the real project"; SPEC-0016, "In Freelens"): the view, the tree of a
+      # Cluster and the overview against clusterctl, the overview against `clusterctl upgrade plan` too, the Machines
+      # against kubectl, the MachinePool against both, the ClusterClass and the topologies, then the providers, against
+      # both with no write, and S6 with the Sveltos extension, which open the cluster of the real project through the
+      # profile and reach it through the scripts, which check the
       # target before every request. They write only to that cluster: a label on freelens-capi-md and the definitions of
       # Sveltos, which they remove at their end; the replicas of the MachinePool in the topology of freelens-capi-mp, 2
       # and then 1 again, five minutes at most for the scale and ten for the way back, which may leave another Machine

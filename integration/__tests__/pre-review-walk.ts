@@ -27,6 +27,7 @@ import {
   nodeByRole,
   nodeKindOf,
   OVERVIEW_COLUMN_IDS,
+  PROVIDERS_COLUMNS,
   shotName,
   TREE_COLUMNS,
 } from "../../e2e/scripts/pre-review-catalog.mts";
@@ -66,6 +67,7 @@ import {
   widthProblems,
 } from "../../e2e/scripts/pre-review-checks.mts";
 import { cleanLine } from "../../e2e/scripts/pre-review-report.mts";
+import { PROVIDERS_PAGE_WORDS } from "../../src/common/views/words";
 import {
   CLUSTER_CLASS_DRAWER,
   CLUSTER_CLASS_LIST,
@@ -90,6 +92,14 @@ import {
   openMachinePoolsPage,
 } from "./machine-pools-page";
 import { MACHINES_PAGE, machineRows, machinesAddress, openMachinesPage } from "./machines-page";
+import {
+  PROVIDER_DRAWER,
+  PROVIDERS_LIST,
+  PROVIDERS_PAGE,
+  PROVIDERS_PAGE_ROOT,
+  providersAddress,
+  providersCount,
+} from "./providers-page";
 import { settle, shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
@@ -231,6 +241,7 @@ export interface ReadCutCell extends CutCell {
 // page of the Machines carries in `data-capi-machine` on the button of its name, by that of its MachinePool, which the
 // page of the MachinePools carries in `data-capi-machine-pool` the same way (SPEC-0010, "The list"), by that of its
 // ClusterClass, which the page of the ClusterClasses carries in `data-capi-cluster-class` (SPEC-0012, "The list"), by the
+// label of its provider, which the page of the providers carries in `data-capi-provider` (SPEC-0016, P12), by the
 // name of its Cluster, which the page of the Clusters carries in `data-capi-cluster` (R13), or by its place: a row of the
 // page of the Machines or of the MachinePools is told by its own object first, since several share a Cluster.
 export async function readListRows(list: Locator): Promise<ListRead> {
@@ -256,6 +267,7 @@ export async function readListRows(list: Locator): Promise<ListRead> {
         row.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
         row.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
         row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
+        row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
         (row.id === "" ? `row ${index + 1}` : row.id);
       const boxes: Box[] = [];
@@ -387,6 +399,7 @@ export async function readEveryRow(
       row?.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
       row?.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
       row?.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
+      row?.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
       row?.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
       row?.id ??
       ""
@@ -412,6 +425,7 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
         row.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
         row.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
         row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
+        row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
         (row.id || `row ${index + 1}`);
 
@@ -479,16 +493,20 @@ export async function readHeader(frame: Frame): Promise<string> {
   return ((await info.count()) > 0 ? await info.textContent() : await header.textContent())?.trim() ?? "";
 }
 
+// The pages whose header is their own first element, by their test ids.
+const HEADED_PAGES: readonly string[] = ["capi-tree-page", PROVIDERS_PAGE_ROOT];
+
 // The parts of each header in a subtree, each header a group of boxes, which do not overlap (P10): the header of a list
 // of the host, its title, its count, its filters and its search (freelens:header.tsx:85-90); the header of the page of
 // the tree, its title, its search, its count of matches and its refresh, the first element of the page
-// (src/renderer/pages/cluster-tree-page.tsx:598-627); and the title of a drawer, its text and its icons
-// (freelens:drawer.tsx:218-224). A part is an element drawn with a width and a height.
+// (src/renderer/pages/cluster-tree-page.tsx:598-627); that of the page of the providers, its title, its count, its filter
+// and its search, the first element of the page too (src/renderer/pages/providers-page.tsx); and the title of a drawer,
+// its text and its icons (freelens:drawer.tsx:218-224). A part is an element drawn with a width and a height.
 export async function readHeaderParts(root: Locator): Promise<Box[][]> {
-  return root.evaluate((element) => {
+  return root.evaluate((element, headed) => {
     const headers = [
       ...element.querySelectorAll(".ItemListLayout > .header, .Drawer .drawer-title"),
-      ...(element.getAttribute("data-testid") === "capi-tree-page" && element.firstElementChild !== null
+      ...(headed.includes(element.getAttribute("data-testid") ?? "") && element.firstElementChild !== null
         ? [element.firstElementChild]
         : []),
     ];
@@ -511,7 +529,7 @@ export async function readHeaderParts(root: Locator): Promise<Box[][]> {
             ];
       }),
     );
-  });
+  }, HEADED_PAGES);
 }
 
 // The rows of the details in a subtree, each by the text of its label and of its value (P10), with their boxes. The boxes
@@ -603,8 +621,9 @@ export interface ReadMark {
 // element of the host that holds the mark, read as the token of its place (F9), and the background of the element under
 // the mark, the nearest that has one.
 // Each is told by its row: the Machine of a row of the page of the Machines, the MachinePool of a row of the page of the
-// MachinePools, the ClusterClass of a row of the page of the ClusterClasses, the Cluster of a row of the page of the
-// Clusters, the id of a row of the tree, or the label of a row of the details.
+// MachinePools, the ClusterClass of a row of the page of the ClusterClasses, the provider of a row of the page of the
+// providers, the Cluster of a row of the page of the Clusters, the id of a row of the tree, or the label of a row of the
+// details.
 export async function readMarks(root: Locator): Promise<ReadMark[]> {
   const marks = await root.evaluate((element, tokens) => {
     const marks: ReadMark[] = [];
@@ -645,6 +664,7 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
           : (row.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
             row.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
             row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
+            row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
             row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
             (row.id ||
               (row.querySelector(":scope > .name")?.textContent ?? "").trim() ||
@@ -849,13 +869,15 @@ const ROW_ATTRIBUTES: Readonly<Partial<Record<Entry["place"], NameAttribute>>> =
   machines: "data-capi-machine",
   "machine-pools": MACHINE_POOL_LIST.nameAttribute,
   "cluster-classes": CLUSTER_CLASS_LIST.nameAttribute,
+  providers: "data-capi-provider",
 };
 
 // The subtree of the frame that the readers of an entry read: the page of the Clusters, the details of the extension
 // over it, the panel in the details of the host alone, that of a Cluster, of a Machine, of a MachinePool or of a
 // ClusterClass, the page of the tree, the details of a node over it, the page of the Machines and the details of a Machine
-// over it, the page of the MachinePools and the details of a MachinePool over it, or the page of the ClusterClasses and the
-// details of a class over it (P10; SPEC-0008; SPEC-0010; SPEC-0012).
+// over it, the page of the MachinePools and the details of a MachinePool over it, the page of the ClusterClasses and the
+// details of a class over it, or the page of the providers and the details of a provider over it (P10; SPEC-0008; SPEC-0010;
+// SPEC-0012; SPEC-0016).
 export function rootOf(frame: Frame, entry: Entry): Locator {
   switch (entry.place) {
     case "clusters":
@@ -888,24 +910,32 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
       return frame.getByTestId(`${CLUSTER_CLASS_LIST.pageTestId}-page`);
     case "cluster-class-details":
       return frame.getByTestId(CLUSTER_CLASS_DRAWER);
+    case "providers":
+      return frame.getByTestId(PROVIDERS_PAGE_ROOT);
+    case "provider-details":
+      return frame.getByTestId(PROVIDER_DRAWER);
   }
 }
 
 // The empty state of the list of an entry: that of a list of the host, `.NoItems`, where the sessions read it
-// (`clusters-restricted.tests.ts`), and in the tree the count of its search, with no node that matches (SPEC-0005, P15).
+// (`clusters-restricted.tests.ts`), in the tree the count of its search, with no node that matches (SPEC-0005, P15), and
+// on the page of the providers its own words (SPEC-0016, P6).
 function emptyStateOf(frame: Frame, entry: Entry): Locator {
   const root = rootOf(frame, entry);
 
+  if (entry.place === "providers") return root.getByTestId("capi-providers-no-match");
   return entry.place === "cluster-tree"
     ? root.getByTestId("capi-tree-matches").filter({ hasText: /^0 nodes match$/ })
     : root.locator(".NoItems");
 }
 
-// The rows of the list of an entry: those of the tree, whose rows are its own, or those of the list of the host, on the
-// overview those of its list alone, beside the tables of its parts.
+// The rows of the list of an entry: those of the tree, whose rows are its own, those of the table of the page of the
+// providers, which is no list of objects of the host, or those of the list of the host, on the overview those of its list
+// alone, beside the tables of its parts.
 function rowsOf(frame: Frame, entry: Entry): Locator {
   const root = rootOf(frame, entry);
 
+  if (entry.place === "providers") return root.getByTestId(PROVIDERS_LIST).locator(".TableRow");
   return entry.place === "cluster-tree" ? root.locator('[role="row"][id]') : root.locator(".ItemListLayout .TableRow");
 }
 
@@ -995,6 +1025,15 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     if (details !== undefined) {
       await left(frame);
       await navigateCluster(frame, clusterClassesAddress({ details }));
+    }
+  } else if (entry.way.page === "providers") {
+    // The page of the providers, then its one parameter, the same way (SPEC-0016, P12).
+    const { details } = entry.way;
+
+    await openExtensionPage(frame, PROVIDERS_PAGE);
+    if (details !== undefined) {
+      await left(frame);
+      await navigateCluster(frame, providersAddress({ details }));
     }
   } else if (entry.way.page === "overview") {
     await openExtensionPage(frame, "overview");
@@ -1193,6 +1232,16 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
         (await frame.getByTestId("capi-tree-events-loading").count()) === 0,
       timeout,
     );
+    // The page of the providers draws its rows before the Clusters and the Machines are read, with the spinner in the cells
+    // that count them, and so does the section Clusters of the details (SPEC-0016, "The states that are not the happy
+    // one"): an empty cell for the checks and a spinner in the screenshots.
+    if (entry.place === "providers" || entry.place === "provider-details") {
+      await until(
+        `the reads of ${entry.place} ${entry.state} to end`,
+        async () => (await root.locator(".Spinner").count()) === 0,
+        timeout,
+      );
+    }
   } catch (error) {
     // The parts that the entry did not find, and the error views in the place of the page or of a part of it, so that a
     // run names them.
@@ -1355,16 +1404,21 @@ export async function checkEntry(
   }
 
   // The list of the page of the Clusters, of the tree, of the overview, of the page of the Machines, of that of the
-  // MachinePools, or of that of the ClusterClasses, whose parts above it its readers leave out; each but the tree is a list
-  // of the host.
+  // MachinePools, of that of the ClusterClasses, or of that of the providers, whose parts above it its readers leave out;
+  // each but the tree and the last, a plain table of the host in an element of the page, is a list of the host.
   const ofHost =
     entry.place === "clusters" ||
     entry.place === "overview" ||
     entry.place === "machines" ||
     entry.place === "machine-pools" ||
     entry.place === "cluster-classes";
-  const isList = ofHost || entry.place === "cluster-tree";
-  const list = ofHost ? root.locator(".ItemListLayout").first() : treeOf(target.frame);
+  const ofProviders = entry.place === "providers";
+  const isList = ofHost || ofProviders || entry.place === "cluster-tree";
+  const list = ofHost
+    ? root.locator(".ItemListLayout").first()
+    : ofProviders
+      ? root.getByTestId(PROVIDERS_LIST)
+      : treeOf(target.frame);
   // The boxes of the rule of overlap: the cells of each row of a list, or the label and the value of each row of the
   // details, and the parts of each header (P10).
   const groups: (readonly Box[])[] = [];
@@ -1406,16 +1460,20 @@ export async function checkEntry(
               ? MACHINE_POOLS_COLUMN_IDS
               : entry.place === "cluster-classes"
                 ? CLUSTER_CLASSES_COLUMN_IDS
-                : TREE_COLUMNS;
+                : ofProviders
+                  ? PROVIDERS_COLUMNS
+                  : TREE_COLUMNS;
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
       push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       // Every row read, against the count of the header of the list, on the pages of the Clusters, of the Machines, of
       // the MachinePools and of the ClusterClasses, whose header counts the rows that the list shows (SPEC-0004, P25;
-      // SPEC-0008, P2; SPEC-0010 and SPEC-0012, "The list").
+      // SPEC-0008, P2; SPEC-0010 and SPEC-0012, "The list"); and on that of the providers, whose header is its own
+      // (SPEC-0016, P12).
       if (ofHost && entry.place !== "overview")
         push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
+      else if (ofProviders) push("empty-cells", rowCountProblems(where, rows.rows.length, await providersCount(root)));
       else if (entry.place === "cluster-tree") push("empty-cells", treeWindowProblems(where, windows, last));
     }
     if (has("raw-digits")) {
@@ -1525,6 +1583,19 @@ export async function checkEntry(
     // of the MachinePools for a search that matches nothing, where the page leaves the words to the host (SPEC-0008,
     // "Notes and deviations", the words of the Empty state).
     if (ofHost) push("empty-state", emptyStateProblems(where, texts));
+    // The words of the page of the providers name what was searched (SPEC-0016, P6).
+    if (ofProviders) {
+      const words = PROVIDERS_PAGE_WORDS.noMatch(
+        entry.steps.flatMap((step) => ("search" in step ? [step.search] : [])).join(""),
+      );
+
+      push(
+        "empty-state",
+        texts
+          .filter((text) => !text.startsWith(words))
+          .map((text) => `${where}: the empty state of the page says "${text}", not "${words}"`),
+      );
+    }
     // The tree says that no node matches, with the count of its search (SPEC-0005, P15), and holds no row.
     if (entry.place === "cluster-tree") {
       const rows = await treeOf(target.frame).locator('[role="row"][id]').count();
@@ -1820,7 +1891,14 @@ const LIST_DRAWERS: Readonly<Partial<Record<Entry["place"], string>>> = {
   machines: "capi-machine-details",
   "machine-pools": MACHINE_POOL_DRAWER,
   "cluster-classes": CLUSTER_CLASS_DRAWER,
+  providers: PROVIDER_DRAWER,
 };
+
+// The boxes of the tables in the details of a provider, one for each section that holds a table, by the test ids that the
+// view makes of the name of the section (SPEC-0016, "The details").
+const PROVIDER_TABLE_BOXES = ["deployments", "inventory", "kinds", "clusters"]
+  .map((section) => `[data-testid="capi-provider-details-${section}-table-box"]`)
+  .join(", ");
 
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
@@ -1833,7 +1911,10 @@ const LIST_DRAWERS: Readonly<Partial<Record<Entry["place"], string>>> = {
 // copy of the name of a Node, "Show n more" and "Show the provider IDs" (SPEC-0010, "Keyboard and focus"); on the page of
 // the ClusterClasses the button of the name of each row and that of its Clusters, and in the details of a class the
 // buttons that say what they open and the boxes of its tables, which Tab reaches and the arrow keys scroll (SPEC-0012,
-// "Keyboard and focus"; P16); and in the details of any object the buttons of its events, each a button of the extension.
+// "Keyboard and focus"; P16); on the page of the providers the button of the name of each row, and in the details of a
+// provider the buttons that say what they open, the copies of the names that no link opens and the boxes of its tables
+// (SPEC-0016, "The theme, keyboard and focus, words"); and in the details of any object the buttons of its
+// events, each a button of the extension.
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
@@ -1852,6 +1933,10 @@ export function keyboardControlsOf(entry: Entry): string {
       return '[data-testid="capi-class-name"] button, [data-testid="capi-class-clusters-link"]';
     case "cluster-class-details":
       return `button[data-capi-opens], [data-testid="capi-class-details-table-box"], ${EVENTS_BUTTONS}`;
+    case "providers":
+      return '[data-testid="capi-provider-name"] button';
+    case "provider-details":
+      return `button[data-capi-opens], [data-testid="capi-provider-details-copy"], ${PROVIDER_TABLE_BOXES}`;
     case "sidebar":
       throw new Error(`${entryName(entry)}: the sidebar draws no control of the extension for the keyboard path`);
     default:
@@ -1931,6 +2016,7 @@ export async function checkKeyboard(
           each.getAttribute("data-capi-machine") ??
           each.getAttribute("data-capi-machine-pool") ??
           each.getAttribute("data-capi-cluster-class") ??
+          each.getAttribute("data-capi-provider") ??
           each.getAttribute("data-capi-cluster") ??
           (each.matches(events) ? each.getAttribute("data-testid") : null) ??
           each.getAttribute("aria-label");
@@ -2026,6 +2112,7 @@ export async function checkKeyboard(
             control.getAttribute("data-capi-machine") ??
               control.getAttribute("data-capi-machine-pool") ??
               control.getAttribute("data-capi-cluster-class") ??
+              control.getAttribute("data-capi-provider") ??
               control.getAttribute("data-capi-cluster") ??
               (control.matches(events) ? control.getAttribute("data-testid") : null) ??
               control.getAttribute("aria-label") ??
@@ -2078,7 +2165,8 @@ export async function checkKeyboard(
 
   // On a page of a list, Enter on the name of its first row, the first control of the place, opens the details of its
   // object, and Escape gives the focus back to it: the drawer of a Cluster, of a Machine (SPEC-0008, "Keyboard and
-  // focus"), of a MachinePool (SPEC-0010, "Keyboard and focus"), or of a ClusterClass (SPEC-0012, "Keyboard and focus").
+  // focus"), of a MachinePool (SPEC-0010, "Keyboard and focus"), of a ClusterClass (SPEC-0012, "Keyboard and focus"), or of
+  // a provider (SPEC-0016, "The theme, keyboard and focus, words").
   const drawer = LIST_DRAWERS[entry.place];
 
   if (drawer !== undefined && controls.length > 0) {

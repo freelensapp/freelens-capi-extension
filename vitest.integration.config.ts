@@ -20,6 +20,8 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/machine-pools-real.tests.ts",
   // The ClusterClass of the real project and the topologies of its two Clusters (SPEC-0012, "With the real project").
   "integration/__tests__/cluster-classes-real.tests.ts",
+  // The providers that `clusterctl` installs on the real project (SPEC-0016, "In Freelens").
+  "integration/__tests__/providers-real.tests.ts",
 ];
 
 // The session of the real tier that runs after all but the last (`LAST_REAL_PROJECT_SESSION`): the one that scales the
@@ -88,6 +90,12 @@ export const EVENTS_SESSIONS = ["integration/__tests__/events.tests.ts"];
 // vitest.integration-cluster-resource-sets.config.ts: it reads no state of the fixtures either.
 export const CLUSTER_RESOURCE_SETS_SESSIONS = ["integration/__tests__/cluster-resource-sets.tests.ts"];
 
+// The session of the providers (SPEC-0016, "Tests", "In Freelens"), which runs on the cluster of the definitions in a step
+// of its own of the full scope of the integration workflow, right after that of the events, through
+// vitest.integration-providers.config.ts: of the fixtures it reads only what no time changes, the entry of `clusterctl`
+// of `no-status` and the Clusters.
+export const PROVIDERS_SESSIONS = ["integration/__tests__/providers.tests.ts"];
+
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
 // it runs first, in the order that Vitest gives the others (SPEC-0006, "Notes and deviations", the fourth pull request).
@@ -115,6 +123,7 @@ export default defineConfig({
       ...CLUSTER_CLASSES_SESSIONS,
       ...EVENTS_SESSIONS,
       ...CLUSTER_RESOURCE_SETS_SESSIONS,
+      ...PROVIDERS_SESSIONS,
     ],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.

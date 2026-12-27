@@ -435,7 +435,7 @@ const ProvidersList = observer(({ clusterStore, words, details, extension }: Pro
           <TooltipLines lines={noMatchLines(search.trim(), served)} />
         </div>
       ) : (
-        <div className={styles.list}>
+        <div className={styles.list} data-testid="capi-providers-list">
           <Table<ListRow>
             tableId={TABLE_ID}
             selectable

@@ -120,15 +120,17 @@ jobs:
     # (SPEC-0012, "Pull requests"), and the steps of the session of the Machines
     # 15, of that of the MachinePools 10 (SPEC-0010), of that of the
     # ClusterClasses 15 (SPEC-0012), of the restricted session 23 (SPEC-0008),
-    # of that of the events 10 (SPEC-0017) and of that of the
-    # ClusterResourceSets 5 (SPEC-0014): with the 25 of the step of the tests,
-    # 163 minutes of limits, which the 195 of the job leave 32 beside, 16 of
-    # them for the three applies of the fixtures, which took 319 s at most each
-    # in CI, and the others for its setup and the start of Freelens dev: a step
-    # that hangs reaches its own limit, not that of the job. The first three
-    # runs of the full scope, with neither of the last two sessions yet, took
-    # 53, 35 and 36 minutes, in December 2026; the limits of those two are
-    # estimates, until a run of the full scope measures them.
+    # of that of the events 10 (SPEC-0017), of that of the providers 7
+    # (SPEC-0016) and of that of the ClusterResourceSets 5 (SPEC-0014): with the
+    # 25 of the step of the tests, 170 minutes of limits, which the 202 of the
+    # job leave 32 beside, 16 of them for the three applies of the fixtures,
+    # which took 319 s at most each in CI, and the others for its setup and the
+    # start of Freelens dev: a step that hangs reaches its own limit, not that
+    # of the job. The first three runs of the full scope, with none of the last
+    # three sessions yet, took 53, 35 and 36 minutes, in December 2026, and one
+    # with all of them but that of the providers 37, its step of the events 51 s
+    # and that of the ClusterResourceSets 17 s; the limit of that of the
+    # providers is an estimate, until a run of the full scope measures it.
     #
     # The short scope has 30 minutes: its apply of the fixtures, its step of
     # the tests and its session of the Machines have limits that add up to 24
@@ -139,7 +141,7 @@ jobs:
     # left, and about 8 in the runs whose every step was faster, until a run
     # measures the scope.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 195 || 30 }}
+    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 202 || 30 }}
 
     env:
       DO_NOT_TRACK: "1"
@@ -660,8 +662,25 @@ jobs:
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
+      # The session of the providers (SPEC-0016), in the full scope alone, in a
+      # step of its own after that of the events, also when a step before it
+      # failed, as long as the run goes on. It makes the objects of the operator,
+      # the inventory entries and the Deployments of its providers through the
+      # scripts, in a namespace of its own, which it deletes at its end. Of the
+      # fixtures it reads the inventory entry of `no-status` and the Clusters,
+      # which no time changes, so it needs no apply of them and no window of
+      # their marks binds its place. Its limit, 420 s, is an estimate, until a
+      # run measures the step.
+      - name: Run the session of the providers
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
+        run: timeout 420 pnpm --color=always test:integration:providers --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
       # The session of the ClusterResourceSets (SPEC-0014), in the full scope
-      # alone, in a step of its own after that of the events, also when a step
+      # alone, in a step of its own after that of the providers, also when a step
       # before it failed, as long as the run goes on. It makes its Clusters, its
       # ClusterResourceSets and their bindings through the scripts, in a
       # namespace of its own, which it deletes at its end, and reads no state of

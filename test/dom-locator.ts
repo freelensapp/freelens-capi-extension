@@ -28,6 +28,8 @@ function located(found: () => Element[], what: string): Locator {
   const locator = {
     locator: within,
     getByTestId: (testId: string) => within(`[data-testid="${testId}"]`),
+    filter: ({ hasText }: { readonly hasText: RegExp }) =>
+      located(() => found().filter((element) => hasText.test(element.textContent ?? "")), `${what} with ${hasText}`),
     first: () => located(() => found().slice(0, 1), `the first of ${what}`),
     count: async () => found().length,
     allTextContents: async () => found().map((element) => element.textContent ?? ""),

@@ -78,7 +78,8 @@ export type NameAttribute =
   | "data-capi-machine"
   | "data-capi-machine-pool"
   | "data-capi-cluster-class"
-  | "data-capi-cluster-resource-set";
+  | "data-capi-cluster-resource-set"
+  | "data-capi-provider";
 
 /**
  * The head of the list of a page, and of no other table. The drawer of the details of an object opens inside the element

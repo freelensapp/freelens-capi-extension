@@ -987,6 +987,13 @@ describe("the columns of the list of the providers (SPEC-0016, The page and its 
     expect(pixelsOf(column?.basis) + left * part).toBeGreaterThanOrEqual(pixels);
   });
 
+  it("leave the table half of the page whatever the notices over it hold, which scroll (P11)", () => {
+    const notices = declarationsOf(sheet, ".notices");
+
+    expect(notices).toMatch(/max-height: 50%;/);
+    expect(notices).toMatch(/overflow-y: auto;/);
+  });
+
   // The table of the host scrolls inside the page, which keeps its header and its notices in place: each box from the
   // page to the table may shrink below its content.
   it.each([".page", ".list"])(

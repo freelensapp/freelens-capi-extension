@@ -5191,6 +5191,18 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   are in SPEC-0009, "Notes and deviations". The case of every other word whose page is that of the Machines also asks
   that its parameter `drain-rule` be empty. The page of the drain rules, its entry of the sidebar and its panel in the
   details of the host are in `PENDING_VIEWS` until the fifth pull request of SPEC-0013 gives their entries.
+- Amended by SPEC-0016, with its fourth pull request, as its "Changes to the approved specs" says, and decided while
+  implementing it where that spec is silent, under the delegation for M2, and not by the maintainer: the catalog gains
+  the page of the providers and the details of a provider as places, `providers` and `provider-details`, with their
+  entries on the two clusters (`PROVIDERS_ENTRIES`, `PROVIDERS_DEMO_ENTRIES`). The page and its entry of the sidebar
+  leave `PENDING_VIEWS`.
+  - The page is opened once with the namespaces of every state and is not among the places opened on every state, since
+    its rows are providers, whatever the filter selects.
+  - The walk reads its rows and its count by test ids of the page, since it draws the plain table of the host and not a
+    list of objects.
+  - The walk runs with no object of the Cluster API Operator, whose states are in the screenshots of the session of the
+    providers, `integration/__tests__/providers.tests.ts`, which the command of the pass does not run.
+  - The seconds of an entry of the two places are estimates, until a full run in CI measures them.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

@@ -873,3 +873,81 @@ upgrade and Inventory with an object in them, since the objects of the operator
 and the entries of the session come with the fourth: the unit cases hold them
 until then. The widths of the tables of the details were not measured in
 Freelens when this was written.
+
+Decided while implementing the fourth pull request, under the delegation for M2,
+and not by the maintainer:
+
+- **The root of the rows** is a test id of its own, `capi-providers-list`, on the
+  element that holds the table alone. The page draws the plain table of the
+  host, with no list of objects around it, and its drawer holds tables too, so
+  the readers of the other lists do not serve it.
+- **The versions** in the table of "The objects of the session" are examples. All
+  of them are worked out from the version that the entry of the set `no-status`
+  has, the next patch, the patch before it and the minor before it, so that they
+  still differ as the table asks after a new capture.
+- **The unknown type of `odd`** is `FreelensProvider`: the schema of the
+  `Provider` takes any text for a type.
+- **`fetchConfig`** (P9) takes one of its three ways in the schema, and an object
+  either `manifestPatches` or `patches`. So the members of fact 8 are spread over
+  `infrastructure-beta`, `addon-alpha`, `bootstrap-beta` and
+  `control-plane-beta`, and no one object holds them all.
+- **The restricted cases** are three, 44 to 46, and steps in the cases 10, 11 and
+  14. "In Freelens" names the cases 1, 2 and 12 for the first three: 44 and 45
+  stand right after 1 and 2, in the frames that these loaded, and 46, on the
+  whole read refused, right after 10, whose frame ends with that refusal, and
+  not in 12. None loads a frame of its own, so the step keeps its limit.
+- **The real project** has a file of its own,
+  `integration/__tests__/providers-real.tests.ts`, beside
+  `overview-real.tests.ts` and not inside it.
+- **The pass** opens the page once with the namespaces of every state, and not
+  once for each: its rows are the providers, whatever the filter selects. Its
+  entries on the cluster of the definitions show no state of the operator, since
+  the walk runs with none of its objects; the screenshots of the session have
+  them.
+- **The step of the workflow** comes right after that of the events, with a limit
+  of 420 seconds, and the job of the full scope has 202 minutes for 195. The
+  limit is an estimate, until the first run of the step in CI.
+- **The providers of the definitions**, which the sessions of the overview and of
+  the controllers read too, are one list, in `provider-expectations.ts`.
+- **The notices over the list** take half of the page at most, and scroll, as
+  those of the page of the IP addresses do (SPEC-0015): with the whole read
+  refused there are nine, which would leave the table no height in a window
+  900 px high, by the stylesheet and not by a measure in Freelens.
+- **The search by "Upgrading"** also keeps the providers that serve a Cluster of
+  the sets of an upgrade, since the search matches the names of the Clusters
+  served too (P6): the session counts them from the files of the fixtures.
+- **`infrastructure-epsilon`** is one generation ahead of its status, as the
+  operator leaves an object whose deletion fails (fact 5), and
+  `infrastructure-zeta` sets no `spec.version`.
+- **The selector of `addon-alpha`** is not repeated by its messages, where a view
+  would show it: a view cuts the addresses of a message alone.
+- **The sentinels of `control-plane-beta`** stand in each value that P9 leaves
+  out and that is a free text. The durations, the numbers, the booleans, the
+  quantities and the operator and the effect of a toleration are none, and have a
+  value of their own kind: the closed list of P9 and the unit tests alone keep
+  them out of the view. The
+  session reads the tooltips of the cells of the list that repeat what an object
+  says, and the unit tests those of the details.
+- **The sort of the list** is by a click on the title of a column: the head cells
+  of the plain table of the host carry no id, which its list layout alone gives.
+- **The planted run of the restricted cases**, `TEST_PLANT_PROVIDERS_GRANTED`,
+  grants the read of the providers over the whole cluster too: granted in some
+  namespaces alone, it would leave case 46 its words Not known.
+- **The references of the details** are followed by the walk on the demo cluster
+  alone, where `infrastructure-docker` serves two Clusters: on that of the
+  definitions it serves those of nearly every state.
+- **"Safety"** is wider than step 4 of "In Freelens": no request but a GET to any
+  group, and none for a template of the kubeadm providers, by the checks that
+  the session of the ClusterResourceSets has.
+- **The seconds of the walk** for the two places on the cluster of the
+  definitions, 6.9 an entry of the page and 3.4 one of the details, are
+  estimates, until a full run in CI measures them.
+
+With this pull request a session opens the list, the cells Activity, Condition
+and Status, the cut of an address and the sections Install and upgrade and
+Inventory on objects of the operator in a cluster, which the notes of the second
+and of the third left to it. The operator itself runs on no cluster of the
+tests: the statuses are those that the session writes, from the sources of the
+operator. Not checked when this was written: any of it in Freelens, since the
+sessions had not run yet; the widths of the tables of the details; and what the
+section "By hand" of "In Freelens" asks.

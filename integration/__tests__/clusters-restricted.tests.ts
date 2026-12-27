@@ -17,6 +17,10 @@
 // 2. the Machines refused in the namespace of `paused` alone, then in both: the Clusters of both, a notice that names
 //    the Machines, with the permission, and activities that read Unknown, never Idle (P25); and the panel of the
 //    Machines of the overview Not counted (SPEC-0006, case 2);
+// 44. and 45. the page of the providers (SPEC-0016, "In Freelens", the restricted identity), 44 after case 1 and 45 after
+//    case 2, whose refusals they keep: the Clusters refused in both namespaces, then in that of `paused` alone, the count
+//    of the Clusters N/A in every row with the permission, never a number that a refusal cut, until the filter selects
+//    the namespace of `healthy` alone; and the Machines refused in both, the bootstrap provider alone N/A;
 // 4. every kind of the page over the whole cluster, and no watch of every resource of the core group: the notice of a
 //    list that the host reads once and does not follow, and none with one namespace, where a label that kubectl sets
 //    reaches a search that showed no row, with no reload (P34); then the namespaces of every state chosen one by one,
@@ -54,7 +58,10 @@
 //    both namespaces;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
-//    10);
+//    10); and the page of the providers, each Recorded by Not known, never Not recorded (SPEC-0016, P11);
+// 46. the whole read of the providers refused, on the page of the providers (SPEC-0016, P11): its rows from the
+//    definitions alone, Not known in Recorded by and Controller, N/A with the permission in Version and Namespace, their
+//    Clusters counted, and a notice for each refusal over them;
 // 3. S2, with an identity that may not list the definitions: a link to the infrastructure cluster when it may get its
 //    definition by its name, else text with the reason and the permission (P3); and the control plane of the Cluster of
 //    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label
@@ -76,7 +83,8 @@
 //    names, with no request of the frame for a definition by its name while it shows the page of the ClusterClasses
 //    (SPEC-0012, P13);
 // 11. in the frame of case 3, the read of the providers granted: the part of the providers of the overview with the row
-//    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11);
+//    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11); and on the page of the
+//    providers that row, recorded by clusterctl, its Clusters N/A with the same permission (SPEC-0016, P11);
 // 12., 13. and 15. the read of the providers refused, granted over the whole cluster and not followed, and granted in
 //    some namespaces (SPEC-0006, "With a restricted identity"): every view whole, the overview among them in cases 12
 //    and 13, its part of the providers saying the refusal of each read with Not known, or the read made once and not
@@ -89,7 +97,8 @@
 // 14. last, an identity that may not list the namespaces: on a second kubeconfig file, whose context names the
 //    namespace of `healthy`, a cluster of its own, and then on the first cluster with that namespace among its
 //    accessible namespaces in its settings in the root window, the part of the providers and the details say that the
-//    read covered that namespace alone (SPEC-0006, case 14), and the details of the class of `healthy` that its Clusters
+//    read covered that namespace alone (SPEC-0006, case 14), the page of the providers, on the second file, says the same
+//    in the place of Not recorded (SPEC-0016, P11), and the details of the class of `healthy` that its Clusters
 //    were counted in that namespace alone, never in every namespace (SPEC-0012, P4). The session empties those
 //    accessible namespaces at its start, failing there when it cannot, and again at its end, since the profile keeps
 //    them.
@@ -100,13 +109,16 @@
 // the frame starts and keeps, cases 9, 18, 23, 28 and 11 after it, in that frame, which case 18 loads again with the same
 // refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to 22,
 // 25 to 27 and 30 to 33 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the
-// definitions, among cases 9 to 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with
+// definitions, among cases 9 to 11. One that needs the access that another case leaves goes after it, with no load of the
+// frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10.
+// With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with
 // nothing refused, so that its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20
 // to 24 does, so that its first check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of
 // cases 25 to 27 and 29 does, while case 28, which refuses nothing that its page reads, takes its access without the
 // DevClusterTemplates, with TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its
 // first check, that of the notice of the section Events, fails with its words, and with
-// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to 33 does, so that its first notice never comes; with
+// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to 33 does, so that its first notice never comes, and with
+// TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the read of the providers over the whole cluster; with
 // TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
 // of the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
 // `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
@@ -120,8 +132,9 @@
 // of the details (SPEC-0006, "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those
 // of the page of the Machines and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the
 // MachinePools and of the details of a pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of
-// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), and cases 31
-// to 33 those of the page of the ClusterResourceSets (SPEC-0014).
+// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), cases 31
+// to 33 those of the page of the ClusterResourceSets (SPEC-0014), and cases 44 to 46 those of the page of the providers
+// (SPEC-0016).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -131,7 +144,7 @@
 // the target before every request. A refusal that a case expects is left out of the errors when it arrives, by its
 // status and its address, the frame that sent it and the page that frame shows, a watch only by the field selector
 // of a read of the Events; any other refusal, and any other error, fails the session; each case that leaves out
-// refusals of its own checks that they arrived, but cases 10, 12, 13 and 14, whose refusals are those of the read of
+// refusals of its own checks that they arrived, but cases 10, 12, 13, 14 and 46, whose refusals are those of the read of
 // the providers, left out for the whole session, and the list of the namespaces, which a frame need not send again. Its
 // end, also when a case failed, deletes the files, every object of RBAC, the ServiceAccount and its namespace, and
 // checks that they are gone. The token is never logged.
@@ -212,6 +225,16 @@ import {
 } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
 import { expandRootEntry, readHeader } from "./pre-review-walk";
+import { clustersServedBy, DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
+import { notRecordedProblems } from "./providers-checks";
+import {
+  openProvidersPage,
+  PROVIDERS_LIST,
+  PROVIDERS_PAGE,
+  providerCell,
+  providerRows,
+  providersNotices,
+} from "./providers-page";
 import {
   kubeadmConfigRequests,
   openWatches,
@@ -238,6 +261,7 @@ import {
   EVENTS,
   EVENTS_ACCESSES,
   extraObjects,
+  grantedToProviders,
   grantedWhole,
   IDENTITY,
   IDENTITY_USER,
@@ -261,6 +285,7 @@ import {
   NAMED_DEFINITIONS,
   NAMESPACES,
   PAGE_KINDS,
+  PROVIDERS_PAGE_KINDS,
   permissionsOf,
   READ_KINDS,
   refusedDefinitions,
@@ -433,6 +458,8 @@ const MACHINE_POOLS_ADDRESS = extensionPageAddress(MACHINE_POOLS_PAGE);
 const CLUSTER_CLASSES_ADDRESS = extensionPageAddress(CLUSTER_CLASSES_PAGE);
 // The page of the ClusterResourceSets (SPEC-0014), by whose address its cases do the same.
 const CLUSTER_RESOURCE_SETS_ADDRESS = extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE);
+// The page of the providers (SPEC-0016), by whose address its cases do the same.
+const PROVIDERS_ADDRESS = extensionPageAddress(PROVIDERS_PAGE);
 
 // The names of the Machines of a state of the fixtures, from its files, sorted.
 function machineNamesOf(state: string): string[] {
@@ -551,6 +578,35 @@ const NO_NAMESPACES: Access = {
 // The `Provider` of `clusterctl` of the fixtures, in the namespace of no-status, the inventory of the cluster.
 const INVENTORY_ROW = { label: "infrastructure-docker", version: "v1.14.4", type: "InfrastructureProvider" };
 
+// The nouns of the seven kinds of the operator in the notices of the read of the providers, which the cluster of the
+// definitions serves (SPEC-0006, P15).
+const OPERATOR_NOUNS = [
+  "CoreProviders",
+  "BootstrapProviders",
+  "ControlPlaneProviders",
+  "InfrastructureProviders",
+  "AddonProviders",
+  "IPAMProviders",
+  "RuntimeExtensionProviders",
+] as const;
+// The bootstrap providers of the definitions, whose Clusters their Machines name (SPEC-0006, P10).
+const BOOTSTRAP_PROVIDERS = DEFINITIONS_PROVIDERS.filter(
+  (label) => DEFINITIONS_PROVIDER_TYPES[label] === "BootstrapProvider",
+);
+
+// The number of the Clusters that the page of the providers counts for each provider of the definitions over the objects
+// of some states, by its label, from their files, N/A for those whose reads were refused (SPEC-0006, P10; SPEC-0016, P11, P12).
+function clustersCounted(states: readonly string[], refused: readonly string[] = []): Record<string, string> {
+  const objects = states.flatMap((state) => readFixtureSet(path.join(repository, FIXTURES_FOLDER, state)));
+
+  return Object.fromEntries(
+    DEFINITIONS_PROVIDERS.map((label) => [
+      label,
+      refused.includes(label) ? "N/A" : String(clustersServedBy(label, objects).length),
+    ]),
+  );
+}
+
 // The total of a panel of the overview over the objects of a state, as its expectations give it.
 function panelTotal(state: string, kind: string): number {
   return (EXPECTED_PANELS[state]?.[kind] ?? []).map(parsedGroup).reduce((sum, group) => sum + group.count, 0);
@@ -588,6 +644,19 @@ const CLUSTER_RESOURCE_SETS_LIST_PERMISSION =
 const BINDINGS_READING =
   "Reading them takes get, list and watch on clusterresourcesetbindings of addons.cluster.x-k8s.io";
 const CLUSTERS_READING = "Reading them takes get, list and watch on clusters of cluster.x-k8s.io";
+// What the page of the providers says of a refusal of the Clusters or of the Machines, which it lists and follows and
+// never gets by a name, in its notice and in the cells that count them (SPEC-0016, "The reads", P11); of the inventory
+// that could not be read, in a cell; and of the definitions that could not be listed.
+const servedReading = (plural: string) => `list and watch on ${plural} of cluster.x-k8s.io`;
+const SERVED_NOTES: Readonly<Record<string, string>> = {
+  Cluster: "Until they can be read, the Clusters that each provider serves are not counted.",
+  Machine:
+    "Until they can be read, the Clusters that a bootstrap provider serves, which their Machines name, are not counted.",
+};
+const INVENTORY_NOT_READ =
+  "The Provider objects of clusterctl could not be read over the whole cluster: reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io";
+const DEFINITIONS_NOT_LISTED = "The definitions of this cluster could not be listed";
+const DEFINITIONS_LISTING = "Listing them takes list on customresourcedefinitions of apiextensions.k8s.io.";
 // What the section Events and the tree say of a refusal of the events (SPEC-0017, P6, P12), and the words of a section
 // with none about a Machine, one of the kinds about which the project writes events (E8).
 const EVENTS_READ_PERMISSION =
@@ -1324,6 +1393,142 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
+  // The cases of the page of the providers (SPEC-0016, "In Freelens", the restricted identity), each after the case whose
+  // access it keeps, with no load of the frame of its own. Each leaves out the refusals of the Clusters and of the Machines
+  // on that page alone, those of the read of the providers being left out for the whole session, and ends with the page of
+  // the Clusters in `default`. With TEST_PLANT_PROVIDERS_GRANTED each takes its access with nothing refused, so that its
+  // first notice never comes.
+  function plantedForProviders(access: Access): Access {
+    return process.env.TEST_PLANT_PROVIDERS_GRANTED ? grantedToProviders(access) : access;
+  }
+
+  // The page of the providers with the namespaces of the filter as they are, once every count of Clusters is drawn.
+  function openProviders(): Promise<Locator> {
+    return openProvidersPage(opened().frame);
+  }
+
+  // The page of the providers in `default` alone, where every access lets the identity read the Clusters and the Machines,
+  // with no notice of them and every count drawn, so that no load of a refused namespace runs on; then the page of the
+  // Clusters, settled the same way.
+  async function leaveProviders(page: Locator) {
+    await selectNamespaces(opened().frame, ["default"]);
+    await until(
+      "the page of the providers in default to count its Clusters, with no notice of the Clusters or of the Machines",
+      async () =>
+        (await machineNotices(page)).length === 0 &&
+        (await page.getByTestId("capi-provider-clusters-pending").count()) === 0,
+    );
+    await settle(await openPage());
+  }
+
+  // One column of every row of the page of the providers, by the label of its provider.
+  async function providersColumn(
+    page: Locator,
+    column: "clusters" | "controller" | "namespace" | "recordedBy" | "version",
+  ): Promise<Record<string, string>> {
+    return Object.fromEntries((await providerRows(page)).map((row) => [row.name, row[column]]));
+  }
+
+  // The same words in a column for every provider of the definitions.
+  function forEveryProvider(words: string): Record<string, string> {
+    return Object.fromEntries(DEFINITIONS_PROVIDERS.map((label) => [label, words]));
+  }
+
+  // The notices of the page of the providers, in words.
+  async function saidOfProviders(page: Locator): Promise<string> {
+    return (await providersNotices(page)).join("\n");
+  }
+
+  // The tooltip of a cell of the page of the providers, in words, once the notices over the table leave it room: its head
+  // and two rows at least, since a table with no height shows none of what its cells say.
+  async function whyOfProvider(page: Locator, label: string, column: string): Promise<string> {
+    const { session, frame } = opened();
+    const room = await page.getByTestId(PROVIDERS_LIST).evaluate((list) => ({
+      list: list.getBoundingClientRect().height,
+      least: [list.querySelector(".TableHead"), ...[...list.querySelectorAll(".TableRow")].slice(0, 2)]
+        .map((part) => part?.getBoundingClientRect().height ?? 0)
+        .reduce((sum, height) => sum + height, 0),
+    }));
+
+    expect(room.list, "the height of the table of the providers under its notices").toBeGreaterThanOrEqual(room.least);
+    return (await tooltipLines(frame, session.window, providerCell(page, label, column))).join(" ");
+  }
+
+  // The notice of a kind that the page counts, refused in some namespaces and in no other: its title, the message of each
+  // answer, the permission and what is not counted (SPEC-0016, P11).
+  async function expectServedNotice(page: Locator, kind: Kind, singular: string, namespaces: readonly string[]) {
+    const words = await noticeWords(page, `capi-notice-kind-${singular}`);
+
+    expect(words).toContain(`The ${singular}s could not all be read`);
+    for (const namespace of namespaces) expect(words).toContain(refusalMessage(listPath(kind, namespace)));
+    for (const namespace of [HEALTHY, PAUSED].filter((each) => !namespaces.includes(each))) {
+      expect(words).not.toContain(`in the namespace "${namespace}"`);
+    }
+    expect(words).toContain(
+      `Reading them takes ${servedReading(kind.plural)}, in those namespaces or over the whole cluster.`,
+    );
+    expect(words).toContain(SERVED_NOTES[singular]);
+  }
+
+  it(
+    "case 44: the Clusters refused in both namespaces, then in that of paused alone, the page of the providers counts the Clusters of no provider, N/A with the permission in every row and in the notice, never a number that a refusal cut, and counts them with the namespace of healthy alone (SPEC-0006, P10; SPEC-0016, P11, P12)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const both = plantedForProviders(CLUSTERS_IN_BOTH);
+      const inPaused = plantedForProviders(CLUSTERS_IN_PAUSED);
+      const stop = expectRefusals(
+        [both, inPaused].flatMap((access) => refusedLists(access, [HEALTHY, PAUSED], PROVIDERS_PAGE_KINDS)),
+        { page: PROVIDERS_ADDRESS },
+      );
+      // Every row N/A, never 0 nor the Clusters of the one namespace that was read, since the page holds a kind back in
+      // each namespace of a load that failed in one of them (SPEC-0004, P25), with why; and no provider Not recorded, as
+      // the inventory was not read either.
+      const expectNotCounted = async (page: Locator) => {
+        await expect.poll(() => providersColumn(page, "clusters"), viewTimeout).toEqual(forEveryProvider("N/A"));
+        expect(await whyOfProvider(page, INVENTORY_ROW.label, "clusters")).toBe(
+          `The Clusters could not all be read in the namespaces selected: reading them takes ${servedReading("clusters")}.`,
+        );
+        expect(notRecordedProblems(await providerRows(page))).toEqual([]);
+      };
+
+      try {
+        // The access that case 1 leaves, in the frame that it loaded again for it, which read no Cluster of either.
+        await grant(both);
+
+        const page = await openProviders();
+
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+        await expectServedNotice(page, CLUSTERS, "Cluster", [HEALTHY, PAUSED]);
+        await expectNotCounted(page);
+        await shot("providers-clusters-refused");
+        await leaveProviders(page);
+
+        // Refused in the namespace of paused alone: no number still, since that of healthy would not be the whole one.
+        await grant(inPaused);
+
+        const partial = await openProviders();
+
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+        await expectServedNotice(partial, CLUSTERS, "Cluster", [PAUSED]);
+        await expectNotCounted(partial);
+
+        // The namespace of healthy alone: its Clusters counted for each provider, as its files name them, and no notice.
+        await selectNamespaces(frame, [HEALTHY]);
+        await expect
+          .poll(() => providersColumn(partial, "clusters"), viewTimeout)
+          .toEqual(clustersCounted(["healthy"]));
+        await expect.poll(() => machineNotices(partial), viewTimeout).toEqual([]);
+        await leaveProviders(partial);
+        expectRefusalsSeen([listPath(CLUSTERS, HEALTHY), listPath(CLUSTERS, PAUSED)], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
   it(
     "case 2: the Machines refused in the namespace of paused, then in both, leave the Clusters listed with activities Unknown, never Idle (P25)",
     async () => {
@@ -1408,6 +1613,44 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           await settle(page);
         }
         expectRefusalsSeen([listPath(MACHINES, PAUSED), listPath(MACHINES, HEALTHY)], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 45: the Machines refused in both namespaces, the page of the providers counts the Clusters of the bootstrap provider alone as N/A, with the permission, and those of every other provider as with the grant (SPEC-0006, P10; SPEC-0016, P11, P12)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForProviders(MACHINES_IN_BOTH);
+      const stop = expectRefusals(refusedLists(access, [HEALTHY, PAUSED], PROVIDERS_PAGE_KINDS), {
+        page: PROVIDERS_ADDRESS,
+      });
+
+      try {
+        // The access that case 2 leaves, in the frame that it loaded again for it.
+        await grant(access);
+
+        const page = await openProviders();
+
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+        await expectServedNotice(page, MACHINES, "Machine", [HEALTHY, PAUSED]);
+        await expect
+          .poll(() => providersColumn(page, "clusters"), viewTimeout)
+          .toEqual(clustersCounted(["healthy", "paused"], BOOTSTRAP_PROVIDERS));
+        for (const label of BOOTSTRAP_PROVIDERS) {
+          expect(await whyOfProvider(page, label, "clusters")).toBe(
+            `The Machines could not all be read in the namespaces selected: reading them takes ${servedReading("machines")}.`,
+          );
+        }
+        expect(notRecordedProblems(await providerRows(page))).toEqual([]);
+        await shot("providers-machines-refused");
+        await leaveProviders(page);
+        expectRefusalsSeen([listPath(MACHINES, HEALTHY), listPath(MACHINES, PAUSED)], leftOutBefore);
         expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
@@ -2750,7 +2993,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   async function noticeWords(page: Locator, id: string): Promise<string> {
     const notice = page.getByTestId(id);
 
-    await until(`the notice ${id} of the page of the ClusterResourceSets`, async () => (await notice.count()) === 1);
+    await until(`the notice ${id} of the page`, async () => (await notice.count()) === 1);
     return (await notice.textContent()) ?? "";
   }
 
@@ -2953,6 +3196,23 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         .toBe(`Clusters (${panelTotal("healthy", "Cluster") + panelTotal("paused", "Cluster")})`);
       await shot("overview-inventory-refused");
 
+      // The page of the providers, which reads the same (SPEC-0016, P11): every provider Not known in Recorded by, since
+      // the inventory could name each, never Not recorded, its version and its namespace N/A, with the permission, and the
+      // notice of the inventory.
+      const providers = await openProviders();
+
+      await expect
+        .poll(() => saidOfProviders(providers), viewTimeout)
+        .toContain("The Provider objects of clusterctl could not be read.");
+      await expect
+        .poll(() => providersColumn(providers, "recordedBy"), viewTimeout)
+        .toEqual(forEveryProvider("Not known"));
+      expect(await providersColumn(providers, "version")).toEqual(forEveryProvider("N/A"));
+      expect(await providersColumn(providers, "namespace")).toEqual(forEveryProvider("N/A"));
+      for (const column of ["recorded-by", "version"]) {
+        expect(await whyOfProvider(providers, INVENTORY_ROW.label, column), column).toContain(INVENTORY_NOT_READ);
+      }
+
       // The read refused again, in a frame loaded again, so that the notice of a read that is not followed, which the
       // grant over the whole cluster gives the views (H22), does not reach the next case, as case 13 ends; the filter
       // goes to `default` alone first, as `startStep` leaves it.
@@ -2962,6 +3222,60 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       await page.locator(".NoItems").waitFor(viewTimeout);
       await grant(PROVIDERS_REFUSED);
       await reloadClusterFrame(session, frame);
+      expect(await session.newErrors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 46: the whole read of the providers refused, the page of the providers keeps the rows of the definitions, Not known in Recorded by and in Controller and never Not recorded, N/A with the permission in Version and in Namespace, with their Clusters counted and a notice for each refusal (SPEC-0016, P3, P10, P11)",
+    async () => {
+      const { session, frame } = opened();
+
+      // The access that case 10 leaves, in the frame that it loaded again for it. Its refusals are those that the session
+      // leaves out for its whole length. The namespaces of the filter leave out `default`, whose Deployments every access
+      // lets the identity read for the start page of the host.
+      await grant(plantedForProviders(PROVIDERS_REFUSED));
+      await openPage();
+      await selectNamespaces(frame, [HEALTHY, PAUSED]);
+
+      const page = await openProviders();
+
+      // A notice for each source of the read, with the message of an answer and the permission.
+      for (const noun of ["Provider objects of clusterctl", "Deployments of the providers", ...OPERATOR_NOUNS]) {
+        await expect.poll(() => saidOfProviders(page), viewTimeout).toContain(`The ${noun} could not be read.`);
+      }
+
+      const said = await saidOfProviders(page);
+      const messages = [undefined, HEALTHY, PAUSED].map((namespace) => refusalMessage(listPath(INVENTORY, namespace)));
+
+      expect(
+        messages.some((message) => said.includes(message)),
+        `the notices say ${said}, and none of ${messages.join("; ")}`,
+      ).toBe(true);
+      expect(said).toContain("Reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io");
+
+      // Each provider of the definitions: what only a source that was refused could say is not known, never a "no".
+      await expect.poll(() => providersColumn(page, "recordedBy"), viewTimeout).toEqual(forEveryProvider("Not known"));
+      expect(await providersColumn(page, "controller")).toEqual(forEveryProvider("Not known"));
+      expect(await providersColumn(page, "version")).toEqual(forEveryProvider("N/A"));
+      expect(await providersColumn(page, "namespace")).toEqual(forEveryProvider("N/A"));
+      expect(notRecordedProblems(await providerRows(page))).toEqual([]);
+      for (const column of ["recorded-by", "version"]) {
+        const why = await whyOfProvider(page, INVENTORY_ROW.label, column);
+
+        expect(why, column).toContain("Provider objects of clusterctl");
+        expect(why, column).toContain("could not be read over the whole cluster: reading them takes list and watch on");
+        expect(why, column).toContain("providers of clusterctl.cluster.x-k8s.io");
+      }
+
+      // The Clusters and the Machines are read: their counts as with the grant, and no notice of them.
+      await expect
+        .poll(() => providersColumn(page, "clusters"), viewTimeout)
+        .toEqual(clustersCounted(["healthy", "paused"]));
+      expect(await machineNotices(page)).toEqual([]);
+      await shot("providers-refused");
+      await leaveProviders(page);
       expect(await session.newErrors()).toEqual([]);
     },
     stepTimeout,
@@ -3438,6 +3752,28 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(kindsWhy.join("\n")).toContain("list on customresourcedefinitions");
         await shot("overview-definitions-refused");
 
+        // The page of the providers (SPEC-0016, P11): the same row alone, recorded by clusterctl with its version and its
+        // namespace, its Clusters N/A, since no definition says which kinds are of the provider, with the permission, and
+        // the notice of the definitions.
+        const providers = await openProviders();
+
+        await expect
+          .poll(
+            async () =>
+              (await providerRows(providers)).map((row) =>
+                [row.name, row.recordedBy, row.version, row.namespace, row.clusters].join(" | "),
+              ),
+            viewTimeout,
+          )
+          .toEqual([[INVENTORY_ROW.label, "clusterctl", INVENTORY_ROW.version, namespace, "N/A"].join(" | ")]);
+        await expect.poll(() => saidOfProviders(providers), viewTimeout).toContain(DEFINITIONS_NOT_LISTED);
+        expect(await saidOfProviders(providers)).toContain(DEFINITIONS_LISTING);
+
+        const clustersWhy = await whyOfProvider(providers, INVENTORY_ROW.label, "clusters");
+
+        expect(clustersWhy).toContain(DEFINITIONS_NOT_LISTED);
+        expect(clustersWhy).toContain(DEFINITIONS_LISTING);
+
         // The access of case 9 again, the read refused, in a frame loaded again, so that the notice of the read that
         // the grant over the whole cluster made once and does not follow (H22) does not reach the next case; the list of
         // the definitions that the frame makes as it starts is refused as in case 3.
@@ -3662,15 +3998,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(said).toContain("The Provider objects of clusterctl could not be read.");
         // A notice for each of the seven kinds of the operator, which the cluster of the definitions serves and whose
         // reads the identity is refused, by its noun (SPEC-0006, P15).
-        for (const noun of [
-          "CoreProviders",
-          "BootstrapProviders",
-          "ControlPlaneProviders",
-          "InfrastructureProviders",
-          "AddonProviders",
-          "IPAMProviders",
-          "RuntimeExtensionProviders",
-        ]) {
+        for (const noun of OPERATOR_NOUNS) {
           await expect
             .poll(() => providersNoticesOf(overview), viewTimeout)
             .toContain(`The ${noun} could not be read.`);
@@ -4192,6 +4520,19 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           .poll(async () => [...new Set(await controllerWords(overview))], viewTimeout)
           .toEqual(["Not known"]);
         await shot("overview-one-namespace");
+
+        // The page of the providers (SPEC-0016, P11): the same notice, and every provider Not known in Recorded by and in
+        // Controller, never Not recorded, since a source read in one namespace could record it in another.
+        const providers = await openProviders();
+
+        await expect.poll(() => saidOfProviders(providers), viewTimeout).toContain(`read in ${HEALTHY} alone`);
+        await expect
+          .poll(() => providersColumn(providers, "recordedBy"), viewTimeout)
+          .toEqual(forEveryProvider("Not known"));
+        expect(await providersColumn(providers, "controller")).toEqual(forEveryProvider("Not known"));
+        expect(await whyOfProvider(providers, INVENTORY_ROW.label, "recorded-by")).toContain(
+          `were read in ${HEALTHY} alone, and not over the whole cluster`,
+        );
 
         // The details of healthy say it in their line.
         const page = await openPage();

@@ -274,6 +274,13 @@ export const CLUSTER_RESOURCE_SETS_PAGE_KINDS: readonly Kind[] = [
   ...PAGE_KINDS.filter((kind) => kind.plural === "clusters"),
 ];
 
+// What the page of the providers reads beside the read of the providers (SPEC-0016, P13): the Clusters and the Machines,
+// for the Clusters that a provider serves. Its cases leave out the refusals of these alone, as those of the page of the
+// Machines do; those of the read of the providers are left out for the whole session.
+export const PROVIDERS_PAGE_KINDS: readonly Kind[] = PAGE_KINDS.filter((kind) =>
+  ["clusters", "machines"].includes(kind.plural),
+);
+
 // The path of the list of the definitions, which the host makes as the frame of a cluster starts.
 export const DEFINITIONS_PATH = "/apis/apiextensions.k8s.io/v1/customresourcedefinitions";
 
@@ -541,6 +548,13 @@ export function grantedWhole(access: Access, namespaces: readonly string[] = [HE
     definitions: access.scope === "namespaces" && access.definitions !== "list" ? [...NAMED_DEFINITIONS] : "list",
     providers: { scope: "namespaces", namespaces },
   };
+}
+
+// The same for a case of the page of the providers, with the read of the providers over the whole cluster: granted in
+// some namespaces alone, it leaves each provider Not known on that page, as the refusal that the case counts on does
+// (SPEC-0016, P11). With TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 takes it in the place of its own access.
+export function grantedToProviders(access: Access): Access {
+  return { ...grantedWhole(access), providers: { scope: "cluster" } };
 }
 
 type Manifest = Record<string, unknown>;

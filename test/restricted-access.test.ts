@@ -31,6 +31,7 @@ import {
   EVENTS,
   EVENTS_ACCESSES,
   extraObjects,
+  grantedToProviders,
   grantedWhole,
   IDENTITY,
   IDENTITY_USER,
@@ -63,6 +64,7 @@ import {
   PAGE_KINDS,
   PROVIDER_KINDS,
   PROVIDER_LABEL_SELECTOR,
+  PROVIDERS_PAGE_KINDS,
   PROVIDERS_READ_KINDS,
   permissionsOf,
   READ_KINDS,
@@ -194,7 +196,14 @@ describe("the cases of the restricted session", () => {
 
     expect(numbered(true)).toEqual([14]);
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
-    expect(numbered(false)).toEqual(numbered(false).map((_, place) => place + 1));
+
+    // The numbers kept for the cases of the pages of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests"),
+    // 34 to 38, and of that of the control planes (SPEC-0011, "Tests"), 39 to 43, which come in pull requests of their
+    // own. Once a case takes one of them it stands here twice, and this case fails until the number leaves the list.
+    const kept = [34, 35, 36, 37, 38, 39, 40, 41, 42, 43];
+    const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
+
+    expect(numbers).toEqual(numbers.map((_, place) => place + 1));
   });
 });
 
@@ -1317,6 +1326,44 @@ describe("the page of the ClusterResourceSets for the restricted identity (SPEC-
       for (const namespace of [HEALTHY, PAUSED]) {
         expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
       }
+    }
+  });
+});
+
+describe("the page of the providers for the restricted identity (SPEC-0016, P13)", () => {
+  const refusedIn = (plural: string): Access => ({
+    scope: "namespaces",
+    refused: [HEALTHY, PAUSED].map((namespace) => ({ plural, namespace })),
+    definitions: "list",
+  });
+
+  it("reads the Clusters and the Machines beside the read of the providers, each a kind that an access decides, and nothing that the read of the providers holds", () => {
+    expect(PROVIDERS_PAGE_KINDS.map((each) => `${each.group}/${each.version}/${each.plural}`)).toEqual([
+      "cluster.x-k8s.io/v1beta2/clusters",
+      "cluster.x-k8s.io/v1beta2/machines",
+    ]);
+    for (const each of PROVIDERS_PAGE_KINDS) {
+      expect(PAGE_KINDS).toContainEqual(each);
+      expect(PROVIDERS_READ_KINDS).not.toContainEqual(each);
+    }
+  });
+
+  it("leaves out, in cases 44 and 45, the refusals of the one kind that each refuses, in both namespaces", () => {
+    for (const plural of ["clusters", "machines"]) {
+      expect(refusedLists(refusedIn(plural), NAMESPACES, PROVIDERS_PAGE_KINDS).sort(), plural).toEqual(
+        [HEALTHY, PAUSED].map((namespace) => listPath(kind(plural), namespace)).sort(),
+      );
+    }
+  });
+
+  it("grants under the planted run nothing refused and the read of the providers over the whole cluster, the inventory among them, so that no provider is left Not known for a refusal", () => {
+    for (const access of [refusedIn("clusters"), refusedIn("machines"), refusedIn("none")]) {
+      const whole = grantedToProviders(access);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS)).toEqual([]);
+      expect(refusedDefinitions(whole)).toEqual([]);
+      for (const each of PROVIDERS_READ_KINDS) expect(allowsProviders(whole, each, undefined), each.plural).toBe(true);
+      expect(refusedProviderReads(whole, NAMESPACES)).toEqual([]);
     }
   });
 });

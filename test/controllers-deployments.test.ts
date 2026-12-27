@@ -8,6 +8,7 @@ import {
   BOOTSTRAP_DEPLOYMENT,
   CONTROLLERS_NAMESPACE,
   CORE_DEPLOYMENT,
+  controllerDeployment,
   controllerDeployments,
   deploymentRequests,
   detailsSay,
@@ -52,6 +53,26 @@ describe("the Deployments of the session of the controllers (SPEC-0006, P21)", (
     expect(bootstrap.spec.replicas).toBe(0);
     expect(Object.hasOwn(unlabelled.metadata.labels, PROVIDER_LABEL)).toBe(false);
     expect(unlabelled.metadata.name).toBe(UNLABELLED_DEPLOYMENT);
+  });
+
+  it("carry the label of their session, and one that another session makes its namespace and its label, with the same Pod that no node takes (SPEC-0016)", () => {
+    const label = "test-environment.freelens.app/session";
+    const [core] = controllerDeployments() as unknown as Manifest[];
+    const other = controllerDeployment("other", "addon-alpha", 0, {
+      namespace: "freelens-capi-other",
+      session: "other",
+    }) as unknown as Manifest;
+
+    for (const each of controllerDeployments() as unknown as Manifest[]) {
+      expect(each.metadata.labels[label], each.metadata.name).toBe("controllers");
+    }
+    expect(other.metadata).toEqual({
+      name: "other",
+      namespace: "freelens-capi-other",
+      labels: { [label]: "other", [PROVIDER_LABEL]: "addon-alpha" },
+    });
+    expect(other.spec.replicas).toBe(0);
+    expect(other.spec.template.spec).toEqual(core.spec.template.spec);
   });
 
   it("are written by the cluster as H20 found, or the session fails before it reads a view", () => {

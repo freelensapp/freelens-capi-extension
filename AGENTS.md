@@ -231,6 +231,7 @@ pnpm test:integration:machines # vitest, the session of the Machines, against Fr
 pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
 pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
+pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (its step of CI alone)
 
 # Test environment (docs/development/TESTING.md)
@@ -503,6 +504,10 @@ test/events-objects.test.ts      # Unit tests of the Events that the session of 
 test/events-checks.test.ts       # Unit tests of what the session of the events decides of what it reads (SPEC-0017)
 test/cluster-resource-sets-checks.test.ts # Unit tests of what the session of the ClusterResourceSets expects of its
                                  #   objects and decides of what it reads (SPEC-0014)
+test/provider-objects.test.ts    # Unit tests of the objects that the session of the providers applies (SPEC-0016)
+test/provider-expectations.test.ts # Unit tests of what that session expects of each provider, against the rows and the
+                                 #   sections that the views make of the same objects (SPEC-0016, P2, P7)
+test/providers-checks.test.ts    # Unit tests of what that session decides of what it reads (SPEC-0016, "Tests")
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
                                  #   first, in the real tier the session of the MachinePools last but one and that of
                                  #   the Machines last
@@ -2700,7 +2705,19 @@ logged by either process:
   under the sentence of SPEC-0014, P3; and the ClusterResourceSets refused,
   Partial, then Restricted, said once with the permission. With
   `TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED` the three take their access with
-  nothing refused, so that the first notice of each never comes.
+  nothing refused, so that the first notice of each never comes. Cases 44 to 46
+  (SPEC-0016, "In Freelens") read the page of the providers, with the readers of
+  `providers-page.ts`, and load no frame of their own: 44, right after case 1,
+  with the Clusters refused in both namespaces and then in one, their cells N/A
+  and the notice over the table; 45, right after case 2, with the Machines
+  refused, which leaves N/A the Clusters of the bootstrap providers alone; and
+  46, right after case 10, with the whole read of the providers refused, Not
+  known in each cell that rests on it. The page is a step of the cases 10, 11
+  and 14 too, and no row reads Not recorded where a source was not read whole
+  (P11). Each leaves the page and the filter as it found them, and leaves out
+  the refusals of the Clusters and of the Machines alone (`PROVIDERS_PAGE_KINDS`
+  of `restricted-access.ts`). With `TEST_PLANT_PROVIDERS_GRANTED` the three take
+  their access with nothing refused, so that their first check fails.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -3071,6 +3088,32 @@ logged by either process:
   `TEST_PLANT_EVENTS_ROW` expects a row with another count and
   `TEST_PLANT_EVENTS_CELL` a Warning less in the tree, with no case of their
   own. With `TEST_SCREENSHOTS_DIR` it takes four screenshots.
+- `providers.tests.ts` is the session of the providers (SPEC-0016, "Tests", "In
+  Freelens"), which `pnpm test:integration` leaves out and
+  `pnpm test:integration:providers` runs, through
+  `vitest.integration-providers.config.ts`, in a step of its own of the workflow
+  right after that of the events, in the full scope alone. It applies through
+  the scripts, with `applyObjects`, in `freelens-capi-providers`, the objects of
+  `provider-objects.ts`: those of the Cluster API Operator, whose controller
+  does not run there, an entry of the inventory of an unknown type and a
+  Deployment scaled to none. Against `provider-expectations.ts`, written by hand
+  but for the versions and the Clusters counted, it checks the rows of the page,
+  two sorts, the searches and the count of the Clusters after a change of the
+  filter; the details of each provider, by the keyboard; the same Version,
+  Namespace and Controller in the overview, whose label and row open the
+  details; and last "Safety": no value `never-shown-<letters>` of the objects in
+  what it read, no request but a GET to any group, none for a Secret, a
+  ConfigMap, a KubeadmConfig or a template of the kubeadm providers, nothing of
+  Cluster API at `v1beta1`, and every object of the fixtures at its version.
+  Other sessions count the providers of
+  that cluster, so its start and its end, also when a step failed, remove every
+  object that it makes. Its planted runs: `TEST_PLANT_PROVIDERS_ROW` expects
+  another word in a row, `TEST_PLANT_PROVIDERS_SENTINEL` puts a value that no
+  view may show in the text read, and `TEST_PLANT_WRITE`,
+  `TEST_PLANT_SECRET_READ`, `TEST_PLANT_CONFIG_MAP_READ`,
+  `TEST_PLANT_V1BETA1_READ` and `TEST_PLANT_CONFIG_READ` are branches of the
+  case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes the screenshots of the
+  list and of the details of three providers.
 - `cluster-resource-sets.tests.ts` is the session of the ClusterResourceSets
   (SPEC-0014, "Tests", "In Freelens", 1, for the list), which
   `pnpm test:integration` leaves out and
@@ -3142,8 +3185,9 @@ logged by either process:
   theme of both frames, which it checks
   when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
   place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
-  the places, twelve with the page and the details of the Machines of SPEC-0008,
-  of the MachinePools of SPEC-0010 and of the ClusterClasses of SPEC-0012,
+  the places, fourteen with the page and the details of the Machines of
+  SPEC-0008, of the MachinePools of SPEC-0010, of the ClusterClasses of SPEC-0012
+  and of the providers of SPEC-0016,
   sharing 1100 seconds of the step, one at a time, after a check of the window of
   the fixtures, opens each entry, waits for its parts and runs on it
   the readers of `pre-review-walk.ts` and the functions of
@@ -3210,8 +3254,8 @@ logged by either process:
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts`,
 `overview-real.tests.ts`, `pre-review-real.tests.ts`,
-`cluster-classes-real.tests.ts`, `machine-pools-real.tests.ts` and
-`machines-real.tests.ts`, open the cluster of the real project instead, and run
+`providers-real.tests.ts`, `cluster-classes-real.tests.ts`,
+`machine-pools-real.tests.ts` and `machines-real.tests.ts`, open the cluster of the real project instead, and run
 in the job of the real project of `test-environment.yaml`, on each release of
 the matrix, with `pnpm test:integration:real-project`; `pnpm test:integration`
 leaves them out.
@@ -3280,6 +3324,15 @@ kubeconfig of the scripts for that cluster alone:
   `freelens-capi-mp` needs a look and `freelens-capi-md` does not; and no view
   carries the mark Controller not available; each side read again until they
   agree, five minutes at most. It writes nothing.
+- `providers-real.tests.ts` compares the page of the providers with
+  `clusterctl upgrade plan` (SPEC-0016, "In Freelens"): a row for each provider
+  of the plan and no other, recorded by clusterctl, with its version and its
+  namespace and its controller Available; and the details of
+  `infrastructure-docker` with the plan and with the Deployments, the entry of
+  the inventory and the Clusters that kubectl lists; each side read again until
+  they agree. It writes nothing, and
+  checks last that the frame sent no write, which `TEST_PLANT_WRITE` shows
+  failing.
 - `pre-review-real.tests.ts` is the walk of the pass before a milestone review
   on the demo cluster (SPEC-0007, P5 to P11): it waits once for the health of
   each Cluster of the demo in its row, `freelens-capi-md` Healthy and
@@ -3437,8 +3490,9 @@ apply of its own, `timeout 1500`, the session of the Machines, in another,
 `timeout 900`, the session of the MachinePools, in another, `timeout 600`, the
 session of the ClusterClasses, in another, `timeout 900`, the restricted
 session, in another, `timeout 1380`, the session of the events, in another,
-`timeout 600`, and that of the ClusterResourceSets, in another, `timeout 300`,
-two estimates until a run in CI measures them, and the
+`timeout 600`, that of the providers, in another, `timeout 420`, an estimate
+until a run in CI measures it, that of the ClusterResourceSets, in another,
+`timeout 300`, and the
 session of the large management cluster, in another, `timeout 2100`; the step of
 the tests leaves the walk and the restricted session out with `--exclude` and
 their files, since the 25 minutes of the marks of one apply do not hold either
@@ -3633,7 +3687,16 @@ bindings, which the session of the ClusterResourceSets applies and removes and
 the unit tests read too (SPEC-0014, "The fixtures"); that session works out what
 it expects of them, and decides of what it reads, with
 `cluster-resource-sets-checks.ts`, and shares with the restricted session
-`cluster-resource-sets-page.ts`, the readers of the page and of its drawer. The
+`cluster-resource-sets-page.ts`, the readers of the page and of its drawer.
+`provider-objects.ts` makes the objects of the session of the providers,
+`provider-expectations.ts` what it expects of them, with the list of the
+providers of the definitions that the sessions of the overview and of the
+controllers read too, and `providers-checks.ts` decides of what it reads.
+`providers-page.ts`, the readers of the page of the providers and of its drawer,
+is shared with the restricted session, the session of the real project and the
+walk: that page draws the plain table of the host, every row at once, so
+`list-page.ts` does not serve it and its rows are read under
+`capi-providers-list` (SPEC-0016, "Notes and deviations"). The
 session of the tree and the walk
 of the pass share the case of the theme and the screenshot of the window,
 `theme-shots.ts`, and the sessions of the walk share `pre-review-walk.ts`, its
@@ -3727,12 +3790,14 @@ reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
 names a folder where the walk of the pass under its command, the session of the
 overview, the session of the controllers, the restricted session, the session of
-the events, that of the ClusterResourceSets and the session of the two
+the events, that of the providers, that of the ClusterResourceSets and the
+session of the two
 extensions together take the screenshots
 of the check of the themes, the session of the tree taking none since the walk
 takes its nine (SPEC-0007, P8), `TEST_THEME` and `TEST_THEME_VARIANT` the theme
 and the variant that the profile of the run names, which the sessions of the
-tree, of the overview, of the events and of the ClusterResourceSets check, and
+tree, of the overview, of the events, of the providers and of the
+ClusterResourceSets check, and
 the variables of the planted
 runs of a session plant them; a variable counts only when it holds a value.
 
@@ -3763,7 +3828,9 @@ of the workflow does; so do the sessions of the MachinePools,
 `pnpm test:integration:cluster-classes`, which the full scope runs after it on
 the same apply, in this order. The session of the events,
 `pnpm test:integration:events`, needs the cluster of the definitions and no
-fixtures, and makes and deletes `freelens-capi-events`, through the scripts; so
+fixtures, and makes and deletes `freelens-capi-events`, through the scripts;
+that of the providers, `pnpm test:integration:providers`, needs the fixtures of
+every state, of any age, and makes and deletes `freelens-capi-providers`; so
 does that of the ClusterResourceSets,
 `pnpm test:integration:cluster-resource-sets`, with
 `freelens-capi-add-on-states`. The
@@ -3788,7 +3855,8 @@ Clusters needs, and the network at its first run, for the package of the Kamaji
 extension, which the scripts keep in their cache; it uninstalls any installation
 of the Kamaji extension that the profile has, and leaves none. The sessions of
 the Clusters, of the tree, of the Machines, of the MachinePools, of the
-ClusterClasses, of the events and of the ClusterResourceSets and the restricted
+ClusterClasses, of the events, of the providers and of the ClusterResourceSets
+and the restricted
 session fail at their start,
 saying so, when the profile holds the Kamaji extension.
 

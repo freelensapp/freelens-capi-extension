@@ -14,13 +14,14 @@
 // which the walk opens there alone (P7), and those of the page of the Machines of SPEC-0008, its details, the filter by
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
 // adds ("Changes to the approved specs"), those of the page of the MachinePools of SPEC-0010, its details and its
-// panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), and those of
+// panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), those of
 // the page of the ClusterClasses of SPEC-0012, its details, its panel and the page of the Clusters under the chip of a
-// class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"). A view that no entry opens yet is listed
+// class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"), and those of the page of the providers of
+// SPEC-0016 and of its details, which that of its sessions adds. A view that no entry opens yet is listed
 // as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the
 // MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the health checks of SPEC-0013,
-// the page of the ClusterResourceSets of SPEC-0014, the page of the IP addresses of SPEC-0015, the page of the
-// providers of SPEC-0016, the entry of the sidebar of each and the panels of the MachineDeployments, of the
+// the page of the ClusterResourceSets of SPEC-0014, the page of the IP addresses of SPEC-0015,
+// the entry of the sidebar of each and the panels of the MachineDeployments, of the
 // MachineSets, of the KubeadmControlPlanes and of the MachineHealthChecks in the details of the host, until the pull
 // requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its
 // entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
@@ -44,7 +45,9 @@ export type Place =
   | "machine-pools"
   | "machine-pool-details"
   | "cluster-classes"
-  | "cluster-class-details";
+  | "cluster-class-details"
+  | "providers"
+  | "provider-details";
 
 // The cluster that an entry is opened on: the demo cluster of `pnpm demo:up`, or the cluster of the definitions with
 // the fixtures of every state (P7).
@@ -170,6 +173,8 @@ export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
   ["sidebar-demo-machine-pools.png", "machine-pools-demo.png"],
   // The page of the ClusterClasses in `default` as its entry of the sidebar opens it (SPEC-0012, P3).
   ["sidebar-demo-cluster-classes.png", "cluster-classes-demo.png"],
+  // The page of the providers with the namespace of the demo as its entry of the sidebar opens it (SPEC-0016, P12).
+  ["sidebar-demo-providers.png", "providers-demo.png"],
 ];
 
 // Whether two files of the screenshots of a theme are of entries that show one view by design (P12, P14).
@@ -194,7 +199,8 @@ export const POOL_NODE_COUNT = '[data-testid="capi-machine-pool-node-count"]';
 // the value of its filter; the page of the Machines, with the Cluster of its filter, the owner whose Machines alone it
 // lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0010, P3), and the Machine whose details are open (SPEC-0008, P2); the
 // page of the MachinePools, with the Cluster of its filter and the MachinePool whose details are open (SPEC-0010, "The page
-// and its sidebar entry"); the page of the ClusterClasses, with the class whose details are open (SPEC-0012, P2); or the
+// and its sidebar entry"); the page of the ClusterClasses, with the class whose details are open (SPEC-0012, P2); the page
+// of the providers, with the manifest label of the provider whose details are open (SPEC-0016, P12); or the
 // list of the host for the Clusters, for the Machines, for the MachinePools or for the ClusterClasses, with the details of
 // the host of an object of the kind, where the panel of the extension opens (P7). A parameter is written as the address
 // holds it. The details of a Machine or of a MachinePool of the demo, whose names are random, are named by a step,
@@ -206,6 +212,7 @@ export type Way =
   | { readonly page: "machines"; readonly cluster?: string; readonly owner?: string; readonly details?: string }
   | { readonly page: "machine-pools"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "cluster-classes"; readonly details?: string }
+  | { readonly page: "providers"; readonly details?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "machines.cluster.x-k8s.io"; readonly details?: string }
   | { readonly hostList: "machinepools.cluster.x-k8s.io"; readonly details: string }
@@ -426,8 +433,25 @@ export const CLUSTER_CLASSES_COLUMN_IDS = [
   "age",
 ] as const;
 
-// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachinePools of SPEC-0010 and those of
-// the ClusterClasses of SPEC-0012, as the entries name them.
+// The titles of the columns of the page of the providers, in their order, as its session reads them (SPEC-0016, "The page
+// and its list"; `PROVIDER_COLUMNS` of `integration/__tests__/providers-page.ts`, which a unit case compares). The page
+// draws the plain table of the host, whose heads carry no id, so that the rule of the empty cells takes these too, as it
+// does those of the tree (P10).
+export const PROVIDERS_COLUMNS = [
+  "Name",
+  "Version",
+  "Namespace",
+  "Recorded by",
+  "Clusters",
+  "Controller",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachinePools of SPEC-0010, those of
+// the ClusterClasses of SPEC-0012 and those of the providers of SPEC-0016, as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
 const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
@@ -450,6 +474,7 @@ const MACHINE_POOL_PANEL: ViewRef = {
 };
 
 const CLUSTER_CLASSES_PAGE: ViewRef = { field: "clusterPages", id: "cluster-classes" };
+const PROVIDERS_PAGE: ViewRef = { field: "clusterPages", id: "providers" };
 const CLUSTER_CLASS_PANEL: ViewRef = {
   field: "kubeObjectDetailItems",
   kind: "ClusterClass",
@@ -1628,6 +1653,83 @@ export const CLUSTER_CLASSES_ENTRIES: readonly Entry[] = [
   },
 ];
 
+// The provider whose details the walk opens, by its manifest label, on both clusters: the one whose `Provider` of
+// `clusterctl` the fixtures of `no-status` hold, and the infrastructure provider of the demo (SPEC-0016, "In Freelens").
+export const WALKED_PROVIDER = "infrastructure-docker";
+
+// The sections of the details of a provider that no object of the operator records, each by its test id, since their
+// titles are also those of rows and of the title of the drawer (SPEC-0016, "The details").
+const PROVIDER_SECTIONS: readonly Part[] = [
+  { testId: "capi-provider-details-view" },
+  { testId: "capi-provider-details-deployments" },
+  { testId: "capi-provider-details-inventory" },
+  { testId: "capi-provider-details-kinds" },
+  { testId: "capi-provider-details-clusters" },
+];
+
+// The entries of the page of the providers of SPEC-0016 on the cluster of the definitions, which the pull request of its
+// sessions adds: the page with the namespaces of every state selected, whose filter counts Clusters and leaves out no
+// provider, so that its rows are the providers of the definitions, with the entry of `clusterctl` of `no-status`, and the
+// place opens no state of the fixtures (P12); the search that matches nothing; the details of a label that no row holds;
+// and those of the provider of that entry, whose references the walk follows on the demo cluster, where it serves two
+// Clusters and not one for each state.
+export const PROVIDERS_ENTRIES: readonly Entry[] = [
+  {
+    view: PROVIDERS_PAGE,
+    place: "providers",
+    state: "no-status",
+    cluster: "definitions",
+    way: { page: "providers" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ columns: PROVIDERS_COLUMNS }, { testId: "capi-providers-list" }],
+    rules: MACHINE_LIST_RULES,
+    window: false,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  {
+    view: PROVIDERS_PAGE,
+    place: "providers",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "providers" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ testId: "capi-providers-no-match" }],
+    // No `a` and no `button`: no row, and the words of the page in the place of those of the host, which hold a link.
+    rules: ["empty-state", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  notHappy(
+    PROVIDERS_PAGE,
+    "provider-details",
+    "not-found",
+    { page: "providers", details: "pre-review" },
+    [{ testId: "capi-details-not-found" }],
+    false,
+  ),
+  {
+    view: PROVIDERS_PAGE,
+    place: "provider-details",
+    state: "no-status",
+    cluster: "definitions",
+    way: { page: "providers", details: WALKED_PROVIDER },
+    namespaces: "every-state",
+    steps: [],
+    parts: PROVIDER_SECTIONS,
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+];
+
 // The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
 // (P7; TRY-IT.md).
 export const DEMO_NAMESPACE = "default";
@@ -2116,23 +2218,71 @@ export const CLUSTER_CLASSES_DEMO_ENTRIES: readonly Entry[] = [
   }),
 ];
 
-// Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the MachinePools and the
-// ClusterClasses among them, then those of the demo cluster (P7).
+// The entries of the page of the providers of SPEC-0016 on the demo cluster, which the pull request of its sessions adds:
+// its entry of the sidebar (SPEC-0016, P12), its parent expanded, opened here alone as that of the other pages is; the
+// page with the namespace of the demo, where every provider that `clusterctl` installed has its row; and the details of
+// the infrastructure provider, whose references the walk follows; the keyboard path on the page and on the details.
+export const PROVIDERS_DEMO_ENTRIES: readonly Entry[] = [
+  demo({
+    view: { field: "clusterPageMenus", id: "providers", parentId: "cluster-api" },
+    place: "sidebar",
+    state: "demo",
+    way: { page: "providers" },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Providers" }],
+    rules: [],
+    shots: [{ part: "providers", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the providers 1",
+  }),
+  demo({
+    view: PROVIDERS_PAGE,
+    place: "providers",
+    state: "demo",
+    way: { page: "providers" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ columns: PROVIDERS_COLUMNS }, { testId: "capi-providers-list" }],
+    rules: [...MACHINE_LIST_RULES, "keyboard"],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+    walkthrough: "Walk through the providers 1",
+  }),
+  demo({
+    view: PROVIDERS_PAGE,
+    place: "provider-details",
+    state: "demo",
+    way: { page: "providers", details: WALKED_PROVIDER },
+    namespaces: "demo",
+    steps: [],
+    parts: PROVIDER_SECTIONS,
+    rules: ["references", "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast", "keyboard"],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+    walkthrough: "Walk through the providers 2",
+  }),
+];
+
+// Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the MachinePools, the
+// ClusterClasses and the providers among them, then those of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
   ...MACHINES_ENTRIES,
   ...MACHINE_POOLS_ENTRIES,
   ...CLUSTER_CLASSES_ENTRIES,
+  ...PROVIDERS_ENTRIES,
   ...DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
   ...MACHINE_POOLS_DEMO_ENTRIES,
   ...CLUSTER_CLASSES_DEMO_ENTRIES,
+  ...PROVIDERS_DEMO_ENTRIES,
 ];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines, that of the
 // MachinePools and that of the ClusterClasses, each through its one entry `every-state`, the details of a Cluster and the
-// tree (P5, P7).
+// tree (P5, P7). Not the page of the providers, whose rows are the providers of the cluster and no object of a state.
 export const EVERY_STATE_PLACES: readonly Place[] = [
   "clusters",
   "cluster-details",
@@ -2144,13 +2294,15 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 
 // The seconds that an entry of each place of the walk on the cluster of the definitions takes at most: what the place
 // took in a slow full run in CI on 26 December 2026, over the entries that it opened there, rounded up. The slowest of the
-// first three runs that opened the 156 entries of now, in 597 seconds, gives those of ten places: the details of a Cluster
+// first three runs that opened the 156 entries of then, in 597 seconds, gives those of ten places: the details of a Cluster
 // took 126.9 seconds for 38 entries, the tree 140.7 for 43, the details of a node 23.4 for 11, the overview 42.5 for 4,
 // the page of the Machines 73.5 for 5, the details of a Machine 34.2 for 11, the page of the MachinePools 18.6 for 4 and
 // their details 10.4 for 13, and the page of the ClusterClasses 20.7 for 3 and their details 14.5 for 12. The other two
 // keep the larger measure of the slowest of four runs before those, with fewer entries: 28 seconds for 3 for the page of
 // the Clusters and 50 for 5 for the panel, where that run took 29.7 for 5 and 61.4 for 7 (SPEC-0012, "Notes and
-// deviations").
+// deviations"). Those of the page of the providers and of their details are estimates, from the page of the
+// ClusterClasses, which draws more rows, and from the details of a Cluster, until a full run gives their own (SPEC-0016,
+// "Notes and deviations").
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 9.4,
   "cluster-details": 3.4,
@@ -2164,6 +2316,8 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
   "machine-pool-details": 0.9,
   "cluster-classes": 6.9,
   "cluster-class-details": 1.3,
+  providers: 6.9,
+  "provider-details": 3.4,
 };
 
 // The second of a walk until which each place opens its entries, counted from the start of the walk (P4; F7): the
@@ -2213,7 +2367,9 @@ export function placeEnds(
 // alone (SPEC-0010, "The pass of SPEC-0007"), and so does that of the sessions of the ClusterClasses, the fifth of
 // SPEC-0012, for the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of the
 // ClusterClasses in the details of the host (SPEC-0012, P7), the panel on the cluster of the definitions alone too
-// (SPEC-0012, "The pass of SPEC-0007"). The page of the MachineDeployments, that of the MachineSets, the entry of the
+// (SPEC-0012, "The pass of SPEC-0007"), and so does that of the sessions of the providers, the fourth of SPEC-0016, for
+// their page and its entry of the sidebar (SPEC-0016, P12), which have no panel. The page of the MachineDeployments,
+// that of the MachineSets, the entry of the
 // sidebar of each and the panel of each in the details of the host (SPEC-0009, P7) are pending until the seventh pull
 // request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass (SPEC-0009, "Pull
 // requests", 7). The page of the control planes, its entry of the sidebar (SPEC-0011, P6) and the panel of the
@@ -2222,12 +2378,11 @@ export function placeEnds(
 // drain rules, the entry of the sidebar of each (SPEC-0013, P1) and the panel of each in the details of the host (P6,
 // P10) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the
 // page of the ClusterResourceSets and its entry of the sidebar until the third of SPEC-0014, which brings the rest of
-// theirs (SPEC-0014, "Pull requests", 2, 3), the page of the IP addresses, its entry of the sidebar and the panels of the IPAddressClaims and of the IPAddresses in
+// theirs (SPEC-0014, "Pull requests", 2, 3), and the page of the IP addresses, its entry of the sidebar and the
+// panels of the IPAddressClaims and of the IPAddresses in
 // the details of the host (SPEC-0015, P7) until the fifth
 // of SPEC-0015, which brings theirs (SPEC-0015, "Pull
-// requests", 2, 3, 5), and the page of the providers and its entry of
-// the sidebar (SPEC-0016, P12) until the fourth pull request of SPEC-0016, which brings theirs (SPEC-0016, "Pull
-// requests", 2, 4).
+// requests", 2, 3, 5).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
@@ -2236,7 +2391,6 @@ const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions
 const DRAIN_RULES_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the drain rules";
 const CLUSTER_RESOURCE_SETS_PENDING = "the third pull request of SPEC-0014, the details of the ClusterResourceSets";
 const IP_ADDRESSES_PENDING = "the fifth pull request of SPEC-0015, the sessions of the page of the IP addresses";
-const PROVIDERS_PENDING = "the fourth pull request of SPEC-0016, the sessions of the page of the providers";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-deployments": SPEC_0009_PENDING,
@@ -2260,8 +2414,6 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPageMenus ip-addresses under cluster-api": IP_ADDRESSES_PENDING,
   "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2": IP_ADDRESSES_PENDING,
   "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2": IP_ADDRESSES_PENDING,
-  "clusterPages providers": PROVIDERS_PENDING,
-  "clusterPageMenus providers under cluster-api": PROVIDERS_PENDING,
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
