@@ -11,9 +11,9 @@
 import { parseTime } from "../parsers/time";
 import { firstNames } from "./class-clusters";
 import { activityCell, flatLinesOf, headlineOf, healthCell } from "./cluster-cells";
-import { contractsOf } from "./provider-details";
 import {
   clustersWords,
+  contractsOf,
   controllerWhy,
   namespaceWords,
   objectLine,
@@ -168,20 +168,41 @@ function notCountedWhy(row: ProviderRow, { clusters, machines }: ServedReads): s
   return undefined;
 }
 
+// The Clusters that a provider serves in the namespaces selected, by `<namespace>/<name>` in the order of their names, for
+// the column and for the section of the details (SPEC-0016, "The details", 6): not counted, with why; not all read yet;
+// or counted.
+export type ServedClusters =
+  | { readonly state: "not-counted"; readonly why: readonly string[] }
+  | { readonly state: "pending" }
+  | { readonly state: "counted"; readonly clusters: readonly string[] };
+
+export function servedClustersOf(row: ProviderRow, reads: ServedReads): ServedClusters {
+  const why = notCountedWhy(row, reads);
+
+  if (why !== undefined) return { state: "not-counted", why: linesOf(why) };
+  if (reads.clusters.state === "pending" || (row.type === "BootstrapProvider" && reads.machines.state === "pending")) {
+    return { state: "pending" };
+  }
+  return {
+    state: "counted",
+    clusters: [...row.clusters].sort(
+      (one, other) => nameIn(one).localeCompare(nameIn(other)) || one.localeCompare(other),
+    ),
+  };
+}
+
 // The column Clusters (P11, "The page and its list"): the number of the Clusters that the provider serves in the
 // namespaces selected, with the first three by name; or N/A with why; never a number that a refusal cuts. A count of
 // none is "0", since the reads ended and that is their answer.
 export function clustersCell(row: ProviderRow, reads: ServedReads): ProviderClustersCell {
-  const why = notCountedWhy(row, reads);
+  const served = servedClustersOf(row, reads);
 
-  if (why !== undefined) return { text: "N/A", tooltip: linesOf(why), sort: numberKey(undefined), pending: false };
-  if (reads.clusters.state === "pending" || (row.type === "BootstrapProvider" && reads.machines.state === "pending")) {
-    return { text: "", tooltip: [], sort: numberKey(undefined), pending: true };
+  if (served.state === "not-counted") {
+    return { text: "N/A", tooltip: served.why, sort: numberKey(undefined), pending: false };
   }
+  if (served.state === "pending") return { text: "", tooltip: [], sort: numberKey(undefined), pending: true };
 
-  const names = [...row.clusters].sort(
-    (one, other) => nameIn(one).localeCompare(nameIn(other)) || one.localeCompare(other),
-  );
+  const names = served.clusters;
 
   return {
     text: String(names.length),

@@ -87,6 +87,7 @@ import {
 } from "./clusters-page-v1beta2";
 import { replaceCount } from "./kind-list";
 import styles from "./overview-page.module.scss";
+import { PROVIDERS_PAGE } from "./page-ids";
 import {
   ControllerView,
   definitionsKey,
@@ -967,8 +968,16 @@ function ChangesView({
   );
 }
 
-// The providers (P10): a row for each provider, the count of its Clusters a door, every cell in the words of the
-// functions that the views of the providers share, the versions and the namespaces among them (SPEC-0016, P2); the
+// How the part of the providers opens their page, with the details of one by its label, or alone (SPEC-0016, P14).
+function providersDoor(extension: Renderer.LensExtension): (label?: string) => void {
+  const { openProvider } = viewDoors(extension);
+
+  return (label) => (label === undefined ? void extension.navigate(PROVIDERS_PAGE) : openProvider(label));
+}
+
+// The providers (P10): a row for each provider, whose label opens its details, as a click on the row does, under a title
+// that opens their page (SPEC-0016, P14), the count of its Clusters the door to the filter, every cell in the words of
+// the functions that the views of the providers share, the versions and the namespaces among them (SPEC-0016, P2); the
 // notices of the read over the table (P15), each once every read that the part says has ended, in their order, so that
 // the part says the same words whatever the order in which the reads end.
 function ProvidersView({
@@ -977,6 +986,7 @@ function ProvidersView({
   none,
   ended,
   show,
+  open,
 }: {
   rows: readonly ProviderRow[];
   notices: readonly ProvidersNotice[];
@@ -984,10 +994,19 @@ function ProvidersView({
   none: string;
   ended: boolean;
   show: (value: Show) => void;
+  // Opens the details of a provider, or the page of the providers with no label.
+  open: (label?: string) => void;
 }) {
   return (
     <section className={styles.part} data-testid="capi-overview-providers" aria-label="Providers">
-      <h6 className={styles.partTitle}>{`Providers (${rows.length})`}</h6>
+      <h6 className={styles.partTitle}>
+        <button
+          type="button"
+          className={styles.door}
+          onClick={() => open()}
+          data-testid="capi-overview-providers-title"
+        >{`Providers (${rows.length})`}</button>
+      </h6>
       {ended
         ? notices.map((notice) => (
             <ProvidersNoticeView key={notice.id} notice={notice} testId="capi-overview-providers-notice" />
@@ -1020,12 +1039,25 @@ function ProvidersView({
               <TableRow
                 key={row.label}
                 data-testid="capi-overview-provider"
-                onClick={() =>
-                  clusters.tooltip === undefined ? show({ show: "provider", provider: row.label }) : undefined
-                }
+                // The click stops at the row, so that it does not reach the window, where it would close the details
+                // that it has just opened (SPEC-0016, P14).
+                onClick={(event: React.MouseEvent<HTMLElement>) => {
+                  event.stopPropagation();
+                  open(row.label);
+                }}
               >
                 <TableCell className={styles.provider}>
-                  <span data-testid="capi-overview-provider-label">{row.label}</span>
+                  <button
+                    type="button"
+                    className={styles.nameButton}
+                    data-testid="capi-overview-provider-label"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      open(row.label);
+                    }}
+                  >
+                    {row.label}
+                  </button>
                 </TableCell>
                 <TableCell className={styles.type}>
                   <Words {...typeWords(row)} />
@@ -1376,6 +1408,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
           none={providersNoneWords(definitions, held)}
           ended={providersPartEnded(held)}
           show={show}
+          open={providersDoor(extension)}
         />
       </Part>
       <Part resetKey={resetKey}>
@@ -1477,7 +1510,13 @@ function definitionsNotListedWords(answer: ReadFailure | null | undefined): stri
 // the definitions could not be listed, it says so, with the message of the answer and the permission, in the place of
 // both: a refusal is never an empty part.
 const OverviewState = observer(
-  ({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) => {
+  ({
+    availability: state,
+    extension,
+  }: {
+    availability: Exclude<Availability, { state: "list" }>;
+    extension: Renderer.LensExtension;
+  }) => {
     const notListed = state.state !== "checking" && Renderer.K8sApi.crdStore.failedLoading;
     const answer = useDefinitionsFailure(notListed);
     const rows =
@@ -1521,6 +1560,7 @@ const OverviewState = observer(
               none={providersNoneWords(definitionsOf(), undefined)}
               ended
               show={() => undefined}
+              open={providersDoor(extension)}
             />
           </Part>
         )}
@@ -1543,8 +1583,8 @@ export const OverviewPage = observer(({ params, extension, queue = queueAfterFra
   const details = params.details as PageParam | undefined;
   const showParam = params.show as PageParam | undefined;
 
-  if (state.state !== "list") return <OverviewState availability={state} />;
-  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} />;
+  if (state.state !== "list") return <OverviewState availability={state} extension={extension} />;
+  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} extension={extension} />;
   return (
     <Overview
       key={storeKey(clusterStore)}

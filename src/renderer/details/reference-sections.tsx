@@ -221,6 +221,19 @@ export function useClock(next: number | undefined, running = true): void {
 // For how long the copy control says "copied".
 const COPIED_SHOWN = 3_000;
 
+// Selects the text of an element, for a copy control beside it where the frame has no clipboard.
+export function selectContent(element: HTMLElement | null): void {
+  const selection = window.getSelection();
+
+  if (element === null || selection === null) return;
+
+  const range = document.createRange();
+
+  range.selectNodeContents(element);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
 // The copy control of a text, such as the provider ID of a Machine, a button with its label (ROADMAP.md, "Out of
 // scope"; SPEC-0008, "Keyboard and focus"): it writes the text to the clipboard, and where the frame has no clipboard,
 // or refuses it, selects the text beside it, so that the keys of the system copy it. It never throws: the section

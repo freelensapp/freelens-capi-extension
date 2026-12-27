@@ -902,6 +902,7 @@ const TreeContent = observer((props: TreeContentProps) => {
     },
     openCluster: host.openCluster,
     openNode: selectNode,
+    openProvider: host.openProvider,
   };
 
   // The model is evaluated again at the earliest time that a result names, and not at every tick.

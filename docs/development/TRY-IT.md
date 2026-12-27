@@ -219,7 +219,9 @@ each part shows is in [DESIGN.md](DESIGN.md).
    of a row of "Why" or of a provider shows those of its group or of its
    provider; Back gives the list of before. A click on a row of the list, or on
    a name, opens the details of the Cluster over the page, and Escape closes
-   them.
+   them. A click on a row of "Providers", or on the name of the provider, opens
+   its details on the page of the providers, and the title "Providers" opens
+   that page.
 <!-- pre-review: overview every-state -->
 3. **Every state.** On the cluster of the definitions, as in step 5 of the walk
    of the Clusters, with the namespaces of the states selected: the groups of

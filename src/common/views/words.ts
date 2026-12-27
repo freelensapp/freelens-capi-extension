@@ -125,6 +125,7 @@ export const PROVIDER_WORDS = {
   provisioning: (version: string | undefined) => (version === undefined ? "Provisioning" : `Provisioning ${version}`),
   inventory: (values: readonly string[]) => `inventory ${values.join(", ")}`,
   noVersion: "no version",
+  notWritten: "not written",
   notInstalled: "No version is installed yet.",
   notInstalledNorSet: "No version is installed, and none is set yet.",
   entryNotUpdated:
@@ -138,6 +139,7 @@ export const PROVIDER_WORDS = {
   notReadYet: "The objects that record a provider were not read yet.",
   namespaceNotReadYet: "The objects that would name its namespace were not read yet.",
   clustersNotServed: "The providers are read only where the cluster serves the Clusters at v1beta2.",
+  disagree: "The Deployments and the object of the Cluster API Operator do not agree.",
 } as const;
 
 // The words of the page of the providers (SPEC-0016, P5, P6, P12, "The page and its list", "The states that are not the
@@ -165,6 +167,62 @@ export const PROVIDERS_PAGE_WORDS = {
   definitionsNotListed:
     "The definitions of this cluster could not be listed, so the kinds and the contracts of the providers, and the Clusters that each serves but the core, are not known.",
   definitionsPermission: "Listing them takes list on customresourcedefinitions of apiextensions.k8s.io.",
+} as const;
+
+// The words of the sections of the details of a provider (SPEC-0016, "The details", 2 to 6; P7 to P10): why a section has
+// no row; the four conditions of the operator, and what a row says beside one or in its place (P7); and the settings of
+// P9, by the member that each shows.
+export const PROVIDER_DETAILS_WORDS = {
+  noDeployment: "No Deployment of this provider was read.",
+  noEntry: "No object of the inventory of clusterctl names this provider.",
+  installed: "Version installed",
+  wanted: "Version wanted",
+  noneInstalled: "None yet",
+  notSet: "Not set: the operator chooses it",
+  wantedNote: "A version that is set can be the choice of the operator, which fills an empty one.",
+  watchedNamespace: "Watched namespace",
+  watchedNamespaceNote: "Deprecated by the project",
+  preflight: "Preflight checks",
+  providerInstalled: "Installed",
+  upgraded: "Upgraded",
+  controllerReady: "Controller ready",
+  notReadYet: "Not written: the operator did not read this object yet.",
+  readAndSilent: "Not written: the operator read this object. If this lasts, its log says why.",
+  notWritten: "Not written.",
+  preflightNotPassed: "Not written: the preflight checks have not passed.",
+  laterStep: "Not written: a later step has not ended. If this lasts, the log of the operator says why.",
+  staysInstalled: (version: string) => `${version} stays installed: a later step failed.`,
+  onlyUpgrade: "Not written: only an upgrade writes it.",
+  followsInstall: "Not written: it follows the install.",
+  readyNote: "The operator rewrites the reason and the message only when the status changes.",
+  readyNotUpdated: "Not updated while Installed is not True.",
+  atNoVersion: "at no version",
+  noContract: "This definition declares no contract.",
+  everyCluster: "Every Cluster",
+  openProvider: "Open the provider",
+  options: {
+    configSecret: "Variables and credentials",
+    additionalManifests: "Additional manifests",
+    fetchConfig: "Components fetched by",
+    patchCount: "Patches",
+    featureGates: "Feature gates",
+    cacheNamespace: "Namespace watched",
+    maxConcurrentReconciles: "Concurrent reconciles",
+    verbosity: "Log verbosity",
+    replicas: "Replicas set",
+    additionalArgs: "Arguments of the manager",
+    container: (name: string) => `Container ${name}`,
+    imagePullSecrets: "Image pull Secrets",
+    additionalDeployments: "Additional Deployments",
+  },
+  secret: (address: string) => `Secret ${address}`,
+  configMap: (address: string) => `ConfigMap ${address}`,
+  fetchedBy: { url: "URL", oci: "OCI", selector: "ConfigMaps by selector" },
+  gate: (name: string, on: boolean) => `${name} ${on ? "Enabled" : "Disabled"}`,
+  containerArgs: (names: readonly string[]) => `Arguments: ${names.join(", ")}`,
+  // Joined, not written in one string: the check of the variables of a ClusterClass takes that word before a colon for a
+  // field (`src/renderer/read-only.test.ts`).
+  containerEnv: (names: readonly string[]) => ["Environment variables", names.join(", ")].join(": "),
 } as const;
 
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,

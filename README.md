@@ -34,8 +34,10 @@ whether its controller runs, and the Clusters that it serves; and the list of
 the Clusters shows those that need a look, with where, kind by kind, or those
 that a button of its filter keeps. Each card or ring, each count of Clusters in
 "Why" and in "Providers", and each button of the filter shows the Clusters that
-it counts in that list, and every name opens the details of its Cluster over the
-page. On a cluster without Cluster API the page says so, and what it found.
+it counts in that list, and every name of a Cluster opens its details over the
+page. The title "Providers" opens the page of the providers, and the name of a
+provider its details there. On a cluster without Cluster API the page says so,
+and what it found.
 
 "Workload Clusters" lists the Clusters of the namespaces that the namespace
 filter selects, live. Each row shows the available Machines of the desired ones
@@ -148,9 +150,14 @@ operator names, what that object is doing, its health and the headline of its
 message. The search also matches the names of the Clusters that a provider
 serves. A click on a row, or Enter on its name, opens the details of the
 provider: its type, its version, its namespace, what records it, its contract,
-its controller and the status of each of its objects of the operator. A read
-that the cluster refuses or that fails is said over the list, with the
-permission it takes, and what rests on it reads Not known or N/A.
+its controller and the status of each of its objects of the operator; the
+Deployments of its controller; for each object of the operator, how far its
+install or its upgrade went, with the four conditions of that work, and its
+settings; its entries in the inventory; its kinds, with the versions that each
+serves; and the Clusters that it serves. The mark "Controller not available" in
+the details of an object has a link to the details of the provider. A read that
+the cluster refuses or that fails is said over the list, with the permission it
+takes, and what rests on it reads Not known or N/A.
 
 ## Requirements
 
@@ -829,6 +836,21 @@ KubeadmConfig, which Cluster API never writes, whose kind is then read as the
 control plane or the infrastructure cluster that the Cluster names. Every view
 opens a KubeadmConfig at its node in the tree, never at the details of Freelens,
 which hold its edit, its delete and its whole content.
+
+The read of the providers holds the objects of the Cluster API Operator whole in
+memory, the values of the environment variables that their spec sets on a
+container included, while a view that needs it is open. The details of a
+provider show of that spec a closed list of settings alone: the version; the
+name of the Secret and that of the ConfigMap that it names, neither of which is
+read; whether the components come from a URL, an OCI address or ConfigMaps by
+selector, never which; the number of the patches; the feature gates with Enabled
+or Disabled; the namespace watched, the concurrent reconciles, the verbosity of
+the log and the replicas; the names of the arguments, of the containers and of
+the environment variables, never a value; and the names of the image pull
+Secrets and of the additional Deployments. The extension logs none of it. The
+name of a Deployment of a controller, in the same details, is a link to the
+details of Freelens, which read that Deployment themselves and show the values
+of its environment variables.
 
 ## Install
 

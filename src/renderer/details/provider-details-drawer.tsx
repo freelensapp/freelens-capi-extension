@@ -5,8 +5,8 @@
 
 // The details of a provider (SPEC-0016, "The details"), in the frame that the drawers of the extension share
 // (`details-drawer.tsx`), titled with the manifest label. A provider is no one object, so they show no metadata and no
-// events (SPEC-0017, "Scope"). This part shows the Summary, from the row that the list shows, in the words of its
-// cells; the other sections come with the next one.
+// events (SPEC-0017, "Scope"). The Summary is here, from the row that the list shows, in the words of its cells; the
+// other sections are those of `provider-details.tsx`.
 //
 // A provider whose row left the list while its details were open keeps what they showed, under a line that says that it
 // is not there any more; where a source was not read whole, which could still name it, under the words of a label that
@@ -25,9 +25,11 @@ import styles from "./cluster-details.module.scss";
 import { Pending } from "./cluster-details-v1beta2";
 import { DetailsDrawer } from "./details-drawer";
 import { RowStatusView } from "./kind-details-drawer";
+import { ProviderSections } from "./provider-details";
 
 import type { ProviderDrawerState } from "../../common/views/provider-details";
 import type { ProviderRow, ProvidersNotice } from "../../common/views/provider-rows";
+import type { ProviderSectionsProps } from "./provider-details";
 
 const {
   Component: { DrawerItem, DrawerTitle },
@@ -101,7 +103,7 @@ function NotFound({ label, notices }: { label: string; notices: readonly Provide
   );
 }
 
-export interface ProviderDetailsDrawerProps {
+export interface ProviderDetailsDrawerProps extends Pick<ProviderSectionsProps, "served" | "host"> {
   readonly state: ProviderDrawerState;
   // Clears the parameter of the page.
   readonly close: () => void;
@@ -109,7 +111,7 @@ export interface ProviderDetailsDrawerProps {
   readonly focusName: (label: string) => void;
 }
 
-export const ProviderDetailsDrawer = observer(({ state, close, focusName }: ProviderDetailsDrawerProps) => {
+export const ProviderDetailsDrawer = observer(({ state, close, focusName, ...ways }: ProviderDetailsDrawerProps) => {
   const label = state.state === "closed" ? undefined : state.label;
   // The last row shown, kept while the details stay open on its label, for a provider whose row left the list.
   const kept = useRef<ProviderRow | undefined>(undefined);
@@ -140,6 +142,7 @@ export const ProviderDetailsDrawer = observer(({ state, close, focusName }: Prov
             <NotFound label={state.label} notices={state.notices} />
           )}
           {row === undefined ? null : <Summary row={row} />}
+          {row === undefined ? null : <ProviderSections row={row} {...ways} />}
         </div>
       )}
     </DetailsDrawer>

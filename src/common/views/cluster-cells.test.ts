@@ -373,6 +373,8 @@ describe("the health (P12)", () => {
         cause: "Controller not available",
         detail: "infrastructure-docker",
         since: { state: "written", text: "2025-12-31T23:40:00Z" },
+        // The label that the link beside the cause opens, on this cause alone (SPEC-0016, P14).
+        provider: "infrastructure-docker",
       },
       {
         cause: "Workload cluster unreachable",
@@ -413,10 +415,21 @@ describe("the health (P12)", () => {
     };
 
     expect(healthCell(status).stale).toEqual([
-      { cause: "Controller not available", detail: "cluster-api: no replica runs", since: undefined },
+      {
+        cause: "Controller not available",
+        detail: "cluster-api: no replica runs",
+        since: undefined,
+        provider: "cluster-api",
+      },
     ]);
     expect(healthCell(status, 5_000).stale).toEqual([
-      { cause: "Controller not available", detail: "cluster-api: no replica runs", since: undefined, readOnce: 5_000 },
+      {
+        cause: "Controller not available",
+        detail: "cluster-api: no replica runs",
+        since: undefined,
+        readOnce: 5_000,
+        provider: "cluster-api",
+      },
     ]);
     expect(
       rowCells({ ...rowOf("healthy"), status, controllersReadOnce: 5_000 }).health.stale.map((cause) => cause.readOnce),

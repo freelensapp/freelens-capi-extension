@@ -26,6 +26,7 @@ import {
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
   MACHINES_PAGE,
+  PROVIDERS_PAGE,
   TREE_PAGE,
 } from "./page-ids";
 
@@ -74,5 +75,8 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // The details of a ClusterClass on the page of the ClusterClasses (SPEC-0012, P9).
     openClusterClass: (namespace, name) =>
       void extension.navigate(CLUSTER_CLASSES_PAGE, { details: detailsAddressOf(namespace, name) }),
+    // The details of a provider on the page of the providers, and the page of a kind alone (SPEC-0016, P14).
+    openProvider: (label) => void extension.navigate(PROVIDERS_PAGE, { details: label }),
+    openPage: (page) => void extension.navigate(page),
   };
 }

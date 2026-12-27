@@ -318,7 +318,7 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
   // The details of a Cluster and of a Machine, on their pages, from the columns of those names (P2; SPEC-0004, P6).
-  const { openCluster, openMachine } = viewDoors(extension);
+  const { openCluster, openMachine, openProvider } = viewDoors(extension);
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -516,6 +516,7 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
         state={drawerState}
         close={() => details?.clear()}
         focusName={focusName}
+        openProvider={openProvider}
       />
     </div>
   );

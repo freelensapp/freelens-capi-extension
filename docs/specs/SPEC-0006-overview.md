@@ -5257,3 +5257,16 @@ stays:
   - the tooltip of a type not known (P10) gives, while the inventory or a kind of
     the operator was not read whole, why, and no more that no object of theirs
     records the type, in the overview too (SPEC-0016, P11).
+- Changed by SPEC-0016, P14, with its third pull request, as its "Changes to the
+  approved specs" says, for P7, P10 and "Keyboard and focus" (P14). Where P10
+  says that a provider is no door, this holds:
+  - the title of the part "Providers", its count included, is a button that
+    opens the page of the providers;
+  - the label of a provider is a button that opens its details on that page, and
+    a click on its row does the same. Until now that click did what the count of
+    its Clusters does, and nothing where they are not counted;
+  - the count of the Clusters of a provider alone keeps the filter of P7, and a
+    click on it stops there, as one on the label does;
+  - Tab reaches the title before the rows, and in each row the label before the
+    count. These buttons say nothing in `data-capi-opens`, as the others of the
+    overview.

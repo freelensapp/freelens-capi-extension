@@ -1660,7 +1660,11 @@ outside the window. P12 lists those screenshots.
   the whole value, no filter by Cluster and the title `<Kind>: <name>`
   (SPEC-0011, P7, P11). `owner`, for the page of the Machines, takes that form
   for a MachineDeployment, a MachineSet, a MachinePool and a control plane
-  alike.
+  alike. `provider` has the manifest label of a provider: what opened must be
+  the page `providers` with `details` at that label, the label as the title and
+  no other parameter. `page` has the id of the page of a kind, which must have
+  opened with no parameter; with no value it is the page of the Clusters
+  (SPEC-0016, P14).
   The check of the requests that are not a GET, to any group, is
   `writesOfAnyGroup` of `integration/__tests__/tree-checks.ts` ("Safety").
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop
@@ -2087,10 +2091,12 @@ keeps the limits that the next section gives, and 195 minutes for its job.
   wrote or that no replica runs, each row naming its Deployment, the mark
   Controller not available on the overview, the page of the Clusters, their
   details, the panel in the details of the host and the tree, with the same
-  words, provider and time in each, the tree opening with every stale node
-  shown, one list and one watch of the Deployments from the overview on, each
-  with the selector of the label of a provider, the Deployment with no label in
-  no row of the part of the providers until the session gives it the label of a
+  words, provider and time in each, the link beside the cause in the details of
+  the Cluster, "Open the provider", which opens the details of `cluster-api`
+  with its controller Not available (SPEC-0016, P14), the tree opening with
+  every stale node shown, one list and one watch of the Deployments from the
+  overview on, each with the selector of the label of a provider, the Deployment
+  with no label in no row of the part of the providers until the session gives it the label of a
   provider, which brings a row that leaves with the label, the mark and the row
   of the provider that follow a scale and a deletion with no list of the
   Deployments meanwhile, and that every request of the frame to the groups that

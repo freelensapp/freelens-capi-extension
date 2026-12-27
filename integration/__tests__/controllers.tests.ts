@@ -17,7 +17,9 @@
 //    that the cluster wrote, in its row of the page of the Clusters and of the list of the overview, in its details over
 //    each page, in the panel in the details of the host, in its node in the tree, in the details of that node and on the
 //    node of a Machine, the same words, provider and time in all of them, which the step compares; and a KubeadmConfig
-//    of a Machine, an object of `bootstrap-kubeadm`, with the reason that no replica runs;
+//    of a Machine, an object of `bootstrap-kubeadm`, with the reason that no replica runs; and, from the details of the
+//    Cluster, the link beside the cause to the details of `cluster-api`, whose Controller is Not available (SPEC-0016,
+//    P14);
 // 3. one read, by the selector: from the overview through the page of the Clusters and its details to the tree, one
 //    list and one watch of the Deployments, each with the selector of the label of a provider, so that the Deployment
 //    with no label of a provider never reaches the frame: it is in no row of the part of the providers; given the label
@@ -257,6 +259,41 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     return text;
   }
 
+  // From the details of healthy over the page, the link beside the cause to the details of its provider, on the page of
+  // the providers, whose Controller says the same mark; then back to the page of the Clusters (SPEC-0016, P14).
+  async function followProvider(page: Locator) {
+    const { frame } = opened();
+
+    await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+
+    const cause = frame
+      .getByTestId("capi-cluster-details")
+      .getByTestId("capi-details-stale")
+      .filter({ hasText: CAUSE });
+
+    await cause.getByRole("button", { name: "Open the provider", exact: true }).click();
+
+    const provider = frame.getByTestId("capi-provider-details");
+    const controller = provider.getByTestId("capi-provider-details-controller");
+
+    await controller.waitFor(viewTimeout);
+    // The text of the title alone, without the icons of the host beside it.
+    await expect
+      .poll(
+        () =>
+          provider
+            .locator(".drawer-title-text")
+            .first()
+            .evaluate((title) => (title.firstChild?.textContent ?? "").trim()),
+        viewTimeout,
+      )
+      .toBe("cluster-api");
+    await expect.poll(() => controller.getAttribute("data-word"), viewTimeout).toBe("Not available");
+    await provider.getByTestId("capi-provider-details-close").click();
+    await provider.waitFor({ state: "detached", ...viewTimeout });
+    await openPage();
+  }
+
   beforeAll(async () => {
     // What a run that was killed left goes first.
     removeObjects(cluster, CONTROLLERS_NAMESPACE);
@@ -392,6 +429,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const inDetails = await causeInDetails(page);
 
       expect(detailsSay(inDetails, cause), `the details over the page say: ${inDetails}`).toBe(true);
+      await followProvider(page);
 
       // The panel in the details of the host, at the address of the Cluster.
       await navigateCluster(

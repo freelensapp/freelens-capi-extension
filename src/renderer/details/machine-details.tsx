@@ -93,6 +93,7 @@ import {
   MetadataView,
   ReferenceSectionView,
   Refusal,
+  selectContent,
   useClock,
 } from "./reference-sections";
 
@@ -362,18 +363,7 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
 
 function ProviderIdRow({ providerID }: { providerID: string }) {
   const value = useRef<HTMLSpanElement>(null);
-  const select = () => {
-    const element = value.current;
-    const selection = window.getSelection();
-
-    if (element === null || selection === null) return;
-
-    const range = document.createRange();
-
-    range.selectNodeContents(element);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  };
+  const select = () => selectContent(value.current);
 
   return (
     <DrawerItem name="Provider ID" data-testid="capi-machine-provider-id">
@@ -959,6 +949,7 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
       openNode,
       openMachineSet: host.openMachineSet,
       openControlPlane: host.openControlPlane,
+      openProvider: host.openProvider,
     },
     opensCluster: (clusterNamespace, clusterName) => `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,
   };

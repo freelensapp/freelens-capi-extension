@@ -1631,7 +1631,8 @@ export async function followReferences(
     // SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"), that of the Machines with its filter by an owner
     // (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the Clusters with its filter by a
     // ClusterClass (SPEC-0012, P4). The details of a MachineHealthCheck open by their title too, and its list with the
-    // filter by a Cluster by the address (SPEC-0013, P12). A wait that ends with nothing is judged as it is.
+    // filter by a Cluster by the address (SPEC-0013, P12); and the details of a provider by their drawer, and the page
+    // of a kind by its id (SPEC-0016, P14). A wait that ends with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -1665,6 +1666,10 @@ export async function followReferences(
           return moved && shown.activeRow !== undefined;
         case "tree":
           return moved && (await target.frame.locator('[role="row"][id]').count()) > 0;
+        case "provider":
+          return moved && shown.title !== "" && (await target.frame.getByTestId("capi-provider-details").count()) > 0;
+        case "page":
+          return moved && (value === "" || shown.page === value);
         default:
           return moved;
       }

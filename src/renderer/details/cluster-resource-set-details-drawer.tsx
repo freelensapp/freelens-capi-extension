@@ -34,22 +34,31 @@ export const clusterResourceSetDrawerStateOf = kindDrawerStateOf<ShownClusterRes
 export type ClusterResourceSetDetailsDrawerProps = Pick<
   KindDetailsDrawerProps<ShownClusterResourceSet>,
   "address" | "state" | "close" | "focusName"
->;
+> & {
+  // The way to the details of a provider, for the cause Controller not available (SPEC-0016, P14).
+  readonly openProvider: (label: string) => void;
+};
 
 // The sections of a set between its metadata and its events, the whole of what the third pull request replaces: the
 // Status section, then the Conditions, which a set with none, or whose conditions could not be read, does not have.
-function ClusterResourceSetSections({ row }: { row: ClusterResourceSetRow }) {
+function ClusterResourceSetSections({
+  row,
+  openProvider,
+}: {
+  row: ClusterResourceSetRow;
+  openProvider: (label: string) => void;
+}) {
   const conditions = conditionViews(row.conditions);
 
   return (
     <>
-      <RowStatusView section={clusterResourceSetStatusSection(row)} />
+      <RowStatusView section={clusterResourceSetStatusSection(row)} openProvider={openProvider} />
       {conditions === undefined ? null : <ConditionsView conditions={conditions} links={NO_LINKS} />}
     </>
   );
 }
 
-export function ClusterResourceSetDetailsDrawer(props: ClusterResourceSetDetailsDrawerProps) {
+export function ClusterResourceSetDetailsDrawer({ openProvider, ...props }: ClusterResourceSetDetailsDrawerProps) {
   return (
     <KindDetailsDrawer
       {...props}
@@ -58,7 +67,7 @@ export function ClusterResourceSetDetailsDrawer(props: ClusterResourceSetDetails
       testId={DETAILS_TEST_ID}
       viewTestId={`${DETAILS_TEST_ID}-view`}
     >
-      {({ row }) => <ClusterResourceSetSections row={row} />}
+      {({ row }) => <ClusterResourceSetSections row={row} openProvider={openProvider} />}
     </KindDetailsDrawer>
   );
 }

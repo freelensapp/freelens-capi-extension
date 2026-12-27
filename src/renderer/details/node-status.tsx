@@ -31,6 +31,7 @@ import {
   Marks,
   NotesRow,
   Pending,
+  ProviderDoor,
   ReadFailureLines,
   Since,
   ToneRow,
@@ -219,6 +220,8 @@ export function NodeStatusView({
               <Since since={cause.since} lasting />
               <ReadOnce at={cause.cause === "Controller not available" ? providers.readOnce : undefined} />
               <TopologiesHeld held={cause.topologiesHeld} />
+              {/* The one link of a node that opens a page: a provider is no node of a tree (SPEC-0016, P14). */}
+              <ProviderDoor provider={cause.provider} openProvider={links.openProvider} />
               {/* What follows from it for the checks of a KubeadmControlPlane (SPEC-0011, "The details", 2; fact 7). */}
               {cause.cause === "Workload cluster unreachable" && status.unreachable !== undefined ? (
                 <p className={styles.remark} data-testid="capi-details-unreachable">

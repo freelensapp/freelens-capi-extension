@@ -107,6 +107,14 @@ function deploymentsDescriptor(): KindDescriptor {
   return { kind: ProviderDeployment.kind, noun: "Deployments of the providers", resource, group, feeds: "deployments" };
 }
 
+// The address of a Deployment of a provider among those of the host, from the base of the model, for the link to its
+// details of the host (SPEC-0016, P10): no other module holds the group or the kind (SPEC-0006, "Safety").
+export function providerDeploymentLink({ namespace, name }: { namespace: string; name: string }): string {
+  const at = ProviderDeployment.apiBase.lastIndexOf("/");
+
+  return `${ProviderDeployment.apiBase.slice(0, at)}/namespaces/${namespace}${ProviderDeployment.apiBase.slice(at)}/${name}`;
+}
+
 // The `Provider` objects of `clusterctl`, the inventory, from their model, for the words of a refusal and of a
 // permission (P3, P15).
 function inventoryDescriptor(): KindDescriptor {

@@ -2761,6 +2761,9 @@ describe("the read of the providers on the tree (SPEC-0006, P20; SPEC-0005, P13,
     for (const cause of causes) {
       expect(cause.textContent).toContain("cluster-api");
       expect(within(cause).getByTestId("capi-read-once").textContent).toMatch(/^, read once at .+, not followed$/);
+      // A tooltip takes no click: the link to the provider is in the details alone (SPEC-0016, P14).
+      expect(within(cause).queryByRole("button")).toBeNull();
+      expect(cause.textContent).not.toContain("Open the provider");
     }
   });
 

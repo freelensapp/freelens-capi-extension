@@ -23,8 +23,9 @@ import type { ProviderRowCells } from "../../common/views/provider-cells";
 // sort of each column, the name by the keyboard and the row by the pointer, the search, what the namespace filter
 // changes, and the life of the reads. The words of each cell are cases of `provider-cells.test.ts` and of
 // `provider-rows.test.ts`, the reads those of `served-clusters-read.test.ts`, and the details those of
-// `provider-details-drawer.test.tsx`. The table of the stub records its props and does not sort, so the order of a
-// column is asserted by the function that the page gives for it, in the order that the host makes of its values.
+// `provider-details-drawer.test.tsx` and of `provider-details.test.tsx`: here, what they open from this page. The table
+// of the stub records its props and does not sort, so the order of a column is asserted by the function that the page
+// gives for it, in the order that the host makes of its values.
 
 vi.mock("../../common/views/provider-rows", { spy: true });
 
@@ -463,6 +464,65 @@ describe("the details that the address opens (SPEC-0016, P12, The states that ar
     expect(labels()).toEqual([CORE]);
     expect(screen.queryByTestId("capi-details-gone")).toBeNull();
     expect(screen.getByTestId("capi-provider-details-type").textContent).toBe("InfrastructureProvider");
+  });
+});
+
+describe("the sections of the details and what they open (SPEC-0016, P10, P14)", () => {
+  const details = () => screen.getByTestId("capi-provider-details-view");
+  const press = (opens: string) => {
+    const button = details().querySelector<HTMLButtonElement>(`button[data-capi-opens="${opens}"]`);
+
+    if (button === null) throw new Error(`No button opens ${opens}`);
+    fireEvent.click(button);
+  };
+
+  it("have one kind of link to the details of the host, that of a Deployment", async () => {
+    serving();
+    holdItems(INVENTORY_API.apiBase, [
+      inventoryEntry(DOCKER, "capi-system", { providerName: "docker", type: "InfrastructureProvider" }),
+    ]);
+    await opened(DOCKER);
+
+    expect(details().textContent).toContain("InfrastructureProvider team-a/docker");
+    expect(within(details()).getAllByTestId("capi-provider-details-entry")).toHaveLength(1);
+    expect([...details().querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      `?kube-details=${encodeURIComponent("/apis/apps/v1/namespaces/team-a/deployments/capd-controller-manager")}`,
+    ]);
+  });
+
+  it("open the details of each Cluster that the provider serves, as many as the column counts", async () => {
+    serving();
+    await opened(DOCKER);
+
+    const [{ metadata }] = objectsOf("Cluster") as unknown as [{ metadata: { namespace: string; name: string } }];
+    const address = `${metadata.namespace}/${metadata.name}`;
+
+    expect(within(details()).getAllByTestId("capi-provider-details-cluster")).toHaveLength(CLUSTERS);
+    press(`cluster:${address}`);
+    expect(host.navigateExtension.mock.calls).toEqual([["clusters", { details: address }]]);
+  });
+
+  it("open the page of a kind, and that of the Clusters for the core, with no parameter", async () => {
+    serving();
+    await opened(CORE);
+
+    press("page:clusters");
+    press("page");
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["clusters", undefined],
+      ["clusters", undefined],
+    ]);
+  });
+
+  it("say why no Cluster is counted, as the column does, where the Clusters were refused", async () => {
+    serving();
+    refuse(APIS.clusters.apiBase, "clusters", NAMESPACES);
+    await opened(DOCKER);
+
+    const why = within(rowOf(DOCKER)).getByTestId("capi-provider-clusters-tooltip").textContent;
+
+    expect(why).not.toBe("");
+    expect(screen.getByTestId("capi-provider-details-clusters-none").textContent).toBe(`N/A${why}`);
   });
 });
 

@@ -78,6 +78,7 @@ import {
   duration,
   MetadataView,
   ReferenceSectionView,
+  selectContent,
   useClock,
 } from "./reference-sections";
 import {
@@ -199,18 +200,7 @@ function ReadyNodesItem({ readyNodes }: { readyNodes: ReadyNodesRow }) {
 // A name of a list, as text, with its copy control, which selects the name where the frame has no clipboard.
 function NameLine({ name, label, testId }: { name: string; label: string; testId: string }) {
   const value = useRef<HTMLSpanElement>(null);
-  const select = () => {
-    const element = value.current;
-    const selection = window.getSelection();
-
-    if (element === null || selection === null) return;
-
-    const range = document.createRange();
-
-    range.selectNodeContents(element);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  };
+  const select = () => selectContent(value.current);
 
   return (
     <>
@@ -725,6 +715,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
       openCluster: host.openCluster,
       openNode,
       openMachinePool: host.openMachinePool,
+      openProvider: host.openProvider,
     },
   };
 

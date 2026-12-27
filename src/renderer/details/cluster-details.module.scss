@@ -435,3 +435,56 @@ div.remark:not(:last-child) {
     }
   }
 }
+
+// The tables of the details of a provider (SPEC-0016, "The details", 2 and 4 to 6), each in that box, over three widths
+// of a column. A row takes the lines that its names need, and no word is cut: the names break between their words, and a
+// text with its tooltip, which the host keeps on one line, wraps as the rest. The `min-width` of a table is the floor
+// under which its box scrolls, the smallest widths of its columns, summed. The numbers, in em of the font of the table,
+// 14 px, share the 47em that the details open with; they wait for their own measure in the running app.
+.table.providerRows {
+  min-width: 28em;
+
+  :global(.TableCell) {
+    align-items: flex-start;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+
+    div,
+    .since {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // A name, or a type of a provider, `InfrastructureProvider`, on two lines at the smallest.
+  :global(.TableCell).wide {
+    flex: 2 1 12em;
+    min-width: 8em;
+  }
+
+  // 6em holds the title "Namespace" in its padding.
+  :global(.TableCell).middle {
+    flex: 1 1 8em;
+    min-width: 6em;
+  }
+
+  // 6em holds a version such as "v1.15.1".
+  :global(.TableCell).narrow {
+    flex: 0 0 6em;
+  }
+}
+
+.table.providerRows.providerKinds {
+  min-width: 34em;
+}
+
+.table.providerRows.providerInventory {
+  min-width: 40em;
+}
+
+// Past 20 Clusters, the box of their table scrolls down too, at the height of 20 rows of one line and of the titles.
+.longRows .tableBox {
+  max-height: 47em;
+  overflow-y: auto;
+}

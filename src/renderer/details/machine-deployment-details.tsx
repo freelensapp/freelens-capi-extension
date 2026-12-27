@@ -551,6 +551,7 @@ export const { View: MachineDeploymentView, SourcedView: SourcedMachineDeploymen
       openCluster: host.openCluster,
       openNode: links.openNode,
       openMachineSet: host.openMachineSet,
+      openProvider: host.openProvider,
     },
   }),
   ownerName: ({ details: { place } }, links) =>

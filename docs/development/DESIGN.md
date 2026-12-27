@@ -1240,6 +1240,26 @@ variable (SPEC-0006, P4, P16).
   and the `<namespace>/<name>` of each Cluster that a provider serves, while
   they were counted (SPEC-0016, P6). In the ascending sort of any of its
   columns, the rows with no value come last.
+- The details of a provider show, for each object of the operator, "Version
+  installed", "None yet" while none is, and "Version wanted", "Not set: the
+  operator chooses it" while none is set. The four conditions of the work follow
+  in its order, "Preflight checks", "Installed", "Upgraded" and "Controller
+  ready", each in the weight of the model; the first that weighs as an issue is
+  where the work stopped, and no sentence and no phase says it. One that is
+  absent reads "Not written" with why, as "Not written: only an upgrade writes
+  it.", but Preflight checks, which reads "Not written." alone. Where none of
+  the four is written, one sentence stands in their place, and says whether the
+  operator read the object. A version that stays under a failure is said beside
+  Installed, "v1.14.3 stays installed: a later step failed.". Every other
+  condition is in the table of the conditions (SPEC-0016, P7, "Notes and
+  deviations").
+- The settings of an object of the operator have names of the domain and not
+  those of its fields: "Variables and credentials" for the Secret that it names,
+  "Components fetched by" with one word, "URL", "OCI" or "ConfigMaps by
+  selector", "Patches" with their number, "Namespace watched" for the namespace
+  that its manager is limited to. "Watched namespace" is that of an entry of the
+  inventory, and its tooltip says "Deprecated by the project" (SPEC-0016, P9,
+  "The details").
 - The details of a KubeadmControlPlaneTemplate begin with how it was read,
   "Shown as it was read at <instant>. It is not followed: these details read it
   again when they open again.". A template is no control plane, and decides
@@ -1998,11 +2018,26 @@ variable (SPEC-0006, P4, P16).
   object until then (SPEC-0015, "Two pages", P7). The parameter `details` of the
   page of the providers, `providers`, is the manifest label of a provider, as
   `infrastructure-docker`, its only parameter: any text is a label, so none is
-  refused, and one that no row holds is not found. Its details are, until the
-  third pull request of SPEC-0016 gives them their other sections, the Summary
-  and the Status section of each object of the operator, with no metadata of the
-  host and no events, since a provider is no one object (SPEC-0016, "Scope";
-  SPEC-0017, "Scope").
+  refused, and one that no row holds is not found. Its details are the Summary
+  with the Status section of each object of the operator, then Controller,
+  Install and upgrade once for each object of the operator, Inventory, Kinds and
+  Clusters, with no metadata of the host and no events, since a provider is no
+  one object (SPEC-0016, "The details", "Scope"; SPEC-0017, "Scope"). A section
+  with nothing to show says why in its place, Clusters after its "0" or "N/A";
+  Install and upgrade is there for an object of the operator alone.
+- **The doors to a provider.** The title of the part "Providers" of an overview
+  opens the page of the providers; the label of a row of that part, and a click
+  on the row, open the details of the provider there. The cause Controller not
+  available has beside it, in the details of every kind that shows it, in the
+  panels and in the details of a node of a tree, the link "Open the provider",
+  to the same details: beside the cause and not in its tooltip, since a tooltip
+  takes no click, so a cell of a list has none. It is the one link of the
+  details of a node that opens another page of the extension, since a provider
+  is no node of a tree (SPEC-0009, P10). In the details of a provider, a Cluster
+  that it serves opens its details on the page of the Clusters, the core has
+  "Every Cluster", to that page with no parameter, and a kind that a page of the
+  extension lists opens that page with no parameter; another kind is text
+  (SPEC-0016, P8, P14).
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -2660,13 +2695,14 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 - **The doors.** A count opens the Clusters that it counts in the list of the
   page, through the parameter `show`; a name of a Cluster opens its details over
   the page; a part of a Cluster opens the tree of its Cluster at its node, with
-  its details. The counts inside a card or a ring are words of it: the card, or
-  the title of the ring, is the door, to the Clusters that hold an object of its
-  kind that needs a look, and the Clusters of each health have the buttons of
-  the filter of the list. A door above the list moves the focus alone, to the
-  button of the filter that it pressed, which the browser brings into view
-  above the list, and scrolls the page no further (SPEC-0006, P4, P7, P11,
-  P14).
+  its details; the label of a provider opens its details on the page of the
+  providers, and the title of their part that page (SPEC-0016, P14). The counts
+  inside a card or a ring are words of it: the card, or the title of the ring,
+  is the door, to the Clusters that hold an object of its kind that needs a
+  look, and the Clusters of each health have the buttons of the filter of the
+  list. A door above the list moves the focus alone, to the button of the filter
+  that it pressed, which the browser brings into view above the list, and
+  scrolls the page no further (SPEC-0006, P4, P7, P11, P14).
 - **The filter of the list.** Buttons over the list, each with the number of the
   Clusters that it keeps, toggles with `aria-pressed`, the one of the Clusters
   that need a look first and pressed at first; the search of the host keeps
@@ -2686,8 +2722,9 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 - **The tables of the parts.** The `Table` of the host with no virtual rows,
   eight rows at first, then a button that shows every row in its place, the page
   growing, since no part scrolls inside; a click on a row does what its door
-  does, and a click on a button in a row stops at it; the rows take no stop of
-  Tab, their buttons do (SPEC-0006, P8, P9, P10, P14).
+  does, that of a provider what its label does, and a click on a button in a row
+  stops at it; the rows take no stop of Tab, their buttons do (SPEC-0006, P8,
+  P9, P10, P14).
 - **Live.** The parts follow the watches of the list and of the read of the
   providers, with no interval and no refresh of their own, and the model is
   evaluated at the time of its evaluation and again at the earliest time
@@ -2787,6 +2824,20 @@ message, so that no cell, no tooltip, no section and no search has the whole one
 (SPEC-0014, P12; SPEC-0016, P7). A piece of a refused address that the error
 quotes after it, as a port, reads "(not shown)".
 
+Of the spec of an object of the Cluster API Operator, the details of a provider
+show the settings of a closed list alone. The value of an argument and of an
+environment variable, a patch and its target, the address or the selector that
+the components are fetched by, an image and a command never show: names and
+numbers stand in their place. A Secret and a ConfigMap that it names are text
+with a copy control, and are never read. That the names of the feature gates, of
+the arguments and of the environment variables show was decided by the
+maintainer on 2026-12-25. One module, `src/common/views/operator-settings.ts`,
+reads these members, and the check of Safety holds it to them, so that one that
+a later release adds is not shown until a spec lists it (SPEC-0016, P9). The
+link of the Deployment of a controller opens the details of the host, which do
+show the values of its environment variables, as the maintainer decided the same
+day (SPEC-0016, P10).
+
 ## Time and duration
 
 - An instant is the date component of the host, in the time zone that the
@@ -2836,7 +2887,6 @@ quotes after it, as a port, reads "(not shown)".
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The tenant of a KamajiControlPlane, which the Kamaji extension of the organization shows, is text while that extension is not enabled                                                                                                                                                            | Its view is the panel of the Kamaji extension in the details of the host; without it, nothing of this extension needs the tenant, and no permission on a kind of Kamaji is asked                                                                                                                                                                                     | SPEC-0028, P17                |
 | A form the project has deprecated is shown with a label that says so ("Status")                                                                                                                  | The version that a control plane reports in `status.version` has the label "deprecated" in the details and in the tooltip of the cell of a list, not in the cell                                                                                                                                 | In a cell of one line the label would read as a word on the version, which is the version that the control plane runs                                                                                                                                                                                                                                                | SPEC-0028, P11                |
 | Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a card or of a ring of the overview are words of it: the card, or the title of the ring, opens the Clusters that hold an object of its kind that needs a look, and the Clusters of each health have the buttons of the filter of the list                                          | The card of the host is one button and its legend no control, and a ring is a canvas that the keyboard does not reach; the lists of each kind, which a count of them would open, come in M2                                                                                                                                                                          | SPEC-0006, P4                 |
-| Every tile and every mark is a door ("Ad hoc views")                                                                                                                                             | A row of the providers in the overview opens no view of its provider; the count of the Clusters that it serves opens them                                                                                                                                                                        | The objects of the inventory are of Cluster API, which get no details of the host (SPEC-0001, A7), and the view of the providers is SPEC-0016                                                                                                                                                                                                                        | SPEC-0006, P10                |
 | Live data are polled at an interval that the panel shows, with a manual refresh ("Interaction and performance")                                                                                  | The overview follows the watches of its list, and those of the read of the providers where that read is followed, with no interval and no refresh                                                                                                                                                | Its reads are those of a list, through the subscription of the host, which reloads a watch that expired, and stores of its own that the host watches; the adapters of the stores report a refresh that failed, and the page says it; an interval would read the same objects again                                                                                   | SPEC-0006, P13                |
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the control planes of every provider, the KubeadmControlPlanes and the kinds of the other providers that the Clusters name, with the Clusters as the store of its list                                                                                                | The kinds of the other providers are known only at run time, so that no page can be registered for each, and the question of the list, which control planes need a look, crosses the providers                                                                                                                                                                       | SPEC-0011, P1                 |
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the IPAddressClaims and the IPAddresses: the address of a claim is in its row, and those with no claim are in a notice over the list                                                                                                                                  | A claim and its address are a request and its answer, so one row answers who holds an address and who waits for one; the IPAddress, with no page, stays in the Custom Resources tree of the host                                                                                                                                                                     | SPEC-0015, P1                 |

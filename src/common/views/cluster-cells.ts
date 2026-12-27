@@ -401,6 +401,9 @@ export interface FreshnessCause {
   // For Controller not available from a read of the providers that is not followed, the time of that read,
   // which the views say as "read once at", with the date component of the host (SPEC-0006, P20).
   readonly readOnce?: number;
+  // For Controller not available, the manifest label of the provider, which the link beside the cause opens (SPEC-0016,
+  // P14).
+  readonly provider?: string;
 }
 
 const HEALTH_ORDER = ["Unhealthy", "Degraded", "Unknown", "Healthy"] as const;
@@ -428,6 +431,7 @@ function causeOf(mark: FreshnessMark, readOnce: number | undefined): FreshnessCa
         detail: mark.reason === undefined ? mark.provider : `${mark.provider}: ${mark.reason}`,
         since: timeOf(mark.since),
         ...(readOnce === undefined ? {} : { readOnce }),
+        provider: mark.provider,
       };
     case "Workload cluster unreachable":
       return { cause: mark.cause, detail: undefined, since: timeOf(mark.since) };

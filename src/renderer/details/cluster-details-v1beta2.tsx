@@ -59,7 +59,7 @@ import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
-import { REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
+import { PROVIDER_DETAILS_WORDS, REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
 import { Duration, Instant, MarkNote, MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
@@ -105,6 +105,7 @@ import type {
 } from "../../common/views/cluster-topology";
 import type { ClusterViewState, Holds } from "../../common/views/cluster-view";
 import type { ClusterParts } from "../../common/views/context";
+import type { KindPage } from "../../common/views/kind-pages";
 import type { OwnerAddress } from "../../common/views/owner-address";
 import type { ProvidersLine } from "../../common/views/providers";
 import type { TenantRow } from "../../common/views/tenant";
@@ -199,6 +200,10 @@ export interface ViewHost {
   // Opens the details of a ClusterClass on the page of the ClusterClasses, through its parameter `details` (SPEC-0012,
   // P9).
   readonly openClusterClass: (namespace: string, name: string) => void;
+  // Opens the details of a provider on the page of the providers, by its manifest label, through its parameter `details`,
+  // and the page of a kind with no parameter (SPEC-0016, P14).
+  readonly openProvider: (label: string) => void;
+  readonly openPage: (page: KindPage) => void;
 }
 
 // What a panel in the details of the host gives its view, out of its props, which hold those of the host too.
@@ -216,6 +221,8 @@ export function viewHostOf({
   openHealthCheckMachines,
   openClustersOfClass,
   openClusterClass,
+  openProvider,
+  openPage,
 }: ViewHost): ViewHost {
   return {
     openCluster,
@@ -231,6 +238,8 @@ export function viewHostOf({
     openHealthCheckMachines,
     openClustersOfClass,
     openClusterClass,
+    openProvider,
+    openPage,
   };
 }
 
@@ -263,6 +272,10 @@ export type Opens =
   // the class (SPEC-0012, P4, P9).
   | `cluster-class:${string}`
   | `class:${string}`
+  // The details of a provider, with its manifest label, and the page of a kind with no parameter, with its id
+  // (SPEC-0016, P14).
+  | `provider:${string}`
+  | `page:${KindPage}`
   | "page";
 
 // A button of the details that opens something of the extension: underlined, as the links of the details are, and a
@@ -314,6 +327,9 @@ export interface MessageLinks {
   readonly openMachineSet?: (namespace: string, name: string) => void;
   readonly openMachineDeployment?: (namespace: string, name: string) => void;
   readonly openControlPlane?: (controlPlane: OwnerAddress) => void;
+  // How the cause Controller not available opens the details of its provider (SPEC-0016, P14), in the tree too, since a
+  // provider is no node of one; with none, the cause has no link. `provider-door.test.tsx` finds a view that forgets it.
+  readonly openProvider?: (label: string) => void;
 }
 
 // The lines of a message as the project wrote them, each with its bullet, nested as the parser gives them, and the
@@ -523,10 +539,42 @@ export function HealthMark({ cell, testId }: { cell: HealthCell; testId: string 
   return <MarkView mark={cell.mark} data-testid={testId} />;
 }
 
+// The link beside the cause Controller not available, "Open the provider" (SPEC-0016, P14), which the details of a
+// Cluster and `node-status.tsx` share: nothing for another cause, or where the view gives no way.
+export function ProviderDoor({
+  provider,
+  openProvider,
+}: {
+  provider: string | undefined;
+  openProvider: MessageLinks["openProvider"];
+}): ReactElement | null {
+  if (provider === undefined || openProvider === undefined) return null;
+  return (
+    <>
+      {" "}
+      <TextButton
+        onOpen={() => openProvider(provider)}
+        opens={`provider:${provider}`}
+        testId="capi-details-provider-link"
+      >
+        {PROVIDER_DETAILS_WORDS.openProvider}
+      </TextButton>
+    </>
+  );
+}
+
 // Each cause of the freshness of a health, on a line: the mark stale, the cause in words, since when and for how long,
 // and, for a ClusterClass whose generation is not observed, that the topology of its Clusters waits for it (SPEC-0003,
-// P8).
-function StaleCauses({ cell, testId }: { cell: HealthCell; testId: string }) {
+// P8), with the link to the provider whose controller is not available.
+function StaleCauses({
+  cell,
+  testId,
+  openProvider,
+}: {
+  cell: HealthCell;
+  testId: string;
+  openProvider: MessageLinks["openProvider"];
+}) {
   return (
     <>
       {cell.stale.map((cause) => (
@@ -537,6 +585,7 @@ function StaleCauses({ cell, testId }: { cell: HealthCell; testId: string }) {
           <Since since={cause.since} lasting />
           <ReadOnce at={cause.readOnce} />
           <TopologiesHeld held={cause.topologiesHeld} />
+          <ProviderDoor provider={cause.provider} openProvider={openProvider} />
         </div>
       ))}
     </>
@@ -828,7 +877,7 @@ function StatusView({
       </DrawerItem>
       {details.pending || (health.stale.length === 0 && status.reads.length === 0) ? null : (
         <DrawerItem name="Freshness" data-testid="capi-details-freshness">
-          <StaleCauses cell={health} testId="capi-details-stale" />
+          <StaleCauses cell={health} testId="capi-details-stale" openProvider={links.openProvider} />
           {status.reads.map((view) => (
             <ReadFailureLines key={view.descriptor.kind} view={view} />
           ))}
@@ -1384,7 +1433,13 @@ function InfrastructureView({
 
 // The class of the topology after its name (SPEC-0012, P11): its health, with each cause of its freshness in words; or
 // why the view shows none.
-function ClassState({ read }: { read: TopologyClass["read"] }) {
+function ClassState({
+  read,
+  openProvider,
+}: {
+  read: TopologyClass["read"];
+  openProvider: MessageLinks["openProvider"];
+}) {
   switch (read.state) {
     case "found":
       return (
@@ -1392,7 +1447,7 @@ function ClassState({ read }: { read: TopologyClass["read"] }) {
           <span className={styles.label}>
             <HealthMark cell={read.health} testId="capi-details-topology-class-health" />
           </span>
-          <StaleCauses cell={read.health} testId="capi-details-topology-class-stale" />
+          <StaleCauses cell={read.health} testId="capi-details-topology-class-stale" openProvider={openProvider} />
         </>
       );
     case "pending":
@@ -1723,7 +1778,7 @@ export function TopologyView({
             ? topologyClass.name
             : `${topologyClass.namespace}/${topologyClass.name}`}
         </TextButton>
-        <ClassState read={topologyClass.read} />
+        <ClassState read={topologyClass.read} openProvider={links.openProvider} />
       </DrawerItem>
       <DrawerItem name="Reconciled" data-testid="capi-details-topology-reconciled">
         <AnswerView answer={reconciled.answer} tone={reconciled.tone} />
@@ -1774,6 +1829,30 @@ function NetworkView({ section }: { section: NetworkSection }) {
   );
 }
 
+// What a row says of a condition: its weight as a mark, its status, its reason, the instant of its last transition and
+// the lines of its message, for the table of the conditions and for the four of an object of the operator (SPEC-0016,
+// P7).
+export function ConditionValue({ view, links }: { view: ConditionView; links: MessageLinks }) {
+  const { condition } = view;
+
+  return (
+    <>
+      <Marks>
+        <MarkView
+          mark={{ word: condition.weight, tone: weightTone(condition.weight) }}
+          data-testid="capi-details-weight"
+        />
+        <span>{`${condition.status ?? "N/A"}, ${condition.reason ?? "N/A"}`}</span>
+        {condition.olderGeneration ? (
+          <MarkView mark={{ word: "older generation", tone: "vague" }} data-testid="capi-details-older-generation" />
+        ) : null}
+      </Marks>
+      <Since since={view.since} />
+      <Lines lines={view.lines} links={links} />
+    </>
+  );
+}
+
 // Each condition in the order that the controllers keep, with its weight as a mark, a negative one at rest never in
 // the tone of an issue (SPEC-0001, H3).
 export function ConditionsView({ conditions, links }: { conditions: readonly ConditionView[]; links: MessageLinks }) {
@@ -1790,21 +1869,7 @@ export function ConditionsView({ conditions, links }: { conditions: readonly Con
             className={styles.condition}
             data-testid="capi-details-condition"
           >
-            <Marks>
-              <MarkView
-                mark={{ word: condition.weight, tone: weightTone(condition.weight) }}
-                data-testid="capi-details-weight"
-              />
-              <span>{`${condition.status ?? "N/A"}, ${condition.reason ?? "N/A"}`}</span>
-              {condition.olderGeneration ? (
-                <MarkView
-                  mark={{ word: "older generation", tone: "vague" }}
-                  data-testid="capi-details-older-generation"
-                />
-              ) : null}
-            </Marks>
-            <Since since={view.since} />
-            <Lines lines={view.lines} links={links} />
+            <ConditionValue view={view} links={links} />
           </DrawerItem>
         );
       })}
@@ -2021,6 +2086,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
     target: (kind, subject) => subjectTarget(details, kind, subject),
     openCluster: host.openCluster,
     openNode,
+    openProvider: host.openProvider,
     ...(machines === undefined ? {} : { openMachine: machines.openMachine }),
   };
   const resetKey = versionOf(cluster);

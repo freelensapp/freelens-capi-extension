@@ -4227,3 +4227,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   in the row Watched, and one that the tree does not hold is text with why; its
   template, and the request of a remediation, are still text. No button of these
   sections opens a page. The reads of the tree do not change.
+- Amended by SPEC-0016, P14, with its third pull request, as its "Changes to the
+  approved specs" says, for P5 and P17: in the details of a node, the cause
+  Controller not available has a link beside it, "Open the provider", which
+  leaves the tree for the details of that provider on the page of the providers,
+  since a provider is no node of a tree. The links to the objects of the tree
+  still select their nodes. The outline and its tooltips have no such link.

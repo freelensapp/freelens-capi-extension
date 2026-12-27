@@ -264,7 +264,8 @@
   text-align: left;
 }
 
-// A name, a button that opens the details over the page, read as the text of its cell (P11, P14).
+// A name, a button that opens the details over the page, read as the text of its cell (P11, P14), and the label of a
+// provider, which opens the details on the page of the providers (SPEC-0016, P14).
 .nameButton {
   display: inline-block;
   max-width: 100%;
@@ -281,8 +282,8 @@
   cursor: pointer;
 }
 
-// A door of a part: the title of a ring, a count of Clusters, a part of the column Through, the buttons that show
-// more (P4, P8 to P10, P14), read as a link of the theme.
+// A door of a part: the title of a ring and of the part of the providers, a count of Clusters, a part of the column
+// Through, the buttons that show more (P4, P8 to P10, P14), read as a link of the theme.
 .door {
   padding: 0;
   border: 0;

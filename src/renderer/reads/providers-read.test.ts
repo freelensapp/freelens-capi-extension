@@ -15,6 +15,7 @@ import {
   heldProvidersRead,
   holdProvidersRead,
   providerDeploymentApi,
+  providerDeploymentLink,
   providersFirstReadEnded,
   providersObjects,
   readProvidersAnew,
@@ -204,6 +205,14 @@ describe("the stores of the read", () => {
       expect((store.subscribe.mock.calls[0][0] as { abortController: AbortController }).abortController).toBeDefined();
     }
     expect(providersFirstReadEnded()).toBe(true);
+  });
+});
+
+describe("the address of a Deployment of a provider (SPEC-0016, P10)", () => {
+  it("is that of the object in its namespace, under the group and the version of the model", () => {
+    expect(providerDeploymentLink({ namespace: "capi-system", name: "capi-controller-manager" })).toBe(
+      "/apis/apps/v1/namespaces/capi-system/deployments/capi-controller-manager",
+    );
   });
 });
 

@@ -5169,6 +5169,14 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   rows are in SPEC-0009, "Notes and deviations". The case of every other word whose page is that of the Machines also
   asks that its parameter `health-check` be empty. The panel in the details of the host for a MachineHealthCheck is in
   `PENDING_VIEWS`, beside its page, until the fifth pull request of SPEC-0013 gives both their entries.
+- Amended by SPEC-0016, P14, with its third pull request, as its "Changes to the approved specs" says, for P10:
+  `data-capi-opens` has two words more, which the walk judges.
+  - `provider:<label>`, on the link beside the cause Controller not available, "Open the provider": the page
+    `providers`, its parameter `details` at the label, the label alone for the title, and no other parameter;
+  - `page:<id>`, on a kind of the section Kinds of the details of a provider: the page of that id, with no parameter and
+    no details over it. `page` alone stays the page of the Clusters;
+  - the link of the first is the one of the details of a node that opens a page of a thing that is no node of the tree
+    (SPEC-0009, P10).
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

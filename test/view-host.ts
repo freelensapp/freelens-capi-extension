@@ -25,5 +25,7 @@ export function viewHostOfMocks() {
     openHealthCheckMachines: vi.fn<ViewHost["openHealthCheckMachines"]>(),
     openClustersOfClass: vi.fn<ViewHost["openClustersOfClass"]>(),
     openClusterClass: vi.fn<ViewHost["openClusterClass"]>(),
+    openProvider: vi.fn<ViewHost["openProvider"]>(),
+    openPage: vi.fn<ViewHost["openPage"]>(),
   } satisfies ViewHost;
 }

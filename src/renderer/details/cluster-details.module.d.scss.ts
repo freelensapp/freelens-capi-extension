@@ -48,5 +48,12 @@ declare const classNames: {
   readonly revision: "revision";
   readonly version: "version";
   readonly machines: "machines";
+  readonly providerRows: "providerRows";
+  readonly wide: "wide";
+  readonly middle: "middle";
+  readonly narrow: "narrow";
+  readonly providerKinds: "providerKinds";
+  readonly providerInventory: "providerInventory";
+  readonly longRows: "longRows";
 };
 export = classNames;

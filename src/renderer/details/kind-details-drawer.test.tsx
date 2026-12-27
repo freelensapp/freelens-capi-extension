@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
@@ -176,7 +176,15 @@ describe("the Status section of an object from its row (SPEC-0009, Pull requests
     pending: false,
     health: {
       mark: { word: "Healthy", tone: "ok" },
-      stale: [{ cause: "Controller not available", detail: "cluster-api", since: undefined, readOnce: undefined }],
+      stale: [
+        {
+          cause: "Controller not available",
+          detail: "cluster-api",
+          since: undefined,
+          readOnce: undefined,
+          provider: "cluster-api",
+        },
+      ],
       none: undefined,
       poolsUnknown: 0,
       sort: 0,
@@ -257,6 +265,31 @@ describe("the Status section of an object from its row (SPEC-0009, Pull requests
       "stale Controller not available, cluster-api, read once at 2026-01-01T00:00:00.000Z, not followed",
     );
     expect(section.getByTestId("capi-details-summary").textContent).toContain(`Cluster ${NAMESPACE}: ready`);
+    // The page gave no way to the provider: the cause is alone on its line (SPEC-0016, P14).
     expect(section.queryByRole("button")).toBeNull();
+  });
+
+  it("opens the provider of a controller that is not available from a link beside the cause, of that cause alone, where the page gives the way (SPEC-0016, P14)", () => {
+    const openProvider = vi.fn();
+    const stale = [
+      { cause: "Older generation", detail: "generation 2, observed 1", since: undefined },
+      { cause: "Controller not available", detail: "cluster-api", since: undefined, provider: "cluster-api" },
+    ];
+
+    render(
+      <RowStatusView section={{ ...SECTION, health: { ...SECTION.health, stale } }} openProvider={openProvider} />,
+    );
+
+    expect(screen.getAllByTestId("capi-details-stale").map((line) => line.textContent)).toEqual([
+      "stale Older generation, generation 2, observed 1",
+      "stale Controller not available, cluster-api Open the provider",
+    ]);
+
+    // One button in the section: the names of a message stay text.
+    const link = screen.getByRole("button", { name: "Open the provider" });
+
+    expect(link.dataset.capiOpens).toBe("provider:cluster-api");
+    fireEvent.click(link);
+    expect(openProvider.mock.calls).toEqual([["cluster-api"]]);
   });
 });

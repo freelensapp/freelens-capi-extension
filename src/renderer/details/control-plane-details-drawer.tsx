@@ -297,7 +297,7 @@ export interface ControlPlaneDetailsDrawerProps {
   // and those of the ClusterClass that owns a template (SPEC-0012, P9).
   readonly host: Pick<
     ViewHost,
-    "openCluster" | "openMachine" | "openOwnedMachines" | "openControlPlane" | "openClusterClass"
+    "openCluster" | "openMachine" | "openOwnedMachines" | "openControlPlane" | "openClusterClass" | "openProvider"
   >;
   // Clears the parameter of the page.
   readonly close: () => void;
@@ -513,6 +513,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
       ...NO_LINKS,
       target: (subject, name) => memberSubjectTarget(index, plane, subject, name),
       openMachine: host.openMachine,
+      openProvider: host.openProvider,
     },
   };
 

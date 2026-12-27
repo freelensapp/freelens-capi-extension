@@ -340,10 +340,10 @@ src/
                                  #   (control-plane-template-details-drawer.tsx, control-plane-template-details.tsx),
                                  #   with the button that opens them from a control plane and from a class
                                  #   (template-door.tsx; SPEC-0011, P13), and the drawer of a provider, which is no
-                                 #   object (provider-details-drawer.tsx; SPEC-0016); how the drawers close and give the
-                                 #   focus back, in one module (drawer-focus.ts); and the events of the object of a
-                                 #   drawer, its last section and the line of its newest Warning (events-section.tsx;
-                                 #   SPEC-0017, P1, P4)
+                                 #   object, with its sections (provider-details-drawer.tsx, provider-details.tsx;
+                                 #   SPEC-0016); how the drawers close and give the focus back, in one module
+                                 #   (drawer-focus.ts); and the events of the object of a drawer, its last section and
+                                 #   the line of its newest Warning (events-section.tsx; SPEC-0017, P1, P4)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
@@ -440,10 +440,12 @@ src/
                                  #   P5, P7 to P10, P12), the objects of each Cluster with the cell Where of its list
                                  #   (P6), the rows of the providers, which the overview and their page share
                                  #   (provider-rows.ts), with the cells, the search and the details of that page
-                                 #   (provider-cells.ts, provider-details.ts; SPEC-0016), the rows, the states and the
-                                 #   words of the events of an object (events.ts; SPEC-0017, P3, P4, P6), and what the
-                                 #   column Events of the tree says of each node and of the objects under it
-                                 #   (tree-events.ts; SPEC-0017, P9, P10), each tested
+                                 #   (provider-cells.ts, provider-details.ts), the settings of an object of the operator
+                                 #   (operator-settings.ts) and the page that lists a kind (kind-pages.ts; SPEC-0016,
+                                 #   P8, P9), the rows, the states and the words of the events of an object
+                                 #   (events.ts; SPEC-0017, P3, P4, P6), and what the column Events of the tree says of
+                                 #   each node and of the objects under it (tree-events.ts; SPEC-0017, P9, P10), each
+                                 #   tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
                                  #   does not allow it, by what React writes in the console
@@ -1108,6 +1110,15 @@ the status model cuts it through `shownMessage` of
 message from the outcome of the model, and none from the object (SPEC-0014, P12;
 SPEC-0016, P7).
 
+The sections of the details of a provider are pure functions of
+`src/common/views/provider-details.ts` over its row, which
+`src/renderer/details/provider-details.tsx` draws, each inside an error boundary
+whose key changes with what the section shows. A kind in them is a link to the
+page that lists it by `KIND_PAGES` of `src/common/views/kind-pages.ts`: a new
+page of a kind adds its line there, by the group and the kind, and its id to
+`KindPage`, and `src/renderer/index.test.tsx` holds the table against
+`customResources` and the pages registered (SPEC-0016, P8, P14).
+
 `src/renderer/index.tsx` registers the page of the Clusters (`clusterPages`)
 and its sidebar entries (`clusterPageMenus`), the page of the tree of a
 Cluster, with its parameters `cluster` and `details` and no sidebar entry,
@@ -1285,10 +1296,16 @@ A new kind, or a new version of a kind, takes the same set of files as
      variables, the overrides and the patches nowhere else, read or declared, a
      comment and a text included: "overrides:" in either fails it (SPEC-0012,
      P1; SPEC-0005, "Notes and deviations", the names of the variables and of
-     the patches). Nor does a model type `clientConfig` and `settings` of an
-     ExtensionConfig, which `src/common/parsers/extension-config.ts` alone
-     names: of a URL it answers the host and the port, of the settings the keys,
-     never a value (SPEC-0015, P14).
+     the patches), but the member `patches` in `operator-settings.ts`, of which
+     that module takes the number. It alone reads the spec of an object of the
+     Cluster API Operator, but for its version, and the same test holds its
+     closed list: a setting gets a line there only once a spec lists it, a name
+     or a number and never the value of an argument, of an environment variable
+     or of a patch (SPEC-0016, P9). Nor does a model type `clientConfig` and
+     `settings` of an ExtensionConfig, which
+     `src/common/parsers/extension-config.ts` alone names: of a URL it answers
+     the host and the port, of the settings the keys, never a value (SPEC-0015,
+     P14).
    - A field is optional in the interface when the CRD does not require it.
      `controller-gen` decides that from the markers, not from the `json` tag:
      `+required` (or `+kubebuilder:validation:Required`) makes the field
@@ -1585,7 +1602,12 @@ address.
   opens its page with the one parameter that it names, so that it clears a filter and the details that were open there;
   a page puts its own way in the place of the one that it opens in itself, as the page of the MachinePools opens the
   details of a pool with its own parameter and keeps its filter (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, P3, P9, P14;
-  SPEC-0012, P4).
+  SPEC-0012, P4). `openPage` opens the page of a kind with no parameter.
+- A view that shows the causes of the freshness of a health gives `openProvider` of its `ViewHost` in the `MessageLinks`
+  that it builds, a node of the tree included: the cause Controller not available then has the link "Open the provider"
+  beside it, by `ProviderDoor` of `src/renderer/details/cluster-details-v1beta2.tsx`, and a view that forgets it shows
+  no link and no error. `src/renderer/details/provider-door.test.tsx` reads the modules that build those links and fails
+  on one that does not name it (SPEC-0016, P14).
 - Every drawer of the extension that shows one object keeps its sections inside `ObjectEvents` of
   `src/renderer/details/events-section.tsx`, the conditions last, within the element that holds them and the
   `ErrorBoundary` around it. It is the one line that a new drawer takes for the events of its object (SPEC-0017, P1):

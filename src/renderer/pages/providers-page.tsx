@@ -72,6 +72,7 @@ import {
   Words,
 } from "./provider-parts";
 import styles from "./providers-page.module.scss";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -291,9 +292,10 @@ interface ProvidersListProps {
   readonly clusterStore: PageStore | undefined;
   readonly words: ReactNode;
   readonly details: DetailsParam | undefined;
+  readonly extension: Renderer.LensExtension;
 }
 
-const ProvidersList = observer(({ clusterStore, words, details }: ProvidersListProps) => {
+const ProvidersList = observer(({ clusterStore, words, details, extension }: ProvidersListProps) => {
   const [model] = useState(() => new ProvidersModel(clusterStore));
   const [search, setSearch] = useState("");
   const [tick, setTick] = useState(0);
@@ -474,6 +476,8 @@ const ProvidersList = observer(({ clusterStore, words, details }: ProvidersListP
       )}
       <ProviderDetailsDrawer
         state={providerDrawerStateOf(label, { ended, rows, notices: sourceNotices })}
+        served={served}
+        host={viewDoors(extension)}
         close={() => details?.clear()}
         focusName={focusName}
       />
@@ -514,7 +518,7 @@ function notServedWords(state: NotServed): ReactNode {
 // The page of the providers: the state that says that it still waits, or the list, with its reads once the cluster
 // serves the Clusters at `v1beta2` and from the definitions alone where it does not. The list is keyed by the identity
 // of the store of Clusters, so that a store that the host replaces, or registers, starts a new list.
-export const ProvidersPage = observer(({ params }: ProvidersPageProps) => {
+export const ProvidersPage = observer(({ params, extension }: ProvidersPageProps) => {
   const state = kindAvailability(Cluster.kind, CLUSTER_DEFINITION);
   const clusterStore = state.state === "list" ? storeOfModel(Cluster) : undefined;
   const details = params.details as DetailsParam | undefined;
@@ -536,6 +540,7 @@ export const ProvidersPage = observer(({ params }: ProvidersPageProps) => {
       clusterStore={clusterStore}
       words={state.state === "list" ? undefined : notServedWords(state)}
       details={details}
+      extension={extension}
     />
   );
 });

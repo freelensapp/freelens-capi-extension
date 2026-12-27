@@ -173,6 +173,78 @@ export function operatorOfVersions(
   } as KubeObjectData;
 }
 
+// The text that no view may show: it stands in every member of `operatorWithSettings` that the closed list of SPEC-0016,
+// P9 leaves out, as a value and as a key.
+export const SENTINEL = "sentinel-never-shown";
+
+// An object of a kind of the operator whose spec has every member that its definition gives
+// (cluster-api-operator:api/v1alpha2/provider_types.go:41-298), and one that a later release could add: those of P9
+// with a value to show, and the sentinel wherever P9 shows nothing.
+export function operatorWithSettings(kind: string, name: string, namespace: string): KubeObjectData {
+  const object = operatorOfVersions(kind, name, namespace, { wanted: "v1.15.1", installed: "v1.15.1" }, [
+    { type: "PreflightCheckPassed", status: "True" },
+    { type: "ProviderInstalled", status: "True" },
+    { type: "Ready", status: "True" },
+  ]);
+  const hidden = { [SENTINEL]: SENTINEL };
+  const manager = {
+    profilerAddress: SENTINEL,
+    maxConcurrentReconciles: 7,
+    verbosity: 0,
+    featureGates: { MachinePool: true, ClusterTopology: false },
+    additionalArgs: { "--manager-argument": SENTINEL, [`--joined=${SENTINEL}`]: SENTINEL },
+    cacheNamespace: "watched-namespace",
+    leaderElection: { resourceName: SENTINEL, resourceNamespace: SENTINEL },
+    metrics: { bindAddress: SENTINEL },
+    health: { healthProbeBindAddress: SENTINEL, readinessEndpointName: SENTINEL },
+    webhook: { host: SENTINEL, certDir: SENTINEL },
+    controller: { groupKindConcurrency: hidden },
+    syncPeriod: SENTINEL,
+    ...hidden,
+  };
+  const deployment = {
+    replicas: 2,
+    nodeSelector: hidden,
+    tolerations: [{ key: SENTINEL, value: SENTINEL }],
+    affinity: { nodeAffinity: hidden },
+    serviceAccountName: SENTINEL,
+    imagePullSecrets: [{ name: "pull-one", ...hidden }, { name: "pull-two" }],
+    containers: [
+      {
+        name: "manager",
+        imageUrl: SENTINEL,
+        args: { "--container-argument": SENTINEL },
+        env: [
+          { name: "PLAIN_VARIABLE", value: SENTINEL },
+          { name: "REFERRED_VARIABLE", valueFrom: { secretKeyRef: { name: SENTINEL, key: SENTINEL } } },
+        ],
+        resources: { limits: { cpu: SENTINEL } },
+        command: [SENTINEL],
+        ...hidden,
+      },
+      { name: "sidecar", imageUrl: SENTINEL },
+    ],
+    ...hidden,
+  };
+
+  return {
+    ...object,
+    metadata: { ...object.metadata, annotations: hidden },
+    spec: {
+      version: "v1.15.1",
+      configSecret: { name: "variables", namespace: "secrets-namespace", ...hidden },
+      additionalManifests: { name: "manifests", ...hidden },
+      fetchConfig: { url: SENTINEL, oci: SENTINEL, selector: { matchLabels: hidden }, ...hidden },
+      manifestPatches: [SENTINEL],
+      patches: [{ patch: SENTINEL, target: { kind: SENTINEL, name: SENTINEL, labelSelector: SENTINEL } }, hidden],
+      manager,
+      deployment,
+      additionalDeployments: { "second-manager": { manager, deployment, ...hidden } },
+      ...hidden,
+    },
+  } as KubeObjectData;
+}
+
 // An entry of the inventory of `clusterctl`, by the manifest label of its provider, with the fields that a case gives.
 export function inventoryEntry(
   label: string,

@@ -125,14 +125,20 @@ export const NO_LINKS: MessageLinks = {
 
 // The Status section of an object from its row, with the lines of the read of the providers, which the page holds
 // (SPEC-0006, P20): that of a kind of this shell, and of an object of the operator, in the drawer of its provider,
-// `provider-details-drawer.tsx`.
-export const RowStatusView = observer(({ section }: { section: NodeStatusSection }) => {
+// `provider-details-drawer.tsx`. The page gives the way to the provider of a cause Controller not available (SPEC-0016,
+// P14), which an object of the operator never has.
+interface RowStatusViewProps {
+  readonly section: NodeStatusSection;
+  readonly openProvider?: MessageLinks["openProvider"];
+}
+
+export const RowStatusView = observer(({ section, openProvider }: RowStatusViewProps) => {
   const providers = providersObjects();
 
   return (
     <NodeStatusView
       status={section}
-      links={NO_LINKS}
+      links={{ ...NO_LINKS, openProvider }}
       providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
       testId="capi-details-section-status"
     />
