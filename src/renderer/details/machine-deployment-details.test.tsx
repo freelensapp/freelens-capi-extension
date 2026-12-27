@@ -645,7 +645,11 @@ describe("the Status section (SPEC-0009, The details, 2)", () => {
 });
 
 describe("the section Place and the metadata (SPEC-0009, The details, 1 and 3)", () => {
-  it("open the Cluster from the metadata, from its row and from who sets the replicas, each a button, and show any other owner as text", () => {
+  it("open the Cluster from the metadata, from its row and from who sets the replicas, each a button, and show any other owner as text, with no error of React for two of the same kind and name", () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    onTestFinished(() => written.mockRestore());
+
     const viewHost = viewHostOfMocks();
     const cluster = `cluster:${ROLLING}/${ROLLING}`;
 
@@ -669,6 +673,7 @@ describe("the section Place and the metadata (SPEC-0009, The details, 1 and 3)",
       fireEvent.click(within(screen.getByTestId(SECTIONS[section])).getByRole("button", { name: /freelens|set by/ }));
     }
     expect(viewHost.openCluster.mock.calls).toEqual(Array.from({ length: 3 }, () => [ROLLING, ROLLING]));
+    expect(written.mock.calls).toEqual([]);
   });
 
   it("say a Cluster that the view did not read as text, with the answer of the cluster and the permission, one that its namespace does not hold with why alone, and one still loading with the spinner", () => {

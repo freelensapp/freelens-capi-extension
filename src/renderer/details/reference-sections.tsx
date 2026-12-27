@@ -149,8 +149,8 @@ export function MetadataView({
       <HostMeta object={object} shown={["finalizers"]} />
       {owners.length === 0 ? null : (
         <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map((owner) => (
-            <p key={`${owner.kind}/${owner.name}`}>
+          {owners.map((owner, index) => (
+            <p key={`${index}-${owner.kind}/${owner.name}`}>
               {`${owner.kind} `}
               {ownerName?.(owner) ?? owner.name}
             </p>

@@ -1105,9 +1105,9 @@ export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsP
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host, without
 // them and without the events (SPEC-0017, P7). It reads the namespace and the name of the object that the host hands
-// it, and shows the Machine from its reads, never that object, which the host follows only while a subscription of its
-// own covers its namespace (P7). Its references to the views of the extension open them with the navigation of the
-// extension, so the details of the host close as they open.
+// it, and shows the Machine from its reads, never that object, so that a Machine and what is around it come from the
+// same reads (P7). Its references to the views of the extension open them with the navigation of the extension, so the
+// details of the host close as they open.
 export const MachinePanel = observer(({ object, ...props }: MachinePanelProps) => (
   <SourcedMachineView
     namespace={object.getNs() ?? ""}

@@ -1842,6 +1842,22 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     );
     expect(valueOf(screen.getByTestId("capi-details-owners"))).toBe("Owner owner-of-it");
   });
+
+  it("show two owners of the same kind and name, of two groups, with no error of React", () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const objects = variantOf("healthy", (cluster) => {
+      cluster.metadata.ownerReferences = ["example.com/v1", "example.io/v1"].map((apiVersion) => ({
+        apiVersion,
+        kind: "Owner",
+        name: "owner-of-it",
+      }));
+    });
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(valueOf(screen.getByTestId("capi-details-owners"))).toBe("Owner owner-of-itOwner owner-of-it");
+    expect(written.mock.calls).toEqual([]);
+  });
 });
 
 describe("what the details of a Cluster never show (SPEC-0005, P20)", () => {

@@ -758,8 +758,8 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
 });
 
 export interface ClustersPageProps extends Common.Types.PageComponentProps {
-  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose error boundaries the
-  // details take.
+  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
+  // other pages.
   readonly extension: Renderer.LensExtension;
 }
 

@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The model of a ClusterResourceSet of Cluster API at v1beta2 (SPEC-0014, "The page and its sidebar entry", P1), with its
+// The model of a ClusterResourceSet of Cluster API at v1beta2 (SPEC-0014, "Which kind gets what", P1), with its
 // types, written from the Go types of Cluster API v1.15.1, `api/addons/v1beta2/clusterresourceset_types.go`, one
 // interface for each struct, the fields under their JSON names, optional where the schema of the definition does not
 // require them. It replaces the model that SPEC-0005, P6 gave the tree, and is listed in `customResources`, since the

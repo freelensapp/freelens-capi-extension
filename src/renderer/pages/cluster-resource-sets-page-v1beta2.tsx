@@ -3,11 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The page of the ClusterResourceSets (SPEC-0014, "The page and its sidebar entry", P1 to P3): the list layout of the
-// host, without the selection, the menus and the remove button of the host, whose rows are the sets of the namespaces
-// that the page has loaded, each with the Clusters that it reaches and what it applied to them, with the resources that
-// it names, by their kind and their name, and with the marks that the status model of SPEC-0003 gives it, made by the
-// cells of `cluster-resource-set-cells.ts` from a row that `clusterResourceSetRowOf` computes.
+// The page of the ClusterResourceSets (SPEC-0014, "Which kind gets what", P1 and P2; "The list of the
+// ClusterResourceSets", P3): the list layout of the host, without the selection, the menus and the remove button of the
+// host, whose rows are the sets of the namespaces that the page has loaded, each with the Clusters that it reaches and
+// what it applied to them, with the resources that it names, by their kind and their name, and with the marks that the
+// status model of SPEC-0003 gives it, made by the cells of `cluster-resource-set-cells.ts` from a row that
+// `clusterResourceSetRowOf` computes.
 //
 // Before the list, the page tells from the APIs that the host registers and from its store of definitions whether the
 // cluster serves ClusterResourceSets at `v1beta2` (SPEC-0004, P20). The store of the layout is that of the sets, and
