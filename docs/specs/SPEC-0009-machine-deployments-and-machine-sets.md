@@ -3116,6 +3116,123 @@ for the review of the milestone:
   Scaling up while its MachineDeployment is Rolling out: the unit cases of the
   words "Current MachineSet" complete an object of the fixtures.
 
+The fifth pull request: the details of a MachineSet, the same sections in the
+three places (P7), with the MachineDeployment that controls it in its metadata,
+in its Place and in its Template (P11), its revision (P4), its replicas (P8),
+its Machines, their count as words (P10), its two templates (P12) and its
+remediation; its stores outside the namespaces of the filter (P13); the panel in
+the details of the host, with its registration in `PENDING_VIEWS`; the word
+`machine-deployment` taught to the walk (P10); with README.md, "Permissions",
+AGENTS.md, ARCHITECTURE.md, DESIGN.md and SPEC-0017, whose notes name the shell
+that these details leave. Decided while implementing, and not by the maintainer,
+under the delegation for M2, each for the review of the milestone:
+
+- **What the two kinds share, moved and not copied.** The fourth pull request
+  wrote the selector, the counters, the Machines counted, the template, the
+  bound of the remediations and the view of one object for a MachineDeployment
+  alone. They are now functions and components that take the kind, in
+  `src/common/views/replica-details.ts`, in
+  `src/renderer/details/replica-details.tsx` and, for the drawer, in
+  `replica-details-drawer.tsx` beside it, as `replica-list.tsx` holds what the
+  two lists share; the reads that the two pages publish have one base there too.
+  The details of a MachineDeployment change no word and no test id for it.
+- **The bound, on the current MachineSet alone.** "The details" asks, for a
+  label that names a MachineDeployment that was read, whether the MachineSet
+  remediates, with the bound of that MachineDeployment. The row "In flight"
+  shows that bound on the current MachineSet. An old one has no such row, and
+  its section says alone that it remediates none
+  (core/reconcilers/machineset/machineset_controller.go:1680-1695): a bound over
+  those words, as "No bound", would read as their denial. The section does not
+  say what becomes of the Machines of an old one, which its label does not tell:
+  a rolling update removes them, a rollout `OnDelete` leaves them to the user
+  and to a scale down (fact 5), and no rollout runs while `spec.paused` of the
+  MachineDeployment is true
+  (core/reconcilers/machinedeployment/machinedeployment_controller.go:331-333).
+- **What the label gives, and not the moment.** The section says the rule that
+  the label gives to a MachineSet that its controller reconciles. The controller
+  remediates nothing on one that is deleting
+  (core/reconcilers/machineset/machineset_controller.go:261-276) or paused
+  (:211), which "The details" does not name for this section, and the sentence
+  stays the same there: the Status section says the deletion and the pause.
+- **A bound in percent, and one of 1.** The first reads "of the desired Machines
+  of its MachineDeployment", as the controller resolves it on the replicas of
+  the MachineDeployment and not on those of the MachineSet
+  (core/reconcilers/machineset/machineset_controller.go:1697-1704). The view
+  resolves none (P9). A bound of 1 is in the singular, "at most 1 remediation at
+  once", on a MachineDeployment too.
+- **A label with no value.** "The details" has no such case. The controller
+  takes a MachineSet that has the label, also an empty one, for one of a
+  MachineDeployment, finds no name to read, returns an error and ends the
+  reconcile there (core/reconcilers/machineset/machineset_controller.go:245-251,
+  1324-1328). So the section has no row "In flight", and says that the
+  controller stops there and remediates none.
+- **What a change of the template does, on a stand-alone one.** The sentence
+  names the rows that reach the Machines in place, the labels, the annotations,
+  Min ready, the readiness gates, the limits of the deletion and the taints
+  (core/reconcilers/machineset/machineset_controller.go:652-690), then the
+  deletion order, which holds from the next scale down, as the notes of the
+  fourth pull request said, and any other row, which holds for the Machines
+  created after it.
+- **The owner for the template, the label for the remediation.** "Its
+  MachineDeployment <name> writes this template." follows the controller
+  reference, and the remediation the label, as "The details" says: where the two
+  name different MachineDeployments, the two sections do too.
+- **A MachineSet that an object of another kind controls.** Its Template has the
+  sentence of a stand-alone one, since no MachineDeployment writes it, and its
+  Place reads Stand-alone and names that object in the tooltip, as the list does
+  (the third pull request, "Stand-alone, with other owners").
+- **Why the MachineDeployment is not read, in three places.** In Place it is the
+  tooltip of the name, as in the list, with the answer of the cluster and the
+  permission under it; in Replicas, the tooltip of "set by its
+  MachineDeployment", which the tooltip of the list does not repeat; and in the
+  Template a line of its own under the sentence, since the host draws a text
+  with a tooltip as a block cut to one line, which cannot stand inside a
+  sentence. In the tree, which draws no row MachineDeployment, the last two are
+  where it is said.
+- **The rows of its own in the tree.** After the rows of the node come Topology,
+  Selector and Revision, in this order. The row MachineDeployment is not among
+  them, as the Cluster is not: the place of the node has the node over it.
+- **The facts of the node of a MachineSet.** The sections of the details hold
+  what the tree said of it as facts, so its node has none any more, as that of a
+  MachineDeployment. The message of its Scaling up, and of its other activities,
+  nests in its Status by the function that the MachineDeployments and the
+  KubeadmControlPlanes have, which the notes of the fourth pull request gave to
+  those two alone.
+- **When an error in a section starts again.** The sections draw the
+  MachineDeployment that controls the MachineSet too, which changes, or goes,
+  while the MachineSet does not: their boundaries start again at a change of it
+  as well, as that of the section Rollout does at a change of its MachineSets.
+  The Remediation follows the label, which may name another MachineDeployment,
+  so that its boundary starts again also when what the section says changes. The
+  boundary of the metadata, as for a MachineDeployment, takes the version of the
+  object alone.
+- **The shell of the minimal details, with no page of this spec.** The drawer of
+  the MachineSets no longer takes `KindDetailsDrawer` of
+  `src/renderer/details/kind-details-drawer.tsx`, and an address outside the
+  namespaces of the filter reads its MachineSet through stores of its own (P13).
+  The module stays, for a kind whose whole details are not there yet: the page
+  of the IP addresses takes it for an IPAddressClaim (SPEC-0015, "Pull
+  requests", 2, 3). The form `row` of what a page gives to the body of
+  `replica-list.tsx` (the fourth pull request, "Where a drawer of the two lists
+  takes its object from") has no user any more, and is gone: both pages give
+  their reads whole.
+- **Where the check of P12 looks, for the two kinds.** The modules that both
+  kinds go through, the three shared ones of these details, `machine-counts.ts`
+  and the part of `cluster-namespace-read.ts` that reads the templates of a
+  provider for either among them, are one list, which the check takes for each
+  of the two pages. The shell of the minimal details has left it.
+- **What the sessions read of the node of a MachineSet.** Nothing that moves:
+  the facts that they read are of a KamajiControlPlane and of a DevMachine, so
+  only the walk changes, which learns `machine-deployment` and waits for the
+  details that it opens.
+- **The order of the panels.** The panel of the MachineSets is registered after
+  that of the MachineDeployments and before that of the MachinePools, the order
+  of the sidebar.
+- **What is not checked.** Whether the details of the host for a MachineSet
+  repeat a key of a printer column, as those of a MachineDeployment do (above,
+  "A repeated key in the details of the host"), is for the session that opens
+  the panel, in the seventh pull request.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a
@@ -3180,11 +3297,11 @@ for one that is not there any more, the line above the one that says so and the
 section still live, since the events outlive their object (SPEC-0017, P1, P4,
 P6). The shell of the kinds whose whole details are not there yet
 (`src/renderer/details/kind-details-drawer.tsx`) draws them, so the details of a
-MachineSet, which open in it since the third pull request of this spec, have
-them too; the pull request that gives a kind a view of its own keeps
-`ObjectEvents` of `src/renderer/details/events-section.tsx` around its sections,
-as the fourth does for a MachineDeployment, and leaves it out of the panel in
-the details of the host (SPEC-0017, P7).
+MachineSet had them from it, from the third pull request of this spec until the
+fifth; the pull request that gives a kind a view of its own keeps `ObjectEvents`
+of `src/renderer/details/events-section.tsx` around its sections, as the fourth
+does for a MachineDeployment and the fifth for a MachineSet, and leaves it out
+of the panel in the details of the host (SPEC-0017, P7).
 
 Amended by SPEC-0012, as its "Changes to the approved specs" says, for P10: the
 grammar of `data-capi-opens` has two words more, whose rows, in the form of the

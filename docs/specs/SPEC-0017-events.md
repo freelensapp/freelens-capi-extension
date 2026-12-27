@@ -599,18 +599,21 @@ request of SPEC-0012 alone, the ClusterClasses. A pull request that gives one of
 them a view of its own adds `ObjectEvents` there, as the third of SPEC-0012 does
 in the view of one ClusterClass and the fourth of SPEC-0009 in that of one
 MachineDeployment, whose panels have neither (P7): the shell is then of the
-MachineSets and, with the page of the IP addresses (SPEC-0015), of the
-IPAddressClaims. The drawer of the control planes, which the first pull
-request of SPEC-0011 draws outside that shell, takes them itself, for a
-KubeadmControlPlane and for a control plane of another provider, and keeps them
-for one that is not there any more and for one that no Cluster names any more
-(SPEC-0011, "Notes and deviations"); the details of a
-KubeadmControlPlaneTemplate, which open in that drawer, take them too.
+MachineSets alone, until the fifth of SPEC-0009 does the same in the view of one
+MachineSet. From there none of these kinds takes the shell, which is that of the
+IPAddressClaims alone, from the second pull request of SPEC-0015 until its
+third. The drawer of the control planes, which the first pull request of
+SPEC-0011 draws outside that shell, takes them itself, for a KubeadmControlPlane
+and for a control plane of another provider, and keeps them for one that is not
+there any more and for one that no Cluster names any more (SPEC-0011, "Notes and
+deviations"); the details of a KubeadmControlPlaneTemplate, which open in that
+drawer, take them too.
 
 The tests that compare the sections of a Machine, of a MachineDeployment, of a
-MachinePool or of a ClusterClass in their three places leave the events out,
-which the panel has not (P7), and those that count the stores that a view builds
-leave out the store of the events, which is no store of the view (P2).
+MachineSet, of a MachinePool or of a ClusterClass in their three places leave
+the events out, which the panel has not (P7), and those that count the stores
+that a view builds leave out the store of the events, which is no store of the
+view (P2).
 
 The walk of SPEC-0007 follows one link of the section for each entry, and not
 every one, which the notes of that spec record.

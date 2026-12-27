@@ -11,10 +11,11 @@
 //
 // Beside the MachineSets the page reads the Clusters, the MachineDeployments, the Machines, the MachineHealthChecks,
 // and the kinds of template of a provider that the MachineSets read name, each at the version of its contract through
-// the definitions read by name (SPEC-0004, P3), of which the list shows nothing until the details show their links, and
+// the definitions read by name (SPEC-0004, P3), of which the list shows nothing and the details show their links, and
 // never a KubeadmConfigTemplate, whose list returns, in clear, the content of the files that the spec of each holds
-// (P12). Its details are minimal until the fifth pull request of the spec, and it publishes no reads: they serve the
-// panel in the details of the host, which that pull request registers.
+// (P12). Its details are the view of one MachineSet over the reads of the page, which the page publishes while it is
+// mounted: the panel of a MachineSet in the details of the host takes them when they cover its namespace (P13;
+// SPEC-0004, P16).
 
 import { observer } from "mobx-react";
 import { machineSetRowOf } from "../../common/views/context";
@@ -26,13 +27,15 @@ import { providersObjects } from "../reads/providers-read";
 import { objectsOf } from "./clusters-page-v1beta2";
 import { head as columnHead, LinesCellView, ReferenceCellView, TooltipLines } from "./kind-list";
 import styles from "./machine-sets-page.module.scss";
-import { ReplicaPage } from "./replica-list";
+import { ReplicaPage, ReplicaPageSource, replicaDetailsOf } from "./replica-list";
 
 import type { MachineSetObject } from "../../common/status/index";
 import type { ContextObjects, KindObjects, MachineSetRow } from "../../common/views/context";
 import type { MachineSetRowCells, OwnerCell } from "../../common/views/machine-set-cells";
 import type { ReadsState } from "../../common/views/read-state";
+import type { MachineSetSource } from "../details/machine-set-details";
 import type { MachineSetPageKinds } from "../reads/page-stores";
+import type { KindListModel } from "./kind-list";
 import type { ReplicaListSpec, ReplicaPageProps } from "./replica-list";
 
 // The id of the list, under which the host keeps its sort, in one place that every extension shares (SPEC-0004, P5).
@@ -113,6 +116,22 @@ function MachineDeploymentView({ cell, open }: { cell: OwnerCell; open: () => vo
   );
 }
 
+// The reads of the page (`ReplicaPageSource`), with the MachineSets as its `machineSets`, by which a view of one
+// MachineSet knows them: it has no `machineDeployments`, the member of the page of the MachineDeployments, though it
+// reads that kind for the owner of each MachineSet, and none of those of the other pages.
+export class MachineSetPageSource
+  extends ReplicaPageSource<MachineSet, MachineSetPageKinds>
+  implements MachineSetSource
+{
+  constructor(model: KindListModel<MachineSet>) {
+    super(model, MACHINE_SETS);
+  }
+
+  machineSets(): KindObjects<MachineSetObject> {
+    return this.rows();
+  }
+}
+
 const MACHINE_SETS: ReplicaListSpec<MachineSet, MachineSetPageKinds, MachineSetRow, MachineSetRowCells> = {
   model: MachineSet,
   definition: "machinesets.cluster.x-k8s.io",
@@ -146,7 +165,7 @@ const MACHINE_SETS: ReplicaListSpec<MachineSet, MachineSetPageKinds, MachineSetR
   contextOf: contextObjectsOf,
   rowOf: (index, set, now, memo) => machineSetRowOf(index, set as unknown as MachineSetObject, now, memo),
   cellsOf: rowCells,
-  details: { from: "row", Drawer: MachineSetDetailsDrawer },
+  details: replicaDetailsOf((model) => new MachineSetPageSource(model), MachineSetDetailsDrawer),
 };
 
 export type MachineSetsPageProps = ReplicaPageProps;

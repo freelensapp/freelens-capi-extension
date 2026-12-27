@@ -29,6 +29,7 @@ import {
   indexContext,
   ipAddressClaimRowOf,
   listedControlPlanesOf,
+  machineDeploymentNamed,
   machineDeploymentRowOf,
   machinePoolRowOf,
   machineSetRowOf,
@@ -2545,6 +2546,26 @@ describe("the row of a MachineSet of its own list (SPEC-0009, What the view read
 
       expect(row.owner).toEqual({ state, name: OWNER });
       expect(row.pending).toBe(false);
+    });
+
+    // The same function gives the MachineDeployment that the label of a MachineSet names, for its remediation (SPEC-0009,
+    // "The details"), whatever its owner references say.
+    it("is found by its name in a namespace, and how it is not given, by one function", () => {
+      const objects = fixtureSet("healthy") as KubeObjectData[];
+      const deployment = objects.find(({ kind }) => kind === "MachineDeployment");
+      const namespace = deployment?.metadata.namespace ?? "";
+      const named = (options: IndexOptions = {}, name = OWNER, within = namespace) =>
+        machineDeploymentNamed(indexWith(objects, options), within, name);
+
+      expect(named()).toEqual({ state: "given", name: OWNER, object: deployment });
+      expect(named({}, "absent")).toEqual({ state: "not-found", name: "absent" });
+      expect(named({}, OWNER, "elsewhere")).toEqual({ state: "not-read", name: OWNER });
+      expect(named({ pending: [KEYS.machineDeployments] })).toEqual({ state: "pending", name: OWNER });
+      expect(named({ refused: [KEYS.machineDeployments] })).toEqual({ state: "held", name: OWNER });
+      expect(named({ change: (given) => ({ ...given, machineDeployments: { key: undefined, items: [] } }) })).toEqual({
+        state: "not-served",
+        name: OWNER,
+      });
     });
 
     it("is none for a MachineSet that its Cluster owns, that has no owner, or that another kind or group controls", () => {

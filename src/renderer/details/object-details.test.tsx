@@ -29,6 +29,7 @@ import { machineDetailsOf } from "../../common/views/machine-details";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { MANAGED_FIELDS_NOT_SHOWN } from "../../common/views/managed-fields";
 import { nodeDetailsOf } from "../../common/views/node-details";
+import { selectorOf } from "../../common/views/replica-details";
 import { tenantWords } from "../../common/views/tenant";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
 import { ObjectDetails } from "./object-details";
@@ -132,8 +133,8 @@ interface Rendered {
 }
 
 // The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
-// for the sections that every view of a Machine, of a MachinePool, of a MachineDeployment or of a KubeadmControlPlane
-// shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5).
+// for the sections that every view of a Machine, of a MachinePool, of a MachineDeployment, of a MachineSet or of a
+// KubeadmControlPlane shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
   const shared = view === undefined ? undefined : { index: view.context, objects: view.objects.tree?.providers };
@@ -146,6 +147,7 @@ function rendered(details: NodeDetails, view?: View): Rendered {
       machine={shared}
       machinePool={shared}
       machineDeployment={shared}
+      machineSet={shared}
       controlPlane={shared}
     />,
   );
@@ -217,6 +219,7 @@ describe("the details of a node (P17)", () => {
       let controlPlanes = 0;
       let classes = 0;
       let deployments = 0;
+      let sets = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
@@ -267,6 +270,8 @@ describe("the details of a node (P17)", () => {
                 kinds: view.objects.tree?.providers,
                 statusOf: details.machineDeployment.statusOf,
               });
+        // And the node of a MachineSet the rows Topology, Selector and Revision, the same way (SPEC-0009, P7).
+        const set = details.machineSet?.row.set;
 
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
@@ -325,7 +330,24 @@ describe("the details of a node (P17)", () => {
                 "capi-machine-deployment-section-template",
                 "capi-machine-deployment-section-remediation",
               ]),
-          ...(pool !== undefined || plane !== undefined || ofClass !== undefined || deployment !== undefined
+          ...(set === undefined
+            ? []
+            : [
+                "capi-machine-set-place-topology",
+                ...(selectorOf(set) === undefined ? [] : ["capi-machine-set-place-selector"]),
+                "capi-machine-set-place-revision",
+                "capi-details-section-status",
+                "capi-machine-set-section-replicas",
+                "capi-machine-set-section-versions",
+                "capi-machine-set-section-machines",
+                "capi-machine-set-section-template",
+                "capi-machine-set-section-remediation",
+              ]),
+          ...(pool !== undefined ||
+          plane !== undefined ||
+          ofClass !== undefined ||
+          deployment !== undefined ||
+          set !== undefined
             ? []
             : shared === undefined
               ? [
@@ -367,9 +389,10 @@ describe("the details of a node (P17)", () => {
           expect(details.facts, where).toEqual([]);
           if (ofClass !== undefined) classes++;
         }
-        if (deployment === undefined && plane === undefined) {
-          // The message of an activity and the words beside it are of a MachineDeployment and of a KubeadmControlPlane
-          // alone (SPEC-0009, "The details", 2; SPEC-0011, "The details of a KubeadmControlPlane", 2).
+        if (deployment === undefined && set === undefined && plane === undefined) {
+          // The message of an activity and the words beside it are of a MachineDeployment, of a MachineSet and of a
+          // KubeadmControlPlane alone (SPEC-0009, "The details", 2; SPEC-0011, "The details of a KubeadmControlPlane",
+          // 2).
           expect(screen.queryByTestId("capi-details-activity-message"), where).toBeNull();
           expect(screen.queryByTestId("capi-details-activity-remark"), where).toBeNull();
         }
@@ -377,6 +400,11 @@ describe("the details of a node (P17)", () => {
           expect(details.status === undefined || deployment !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
           if (deployment !== undefined) deployments++;
+        }
+        if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "MachineSet") {
+          expect(details.status === undefined || set !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (set !== undefined) sets++;
         }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
@@ -428,6 +456,9 @@ describe("the details of a node (P17)", () => {
       expect(deployments, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachineDeployment")
           .length,
+      );
+      expect(sets, state).toBe(
+        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachineSet").length,
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },
@@ -544,7 +575,7 @@ describe("the details of a node (P17)", () => {
     expect(host.navigate).not.toHaveBeenCalled();
   });
 
-  it("show the node of a Machine with no context of the tree as any node, its status and its conditions, and a node of another kind as before, whatever the context", () => {
+  it("show the node of a Machine and that of a MachineSet with no context of the tree as any node, their status and their conditions, and a node of another kind as before, whatever the context", () => {
     const view = stateView("healthy");
 
     // Without the read of the tree, which the drawer of the tree gives, the node of a Machine keeps the sections of a
@@ -554,12 +585,48 @@ describe("the details of a node (P17)", () => {
     expect(screen.queryByTestId("capi-machine-section-node")).toBeNull();
     cleanup();
 
-    rendered(detailsOf(view, `cluster.x-k8s.io/MachineSet/${HEALTHY}-md-0-m9x7h-m5gtb`), view);
+    // The node of a MachineSet too, whose shared sections take the same read (SPEC-0009, P7).
+    rendered(detailsOf(view, `cluster.x-k8s.io/MachineSet/${HEALTHY}-md-0-m9x7h-m5gtb`));
+    expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-set-place-revision")).toBeNull();
+    cleanup();
+
+    rendered(detailsOf(view, `cluster.x-k8s.io/MachineHealthCheck/${HEALTHY}-md-0-m9x7h`), view);
     expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
     expect(screen.getByTestId("capi-node-section-facts")).toBeDefined();
     expect(screen.queryByTestId("capi-machine-section-node")).toBeNull();
     expect(screen.queryByTestId("capi-details-section-status")).toBeNull();
   });
+
+  // What the sections hold of one node, the results that they remember, never passes to the next node of its kind that the
+  // same details show (SPEC-0009, P7).
+  it.each([
+    ["MachineDeployment", "capi-machine-deployment-section-replicas", "md-0-j8xwd", "md-1-q2lpv"],
+    ["MachineSet", "capi-machine-set-section-replicas", "md-0-j8xwd-r5vcl", "md-1-q2lpv-n7dbj"],
+  ])(
+    "make new sections for each %s that the same details show, one after the other",
+    (kind, section, first, second) => {
+      const view = stateView("topology-pending");
+      const shared = { index: view.context, objects: view.objects.tree?.providers };
+      const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode: vi.fn() };
+      const shown = (name: string) => (
+        <ObjectDetails
+          details={detailsOf(view, `cluster.x-k8s.io/${kind}/${TREE_CLUSTERS["topology-pending"]}-${name}`)}
+          links={links}
+          openNode={vi.fn()}
+          machineDeployment={shared}
+          machineSet={shared}
+        />
+      );
+      const { rerender } = render(shown(first));
+      const drawn = screen.getByTestId(section);
+
+      rerender(shown(first));
+      expect(screen.getByTestId(section)).toBe(drawn);
+      rerender(shown(second));
+      expect(screen.getByTestId(section)).not.toBe(drawn);
+    },
+  );
 
   it("show a target that the tree does not hold as text, with why in its tooltip, and no button", () => {
     // The MachineHealthCheck of the workers names a Machine gone since it wrote its targets, as the case writes it.

@@ -19,27 +19,28 @@ import {
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { withCondition, withMetadata, withSpec } from "../../../test/status-objects";
+import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
-import { COLUMNS, MachineSetsPage, TABLE_ID } from "./machine-sets-page-v1beta2";
+import { COLUMNS, MachineSetPageSource, MachineSetsPage, TABLE_ID } from "./machine-sets-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
 
-// The cases of SPEC-0009, "Tests", "Unit", `machine-sets-page-v1beta2.test.tsx`, the part of the third pull request:
-// the props that the layout of the host gets, the reads through the adapters of the page, the dependent stores with the
-// templates of a provider that the MachineSets name and no KubeadmConfigTemplate (P12), the rows of the fixtures in the
-// default order of P6, their cells with their tooltips (P3, P4, P8), the links to the Cluster and to the
-// MachineDeployment (P11), the four cases of SPEC-0004, P20 for the kind MachineSet, the states that are not the happy
-// one, each kind refused with what the rows leave out, the kinds that are read once past the budget of the watches of
-// the page (SPEC-0004, P19), the spinner in the place of what a read that is pending would say, the time that a result
-// of the status model names, the read of the providers, the filter by Cluster with its chip and its words (P5, P15),
-// and the details that the name opens, from the row of the page, with their states, their focus (SPEC-0004, P6, P13,
-// P15) and the events that they end with (SPEC-0017, P1). They follow those of the page of the MachineDeployments,
-// whose list is the same component (`replica-list.tsx`), so that each page proves what it gives that component. The
-// values of the cells have their cases in `machine-set-cells.test.ts` and in `replica-cells.test.ts`, on every set of
-// the fixtures.
+// The cases of SPEC-0009, "Tests", "Unit", `machine-sets-page-v1beta2.test.tsx`: the props that the layout of the host
+// gets, the reads through the adapters of the page, the dependent stores with the templates of a provider that the
+// MachineSets name and no KubeadmConfigTemplate (P12), the rows of the fixtures in the default order of P6, their cells
+// with their tooltips (P3, P4, P8), the links to the Cluster and to the MachineDeployment (P11), the four cases of
+// SPEC-0004, P20 for the kind MachineSet, the states that are not the happy one, each kind refused with what the rows
+// leave out, the kinds that are read once past the budget of the watches of the page (SPEC-0004, P19), the spinner in
+// the place of what a read that is pending would say, the time that a result of the status model names, the read of the
+// providers, the filter by Cluster with its chip and its words (P5, P15), the details that the name opens, over the
+// reads of the page or over stores of their own for a MachineSet outside the namespaces of the filter (P13), with their
+// links (P11, P12), their states, their focus (SPEC-0004, P6, P13, P15) and the events that they end with (SPEC-0017,
+// P1), and the reads that the page publishes. They follow those of the page of the MachineDeployments, whose list is
+// the same component (`replica-list.tsx`), so that each page proves what it gives that component. The values of the
+// cells have their cases in `machine-set-cells.test.ts` and in `replica-cells.test.ts`, on every set of the fixtures.
 //
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
 // subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
@@ -322,11 +323,32 @@ function nameOf(address: string): HTMLButtonElement {
   return found;
 }
 
+// The names of the two templates that a MachineSet of the set `rolling-out` names.
+function templateOf(name: string): { readonly bootstrap: string; readonly infrastructure: string } {
+  const set = ofKind<
+    KubeObject & {
+      spec: {
+        template: { spec: { bootstrap: { configRef: { name: string } }; infrastructureRef: { name: string } } };
+      };
+    }
+  >(fixtureSet("rolling-out"), "MachineSet").find((each) => each.metadata.name === name);
+
+  if (set === undefined) throw new Error(`No MachineSet ${name}`);
+
+  const { bootstrap, infrastructureRef } = set.spec.template.spec;
+
+  return { bootstrap: bootstrap.configRef.name, infrastructure: infrastructureRef.name };
+}
+
 function title(): string | null {
   return within(screen.getByTestId("capi-machine-set-details")).getByTestId("host-drawer-title").textContent;
 }
 
 const headerText = () => screen.getByTestId("host-header").textContent;
+
+// The stores that the details of a MachineSet outside the filter built for themselves and loaded, in every case of this
+// file: the stub keeps the stores of a frame, and a file is one frame.
+const OUTSIDE_STORES = new Set<unknown>();
 
 beforeEach(() => {
   host.reset();
@@ -914,8 +936,8 @@ describe("the clock of the page (SPEC-0003, What it takes and returns)", () => {
   });
 });
 
-describe("the details of the extension (SPEC-0009, Pull requests, 3; SPEC-0004, P6, P13, P15)", () => {
-  it("make the name of a row a button, which opens the details of its MachineSet, titled as the host writes the kind, with the metadata of the host, the owners as text and the Status section, and stops at it", async () => {
+describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P6, P13, P15)", () => {
+  it("make the name of a row a button, which opens the details of its MachineSet, titled as the host writes the kind, with the metadata of the host and the sections of a MachineSet in their order, and stops at it", async () => {
     const { param } = await opened();
     const name = nameOf(FIRST);
 
@@ -934,9 +956,19 @@ describe("the details of the extension (SPEC-0009, Pull requests, 3; SPEC-0004, 
         (section) => section.getAttribute("data-testid"),
       ),
       // The events of the MachineSet, which the details read as they open, come last (SPEC-0017, P1, P2).
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
+    ).toEqual([
+      "capi-details-section-metadata",
+      "capi-details-section-status",
+      "capi-machine-set-section-place",
+      "capi-machine-set-section-replicas",
+      "capi-machine-set-section-versions",
+      "capi-machine-set-section-machines",
+      "capi-machine-set-section-template",
+      "capi-machine-set-section-remediation",
+      "capi-details-section-conditions",
+      "capi-details-section-events",
+    ]);
     expect(screen.getByTestId("capi-details-owners").textContent).toContain(`MachineDeployment ${HEALTHY}-md-0-m9x7h`);
-    expect(within(screen.getByTestId("capi-details-owners")).queryByRole("button")).toBeNull();
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
 
     fireEvent.click(screen.getByTestId("capi-machine-set-details-close"));
@@ -992,15 +1024,64 @@ describe("the details of the extension (SPEC-0009, Pull requests, 3; SPEC-0004, 
     expect(document.activeElement).toBe(nameOf(FIRST));
   });
 
-  it("say that the namespace of a MachineSet outside the namespaces of the filter is not selected, that a value that is not <namespace>/<name> names no MachineSet, and that one not found in a namespace read is not there", async () => {
-    const { param } = await opened({ details: "freelens-capi-paused/freelens-capi-paused-md-0-vzf8f-62l5g" });
+  it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of the MachineDeployment that controls it, from the metadata, the Place, the Replicas and the Template, and the node of the KubeadmConfigTemplate in the tree (P11, P12)", async () => {
+    await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED_NEW}` });
 
-    expect(title()).toBe("MachineSet: freelens-capi-paused-md-0-vzf8f-62l5g");
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      "The namespace freelens-capi-paused is not selected in the namespace filter, so the page has not read it.",
+    const press = (element: HTMLElement) => {
+      host.navigateExtension.mockClear();
+      fireEvent.click(within(element).getByRole("button"));
+      return host.navigateExtension.mock.calls;
+    };
+    const deployment = [["machine-deployments", { details: `${ROLLING}/${ROLLED}` }]];
+
+    expect(press(screen.getByTestId("capi-machine-set-place-cluster"))).toEqual([
+      ["clusters", { details: `${ROLLING}/${ROLLING}` }],
+    ]);
+    expect(press(screen.getByTestId("capi-details-owners"))).toEqual(deployment);
+    expect(press(screen.getByTestId("capi-machine-set-place-machine-deployment"))).toEqual(deployment);
+    expect(press(screen.getByTestId("capi-machine-set-section-replicas"))).toEqual(deployment);
+    expect(press(screen.getByTestId("capi-machine-set-template-written-by"))).toEqual(deployment);
+    expect(press(screen.getByTestId("capi-machine-set-bootstrap-reference"))).toEqual([
+      [
+        "cluster-tree",
+        {
+          cluster: `${ROLLING}/${ROLLING}`,
+          details: `bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/${templateOf(ROLLED_NEW).bootstrap}`,
+        },
+      ],
+    ]);
+    // The count of its Machines is no door yet, which comes with the sixth pull request of the spec.
+    expect(within(screen.getByTestId("capi-machine-set-section-machines")).queryByRole("button")).toBeNull();
+    // None of them closes the details, or opens those of the host.
+    expect(title()).toBe(`MachineSet: ${ROLLED_NEW}`);
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
+  it("link the infrastructure template to the details of the host when the page read it, and show it as text with why when its namespace, which was read, does not hold it, with no store of the KubeadmConfigTemplates (P12; SPEC-0004, P18)", async () => {
+    const built = host.builtStores.length;
+    const { stores } = await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED_NEW}` });
+    const reference = () => screen.getByTestId("capi-machine-set-infrastructure-reference");
+
+    expect(reference().querySelector("a")?.textContent).toContain(templateOf(ROLLED_NEW).infrastructure);
+    expect(kindsOf(adaptersOf(lastLayout()))).not.toContain("KubeadmConfigTemplate");
+    // The namespace is one that the page reads: the details read it from the page, with no store of their own but that
+    // of the events of the MachineSet, which no page reads (SPEC-0017, P2).
+    expect(
+      withoutProvidersRead(host.builtStores.slice(built) as { api: { kind: string } }[]).map(({ api }) => api.kind),
+    ).toEqual(["Event"]);
+
+    act(() => stores.devMachineTemplates.set([]));
+
+    expect(reference().querySelector("a")).toBeNull();
+    expect(reference().textContent).toContain(templateOf(ROLLED_NEW).infrastructure);
+    expect(screen.getByTestId("capi-machine-set-section-template").textContent).toContain(
+      "No such object is in the namespace of the Cluster.",
     );
+  });
 
-    act(() => param.set("no-slash"));
+  it("say that a value that is not <namespace>/<name> names no MachineSet, and that one not found in a namespace read is not there", async () => {
+    const { param } = await opened({ details: "no-slash" });
+
     expect(title()).toBe("MachineSet");
     expect(screen.getByTestId("capi-details-invalid").textContent).toBe(
       'The address names no MachineSet: the value of details is "no-slash", which is not <namespace>/<name>.',
@@ -1012,22 +1093,23 @@ describe("the details of the extension (SPEC-0009, Pull requests, 3; SPEC-0004, 
     );
   });
 
-  it("show the spinner while the MachineSets of the namespace load, and say that they are held back after a load that failed there", async () => {
+  it("show the spinner while the MachineSets of the namespace load, and say that they could not be read, and why, after a load that failed there", async () => {
     const stores = serving();
 
     hold(stores, ["rollout-states"]);
     select([HEALTHY, ROLLOUTS]);
     render(pageOf(detailsParam(FIRST)));
 
-    expect(within(screen.getByTestId("capi-machine-set-details")).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(within(screen.getByTestId("capi-machine-set-details")).getByTestId("capi-details-loading")).toBeDefined();
     expect(title()).toBe(`MachineSet: ${WORKERS}`);
 
-    stores.machineSets && (stores.machineSets.failures = [refusal("machinesets", HEALTHY)]);
+    stores.machineSets &&
+      (stores.machineSets.failures = [new Error("Failed to load", { cause: new Error("socket hang up") })]);
     await loadEvery([HEALTHY, ROLLOUTS]);
 
-    expect(screen.queryByTestId("capi-details-spinner")).toBeNull();
+    expect(screen.queryByTestId("capi-details-loading")).toBeNull();
     expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
-      `The MachineSets of the namespace ${HEALTHY} could not be read, and are held back until a load of them ends well.`,
+      `The MachineSets of the namespace ${HEALTHY} could not be readFailed to load: socket hang up`,
     );
   });
 
@@ -1110,6 +1192,250 @@ describe("the details of the extension (SPEC-0009, Pull requests, 3; SPEC-0004, 
 
     expect(drawer().queryByText("TypeError: the metadata failed")).toBeNull();
     expect(drawer().getByTestId("capi-machine-set-details-view")).toBeDefined();
+  });
+
+  it("take away the error view of what their view itself threw once another MachineSet is opened, the boundary of the drawer being keyed by the address", async () => {
+    const { param } = await opened();
+    const { machineSets } = MachineSetPageSource.prototype;
+
+    // The page takes its rows from its model, so its list does not see what the reads of the details throw.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(MachineSetPageSource.prototype, "machineSets").mockImplementation(function (this: MachineSetPageSource) {
+      if (param.get() === FIRST) throw new TypeError("the reads failed");
+      return machineSets.call(this);
+    });
+    onTestFinished(() => {
+      vi.mocked(console.error).mockRestore();
+      vi.mocked(MachineSetPageSource.prototype.machineSets).mockRestore();
+    });
+
+    const drawer = () => screen.getByTestId("capi-machine-set-details");
+
+    act(() => param.set(FIRST));
+    expect(within(drawer()).getByText("TypeError: the reads failed").className).toBe("ErrorBoundary");
+    expect(rowNames()).toEqual(ORDER);
+
+    act(() => param.set(`${ROLLOUTS}/${ON_DELETE_NEW}`));
+    expect(drawer().querySelector(".ErrorBoundary")).toBeNull();
+    expect(within(drawer()).getByTestId("capi-details-health").textContent).toBe("Healthy");
+  });
+});
+
+// The details of a MachineSet whose namespace the page does not read (SPEC-0009, P13): opened by their address, they read
+// through stores of their own, as a view of one Cluster does (SPEC-0004, P31), and no state says that the namespace is
+// not selected.
+describe("the details of a MachineSet outside the namespaces of the filter (SPEC-0009, P13)", () => {
+  interface OwnStore {
+    readonly api: { kind: string };
+    readonly loadAll: ReturnType<typeof vi.fn>;
+    readonly subscribe: ReturnType<typeof vi.fn>;
+    readonly items: HostObject[] & { replace(items: HostObject[]): void };
+    // The reload of a watch of the store, which fails, and which works when the store tries it again.
+    failReload(error: Error): void;
+    recoverReload(): void;
+  }
+
+  const OUTSIDE = `${ROLLING}/${ROLLED_NEW}`;
+
+  const settle = async () => {
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+  };
+
+  // The page with the namespace of `healthy` alone in the filter, and the cluster holding the objects of `rolling-out`
+  // too, which the stores of a view of its own read, each kind through the API that the host registered for it, the
+  // KubeadmConfigTemplates and the kinds that the view does not read among them.
+  async function openedOutside(value: string) {
+    const built = host.builtStores.length;
+    const stores = serving([
+      ...EVERY_DEFINITION,
+      definition(
+        "kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io",
+        "bootstrap.cluster.x-k8s.io",
+        "KubeadmConfigTemplate",
+        {
+          "cluster.x-k8s.io/v1beta1": "v1beta1",
+          "cluster.x-k8s.io/v1beta2": "v1beta2",
+          "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+        },
+      ),
+    ]);
+    const param = detailsParam(value);
+    const objects = fixtureSet("rolling-out").map((object) => hostObject(object as unknown as Record<string, unknown>));
+
+    for (const [name, api] of Object.entries(TREE_APIS)) if (name !== "devMachineTemplates") host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    hold(stores, ["healthy"]);
+    select([HEALTHY]);
+    render(pageOf(param));
+    await loadEvery([HEALTHY]);
+    await loadEvery([HEALTHY], ["DevMachineTemplate"]);
+    await settle();
+    return { stores, param, own: () => host.builtStores.slice(built) as unknown as OwnStore[] };
+  }
+
+  // The store of the context of the frame, which one of these cases may be the first to build, is never loaded.
+  afterEach(() => {
+    for (const store of host.builtStores as unknown as OwnStore[]) {
+      if (store.loadAll.mock.calls.length > 0) OUTSIDE_STORES.add(store);
+    }
+  });
+
+  const ownSets = (own: () => OwnStore[]) =>
+    own().find((store) => store.api.kind === "MachineSet" && store.items.length > 0);
+
+  it("read the MachineSet, the MachineDeployment that controls it, its Machines, its Cluster, the MachineHealthChecks and its infrastructure template through stores of their own, in its namespace alone, and show its sections as those of any, with no load of a store of the page", async () => {
+    const { stores, own } = await openedOutside(OUTSIDE);
+    const view = within(screen.getByTestId("capi-machine-set-details-view"));
+
+    expect(title()).toBe(`MachineSet: ${ROLLED_NEW}`);
+    expect(screen.queryByTestId("capi-details-outside")).toBeNull();
+    expect(view.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    expect(view.getByTestId("capi-machine-set-place-machine-deployment").textContent).toContain(ROLLED);
+    expect(view.getByTestId("capi-machine-set-revision").textContent).toContain("Current");
+    expect(view.getByTestId("capi-machine-set-machine-counts").textContent).toMatch(/^1 Machine: /);
+    expect(view.getByTestId("capi-machine-set-infrastructure-reference").querySelector("a")).not.toBeNull();
+    // The KubeadmConfigTemplate opens its node in the tree, never the details of the host, with no read of it (P12).
+    expect(view.getByTestId("capi-machine-set-bootstrap-reference").querySelector("a")).toBeNull();
+    expect(within(view.getByTestId("capi-machine-set-bootstrap-reference")).getByRole("button").textContent).toContain(
+      templateOf(ROLLED_NEW).bootstrap,
+    );
+
+    // Stores of its own, built for the view, each loaded on the namespace of the object alone and then subscribed: that
+    // of its events among them, which every drawer of one object has (SPEC-0017, P2).
+    const kinds = [
+      "MachineSet",
+      "MachineDeployment",
+      "Machine",
+      "Cluster",
+      "MachineHealthCheck",
+      "DevMachineTemplate",
+      "Event",
+    ];
+    const read = (withoutProvidersRead(own() as never) as unknown as OwnStore[]).filter(
+      (store) => store.loadAll.mock.calls.length > 0,
+    );
+
+    // No other kind, whose APIs the host registered all the same.
+    expect(read.map((store) => store.api.kind).sort()).toEqual([...kinds].sort());
+    for (const store of read) {
+      expect(
+        store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces),
+        store.api.kind,
+      ).toEqual([[ROLLING]]);
+      expect(store.subscribe, store.api.kind).toHaveBeenCalledTimes(1);
+    }
+    // The page loads nothing for it: the stores of the layout are loaded on the namespaces of the filter alone.
+    for (const store of Object.values(stores)) {
+      for (const [options] of store?.loadAll.mock.calls ?? []) {
+        expect((options as { namespaces?: string[] } | undefined)?.namespaces, store?.api.kind).toEqual([HEALTHY]);
+      }
+    }
+    expect(rowNames()).toEqual([WORKERS]);
+  });
+
+  it("say when and why the MachineSets of its namespace could not be read again, which no notice of the page says, until the reload works (SPEC-0004, P25, P26)", async () => {
+    const { own } = await openedOutside(OUTSIDE);
+    const sets = ownSets(own);
+    const said = () => screen.queryAllByTestId("capi-details-read-failure").map((read) => read.textContent);
+
+    expect(said()).toEqual([]);
+
+    act(() => sets?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(said()).toEqual([expect.stringMatching(/^The MachineSets could not be read again, at .*socket hang up$/)]);
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+
+    act(() => sets?.recoverReload());
+
+    expect(said()).toEqual([]);
+  });
+
+  it("keep what the details showed when that MachineSet is deleted, and say so, and say of an address that names none that its namespace, which was read, holds none", async () => {
+    const { param, own } = await openedOutside(OUTSIDE);
+    const link = () => screen.getByTestId("capi-machine-set-infrastructure-reference").querySelector("a");
+    const shown = link()?.textContent;
+
+    expect(shown).toContain(templateOf(ROLLED_NEW).infrastructure);
+    // The watch of the view takes its MachineSet away.
+    act(() => ownSets(own)?.items.replace([]));
+    await settle();
+
+    expect(screen.getByTestId("capi-details-gone").textContent).toBe(
+      "This MachineSet is not there any more: what it showed is kept until the details close.",
+    );
+    // What it showed is kept as it was, the link of a template that the view no longer reads included.
+    expect(link()?.textContent).toBe(shown);
+    expect(screen.getByTestId("capi-machine-set-place-machine-deployment").textContent).toContain(ROLLED);
+
+    act(() => param.set(`${ROLLING}/no-such-set`));
+    await settle();
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No MachineSet ${ROLLING}/no-such-set is in the namespace ${ROLLING}, which was read.`,
+    );
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+  });
+
+  it("end their subscriptions, and let go of the read of the providers that they held beside the page, when they close", async () => {
+    const { param, own } = await openedOutside(OUTSIDE);
+    const signals = (withoutProvidersRead(own() as never) as unknown as OwnStore[]).flatMap((store) =>
+      store.subscribe.mock.calls.map(
+        ([options]) => (options as { abortController: AbortController }).abortController.signal,
+      ),
+    );
+
+    // One for each of the six kinds, and that of the events (SPEC-0017, P2).
+    expect(signals).toHaveLength(7);
+    expect(signals.some((signal) => signal.aborted)).toBe(false);
+    expect(heldProvidersRead()?.holders).toBe(2);
+
+    act(() => param.clear());
+    await settle();
+
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(heldProvidersRead()?.holders).toBe(1);
+  });
+});
+
+describe("the reads that the page publishes (SPEC-0009, P13; SPEC-0004, P16)", () => {
+  it("are published while the page is mounted, with its MachineSets, the templates of a provider that they name and no member of another page, whatever the filter by Cluster, and withdrawn as it unmounts", async () => {
+    expect(mountedPageSource()).toBeUndefined();
+    await opened({ cluster: FILTER });
+
+    const source = mountedPageSource() as MachineSetPageSource;
+
+    expect(source).toBeInstanceOf(MachineSetPageSource);
+    expect(source.reads.filter?.namespaces).toEqual([HEALTHY, ROLLOUTS]);
+    expect(rowNames()).toEqual([WORKERS]);
+    expect(
+      source
+        .machineSets()
+        .items.map((set) => set.metadata.name)
+        .sort(),
+    ).toEqual([...ORDER].sort());
+    expect(source.machineSets().key).toBe(source.kinds()[0].key);
+    expect(source.kinds().map((kind) => kind.kind)).toEqual(["MachineSet", ...EVERY_KIND]);
+    expect(
+      source
+        .clusters()
+        .items.map((cluster) => cluster.metadata.name)
+        .sort(),
+    ).toEqual([HEALTHY, ROLLOUTS]);
+    expect([...source.providerObjects().keys()]).toEqual(["infrastructure.cluster.x-k8s.io/DevMachineTemplate"]);
+    // The indexes of the list, built once for the list and for the details.
+    expect(source.index()).toBe(source.index());
+    // The views of one Machine and of one MachinePool take the reads of a page by their members `machines` and
+    // `machinePools`, which these have not.
+    expect("machines" in source).toBe(false);
+    expect("machinePools" in source).toBe(false);
+    // Nor the member of the page of the MachineDeployments, though this page reads that kind (P13).
+    expect("machineDeployments" in source).toBe(false);
+
+    cleanup();
+    expect(mountedPageSource()).toBeUndefined();
   });
 });
 
@@ -1536,15 +1862,15 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34; SPEC-0009, The 
     render(pageOf());
 
     // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20), and those of
-    // the events are of the details that the cases before this one opened (SPEC-0017, P2). A test file is one frame:
-    // every case above and below shares this one store.
+    // the events (SPEC-0017, P2) and of a MachineSet outside the filter (P13) are of the details that the cases before
+    // this one opened. A test file is one frame: every case above and below shares this one store.
     const frameStores = (
       withoutProvidersRead(host.builtStores) as {
         api: { kind?: string };
         loadAll: ReturnType<typeof vi.fn>;
         subscribe: ReturnType<typeof vi.fn>;
       }[]
-    ).filter(({ api }) => api.kind !== "Event");
+    ).filter((store) => store.api.kind !== "Event" && !OUTSIDE_STORES.has(store));
 
     expect(frameStores.map(({ api }) => api.kind)).toEqual(["Cluster"]);
     expect(frameStores[0].loadAll).not.toHaveBeenCalled();
@@ -1566,7 +1892,7 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0009,
         .map((store) => [store.api.kind, store.loadAll.mock.calls.map(([options]) => options?.namespaces)]),
     );
 
-  it("reads every namespace over the whole cluster in the place of those of the filter, once the kind of template that a MachineSet names takes the page past it, with no word of it, and lists, counts and opens nothing of a namespace that the filter does not select", async () => {
+  it("reads every namespace over the whole cluster in the place of those of the filter, once the kind of template that a MachineSet names takes the page past it, with no word of it, and lists and counts nothing of a namespace that the filter does not select, whose details read it by themselves", async () => {
     const stores = serving();
     // Five kinds in 40 namespaces are 200 watches, and six 240.
     const filter = [HEALTHY, ...more(39)];
@@ -1605,11 +1931,26 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0009,
     expect(headerText()).toMatch(/^Machine Sets1 item/);
     expect(document.querySelectorAll('[data-testid^="capi-notice-"]')).toHaveLength(0);
 
+    // The details of one of the others are not opened from the store of the page, though it holds it: they read its
+    // namespace through stores of their own (P13), which a cluster that answers nothing of it leaves with no object.
+    const built = host.builtStores.length;
+
     act(() => param.set(`${ROLLOUTS}/${ON_DELETE_NEW}`));
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+
+    const own = withoutProvidersRead(host.builtStores.slice(built)) as unknown as {
+      api: { kind: string };
+      loadAll: ReturnType<typeof vi.fn>;
+    }[];
+
     expect(title()).toBe(`MachineSet: ${ON_DELETE_NEW}`);
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      `The namespace ${ROLLOUTS} is not selected in the namespace filter, so the page has not read it.`,
-    );
+    expect(own.map((store) => store.api.kind).sort()).toEqual(["MachineSet", ...CONTEXT_KINDS].sort());
+    for (const store of own) {
+      expect(store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces)).toEqual([
+        [ROLLOUTS],
+      ]);
+    }
+    expect(screen.getByTestId("capi-details-not-found")).toBeDefined();
   });
 
   it("reads no kind of template that a MachineSet of a namespace outside the filter alone names, though the store of the page holds it", async () => {

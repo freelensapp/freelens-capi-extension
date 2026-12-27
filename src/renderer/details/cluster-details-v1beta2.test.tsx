@@ -1278,6 +1278,33 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(screen.getByTestId("capi-details-line").textContent).toBe("* MachineSet md-0-abc: waiting");
   });
 
+  it("show a MachineDeployment named in a message the same way, in the details of a MachineSet (SPEC-0009, P11)", () => {
+    const openMachineDeployment = vi.fn();
+    const lines = [
+      {
+        text: "MachineDeployment md-0: waiting",
+        bullet: true,
+        subject: { kind: "MachineDeployment", names: ["md-0"], length: "MachineDeployment md-0".length },
+        children: [],
+      },
+    ] satisfies Parameters<typeof Lines>[0]["lines"];
+    const links = {
+      target: () => ({ form: "machine-deployment", namespace: "ns", name: "md-0" }) as const,
+      openCluster: vi.fn(),
+      openNode: vi.fn(),
+    };
+    const { rerender } = render(<Lines lines={lines} links={{ ...links, openMachineDeployment }} />);
+    const name = screen.getByRole("button", { name: "md-0" });
+
+    expect(name.getAttribute("data-capi-opens")).toBe("machine-deployment:ns/md-0");
+    fireEvent.click(name);
+    expect(openMachineDeployment.mock.calls).toEqual([["ns", "md-0"]]);
+
+    rerender(<Lines lines={lines} links={links} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("capi-details-line").textContent).toBe("* MachineDeployment md-0: waiting");
+  });
+
   it("show the MachineSet of a row that gives the name with its chances to break, and what its button opens, with both, and its name so written as text where the view gives no way to it (SPEC-0009, P11; SPEC-0011, Keyboard and focus)", () => {
     const openMachineSet = vi.fn();
     const links = {
@@ -2823,6 +2850,7 @@ describe("the panel in the details of the host (P16, P31)", () => {
     ["MachinePools", "machinePools", "SPEC-0010, The reads"],
     ["ClusterClasses", "clusterClasses", "SPEC-0012, P14"],
     ["MachineDeployments", "machineDeployments", "SPEC-0009, P13"],
+    ["MachineSets", "machineSets", "SPEC-0009, P13"],
   ])(
     "reads with stores of its own when the page that is mounted published the reads of a list of %s, its member %s, which hold no context of a Cluster (%s)",
     async (_kind, member) => {

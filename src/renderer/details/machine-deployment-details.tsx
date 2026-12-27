@@ -17,41 +17,26 @@
 // of the links, `MachineDeploymentLinks`, and the refresh of the MachineDeployments that failed, which the tree says in
 // its notices.
 //
-// A view of one MachineDeployment takes its object and its context from the reads of the page of the MachineDeployments
-// when that page reads its namespace and follows every kind that it reads (SPEC-0004, P19, P34), and otherwise from
-// stores of its own (P13). It evaluates the model with the time of each render, and again at the earliest time that a
-// result names, or at the instant of `spec.rollout.after`. An object that is not there any more keeps what its details
-// showed, and says so.
+// The view of one MachineDeployment, with its states, its reads and its clock, and the parts of the sections that a
+// MachineSet has too are those of `replica-details.tsx`. It evaluates the model with the time of each render, and again
+// at the earliest time that a result names, or at the instant of `spec.rollout.after`.
 //
 // No mark of state is derived here (SPEC-0003, "How a view uses it"): those of the object, of its MachineSets and of
 // their Machines come as data from the results of the model.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { activityCell, healthCell } from "../../common/views/cluster-cells";
-import { readFailuresOf } from "../../common/views/cluster-details";
-import { clusterViewOf } from "../../common/views/cluster-view";
-import { controlledMachinesOf, machineDeploymentRowOf, machineRowOf, StatusMemo } from "../../common/views/context";
+import { machineDeploymentRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { deploymentSubjectTarget, machineDeploymentDetailsOf } from "../../common/views/machine-deployment-details";
-import { nextChangeOf } from "../../common/views/next-change";
 import { versionOf } from "../../common/views/objects";
-import { providersLines } from "../../common/views/providers";
-import { readOnceAt } from "../../common/views/read-state";
 import { clusterCell } from "../../common/views/replica-cells";
-import { templateRows } from "../../common/views/replica-sections";
 import { addressOf } from "../../common/views/tree-address";
-import {
-  MACHINE_DEPLOYMENT_DETAIL_WORDS,
-  MACHINE_DEPLOYMENT_WORDS,
-  MACHINE_DETAIL_WORDS,
-  REPLICA_WORDS,
-} from "../../common/views/words";
+import { MACHINE_DEPLOYMENT_DETAIL_WORDS, MACHINE_DEPLOYMENT_WORDS, REPLICA_WORDS } from "../../common/views/words";
 import { Instant } from "../components/marks";
-import { ClusterNamespaceRead, MACHINE_DEPLOYMENT_VIEW_KINDS } from "../reads/cluster-namespace-read";
-import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
-import { providersObjects } from "../reads/providers-read";
+import { MACHINE_DEPLOYMENT_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import styles from "./cluster-details.module.scss";
 import {
   ActivityMarks,
@@ -60,59 +45,45 @@ import {
   Lines,
   Pending,
   Section,
-  ViewState,
   viewHostOf,
 } from "./cluster-details-v1beta2";
-import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
+import { ClusterValue, clusterOwnerNameOf, DoorButton, Refusal, TableBox, useClock } from "./reference-sections";
 import {
-  ClusterValue,
-  clusterOwnerNameOf,
-  DoorButton,
-  duration,
-  MetadataView,
-  ReferenceValue,
-  Refusal,
-  TableBox,
-  useClock,
-} from "./reference-sections";
-import {
-  MachineCountsView,
-  ReplicasSectionView,
-  TemplateSectionView,
-  TopologyItem,
-  VersionsSectionView,
-  Words,
-} from "./replica-sections";
+  MachinesSectionView,
+  machineResultsOf,
+  RemediationSectionView,
+  ReplicaTemplateView,
+  replicaViewsOf,
+  SelectorItem,
+} from "./replica-details";
+import { MachineCountsView, ReplicasSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
 
 import type { ReactElement } from "react";
 
 import type { MachineDeploymentObject, ObjectStatus } from "../../common/status/index";
 import type { ReadFailureView } from "../../common/views/cluster-details";
-import type { ContextIndex, KindObjects, MachineDeploymentRow, ProviderKindObjects } from "../../common/views/context";
+import type { ContextIndex, KindObjects, MachineDeploymentRow } from "../../common/views/context";
 import type { MachineCounts } from "../../common/views/machine-counts";
 import type {
   MachineDeploymentDetails,
   MachineDeploymentPlace,
-  MachineDeploymentRemediation,
   MachineDeploymentRollout,
-  MachineDeploymentTemplate,
   RolloutSet,
   RolloutSets,
   RolloutStrategy,
 } from "../../common/views/machine-deployment-details";
 import type { MachineDeploymentOfNode } from "../../common/views/node-details";
-import type { ObjectReference } from "../../common/views/reference-sections";
 import type { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
-import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
 import type { DetailsKind } from "./reference-sections";
+import type { ReplicaLinks, ReplicaShown, ReplicaSource } from "./replica-details";
 import type { ReplicasTarget } from "./replica-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle, ErrorBoundary, Table, TableCell, TableHead, TableRow, WithTooltip },
+  Component: { DrawerItem, DrawerTitle, Table, TableCell, TableHead, TableRow, WithTooltip },
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
@@ -137,35 +108,13 @@ const OF_SET: DetailsKind = { testIds: `${TEST_IDS}-set`, noStatus: WORDS.noStat
 
 // The targets of the links of the shared sections, which the caller gives (P7, P11): the page and the panel open the
 // views of the extension, the tree its nodes.
-export interface MachineDeploymentLinks {
-  // The Cluster of the object: its details on the page of the Clusters, or the root of the tree.
-  readonly cluster: (namespace: string, name: string) => ReplicasTarget;
+export interface MachineDeploymentLinks extends ReplicaLinks {
   // A MachineSet of the table: its details on the page of the MachineSets, or its node in the tree; undefined for one
   // that the tree does not hold, which is text.
   readonly machineSet: (name: string) => ReplicasTarget | undefined;
-  // Opens a node of the tree of the Cluster of the object, its KubeadmConfigTemplate (P12).
-  readonly openNode: (node: string) => void;
-  // What the names in a message open.
-  readonly messages: MessageLinks;
-  // In the tree alone: the nodes of the two templates, where the tree holds them, and what opens a node.
-  readonly nodes?: {
-    readonly bootstrap: string | undefined;
-    readonly infrastructure: string | undefined;
-    readonly open: (node: string) => void;
-  };
 }
 
 // Place ("The details", 3)
-
-// The selector of the object as written, hidden while unset (fact 2).
-function SelectorItem({ selector }: { selector: string | undefined }) {
-  if (selector === undefined) return null;
-  return (
-    <DrawerItem name={WORDS.selector} data-testid={`${TEST_IDS}-place-selector`}>
-      {selector}
-    </DrawerItem>
-  );
-}
 
 function PlaceView({
   place,
@@ -190,7 +139,7 @@ function PlaceView({
         />
       </DrawerItem>
       <TopologyItem topology={topology} testIds={TEST_IDS} />
-      <SelectorItem selector={selector} />
+      <SelectorItem selector={selector} testIds={TEST_IDS} />
     </div>
   );
 }
@@ -379,106 +328,6 @@ function RolloutView({ rollout, links }: { rollout: MachineDeploymentRollout; li
   );
 }
 
-// Machines ("The details", 6; P10)
-
-// The Machines of its MachineSets counted by their health, that there are none, or that they were not read, in words: the
-// door to the page of the Machines comes with the sixth pull request (SPEC-0009, "Pull requests", 6).
-function MachinesView({ machines, name }: { machines: MachineCounts; name: string }) {
-  return (
-    <div data-testid={`${TEST_IDS}-section-machines`}>
-      <DrawerTitle>Machines</DrawerTitle>
-      <DrawerItem name="Count" data-testid={`${TEST_IDS}-machine-count`}>
-        <MachineCountsView
-          machines={machines}
-          kind="MachineDeployment"
-          name={name}
-          door={undefined}
-          tooltip={[WORDS.machinesCounted]}
-          none={<Words text={WORDS.noMachines} lines={[WORDS.machinesCounted]} testId={`${TEST_IDS}-no-machines`} />}
-          of={OF_MACHINE_DEPLOYMENT}
-        />
-      </DrawerItem>
-    </div>
-  );
-}
-
-// Template ("The details", 7; P11, P12)
-
-function TemplateReference({
-  title,
-  id,
-  reference,
-  links,
-}: {
-  title: string;
-  id: "bootstrap" | "infrastructure";
-  reference: ObjectReference | undefined;
-  links: MachineDeploymentLinks;
-}) {
-  if (reference === undefined) return null;
-  return (
-    <DrawerItem name={title}>
-      <ReferenceValue
-        reference={reference}
-        node={links.nodes?.[id]}
-        links={links}
-        testId={`${TEST_IDS}-${id}-reference`}
-        of={OF_MACHINE_DEPLOYMENT}
-      />
-    </DrawerItem>
-  );
-}
-
-// The rows of the template of the module of SPEC-0010, P2, and after them those of the object's own spec, the two
-// references, or the data Secret in the place of the first, and once what a change of a row does (fact 5).
-function TemplateView({ template, links }: { template: MachineDeploymentTemplate; links: MachineDeploymentLinks }) {
-  const { fields, machineNames, deletionOrder, bootstrap, dataSecretName, infrastructure } = template;
-
-  return (
-    <TemplateSectionView rows={templateRows("MachineDeployment", fields, duration)} testIds={TEST_IDS}>
-      {machineNames === undefined ? null : (
-        <DrawerItem name={WORDS.machineNames} data-testid={`${TEST_IDS}-machine-names`}>
-          <span className={styles.annotation}>{machineNames}</span>
-        </DrawerItem>
-      )}
-      {deletionOrder === undefined ? null : (
-        <DrawerItem name={WORDS.deletionOrder} data-testid={`${TEST_IDS}-deletion-order`}>
-          {deletionOrder}
-        </DrawerItem>
-      )}
-      <TemplateReference title="Bootstrap" id="bootstrap" reference={bootstrap} links={links} />
-      {dataSecretName === undefined ? null : (
-        // The name of the data Secret, text: the view never reads it (SPEC-0001, A3).
-        <DrawerItem name="Bootstrap" data-testid={`${TEST_IDS}-data-secret`}>
-          {`${MACHINE_DETAIL_WORDS.dataSecret} ${dataSecretName}, ${MACHINE_DETAIL_WORDS.dataSecretNote}`}
-        </DrawerItem>
-      )}
-      <TemplateReference title="Infrastructure" id="infrastructure" reference={infrastructure} links={links} />
-      <p className={styles.remark} data-testid={`${TEST_IDS}-template-change`}>
-        {WORDS.templateChange}
-      </p>
-    </TemplateSectionView>
-  );
-}
-
-// Remediation ("The details", 8)
-
-function RemediationView({ remediation: { bound, who } }: { remediation: MachineDeploymentRemediation }) {
-  return (
-    <div data-testid={`${TEST_IDS}-section-remediation`}>
-      <DrawerTitle>Remediation</DrawerTitle>
-      <DrawerItem name="In flight" data-testid={`${TEST_IDS}-remediation`}>
-        {bound}
-        {who === undefined ? null : (
-          <p className={styles.remark} data-testid={`${TEST_IDS}-remediation-who`}>
-            {who}
-          </p>
-        )}
-      </DrawerItem>
-    </div>
-  );
-}
-
 // The shared sections (P7)
 
 export interface MachineDeploymentSectionsProps {
@@ -504,7 +353,7 @@ export function MachineDeploymentSections({
   providers,
   reads,
 }: MachineDeploymentSectionsProps): ReactElement {
-  const { replicas, conditions } = details;
+  const { replicas, remediation, conditions } = details;
   const { cluster } = details.place;
   const { sets } = details.rollout;
   const resetKey = versionOf(details.deployment);
@@ -534,9 +383,29 @@ export function MachineDeploymentSections({
       )}
       {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
       {section(<RolloutView rollout={details.rollout} links={links} />, setsKey)}
-      {section(<MachinesView machines={details.machines} name={details.deployment.metadata.name ?? ""} />)}
-      {section(<TemplateView template={details.template} links={links} />)}
-      {section(<RemediationView remediation={details.remediation} />)}
+      {section(
+        <MachinesSectionView
+          machines={details.machines}
+          kind="MachineDeployment"
+          name={details.deployment.metadata.name ?? ""}
+          counted={WORDS.machinesCounted}
+          of={OF_MACHINE_DEPLOYMENT}
+        />,
+      )}
+      {section(
+        // Under the rows, once, what a change of a row does (fact 5).
+        <ReplicaTemplateView
+          template={details.template}
+          kind="MachineDeployment"
+          links={links}
+          of={OF_MACHINE_DEPLOYMENT}
+        >
+          <p className={styles.remark} data-testid={`${TEST_IDS}-template-change`}>
+            {WORDS.templateChange}
+          </p>
+        </ReplicaTemplateView>,
+      )}
+      {section(<RemediationSectionView inFlight={remediation.bound} who={remediation.who} testIds={TEST_IDS} />)}
       {conditions === undefined ? null : section(<ConditionsView conditions={conditions} links={links.messages} />)}
     </>
   );
@@ -595,7 +464,7 @@ export const NodeMachineDeploymentSections = observer(
       <>
         <Section resetKey={versionOf(row.deployment)}>
           <TopologyItem topology={place.topology} testIds={TEST_IDS} />
-          <SelectorItem selector={place.selector} />
+          <SelectorItem selector={place.selector} testIds={TEST_IDS} />
         </Section>
         <MachineDeploymentSections details={details} row={row} links={nodeLinks} place={false} providers={providers} />
       </>
@@ -605,29 +474,13 @@ export const NodeMachineDeploymentSections = observer(
 
 // The view of one MachineDeployment, on its page and in the panel
 
-// The reads that a view of one MachineDeployment takes: those of every source, with the MachineDeployments and the
-// objects of the kinds of a provider that their templates name, by `group/kind` (P13).
-export interface MachineDeploymentSource extends ClusterSource {
+// The reads that a view of one MachineDeployment takes: those of a view of the two kinds, with the MachineDeployments
+// (P13).
+export interface MachineDeploymentSource extends ReplicaSource {
   machineDeployments(): KindObjects<MachineDeploymentObject>;
-  providerObjects(): ReadonlyMap<string, ProviderKindObjects>;
 }
 
-export interface MachineDeploymentViewProps {
-  readonly source: MachineDeploymentSource;
-  readonly namespace: string;
-  readonly name: string;
-  readonly host: ViewHost;
-  // The metadata of the host, which the details of the extension show and the panel leaves to the host (SPEC-0004,
-  // P16, P32); and with them the events of the MachineDeployment, for the same reason (SPEC-0017, P7).
-  readonly metadata: boolean;
-}
-
-// What a view showed of its MachineDeployment, kept for one that is not there any more.
-interface Shown {
-  readonly key: string;
-  readonly row: MachineDeploymentRow;
-  readonly details: MachineDeploymentDetails;
-}
+type Shown = ReplicaShown<MachineDeploymentRow, MachineDeploymentDetails>;
 
 // The results of the model that the view shows, for the time at which one of them says something else: those of the
 // object, of its MachineSets and of their Machines, which the counts of the sections Machines and Rollout rest on; and
@@ -645,162 +498,57 @@ function* resultsOf(
   yield { changesAt: after?.at };
   if (sets.state !== "rows") return;
   for (const { set, result } of sets.rows) {
-    const machines = controlledMachinesOf(index, set, CORE, details.place.cluster.namespace);
-
     yield result.status;
-    if (typeof machines === "string") continue;
-    for (const machine of machines) yield machineRowOf(index, machine, now, memo).status;
+    yield* machineResultsOf(index, set, details.place.cluster.namespace, now, memo);
   }
 }
 
-// The view of one MachineDeployment: its state, or its sections, from the reads of a source. Its states are those of a
-// view of one Cluster, by the same rule and in the same words (`clusterViewOf`; SPEC-0004, P25; DESIGN.md, "Words"). One
-// that its store still holds after a refresh that failed is shown as it was last read, and its Status says the refresh.
-// One that was shown and that its namespace, which was read, no longer holds keeps what it showed, with a line that says
-// that it is not there any more ("The states that are not the happy one").
-export const MachineDeploymentView = observer(
-  ({ source, namespace, name, host, metadata }: MachineDeploymentViewProps): ReactElement | null => {
-    const [memo] = useState(() => new StatusMemo());
-    const kept = useRef<Shown | undefined>(undefined);
-    const key = detailsAddressOf(namespace, name);
-    const deployments = source.machineDeployments();
-    const view = clusterViewOf(source.reads, deployments, namespace, name);
-    const deployment = view.state === "found" ? view.cluster : undefined;
-    const now = Date.now();
-    // The read of the providers of the frame, which the Status says after its notes (SPEC-0006, P20).
-    const providers = providersObjects();
-    let next: number | undefined;
+// The view of one MachineDeployment from the reads of a source, and the same from those of its page or from stores of its
+// own (P13).
+export const { View: MachineDeploymentView, SourcedView: SourcedMachineDeploymentView } = replicaViewsOf<
+  MachineDeploymentObject,
+  MachineDeploymentSource,
+  MachineDeploymentRow,
+  MachineDeploymentDetails,
+  MachineDeploymentLinks
+>({
+  view: MACHINE_DEPLOYMENT_VIEW,
+  testIds: TEST_IDS,
+  viewKinds: MACHINE_DEPLOYMENT_VIEW_KINDS,
+  sourceOf: (read) => read,
+  // The pages of the other kinds publish their reads too, which hold no MachineDeployment of a list.
+  isSource: (source): source is MachineDeploymentSource =>
+    "machineDeployments" in source && "providerObjects" in source,
+  objectsOf: (source) => source.machineDeployments(),
+  shownOf: (deployment, { index, now, memo, kinds }) => {
+    const row = machineDeploymentRowOf(index, deployment, now, memo);
 
-    memo.sweep();
-
-    if (deployment !== undefined) {
-      // The indexes of the source, built again only when what they read changes, and the kinds that the templates name
-      // read as the view renders, never behind a memo: no index holds them.
-      const index = source.index();
-      const row = machineDeploymentRowOf(index, deployment, now, memo);
-      const details = machineDeploymentDetailsOf({ index, row, now, memo, kinds: source.providerObjects() });
-
-      kept.current = { key, row, details };
-      next = nextChangeOf(resultsOf(index, kept.current, now, memo), now);
-    } else if (kept.current?.key !== key) {
-      kept.current = undefined;
-    }
-
-    // Only a namespace that was read tells that its MachineDeployment is gone: one that could not be read says so
-    // instead.
-    const shown = deployment !== undefined || view.state === "not-found" ? kept.current : undefined;
-
-    // One that is not there any more changes no more: what it showed is kept as it was, with no clock.
-    useClock(next, deployment !== undefined);
-
-    if (shown === undefined) {
-      // No MachineDeployment to show: the state of the view, in the words of a view of one Cluster.
-      return view.state === "found" ? null : (
-        <ViewState namespace={namespace} name={name} view={view} of={MACHINE_DEPLOYMENT_VIEW} />
-      );
-    }
-
-    const { row, details } = shown;
-    const { cluster } = details.place;
-    const resetKey = versionOf(row.deployment);
-    // The MachineDeployments alone: the kinds of the context are said in the sections that need them.
-    const kinds = source.kinds().filter((kind) => kind.key === deployments.key);
-    const reads = readFailuresOf(source.reads, kinds, namespace);
-    // A KubeadmConfigTemplate opens the tree of the Cluster of the object at its node (P11, P12).
-    const openNode = (node: string) => host.openTree(cluster.namespace, cluster.name, node);
-    const links: MachineDeploymentLinks = {
-      cluster: (clusterNamespace, clusterName) => ({
-        open: () => host.openCluster(clusterNamespace, clusterName),
-        opens: `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,
-      }),
-      // The MachineSets of a MachineDeployment are in its namespace.
-      machineSet: (set) => ({
-        open: () => host.openMachineSet(namespace, set),
-        opens: `machine-set:${detailsAddressOf(namespace, set)}`,
-      }),
-      openNode,
-      // A MachineSet that a message names, and that the view read, opens its details on the page of its kind (P11).
-      messages: {
-        target: (kind, subject) =>
-          deploymentSubjectTarget(source.objects().machineSets.items, namespace, kind, subject),
-        openCluster: host.openCluster,
-        openNode,
-        openMachineSet: host.openMachineSet,
-      },
-    };
-
-    const sections = (
-      <>
-        {deployment === undefined ? (
-          <div className={styles.state} role="status" data-testid="capi-details-gone">
-            This MachineDeployment is not there any more: what it showed is kept until the details close.
-          </div>
-        ) : null}
-        {metadata ? (
-          <Section resetKey={resetKey}>
-            <MetadataView
-              object={row.deployment as unknown as MachineDeployment}
-              ownerName={clusterOwnerNameOf(cluster, links.cluster(cluster.namespace, cluster.name))}
-            />
-          </Section>
-        ) : null}
-        <MachineDeploymentSections
-          details={details}
-          row={row}
-          links={links}
-          place={true}
-          providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-          reads={reads}
-        />
-      </>
-    );
-
-    return (
-      <div className={styles.details} data-testid={`${TEST_IDS}-details-view`}>
-        <ErrorBoundary resetKey={resetKey}>
-          {metadata ? <ObjectEvents object={row.deployment}>{sections}</ObjectEvents> : sections}
-        </ErrorBoundary>
-      </div>
-    );
+    return { row, details: machineDeploymentDetailsOf({ index, row, now, memo, kinds }) };
   },
-);
-
-// A view of one MachineDeployment that reads its namespace through stores of its own (P13; SPEC-0004, P31). The reads
-// are made once for the view, and run while it is mounted, from the effect that it opens.
-const OwnMachineDeploymentView = observer((props: Omit<MachineDeploymentViewProps, "source">) => {
-  const [read] = useState(() => new ClusterNamespaceRead(props.namespace, props.name, MACHINE_DEPLOYMENT_VIEW_KINDS));
-
-  useEffect(() => read.start(), [read]);
-
-  return <MachineDeploymentView {...props} source={read} />;
+  objectOf: ({ row }) => row.deployment,
+  clusterOf: ({ details }) => details.place.cluster,
+  resultsOf,
+  linksOf: (links, source, namespace, host) => ({
+    ...links,
+    // The MachineSets of a MachineDeployment are in its namespace.
+    machineSet: (set) => ({
+      open: () => host.openMachineSet(namespace, set),
+      opens: `machine-set:${detailsAddressOf(namespace, set)}`,
+    }),
+    // A MachineSet that a message names, and that the view read, opens its details on the page of its kind (P11).
+    messages: {
+      target: (kind, subject) => deploymentSubjectTarget(source.objects().machineSets.items, namespace, kind, subject),
+      openCluster: host.openCluster,
+      openNode: links.openNode,
+      openMachineSet: host.openMachineSet,
+    },
+  }),
+  ownerName: ({ details: { place } }, links) =>
+    clusterOwnerNameOf(place.cluster, links.cluster(place.cluster.namespace, place.cluster.name)),
+  Sections: ({ shown: { row, details }, ...props }) => (
+    <MachineDeploymentSections {...props} details={details} row={row} place={true} />
+  ),
 });
-
-// Whether the reads that a page published are those of a list of MachineDeployments: the pages of the other kinds
-// publish their own too, which hold no MachineDeployment of a list.
-function isSourceOfMachineDeployments(source: ClusterSource): source is MachineDeploymentSource {
-  return "machineDeployments" in source && "providerObjects" in source;
-}
-
-// The view of one MachineDeployment from the reads of its page when that page reads its namespace and follows every kind
-// that it reads (SPEC-0004, P19, P34), and otherwise from stores of its own: the details of the extension take the reads
-// of their page, and the panel in the details of the host those of the page that is mounted, when one is and its rows
-// are MachineDeployments (P13).
-export const SourcedMachineDeploymentView = observer(
-  (props: Omit<MachineDeploymentViewProps, "source"> & { page?: MachineDeploymentSource }): ReactElement => {
-    const { page, ...view } = props;
-    const mounted = mountedPageSource();
-    const source = page ?? (mounted !== undefined && isSourceOfMachineDeployments(mounted) ? mounted : undefined);
-
-    // Each keyed by the address: what a view holds of one object never passes to the one that the same drawer or the
-    // same panel shows next.
-    const key = detailsAddressOf(view.namespace, view.name);
-
-    if (source !== undefined && readsNamespace(source, view.namespace)) {
-      return <MachineDeploymentView key={key} {...view} source={source} />;
-    }
-    return <OwnMachineDeploymentView key={key} {...view} />;
-  },
-);
 
 export interface MachineDeploymentPanelProps
   extends Renderer.Component.KubeObjectDetailsProps<MachineDeployment>,

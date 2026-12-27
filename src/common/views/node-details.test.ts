@@ -76,9 +76,10 @@ import type { ResolvedReference } from "./references";
 // owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
 // presence alone they say; and the names of the variables and of the patches of the class, with none of their values.
 // And those of a MachinePool, whose sections are those that every view of one shares (SPEC-0010, P1): what its node
-// gives them, and its Status section; and those of a KubeadmControlPlane, by the same rule (SPEC-0011, P5). Last, the
-// activities of a KubeadmControlPlaneTemplate, which is no node of the tree (SPEC-0011, P13). A value that the fixtures do not hold is written by the case into a copy of a
-// fixture, which the case says.
+// gives them, and its Status section; and those of a KubeadmControlPlane, of a MachineDeployment and of a MachineSet, by
+// the same rule (SPEC-0011, P5; SPEC-0009, P7). Last, the activities of a KubeadmControlPlaneTemplate, which is no node
+// of the tree (SPEC-0011, P13). A value that the fixtures do not hold is written by the case into a copy of a fixture,
+// which the case says.
 
 interface Writable {
   apiVersion: string;
@@ -216,9 +217,9 @@ describe("the sections of the details of a node (P17)", () => {
   const view = stateView("healthy");
 
   it("of an object read: its metadata, its place, its status, its facts and its conditions", () => {
-    const details = detailsOf(view, "cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb");
+    const details = detailsOf(view, "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-healthy-md-0-m9x7h");
 
-    expect(details.title).toBe("MachineSet: freelens-capi-healthy-md-0-m9x7h-m5gtb");
+    expect(details.title).toBe("MachineHealthCheck: freelens-capi-healthy-md-0-m9x7h");
     expect(sections(details)).toEqual(["metadata", "place", "status", "facts", "conditions"]);
     expect(details.metadata?.namespace).toBe(HEALTHY);
     // No node but that of a Machine carries what the shared sections of a Machine take (SPEC-0008, P1).
@@ -754,6 +755,93 @@ describe("the node of a MachineDeployment (SPEC-0009, P7)", () => {
   });
 });
 
+// What the node of a MachineSet gives the sections that every view of one shares, in the place of its facts (SPEC-0009,
+// P7).
+describe("the node of a MachineSet (SPEC-0009, P7)", () => {
+  const STATE = "healthy";
+  const SET = "cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb";
+  const BOOTSTRAP = "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/freelens-capi-healthy-md-0-2wh2v";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-md-0-xp9c7";
+  const ofNode = (details: NodeDetails) => {
+    if (details.machineSet === undefined) throw new Error("The node has no MachineSet");
+    return details.machineSet;
+  };
+
+  it("gives no facts, and the row that its page builds but for its owner, from what the tree read and computed", () => {
+    for (const options of [{}, { pending: ["cluster.x-k8s.io/Machine"] }]) {
+      const objects = setOf(STATE);
+      const source = treeSourceOf(objects as unknown as KubeObjectData[], options);
+      const view = stateView(STATE, options);
+      const details = detailsOf(view, SET);
+      const { row } = ofNode(details);
+      const { owner, ...page } = machineSetRowOf(
+        indexContext({ ...source.objects, clusters: source.clusters }),
+        named(objects, "MachineSet") as unknown as MachineSetObject,
+        CAPTURE,
+        new StatusMemo(),
+      );
+
+      expect(owner.state).toBe("given");
+      expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+      expect(details.facts).toEqual([]);
+      expect({ ...row, inputs: undefined }).toEqual({ ...page, inputs: undefined });
+      expect(row).not.toHaveProperty("owner");
+      expect(row.pending).toBe("pending" in options);
+      expect(row.status).toBe(view.statuses.get(SET)?.status);
+    }
+  });
+
+  it("says which inputs of the model the tree gave it", () => {
+    const given = { cluster: "given", machines: "given", healthChecks: "given", controllers: "not-read" };
+    const inputs = (options: TreeSourceOptions) => ofNode(detailsOf(stateView(STATE, options), SET)).row.inputs;
+
+    expect(inputs({})).toEqual(given);
+    expect(inputs({ providers: providersOf(source("deployments", [])) })).toEqual({ ...given, controllers: "given" });
+    expect(inputs({ failures: { "cluster.x-k8s.io/Machine": [REFUSED] } })).toEqual({ ...given, machines: "not-read" });
+  });
+
+  it("holds the nodes of its two templates, which sit under its MachineDeployment, and none for one that it does not name", () => {
+    const objects = setOf(STATE);
+
+    named(objects, "MachineSet").spec.template.spec.bootstrap = { dataSecretName: "mine" };
+    expect(ofNode(detailsOf(stateView(STATE), SET)).references).toEqual({
+      bootstrap: BOOTSTRAP,
+      infrastructure: INFRASTRUCTURE,
+    });
+    expect(ofNode(detailsOf(viewOf(objects, TREE_CLUSTERS[STATE]), SET)).references).toEqual({
+      bootstrap: undefined,
+      infrastructure: INFRASTRUCTURE,
+    });
+  });
+
+  it("hands on what the tree computed for each node, by its identity", () => {
+    const view = stateView(STATE);
+    const node = view.tree.nodes.get(SET) as ObjectNode;
+    const status = view.statuses.get(SET);
+    const conditions = view.memo.conditions(node.object, status?.context ?? { now: CAPTURE }, status?.key ?? "");
+    const given = nodeDetailsOf(view.tree, node, { status, conditions, statusOf: (id) => view.statuses.get(id) });
+
+    expect(ofNode(given).statusOf(SET)).toBe(status);
+    expect(ofNode(given).statusOf(SET)).toBeDefined();
+    expect(ofNode(detailsOf(view, SET)).statusOf(SET)).toBeUndefined();
+  });
+
+  it("is that of a MachineSet that the tree evaluated alone: no other kind has it, nor one not evaluated yet", () => {
+    const view = stateView(STATE);
+    const node = view.tree.nodes.get(SET) as ObjectNode;
+
+    for (const { id, form } of view.tree.nodes.values()) {
+      if (form !== "object" || id === SET || id === view.tree.root.id) continue;
+      expect(detailsOf(view, id).machineSet, id).toBeUndefined();
+    }
+
+    const waiting = nodeDetailsOf(view.tree, node, { status: undefined, conditions: undefined });
+
+    expect(waiting.machineSet).toBeUndefined();
+    expect(waiting.facts).toEqual([]);
+  });
+});
+
 // The Status section of a MachineSet (SPEC-0009, "The details", Status; "Pull requests", 3), which the drawer of its
 // page shows from the row of the list, and which its node of the tree shows from the tree.
 describe("the Status section of a MachineSet, from its row (SPEC-0009, The details, Status)", () => {
@@ -775,10 +863,46 @@ describe("the Status section of a MachineSet, from its row (SPEC-0009, The detai
       const { name } = named(objects, "MachineSet").metadata;
       const { status } = detailsOf(viewOf(objects, TREE_CLUSTERS[state]), `cluster.x-k8s.io/MachineSet/${name}`);
 
+      const section = machineSetStatusSection(rowOf(objects));
+
       expect(status).toBeDefined();
-      expect(machineSetStatusSection(rowOf(objects))).toEqual(status);
+      // But for what its activities say beside their marks, which the Status that the tree makes alike for the nodes of
+      // every kind does not hold.
+      expect({
+        ...section,
+        activities: section.activities.map(({ lines: _lines, remark: _remark, ...activity }) => activity),
+      }).toEqual(status);
     },
   );
+
+  it("nests under Scaling up its message, with the preflight checks, and says what follows from a pause (facts 7 and 9)", () => {
+    const wordsOf = (state: string) =>
+      machineSetStatusSection(rowOf(setOf(state))).activities.map(({ name, lines, remark }) => ({
+        name,
+        lines: lines?.flatMap((line) => [line.text, ...line.children.map(({ text }) => text)]),
+        remark,
+      }));
+
+    expect(wordsOf("scaling-up-held")).toEqual([
+      {
+        name: "Scaling up",
+        lines: [
+          "Scaling up from 1 to 2 replicas is blocked because:",
+          expect.stringContaining('"ControlPlaneIsStable" preflight check failed'),
+          expect.stringContaining('"KubeadmVersionSkew" preflight check failed'),
+          expect.stringContaining('"ControlPlaneVersionSkew" preflight check failed'),
+        ],
+        remark: undefined,
+      },
+    ]);
+    expect(wordsOf("kamaji-paused")).toEqual([
+      {
+        name: "Paused",
+        lines: ["Cluster spec.paused is set to true"],
+        remark: "Nothing of this MachineSet is reconciled meanwhile.",
+      },
+    ]);
+  });
 
   it("says that the health rests on its replicas, with MachinesReady, and gives no summary and no phase", () => {
     const section = machineSetStatusSection(rowOf(setOf("scaling-up-held")));
@@ -1177,36 +1301,36 @@ describe("the status of a node (P17)", () => {
 describe("the facts of each kind (P17)", () => {
   const view = stateView("healthy");
 
-  it("of a MachineSet: every counter with its unit, the version, and the templates as links", () => {
-    const machineSet = detailsOf(view, "cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb");
+  it("of the control plane of a provider: its counters in Machines, its version, and the template that it names as a link to its row", () => {
+    const objects = setOf("healthy");
+    const plane = named(objects, "KubeadmControlPlane");
+    const reference = { apiGroup: "controlplane.example.test", kind: "ExampleControlPlane", name: "example" };
 
-    expect(factOf(machineSet, "Machines")).toEqual({
-      name: "Machines",
+    // No fixture holds one that names a template: the case writes it in the place of the KubeadmControlPlane.
+    named(objects, "Cluster").spec.controlPlaneRef = reference;
+    objects.splice(objects.indexOf(plane), 1, {
+      ...plane,
+      apiVersion: "controlplane.example.test/v1beta2",
+      kind: reference.kind,
+      metadata: { ...plane.metadata, name: reference.name },
+    });
+
+    const details = detailsOf(viewOf(objects, HEALTHY), "controlplane.example.test/ExampleControlPlane/example");
+
+    expect(factOf(details, "Machines")).toMatchObject({
       form: "counters",
-      counters: [
-        { label: "desired Machines", count: 2 },
-        { label: "current Machines", count: 2 },
-        { label: "ready Machines", count: 2 },
-        { label: "available Machines", count: 2 },
-        { label: "up to date Machines", count: 2 },
-      ],
+      counters: expect.arrayContaining([{ label: "desired Machines", count: plane.spec.replicas }]),
       unit: "Machines",
     });
-    expect(factOf(machineSet, "Version")).toMatchObject({ text: "v1.37.0" });
-    // The MachineSet names the templates of its MachineDeployment, under which they sit: its details link to their rows.
-    expect(factOf(machineSet, "Templates")).toEqual({
+    expect(factOf(details, "Version")).toMatchObject({ text: "v1.37.0" });
+    expect(factOf(details, "Templates")).toEqual({
       name: "Templates",
       form: "links",
       links: [
         {
-          node: "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-md-0-xp9c7",
-          text: "DevMachineTemplate freelens-capi-healthy-md-0-xp9c7",
-          field: "spec.template.spec.infrastructureRef",
-        },
-        {
-          node: "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/freelens-capi-healthy-md-0-2wh2v",
-          text: "KubeadmConfigTemplate freelens-capi-healthy-md-0-2wh2v",
-          field: "spec.template.spec.bootstrap.configRef",
+          node: "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-rclml",
+          text: "DevMachineTemplate freelens-capi-healthy-rclml",
+          field: "spec.machineTemplate.spec.infrastructureRef",
         },
       ],
     });

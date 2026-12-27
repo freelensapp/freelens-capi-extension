@@ -1623,13 +1623,14 @@ export async function followReferences(
     // What a reference opens, each by what shows it: the details of the host, for a link, with their title or the words
     // of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes active; the
     // tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved specs"), those of
-    // a MachinePool (SPEC-0010, P14), those of a MachineSet (SPEC-0009, P9, P11), those of a ClusterClass (SPEC-0012,
-    // P9), and those of a control plane, whose kind the value names, as that of any provider (SPEC-0011, P7, P11), with
-    // what they read as they open for a KubeadmControlPlaneTemplate, whose title comes before it (SPEC-0011, P15); and,
-    // by the address, the page of the Clusters, that of the Machines, of the MachineDeployments, of the MachineSets or
-    // of the MachinePools with its filter by a Cluster (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its
-    // sidebar entry"), that of the Machines with its filter by an owner (SPEC-0009, P10), and that of the Clusters with
-    // its filter by a ClusterClass (SPEC-0012, P4). A wait that ends with nothing is judged as it is.
+    // a MachinePool (SPEC-0010, P14), those of a MachineDeployment and of a MachineSet (SPEC-0009, P9, P11), those of a
+    // ClusterClass (SPEC-0012, P9), and those of a control plane, whose kind the value names, as that of any provider
+    // (SPEC-0011, P7, P11), with what they read as they open for a KubeadmControlPlaneTemplate, whose title comes
+    // before it (SPEC-0011, P15); and, by the address, the page of the Clusters, that of the Machines, of the
+    // MachineDeployments, of the MachineSets or of the MachinePools with its filter by a Cluster (SPEC-0008, P2;
+    // SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"), that of the Machines with its filter by an owner
+    // (SPEC-0009, P10), and that of the Clusters with its filter by a ClusterClass (SPEC-0012, P4). A wait that ends
+    // with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -1645,6 +1646,8 @@ export async function followReferences(
           return moved && shown.title.startsWith("Machine: ");
         case "machine-pool":
           return moved && shown.title.startsWith("MachinePool: ");
+        case "machine-deployment":
+          return moved && shown.title.startsWith("MachineDeployment: ");
         case "machine-set":
           return moved && shown.title.startsWith("MachineSet: ");
         case "control-plane":

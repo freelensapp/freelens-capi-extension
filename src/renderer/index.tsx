@@ -17,6 +17,7 @@ import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { MachineDeploymentPanel } from "./details/machine-deployment-details";
 import { MachinePanel } from "./details/machine-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
+import { MachineSetPanel } from "./details/machine-set-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterClassesPage } from "./pages/cluster-classes-page-v1beta2";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
@@ -84,9 +85,9 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // the page of each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its
   // sidebar entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details
   // of the extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16,
-  // S5). Those of a MachineDeployment (SPEC-0009, "The details", P7) and of a MachinePool (SPEC-0010, "The details",
-  // P1) at v1beta2 too, and those of a ClusterClass (SPEC-0012, "The details of a ClusterClass"). The five open the
-  // other views as the pages do (`view-doors.ts`).
+  // S5). Those of a MachineDeployment and of a MachineSet (SPEC-0009, "The details", P7) and of a MachinePool
+  // (SPEC-0010, "The details", P1) at v1beta2 too, and those of a ClusterClass (SPEC-0012, "The details of a
+  // ClusterClass"). The six open the other views as the pages do (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -99,6 +100,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(MachineDeployment, {
       priority: 250,
       Details: (props) => <MachineDeploymentPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(MachineSet, {
+      priority: 250,
+      Details: (props) => <MachineSetPanel {...props} {...viewDoors(this)} />,
     }),
     Renderer.K8sApi.detailsFor(MachinePool, {
       priority: 250,
@@ -164,8 +169,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
     },
     // The page of the MachineSets, with the same two parameters: `cluster`, the address of the Cluster whose
     // MachineSets alone its list shows (SPEC-0009, P5), and `details`, the address of the MachineSet whose details are
-    // open over its list (SPEC-0009, "The pages and their sidebar entries"; SPEC-0004, P6). Its panel in the details of
-    // the host comes with the fifth pull request of the spec.
+    // open over its list (SPEC-0009, "The pages and their sidebar entries"; SPEC-0004, P6).
     {
       id: MACHINE_SETS_PAGE,
       params: { cluster: "", details: "" },

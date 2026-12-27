@@ -210,6 +210,17 @@ describe("who sets the replicas of a MachineSet (P8)", () => {
     }
   });
 
+  it("says in the tooltip why its MachineDeployment is not read, for the caller that gives it, and nothing of it while none controls it", () => {
+    const why = ["The MachineDeployments of this namespace are still loading."];
+
+    expect(replicasSetByOwner(setOf("healthy"), true, why)).toMatchObject({
+      answers: [{ text: "set by its MachineDeployment", tooltip: why, target: "controller" }],
+      tooltip: why,
+      search: ["set by its MachineDeployment"],
+    });
+    expect(replicasSetByOwner(setOf("no-status"), false, why).tooltip).toEqual([]);
+  });
+
   it("gives no answer while none controls it, with the bounds of its own annotations, each as written", () => {
     const none = { answers: [], text: undefined, tooltip: [], pending: false };
 

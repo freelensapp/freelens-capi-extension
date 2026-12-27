@@ -19,11 +19,11 @@
 // class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"). A view that no entry opens yet is listed
 // as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the
 // MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the IP addresses of SPEC-0015, the
-// page of the providers of SPEC-0016, the entry of the sidebar of each and the panel of the MachineDeployments in the
-// details of the host, until the pull requests of their sessions. None of M1 is: the page of the overview of SPEC-0006
-// came to `main` before this part, its entries on the cluster of the definitions with the pull request of its sessions,
-// which landed after it, and its entries on the demo cluster, the page and its entry of the sidebar, with the walk of
-// the demo, joined with it (P17).
+// page of the providers of SPEC-0016, the entry of the sidebar of each and the panels of the MachineDeployments and of
+// the MachineSets in the details of the host, until the pull requests of their sessions. None of M1 is: the page of the
+// overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions with the pull
+// request of its sessions, which landed after it, and its entries on the demo cluster, the page and its entry of the
+// sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -2205,13 +2205,13 @@ export function placeEnds(
 // SPEC-0012, for the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of the
 // ClusterClasses in the details of the host (SPEC-0012, P7), the panel on the cluster of the definitions alone too
 // (SPEC-0012, "The pass of SPEC-0007"). The page of the MachineDeployments, that of the MachineSets, the entry of the
-// sidebar of each and the panel of the MachineDeployments in the details of the host (SPEC-0009, P7) are pending until
-// the seventh pull request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass
-// (SPEC-0009, "Pull requests", 7). The page of the control planes and its entry of the sidebar (SPEC-0011, P6) are
-// pending until the ninth pull request of SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 9), the
-// page of the IP addresses and its entry of the sidebar until the fifth of SPEC-0015, which brings theirs (SPEC-0015,
-// "Pull requests", 2, 5), and the page of the providers and its entry of the sidebar (SPEC-0016, P12)
-// until the fourth pull request of SPEC-0016, which brings theirs (SPEC-0016, "Pull requests", 2, 4).
+// sidebar of each and the panel of each in the details of the host (SPEC-0009, P7) are pending until the seventh pull
+// request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass (SPEC-0009, "Pull
+// requests", 7). The page of the control planes and its entry of the sidebar (SPEC-0011, P6) are pending until the
+// ninth pull request of SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 9), the page of the IP addresses
+// and its entry of the sidebar until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 5),
+// and the page of the providers and its entry of the sidebar (SPEC-0016, P12) until the fourth pull request of
+// SPEC-0016, which brings theirs (SPEC-0016, "Pull requests", 2, 4).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
@@ -2225,6 +2225,7 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "kubeObjectDetailItems MachineDeployment cluster.x-k8s.io/v1beta2": SPEC_0009_PENDING,
   "clusterPages machine-sets": SPEC_0009_PENDING,
   "clusterPageMenus machine-sets under cluster-api": SPEC_0009_PENDING,
+  "kubeObjectDetailItems MachineSet cluster.x-k8s.io/v1beta2": SPEC_0009_PENDING,
   "clusterPages control-planes": CONTROL_PLANES_PENDING,
   "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
   "clusterPages ip-addresses": IP_ADDRESSES_PENDING,

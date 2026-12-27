@@ -617,6 +617,18 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachinePool ${target}`,
             ];
+      // The details of that MachineDeployment over the list of the page of the MachineDeployments, by their title, the
+      // same way: the MachineDeployment that the details of a MachineSet name, in its Place, its Replicas, its Template
+      // and its messages (SPEC-0009, P11).
+      case "machine-deployment":
+        return opened.page === "machine-deployments" &&
+          opened.params.details === target &&
+          opened.title === `MachineDeployment: ${target.split("/")[1]}` &&
+          (opened.params.cluster ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachineDeployment ${target}`,
+            ];
       // The details of that MachineSet over the list of the page of the MachineSets, by their title, the same way: a row
       // of the Rollout section and a name in a message (SPEC-0009, P9, P11).
       case "machine-set":

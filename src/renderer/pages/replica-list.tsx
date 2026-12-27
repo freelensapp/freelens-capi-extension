@@ -24,18 +24,18 @@
 // The page has two parameters, those of the page of the Machines. `details` holds `<namespace>/<name>` of the object
 // whose details are open (SPEC-0004, P6): the list sets it, from a click on a row or on its name, which is a button
 // that the keyboard reaches (SPEC-0004, P13), and closing the details clears it; the details are a drawer over the list
-// (SPEC-0004, P15): the view of a kind over the reads of the page, which takes the model of the list and evaluates its
-// object itself (SPEC-0009, P13), or, for a kind whose whole details are not there yet, the shell that shows the row
-// that the page has of the object. `cluster` holds `<namespace>/<name>` of a Cluster (SPEC-0009, P5): the list then
-// shows the objects of that Cluster alone, under a chip in its header, a button that a click, Enter or Space removes,
-// which clears the parameter.
+// (SPEC-0004, P15): the view of a kind over the reads of the page, which takes the model of the list, finds its object
+// in them and evaluates it itself (SPEC-0009, P13). Those reads are a `ReplicaPageSource`, which the page publishes while
+// it is mounted, for the panel of the kind in the details of the host. `cluster` holds `<namespace>/<name>` of a Cluster
+// (SPEC-0009, P5): the list then shows the objects of that Cluster alone, under a chip in its header, a button that a
+// click, Enter or Space removes, which clears the parameter.
 //
 // What the lists of every kind of a Cluster share is in `kind-list.tsx`, which this module builds on. Which objects are
 // of a Cluster, `src/common/views/cluster-filter.ts` says (P5).
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { versionRanks } from "../../common/views/cluster-cells";
 import { listedOf } from "../../common/views/cluster-filter";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
@@ -43,11 +43,11 @@ import { nextChangeOf } from "../../common/views/next-change";
 import { isListReady, listNotices, namespaceRead } from "../../common/views/read-state";
 import { REPLICA_WORDS } from "../../common/views/words";
 import { NoticeView } from "../components/notice";
-import { kindDrawerStateOf } from "../details/kind-details-drawer";
+import { publishPageSource } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { storeOfModel } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
-import { noticeKindsOf, PENDING_RANK } from "./clusters-page-v1beta2";
+import { noticeKindsOf, objectsOf, PENDING_RANK, providerObjectsOf } from "./clusters-page-v1beta2";
 import {
   ActivityCellView,
   ClusterCellView,
@@ -71,11 +71,17 @@ import type { Common } from "@freelensapp/extensions";
 
 import type { ComponentType, ReactElement } from "react";
 
-import type { KubeObjectData, ObjectStatus } from "../../common/status/index";
+import type { ClusterObject, KubeObjectData, ObjectStatus } from "../../common/status/index";
 import type { ActivityCell, StatusCell } from "../../common/views/cluster-cells";
-import type { ContextIndex, ContextObjects, KindObjects, StatusMemo } from "../../common/views/context";
+import type {
+  ContextIndex,
+  ContextObjects,
+  KindObjects,
+  ProviderKindObjects,
+  StatusMemo,
+} from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
-import type { ReadsState } from "../../common/views/read-state";
+import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type {
   ReplicaClusterCell,
   ReplicaHealthCell,
@@ -83,9 +89,9 @@ import type {
   ReplicaVersionCell,
 } from "../../common/views/replica-cells";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
-import type { KindDrawerState } from "../details/kind-details-drawer";
+import type { ReplicaSource } from "../details/replica-details";
 import type { DefinitionReads } from "../reads/definitions";
-import type { PageStore, ReadKind } from "../reads/page-stores";
+import type { PageStore, ProviderKind, ReadKind } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 import type { NotListed } from "./kind-list";
 
@@ -131,30 +137,20 @@ export interface OwnColumn<Cells> {
   sort(cells: Cells): SortValue;
 }
 
-// What the page shows of an object, for its details too: the object of the host and its row.
-interface Shown<Kind, Row> {
-  readonly object: Kind;
-  readonly row: Row;
-}
-
-// What the list gives the details over it, whatever their form.
-interface DetailsProps {
+// What the list gives the drawer of the details over it (SPEC-0009, P13; SPEC-0004, P31): the address that is open, the
+// ways to the other views, and what closes it.
+interface DrawerProps {
   readonly address: DetailsAddress;
+  readonly host: ViewHost;
   // Clears the parameter of the page.
   readonly close: () => void;
   // Gives the focus to the name of an object in the list, by its address.
   readonly focusName: (address: string) => void;
 }
 
-// The details of a kind whose whole details are not there yet: what the address shows, with the row that the page has
-// of the object (`kind-details-drawer.tsx`).
-type RowDetailsProps<Kind, Row> = DetailsProps & { readonly state: KindDrawerState<Shown<Kind, Row>> };
-
-// The details of a kind that has a view of its own, over the reads of the page (SPEC-0009, P13; SPEC-0004, P31), which
-// its page makes from the model of the list, with the ways to the other views.
-export interface ReadsDetailsProps<Kind extends HostObject> extends DetailsProps {
+// The same with the model of the list, from which the page makes the reads that the drawer takes.
+export interface ReadsDetailsProps<Kind extends HostObject> extends DrawerProps {
   readonly model: KindListModel<Kind>;
-  readonly host: ViewHost;
 }
 
 // What a page says of its kind, a constant of its module.
@@ -185,20 +181,100 @@ export interface ReplicaListSpec<Kind extends HostObject, Kinds extends ReplicaK
   // The row of an object, and its cells.
   rowOf(index: ContextIndex, object: Kind, now: number, memo: StatusMemo): Row;
   cellsOf(row: Row): Cells;
-  // The details over the list, in one of the two forms: from the row, or over the reads of the page.
-  readonly details:
-    | { readonly from: "row"; readonly Drawer: ComponentType<RowDetailsProps<Kind, Row>> }
-    | { readonly from: "reads"; readonly Drawer: ComponentType<ReadsDetailsProps<Kind>> };
+  // The details over the list, over the reads of the page (`replicaDetailsOf`).
+  readonly details: ComponentType<ReadsDetailsProps<Kind>>;
 }
 
 interface ReplicaKinds {
   readonly referenceIds: readonly string[];
+  readonly clusters: ReadKind;
+  // The kinds of template of a provider that the objects name (P12).
+  readonly templates: ReadonlyMap<string, ProviderKind>;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
 
 interface ReplicaRow {
   readonly status: ObjectStatus;
+}
+
+// The reads of a page, as its details and the panel of its kind in the details of the host take them (SPEC-0009, P13;
+// SPEC-0004, P31): what the render of the list computes, from every object that the page read, whatever the filter by
+// Cluster shows of them. A view tells whose reads a mounted page publishes by its members, so each page gives its rows
+// under the name of its kind, `machineDeployments` or `machineSets`, in a class of its own, and none of the members of
+// the other pages: nothing here has the name of a kind.
+export abstract class ReplicaPageSource<Kind extends HostObject, Kinds extends ReplicaKinds> implements ReplicaSource {
+  readonly #model: KindListModel<Kind>;
+  readonly #spec: Pick<ReplicaListSpec<Kind, Kinds, never, never>, "rowsKind" | "kindsOf" | "contextOf">;
+
+  constructor(
+    model: KindListModel<Kind>,
+    spec: Pick<ReplicaListSpec<Kind, Kinds, never, never>, "rowsKind" | "kindsOf" | "contextOf">,
+  ) {
+    this.#model = model;
+    this.#spec = spec;
+  }
+
+  get reads(): ReadsState {
+    return this.#model.reads.state;
+  }
+
+  get definitions(): DefinitionReads {
+    return this.#model.definitions;
+  }
+
+  // What the page reads beside its rows.
+  #kinds(): Kinds {
+    const { items, store, definitions } = this.#model;
+
+    return this.#spec.kindsOf(items as unknown as readonly KubeObjectData[], store, definitions);
+  }
+
+  // The objects of the kind of the page, which the class of each page gives under the name of that kind.
+  protected rows(): KindObjects<never> {
+    const { key, store } = this.#model;
+
+    return { key, items: store.items as never[] };
+  }
+
+  clusters(): KindObjects<ClusterObject> {
+    return objectsOf(this.#kinds().clusters);
+  }
+
+  providerObjects(): ReadonlyMap<string, ProviderKindObjects> {
+    return providerObjectsOf(this.#kinds().templates);
+  }
+
+  objects(): ContextObjects {
+    return this.#spec.contextOf(this.reads, this.#kinds(), this.rows());
+  }
+
+  // The indexes that the list builds, once for each change of what they read, and not again for the details.
+  index(): ContextIndex {
+    return this.#model.indexOf(this.objects());
+  }
+
+  kinds(): (KindDescriptor & { readonly key: string })[] {
+    const { key, store } = this.#model;
+
+    return [{ ...this.#spec.rowsKind(store), key }, ...noticeKindsOf(this.#kinds(), store)];
+  }
+}
+
+// The details of a page: its drawer, the view of one object, over the reads of the page, which the page publishes while
+// it is mounted (SPEC-0009, P13; SPEC-0004, P16, P31). The list mounts this component with itself, whether the details
+// are open or closed. Called once for a page, by its module, never inside a render.
+export function replicaDetailsOf<Kind extends HostObject, Source extends ReplicaSource>(
+  sourceOf: (model: KindListModel<Kind>) => Source,
+  Drawer: ComponentType<DrawerProps & { readonly page: Source }>,
+): ComponentType<ReadsDetailsProps<Kind>> {
+  return observer(({ model, ...props }: ReadsDetailsProps<Kind>) => {
+    const [source] = useState(() => sourceOf(model));
+
+    useEffect(() => publishPageSource(source), [source]);
+
+    return <Drawer {...props} page={source} />;
+  });
 }
 
 // The Replicas (SPEC-0009, "The lists", Replicas): the available Machines of the desired, and in the tooltip every
@@ -301,13 +377,14 @@ const ReplicaList = observer(
 
     model.memo.sweep();
 
-    const shownOf = (object: Kind): Shown<Kind, Row> & { readonly cells: Cells } => {
-      const row = spec.rowOf(index, object, now, model.memo);
-
-      return { object, row, cells: spec.cellsOf(row) };
-    };
     // A row for every object that the list shows: under the filter by Cluster the others are not evaluated.
-    const rows = new Map(items.map((object) => [object.getId(), shownOf(object)] as const));
+    const rows = new Map(
+      items.map((object) => {
+        const row = spec.rowOf(index, object, now, model.memo);
+
+        return [object.getId(), { row, cells: spec.cellsOf(row) }] as const;
+      }),
+    );
     const ranks = versionRanks([...rows.values()].map(({ cells }) => cells.version.wanted ?? ""));
     const cellsOf = (object: Kind): Cells | undefined => rows.get(object.getId())?.cells;
     const notices = listNotices(
@@ -347,27 +424,12 @@ const ReplicaList = observer(
 
       [...names].find((name) => name.getAttribute(nameAttribute) === value)?.focus();
     };
-    // The object of the details that show its row, among those that the page read, whatever the filter by Cluster shows
-    // of them. A view over the reads of the page finds its object itself: the list evaluates none for it.
-    const drawerState: KindDrawerState<Shown<Kind, Row>> =
-      spec.details.from === "reads"
-        ? { state: "closed" }
-        : kindDrawerStateOf<Shown<Kind, Row>>(address, state, key, (namespace, name) => {
-            const object = read.find((item) => (item.getNs() ?? "") === namespace && item.getName() === name);
-
-            return object === undefined ? undefined : (rows.get(object.getId()) ?? shownOf(object));
-          });
-    const detailsProps = { address, close: () => details?.clear(), focusName };
-
     useKindListReads(model, {
       layoutKey,
       referenceIds,
-      // The rows, and the object of the details that show its row, which may not be one of them.
+      // The rows alone: the view of the details, whose object may be none of them, has a clock of its own.
       next: nextChangeOf(
-        [
-          ...[...rows.values()].map(({ row }) => row.status),
-          ...(drawerState.state === "shown" ? [drawerState.shown.row.status] : []),
-        ],
+        [...rows.values()].map(({ row }) => row.status),
         now,
       ),
     });
@@ -552,11 +614,13 @@ const ReplicaList = observer(
           renderTableHeader={spec.columns}
           renderTableContents={(object: Kind) => spec.columns.map(({ sortBy }) => viewOf(sortBy, object))}
         />
-        {spec.details.from === "reads" ? (
-          <spec.details.Drawer {...detailsProps} model={model} host={doors} />
-        ) : (
-          <spec.details.Drawer {...detailsProps} state={drawerState} />
-        )}
+        <spec.details
+          address={address}
+          close={() => details?.clear()}
+          focusName={focusName}
+          model={model}
+          host={doors}
+        />
       </div>
     );
   },

@@ -6,17 +6,16 @@
 // The sections of the details of a MachineDeployment (SPEC-0009, "The details", P7), as pure functions of its row, of
 // the index of the context and of the kinds of a provider that the view read: one content over the list of its page, in
 // the panel in the details of the host, and in the tree of its Cluster, whose nodes have a result of their own for each
-// object. They return identities, never the target of a link, which the caller gives.
+// object. What it shares with a MachineSet is in `replica-details.ts`. They return identities, never the target of a
+// link, which the caller gives.
 
-import { conditionViews, messageLines, subjectKindsOf } from "./cluster-details";
-import { deploymentSetsOf, machineRowOf } from "./context";
-import { machineCountsOf } from "./machine-counts";
+import { conditionViews, messageLines } from "./cluster-details";
+import { deploymentSetsOf } from "./context";
 import { revisionCell } from "./machine-set-cells";
 import { machineDeploymentStatusSection } from "./node-details";
-import { annotationOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
-import { clusterPlaceOf, failuresOf, permissionOf, referenceView, unreadWhy } from "./reference-sections";
+import { annotationOf, fieldsOf, labelOf, nameOf, namespaceOf } from "./objects";
+import { clusterPlaceOf, failuresOf, permissionOf, unreadWhy } from "./reference-sections";
 import {
-  clusterCell,
   countersOf,
   fractionOf,
   MACHINE_DEPLOYMENT_WORKERS,
@@ -24,41 +23,37 @@ import {
   TOPOLOGY_OWNED,
   versionsOf,
 } from "./replica-cells";
-import { counterRows, rolloutAfterOf, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
+import {
+  amountOf,
+  boundOf,
+  countersIn,
+  machinesCounted,
+  replicaSubjectTarget,
+  selectorOf,
+  templateOf,
+  written,
+} from "./replica-details";
+import { rolloutAfterOf, topologyRow, versionRows } from "./replica-sections";
 import { isCurrent, revisionOf } from "./revisions";
 import { addressOf } from "./tree-address";
 import { MACHINE_DEPLOYMENT_DETAIL_WORDS } from "./words";
 
 import type { KubeObjectData, MachineDeploymentObject, MachineSetObject } from "../status/index";
 import type { ConditionView, MessageLineView, SubjectTarget } from "./cluster-details";
-import type {
-  ContextIndex,
-  DeploymentSetRow,
-  InputState,
-  MachineDeploymentRow,
-  ProviderKindObjects,
-  StatusMemo,
-} from "./context";
+import type { DeploymentSetRow, InputState, MachineDeploymentRow } from "./context";
 import type { MachineCounts } from "./machine-counts";
 import type { RevisionCell } from "./machine-set-cells";
 import type { NodeStatusSection } from "./node-details";
-import type { ClusterPlace, ObjectReference, ReferenceResult, ReferenceSubject, Refused } from "./reference-sections";
-import type { ReplicaCounter, ReplicasSetBy } from "./replica-cells";
-import type { CounterRow, RolloutAfter, TemplateFields, TopologyRow, VersionRows } from "./replica-sections";
+import type { ClusterPlace, Refused } from "./reference-sections";
+import type { ReplicaCounter } from "./replica-cells";
+import type { ReplicaDetailsInput, ReplicaReplicas, ReplicaTemplate } from "./replica-details";
+import type { RolloutAfter, TopologyRow, VersionRows } from "./replica-sections";
 
 const CORE = "cluster.x-k8s.io";
 
-export interface MachineDeploymentDetailsInput {
-  // The index of the context of the view: of the page, of the read of one MachineDeployment, or of the tree.
-  readonly index: ContextIndex;
+export interface MachineDeploymentDetailsInput extends ReplicaDetailsInput {
+  // In the tree, the marks of its MachineSets and the counts of their Machines are those of the rows of the tree.
   readonly row: MachineDeploymentRow;
-  readonly now: number;
-  readonly memo: StatusMemo;
-  // The kinds of a provider that the view read, by `group/kind`, among them those that the templates name.
-  readonly kinds: ReadonlyMap<string, ProviderKindObjects> | undefined;
-  // In the tree, what it computed for each of its nodes, by the identity of the node: the marks of the MachineSets and
-  // the counts of the Machines are then those of the rows of the tree.
-  readonly statusOf?: (node: string) => ReferenceResult | undefined;
 }
 
 // Place ("The details", 3)
@@ -70,10 +65,7 @@ export interface MachineDeploymentPlace {
 }
 
 // Replicas ("The details", 4; P8)
-export interface MachineDeploymentReplicas {
-  readonly counters: readonly CounterRow[];
-  readonly setBy: ReplicasSetBy;
-}
+export type MachineDeploymentReplicas = ReplicaReplicas;
 
 // The strategy of a rollout (P9), its words and the lines of its tooltip.
 export interface RolloutStrategy {
@@ -129,16 +121,7 @@ export interface MachineDeploymentRollout {
 }
 
 // Template ("The details", 7; P11, P12)
-export interface MachineDeploymentTemplate {
-  readonly fields: TemplateFields;
-  // `spec.machineNaming.template` and `spec.deletion.order`, as written; undefined while unset.
-  readonly machineNames: string | undefined;
-  readonly deletionOrder: string | undefined;
-  readonly bootstrap: ObjectReference | undefined;
-  // The name of the data Secret, with no reference in its place: text, never read.
-  readonly dataSecretName: string | undefined;
-  readonly infrastructure: ObjectReference | undefined;
-}
+export type MachineDeploymentTemplate = ReplicaTemplate;
 
 // Remediation ("The details", 8), each word in its own row or line.
 export interface MachineDeploymentRemediation {
@@ -164,19 +147,6 @@ export interface MachineDeploymentDetails {
 // (api/core/v1beta2/machinedeployment_types.go:57; fact 5).
 const MAX_REPLICAS_ANNOTATION = "machinedeployment.clusters.x-k8s.io/max-replicas";
 
-function written(value: unknown): string | undefined {
-  return textOf(value) || undefined;
-}
-
-// A number or a percentage as written, the two forms of a limit of a rollout and of the remediations.
-function amountOf(value: unknown): string | undefined {
-  return typeof value === "number" ? String(value) : written(value);
-}
-
-function templateSpecOf(deployment: MachineDeploymentObject): Readonly<Record<string, unknown>> | undefined {
-  return fieldsOf(fieldsOf(fieldsOf(deployment.spec)?.template)?.spec);
-}
-
 // Place ("The details", 3)
 
 function placeSection({ index, row: { deployment, cluster } }: MachineDeploymentDetailsInput): MachineDeploymentPlace {
@@ -187,7 +157,7 @@ function placeSection({ index, row: { deployment, cluster } }: MachineDeployment
       labelOf(deployment, MACHINE_DEPLOYMENT_WORKERS.nameLabel),
       MACHINE_DEPLOYMENT_WORKERS.nameLabel,
     ),
-    selector: written(fieldsOf(deployment.status)?.selector),
+    selector: selectorOf(deployment),
   };
 }
 
@@ -203,10 +173,7 @@ const COUNTS: Readonly<Record<ReplicaCounter["label"], string>> = {
 
 function replicasSection({ deployment, cluster }: MachineDeploymentRow): MachineDeploymentReplicas {
   return {
-    counters: counterRows(
-      countersOf(deployment, "Machines").map(({ label, count }) => ({ label, count, tooltip: [COUNTS[label]] })),
-      "Machines",
-    ),
+    counters: countersIn(deployment, COUNTS),
     setBy: replicasSetByTopology(deployment, cluster, MACHINE_DEPLOYMENT_WORKERS),
   };
 }
@@ -255,18 +222,14 @@ function resultOf(input: MachineDeploymentDetailsInput, row: DeploymentSetRow): 
 
 // The Machines of some MachineSets, counted by their health (P10).
 function countsOf(input: MachineDeploymentDetailsInput, sets: readonly DeploymentSetRow[]): MachineCounts {
-  const { index, row, now, memo, statusOf } = input;
   const unread = sets.map(({ machines }) => machines).find((machines) => typeof machines === "string");
 
-  // The result of its node in the tree, else that of its row on the page of the Machines.
-  return machineCountsOf(
-    index,
-    namespaceOf(row.deployment) ?? "",
+  return machinesCounted(
+    input,
+    namespaceOf(input.row.deployment) ?? "",
     typeof unread === "string"
       ? unread
       : sets.flatMap(({ machines }) => (typeof machines === "string" ? [] : machines)),
-    (machine) =>
-      statusOf?.(addressOf(CORE, "Machine", nameOf(machine) ?? "")) ?? machineRowOf(index, machine, now, memo),
   );
 }
 
@@ -357,42 +320,14 @@ function rolloutSection(
   };
 }
 
-// Template ("The details", 7; P11, P12)
-
-function templateSection({ index, row, kinds }: MachineDeploymentDetailsInput): MachineDeploymentTemplate {
-  const { deployment, cluster } = row;
-  const spec = fieldsOf(deployment.spec);
-  const template = templateSpecOf(deployment);
-  const bootstrap = fieldsOf(template?.bootstrap);
-  const subject: ReferenceSubject = {
-    object: deployment,
-    cluster,
-    clusterWords: clusterCell(deployment, cluster).tooltip,
-    namespace: namespaceOf(deployment) ?? "",
-  };
-  const reference = referenceView(index, subject, kinds, bootstrap?.configRef);
-
-  return {
-    fields: templateFieldsOf(spec?.template),
-    machineNames: written(fieldsOf(spec?.machineNaming)?.template),
-    deletionOrder: written(fieldsOf(spec?.deletion)?.order),
-    bootstrap: reference,
-    // Only in the place of the reference, and never read (SPEC-0001, A3).
-    dataSecretName: reference === undefined ? written(bootstrap?.dataSecretName) : undefined,
-    infrastructure: referenceView(index, subject, kinds, template?.infrastructureRef),
-  };
-}
-
 // Remediation ("The details", 8; fact 8)
 
 function remediationSection(deployment: MachineDeploymentObject, sets: RolloutSets): MachineDeploymentRemediation {
   const words = MACHINE_DEPLOYMENT_DETAIL_WORDS;
-  const spec = fieldsOf(deployment.spec);
-  const most = amountOf(fieldsOf(spec?.remediation)?.maxInFlight);
-  const none = spec?.paused === true ? words.noneRemediatesPaused : words.noneRemediates;
+  const none = fieldsOf(deployment.spec)?.paused === true ? words.noneRemediatesPaused : words.noneRemediates;
 
   return {
-    bound: most === undefined ? words.noBound : most.endsWith("%") ? words.boundOfDesired(most) : words.bound(most),
+    bound: boundOf(deployment, words.boundOfDesired),
     who:
       sets.state === "pending" || sets.state === "not-read"
         ? undefined
@@ -417,7 +352,7 @@ export function machineDeploymentDetailsOf(input: MachineDeploymentDetailsInput)
     versions: versionRows(versionsOf(deployment, "Machines")),
     rollout,
     machines: typeof sets === "string" ? unreadSets(input, sets) : countsOf(input, sets),
-    template: templateSection(input),
+    template: templateOf(input, deployment, row.cluster),
     remediation: remediationSection(deployment, rollout.sets),
     conditions: conditionViews(row.conditions),
   };
@@ -432,9 +367,5 @@ export function deploymentSubjectTarget(
   kind: string,
   name: string,
 ): SubjectTarget {
-  const read =
-    subjectKindsOf("MachineSet").includes(kind) &&
-    sets.some((set) => namespaceOf(set) === namespace && nameOf(set) === name);
-
-  return read ? { form: "machine-set", namespace, name } : { form: "text" };
+  return replicaSubjectTarget({ kind: "MachineSet", objects: sets }, namespace, kind, name);
 }

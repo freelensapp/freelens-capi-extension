@@ -6,21 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { CAPTURE } from "../../../test/fixture-sets";
 import { host } from "../../../test/freelens-extensions";
 import { serve } from "../../../test/host-stores";
-import { objectsOfStates } from "../../../test/view-sources";
+import { keyOf, objectsOfStates, readsOf } from "../../../test/view-sources";
 import { parseDetailsAddress } from "../../common/views/details-address";
 import { holdProvidersRead } from "../reads/providers-read";
-import { KindDetailsDrawer, RowStatusView } from "./kind-details-drawer";
+import { KindDetailsDrawer, kindDrawerStateOf, RowStatusView } from "./kind-details-drawer";
 
 import type { Renderer as Sdk } from "@freelensapp/extensions";
 
 import type { ReactNode } from "react";
 
+import type { SourceOptions } from "../../../test/view-sources";
 import type { NodeStatusSection } from "../../common/views/node-details";
 
-// The shell of the details that a page shows from the row of its list (SPEC-0009, "Pull requests", 3). Its
-// states, their words, the object that is not there any more and the focus are cases of the pages that take it; these
-// are the case of its error boundary, with a planted error, and those of the Status section that the kinds draw alike,
-// whose rows are cases of the pages too.
+// The shell of the details that a page shows from the row of its list (SPEC-0009, "Pull requests", 3): its states and
+// their words, by the reads of the page; the object that is not there any more; its error boundary, with a planted
+// error; and the Status section that the kinds draw alike, whose rows are cases of the pages too. The focus is a case of
+// every page with a drawer.
 
 function broken(): never {
   throw new TypeError("the sections failed");
@@ -70,6 +71,100 @@ describe("an error in the sections of a kind (SPEC-0004, P15)", () => {
     expect(screen.getByText("the list")).toBeDefined();
     expect(screen.getByTestId("the-details")).toBeDefined();
     expect(screen.queryByTestId("the-details-view")).toBeNull();
+  });
+});
+
+describe("what the shell shows for the address of its page (SPEC-0004, P6, P25; SPEC-0009, The states that are not the happy one)", () => {
+  const OBJECTS = objectsOfStates(["healthy"]);
+  const SET = OBJECTS.find(({ kind }) => kind === "MachineSet");
+  const NAMESPACE = SET?.getNs() ?? "";
+  const NAME = SET?.getName() ?? "";
+  const REFUSED = { namespace: NAMESPACE, refused: true, message: "machinesets is forbidden" };
+
+  // The drawer over the reads of a page, which hold the MachineSets of the names given.
+  function shell(value: string, options: SourceOptions = {}, held: readonly string[] = [NAME]) {
+    const address = parseDetailsAddress(value);
+
+    return (
+      <KindDetailsDrawer
+        kind="MachineSet"
+        noun="MachineSets"
+        testId="the-details"
+        viewTestId="the-details-view"
+        address={address}
+        state={kindDrawerStateOf(address, readsOf(OBJECTS, options), keyOf("machineSets"), (namespace, name) =>
+          SET !== undefined && namespace === NAMESPACE && name === NAME && held.includes(name)
+            ? { object: SET as unknown as Sdk.K8sApi.KubeObject }
+            : undefined,
+        )}
+        close={vi.fn()}
+        focusName={vi.fn()}
+      >
+        {() => <p>the sections</p>}
+      </KindDetailsDrawer>
+    );
+  }
+
+  it("is nothing while the page has no address, and the object, with its sections, once its page read it", () => {
+    const { rerender } = render(shell(""));
+
+    expect(screen.queryByTestId("the-details")).toBeNull();
+    rerender(shell(`${NAMESPACE}/${NAME}`));
+    expect(within(screen.getByTestId("the-details-view")).getByText("the sections")).toBeDefined();
+    expect(screen.getByTestId("the-details").textContent).toContain(`MachineSet: ${NAME}`);
+  });
+
+  it.each<[string, string, string, SourceOptions]>([
+    [
+      "an address that names no object, as written",
+      "no-slash",
+      'The address names no MachineSet: the value of details is "no-slash", which is not <namespace>/<name>.',
+      {},
+    ],
+    [
+      "a namespace that the filter does not select",
+      "elsewhere/a-set",
+      "The namespace elsewhere is not selected in the namespace filter, so the page has not read it.",
+      {},
+    ],
+    [
+      "a namespace held back after a read that failed",
+      `${NAMESPACE}/${NAME}`,
+      `The MachineSets of the namespace ${NAMESPACE} could not be read, and are held back until a load of them ends well.`,
+      { failures: { machineSets: [REFUSED] } },
+    ],
+    [
+      "an object that its namespace, which was read, does not hold",
+      `${NAMESPACE}/${NAME}`,
+      `No MachineSet ${NAMESPACE}/${NAME} is in the namespace ${NAMESPACE}, which was read.`,
+      {},
+    ],
+  ])("says %s", (_which, value, words, options) => {
+    render(shell(value, options, []));
+
+    expect(screen.getByRole("status").textContent).toBe(words);
+    expect(screen.queryByTestId("the-details-view")).toBeNull();
+  });
+
+  it("is the spinner while the objects of the namespace load", () => {
+    render(shell(`${NAMESPACE}/${NAME}`, { pending: ["machineSets"] }, []));
+
+    expect(within(screen.getByTestId("the-details")).getByTestId("capi-details-spinner")).toBeDefined();
+  });
+
+  it("keeps an object that is not there any more, with a line that says so, and nothing of it for another address", () => {
+    const { rerender } = render(shell(`${NAMESPACE}/${NAME}`));
+
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    rerender(shell(`${NAMESPACE}/${NAME}`, {}, []));
+    expect(screen.getByTestId("capi-details-gone").textContent).toBe(
+      "This MachineSet is not there any more: what it showed is kept until the details close.",
+    );
+    expect(screen.getByText("the sections")).toBeDefined();
+
+    rerender(shell(`${NAMESPACE}/another`, {}, []));
+    expect(screen.queryByTestId("the-details-view")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-found")).toBeDefined();
   });
 });
 
