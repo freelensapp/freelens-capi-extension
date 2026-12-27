@@ -923,7 +923,7 @@ export const ClusterClassView = observer(({ source, namespace, name, host, metad
   const classes = source.kinds().filter((kind) => kind.key === classesKey);
   const links: ClusterClassLinks = {
     // A name in a message of a class opens nothing: its templates open from their rows.
-    messages: NO_LINKS,
+    messages: { ...NO_LINKS, openProvider: host.openProvider },
     renderTemplate: (template) => (
       <HostTemplate
         template={template}

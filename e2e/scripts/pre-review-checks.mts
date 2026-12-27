@@ -519,6 +519,15 @@ export function titleNames(title: string, name: string): boolean {
   return name !== "" && (trimmed === name || trimmed.endsWith(`: ${name}`));
 }
 
+// The parameters of the address that hold a value, by name: one with an empty value, which the host leaves in an address,
+// is not set. The details of the host stand there twice, under their own name and as `kubeDetails` (`readOpened`), and
+// are named once.
+function parametersSet({ params }: Opened): string[] {
+  return Object.keys(params)
+    .filter((param) => param !== "kube-details" && params[param] !== "")
+    .sort();
+}
+
 // Whether what opened is the object that the reference named, with no state of an object that is not found (P10; F17).
 export function openedProblems(where: string, reference: Reference, opened: Opened): string[] {
   const name = `${where}: the reference "${reference.text}"`;
@@ -604,8 +613,36 @@ export function openedProblems(where: string, reference: Reference, opened: Open
               `${name} opened ${opened.page} "${opened.treeTitle ?? ""}" of ${opened.params.cluster ?? "no Cluster"}, not the tree of ${target}`,
             ];
       }
-      case "page":
-        return opened.page === "clusters" ? [] : [`${name} opened ${opened.page}, not the page of the Clusters`];
+      // The page of the Clusters, for `page` alone; the page of a kind, for `page:<id of the page>`, with no parameter of
+      // any page set, neither a filter nor details (SPEC-0016, P14).
+      case "page": {
+        if (target === "") {
+          return opened.page === "clusters" ? [] : [`${name} opened ${opened.page}, not the page of the Clusters`];
+        }
+
+        const set = parametersSet(opened);
+
+        return opened.page === target && set.length === 0
+          ? []
+          : [
+              `${name} opened ${opened.page} with ${set.length === 0 ? "no parameter" : `the parameter ${set.join(", ")}`}, not the page ${target} with none`,
+            ];
+      }
+      // The details of that provider over the list of the page of the providers, by their title, which is its manifest
+      // label alone, and no other parameter: the link beside the cause Controller not available, in the details of a
+      // node of the tree too, since a provider is no node of one (SPEC-0016, P14).
+      case "provider": {
+        const others = parametersSet(opened).filter((param) => param !== "details");
+
+        return opened.page === "providers" &&
+          opened.params.details === target &&
+          opened.title === target &&
+          others.length === 0
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with ${others.length === 0 ? "no other parameter" : `the parameter ${others.join(", ")}`}, not the provider ${target}`,
+            ];
+      }
       // The details of that Machine over the list of the page of the Machines, by their title (SPEC-0008, "Changes to
       // the approved specs").
       case "machine":

@@ -1526,9 +1526,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
 
       // Tab from the title of the ring of the Clusters through every door of the page, in the order of P14: the panels,
-      // the counts of "Why" and its button, the names, the parts and the button of "What is changing", the counts of
-      // the providers, the buttons of the filter, and the list of the host. The namespace filter of the header, before
-      // the panels, is a select of the host that the walk does not enter, and the list of the host ends it.
+      // the counts of "Why" and its button, the names, the parts and the button of "What is changing", the title of the
+      // part of the providers with the label and the count of each (SPEC-0016, P14), the buttons of the filter, and the
+      // list of the host. The namespace filter of the header, before the panels, is a select of the host that the walk
+      // does not enter, and the list of the host ends it.
       await openOverview();
       await overview.locator("h5").first().click();
       await overview.getByTestId("capi-overview-panel-Cluster-title").focus();
@@ -1549,6 +1550,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           );
         });
       const walked = [await partOf()];
+      // The doors of the part of the providers that the walk goes through: its title, then the label of each provider,
+      // and the count of its Clusters where it is counted.
+      const ofProviders: string[] = [];
 
       for (let press = 0; press < 150 && walked[walked.length - 1] !== "list"; press += 1) {
         await keyboard.press("Tab");
@@ -1556,6 +1560,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         const part = await partOf();
 
         if (part !== walked[walked.length - 1]) walked.push(part);
+        if (part === "capi-overview-providers") {
+          ofProviders.push(await frame.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "none"));
+        }
       }
       console.log(`step 5, the doors by the keyboard: ${walked.join(", ")}`);
       expect(walked).toEqual([
@@ -1566,6 +1573,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         "filter",
         "list",
       ]);
+      expect(ofProviders[0]).toBe("capi-overview-providers-title");
+      expect(ofProviders.filter((door) => door === "capi-overview-provider-label")).toHaveLength(PROVIDERS.length);
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,

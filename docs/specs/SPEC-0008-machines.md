@@ -2396,3 +2396,8 @@ in a light theme; the others ran after it ("The planted runs", above).
     node, which has no such row (SPEC-0013, P12, "Notes and deviations");
   - the parameter `drain-rule` and the row Drain rules come with the fourth pull
     request of SPEC-0013.
+- Amended by SPEC-0016, P14, with its third pull request, as its "Changes to the
+  approved specs" says, for P1: in the Status section of a Machine, wherever its
+  details open, the cause Controller not available has a link beside it, "Open
+  the provider", which opens the details of that provider on the page of the
+  providers.

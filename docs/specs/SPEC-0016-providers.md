@@ -795,3 +795,81 @@ that each column sorts by.
 No case holds that the rows of a cluster that does not serve the Clusters at
 `v1beta2` ignore a read of the providers that another view holds: that read has
 no source there, so there is nothing to ignore.
+
+Decided while implementing the third pull request, under the delegation for M2:
+
+- **The names of the image pull Secrets** (P9, P10) take a copy control, as
+  every Secret, and those of the additional Deployments none: P10 names the
+  Secrets and not them.
+- **The patches** (P9) are one row, "Patches", the sum of `manifestPatches` and
+  `patches`: the two are one thing to who reads a number.
+- **The name of an argument** (P9) ends at an "=" that a user wrote in it: the
+  operator writes an argument as its name, "=" and its value, so what follows is
+  a value too. A container whose entry names no argument and no environment
+  variable keeps its row, with its name alone. A name that starts with an "="
+  names nothing and is left out.
+- **Preflight checks absent while another of the four is written** (P7) has no
+  line in the table: it reads "Not written.", with no reason, since none is
+  known.
+- **Where the work stopped** (P7) is said by the order of the four and by their
+  marks. No sentence says it, since P7 has no words for it.
+- **The core while the Clusters are not counted** ("The details", 6; P11) reads
+  N/A with why, as its column does, and not "Every Cluster". It does not wait
+  for a read that has not ended, since its answer needs no Cluster.
+- **The core lists no Cluster**, also where they are few: "Every Cluster" opens
+  their page.
+- **The page of a kind** (P8) is found by the group and the kind, in one table,
+  `src/common/views/kind-pages.ts`. A kind of another group with the name of one
+  that has a page is text. So is the kind of a control plane of a provider other
+  than those of `customResources`: the page of the control planes lists only the
+  objects of it that a Cluster names, not the kind (SPEC-0011, P1).
+- **"Open the provider"** (P14) is a line of the details alone. The tooltip of a
+  cell and a row of the tree keep their words, since neither takes a click on a
+  link.
+- **The title of the part "Providers"** (P14) is one button, its count included,
+  as the titles of the panels of the overview are.
+- **A click on a row of that part** (P14) opens the details of the provider also
+  where its Clusters are not counted, where before it did nothing. The label
+  looks as the names of the Clusters do there, and keeps its ellipsis where it
+  is cut.
+- **The details of a Cluster** can show "Open the provider" twice (P14), for the
+  Cluster and for the class of its topology, each beside its own cause.
+- **`provider` and `page:<id>`** (P14) are judged wrong when any other parameter
+  of the address has a value, whatever its name, so that a filter that a later
+  page takes is covered too.
+- **What stands more than once in an object of the operator** (P7, P9): two
+  entries of one container are one row, with the names of both, since the
+  operator applies both; the names of arguments, of environment variables and of
+  image pull Secrets show each once; and of two conditions of one type among the
+  four, the first has the row, and the other is among the other conditions.
+- **`fetchConfig`** (P9) says a word for each of the three ways that is written,
+  also with an empty value: that the member is there is all that is read of it.
+- **The settings of P9** stand under a title of their own, "Settings", after the
+  other conditions, so that they do not read as a part of those.
+- **The time of `Available`** ("The details", 2) stands in its cell, with its
+  status and its reason.
+- **Watched namespace** ("The details", 4) is a second line in the cell of the
+  namespace of its entry, where it is set, and no column. A field that an entry
+  or a definition leaves out reads "-".
+- **No Deployment beside an object of the operator** (P11): where the
+  Deployments were not read whole, Controller says so first, with the namespaces
+  and the permission, also when the object gives the controller; and then the
+  words of the column, where the object does not give it.
+- **Why a section has no row** is text and not a tooltip ("The details"); in
+  Clusters it follows the word of the column, "0" or "N/A".
+- **A copy control** (P10) copies the text that it stands beside, as
+  "Secret <namespace>/<name>".
+- **An error in a section** takes that section alone, and each object of the
+  operator has its own; the section is drawn again as soon as the row of the
+  provider or the reads of the Clusters change.
+- **`contractsOf` and `contractsReported`** are in `provider-rows.ts` and not in
+  `provider-details.ts`, which would otherwise import the cells of the list and
+  be imported by them. The column Clusters and the section Clusters read one
+  function, `servedClustersOf` of `provider-cells.ts`.
+
+The step of `controllers.tests.ts` presses "Open the provider" in the details of
+a Cluster. No session of the third pull request opens the sections Install and
+upgrade and Inventory with an object in them, since the objects of the operator
+and the entries of the session come with the fourth: the unit cases hold them
+until then. The widths of the tables of the details were not measured in
+Freelens when this was written.

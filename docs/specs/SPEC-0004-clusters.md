@@ -3484,3 +3484,10 @@ No question is open.
   Cluster with a check and with no worker has the section Workers for that door
   (SPEC-0013, P12, "Notes and deviations"). The door of the drain rules comes
   with the fourth pull request of SPEC-0013.
+- Amended by SPEC-0016, P14, with its third pull request, as its "Changes to the
+  approved specs" says, for P6 and P12: in the details of a Cluster, and in
+  their panel, the cause of freshness Controller not available has a link beside
+  it, "Open the provider", which opens the details of that provider on the page
+  of the providers. So has the same cause of the ClusterClass of the topology.
+  The words of the cause do not change, and the tooltip of a cell of the list
+  has no link, since a tooltip takes no click.

@@ -470,7 +470,8 @@ describe("the Condition (The lists, Condition)", () => {
     expect(cellsOf("healthy").health).toMatchObject({ mark: { word: "Healthy", tone: "ok" }, lines: [], stale: [] });
     expect(cellsOf("paused").health).toMatchObject({ lines: [], stale: [{ cause: "Paused" }] });
     expect(cellsOf("healthy", { providers }).health.stale).toMatchObject([
-      { cause: "Controller not available", readOnce: CAPTURE },
+      // With the provider that the link beside the cause opens (SPEC-0016, P14).
+      { cause: "Controller not available", readOnce: CAPTURE, provider: "cluster-api" },
     ]);
   });
 });

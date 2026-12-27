@@ -16,6 +16,7 @@ import {
   inventoryEntry,
   operatorOfVersions,
   providerDeployment,
+  REFUSAL,
   source as readSource,
 } from "../../../test/provider-sources";
 import { conditionsOf, statusOf } from "../status/index";
@@ -1067,6 +1068,41 @@ function entry(namespace: string, version?: string) {
   return inventoryEntry(DOCKER, namespace, version === undefined ? {} : { version });
 }
 
+describe("why an object that names a provider could be there and not be known (SPEC-0016, P11)", () => {
+  const rowOf = (inventory: ProviderSource, operator: ProviderSource) =>
+    providerRows({
+      definitions: { state: "read", items: [] },
+      providers: {
+        sources: [readSource("deployments", [providerDeployment("m", "ns", DOCKER, "True")]), operator],
+        inventory,
+      },
+      controllers: { state: "given", record: {} },
+      clusters: [],
+      machines: [],
+    })[0];
+  const held = { state: "held", failures: [REFUSAL] } as const;
+
+  it("is said of the inventory alone, of the kinds of the operator alone, and of both", () => {
+    const inventory = rowOf(readSource("inventory", [], held), readSource("InfrastructureProvider", []))?.unread;
+    const operator = rowOf(readSource("inventory", []), readSource("InfrastructureProvider", [], held))?.unread;
+
+    expect(inventory?.inventory).toHaveLength(1);
+    expect(inventory).toEqual({
+      inventory: inventory?.records,
+      operator: [],
+      records: inventory?.records,
+      deployments: [],
+    });
+    expect(operator?.operator).toHaveLength(1);
+    expect(operator).toEqual({
+      inventory: [],
+      operator: operator?.records,
+      records: operator?.records,
+      deployments: [],
+    });
+  });
+});
+
 describe("every object that names a provider (SPEC-0016, P1)", () => {
   it("is kept, the entries and the objects of the operator in the order of their namespaces", () => {
     const row = dockerRow({
@@ -1080,13 +1116,13 @@ describe("every object that names a provider (SPEC-0016, P1)", () => {
 
   it("gives its plain fields: those of an entry, those of an object of the operator with the outcome of the model, and the reason and the time of a Deployment", () => {
     const conditions = ["Ready", "ProviderInstalled", "PreflightCheckPassed"].map((type) => ({ type, status: "True" }));
-    const object = operatorOfVersions(
-      "InfrastructureProvider",
-      "docker",
-      "capd-system",
-      { installed: "v1.14.3", wanted: "v1.14.4" },
-      conditions,
-    );
+    const versions = { installed: "v1.14.3", wanted: "v1.14.4" };
+    const given = operatorOfVersions("InfrastructureProvider", "docker", "capd-system", versions, conditions);
+    const object = {
+      ...given,
+      spec: { version: versions.wanted, deployment: { replicas: 2 } },
+      status: { ...(given.status as object), observedGeneration: 4 },
+    } as KubeObjectData;
     const row = dockerRow({
       entries: [
         inventoryEntry(DOCKER, "capd-system", {
@@ -1134,6 +1170,8 @@ describe("every object that names a provider (SPEC-0016, P1)", () => {
         installed: "v1.14.3",
         wanted: "v1.14.4",
         contract: "v1beta2",
+        observedGeneration: 4,
+        options: [{ id: "replicas", name: "Replicas set", lines: ["2"], copy: false }],
       },
     ]);
     expect(row.operators[0]?.status.health.health).toBe("Healthy");

@@ -15,6 +15,7 @@ import {
 } from "../../e2e/scripts/pre-review-catalog.mts";
 import { entryBeforeOpening, extensionName, extensionPageAddress } from "../../integration/__tests__/extension-pages";
 import { host } from "../../test/freelens-extensions";
+import { KIND_PAGES, kindPageOf } from "../common/views/kind-pages";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
 import { ClusterResourceSet } from "./api/cluster-resource-set/cluster-resource-set-v1beta2";
@@ -1344,6 +1345,30 @@ describe("the registrations of the renderer", () => {
         },
       ],
     ]);
+  });
+
+  it("open the details of a provider on the page of the providers through its parameter details alone, and the page of a kind with no parameter (SPEC-0016, P14)", () => {
+    host.navigateExtension.mockClear();
+    viewDoors(extension()).openProvider("control-plane-kubeadm");
+    viewDoors(extension()).openPage("machine-sets");
+
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [PROVIDERS_PAGE, { details: "control-plane-kubeadm" }],
+      // No parameters given: the host builds the address of the page alone.
+      [MACHINE_SETS_PAGE, undefined],
+    ]);
+  });
+
+  it("have a page registered for every kind that the details of a provider link, and a link for every kind of customResources (SPEC-0016, P14)", () => {
+    const renderer = extension();
+    const pages = renderer.clusterPages.map((page) => page.id);
+
+    for (const [kind, page] of Object.entries(KIND_PAGES)) expect(pages, kind).toContain(page);
+    expect(
+      renderer.customResources
+        .filter((model) => kindPageOf((model.apiBase ?? "").split("/")[2], model.kind ?? "") === undefined)
+        .map((model) => model.kind),
+    ).toEqual([]);
   });
 
   // The history of the host adds an address that holds an empty parameter once more without it, so a way to the tree

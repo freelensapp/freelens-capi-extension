@@ -307,7 +307,19 @@ else:
   Clusters that each provider serves, through two stores of the extension's own,
   built with the API that the host registered for each kind and never
   registered, since no list layout loads them there (SPEC-0016, "The reads";
-  `src/renderer/reads/served-clusters-read.ts`);
+  `src/renderer/reads/served-clusters-read.ts`).
+  The details of a provider read nothing more: their sections are pure functions
+  over its row, `src/common/views/provider-details.ts`, drawn by
+  `src/renderer/details/provider-details.tsx`. The settings of an object of the
+  operator come from the closed list of one module,
+  `src/common/views/operator-settings.ts`, the one that reads the spec of these
+  objects but for its version (SPEC-0016, P9), and the page that lists a kind
+  from one table, `src/common/views/kind-pages.ts` (SPEC-0016, P8). The
+  Deployment of a controller is a link to the details of the host, and no object
+  of the operator, no entry of the inventory, no Secret and no ConfigMap is a
+  link (SPEC-0016, P10). The views reach these details, and the page of a kind
+  with no parameter, through two members of `ViewHost`, `openProvider` and
+  `openPage`, which `viewDoors` makes as it makes the others (SPEC-0016, P14);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives, and, for an IPAM pool
   whose definition carries no such label, at its storage version when it is

@@ -3404,3 +3404,18 @@ The word `owner` asks for no `health-check` in the same way. The view of one
 object that the details of a MachineDeployment and of a MachineSet share, and
 their drawer, serve the MachineHealthChecks too, for which a page names no
 template (SPEC-0013, "Notes and deviations").
+
+Amended by SPEC-0016, P14, with its third pull request, as its "Changes to the
+approved specs" says, for P10: the grammar of `data-capi-opens` has two words
+more, which the walk judges:
+
+- `provider`, with the manifest label of a provider, on the link "Open the
+  provider" beside the cause Controller not available: the page `providers`, its
+  parameter `details` at the value, no other parameter, the label alone for the
+  title;
+- `page`, with the id of a page, on a kind of the details of a provider: that
+  page, with no parameter. `page` with no value stays the page of the Clusters.
+
+P10 lets no button of the tree say the word of another page. "Open the provider"
+in the details of a node is the exception, since a provider is no node of a
+tree.

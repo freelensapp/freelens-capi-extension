@@ -27,12 +27,14 @@
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
+import { operatorSettingsOf } from "./operator-settings";
 import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
 import { readOnceWords, TIME } from "./read-state";
-import { PROVIDER_WORDS } from "./words";
+import { PROVIDER_DETAILS_WORDS, PROVIDER_WORDS } from "./words";
 
 import type { ContractVersion } from "../parsers/contract-label";
 import type { ConditionsResult, ControllerAvailability, KubeObjectData, ObjectStatus } from "../status/index";
+import type { OperatorSetting } from "./operator-settings";
 import type { ProviderSource, ProvidersObjects } from "./providers";
 
 // The types of the providers, in the order of `clusterctl` (C2; R2.87).
@@ -233,7 +235,8 @@ export interface ProviderInventoryEntry {
 
 // An object of the operator that names a provider (SPEC-0016, P1): its identity, the outcome of the model (SPEC-0003,
 // P14) with the conditions that it read, their messages cut by `shownMessage` (SPEC-0016, P7), the status of its
-// `Ready`, and the plain fields of its versions and of its contract. No other field of its spec is here (SPEC-0016, P9).
+// `Ready`, the plain fields of its versions and of its contract, the generation that the operator observed, and the
+// settings of its spec that the closed list of P9 names. No other field of its spec is here.
 export interface ProviderOperatorObject {
   readonly kind: string;
   readonly name: string;
@@ -245,6 +248,8 @@ export interface ProviderOperatorObject {
   readonly installed: string | undefined;
   readonly wanted: string | undefined;
   readonly contract: string | undefined;
+  readonly observedGeneration: number | undefined;
+  readonly options: readonly OperatorSetting[];
 }
 
 // What records a provider (SPEC-0016, P3), in the order of its table: never who installed it, which no object says.
@@ -289,8 +294,14 @@ export interface ProviderRow {
   readonly contracts: readonly ContractVersion[];
   readonly controller: ProviderController;
   // Why an object that names it could be there and not be known (SPEC-0016, P11), a sentence for each reason, none where
-  // the sources were read whole: of the kinds of the operator alone, and of those kinds and the inventory.
-  readonly unread: { readonly operator: readonly string[]; readonly records: readonly string[] };
+  // the sources were read whole: of the kinds of the operator alone, of the inventory alone, of both, and of the
+  // Deployments, which record nothing.
+  readonly unread: {
+    readonly operator: readonly string[];
+    readonly inventory: readonly string[];
+    readonly records: readonly string[];
+    readonly deployments: readonly string[];
+  };
   // The Deployments that carry its label, the source of the column Controller with its objects of the operator; and
   // whether the two disagree, as a Deployment scaled to none while an object of the operator reads `Ready`.
   readonly deployments: readonly ProviderDeploymentLine[];
@@ -512,6 +523,8 @@ function operatorObjectOf(object: KubeObjectData, now: number): ProviderOperator
     installed: textOf(status?.installedVersion) || undefined,
     wanted: textOf(fieldsOf(object.spec)?.version) || undefined,
     contract: textOf(status?.contract) || undefined,
+    observedGeneration: countOf(status?.observedGeneration),
+    options: operatorSettingsOf(object.spec, namespaceOf(object) ?? ""),
   };
 }
 
@@ -567,7 +580,12 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
   const recorders = recordersOf(input.providers);
   const unread = {
     operator: unreadOf(recorders.operator, input),
+    inventory: unreadOf(recorders.inventory, input),
     records: unreadOf([...recorders.inventory, ...recorders.operator], input),
+    deployments: unreadOf(
+      input.providers.sources.filter((source) => source.feeds === "deployments"),
+      input,
+    ),
   };
   const rows = [...labels].map((label): ProviderRow => {
     // Every entry and every object of the operator that names the label, never the first alone (SPEC-0016, P1).
@@ -962,7 +980,7 @@ export function kindsWords(row: ProviderRow): { readonly text: string; readonly 
         text: String(row.kinds.kinds.length),
         tooltip: row.kinds.kinds.map(
           (kind) =>
-            `${kind.kind} of ${kind.group}, served ${kind.served.join(", ") || "at no version"}, stored ${kind.storage ?? "at no version"}`,
+            `${kind.kind} of ${kind.group}, served ${kind.served.join(", ") || PROVIDER_DETAILS_WORDS.atNoVersion}, stored ${kind.storage ?? PROVIDER_DETAILS_WORDS.atNoVersion}`,
         ),
       };
     case "na":
@@ -991,6 +1009,24 @@ export function contractWords(row: ProviderRow): { readonly text: string; readon
         : "No definition of this provider declares a contract.",
     ],
   };
+}
+
+// The contracts that the objects of the operator of a provider report and that none of its definitions declares, each
+// once (SPEC-0016, P7, fact 4).
+export function contractsReported({ contracts, operators }: ProviderRow): string[] {
+  const declared: readonly string[] = contracts;
+
+  return [
+    ...new Set(
+      operators.flatMap(({ contract }) => (contract === undefined || declared.includes(contract) ? [] : [contract])),
+    ),
+  ];
+}
+
+// The contracts of a provider, those declared and then those reported alone, as the search of the list matches them
+// (SPEC-0016, P6).
+export function contractsOf(row: ProviderRow): string[] {
+  return [...row.contracts, ...contractsReported(row)];
 }
 
 // What an object of the operator says of its version, in words (SPEC-0016, P2).
@@ -1081,14 +1117,14 @@ export function controllerSourceLines(row: ProviderRow): string[] {
   return [
     ...row.deployments.map(
       (deployment) =>
-        `${deploymentWords(deployment)}: Available ${deployment.available ?? "not written"}, ${deployment.availableReplicas} available ${deployment.availableReplicas === 1 ? "replica" : "replicas"}${deployment.noReplicaRuns ? ", no replica runs" : ""}`,
+        `${deploymentWords(deployment)}: Available ${deployment.available ?? PROVIDER_WORDS.notWritten}, ${deployment.availableReplicas} available ${deployment.availableReplicas === 1 ? "replica" : "replicas"}${deployment.noReplicaRuns ? ", no replica runs" : ""}`,
     ),
     ...row.operators.map((object) => {
       const { health } = object.status.health;
 
-      return `${object.kind} ${object.namespace}/${object.name}: Ready ${object.ready ?? "not written"}, ${health === "none" ? "N/A" : health}`;
+      return `${object.kind} ${object.namespace}/${object.name}: Ready ${object.ready ?? PROVIDER_WORDS.notWritten}, ${health === "none" ? "N/A" : health}`;
     }),
-    ...(row.disagree ? ["The Deployments and the object of the Cluster API Operator do not agree."] : []),
+    ...(row.disagree ? [PROVIDER_WORDS.disagree] : []),
   ];
 }
 

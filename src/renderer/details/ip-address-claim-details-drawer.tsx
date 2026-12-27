@@ -32,9 +32,12 @@ export const ipAddressClaimDrawerStateOf = kindDrawerStateOf<ShownIPAddressClaim
 export type IPAddressClaimDetailsDrawerProps = Pick<
   KindDetailsDrawerProps<ShownIPAddressClaim>,
   "address" | "state" | "close" | "focusName"
->;
+> & {
+  // The way to the details of a provider, for the cause Controller not available (SPEC-0016, P14).
+  readonly openProvider: (label: string) => void;
+};
 
-export function IPAddressClaimDetailsDrawer(props: IPAddressClaimDetailsDrawerProps) {
+export function IPAddressClaimDetailsDrawer({ openProvider, ...props }: IPAddressClaimDetailsDrawerProps) {
   return (
     <KindDetailsDrawer
       {...props}
@@ -43,7 +46,7 @@ export function IPAddressClaimDetailsDrawer(props: IPAddressClaimDetailsDrawerPr
       testId={DETAILS_TEST_ID}
       viewTestId={`${DETAILS_TEST_ID}-view`}
     >
-      {({ row }) => <RowStatusView section={ipAddressClaimStatusSection(row)} />}
+      {({ row }) => <RowStatusView section={ipAddressClaimStatusSection(row)} openProvider={openProvider} />}
     </KindDetailsDrawer>
   );
 }

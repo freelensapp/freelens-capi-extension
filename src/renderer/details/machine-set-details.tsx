@@ -447,6 +447,7 @@ export const { View: MachineSetView, SourcedView: SourcedMachineSetView } = repl
       openCluster: host.openCluster,
       openNode: links.openNode,
       openMachineDeployment: host.openMachineDeployment,
+      openProvider: host.openProvider,
     },
   }),
   ownerName: ownerNameOf,

@@ -64,6 +64,7 @@ import {
   SEARCH,
   useKindListReads,
 } from "./kind-list";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -203,10 +204,11 @@ interface ClusterResourceSetsListProps {
   readonly setStore: PageStore;
   readonly details: DetailsParam | undefined;
   readonly cluster: ClusterParam | undefined;
+  readonly extension: Renderer.LensExtension;
 }
 
 // The list of the ClusterResourceSets, from the store of the host for them at v1beta2.
-const ClusterResourceSetsList = observer(({ setStore, details, cluster }: ClusterResourceSetsListProps) => {
+const ClusterResourceSetsList = observer(({ setStore, details, cluster, extension }: ClusterResourceSetsListProps) => {
   const [model] = useState(() => new KindListModel<ClusterResourceSet>(setStore));
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
@@ -273,6 +275,8 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster }: Cluste
   const header = !ready ? "none" : notices.notCounted || untold ? "not-counted" : "count";
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
+  // The details of a provider, from the cause Controller not available in the details of a set (SPEC-0016, P14).
+  const { openProvider } = viewDoors(extension);
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -471,21 +475,23 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster }: Cluste
         state={drawerState}
         close={() => details?.clear()}
         focusName={focusName}
+        openProvider={openProvider}
       />
     </div>
   );
 });
 
 export interface ClusterResourceSetsPageProps extends Common.Types.PageComponentProps {
-  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"). Nothing of the list opens
-  // another view yet: the details of the third pull request do.
+  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
+  // details of a provider from those of a set. Nothing else opens another view yet: the details of the third pull
+  // request do.
   readonly extension: Renderer.LensExtension;
 }
 
 // The page of the ClusterResourceSets: the list once the cluster serves them at v1beta2, else the state that says why
 // not (SPEC-0004, P20). The list is keyed by the identity of the store of the sets, so that a store that the host
 // replaces starts a new list.
-export const ClusterResourceSetsPage = observer(({ params }: ClusterResourceSetsPageProps) => {
+export const ClusterResourceSetsPage = observer(({ params, extension }: ClusterResourceSetsPageProps) => {
   const state = availability();
   const setStore = state.state === "list" ? storeOfModel(ClusterResourceSet) : undefined;
   const details = params.details as DetailsParam | undefined;
@@ -494,5 +500,13 @@ export const ClusterResourceSetsPage = observer(({ params }: ClusterResourceSets
   if (state.state !== "list") return <NotListedState availability={state} />;
   // The host registers the store of an API with the API: until then, it is still checking.
   if (setStore === undefined) return <NotListedState availability={{ state: "checking" }} />;
-  return <ClusterResourceSetsList key={storeKey(setStore)} setStore={setStore} details={details} cluster={cluster} />;
+  return (
+    <ClusterResourceSetsList
+      key={storeKey(setStore)}
+      setStore={setStore}
+      details={details}
+      cluster={cluster}
+      extension={extension}
+    />
+  );
 });

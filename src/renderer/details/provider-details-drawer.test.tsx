@@ -12,6 +12,7 @@ import {
   providersOf,
   source,
 } from "../../../test/provider-sources";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { controllersOf } from "../../common/views/context";
 import { providerRows } from "../../common/views/provider-rows";
 import { holdProvidersRead } from "../reads/providers-read";
@@ -21,10 +22,11 @@ import type { KubeObjectData } from "../../common/status/index";
 import type { ProviderDrawerState } from "../../common/views/provider-details";
 import type { ProviderRow, ProvidersNotice } from "../../common/views/provider-rows";
 
-// The drawer of a provider (SPEC-0016, "The details"): its states, the Summary (1), and its focus. The words of each
-// value are cases of `provider-rows.test.ts` and of `provider-details.test.ts`; that the page opens it, those of
-// `providers-page.test.tsx`.
+// The drawer of a provider (SPEC-0016, "The details"): its states, the Summary (1), the sections after it, and its focus.
+// What each section draws is of `provider-details.test.tsx`; the words of each value are cases of `provider-rows.test.ts`
+// and of `provider-details.test.ts`; that the page opens it, those of `providers-page.test.tsx`.
 
+const SERVED = { clusters: { state: "read" }, machines: { state: "read" } } as const;
 const LABEL = "infrastructure-docker";
 const CORE = "cluster-api";
 const NOTICE: ProvidersNotice = {
@@ -103,7 +105,7 @@ function drawn(state: ProviderDrawerState) {
   const close = vi.fn();
   const focusName = vi.fn();
   const element = (next: ProviderDrawerState) => (
-    <ProviderDetailsDrawer state={next} close={close} focusName={focusName} />
+    <ProviderDetailsDrawer state={next} served={SERVED} host={viewHostOfMocks()} close={close} focusName={focusName} />
   );
   const view = render(element(state));
 
@@ -191,7 +193,11 @@ describe("the Summary (SPEC-0016, The details, 1)", () => {
     const row = rowOf(LABEL);
     const why = "The InfrastructureProviders could not be read over the whole cluster.";
 
-    drawn({ state: "shown", label: LABEL, row: { ...row, unread: { operator: [why], records: [why] } } });
+    drawn({
+      state: "shown",
+      label: LABEL,
+      row: { ...row, unread: { operator: [why], inventory: [], records: [why], deployments: [] } },
+    });
     expect(tooltipOf("activity")).toBe(why);
     expect(tooltipOf("condition")).toBe(why);
   });
@@ -273,6 +279,36 @@ describe("the Summary (SPEC-0016, The details, 1)", () => {
 
     expect(drawer).toContain("failed to get https://example.com now");
     for (const hidden of ["reader", "the-password", "the-path", "the-token"]) expect(drawer).not.toContain(hidden);
+  });
+});
+
+describe("the sections after the Summary (SPEC-0016, The details, 2 to 6)", () => {
+  const titles = () =>
+    [...screen.getByTestId("capi-provider-details").querySelectorAll("h6")].map((title) => title.textContent);
+  const SECTIONS = ["Controller", "Inventory", "Kinds", "Clusters"];
+
+  it("follow it, and stay with it for a provider whose row left the list or was not read whole", () => {
+    const { show } = drawn(shown(LABEL));
+
+    expect(titles()).toEqual(["Summary", ...SECTIONS]);
+
+    show({ state: "not-found", label: LABEL, notices: [] });
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(titles()).toEqual(["Summary", ...SECTIONS]);
+
+    show({ state: "not-found", label: LABEL, notices: [NOTICE] });
+    expect(titles()).toEqual(["Summary", ...SECTIONS]);
+
+    show({ state: "not-found", label: "infrastructure-other", notices: [] });
+    expect(titles()).toEqual([]);
+  });
+
+  it("have Install and upgrade after the Status of the object of the operator", () => {
+    drawn(shown(LABEL, [operator("team-a")]));
+
+    const [controller, ...others] = SECTIONS;
+
+    expect(titles()).toEqual(["Summary", "Status", controller, "Install and upgrade", ...others]);
   });
 });
 

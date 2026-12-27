@@ -1879,7 +1879,11 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
   };
 
   // A section made by hand, for a state that no fixture holds.
-  function viewSection(change: Partial<TopologySection> = {}, openNode: (node: string) => void = () => undefined) {
+  function viewSection(
+    change: Partial<TopologySection> = {},
+    openNode: (node: string) => void = () => undefined,
+    openProvider?: (label: string) => void,
+  ) {
     const section: TopologySection = {
       topologyClass: {
         name: "quick-start",
@@ -1901,7 +1905,7 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
       <TopologyView
         section={section}
         openNode={openNode}
-        links={{ target: () => ({ form: "text" }), openCluster: () => undefined, openNode }}
+        links={{ target: () => ({ form: "text" }), openCluster: () => undefined, openNode, openProvider }}
       />,
     );
   }
@@ -2139,6 +2143,21 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
     );
     // The marks are no control: the row keeps the one button of the class.
     expect(within(row).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("opens the provider of the class from a link beside its cause Controller not available (SPEC-0016, P14)", () => {
+    const openProvider = vi.fn();
+    const stale = [
+      { cause: "Controller not available", detail: "cluster-api", since: undefined, provider: "cluster-api" },
+    ];
+
+    viewSection(withRead({ state: "found", health: { ...HEALTHY, stale } }), undefined, openProvider);
+
+    const cause = screen.getByTestId("capi-details-topology-class-stale");
+
+    expect(cause.textContent).toBe("stale Controller not available, cluster-api Open the provider");
+    fireEvent.click(within(cause).getByRole("button"));
+    expect(openProvider.mock.calls).toEqual([["cluster-api"]]);
   });
 
   it("evaluates the model again when the status of the class changes in time", () => {
@@ -3165,6 +3184,16 @@ describe("the panel in the details of the host, with the read of the providers (
     expect(screen.getByTestId("capi-details-stale").textContent).toContain(
       "Controller not available, cluster-api: MinimumReplicasUnavailable",
     );
+    // Beside the cause, on its line, for the Cluster and for its class, and nowhere else (SPEC-0016, P14).
+    expect(
+      [...document.querySelectorAll<HTMLElement>('[data-capi-opens^="provider:"]')].map((link) => [
+        link.textContent,
+        link.parentElement?.dataset.testid,
+      ]),
+    ).toEqual([
+      ["Open the provider", "capi-details-stale"],
+      ["Open the provider", "capi-details-topology-class-stale"],
+    ]);
   });
 
   it("says the refusal of the read once after its notes, and marks nothing", async () => {

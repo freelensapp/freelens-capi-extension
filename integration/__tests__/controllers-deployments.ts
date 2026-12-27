@@ -199,7 +199,8 @@ export function staleCauseOf(lines: readonly string[]): StaleCause | undefined {
 }
 
 // Whether the cause in the details, the mark, the cause with its provider and its reason, ` since `, the time and how
-// long it has lasted (`capi-details-stale`), says the words and the time of a cause that a tooltip says.
+// long it has lasted, with the link to the provider after them (`capi-details-stale`; SPEC-0016, P14), says the words
+// and the time of a cause that a tooltip says.
 export function detailsSay(text: string, cause: StaleCause): boolean {
   return cause.since !== undefined && text.includes(`${cause.words} since ${cause.since}, `);
 }

@@ -434,10 +434,43 @@ export type OperatorKind =
   | "IPAMProvider"
   | "RuntimeExtensionProvider";
 
+// A container of the manager as its settings name it: the names of its arguments and of its environment variables, never
+// what one is set to, an image address or a command (SPEC-0016, P9).
+export interface OperatorContainer {
+  readonly name?: string;
+  readonly args?: Readonly<Record<string, unknown>>;
+  readonly env?: readonly { readonly name?: string }[];
+}
+
+// The members of the spec of an object of the operator that the view shows (SPEC-0016, P9;
+// cluster-api-operator:api/v1alpha2/provider_types.go:41-298), and no other. The three ways of `fetchConfig`, the
+// patches and the values of a map are `unknown`: a view tells whether one is there, and never what it holds.
+export interface OperatorProviderSpec {
+  readonly version?: string;
+  readonly configSecret?: { readonly name?: string; readonly namespace?: string };
+  readonly additionalManifests?: { readonly name?: string; readonly namespace?: string };
+  readonly fetchConfig?: { readonly url?: unknown; readonly oci?: unknown; readonly selector?: unknown };
+  readonly manifestPatches?: readonly unknown[];
+  readonly patches?: readonly unknown[];
+  readonly manager?: {
+    readonly featureGates?: Readonly<Record<string, boolean>>;
+    readonly cacheNamespace?: string;
+    readonly maxConcurrentReconciles?: number;
+    readonly verbosity?: number;
+    readonly additionalArgs?: Readonly<Record<string, unknown>>;
+  };
+  readonly deployment?: {
+    readonly replicas?: number;
+    readonly containers?: readonly OperatorContainer[];
+    readonly imagePullSecrets?: readonly { readonly name?: string }[];
+  };
+  readonly additionalDeployments?: Readonly<Record<string, unknown>>;
+}
+
 export interface OperatorProviderObject extends KubeObjectData {
   readonly apiVersion: "operator.cluster.x-k8s.io/v1alpha2";
   readonly kind: OperatorKind;
-  readonly spec?: { readonly version?: string };
+  readonly spec?: OperatorProviderSpec;
   readonly status?: {
     readonly conditions?: readonly Condition[];
     readonly installedVersion?: string;

@@ -740,6 +740,7 @@ export const { SourcedView: SourcedMachineHealthCheckView } = replicaViewsOf<
       openCluster: host.openCluster,
       openNode,
       openMachine: host.openMachine,
+      openProvider: host.openProvider,
     },
   }),
   // The names of the owners in the metadata (SPEC-0004, P32): the Cluster of the check, a link to its details when the

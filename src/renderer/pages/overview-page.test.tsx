@@ -321,6 +321,17 @@ describe("the states that are not the happy one (P15)", () => {
     // The providers are read only where the cluster serves the Clusters at v1beta2 (P15).
     expect(said).toContain("The providers are read only where the cluster serves the Clusters at v1beta2.");
     expect(within(row as HTMLElement).getByTestId("capi-overview-controller").dataset.word).toBe("Not known");
+
+    // The page of the providers reads them from the definitions too, so the part keeps its doors (SPEC-0016, P14).
+    host.navigateExtension.mockClear();
+    fireEvent.click(screen.getByTestId("capi-overview-providers-title"));
+    fireEvent.click(within(row as HTMLElement).getByTestId("capi-overview-provider-label"));
+    fireEvent.click(row as HTMLElement);
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["providers", undefined],
+      ["providers", { details: "control-plane-kubeadm" }],
+      ["providers", { details: "control-plane-kubeadm" }],
+    ]);
   });
 
   it("says that it is checking while the host has not registered the API of the Clusters", () => {
@@ -797,7 +808,7 @@ describe("the doors of the parts (P8, P10, P14)", () => {
     expect(screen.queryByTestId("capi-overview-why-all")).toBeNull();
   });
 
-  it("write show with the group of a row of Why and with the label of a provider, from the count of their Clusters and from a click on the row", async () => {
+  it("write show with the group of a row of Why, from the count of its Clusters and from a click on the row, and with the label of a provider from the count of its Clusters alone", async () => {
     const { show } = await opened(["healthy", "rolling-out"]);
 
     await runSlices();
@@ -810,8 +821,49 @@ describe("the doors of the parts (P8, P10, P14)", () => {
       .getAllByTestId("capi-overview-provider")
       .find((row) => within(row).getByTestId("capi-overview-provider-label").textContent === "control-plane-kubeadm");
 
+    host.navigateExtension.mockClear();
+    show.set.mockClear();
     fireEvent.click(within(core as HTMLElement).getByTestId("capi-overview-provider-clusters"));
-    expect(show.set).toHaveBeenLastCalledWith("provider:control-plane-kubeadm");
+    expect(show.set.mock.calls).toEqual([["provider:control-plane-kubeadm"]]);
+    // The count stops its click, which would open the details of its row as well.
+    expect(host.navigateExtension).not.toHaveBeenCalled();
+  });
+
+  it("open the page of the providers from the title of their part, and the details of a provider from its label and from a click on its row, each once and with no filter written (SPEC-0016, P14)", async () => {
+    const { show } = await opened(["healthy"]);
+    const outside = vi.fn();
+    const pressed = (element: Element) => {
+      host.navigateExtension.mockClear();
+      fireEvent.click(element);
+      return host.navigateExtension.mock.calls;
+    };
+
+    await runSlices();
+
+    const part = screen.getByTestId("capi-overview-providers");
+    const rows = within(part).getAllByTestId("capi-overview-provider");
+    const title = within(part).getByTestId("capi-overview-providers-title");
+
+    // The title keeps its words, in the heading of the part.
+    expect(title.closest("h6")?.textContent).toBe(`Providers (${rows.length})`);
+    expect(pressed(title)).toEqual([["providers", undefined]]);
+
+    window.addEventListener("click", outside);
+    for (const row of rows) {
+      const name = within(row).getByTestId("capi-overview-provider-label");
+      const details = [["providers", { details: name.textContent }]];
+
+      expect(name.tagName).toBe("BUTTON");
+      expect(pressed(name)).toEqual(details);
+      // The row of a provider whose Clusters are not counted opens them too.
+      expect(pressed(row)).toEqual(details);
+    }
+    window.removeEventListener("click", outside);
+    // Neither click reaches the window, where it would close the details that it has just opened.
+    expect(outside).not.toHaveBeenCalled();
+    expect(show.set).not.toHaveBeenCalled();
+    // The buttons of the overview say no word of what they open.
+    expect(part.querySelectorAll("[data-capi-opens]")).toHaveLength(0);
   });
 });
 

@@ -23,7 +23,9 @@
 // "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the host, `events-read.ts`,
 // and one reads what an Event says, `events.ts` of the views, which gives no message but through `shownMessage`. And the
 // endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`,
-// checked in the two folders of the model too. The test reads the files with the modules of Node, which tests may import
+// checked in the two folders of the model too. And the settings of an object of the Cluster API Operator (SPEC-0016,
+// P9): one module reads the spec of such an object but for its version, `operator-settings.ts`, whose code names no
+// member outside the closed list of that rule. The test reads the files with the modules of Node, which tests may import
 // (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -103,6 +105,13 @@ const VARIABLE_FIELD = new RegExp(
   ].join("|"),
 );
 const NAMES_MODULE = join("common", "views", "variable-names.ts");
+// The patches of an object of the operator, whose number `operator-settings.ts` gives (SPEC-0016, P9), are no field of a
+// ClusterClass: that one line of that one module is left out, and any other read of theirs is found there too.
+const PATCH_COUNT = "listOf(members?.patches).length";
+
+function withoutPatchCount({ name, source }: Module): string {
+  return name === SETTINGS_MODULE ? source.replace(PATCH_COUNT, "") : source;
+}
 
 // The endpoint and the settings of an ExtensionConfig can hold a credential, in a URL, a path or a value (SPEC-0015,
 // P14): one module names the two fields, `extension-config.ts`, matched as the variables above are, but for a quoted
@@ -206,6 +215,61 @@ function membersOf(source: string): string[] {
 // The members outside the closed list that a code reads.
 function strayMembersOf(source: string): string[] {
   return membersOf(source).filter((name) => !READ_MEMBERS.has(name) && !LANGUAGE_MEMBERS.has(name));
+}
+
+// The spec of an object of the Cluster API Operator can hold a credential, in the address of what it fetches, in a
+// patch, in an argument or in an environment variable (SPEC-0016, P9): one module reads it, `operator-settings.ts`, but
+// for `spec.version`. Its code names these members alone, those of the table of that rule with the way to them, and
+// those of its own words and of the language. The three ways to fetch the components are members of its words, never of
+// the object, which it asks by `Object.hasOwn`; and one call takes the values of a map, that of the feature gates, whose
+// value is a switch. That no other text of the object is returned is proved by `operator-settings.test.ts`.
+const SETTINGS_MODULE = join("common", "views", "operator-settings.ts");
+const SETTINGS_MEMBERS: ReadonlySet<string> = new Set([
+  ...["configSecret", "additionalManifests", "fetchConfig", "manifestPatches", "patches", "manager", "deployment"],
+  ...["featureGates", "cacheNamespace", "maxConcurrentReconciles", "verbosity", "additionalArgs", "replicas"],
+  ...["containers", "imagePullSecrets", "additionalDeployments", "name", "namespace", "args", "env"],
+]);
+const SETTINGS_WORDS: ReadonlySet<string> = new Set([
+  ...["options", "secret", "configMap", "fetchedBy", "url", "oci", "selector", "gate", "containerArgs", "containerEnv"],
+  ...["patchCount", "container"],
+]);
+const SETTINGS_LANGUAGE: ReadonlySet<string> = new Set([
+  ...["entries", "flatMap", "get", "hasOwn", "keys", "length", "localeCompare", "map", "replace", "set", "sort"],
+]);
+// A way to fetch the components, read from anything but the words of the module; and a walk of the values of a map that
+// is not that of the feature gates.
+const FETCHED_FROM = /(?<!\bfetchedBy)\s*\??\.\s*(?:url|oci|selector)\b/;
+const VALUES_WALKED = /\bObject\s*\.\s*(?:values\b|entries\b(?!\(fieldsOf\(gates\) \?\? \{\}\)))/;
+
+// The members outside that closed list that a code reads.
+function straySettingsOf(source: string): string[] {
+  return membersOf(source).filter(
+    (name) => !SETTINGS_MEMBERS.has(name) && !SETTINGS_WORDS.has(name) && !SETTINGS_LANGUAGE.has(name),
+  );
+}
+
+// The modules through which the views hold the objects of the operator, or what they take of them.
+const OPERATOR_MODULES: readonly string[] = [
+  join("common", "views", "providers.ts"),
+  join("common", "views", "provider-rows.ts"),
+  join("common", "views", "provider-cells.ts"),
+  join("common", "views", "provider-details.ts"),
+  join("renderer", "reads", "providers-read.ts"),
+  join("renderer", "pages", "providers-page.tsx"),
+  join("renderer", "pages", "provider-parts.tsx"),
+  join("renderer", "pages", "overview-page.tsx"),
+  join("renderer", "details", "provider-details.tsx"),
+  join("renderer", "details", "provider-details-drawer.tsx"),
+];
+// A read of a spec there, by a member, an index or a pattern, once those that the rule admits are out: the version, and
+// the call of `operator-settings.ts`; and the spec of an object that is none of the operator, a definition, a Cluster
+// and a Machine, by the names that `provider-rows.ts` gives them.
+const ADMITTED_SPEC = /\bfieldsOf\(object\.spec\)\?\.version\b|\boperatorSettingsOf\(object\.spec,/g;
+const OTHER_SPEC = /\b(?:definition|cluster|machine)\.spec\b/g;
+const ANY_SPEC = /\.\s*spec\b|\[\s*["'`]spec["'`]\s*\]|[{,]\s*spec\s*[,}=:]/;
+
+function readsOperatorSpec(source: string): boolean {
+  return ANY_SPEC.test(codeOf(source).replace(ADMITTED_SPEC, "").replace(OTHER_SPEC, ""));
 }
 
 // The annotation that `kubectl apply` writes copies the spec of an object as it was applied, the fields of R3.36
@@ -772,10 +836,13 @@ const PROVIDERS_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
   { module: join("renderer", "pages", "provider-parts.tsx"), references: false },
   { module: join("renderer", "details", "provider-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "provider-details.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   { module: join("renderer", "reads", "served-clusters-read.ts"), references: false },
   { module: join("common", "views", "provider-cells.ts"), references: false },
   { module: join("common", "views", "provider-details.ts"), references: false },
+  { module: join("common", "views", "operator-settings.ts"), references: false },
+  { module: join("common", "views", "kind-pages.ts"), references: false },
 ];
 
 // The code of a part, its comments left out; undefined when the module has no such part.
@@ -828,7 +895,7 @@ describe("the variables and the patches, read for their names alone (SPEC-0005, 
     expect(modules.map((module) => module.name)).toContain(NAMES_MODULE);
     expect(
       modules
-        .filter((module) => module.name !== NAMES_MODULE && VARIABLE_FIELD.test(module.source))
+        .filter((module) => module.name !== NAMES_MODULE && VARIABLE_FIELD.test(withoutPatchCount(module)))
         .map((module) => module.name),
     ).toEqual([]);
   });
@@ -844,6 +911,49 @@ describe("the variables and the patches, read for their names alone (SPEC-0005, 
     const called = membersOf(modules.find((each) => each.name === NAMES_MODULE)?.source ?? "");
 
     expect([...LANGUAGE_MEMBERS].filter((name) => !called.includes(name))).toEqual([]);
+  });
+});
+
+describe("the settings of an object of the Cluster API Operator (SPEC-0016, P9)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+  const code = codeOf(modules.find((each) => each.name === SETTINGS_MODULE)?.source ?? "");
+
+  it("are read by the members of the closed list alone", () => {
+    expect(membersOf(code)).toEqual(expect.arrayContaining([...SETTINGS_MEMBERS]));
+    expect(straySettingsOf(code)).toEqual([]);
+  });
+
+  it("have in the lists of the words and of the methods those alone that the module names", () => {
+    const named = membersOf(code);
+
+    expect([...SETTINGS_WORDS, ...SETTINGS_LANGUAGE].filter((name) => !named.includes(name))).toEqual([]);
+  });
+
+  it("are read with no way to fetch taken from the object, and with no walk of a value but those of the gates", () => {
+    expect(code).toContain("Object.entries(fieldsOf(gates) ?? {})");
+    expect(code).toContain("gateLines(manager?.featureGates)");
+    expect(code.match(/\bgateLines\(/g)).toHaveLength(2);
+    expect(code).not.toMatch(FETCHED_FROM);
+    expect(code).not.toMatch(VALUES_WALKED);
+  });
+
+  it("are read in a module that imports nothing of the renderer", () => {
+    expect([...code.matchAll(/\b(?:from|import)\s*\(?\s*["'`]([^"'`]+)["'`]/g)].map((match) => match[1])).toEqual([
+      "./objects",
+      "./words",
+      "./objects",
+    ]);
+  });
+
+  it("are read by that module alone: no other of the providers reads the spec of an object of the operator but for its version", () => {
+    const names = modules.map((module) => module.name);
+
+    expect(OPERATOR_MODULES.filter((name) => !names.includes(name))).toEqual([]);
+    expect(
+      modules
+        .filter((module) => OPERATOR_MODULES.includes(module.name) && readsOperatorSpec(module.source))
+        .map((module) => module.name),
+    ).toEqual([]);
   });
 });
 
@@ -1697,6 +1807,77 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["const overridesApplied = 0;"],
   ])("finds no read or declaration of the variables or the patches in a name that holds the word: %s", (line) => {
     expect(VARIABLE_FIELD.test(line)).toBe(false);
+  });
+
+  it("leaves the number of the patches of the operator out in its one module alone, and no other read of theirs", () => {
+    const line = `const patchCount = ${PATCH_COUNT};`;
+    const other = "for (const { patches } of listOf(members?.patches)) all.push(patches);";
+
+    expect(withoutPatchCount({ name: SETTINGS_MODULE, source: line })).not.toMatch(VARIABLE_FIELD);
+    expect(withoutPatchCount({ name: SETTINGS_MODULE, source: `${line} ${other}` })).toMatch(VARIABLE_FIELD);
+    expect(withoutPatchCount({ name: SETTINGS_MODULE, source: `${line} topology.variables;` })).toMatch(VARIABLE_FIELD);
+    expect(withoutPatchCount({ name: "another.ts", source: line })).toMatch(VARIABLE_FIELD);
+  });
+
+  it.each([
+    ["const image = container.imageUrl;", "imageUrl"],
+    ["const words = listOf(entry.command);", "command"],
+    ["const raw = variable.value;", "value"],
+    ["const from = fieldsOf(variable)?.valueFrom;", "valueFrom"],
+    ["const { target } = patch;", "target"],
+    ["const text = patch.patch;", "patch"],
+    ["const profiler = manager?.profilerAddress;", "profilerAddress"],
+    ["const added = members?.addedByALaterRelease;", "addedByALaterRelease"],
+    ["const raw = args[name];", "[name]"],
+    ['const raw = entry["value"];', "value"],
+    ["const { name, ...rest } = entry;", "...rest"],
+    ["const all = Object.values(args);", "values"],
+  ])("finds a member outside the closed list in operator-settings.ts (SPEC-0016, P9): %s", (line, member) => {
+    expect(straySettingsOf(line)).toContain(member);
+  });
+
+  it("finds none in a line that names the members of that list alone", () => {
+    expect(straySettingsOf("const name = textOf(fieldsOf(members?.configSecret)?.name);")).toEqual([]);
+  });
+
+  it.each([
+    ["const address = textOf(config.url);"],
+    ["const address = fieldsOf(members?.fetchConfig)?.oci;"],
+    ["const labels = fetched?.selector;"],
+  ])("finds what fetches the components read from the object in %s", (line) => {
+    expect(line).toMatch(FETCHED_FROM);
+    expect("[fetchedBy.url, fetchedBy.oci, fetchedBy.selector]").not.toMatch(FETCHED_FROM);
+  });
+
+  it.each([
+    ["const all = Object.values(fieldsOf(map) ?? {});"],
+    ["const all = Object.entries(fieldsOf(map) ?? {});"],
+    ["for (const [name, value] of Object.entries(args)) all.push(value);"],
+  ])("finds the values of a map that is not that of the gates in %s", (line) => {
+    expect(line).toMatch(VALUES_WALKED);
+    expect("Object.entries(fieldsOf(gates) ?? {})").not.toMatch(VALUES_WALKED);
+  });
+
+  it.each([
+    ["const manager = fieldsOf(object.spec)?.manager;"],
+    ["const wanted = fieldsOf(object.spec)?.versions;"],
+    ["const spec = fieldsOf(provider.spec);"],
+    ["const { spec } = object;"],
+    ["const { kind, spec: given } = object;"],
+    ['const spec = object["spec"];'],
+    ["return JSON.stringify(object.spec);"],
+  ])("finds a read of the spec of an object of the operator in %s", (line) => {
+    expect(readsOperatorSpec(line)).toBe(true);
+  });
+
+  it.each([
+    ["const wanted = textOf(fieldsOf(object.spec)?.version) || undefined;"],
+    ['const options = operatorSettingsOf(object.spec, namespaceOf(object) ?? "");'],
+    ["const spec = fieldsOf(definition.spec);"],
+    ["const topology = fieldsOf(cluster.spec)?.topology;"],
+    ["// The rest of object.spec is never read."],
+  ])("finds none in %s", (line) => {
+    expect(readsOperatorSpec(line)).toBe(false);
   });
 
   it.each([
