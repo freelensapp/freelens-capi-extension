@@ -5211,6 +5211,16 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   of the fixtures names an extension that is not there, and any other state, or a second one, still fails.
 - The page of SPEC-0015 for the runtime extensions, its entry of the sidebar and its panel in the details of the host
   are listed as pending too (`PENDING_VIEWS`), until the pull request of its sessions, the fifth.
+- Amended by SPEC-0011, "The pass of SPEC-0007", with its ninth pull request, and decided while implementing it where
+  that section is silent, under the delegation for M2: the catalog gains the page of the control planes and the details
+  that open over it, of a control plane and of a KubeadmControlPlaneTemplate, as places, their entries on the two
+  clusters (`CONTROL_PLANES_ENTRIES`), and the page of the Machines under the chip of a control plane. The page, its
+  entry of the sidebar and its panel leave `PENDING_VIEWS`. For P4 and P6, the places of the walk on the cluster of the
+  definitions, sixteen with those of SPEC-0016, share 1160 seconds of its step, no longer 1100: with the 319 of the
+  slowest apply and the 15 before the first entry they end inside the window of 1500. Those of the demo, seventeen,
+  share 1080, no longer the 1020 of the 17 minutes above. The seconds of an entry of the two new places are estimates
+  until a run measures them, and those of the page of the Clusters, of the page of the Machines and of the panel are
+  counted again from the same runs (SPEC-0011, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

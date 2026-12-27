@@ -2,11 +2,14 @@
 // which 403 and which 429 that Chromium reports the error collector leaves out, and which refusals a step waited for
 // and never saw, those of the lists of the events that the details of the host send among them; which refusals of a
 // request for lack of resources are of a module of Freelens dev (SPEC-0005, "Notes and deviations"); and which watches
-// that a change of the network aborts a session leaves out (SPEC-0008, "With the real project").
+// that a change of the network aborts a session leaves out (SPEC-0008, "With the real project"). And the 404 of the one
+// `get` of a template that is not there, which a step expects by its path (SPEC-0011, P13).
 
 import { describe, expect, it } from "vitest";
 import {
+  ExpectedAnswers,
   isExpectedNetworkChange,
+  isExpectedNotFound,
   isExpectedRefusal,
   isExpectedThrottling,
   isRefusedModuleLoad,
@@ -16,6 +19,7 @@ import {
 
 import type {
   ExpectedNetworkChange,
+  ExpectedNotFound,
   ExpectedRefusal,
   ExpectedThrottling,
   FailedRequest,
@@ -420,5 +424,114 @@ describe("the watches that a change of the network aborts under a session that e
     expect(isExpectedNetworkChange(WINDOW, aborted({ methods: [] }))).toBe(false);
     expect(isExpectedNetworkChange(WINDOW, aborted({ url: "" }))).toBe(false);
     expect(isExpectedNetworkChange(WINDOW, aborted({ url: "not an address" }))).toBe(false);
+  });
+});
+
+// The page of the control planes asks once for the KubeadmControlPlaneTemplate that its address names, and the cluster
+// answers 404 for one that is not there (SPEC-0011, P13): the step that opens it names the object, and nothing else of
+// the session is left out for it.
+describe("the 404 of an object that is not there, which a step expects", () => {
+  const TEMPLATES =
+    "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/kubeadmcontrolplanetemplates";
+  const TEMPLATE = `${TEMPLATES}/not-there`;
+  const CONTROL_PLANES = "/extension/freelensapp--capi-extension/control-planes";
+  const expected: ExpectedNotFound[] = [{ frameHost: FRAME, page: CONTROL_PLANES, path: TEMPLATE }];
+  const missing = (change: Partial<FailedResponse> = {}): FailedResponse => ({
+    status: "404",
+    url: `https://${FRAME}/api-kube${TEMPLATE}`,
+    methods: ["GET"],
+    page: CONTROL_PLANES,
+    ...change,
+  });
+
+  it("is left out for a GET of that object alone, from its frame and on its page", () => {
+    expect(isExpectedNotFound(expected, missing())).toBe(true);
+    expect(isExpectedNotFound(expected, missing({ methods: ["GET", "GET"] }))).toBe(true);
+    expect(isExpectedNotFound([], missing())).toBe(false);
+  });
+
+  it.each<[string, Partial<FailedResponse>]>([
+    ["another page", { page: PAGE }],
+    ["no page known", { page: undefined }],
+    ["another frame", { url: `https://ffff0000.renderer.freelens.app:9081/api-kube${TEMPLATE}` }],
+    ["another object", { url: `https://${FRAME}/api-kube${TEMPLATE}-2` }],
+    ["the list of the kind", { url: `https://${FRAME}/api-kube${TEMPLATES}` }],
+    ["a query", { url: `https://${FRAME}/api-kube${TEMPLATE}?limit=500` }],
+    ["a watch", { url: `https://${FRAME}/api-kube${TEMPLATE}?watch=1` }],
+    ["an address outside the API of the cluster", { url: `https://${FRAME}${TEMPLATE}` }],
+    ["no address", { url: "not an address" }],
+    ["a refusal", { status: "403" }],
+    ["an error of the API server", { status: "500" }],
+    ["a request that is no GET", { methods: ["POST"] }],
+    ["a GET beside another verb", { methods: ["GET", "DELETE"] }],
+    ["a request that the renderer was not seen to send", { methods: [] }],
+  ])("is counted for %s", (_what, change) => {
+    expect(isExpectedNotFound(expected, missing(change))).toBe(false);
+  });
+
+  it.each([
+    ["a list", TEMPLATES],
+    ["a list of every namespace", "/apis/controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanetemplates"],
+  ])(
+    "is counted for %s even when a step names its path: a kind that is not served is no object that is not there",
+    (_what, path) => {
+      expect(
+        isExpectedNotFound(
+          [{ frameHost: FRAME, page: CONTROL_PLANES, path }],
+          missing({ url: `https://${FRAME}/api-kube${path}` }),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it("is no refusal, and gives the paths that a step waited for and never saw as the refusals do", () => {
+    expect(isExpectedRefusal([{ frameHost: FRAME, page: CONTROL_PLANES, path: TEMPLATE }], missing())).toBe(false);
+    expect(refusalsNotSeen([TEMPLATE], [])).toEqual([TEMPLATE]);
+    expect(refusalsNotSeen([TEMPLATE], [`404 https://${FRAME}/api-kube${TEMPLATE}`])).toEqual([]);
+  });
+});
+
+describe("the answers that the steps of a session expect, as the error collector takes them", () => {
+  const MISSING =
+    "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/kubeadmcontrolplanetemplates/not-there";
+  const SVELTOS = "/apis/config.projectsveltos.io/v1beta1/clustersummaries";
+  const answer = (status: string, path: string): [FailedResponse, string] => {
+    const url = `https://${FRAME}/api-kube${path}`;
+
+    return [{ status, url, methods: ["GET"], page: PAGE }, url];
+  };
+  const notFound = answer("404", MISSING);
+  const refusal = answer("403", LIST);
+  const throttled = answer("429", SVELTOS);
+
+  it("leave out nothing before a step expects it, nor once the step ended, and keep what they left out", () => {
+    const answers = new ExpectedAnswers();
+    const every = [notFound, refusal, throttled];
+
+    expect(every.map((each) => answers.leavesOut(...each))).toEqual([false, false, false]);
+
+    const ends = [
+      answers.expectNotFound([{ frameHost: FRAME, page: PAGE, path: MISSING }]),
+      answers.expectRefusals(EXPECTED),
+      answers.expectThrottling([{ frameHost: FRAME, groupSuffix: ".projectsveltos.io" }]),
+    ];
+
+    expect(every.map((each) => answers.leavesOut(...each))).toEqual([true, true, true]);
+    for (const end of ends) end();
+    expect(every.map((each) => answers.leavesOut(...each))).toEqual([false, false, false]);
+
+    // The 404 in a list of its own, so that a check of the refusals never counts it.
+    expect(answers.notFoundLeftOut).toEqual([`404 ${notFound[1]}`]);
+    expect(answers.refusalsLeftOut).toEqual([`403 ${refusal[1]}`, `429 ${throttled[1]}`]);
+  });
+
+  it("are those of a step still when another that expects the same ends", () => {
+    const answers = new ExpectedAnswers();
+    const expected = [{ frameHost: FRAME, page: PAGE, path: MISSING }];
+    const first = answers.expectNotFound(expected);
+
+    answers.expectNotFound(expected);
+    first();
+    expect(answers.leavesOut(...notFound)).toBe(true);
   });
 });

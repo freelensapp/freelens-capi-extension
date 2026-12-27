@@ -17,14 +17,18 @@ import {
   ageBounds,
   CERTIFICATES_EXPIRY,
   CLASS_REFERENCES_PATH,
+  CONTROL_PLANE_MACHINE_PATH,
+  CONTROL_PLANE_PATH,
   certificatesDifference,
   clusterClassDifferences,
   clusterListsBetween,
   clustersOfClass,
+  controlPlaneDifferences,
   countersDifferences,
   countersOf,
   describedCluster,
   describedConditionType,
+  describedControlPlaneDifferences,
   describedMachinesOf,
   describedTree,
   describedVersion,
@@ -32,6 +36,8 @@ import {
   MACHINE_POOL_PATH,
   machineDifferences,
   machinePoolDifferences,
+  memberDifferences,
+  memberExpiryDifferences,
   namesDifferences,
   objectOfNode,
   partPath,
@@ -39,7 +45,9 @@ import {
   poolHealthProblems,
   poolMachinesDifferences,
   printedClusterClasses,
+  printedControlPlanes,
   printedMachinePools,
+  printedMembers,
   printedNames,
   printedParts,
   replicaCountersOf,
@@ -61,7 +69,9 @@ import type {
   PoolEnd,
   PrintedPart,
   ReadNode,
+  ShownControlPlane,
   ShownMachinePool,
+  ShownMember,
   ShownPart,
   WideMachine,
 } from "../integration/__tests__/real-project-checks";
@@ -1420,5 +1430,283 @@ describe("the parts of a topology that kubectl reads, against the section Topolo
     expect(stage({ ...WORKERS, reported: ["v1"] }, "done", "wanted v2, reported v1: 1")).toHaveLength(1);
     expect(stage(PLANE, "not yet")).toHaveLength(1);
     expect(stage(PLANE, "")).toHaveLength(1);
+  });
+});
+
+describe('a KubeadmControlPlane of the real project (SPEC-0011, "With the real project")', () => {
+  // Every counter has a value of its own, so that two read in each other's place fail.
+  const LINE = "md-8f2kx|freelens-capi-md|7|5|2|1|4|v1.37.0|v1.36.4 v1.37.0|true|True|Available";
+  const [printed] = printedControlPlanes(LINE);
+  const shown: ShownControlPlane = {
+    name: "md-8f2kx",
+    cluster: "freelens-capi-md",
+    replicas: "1/7",
+    version: "wanted v1.37.0, reported v1.36.4: 3, v1.37.0: 2",
+    initialized: "Yes",
+    status: "Available",
+    replicasLines: [
+      "Desired: 7 Machines, set by the topology of its Cluster",
+      "Current: 5 Machines",
+      "Ready: 2 Machines",
+      "Available: 1 Machine",
+      "Up to date: 4 Machines",
+    ],
+  };
+  const tree = (cells: readonly string[]) =>
+    describedTree(
+      laidOut([
+        ["Cluster default/freelens-capi-md, v1.37.0", "9/9", "9", "9", "9", "True", "Available", "5m"],
+        [`${T}DevCluster default/md-8f2kx`],
+        [`${T}KubeadmControlPlane default/md-8f2kx, v1.37.0`, ...cells, "5m"],
+        [`${L}Workers`],
+      ]),
+    );
+
+  it("is read from the line of the jsonpath, field by field, a field that the object does not hold undefined and never 0", () => {
+    expect(printed).toEqual({
+      name: "md-8f2kx",
+      cluster: "freelens-capi-md",
+      desired: 7,
+      current: 5,
+      ready: 2,
+      available: 1,
+      upToDate: 4,
+      version: "v1.37.0",
+      versions: ["v1.36.4", "v1.37.0"],
+      initialized: "true",
+      status: "True",
+      reason: "Available",
+    });
+    expect(printedControlPlanes("plane||1||0||||||| \n\n")).toEqual([
+      {
+        name: "plane",
+        cluster: undefined,
+        desired: 1,
+        current: undefined,
+        ready: 0,
+        available: undefined,
+        upToDate: undefined,
+        version: undefined,
+        versions: [],
+        initialized: undefined,
+        status: undefined,
+        reason: undefined,
+      },
+    ]);
+    expect(printedControlPlanes("")).toEqual([]);
+    expect(() => printedControlPlanes("plane|md|1")).toThrow('Not a KubeadmControlPlane of the jsonpath: "plane|md|1"');
+    // The path writes as many fields as a line is read with, a line for each object, a key with its dots escaped, and
+    // nothing of the kubeadm configuration.
+    expect(CONTROL_PLANE_PATH.split('{"|"}')).toHaveLength(12);
+    expect(CONTROL_PLANE_PATH.startsWith("{range .items[*]}{.metadata.name}")).toBe(true);
+    expect(CONTROL_PLANE_PATH.endsWith('{"\\n"}{end}')).toBe(true);
+    expect(CONTROL_PLANE_PATH).toContain("{.metadata.labels.cluster\\.x-k8s\\.io/cluster-name}");
+    expect(CONTROL_PLANE_PATH.match(/\.spec\.[a-zA-Z]+/g)).toEqual([".spec.replicas", ".spec.version"]);
+  });
+
+  it("agrees with its row when each cell does, and says each that does not", () => {
+    expect(controlPlaneDifferences(printed, shown)).toEqual([]);
+
+    const { name } = printed;
+    const line = (index: number, text: string): ShownControlPlane => ({
+      ...shown,
+      replicasLines: shown.replicasLines.map((each, at) => (at === index ? text : each)),
+    });
+
+    expect(controlPlaneDifferences(printed, line(0, "Desired: 6 Machines"))).toEqual([
+      `${name}: Desired "6" in the list, "7" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences(printed, line(2, "Ready: N/A, not written yet"))).toEqual([
+      `${name}: Ready "N/A" in the list, "2" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences(printed, line(4, ""))).toEqual([
+      `${name}: the tooltip of its Replicas has no line Up to date`,
+    ]);
+    expect(controlPlaneDifferences(printed, { ...shown, replicas: "2/7" })).toEqual([
+      `${name}: Replicas "2/7" in the list, "1/7" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences(printed, { ...shown, cluster: "freelens-capi-mp" })).toEqual([
+      `${name}: Cluster "freelens-capi-mp" in the list, "freelens-capi-md" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences(printed, { ...shown, initialized: "No" })).toEqual([
+      `${name}: Initialized "No" in the list, "Yes" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences({ ...printed, initialized: undefined }, { ...shown, initialized: "No" })).toEqual(
+      [],
+    );
+  });
+
+  it("agrees on the versions when the cell gives those reported only where one is not the version wanted", () => {
+    const { name } = printed;
+
+    expect(controlPlaneDifferences(printed, { ...shown, version: "v1.37.0" })).toEqual([
+      `${name}: the versions reported "" in the list, "v1.36.4, v1.37.0" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences({ ...printed, versions: ["v1.37.0"] }, { ...shown, version: "v1.37.0" })).toEqual(
+      [],
+    );
+    expect(controlPlaneDifferences({ ...printed, versions: [] }, { ...shown, version: "v1.37.0" })).toEqual([]);
+    expect(
+      controlPlaneDifferences(printed, { ...shown, version: "wanted v1.36.4, reported v1.36.4: 3, v1.37.0: 2" }),
+    ).toEqual([`${name}: the version wanted "v1.36.4" in the list, "v1.37.0" in kubectl`]);
+  });
+
+  it("agrees on the Status with the reason of an Available that is True, and asks some word of any other", () => {
+    const { name } = printed;
+    const failing = { ...printed, status: "False", reason: "NotAvailable" };
+
+    expect(controlPlaneDifferences(printed, { ...shown, status: "NotAvailable" })).toEqual([
+      `${name}: Status "NotAvailable" in the list, "Available" in kubectl`,
+    ]);
+    expect(controlPlaneDifferences(failing, { ...shown, status: "Control plane not yet initialized" })).toEqual([]);
+    expect(controlPlaneDifferences(failing, { ...shown, status: "N/A" })).toEqual([
+      `${name}: Status "N/A" in the list, while its Available is False in kubectl`,
+    ]);
+    expect(
+      controlPlaneDifferences({ ...printed, status: undefined, reason: undefined }, { ...shown, status: "N/A" }),
+    ).toEqual([]);
+  });
+
+  it("agrees with its row of clusterctl on the counters, on Available and on the health that it allows, and says each that does not", () => {
+    const details = {
+      health: "Healthy",
+      summary: "Available: True, Available 5m ago",
+      counters: replicaCountersOf(shown.replicasLines),
+    };
+    const rows = tree(["5/7", "1", "2", "4", "True", "Available"]);
+    const { name } = printed;
+
+    expect(describedControlPlaneDifferences(rows, name, details)).toEqual([]);
+    expect(describedControlPlaneDifferences(rows, name, { ...details, health: "Degraded" })).toEqual([]);
+    expect(describedControlPlaneDifferences(rows, name, { ...details, health: "Unhealthy" })).toEqual([
+      `${name}: the health Unhealthy, while clusterctl prints True`,
+    ]);
+    expect(
+      describedControlPlaneDifferences(rows, name, { ...details, summary: "Available: False, NotAvailable" }),
+    ).toEqual([
+      `${name}: status False in the summary, True in clusterctl`,
+      `${name}: reason NotAvailable in the summary, Available in clusterctl`,
+    ]);
+    expect(describedControlPlaneDifferences(rows, name, { ...details, summary: "Ready: True, Available" })).toEqual([
+      `${name}: type Ready in the summary, Available in clusterctl`,
+    ]);
+    expect(describedControlPlaneDifferences(rows, name, { ...details, summary: "" })).toEqual([
+      `${name}: the details give no summary: ""`,
+    ]);
+    expect(
+      describedControlPlaneDifferences(tree(["5/7", "1", "3", "4", "True", "Available"]), name, details),
+    ).toHaveLength(1);
+    // A control plane that is not available is Unhealthy, and one that says neither is Unknown.
+    for (const [status, health] of [
+      ["False", "Unhealthy"],
+      ["Unknown", "Unknown"],
+    ]) {
+      const described = tree(["5/7", "1", "2", "4", status, "SomeReason"]);
+
+      expect(
+        describedControlPlaneDifferences(described, name, {
+          ...details,
+          health,
+          summary: `Available: ${status}, SomeReason`,
+        }),
+      ).toEqual([]);
+      expect(
+        describedControlPlaneDifferences(described, name, { ...details, summary: `Available: ${status}, SomeReason` }),
+      ).toEqual([`${name}: the health Healthy, while clusterctl prints ${status}`]);
+    }
+    expect(describedControlPlaneDifferences(rows, "another", details)).toEqual([
+      "clusterctl prints no row of the KubeadmControlPlane another",
+    ]);
+  });
+});
+
+describe("the Members of a KubeadmControlPlane of the real project and their certificates (SPEC-0011, P10, With the real project)", () => {
+  const LINES = [
+    "md-b|Available=True=Available APIServerPodHealthy=True=PodRunning ControllerManagerPodHealthy=False=PodFailed SchedulerPodHealthy=Unknown=InspectionFailed EtcdPodHealthy=True=PodRunning |2027-11-02T10:11:12Z",
+    "md-a|APIServerPodHealthy=True=PodRunning ControllerManagerPodHealthy=True=PodRunning SchedulerPodHealthy=True=PodRunning EtcdPodHealthy=True=PodRunning EtcdMemberHealthy=True=Healthy |",
+  ].join("\n");
+  const printed = printedMembers(LINES);
+  const ok = (reason: string) => ({ weight: "Ok", reason });
+  const shown: ShownMember[] = [
+    {
+      name: "md-a",
+      conditions: {
+        "API server": ok("PodRunning"),
+        "Controller manager": ok("PodRunning"),
+        Scheduler: ok("PodRunning"),
+        "etcd Pod": ok("PodRunning"),
+        "etcd member": ok("Healthy"),
+      },
+    },
+    {
+      name: "md-b",
+      conditions: {
+        "API server": ok("PodRunning"),
+        "Controller manager": { weight: "Issue", reason: "PodFailed" },
+        Scheduler: { weight: "Unknown", reason: "InspectionFailed" },
+        "etcd Pod": ok("PodRunning"),
+        "etcd member": { weight: undefined, reason: undefined },
+      },
+    },
+  ];
+  const withCell = (title: string, cell: ShownMember["conditions"][string]): ShownMember[] => [
+    shown[0],
+    { ...shown[1], conditions: { ...shown[1].conditions, [title]: cell } },
+  ];
+
+  it("are read from the lines of the jsonpath, each condition by its type, and refused with another number of parts", () => {
+    expect(printed.map(({ name, expiry }) => [name, expiry])).toEqual([
+      ["md-b", "2027-11-02T10:11:12Z"],
+      ["md-a", undefined],
+    ]);
+    expect(printed[0].conditions.get("ControllerManagerPodHealthy")).toEqual({ status: "False", reason: "PodFailed" });
+    expect(printed[0].conditions.has("EtcdMemberHealthy")).toBe(false);
+    expect(printedMembers("md-c||\n")).toEqual([{ name: "md-c", conditions: new Map(), expiry: undefined }]);
+    expect(() => printedMembers("md-c|Ready=True=Ready")).toThrow("Not a Machine of the jsonpath");
+    expect(() => printedMembers("md-c|Ready=True|")).toThrow('Not a condition of the jsonpath: "Ready=True"');
+    expect(CONTROL_PLANE_MACHINE_PATH.split('{"|"}')).toHaveLength(3);
+    // A range for the Machines and one for the conditions of each, each closed.
+    expect(CONTROL_PLANE_MACHINE_PATH.match(/\{range /g)).toHaveLength(2);
+    expect(CONTROL_PLANE_MACHINE_PATH.match(/\{end\}/g)).toHaveLength(2);
+  });
+
+  it("agree with the table type by type, on the status by its weight and on the reason, whatever the order of the rows", () => {
+    expect(memberDifferences(printed, shown)).toEqual([]);
+    expect(memberDifferences(printed, withCell("Controller manager", ok("PodFailed")))).toEqual([
+      'md-b: ControllerManagerPodHealthy "Ok PodFailed" in the details, "Issue PodFailed" in kubectl',
+    ]);
+    expect(memberDifferences(printed, withCell("Scheduler", { weight: "Unknown", reason: "PodRunning" }))).toEqual([
+      'md-b: SchedulerPodHealthy "Unknown PodRunning" in the details, "Unknown InspectionFailed" in kubectl',
+    ]);
+    // A condition that the Machine does not report reads N/A, never a weight.
+    expect(memberDifferences(printed, withCell("etcd member", ok("Healthy")))).toEqual([
+      'md-b: EtcdMemberHealthy "Ok Healthy" in the details, "N/A" in kubectl',
+    ]);
+    expect(memberDifferences(printed, [shown[0], { name: "md-b", conditions: {} }])).toHaveLength(5);
+    expect(memberDifferences(printed, [shown[0]])).toEqual(["the Members md-a in the details, md-b, md-a in kubectl"]);
+    expect(memberDifferences([], shown)).toEqual(["the Members md-a, md-b in the details, none in kubectl"]);
+  });
+
+  it("have the time of their certificates, the same instant in any time zone, and N/A with no date", () => {
+    const rows = (b: string, a = "N/A") => [
+      { name: "md-a", expiry: a },
+      { name: "md-b", expiry: b },
+    ];
+
+    expect(memberExpiryDifferences(printed, rows("310d ago (2027-11-02T10:11:12Z)in 310d"))).toEqual([]);
+    expect(memberExpiryDifferences(printed, rows("2027-11-02T12:11:12+02:00in 310d"))).toEqual([]);
+    expect(memberExpiryDifferences(printed, rows("2027-11-02T10:11:13Zin 310d"))).toEqual([
+      "md-b: the certificates show 2027-11-02T10:11:13Z, and kubectl 2027-11-02T10:11:12Z",
+    ]);
+    expect(memberExpiryDifferences(printed, rows("N/A"))).toEqual(['md-b: the certificates show no instant: "N/A"']);
+    expect(memberExpiryDifferences(printed, rows("2027-11-02T10:11:12Z", "2027-11-02T10:11:12Zin 310d"))).toEqual([
+      'md-a: the certificates read "2027-11-02T10:11:12Zin 310d", and kubectl prints no date',
+    ]);
+    expect(memberExpiryDifferences([{ ...printed[0], expiry: "soon" }], [rows("N/A")[1]])).toEqual([
+      'md-b: status.certificatesExpiryDate holds "soon", which is not a time',
+    ]);
+    expect(memberExpiryDifferences(printed, [rows("N/A")[1]])).toEqual([
+      "the certificates of md-b in the details, md-b, md-a in kubectl",
+    ]);
   });
 });

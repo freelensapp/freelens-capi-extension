@@ -3967,3 +3967,12 @@ in the tree. The page of the runtime extensions reads the same field of the
 classes for its section "Used by", and its button opens the details of a class
 with the word `cluster-class` of P9. P1 does not change: the handlers of an
 external patch are still not read.
+
+Amended by SPEC-0011, with its ninth pull request, whose "Notes and deviations"
+say why: the session of the control planes runs between that of the MachinePools
+and that of the ClusterClasses, on the same apply, so the 900 seconds of the
+last end inside the 25 minutes of the marks when the session before it takes 120
+at most, an estimate until a run in CI measures it. The session of the control
+planes asserts the button that opens a KubeadmControlPlaneTemplate from the
+details of a class, which that of the ClusterClasses leaves to it, and the
+places of the walk, sixteen now, share 1160 seconds, those of the demo 1080.

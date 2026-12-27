@@ -5,7 +5,8 @@
 
 // The refusals and the throttling that a session expects, and whether a response that Chromium reports as a failure is
 // one of them (SPEC-0004, P23, P29, "Notes and deviations"), a watch among them only by the field selector of a read of
-// the Events (SPEC-0017, "In Freelens", 4), the requests of the modules of Freelens dev that Chromium refuses for lack
+// the Events (SPEC-0017, "In Freelens", 4), the 404 of the get of one object that is not there (SPEC-0011, "The states
+// that are not the happy one"), the requests of the modules of Freelens dev that Chromium refuses for lack
 // of resources (SPEC-0005, "Notes and deviations"), and the watches of the frame of a cluster that Chromium aborts as
 // the network of the machine changes under a session that expects it (SPEC-0008, "With the real project"), as pure data
 // and functions, which their unit test checks with no app. The error collector of the sessions, in
@@ -93,6 +94,51 @@ export function isExpectedRefusal(expected: readonly ExpectedRefusal[], response
 }
 
 /**
+ * An object that is not there, which a session opens by its address and whose 404 it expects (SPEC-0011, "The states that
+ * are not the happy one"): that of the GET of one object by its name, never of a list and never of a watch, at one path of
+ * the API of a cluster, sent by the frame of one cluster while that frame shows one page, which it always names.
+ */
+export interface ExpectedNotFound {
+  /** The host of the frame of the cluster, `<id>.renderer.freelens.app` with its port. */
+  readonly frameHost: string;
+  /** The path of the page that the frame shows, without its query. */
+  readonly page: string;
+  /** The path of the object in the API of the cluster, that ends with its name. */
+  readonly path: string;
+}
+
+// The path of one object of a namespace by its name, of a group or of the core API: a list, whose path ends with the
+// plural of its kind, is none, and neither is a subresource.
+const ONE_OBJECT = /^\/(?:apis\/[^/]+\/[^/]+|api\/[^/]+)\/namespaces\/[^/]+\/[^/]+\/[^/]+$/;
+
+/**
+ * Whether a failed response is the 404 that one of the expectations names: that status, of requests that were all GETs,
+ * at that path, that of one object by its name, with no query, so neither a list by a selector nor a watch, from that
+ * frame and on that page. Every other 404 counts.
+ */
+export function isExpectedNotFound(expected: readonly ExpectedNotFound[], response: FailedResponse): boolean {
+  if (response.status !== "404" || !URL.canParse(response.url)) {
+    return false;
+  }
+  if (response.methods.length === 0 || response.methods.some((method) => method !== "GET")) {
+    return false;
+  }
+
+  const request = new URL(response.url);
+
+  return (
+    request.search === "" &&
+    expected.some(
+      ({ frameHost, page, path }) =>
+        ONE_OBJECT.test(path) &&
+        frameHost === request.host &&
+        page === response.page &&
+        request.pathname === `${API_KUBE_PREFIX}${path}`,
+    )
+  );
+}
+
+/**
  * A throttling that a session expects: the 429 of a GET that another extension sends to the groups of its own kinds,
  * whose names end with `groupSuffix`, such as `.projectsveltos.io`, from the frame of one cluster.
  */
@@ -128,6 +174,65 @@ export function isExpectedThrottling(expected: readonly ExpectedThrottling[], re
     !VIEW_GROUPS.test(group) &&
     expected.some((throttling) => throttling.frameHost === request.host && group.endsWith(throttling.groupSuffix))
   );
+}
+
+// Keeps what a step expects in a list until the returned function is called. Two steps may expect the same thing, each its
+// own entry, so the end of the one leaves that of the other.
+function keptUntil<Expected>(kept: Set<readonly Expected[]>, expected: readonly Expected[]): () => void {
+  const entry = [...expected];
+
+  kept.add(entry);
+  return () => {
+    kept.delete(entry);
+  };
+}
+
+/**
+ * What the steps of a session expect of the answers that are not a success, each while it runs, and the answers left out
+ * of its errors for it, each by its status and its address: the 404 of an object that is not there in a list of its own,
+ * never among the refusals, so that a check of the refusals keeps its meaning (SPEC-0011, "Notes and deviations").
+ */
+export class ExpectedAnswers {
+  readonly #refusals = new Set<readonly ExpectedRefusal[]>();
+  readonly #throttling = new Set<readonly ExpectedThrottling[]>();
+  readonly #notFound = new Set<readonly ExpectedNotFound[]>();
+  readonly #refusalsLeftOut: string[] = [];
+  readonly #notFoundLeftOut: string[] = [];
+
+  expectRefusals(refusals: readonly ExpectedRefusal[]): () => void {
+    return keptUntil(this.#refusals, refusals);
+  }
+
+  expectThrottling(throttling: readonly ExpectedThrottling[]): () => void {
+    return keptUntil(this.#throttling, throttling);
+  }
+
+  expectNotFound(expected: readonly ExpectedNotFound[]): () => void {
+    return keptUntil(this.#notFound, expected);
+  }
+
+  /** Whether a step expects a failed response now, which is then left out, by the address that its message gives. */
+  leavesOut(response: FailedResponse, url: string): boolean {
+    const leftOut = isExpectedNotFound([...this.#notFound].flat(), response)
+      ? this.#notFoundLeftOut
+      : isExpectedRefusal([...this.#refusals].flat(), response) ||
+          isExpectedThrottling([...this.#throttling].flat(), response)
+        ? this.#refusalsLeftOut
+        : undefined;
+
+    leftOut?.push(`${response.status} ${url}`);
+    return leftOut !== undefined;
+  }
+
+  /** The refusals and the throttling left out, in the order in which they came. */
+  get refusalsLeftOut(): readonly string[] {
+    return this.#refusalsLeftOut;
+  }
+
+  /** The 404s left out, in the order in which they came. */
+  get notFoundLeftOut(): readonly string[] {
+    return this.#notFoundLeftOut;
+  }
 }
 
 // Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES`, which it logs as "Failed to load resource", when

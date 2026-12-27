@@ -3,7 +3,7 @@ declare const classNames: {
   readonly lines: "lines";
   readonly marks: "marks";
   readonly textButton: "textButton";
-  readonly since: "since";
+  readonly instant: "instant";
   readonly label: "label";
   readonly activities: "activities";
   readonly failure: "failure";

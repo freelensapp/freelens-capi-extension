@@ -22,13 +22,7 @@ import {
   printerFieldsOf,
   repeatedKeyOf,
 } from "./definition-fields";
-import {
-  API_KUBE_PREFIX,
-  isExpectedNetworkChange,
-  isExpectedRefusal,
-  isExpectedThrottling,
-  isRefusedModuleLoad,
-} from "./expected-refusals";
+import { API_KUBE_PREFIX, ExpectedAnswers, isExpectedNetworkChange, isRefusedModuleLoad } from "./expected-refusals";
 import { cardProvenance, cardVersion } from "./extension-cards";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
 import { attemptWithin, SharedMemoryWatch, untilHostAnswers } from "./frame-recovery";
@@ -38,7 +32,13 @@ import { isQuiet, requestLines, requestsBetween, waitingWatches } from "./reques
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
 import type { HostView, PrinterFields } from "./definition-fields";
-import type { ExpectedNetworkChange, ExpectedRefusal, ExpectedThrottling, FailedResponse } from "./expected-refusals";
+import type {
+  ExpectedNetworkChange,
+  ExpectedNotFound,
+  ExpectedRefusal,
+  ExpectedThrottling,
+  FailedResponse,
+} from "./expected-refusals";
 
 // The name of the extension and the address of a page of an extension, which the sessions import from here too.
 export { extensionName, extensionPageAddress };
@@ -170,6 +170,14 @@ export interface AppSession {
   /** The refusals and the throttling left out so far, each as its status and its address. */
   refusalsLeftOut(): string[];
   /**
+   * Leaves out of the errors the 404 of the get of an object that is not there, which a step of a session opens by its
+   * address, from now until the returned function is called (`isExpectedNotFound` of `expected-refusals.ts`); each one
+   * left out is kept, apart from the refusals, which `notFoundLeftOut` gives.
+   */
+  expectNotFound(expected: readonly ExpectedNotFound[]): () => void;
+  /** The 404s left out so far, each as its status and its address. */
+  notFoundLeftOut(): string[];
+  /**
    * Leaves out of the errors the watches of the frame of a cluster that Chromium aborts as the network of the machine
    * changes, `net::ERR_NETWORK_CHANGED`, which the client of the host connects again, logged from now until the returned
    * function is called (`isExpectedNetworkChange` of `expected-refusals.ts`): a session calls it at the write that
@@ -292,10 +300,9 @@ function collectErrors(window: Page) {
   // the first ones are left out, those of a load of a frame that a helper made again and that then rendered.
   const refusedModuleLoads: string[] = [];
   let refusedModuleLoadsLeftOut = 0;
-  // The refusals and the throttling that a step of the session expects, while it runs, and those left out.
-  const expectedRefusals = new Set<readonly ExpectedRefusal[]>();
-  const expectedThrottling = new Set<readonly ExpectedThrottling[]>();
-  const refusalsLeftOut: string[] = [];
+  // The refusals, the throttling and the 404 of an object that is not there that a step of the session expects, while it
+  // runs, and those left out.
+  const expectedAnswers = new ExpectedAnswers();
   // The changes of the network that a step of the session expects, each from the instant of its call to that of its
   // end, which it keeps once it has ended: a message is decided by the instant at which Chromium logged it, on the clock
   // of the machine, which runs the session too, and not by when it arrives. And the watches left out for them.
@@ -314,25 +321,20 @@ function collectErrors(window: Page) {
     }
   };
 
-  // Whether a request that the server refused or throttled is one that a step expects (`isExpectedRefusal`,
-  // `isExpectedThrottling`): by its status and its address, by the methods of the requests sent there, GETs alone, and
-  // by the frame that sent it, found by the host of the address, with the page that this frame shows, as Playwright
-  // last saw its address.
-  const isExpected = (status: string, url: string) => {
+  // A response that is not a success, as the functions of `expected-refusals.ts` take it: its status and its address, the
+  // methods of the requests sent there, and the page that the frame that sent it shows, as Playwright last saw its
+  // address, the frame found by the host of the address.
+  const failedResponseOf = (status: string, url: string): FailedResponse => {
     const address = sameAddress(url);
     const host = URL.canParse(address) ? new URL(address).host : undefined;
     const frame = window.frames().find((item) => URL.canParse(item.url()) && new URL(item.url()).host === host);
-    const response: FailedResponse = {
+
+    return {
       status,
       url: address,
       methods: methodsByAddress.get(address) ?? [],
       page: frame === undefined ? undefined : new URL(frame.url()).pathname,
     };
-
-    return (
-      isExpectedRefusal([...expectedRefusals].flat(), response) ||
-      isExpectedThrottling([...expectedThrottling].flat(), response)
-    );
   };
 
   // Chromium logs every response that is not a success as "Failed to load
@@ -362,9 +364,7 @@ function collectErrors(window: Page) {
 
       const failedResource = failedResourcePattern.exec(text);
 
-      if (url && failedResource && isExpected(failedResource[1], url)) {
-        refusalsLeftOut.push(`${failedResource[1]} ${url}`);
-
+      if (url && failedResource && expectedAnswers.leavesOut(failedResponseOf(failedResource[1], url), url)) {
         return;
       }
 
@@ -556,25 +556,11 @@ function collectErrors(window: Page) {
 
       return [...devFileRouteFailures];
     },
-    expectRefusals: (refusals: readonly ExpectedRefusal[]) => {
-      const entry = [...refusals];
-
-      expectedRefusals.add(entry);
-
-      return () => {
-        expectedRefusals.delete(entry);
-      };
-    },
-    expectThrottling: (throttling: readonly ExpectedThrottling[]) => {
-      const entry = [...throttling];
-
-      expectedThrottling.add(entry);
-
-      return () => {
-        expectedThrottling.delete(entry);
-      };
-    },
-    refusalsLeftOut: () => [...refusalsLeftOut],
+    expectRefusals: (refusals: readonly ExpectedRefusal[]) => expectedAnswers.expectRefusals(refusals),
+    expectThrottling: (throttling: readonly ExpectedThrottling[]) => expectedAnswers.expectThrottling(throttling),
+    refusalsLeftOut: () => [...expectedAnswers.refusalsLeftOut],
+    expectNotFound: (expected: readonly ExpectedNotFound[]) => expectedAnswers.expectNotFound(expected),
+    notFoundLeftOut: () => [...expectedAnswers.notFoundLeftOut],
     expectNetworkChange: (frameHost: string) => {
       const index = expectedNetworkChanges.push({ frameHost, from: Date.now() }) - 1;
 
@@ -651,6 +637,8 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
       expectRefusals: collector.expectRefusals,
       expectThrottling: collector.expectThrottling,
       refusalsLeftOut: collector.refusalsLeftOut,
+      expectNotFound: collector.expectNotFound,
+      notFoundLeftOut: collector.notFoundLeftOut,
       expectNetworkChange: collector.expectNetworkChange,
       networkChangesLeftOut: collector.networkChangesLeftOut,
       stopCollecting,

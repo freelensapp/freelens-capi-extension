@@ -20,6 +20,8 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/machine-pools-real.tests.ts",
   // The ClusterClass of the real project and the topologies of its two Clusters (SPEC-0012, "With the real project").
   "integration/__tests__/cluster-classes-real.tests.ts",
+  // The control planes of the two Clusters of the real project (SPEC-0011, "With the real project").
+  "integration/__tests__/control-planes-real.tests.ts",
   // The providers that `clusterctl` installs on the real project (SPEC-0016, "In Freelens").
   "integration/__tests__/providers-real.tests.ts",
 ];
@@ -74,9 +76,14 @@ export const MACHINES_SESSIONS = ["integration/__tests__/machines.tests.ts"];
 // the Machines and inside the window of the same apply, through vitest.integration-machine-pools.config.ts.
 export const MACHINE_POOLS_SESSIONS = ["integration/__tests__/machine-pools.tests.ts"];
 
+// The session of the control planes (SPEC-0011, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
+// the cluster of the definitions in a step of its own of the full scope of the integration workflow, after the session of
+// the MachinePools and inside the window of the same apply, through vitest.integration-control-planes.config.ts.
+export const CONTROL_PLANES_SESSIONS = ["integration/__tests__/control-planes.tests.ts"];
+
 // The session of the ClusterClasses and of the topologies (SPEC-0012, "Tests", "In Freelens, on the definitions and the
 // fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
-// workflow, after the session of the MachinePools and inside the window of the same apply, through
+// workflow, after the session of the control planes and inside the window of the same apply, through
 // vitest.integration-cluster-classes.config.ts.
 export const CLUSTER_CLASSES_SESSIONS = ["integration/__tests__/cluster-classes.tests.ts"];
 
@@ -120,6 +127,7 @@ export default defineConfig({
       ...LARGE_SESSIONS,
       ...MACHINES_SESSIONS,
       ...MACHINE_POOLS_SESSIONS,
+      ...CONTROL_PLANES_SESSIONS,
       ...CLUSTER_CLASSES_SESSIONS,
       ...EVENTS_SESSIONS,
       ...CLUSTER_RESOURCE_SETS_SESSIONS,

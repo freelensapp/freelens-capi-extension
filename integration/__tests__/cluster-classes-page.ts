@@ -297,30 +297,48 @@ export interface ReadTableBoxes {
   readonly versionShown: boolean;
 }
 
+/**
+ * Whether the drawer around each box of a table scrolls sideways for something that the view draws, which it never does
+ * (P16; SPEC-0011, P10), the metadata of the host left out (`ReadTableBoxes`). It runs in the frame, where its text goes
+ * alone: it names nothing of this module.
+ */
+export function drawersScrollAround(boxes: readonly Element[]): boolean[] {
+  const scrolls = (element: Element) =>
+    element.scrollWidth > element.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(element).overflowX);
+  // An element makes one around it scroll sideways when it reaches past what that shows and no box between them holds
+  // it, but for those of the metadata of the host.
+  const widens = (around: Element, element: Element) => {
+    const shown = around.getBoundingClientRect().left + around.clientLeft + around.clientWidth - around.scrollLeft;
+
+    if (element.getBoundingClientRect().right <= shown + 1) return false;
+    for (let each = element.parentElement; each !== null && each !== around; each = each.parentElement) {
+      if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(each).overflowX)) return false;
+      if (each.getAttribute("data-testid") === "capi-details-section-metadata") return false;
+    }
+    return true;
+  };
+
+  return boxes.map((box) => {
+    for (let around = box.parentElement; around !== null; around = around.parentElement) {
+      const inside = around;
+
+      if (scrolls(inside) && [...inside.querySelectorAll("*")].some((each) => widens(inside, each))) return true;
+      if (inside.classList.contains("Drawer")) break;
+    }
+    return false;
+  });
+}
+
 /** The boxes of the tables of the details of a class, as they are at the width that the drawer has. */
 export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
-  return view.locator(TABLE_BOX).evaluateAll((boxes) =>
+  const drawers = await view.locator(TABLE_BOX).evaluateAll(drawersScrollAround);
+  const read = await view.locator(TABLE_BOX).evaluateAll((boxes) =>
     boxes.map((box) => {
       const words = (element: Element | undefined) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
-      const scrolls = (element: Element) =>
-        element.scrollWidth > element.clientWidth + 1 &&
-        ["auto", "scroll"].includes(getComputedStyle(element).overflowX);
       // An element cuts its text when it hides what is wider than itself. A pixel is the rounding of the two widths.
       const cuts = (element: Element) =>
         element.scrollWidth > element.clientWidth + 1 &&
         ["hidden", "clip"].includes(getComputedStyle(element).overflowX);
-      // An element makes one around it scroll sideways when it reaches past what that shows and no box between them holds
-      // it, but for those of the metadata of the host.
-      const widens = (around: Element, element: Element) => {
-        const shown = around.getBoundingClientRect().left + around.clientLeft + around.clientWidth - around.scrollLeft;
-
-        if (element.getBoundingClientRect().right <= shown + 1) return false;
-        for (let each = element.parentElement; each !== null && each !== around; each = each.parentElement) {
-          if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(each).overflowX)) return false;
-          if (each.getAttribute("data-testid") === "capi-details-section-metadata") return false;
-        }
-        return true;
-      };
       // The `apiVersion` of a line of Applies to, between parentheses, is an element inside its text (P16). It is inline,
       // so it has no width of its own: it shows when the layout gives it a box.
       const versions = [...box.querySelectorAll('[data-testid="capi-class-details-applies-to"] span')].filter((span) =>
@@ -335,13 +353,6 @@ export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
         });
       }
 
-      let drawerScrolls = false;
-
-      for (let around = box.parentElement; around !== null; around = around.parentElement) {
-        drawerScrolls ||= scrolls(around) && [...around.querySelectorAll("*")].some((each) => widens(around, each));
-        if (around.classList.contains("Drawer")) break;
-      }
-
       const table = box.querySelector(".Table");
 
       return {
@@ -350,10 +361,11 @@ export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
         scrollWidth: box.scrollWidth,
         floor: table === null ? 0 : Number.parseFloat(getComputedStyle(table).minWidth) || 0,
         widths: Object.fromEntries(titles.map((title) => [words(title), title.getBoundingClientRect().width])),
-        drawerScrolls,
         cut: [...cut],
         versionShown: versions.some((span) => span.getClientRects().length > 0),
       };
     }),
   );
+
+  return read.map((box, index) => ({ ...box, drawerScrolls: drawers[index] ?? false }));
 }

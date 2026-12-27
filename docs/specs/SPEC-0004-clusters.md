@@ -3537,3 +3537,11 @@ No question is open.
     through stores of its own, the first over the whole cluster and the second
     in the namespaces of the filter, where every other panel reads one
     namespace.
+- Amended by SPEC-0011, for P23, with its ninth pull request ("Tests" there): the
+  restricted session has five cases more, 39 to 43, on the page of the control
+  planes, and its identity may read the kinds of that page and `get` the
+  KubeadmControlPlaneTemplates, a kind that no case before them read. The module
+  of what a session expects and leaves out of its errors has one function more,
+  `isExpectedNotFound`, for the 404 of the `get` of one object that is not
+  there, with `isExpectedRefusal` not changed (SPEC-0011, "Notes and
+  deviations"). The limit of the step of that session does not change.

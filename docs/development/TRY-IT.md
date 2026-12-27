@@ -475,6 +475,107 @@ reads and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    metadata of Freelens in them, with no events of its own, since Freelens lists
    them there itself.
 
+## Walk through the control planes
+
+The page of the control planes
+([SPEC-0011](../specs/SPEC-0011-control-planes.md)) reads and writes nothing;
+what each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: control-planes demo -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then "Control
+   Planes". Select `default` in the namespace filter: the page lists the
+   KubeadmControlPlanes of `freelens-capi-md` and of `freelens-capi-mp`. Look
+   at:
+   - the Cluster, a button to its details, and the Kind, since the page lists
+     the control planes of every provider that a Cluster names;
+   - the Replicas, the available of the desired, with every counter in the
+     tooltip, and the version;
+   - Initialized, Yes for both, and the activities;
+   - the Condition, Healthy for `freelens-capi-md`, and the Status, the first
+     line of the message of `Available`, whole in the tooltip, or its reason
+     where it has no message, as when it is `True`;
+   - the search, which finds a control plane by its name, its Cluster, its kind,
+     a word of its state or an issue of its health.
+<!-- pre-review: control-plane-details demo-md -->
+2. **The details.** A click on the row of `freelens-capi-md`, or Enter on the
+   name that Tab reaches, opens the details of the extension,
+   "KubeadmControlPlane: `<name>`". Look at the status; the place, its Cluster,
+   its topology and "Made from", a button to the details of the
+   KubeadmControlPlaneTemplate that the class names; the replicas; the Members,
+   with the health of etcd and of the components, then a row for its Machine,
+   whose name is a button to its details, with the state of its API server, of
+   its other components and of its etcd member; "Machines", a button to the
+   page of the Machines with those of this control plane alone, under a chip
+   that removes the filter; the rollout, the remediation and the versions; the
+   certificates, with their expiry; the template, whose kubeadm configuration
+   is "not shown"; the conditions; and last the events about the control plane,
+   as in the details of a Cluster. Escape, the close icon, or a click outside
+   closes them, with the focus back on the name.
+<!-- pre-review: none, the filter by Cluster, which the walk opens on the cluster of the definitions, and clusterctl -->
+3. **The same control plane from the tools of the project.** With the clusterctl
+   of the walk of the Clusters and the kubeconfig of the demo:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   kubectl get kubeadmcontrolplanes.controlplane.cluster.x-k8s.io --namespace default \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   CLUSTERCTL_DISABLE_VERSIONCHECK=true \
+     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 describe cluster freelens-capi-md \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   The counters and the version are those of the list and of the details, and
+   the row of the control plane that `clusterctl` prints has the counters of its
+   details.
+<!-- pre-review: control-planes every-state -->
+<!-- pre-review: control-plane-details machine-states -->
+<!-- pre-review: control-plane-details control-plane-remediating -->
+<!-- pre-review: host-details healthy -->
+4. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the control
+   planes of every state, with those of a KamajiControlPlane beside those of
+   kubeadm. In `freelens-capi-control-plane-remediating` one of three Machines
+   is down and its remediation waits for its next retry; in
+   `freelens-capi-control-plane-single` the one Machine cannot be remediated; in
+   `freelens-capi-control-plane-external-etcd` the row etcd says "not managed by
+   this control plane", and the Members have no column of etcd; and in
+   `freelens-capi-machine-states` the certificates of two members are inside the
+   threshold. In a narrow drawer the table of the Members leaves out its
+   reasons first, and at last scrolls in a box of its own. In the details of
+   Freelens of a
+   KubeadmControlPlane, from the definition
+   `kubeadmcontrolplanes.controlplane.cluster.x-k8s.io`, the panel of the
+   extension follows the metadata of Freelens, without the events, which
+   Freelens lists there itself.
+<!-- pre-review: none, the rollout, which clusterctl starts on the control plane of the demo -->
+5. **A rollout, followed to its end.** On the demo cluster, the tool of the
+   project asks for a new Machine in the place of the one of the control plane
+   of `freelens-capi-md`:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   name=$(kubectl get kubeadmcontrolplanes.controlplane.cluster.x-k8s.io --namespace default \
+     --selector cluster.x-k8s.io/cluster-name=freelens-capi-md --output jsonpath='{.items[0].metadata.name}' \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig)
+   CLUSTERCTL_DISABLE_VERSIONCHECK=true \
+     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 alpha rollout restart \
+     "kubeadmcontrolplane/$name" --namespace default \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   Keep the details of that control plane open for the minutes that it takes.
+   The section Rollout gains "Rollout after", the instant of the command, and
+   "Not up to date", the Machine to replace with the reason; the activities say
+   Rolling out; the Members gain a second Machine, whose etcd and components
+   come up one after the other, and then lose the first. What holds a step is in
+   the messages of the Status, while the control plane scales up or down, and as
+   written: the view adds no sentence of its own, also while the control plane
+   has exactly the Machines asked. After it the Machine and its Node have new
+   names, and the certificates of the new Machine an expiry of their own. The
+   row "Rollout after" stays, with the word "passed", as the instant stays in the
+   spec of the control plane.
+
 ## Walk through the ClusterClasses
 
 The page of the ClusterClasses

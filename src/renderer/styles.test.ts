@@ -246,6 +246,18 @@ describe("the labels that hold a long name in the details", () => {
   });
 });
 
+describe("the instants in the details", () => {
+  // "since" and its instant on one line stuck out of the narrowest drawer, in the row Components of a control plane.
+  it("stay whole on their line, and in the narrow columns of the tables of a provider wrap as the rest", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+
+    expect(declarationsOf(details, ".instant")).toBe("white-space: nowrap;");
+    expect(blockOf(details, ".table.providerRows")).toMatch(
+      /\bdiv,\s+\.instant \{\s+white-space: normal;\s+overflow-wrap: anywhere;\s+\}/,
+    );
+  });
+});
+
 describe("the words beside a name in the details", () => {
   // Beside the long name of a handler, or of a Machine, "copy" and "tree" broke letter by letter at 1280 px.
   it("stay whole on their line, while the name takes the lines that it needs", () => {

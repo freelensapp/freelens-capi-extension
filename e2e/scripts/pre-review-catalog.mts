@@ -16,17 +16,19 @@
 // adds ("Changes to the approved specs"), those of the page of the MachinePools of SPEC-0010, its details and its
 // panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), those of
 // the page of the ClusterClasses of SPEC-0012, its details, its panel and the page of the Clusters under the chip of a
-// class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"), and those of the page of the providers of
-// SPEC-0016 and of its details, which that of its sessions adds. A view that no entry opens yet is listed
-// as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the
-// MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the health checks of SPEC-0013,
-// the page of the ClusterResourceSets of SPEC-0014, the page of the IP addresses and that of the runtime extensions of
-// SPEC-0015, the entry of the sidebar of each and the panels of the MachineDeployments, of the MachineSets, of the
-// KubeadmControlPlanes, of the MachineHealthChecks, of the MachineDrainRules, of the IPAddressClaims, of the IPAddresses
-// and of the ExtensionConfigs in the details of the host, until the pull requests of their sessions. None of M1 is: the
-// page of the overview of SPEC-0006 came to `main` before this part, its
-// entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
-// entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
+// class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"), those of the page of the control planes
+// of SPEC-0011, its details, those of a KubeadmControlPlaneTemplate, its panel and the node of a control plane in the
+// tree, which that of its sessions adds (SPEC-0011, "The pass of SPEC-0007"), and those of the page of the providers of
+// SPEC-0016 and of its details, which that of its sessions adds. A view that no entry opens yet is listed as pending,
+// with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the MachineSets of
+// SPEC-0009, those of the health checks and of the drain rules of SPEC-0013, the page of the ClusterResourceSets of
+// SPEC-0014, the page of the IP addresses and that of the runtime extensions of SPEC-0015, the entry of the sidebar of
+// each, and the panels of the MachineDeployments, of the MachineSets, of the MachineHealthChecks, of the
+// MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details of the host,
+// until the pull requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before
+// this part, its entries on the cluster of the definitions with the pull request of its sessions, which landed after
+// it, and its entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with
+// it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -45,6 +47,8 @@ export type Place =
   | "machine-details"
   | "machine-pools"
   | "machine-pool-details"
+  | "control-planes"
+  | "control-plane-details"
   | "cluster-classes"
   | "cluster-class-details"
   | "providers"
@@ -172,6 +176,8 @@ export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
   ["sidebar-demo-machines.png", "machines-demo.png"],
   // The page of the MachinePools in `default` as its entry of the sidebar opens it (SPEC-0010, P10).
   ["sidebar-demo-machine-pools.png", "machine-pools-demo.png"],
+  // The page of the control planes in `default` as its entry of the sidebar opens it (SPEC-0011, P6).
+  ["sidebar-demo-control-planes.png", "control-planes-demo.png"],
   // The page of the ClusterClasses in `default` as its entry of the sidebar opens it (SPEC-0012, P3).
   ["sidebar-demo-cluster-classes.png", "cluster-classes-demo.png"],
   // The page of the providers with the namespace of the demo as its entry of the sidebar opens it (SPEC-0016, P12).
@@ -200,23 +206,27 @@ export const POOL_NODE_COUNT = '[data-testid="capi-machine-pool-node-count"]';
 // the value of its filter; the page of the Machines, with the Cluster of its filter, the owner whose Machines alone it
 // lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0010, P3), and the Machine whose details are open (SPEC-0008, P2); the
 // page of the MachinePools, with the Cluster of its filter and the MachinePool whose details are open (SPEC-0010, "The page
-// and its sidebar entry"); the page of the ClusterClasses, with the class whose details are open (SPEC-0012, P2); the page
-// of the providers, with the manifest label of the provider whose details are open (SPEC-0016, P12); or the
-// list of the host for the Clusters, for the Machines, for the MachinePools or for the ClusterClasses, with the details of
-// the host of an object of the kind, where the panel of the extension opens (P7). A parameter is written as the address
-// holds it. The details of a Machine or of a MachinePool of the demo, whose names are random, are named by a step,
-// `machineOf` or `machinePoolOf`, and not by the way.
+// and its sidebar entry"); the page of the control planes, with the Cluster of its filter and the control plane or the
+// template whose details are open, `<group>/<Kind>/<namespace>/<name>` (SPEC-0011, P7); the page of the ClusterClasses,
+// with the class whose details are open (SPEC-0012, P2); the page of the providers, with the manifest label of the
+// provider whose details are open (SPEC-0016, P12); or the list of the host for the Clusters, for the Machines, for the
+// MachinePools, for the KubeadmControlPlanes or for the ClusterClasses, with the details of the host of an object of
+// the kind, `<namespace>/<name>`, where the panel of the extension opens (P7). A parameter is written as the address
+// holds it. The details of a Machine, of a MachinePool or of a control plane of the demo, whose names are random, are
+// named by a step, `machineOf`, `machinePoolOf` or `controlPlaneOf`, and not by the way.
 export type Way =
   | { readonly page: "clusters"; readonly details?: string; readonly class?: string }
   | { readonly page: "cluster-tree"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "overview"; readonly show?: string }
   | { readonly page: "machines"; readonly cluster?: string; readonly owner?: string; readonly details?: string }
   | { readonly page: "machine-pools"; readonly cluster?: string; readonly details?: string }
+  | { readonly page: "control-planes"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "cluster-classes"; readonly details?: string }
   | { readonly page: "providers"; readonly details?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "machines.cluster.x-k8s.io"; readonly details?: string }
   | { readonly hostList: "machinepools.cluster.x-k8s.io"; readonly details: string }
+  | { readonly hostList: "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "clusterclasses.cluster.x-k8s.io"; readonly details: string };
 
 // The role of a Machine as the column Role of the page of the Machines writes it (SPEC-0008, "The list").
@@ -250,6 +260,10 @@ export type Step =
   // in the default order of the page of the MachinePools, read in the frame, whose details open on the page by its
   // parameter `details`; the name of a MachinePool of a topology holds a random suffix of its own in each demo cluster.
   | { readonly machinePoolOf: { readonly cluster: string } }
+  // On the demo cluster, the details of the control plane of a Cluster, `<namespace>/<name>`: the row of that Cluster
+  // on the page of the control planes, read in the frame, whose details open on the page by its parameter `details`;
+  // the name of a control plane of a topology holds a random suffix of its own in each demo cluster.
+  | { readonly controlPlaneOf: { readonly cluster: string } }
   // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
   // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
   | { readonly expandParent: true };
@@ -404,6 +418,38 @@ export const MACHINE_POOLS_COLUMN_IDS = [
   "age",
 ] as const;
 
+// The titles of the columns of the page of the control planes, in their order, as its session reads them (SPEC-0011, "The
+// list"; `CONTROL_PLANE_COLUMNS` of `integration/__tests__/control-planes-page.ts`, which a unit case compares).
+export const CONTROL_PLANES_COLUMNS = [
+  "Name",
+  "Namespace",
+  "Cluster",
+  "Kind",
+  "Replicas",
+  "Version",
+  "Initialized",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The ids of the heads of the columns of the page of the control planes, whose cells the rule of the empty cells reads:
+// every column, never the cell of the menu, as on the page of the Machines (P10).
+export const CONTROL_PLANES_COLUMN_IDS = [
+  "name",
+  "namespace",
+  "cluster",
+  "kind",
+  "replicas",
+  "version",
+  "initialized",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
 // The titles of the columns of the page of the ClusterClasses, in their order, as its session reads them (SPEC-0012, "The
 // list"; `CLUSTER_CLASS_COLUMNS` of `integration/__tests__/cluster-classes-page.ts`, which a unit case compares).
 export const CLUSTER_CLASSES_COLUMNS = [
@@ -451,8 +497,9 @@ export const PROVIDERS_COLUMNS = [
   "Age",
 ] as const;
 
-// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachinePools of SPEC-0010, those of
-// the ClusterClasses of SPEC-0012 and those of the providers of SPEC-0016, as the entries name them.
+// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachinePools of SPEC-0010, those of the
+// control planes of SPEC-0011, those of the ClusterClasses of SPEC-0012 and those of the providers of SPEC-0016, as the
+// entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
 const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
@@ -473,7 +520,12 @@ const MACHINE_POOL_PANEL: ViewRef = {
   kind: "MachinePool",
   apiVersions: ["cluster.x-k8s.io/v1beta2"],
 };
-
+const CONTROL_PLANES_PAGE: ViewRef = { field: "clusterPages", id: "control-planes" };
+const CONTROL_PLANE_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "KubeadmControlPlane",
+  apiVersions: ["controlplane.cluster.x-k8s.io/v1beta2"],
+};
 const CLUSTER_CLASSES_PAGE: ViewRef = { field: "clusterPages", id: "cluster-classes" };
 const PROVIDERS_PAGE: ViewRef = { field: "clusterPages", id: "providers" };
 const CLUSTER_CLASS_PANEL: ViewRef = {
@@ -549,6 +601,40 @@ export function machinePoolAddressOf(state: string, which: string): string {
 
   if (name === undefined) throw new Error(`The walk opens no MachinePool ${which} of the state ${state}`);
   return `${clusterAddressOf(state).split("/")[0]}/${name}`;
+}
+
+// The control planes and the KubeadmControlPlaneTemplates whose details the walk opens on the cluster of the
+// definitions, each `<Kind>/<name>`, by state and by what each one is (SPEC-0011, "The pass of SPEC-0007"): the control
+// planes of `healthy` and of `deleting`, whose references it follows, those of `upgrading`, of `machine-states` and of
+// `kamaji-healthy`, those of the three sets of P16, and the templates of `machine-states`, the one of the fixtures that
+// sets a row, and of `healthy`, which sets none (P13). The names are those of the files of the sets, repeated here as
+// those of the Machines are: a unit case finds each among the objects of its set.
+export const WALKED_CONTROL_PLANES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  healthy: {
+    "control-plane": "KubeadmControlPlane/freelens-capi-healthy-d2lgq",
+    template: "KubeadmControlPlaneTemplate/quick-start-control-plane",
+  },
+  upgrading: { "control-plane": "KubeadmControlPlane/freelens-capi-upgrading-52g8b" },
+  deleting: { "control-plane": "KubeadmControlPlane/freelens-capi-deleting-4kcdh" },
+  "machine-states": {
+    "control-plane": "KubeadmControlPlane/freelens-capi-machine-states-x7k2p",
+    template: "KubeadmControlPlaneTemplate/quick-start-control-plane",
+  },
+  "kamaji-healthy": { "control-plane": "KamajiControlPlane/freelens-capi-kamaji-healthy" },
+  "control-plane-single": { "control-plane": "KubeadmControlPlane/freelens-capi-control-plane-single-k4n7w" },
+  "control-plane-remediating": { "control-plane": "KubeadmControlPlane/freelens-capi-control-plane-remediating-r8m2q" },
+  "control-plane-external-etcd": {
+    "control-plane": "KubeadmControlPlane/freelens-capi-control-plane-external-etcd-v6d2s",
+  },
+};
+
+// The address of a control plane or of a template that the walk opens, `<group>/<Kind>/<namespace>/<name>` (SPEC-0011, P7),
+// by its state and what it is (`WALKED_CONTROL_PLANES`).
+export function walkedControlPlaneOf(state: string, which: string): string {
+  const [kind, name] = WALKED_CONTROL_PLANES[state]?.[which]?.split("/") ?? [];
+
+  if (name === undefined) throw new Error(`The walk opens no control plane ${which} of the state ${state}`);
+  return `${CONTROL_PLANE_GROUP}/${kind}/${clusterAddressOf(state).split("/")[0]}/${name}`;
 }
 
 // The ClusterClasses whose details the walk opens on the cluster of the definitions, by state and by what each one is
@@ -1073,9 +1159,9 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
   },
 ];
 
-// The rules of the list of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses, and of
-// that of the Clusters under the chip of a class: those of the list of the page of the Clusters but the resize of a column,
-// which runs on one entry of the page of the Clusters alone (P10).
+// The rules of the list of the page of the Machines, of that of the MachinePools, of that of the control planes, of
+// that of the ClusterClasses, and of that of the Clusters under the chip of a class: those of the list of the page of
+// the Clusters but the resize of a column, which runs on one entry of the page of the Clusters alone (P10).
 const MACHINE_LIST_RULES: readonly Rule[] = [
   "nested-links",
   "empty-cells",
@@ -1087,8 +1173,8 @@ const MACHINE_LIST_RULES: readonly Rule[] = [
   "contrast",
 ];
 
-// The rules of the details of a Machine, of a MachinePool or of a ClusterClass, over the page or in the panel, as those of
-// the details of a Cluster.
+// The rules of the details of a Machine, of a MachinePool, of a control plane or of a ClusterClass, over the page or in the
+// panel, as those of the details of a Cluster.
 function machineDetailsRules(state: string): readonly Rule[] {
   return [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"];
 }
@@ -1460,6 +1546,207 @@ export const MACHINE_POOLS_ENTRIES: readonly Entry[] = [
     // Kept in view by the page of the tree, as the node of the Machine above (P12).
     shots: [{ part: "machine-pool-scaling-up", widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
+  },
+];
+
+// The details of a control plane that the walk opens, over the page of the control planes, the namespace of its state alone
+// in the filter: the title of the drawer, the Status and the Place, the section that the control plane is opened for, and
+// the events (SPEC-0017, P1), each found once (SPEC-0011, P5, P14). The table of its Members is read for its overlap by no
+// rule: its session reads it cell by cell, and its boxes at each width (P10).
+function controlPlaneDetails(state: string, section: string): Entry {
+  const address = walkedControlPlaneOf(state, "control-plane");
+  const [, kind, , name] = address.split("/");
+
+  return {
+    view: CONTROL_PLANES_PAGE,
+    place: "control-plane-details",
+    state,
+    cluster: "definitions",
+    way: { page: "control-planes", details: address },
+    namespaces: "of-state",
+    steps: [],
+    parts: [
+      { text: `${kind}: ${name}` },
+      { testId: "capi-details-section-status" },
+      { testId: "capi-control-plane-section-place" },
+      { testId: `capi-control-plane-section-${section}` },
+      EVENTS_SECTION,
+    ],
+    rules: machineDetailsRules(state),
+    window: true,
+    expects: [],
+    shots: [{ part: "control-plane", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+// The details of a KubeadmControlPlaneTemplate that the walk opens, in the same drawer (SPEC-0011, P13): the title, which
+// comes before the read, then what the read brings, its Status, Rollout and Remediation, and its events. A template has no
+// status, and so no mark for the rules of the colors and the contrast, as the nodes of `MARKLESS_KINDS`.
+function controlPlaneTemplateDetails(state: string): Entry {
+  const address = walkedControlPlaneOf(state, "template");
+
+  return {
+    view: CONTROL_PLANES_PAGE,
+    place: "control-plane-details",
+    state,
+    cluster: "definitions",
+    way: { page: "control-planes", details: address },
+    namespaces: "of-state",
+    steps: [],
+    parts: [
+      { text: `KubeadmControlPlaneTemplate: ${address.split("/")[3]}` },
+      { testId: "capi-template-details-section-status" },
+      { testId: "capi-template-details-section-rollout" },
+      { testId: "capi-template-details-section-remediation" },
+      EVENTS_SECTION,
+    ],
+    rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ part: "template", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+const MISSING_CONTROL_PLANE =
+  "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy/pre-review-not-found";
+
+// The entries of the page of the control planes of SPEC-0011 on the cluster of the definitions, which the pull request of
+// its sessions adds (SPEC-0011, "The pass of SPEC-0007"), in the order of those of the Machines and for the same
+// reasons: the page with no control plane, its words those of the page (`capi-control-planes-empty`); the search of the
+// page that matches nothing; the filter by the Cluster of `healthy`; the page with every control plane of every state;
+// the details of a control plane not found and of an address that names none; those of `upgrading`, `machine-states`,
+// `kamaji-healthy` and of the three sets of P16, the template of `machine-states`, then `deleting`, `healthy` and its
+// template, whose references the walk follows; the panel in the details of the host of the control plane of `healthy`;
+// that control plane as a node of the tree of its Cluster, with the sections that it shares with the details of the
+// page (P5); and the page of the Machines under the chip of its owner, as the count of its Members opens it (P11). A
+// template that is not found is no entry: its 404 is an error of the console that the walk counts, and the session of
+// the control planes expects it and reads its words.
+export const CONTROL_PLANES_ENTRIES: readonly Entry[] = [
+  {
+    view: CONTROL_PLANES_PAGE,
+    place: "control-planes",
+    state: "empty",
+    cluster: "definitions",
+    way: { page: "control-planes" },
+    namespaces: "with-no-cluster",
+    steps: [],
+    parts: [{ columns: CONTROL_PLANES_COLUMNS }, { testId: "capi-control-planes-empty" }],
+    // No `a` and no `button`: no row, and no filter.
+    rules: ["overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CONTROL_PLANES_PAGE,
+    place: "control-planes",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "control-planes" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ columns: CONTROL_PLANES_COLUMNS }],
+    // The links of the host for the filter of the search, as on the page of the Machines.
+    rules: ["empty-state", "nested-links", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CONTROL_PLANES_PAGE,
+    place: "control-planes",
+    state: "healthy",
+    cluster: "definitions",
+    way: { page: "control-planes", cluster: clusterAddressOf("healthy") },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ columns: CONTROL_PLANES_COLUMNS }, { testId: "capi-control-planes-cluster-chip" }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ part: "filter", widths: BASE_WIDTH }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  {
+    view: CONTROL_PLANES_PAGE,
+    place: "control-planes",
+    state: "every-state",
+    cluster: "definitions",
+    way: { page: "control-planes" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ columns: CONTROL_PLANES_COLUMNS }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  notHappy(
+    CONTROL_PLANES_PAGE,
+    "control-plane-details",
+    "not-found",
+    { page: "control-planes", details: MISSING_CONTROL_PLANE },
+    [{ text: "KubeadmControlPlane: pre-review-not-found" }, { testId: "capi-details-not-found" }],
+    false,
+  ),
+  notHappy(
+    CONTROL_PLANES_PAGE,
+    "control-plane-details",
+    "address-with-no-control-plane",
+    { page: "control-planes", details: "pre-review" },
+    [{ testId: "capi-details-invalid" }],
+    false,
+  ),
+  controlPlaneDetails("upgrading", "rollout"),
+  controlPlaneDetails("machine-states", "certificates"),
+  controlPlaneDetails("kamaji-healthy", "contract"),
+  controlPlaneDetails("control-plane-single", "members"),
+  controlPlaneDetails("control-plane-remediating", "remediation"),
+  controlPlaneDetails("control-plane-external-etcd", "members"),
+  controlPlaneTemplateDetails("machine-states"),
+  controlPlaneDetails("deleting", "members"),
+  controlPlaneDetails("healthy", "members"),
+  controlPlaneTemplateDetails("healthy"),
+  // The panel of the KubeadmControlPlanes in the details of the host, from the list of the host for them (P7; SPEC-0011,
+  // P15): told from the panels of the other kinds by the part of its screenshot.
+  {
+    view: CONTROL_PLANE_PANEL,
+    place: "host-details",
+    state: "healthy",
+    cluster: "definitions",
+    way: {
+      hostList: "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io",
+      details: walkedControlPlaneOf("healthy", "control-plane").split("/").slice(2).join("/"),
+    },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ testId: "capi-details-section-status" }, { testId: "capi-control-plane-section-members" }],
+    rules: machineDetailsRules("healthy"),
+    window: true,
+    expects: [],
+    shots: [{ part: "control-plane", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  nodeDetails("healthy", { nodeOf: "KubeadmControlPlane" }, "kubeadmcontrolplane", true),
+  {
+    view: MACHINES_PAGE,
+    place: "machines",
+    state: "healthy",
+    cluster: "definitions",
+    way: { page: "machines", owner: walkedControlPlaneOf("healthy", "control-plane") },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ columns: MACHINES_COLUMNS }, { testId: "capi-machines-owner-chip" }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ part: "owner", widths: BASE_WIDTH }],
+    judgment: [CUT_VALUES, WORDS],
   },
 ];
 
@@ -2162,6 +2449,58 @@ export const MACHINE_POOLS_DEMO_ENTRIES: readonly Entry[] = [
   }),
 ];
 
+// The entries of the page of the control planes of SPEC-0011 on the demo cluster (P7), which the pull request of its
+// sessions adds: its entry of the sidebar (SPEC-0011, P6), its parent expanded, opened here alone as that of the other
+// pages is; the page in the namespace of the demo; and the details of the control plane of `freelens-capi-md`, by its
+// Cluster, whose references the walk follows; the keyboard path on the page and on the details.
+export const CONTROL_PLANES_DEMO_ENTRIES: readonly Entry[] = [
+  demo({
+    view: { field: "clusterPageMenus", id: "control-planes", parentId: "cluster-api" },
+    place: "sidebar",
+    state: "demo",
+    way: { page: "control-planes" },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Control Planes" }],
+    rules: [],
+    shots: [{ part: "control-planes", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the control planes 1",
+  }),
+  demo({
+    view: CONTROL_PLANES_PAGE,
+    place: "control-planes",
+    state: "demo",
+    way: { page: "control-planes" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ columns: CONTROL_PLANES_COLUMNS }],
+    rules: [...MACHINE_LIST_RULES, "keyboard"],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+    walkthrough: "Walk through the control planes 1",
+  }),
+  demo({
+    view: CONTROL_PLANES_PAGE,
+    place: "control-plane-details",
+    state: "demo-md",
+    way: { page: "control-planes" },
+    namespaces: "demo",
+    steps: [{ controlPlaneOf: { cluster: MD } }],
+    parts: [
+      { testId: "capi-details-section-status" },
+      { testId: "capi-control-plane-section-place" },
+      { testId: "capi-control-plane-section-members" },
+      { testId: "capi-control-plane-section-template" },
+      EVENTS_SECTION,
+    ],
+    rules: ["references", "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast", "keyboard"],
+    shots: [{ part: "control-plane", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+    walkthrough: "Walk through the control planes 2",
+  }),
+];
+
 // The ClusterClass of the demo, which both Clusters of the demo use: the one of the template of the release, in their
 // namespace, whose name holds no random suffix (TRY-IT.md).
 export const DEMO_CLUSTER_CLASS = `${DEMO_NAMESPACE}/quick-start`;
@@ -2266,30 +2605,34 @@ export const PROVIDERS_DEMO_ENTRIES: readonly Entry[] = [
 ];
 
 // Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the MachinePools, the
-// ClusterClasses and the providers among them, then those of the demo cluster (P7).
+// control planes, the ClusterClasses and the providers among them, then those of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
   ...MACHINES_ENTRIES,
   ...MACHINE_POOLS_ENTRIES,
+  ...CONTROL_PLANES_ENTRIES,
   ...CLUSTER_CLASSES_ENTRIES,
   ...PROVIDERS_ENTRIES,
   ...DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
   ...MACHINE_POOLS_DEMO_ENTRIES,
+  ...CONTROL_PLANES_DEMO_ENTRIES,
   ...CLUSTER_CLASSES_DEMO_ENTRIES,
   ...PROVIDERS_DEMO_ENTRIES,
 ];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines, that of the
-// MachinePools and that of the ClusterClasses, each through its one entry `every-state`, the details of a Cluster and the
-// tree (P5, P7). Not the page of the providers, whose rows are the providers of the cluster and no object of a state.
+// MachinePools, that of the control planes and that of the ClusterClasses, each through its one entry `every-state`, the
+// details of a Cluster and the tree (P5, P7). Not the page of the providers, whose rows are the providers of the
+// cluster and no object of a state.
 export const EVERY_STATE_PLACES: readonly Place[] = [
   "clusters",
   "cluster-details",
   "cluster-tree",
   "machines",
   "machine-pools",
+  "control-planes",
   "cluster-classes",
 ];
 
@@ -2298,23 +2641,29 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // first three runs that opened the 156 entries of then, in 597 seconds, gives those of ten places: the details of a Cluster
 // took 126.9 seconds for 38 entries, the tree 140.7 for 43, the details of a node 23.4 for 11, the overview 42.5 for 4,
 // the page of the Machines 73.5 for 5, the details of a Machine 34.2 for 11, the page of the MachinePools 18.6 for 4 and
-// their details 10.4 for 13, and the page of the ClusterClasses 20.7 for 3 and their details 14.5 for 12. The other two
-// keep the larger measure of the slowest of four runs before those, with fewer entries: 28 seconds for 3 for the page of
-// the Clusters and 50 for 5 for the panel, where that run took 29.7 for 5 and 61.4 for 7 (SPEC-0012, "Notes and
-// deviations"). Those of the page of the providers and of their details are estimates, from the page of the
-// ClusterClasses, which draws more rows, and from the details of a Cluster, until a full run gives their own (SPEC-0016,
-// "Notes and deviations").
+// their details 10.4 for 13, and the page of the ClusterClasses 20.7 for 3 and their details 14.5 for 12 (SPEC-0012,
+// "Notes and deviations"). The page of the Clusters took 29.7 for 5 there, less for each than the 28 for 3 of a run
+// before it, whose three were not those of a chip: 6.6 holds those 28 and a second and a half for each of the other
+// two. What SPEC-0011 and SPEC-0016 add are estimates, until a full run in CI measures them (SPEC-0011 and SPEC-0016,
+// "Notes and deviations"). The page of the Machines has a sixth entry, under the chip of a control plane, which draws
+// one row, 5 seconds more; and the panel, which took 61.4 seconds for 7, has one more, that of a KubeadmControlPlane,
+// with its references to follow, 10 more, what an entry of it took in a run before with 5. The page of the control
+// planes takes what that of the ClusterClasses does, and their details, whose references the walk follows on `healthy`
+// and on `deleting`, what those of a Machine do, which it follows on the same two states. The page of the providers
+// takes what that of the ClusterClasses does, which draws more rows, and their details what those of a Cluster do.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
-  clusters: 9.4,
+  clusters: 6.6,
   "cluster-details": 3.4,
-  "host-details": 10,
+  "host-details": 9,
   "cluster-tree": 3.3,
   "node-details": 2.2,
   overview: 10.7,
-  machines: 14.7,
+  machines: 13.1,
   "machine-details": 3.2,
   "machine-pools": 4.7,
   "machine-pool-details": 0.9,
+  "control-planes": 6.9,
+  "control-plane-details": 3.2,
   "cluster-classes": 6.9,
   "cluster-class-details": 1.3,
   providers: 6.9,
@@ -2368,25 +2717,23 @@ export function placeEnds(
 // alone (SPEC-0010, "The pass of SPEC-0007"), and so does that of the sessions of the ClusterClasses, the fifth of
 // SPEC-0012, for the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of the
 // ClusterClasses in the details of the host (SPEC-0012, P7), the panel on the cluster of the definitions alone too
-// (SPEC-0012, "The pass of SPEC-0007"), and so does that of the sessions of the providers, the fourth of SPEC-0016, for
-// their page and its entry of the sidebar (SPEC-0016, P12), which have no panel. The page of the MachineDeployments,
-// that of the MachineSets, the entry of the
-// sidebar of each and the panel of each in the details of the host (SPEC-0009, P7) are pending until the seventh pull
-// request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass (SPEC-0009, "Pull
-// requests", 7). The page of the control planes, its entry of the sidebar (SPEC-0011, P6) and the panel of the
-// KubeadmControlPlanes in the details of the host (SPEC-0011, P15) are pending until the ninth pull request of
-// SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 6, 9), the page of the health checks, that of the
-// drain rules, the entry of the sidebar of each (SPEC-0013, P1) and the panel of each in the details of the host (P6,
-// P10) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the
-// page of the ClusterResourceSets and its entry of the sidebar until the third of SPEC-0014, which brings the rest of
-// theirs (SPEC-0014, "Pull requests", 2, 3), and the page of the IP addresses and that of the runtime extensions, the
-// entry of the sidebar of each and the panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in
-// the details of the host (SPEC-0015, P7, P11) until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull
-// requests", 2, 3, 4, 5).
+// (SPEC-0012, "The pass of SPEC-0007"), so does that of the sessions of the control planes, the ninth of SPEC-0011, for
+// the page of the control planes, its entry of the sidebar (SPEC-0011, P6) and the panel of the KubeadmControlPlanes in
+// the details of the host (SPEC-0011, P15), the panel on the cluster of the definitions alone too (SPEC-0011, "The pass
+// of SPEC-0007"), and so does that of the sessions of the providers, the fourth of SPEC-0016, for their page and its
+// entry of the sidebar (SPEC-0016, P12), which have no panel. The page of the MachineDeployments, that of the
+// MachineSets, the entry of the sidebar of each and the panel of each in the details of the host (SPEC-0009, P7) are
+// pending until the seventh pull request of SPEC-0009, which brings the sessions of its two pages and their entries of
+// the pass (SPEC-0009, "Pull requests", 7). The page of the health checks, that of the drain rules, the entry of the
+// sidebar of each (SPEC-0013, P1) and the panel of each in the details of the host (P6, P10) are pending until the
+// fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the page of the ClusterResourceSets and
+// its entry of the sidebar until the third of SPEC-0014, which brings the rest of theirs (SPEC-0014, "Pull requests",
+// 2, 3), and the page of the IP addresses and that of the runtime extensions, the entry of the sidebar of each and the
+// panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details of the host (SPEC-0015,
+// P7, P11) until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 3, 4, 5).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
-const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the sessions of the page of the control planes";
 const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the health checks";
 const DRAIN_RULES_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the drain rules";
 const CLUSTER_RESOURCE_SETS_PENDING = "the third pull request of SPEC-0014, the details of the ClusterResourceSets";
@@ -2399,9 +2746,6 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-sets": SPEC_0009_PENDING,
   "clusterPageMenus machine-sets under cluster-api": SPEC_0009_PENDING,
   "kubeObjectDetailItems MachineSet cluster.x-k8s.io/v1beta2": SPEC_0009_PENDING,
-  "clusterPages control-planes": CONTROL_PLANES_PENDING,
-  "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
-  "kubeObjectDetailItems KubeadmControlPlane controlplane.cluster.x-k8s.io/v1beta2": CONTROL_PLANES_PENDING,
   "clusterPages machine-health-checks": HEALTH_CHECKS_PENDING,
   "clusterPageMenus machine-health-checks under cluster-api": HEALTH_CHECKS_PENDING,
   "kubeObjectDetailItems MachineHealthCheck cluster.x-k8s.io/v1beta2": HEALTH_CHECKS_PENDING,

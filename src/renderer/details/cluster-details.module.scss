@@ -56,7 +56,10 @@
   outline-offset: -2px;
 }
 
-.since {
+// An instant stays on one line, since a browser breaks a date after its hyphens, and the words around it wrap: with the
+// whole on one line, "since" and its instant stuck out of the row Components of a control plane in the narrowest drawer,
+// which then scrolled sideways.
+.instant {
   white-space: nowrap;
 }
 
@@ -455,7 +458,7 @@ div.remark:not(:last-child) {
     overflow-wrap: anywhere;
 
     div,
-    .since {
+    .instant {
       white-space: normal;
       overflow-wrap: anywhere;
     }

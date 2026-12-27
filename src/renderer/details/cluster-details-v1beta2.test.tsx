@@ -304,8 +304,14 @@ describe("the status (SPEC-0004, The details, 1)", () => {
     ]);
     expect(marks.every((mark) => ["info", "warning"].includes(mark.getAttribute("data-tone") ?? ""))).toBe(true);
     for (const row of rows) {
+      const since = within(row).getByTestId("capi-details-since");
+
       expect(within(row).getByTestId("host-duration")).toBeDefined();
-      expect(within(row).getByTestId("capi-details-since").textContent).toMatch(/^ since \d{4}-/);
+      expect(since.textContent).toMatch(/^ since \d{4}-/);
+      // The instant alone stays on one line: the words around it wrap in a drawer that does not hold them.
+      expect(since.className).toBe("");
+      expect([...since.children].map((part) => part.className)).toEqual([styles.instant]);
+      expect(since.children[0].textContent).toMatch(/^\d{4}-[^ ]+$/);
     }
   });
 
