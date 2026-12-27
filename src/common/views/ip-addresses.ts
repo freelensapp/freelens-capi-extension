@@ -206,7 +206,7 @@ export function unclaimedAddressesOf(
 // Why an IPAddress is the address of no claim, told by the address of the claim that it names (P8): that claim has
 // another one, by its `addressRef` or as the first by name of several that it controls; it names one that is not there,
 // as its row says ("Notes and deviations"); or it names none and does not control this one.
-function whyUnclaimed(name: string, claim: IPAddressClaimObject | undefined, index: AddressIndex): string {
+export function whyUnclaimed(name: string, claim: IPAddressClaimObject | undefined, index: AddressIndex): string {
   if (claim === undefined) return IP_ADDRESS_WORDS.claimNotFound(name);
 
   const address = addressOfClaim(claim, index);

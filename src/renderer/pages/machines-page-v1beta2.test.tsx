@@ -2469,7 +2469,7 @@ describe("the filter by a health check (SPEC-0013, P8)", () => {
   });
 });
 
-describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks and to the Machines of an owner or of a check (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; view-doors.ts)", () => {
+describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks, to the Machines of an owner or of a check and to the IP addresses (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; SPEC-0015, P13; view-doors.ts)", () => {
   it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
     const doors = viewDoors(EXTENSION);
 
@@ -2481,6 +2481,8 @@ describe("the doors to the MachinePools, to a control plane, to the MachineHealt
     doors.openMachineHealthCheck("team-a", "blue");
     doors.openHealthCheckMachines("team-a", "blue");
     doors.openList("machine-health-checks", "team-a", "prod");
+    doors.openIPAddressClaim("team-a", "blue");
+    doors.openIPAddress("team-a", "blue");
 
     expect(host.navigateExtension.mock.calls).toEqual([
       ["machine-pools", { details: "team-a/blue" }],
@@ -2490,6 +2492,8 @@ describe("the doors to the MachinePools, to a control plane, to the MachineHealt
       ["machine-health-checks", { details: "team-a/blue" }],
       ["machines", { "health-check": "team-a/blue" }],
       ["machine-health-checks", { cluster: "team-a/prod" }],
+      ["ip-addresses", { details: "team-a/blue" }],
+      ["ip-addresses", { details: "address/team-a/blue" }],
     ]);
   });
 });

@@ -73,7 +73,13 @@ function doorsOf(
     ...(notServed.includes("healthChecks") ? { healthChecks: none } : {}),
   });
 
-  return clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []).workers?.doors;
+  return countedDoors(clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []));
+}
+
+// The doors of the workers to the kinds that the view of a Cluster reads: that to the IPAddressClaims, which every
+// Cluster has, last and with no count (SPEC-0015, P13), has a case of its own.
+function countedDoors({ workers }: ClusterDetails) {
+  return workers.doors.filter(({ page }) => page !== "ip-addresses");
 }
 
 // An object of a kind beside that of `healthy`, a copy of it with a name of its own, changed by a function.
@@ -480,10 +486,17 @@ describe("the sections of the details", () => {
 
   // The doors of the Workers to the pages of the kinds (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the
   // page of each with its count, in their order.
-  const countsOf = (doors: ReturnType<typeof doorsOf>) => doors?.map(({ page, count }) => [page, count]);
+  const countsOf = (doors: ClusterDetails["workers"]["doors"]) => doors.map(({ page, count }) => [page, count]);
   const CHECKS_PAGE = "machine-health-checks";
   // The same, of the kinds of the workers alone: the health checks have cases of their own below.
-  const workersOf = (doors: ReturnType<typeof doorsOf>) => doors?.filter(({ page }) => page !== CHECKS_PAGE);
+  const workersOf = (doors: ReturnType<typeof doorsOf>) => doors.filter(({ page }) => page !== CHECKS_PAGE);
+  // The door to the claims, after the others, which every Cluster has (SPEC-0015, P13).
+  const CLAIMS_DOOR = {
+    page: "ip-addresses",
+    kind: "IPAddressClaim",
+    noun: "IPAddressClaims",
+    count: undefined,
+  };
 
   it("count the MachineDeployments of the Cluster, then its MachineSets, those that the page of each lists under the filter by the Cluster, for the doors of the workers (SPEC-0009, P5)", () => {
     const own = { namespace: "freelens-capi-healthy", cluster: "freelens-capi-healthy" };
@@ -530,7 +543,7 @@ describe("the sections of the details", () => {
   ])(
     "count every MachineSet of the Cluster of %s, whatever controls it: %d and %d (SPEC-0009, P5)",
     (state, deployments, sets) => {
-      expect(countsOf(workersOf(detailsOf([state]).workers?.doors))).toEqual([
+      expect(countsOf(workersOf(countedDoors(detailsOf([state]))))).toEqual([
         ["machine-deployments", deployments],
         ["machine-sets", sets],
       ]);
@@ -538,13 +551,13 @@ describe("the sections of the details", () => {
   );
 
   it("leave the door to a kind out of the workers of a Cluster that has none of it, once that kind was read (SPEC-0009, P5)", () => {
-    const { workers } = detailsOf(["machine-pools"]);
+    const details = detailsOf(["machine-pools"]);
     const without = (kind: string) =>
       workersOf(doorsOf(fixtureSet("healthy").filter((object) => object.kind !== kind)));
 
-    expect(workers?.rows.map((row) => row.kind)).toContain("MachinePool");
+    expect(details.workers.rows.map((row) => row.kind)).toContain("MachinePool");
     // The MachinePool of the set has a door of its own (SPEC-0010).
-    expect(workersOf(workers?.doors)?.map(({ page }) => page)).toEqual(["machine-pools"]);
+    expect(workersOf(countedDoors(details)).map(({ page }) => page)).toEqual(["machine-pools"]);
     expect(countsOf(without("MachineDeployment"))).toEqual([["machine-sets", 1]]);
     expect(countsOf(without("MachineSet"))).toEqual([["machine-deployments", 1]]);
   });
@@ -586,7 +599,7 @@ describe("the sections of the details", () => {
     expect(doorsOf(undefined, {}, ["machineDeployments", "machineSets", "healthChecks"])).toEqual([]);
   });
 
-  it("count the MachineHealthChecks of the Cluster, that of its control plane too, for the last door, by spec.clusterName in the namespace of the Cluster (SPEC-0013, P12)", () => {
+  it("count the MachineHealthChecks of the Cluster, that of its control plane too, for the door after those of the workers, by spec.clusterName in the namespace of the Cluster (SPEC-0013, P12)", () => {
     const checks = ofKind<KubeObject>(fixtureSet("healthy"), "MachineHealthCheck");
     const [first] = checks;
     const door = {
@@ -606,11 +619,11 @@ describe("the sections of the details", () => {
         return copy as unknown as KubeObject;
       });
 
-      return doorsOf([...others, ...changed])?.filter(({ page }) => page === CHECKS_PAGE);
+      return doorsOf([...others, ...changed]).filter(({ page }) => page === CHECKS_PAGE);
     };
     const own = () => undefined;
 
-    expect(doorsOf()?.at(-1)).toEqual({ ...door, count: checks.length });
+    expect(doorsOf().at(-1)).toEqual({ ...door, count: checks.length });
     expect(checks.length).toBeGreaterThan(1);
     expect(doorWith(own)).toEqual([{ ...door, count: 1 }]);
     expect(
@@ -630,7 +643,7 @@ describe("the sections of the details", () => {
       { pending: ["healthChecks"] },
       { failures: { healthChecks: [{ refused: true, message: "forbidden" }] } },
     ] as SourceOptions[]) {
-      expect(doorsOf(undefined, options)?.at(-1)).toEqual({ ...door, count: undefined });
+      expect(doorsOf(undefined, options).at(-1)).toEqual({ ...door, count: undefined });
     }
     expect(countsOf(doorsOf(undefined, {}, ["healthChecks"]))).toEqual([
       ["machine-deployments", 1],
@@ -639,16 +652,31 @@ describe("the sections of the details", () => {
   });
 
   it("stand after the MachinePools, and keep the section Workers of a Cluster whose one check is that of its control plane (SPEC-0013, P12)", () => {
-    const pools = detailsOf(["machine-pools"]).workers?.doors;
+    const pools = detailsOf(["machine-pools"]).workers.doors;
 
-    expect(pools?.map(({ page }) => page)).toEqual(["machine-pools", CHECKS_PAGE]);
+    expect(pools.map(({ page }) => page)).toEqual(["machine-pools", CHECKS_PAGE, CLAIMS_DOOR.page]);
 
     const { workers } = detailsOf(["control-plane-single"], (cluster) => {
       delete cluster.status.workers;
     });
 
     expect(workers).toMatchObject({ rows: [], counters: undefined });
-    expect(countsOf(workers?.doors)).toEqual([[CHECKS_PAGE, 1]]);
+    expect(countsOf(workers.doors)).toEqual([
+      [CHECKS_PAGE, 1],
+      [CLAIMS_DOOR.page, undefined],
+    ]);
+  });
+
+  it("give the door to the IPAddressClaims last and with no count to every Cluster, also with no worker, since the view of a Cluster reads no claim (SPEC-0015, P13)", () => {
+    const allDoorsOf = (states: string[]) => detailsOf(states).workers.doors;
+    const own = { namespace: "freelens-capi-healthy", cluster: "freelens-capi-healthy" };
+
+    expect(allDoorsOf(["healthy"]).at(-1)).toEqual({ ...CLAIMS_DOOR, ...own });
+    expect(allDoorsOf(["healthy"]).filter(({ page }) => page === "ip-addresses")).toHaveLength(1);
+    // The Cluster of the claims has a control plane and no worker.
+    expect(allDoorsOf(["ip-addresses"])).toEqual([
+      { ...CLAIMS_DOOR, namespace: "freelens-capi-ip-addresses", cluster: "freelens-capi-ip-addresses" },
+    ]);
   });
 
   const POOLS_DOOR = {
@@ -682,13 +710,13 @@ describe("the sections of the details", () => {
   };
 
   it("count the MachinePools of the Cluster for the door to their page: one, several, and no door with none (SPEC-0010, The page and its sidebar entry)", () => {
-    expect(workersOf(detailsOf(["machine-pools"]).workers?.doors)).toEqual([{ ...POOLS_DOOR, count: 1 }]);
-    expect(workersOf(withPools(() => undefined).workers?.doors)).toEqual([{ ...POOLS_DOOR, count: 3 }]);
+    expect(workersOf(countedDoors(detailsOf(["machine-pools"])))).toEqual([{ ...POOLS_DOOR, count: 1 }]);
+    expect(workersOf(countedDoors(withPools(() => undefined)))).toEqual([{ ...POOLS_DOOR, count: 3 }]);
 
     const none = detailsOf(["healthy"]);
 
-    expect(none.workers?.rows.length).toBeGreaterThan(0);
-    expect(workersOf(none.workers?.doors)?.map(({ page }) => page)).toEqual(["machine-deployments", "machine-sets"]);
+    expect(none.workers.rows.length).toBeGreaterThan(0);
+    expect(workersOf(countedDoors(none)).map(({ page }) => page)).toEqual(["machine-deployments", "machine-sets"]);
   });
 
   it("count for the door the MachinePools that the page lists under its chip, by spec.clusterName in the namespace of the Cluster, and never one of another Cluster or of another namespace", () => {
@@ -697,7 +725,7 @@ describe("the sections of the details", () => {
       third.metadata.namespace = "another";
     });
 
-    expect(workersOf(other.workers?.doors)).toEqual([{ ...POOLS_DOOR, count: 1 }]);
+    expect(workersOf(countedDoors(other))).toEqual([{ ...POOLS_DOOR, count: 1 }]);
   });
 
   it("keep the section Workers for its door alone, with a MachinePool that names the Cluster and carries no label of it", () => {
@@ -715,12 +743,14 @@ describe("the sections of the details", () => {
       const index = indexContext(sourceOf(host).objects());
       const row = host.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
 
-      return clusterDetailsOf(clusterPartsOf(index, row, CAPTURE, new StatusMemo()), index, []);
+      const details = clusterDetailsOf(clusterPartsOf(index, row, CAPTURE, new StatusMemo()), index, []);
+
+      return { workers: { ...details.workers, doors: workersOf(countedDoors(details)) } };
     };
 
     expect(read(["Cluster", "MachinePool"]).workers).toMatchObject({ rows: [], doors: [{ ...POOLS_DOOR, count: 1 }] });
-    // With no pool either, the Cluster has no worker to say anything of.
-    expect(read(["Cluster"]).workers).toBeUndefined();
+    // With no pool either, the section stays for the door to the claims alone (SPEC-0015, P13).
+    expect(read(["Cluster"]).workers).toMatchObject({ rows: [], counters: undefined, doors: [] });
   });
 
   it("give the door no count while the MachinePools of the namespace load, and when the view did not read them", () => {
@@ -731,7 +761,7 @@ describe("the sections of the details", () => {
     const outside = detailsOf(["machine-pools"], undefined, { loaded: ["freelens-capi-machine-pools"], filter: [] });
 
     for (const details of [pending, refused, outside]) {
-      expect(workersOf(details.workers?.doors)?.at(-1)).toEqual({ ...POOLS_DOOR, count: undefined });
+      expect(workersOf(countedDoors(details)).at(-1)).toEqual({ ...POOLS_DOOR, count: undefined });
     }
   });
 
@@ -740,11 +770,10 @@ describe("the sections of the details", () => {
     const { machinePools, ...objects } = source.objects();
     const index = indexContext({ ...objects, machinePools: { key: undefined, items: [] } });
     const cluster = source.clusters().items[0] as unknown as ClusterObject;
-    const { workers } = clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []);
+    const details = clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []);
 
     expect(machinePools.items).toHaveLength(1);
-    expect(workers).toBeDefined();
-    expect(workersOf(workers?.doors)).toEqual([]);
+    expect(workersOf(countedDoors(details))).toEqual([]);
   });
 
   it("read Provisioned No while the field is unset on a Cluster with a status, and Unknown with none (P27)", () => {

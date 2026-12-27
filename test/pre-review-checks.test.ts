@@ -912,6 +912,92 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  // The two words that the third pull request of SPEC-0015 brings (P13): the list of the claims of a Cluster, and the
+  // details of a claim and of an address, whose value tells the kind by its parts.
+  it("hold on the page of the IP addresses with the filter by the Cluster that a door named, and fail on another page, on another Cluster, on no filter and on details over the list (SPEC-0015, P13)", () => {
+    const cluster = "freelens-capi-ip-addresses/freelens-capi-ip-addresses";
+    const button = { tag: "button" as const, text: "IPAddressClaims", opens: `ip-addresses:${cluster}` };
+    const page: Opened = {
+      page: "ip-addresses",
+      params: { cluster, kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "IPAddressClaims" opened ${opened} with the filter ${filter} and the details ${details}, not the IPAddressClaims of the Cluster ${cluster}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "ip-addresses", target: cluster });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, page: "machines" })).toEqual([
+      problem("machines", cluster, "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("ip-addresses", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([problem("ip-addresses", "none", "none")]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("ip-addresses", cluster, "a/b"),
+    ]);
+  });
+
+  it.each([
+    [
+      "IPAddressClaim",
+      "freelens-capi-ip-addresses/fulfilled",
+      "IPAddress",
+      "address/freelens-capi-ip-addresses/fulfilled",
+    ],
+    [
+      "IPAddress",
+      "address/freelens-capi-ip-addresses/fulfilled",
+      "IPAddressClaim",
+      "freelens-capi-ip-addresses/fulfilled",
+    ],
+  ])(
+    "hold on the %s that a button named, at its details on the page of the IP addresses, and fail on the object of the other kind of that name, on another, on another page and on a filter beside the details (SPEC-0015, P13)",
+    (kind, address, otherKind, otherAddress) => {
+      const text = "fulfilled";
+      const button = { tag: "button" as const, text, opens: `ip-address:${address}` };
+      const opened: Opened = {
+        page: "ip-addresses",
+        params: { details: address, kubeDetails: "" },
+        title: `${kind}: ${text}`,
+        states: [],
+        notFound: 0,
+      };
+      const problem = (page: string, title: string, details: string, filter = "none") =>
+        `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter ${filter}, not the ${kind} ${address}`;
+
+      expect(opensOf(button.opens)).toEqual({ what: "ip-address", target: address });
+      expect(openedProblems(WHERE, button, opened)).toEqual([]);
+      expect(openedProblems(WHERE, button, { ...opened, params: { details: address, cluster: "" } })).toEqual([]);
+      expect(
+        openedProblems(WHERE, button, {
+          ...opened,
+          params: { details: otherAddress },
+          title: `${otherKind}: ${text}`,
+        }),
+      ).toEqual([problem("ip-addresses", `${otherKind}: ${text}`, otherAddress)]);
+      // The title alone, and the address alone, of the other kind.
+      expect(openedProblems(WHERE, button, { ...opened, title: `${otherKind}: ${text}` })).toEqual([
+        problem("ip-addresses", `${otherKind}: ${text}`, address),
+      ]);
+      expect(openedProblems(WHERE, button, { ...opened, params: { details: otherAddress } })).toEqual([
+        problem("ip-addresses", `${kind}: ${text}`, otherAddress),
+      ]);
+      expect(openedProblems(WHERE, button, { ...opened, page: "cluster-tree" })).toEqual([
+        problem("cluster-tree", `${kind}: ${text}`, address),
+      ]);
+      expect(openedProblems(WHERE, button, { ...opened, params: { details: address, cluster: "a/b" } })).toEqual([
+        problem("ip-addresses", `${kind}: ${text}`, address, "a/b"),
+      ]);
+      expect(openedProblems(WHERE, button, { ...opened, states: ["capi-details-not-found"] })).toEqual([
+        `${WHERE}: the reference "${text}" opened the state capi-details-not-found`,
+      ]);
+    },
+  );
+
   // The word that the fifth pull request of SPEC-0009 brings (P10): the MachineDeployment that the details of a MachineSet
   // name, in its Place, its metadata, its Template and its messages.
   it("hold on the MachineDeployment that a button named, at its details on the page of the MachineDeployments, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0009, P10, P11)", () => {

@@ -19,6 +19,8 @@ export function viewHostOfMocks() {
     openMachineDeployment: vi.fn<ViewHost["openMachineDeployment"]>(),
     openMachineSet: vi.fn<ViewHost["openMachineSet"]>(),
     openMachineHealthCheck: vi.fn<ViewHost["openMachineHealthCheck"]>(),
+    openIPAddressClaim: vi.fn<ViewHost["openIPAddressClaim"]>(),
+    openIPAddress: vi.fn<ViewHost["openIPAddress"]>(),
     openControlPlane: vi.fn<ViewHost["openControlPlane"]>(),
     openList: vi.fn<ViewHost["openList"]>(),
     openOwnedMachines: vi.fn<ViewHost["openOwnedMachines"]>(),

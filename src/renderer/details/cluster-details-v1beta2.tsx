@@ -36,7 +36,8 @@
 // The kinds that have a page of their own have a door to it, with the filter by the Cluster, in the row List: that of
 // the Machines in the Control plane and in the Workers (SPEC-0008, P2), and after it, in the Workers, those of the
 // MachineDeployments, of the MachineSets and of the MachinePools (SPEC-0009, P5; SPEC-0010, "The page and its sidebar
-// entry"). The details of the root of the tree have no such row: the tree shows the objects of its Cluster itself.
+// entry"), and last that of the IPAddressClaims, with no count, since the view reads none (SPEC-0015, P13). The details
+// of the root of the tree have no such row: the tree shows the objects of its Cluster itself.
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -45,6 +46,7 @@ import { annotationsOf } from "../../common/views/annotations";
 import { countIn } from "../../common/views/cluster-cells";
 import {
   clusterDetailsOf,
+  hasWorkers,
   readFailuresOf,
   subjectTarget,
   UNREAD_WORDS,
@@ -182,6 +184,9 @@ export interface ViewHost {
   readonly openMachineSet: (namespace: string, name: string) => void;
   // Those of a MachineHealthCheck on the page of the health checks, the same way (SPEC-0013, P12).
   readonly openMachineHealthCheck: (namespace: string, name: string) => void;
+  // Those of an IPAddressClaim and of an IPAddress on the page of the IP addresses, the same way (SPEC-0015, P13).
+  readonly openIPAddressClaim: (namespace: string, name: string) => void;
+  readonly openIPAddress: (namespace: string, name: string) => void;
   // Opens the details of a control plane, of any provider, or of a KubeadmControlPlaneTemplate, on the page of the
   // control planes, through its parameter `details`, which holds the kind too (SPEC-0011, P7, P11, P13).
   readonly openControlPlane: (controlPlane: OwnerAddress) => void;
@@ -215,6 +220,8 @@ export function viewHostOf({
   openMachineDeployment,
   openMachineSet,
   openMachineHealthCheck,
+  openIPAddressClaim,
+  openIPAddress,
   openControlPlane,
   openList,
   openOwnedMachines,
@@ -232,6 +239,8 @@ export function viewHostOf({
     openMachineDeployment,
     openMachineSet,
     openMachineHealthCheck,
+    openIPAddressClaim,
+    openIPAddress,
     openControlPlane,
     openList,
     openOwnedMachines,
@@ -247,13 +256,13 @@ export function viewHostOf({
 // page of the Clusters says its Cluster in `data-capi-cluster` (SPEC-0007, P10): the details of a Cluster, with their
 // address, a node of the tree, with its id, the tree of a Cluster, with the address of the Cluster, the details of a
 // Machine on the page of the Machines, of a MachinePool on the page of the MachinePools, of a MachineSet on the page of
-// the MachineSets, of a MachineDeployment on the page of the MachineDeployments, or of a control plane or a
-// KubeadmControlPlaneTemplate on the page of the control planes, with their address, which on that last page holds the
-// kind too (SPEC-0011, P7), the page of a kind with the filter by a Cluster, with the address of the Cluster
-// (SPEC-0008, P2; SPEC-0009, P5, P10), the page of the Machines with the filter by their owner, with the address of the
-// owner (SPEC-0009, P10; SPEC-0010, "The pass of SPEC-0007"), or the page of the Clusters. It changes nothing that the
-// view shows; the walk of the pass reads it to tell a reference from any other control, and to know what the reference
-// should open.
+// the MachineSets, of a MachineDeployment on the page of the MachineDeployments, of an IPAddressClaim or of an
+// IPAddress on the page of the IP addresses (SPEC-0015, P13), or of a control plane or a KubeadmControlPlaneTemplate on
+// the page of the control planes, with their address, which on that last page holds the kind too (SPEC-0011, P7), the
+// page of a kind with the filter by a Cluster, with the address of the Cluster (SPEC-0008, P2; SPEC-0009, P5, P10), the
+// page of the Machines with the filter by their owner, with the address of the owner (SPEC-0009, P10; SPEC-0010, "The
+// pass of SPEC-0007"), or the page of the Clusters. It changes nothing that the view shows; the walk of the pass reads
+// it to tell a reference from any other control, and to know what the reference should open.
 export type Opens =
   | `cluster:${string}`
   | `node:${string}`
@@ -262,6 +271,9 @@ export type Opens =
   | `machine-pool:${string}`
   | `machine-set:${string}`
   | `machine-deployment:${string}`
+  // The details of an IPAddressClaim or of an IPAddress, with the value of the parameter of their page (SPEC-0015,
+  // P13).
+  | `ip-address:${string}`
   | `control-plane:${string}`
   | `${ListPage}:${string}`
   | `owner:${string}`
@@ -1159,9 +1171,9 @@ function MachinesLinkRow({
 }
 
 // A door of the Workers to the page of a kind with the filter by the Cluster (SPEC-0009, P5; SPEC-0010, "The page and
-// its sidebar entry"), worded as the link to the Machines that it follows: "n MachineDeployments", or the kind with no
-// number while the view does not know how many it read. Its label says those words and the Cluster (SPEC-0009,
-// "Keyboard and focus").
+// its sidebar entry"; SPEC-0015, P13), worded as the link to the Machines that it follows: "n MachineDeployments", or
+// the kind with no number while the view does not know how many it read, and always for the IPAddressClaims. Its label
+// says those words and the Cluster (SPEC-0009, "Keyboard and focus").
 function ListDoorView({ door, openList }: { door: ListDoor; openList: ViewHost["openList"] }) {
   const { page, kind, noun, namespace, cluster, count } = door;
   const words = countedWords(count, kind, noun);
@@ -2127,7 +2139,8 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
           <ControlPlaneView section={details.controlPlane} openNode={openNode} machines={machines} />
         </Section>
       )}
-      {details.workers === undefined ? null : (
+      {/* Always there for its doors (SPEC-0015, P13), but in the tree, which draws none. */}
+      {machines === undefined && !hasWorkers(details.workers) ? null : (
         <Section resetKey={resetKey}>
           <WorkersView section={details.workers} openNode={openNode} machines={machines} />
         </Section>
@@ -2195,14 +2208,21 @@ const OwnClusterView = observer((props: Omit<ClusterViewProps, "source">) => {
 // Whether the reads that a page published are those of a list of Clusters. The page of the Machines publishes its own
 // too, for the panel of a Machine (SPEC-0008, P7), and so do the page of the MachinePools, for the panel of a pool
 // (SPEC-0010, "The reads"), that of the ClusterClasses, for the panel of a class (SPEC-0012, P14), those of the
-// MachineDeployments and of the MachineSets, for the panel of one of them (SPEC-0009, P13), and that of the control
-// planes, for the panel of a KubeadmControlPlane (SPEC-0011, P15). They hold the context of their rows, with no
-// infrastructure cluster, and no Machine on the page of the ClusterClasses: a view of one Cluster reads none of it, and
-// tells such a source by the objects of its kind, the member that it gives beside those of every source.
+// MachineDeployments and of the MachineSets, for the panel of one of them (SPEC-0009, P13), that of the control planes,
+// for the panel of a KubeadmControlPlane (SPEC-0011, P15), and that of the IP addresses, for the panels of a claim and
+// of an address (SPEC-0015, P7). They hold the context of their rows, with no infrastructure cluster, and no Machine on
+// the page of the ClusterClasses: a view of one Cluster reads none of it, and tells such a source by the objects of its
+// kind, the member that it gives beside those of every source.
 function isSourceOfClusters(source: ClusterSource): boolean {
-  return !["machines", "machinePools", "clusterClasses", "machineDeployments", "machineSets", "controlPlanes"].some(
-    (kind) => kind in source,
-  );
+  return ![
+    "machines",
+    "machinePools",
+    "clusterClasses",
+    "machineDeployments",
+    "machineSets",
+    "controlPlanes",
+    "ipAddressClaims",
+  ].some((kind) => kind in source);
 }
 
 // The view of one Cluster from the reads of a page when that page reads the namespace of the Cluster and follows every

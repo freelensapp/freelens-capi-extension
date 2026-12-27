@@ -45,6 +45,45 @@ export function detailsAddressOf(namespace: string, name: string): string {
   return `${namespace}/${name}`;
 }
 
+// The address of the details on the page of the IP addresses, which opens those of an IPAddressClaim,
+// `<namespace>/<name>`, and those of an IPAddress, which has no page of its own, `address/<namespace>/<name>`
+// (SPEC-0015, "Two pages", P1). The number of its parts tells the two apart, so that a namespace named `address` is one
+// as any other.
+export type IPAddressesAddress =
+  // No details are open.
+  | { readonly state: "closed" }
+  | {
+      readonly state: "object";
+      readonly kind: "IPAddressClaim" | "IPAddress";
+      readonly namespace: string;
+      readonly name: string;
+    }
+  // A value that names neither, as written.
+  | { readonly state: "invalid"; readonly value: string };
+
+// The first of the three parts of the address of an IPAddress.
+const ADDRESS_PART = "address";
+
+// The address that a value of the parameter names.
+export function parseIPAddressesAddress(value: string | undefined): IPAddressesAddress {
+  if (value === undefined || value === "") return { state: "closed" };
+
+  const parts = value.split("/");
+  const ofAddress = parts.length === 3 && parts[0] === ADDRESS_PART;
+
+  if (parts.length !== 2 && !ofAddress) return { state: "invalid", value };
+
+  const [namespace, name] = ofAddress ? parts.slice(1) : parts;
+
+  if (!isNamespace(namespace) || !isName(name)) return { state: "invalid", value };
+  return { state: "object", kind: ofAddress ? "IPAddress" : "IPAddressClaim", namespace, name };
+}
+
+// The value of the parameter for an IPAddress; that for an IPAddressClaim is `detailsAddressOf`.
+export function ipAddressDetailsAddressOf(namespace: string, name: string): string {
+  return [ADDRESS_PART, namespace, name].join("/");
+}
+
 // The address of the details of an object on a page that lists objects of several kinds (SPEC-0011, P7), where two of
 // them in one namespace can share a name: `<group>/<Kind>/<namespace>/<name>`, the four joined by one `/` each. The
 // group is a DNS-1123 subdomain, and the namespace and the name are those of the address of a Cluster; the kind is what

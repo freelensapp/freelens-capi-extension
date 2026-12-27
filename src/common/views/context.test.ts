@@ -36,6 +36,7 @@ import {
   healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
+  ipAddressRowOf,
   listedControlPlanesOf,
   machineDeploymentNamed,
   machineDeploymentRowOf,
@@ -74,7 +75,7 @@ import type {
 } from "./context";
 import type { ProvidersObjects } from "./providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
-import type { DefinitionData, DefinitionRead, ResolvedReference } from "./references";
+import type { DefinitionData, DefinitionRead, ResolvedPool, ResolvedReference } from "./references";
 
 // The cases of SPEC-0004, "Tests", "Unit", `context.test.ts`: the context of the status model for each Cluster of the
 // fixtures of SPEC-0002, built from the stores that the page reads, in the namespaces that each store has loaded.
@@ -2974,6 +2975,132 @@ describe("the row of an IPAddressClaim of its own list (SPEC-0015, P1, P4, P5, P
     }
     expect(versionWith("DevMachine")).toBe(before);
     expect(contextVersions(ipamObjectsOf(objects, { definitions: { AddressPool: LABELLED } }))).not.toBe(before);
+  });
+
+  it("changes the version of the indexes with the definition of the kind of an owner, and with that of a pool of the tree, which no store holds (P7)", () => {
+    const objects = objectsOfSet();
+    const given = ipamObjectsOf(objects);
+    const ownersWith = (state: "pending" | "not-served") =>
+      contextVersions(ipamObjectsOf(objects, { owners: { DevMachine: { state } } }));
+    const treeWith = (pools: ReadonlyMap<string, ResolvedPool> | undefined) => {
+      const { tree } = treeSourceOf(objects).objects;
+
+      return contextVersions({ ...given, tree: { ...(tree as NonNullable<ContextObjects["tree"]>), pools } });
+    };
+    const reference = { apiGroup: "a.group", kind: "APool", name: "blue" };
+    const pending = new Map([["a.group/APool", { state: "pending", reference }]] as const);
+
+    expect(new Set([contextVersions(given), ownersWith("pending"), ownersWith("not-served")]).size).toBe(3);
+    expect(treeWith(pending)).toBe(treeWith(new Map(pending)));
+    expect(treeWith(pending)).not.toBe(treeWith(undefined));
+    expect(treeWith(pending)).not.toBe(
+      treeWith(
+        new Map([
+          ["a.group/APool", { state: "unresolved", reference, reason: "not-served", failure: undefined }],
+        ] as const),
+      ),
+    );
+  });
+
+  it("gives the health of its pool by the rule of its role, with the contract and the provider that its definition names (P7)", () => {
+    const memo = new StatusMemo();
+    const asked = vi.spyOn(memo, "status");
+    const { read } = rowIn(
+      ipamObjectsOf(objectsOfSet(), { definitions: { AddressPool: LABELLED }, providers: STOPPED }),
+      "pool-not-ready",
+      memo,
+    ).pool;
+
+    expect(read).toMatchObject({
+      state: "found",
+      status: { health: { health: "Unhealthy" }, freshness: [{ cause: "Controller not available" }] },
+    });
+    expect(asked.mock.calls.find(([object]) => object.kind === "AddressPool")?.[1]).toMatchObject({
+      role: "ipam-pool",
+      contract: "v1beta2",
+      provider: PROVIDER,
+    });
+  });
+
+  describe("the row of an IPAddress, for its details (P7)", () => {
+    function addressRowIn(objects: ContextObjects, name: string, memo = new StatusMemo()) {
+      const index = indexContext(objects);
+      const address = objects.ipam?.addresses.items.find((each) => each.metadata.name === name);
+
+      if (address === undefined) throw new Error(`no address ${name}`);
+      return { index, row: ipAddressRowOf(index, address, CAPTURE, memo) };
+    }
+
+    it("joins every address of the fixtures to the claim that it names and to its own pool", () => {
+      const objects = ipamObjectsOf(objectsOfSet());
+      const rows = (objects.ipam?.addresses.items ?? []).map(({ metadata }) => {
+        const { row } = addressRowIn(objects, metadata.name ?? "");
+
+        expect(row.pending).toBe(false);
+        expect(row.status.health.health).toBe("none");
+        return [metadata.name, row.claim.state, row.claim.name, row.pool.kind, row.pool.name, row.pool.read.state];
+      });
+
+      expect(rows).toEqual([
+        ["fulfilled", "found", "fulfilled", "AddressPool", "ready", "found"],
+        ["fulfilled-v6", "found", "fulfilled-v6", "PrefixPool", "unreported", "found"],
+        ["no-condition", "found", "no-condition", "AddressPool", "ready", "found"],
+        ["orphan", "not-found", "released", "AddressPool", "ready", "found"],
+        ["other", "found", "fulfilled", "AddressPool", "ready", "found"],
+      ]);
+    });
+
+    it("has the row that its claim has in the list, computed once for the two", () => {
+      const objects = ipamObjectsOf(objectsOfSet());
+      const memo = new StatusMemo();
+      const { index, row } = addressRowIn(objects, "fulfilled", memo);
+      const { computed } = memo;
+      const claim = objects.ipam?.claims.items.find(
+        (each) => each.metadata.name === "fulfilled",
+      ) as IPAddressClaimObject;
+
+      // The claim, its address and the pool of the two.
+      expect(computed).toBe(3);
+      expect(row.claim).toEqual({
+        state: "found",
+        name: "fulfilled",
+        row: ipAddressClaimRowOf(index, claim, CAPTURE, memo),
+      });
+      expect(memo.computed).toBe(computed);
+    });
+
+    it("says how the claims were not read, never that its claim is not found, and waits for none of them", () => {
+      const rowWith = (options: IpamOptions) => addressRowIn(ipamObjectsOf(objectsOfSet(), options), "orphan").row;
+
+      for (const [options, state] of [
+        [{ pending: ["claims"] }, "pending"],
+        [{ held: ["claims"] }, "held"],
+        [{ filter: [] }, "not-read"],
+        [{ notServed: ["claims"] }, "not-served"],
+      ] as const) {
+        expect(rowWith(options), state).toMatchObject({ claim: { state, name: "released" }, pending: false });
+      }
+      expect(rowWith({ providers: providersOf(source("deployments", [], { state: "pending" })) }).pending).toBe(true);
+    });
+
+    it("finds the claim in its own namespace alone", () => {
+      const objects = objectsOfSet().map((object) =>
+        object.kind === "IPAddressClaim" ? withMetadata(object, { namespace: "another" }) : object,
+      );
+
+      expect(addressRowIn(ipamObjectsOf(objects), "fulfilled").row.claim).toEqual({
+        state: "not-found",
+        name: "fulfilled",
+      });
+
+      // One of the same name in another namespace, read too, is not the claim of the address.
+      const homonyms = [...objectsOfSet(), ...objects.filter((object) => object.kind === "IPAddressClaim")];
+
+      expect(addressRowIn(ipamObjectsOf(homonyms), "fulfilled").row.claim).toMatchObject({
+        state: "found",
+        row: { claim: { metadata: { namespace: "freelens-capi-ip-addresses" } } },
+      });
+    });
   });
 
   it("computes a result once while nothing that it takes changes", () => {

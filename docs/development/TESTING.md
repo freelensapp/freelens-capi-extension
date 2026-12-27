@@ -1642,11 +1642,11 @@ outside the window. P12 lists those screenshots.
   MachineDeployments, of the MachineSets, of the control planes, of the health
   checks, of the ClusterResourceSets, of the IP addresses and of the providers,
   each with its entry of the sidebar, and the panels of the MachineDeployments,
-  of the MachineSets and of the KubeadmControlPlanes in the details of the host
-  still are, until the pull requests of their sessions (SPEC-0009, "Pull
-  requests", 7; SPEC-0011, "Pull requests", 9; SPEC-0013, "Pull requests", 5;
-  SPEC-0014, "Pull requests", 3; SPEC-0015, "Pull requests", 5; SPEC-0016, "Pull
-  requests", 4).
+  of the MachineSets, of the KubeadmControlPlanes, of the MachineHealthChecks,
+  of the IPAddressClaims and of the IPAddresses in the details of the host still
+  are, until the pull requests of their sessions (SPEC-0009, "Pull requests", 7;
+  SPEC-0011, "Pull requests", 9; SPEC-0013, "Pull requests", 5; SPEC-0014, "Pull
+  requests", 3; SPEC-0015, "Pull requests", 5; SPEC-0016, "Pull requests", 4).
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no
@@ -1664,7 +1664,11 @@ outside the window. P12 lists those screenshots.
   the page `providers` with `details` at that label, the label as the title and
   no other parameter. `page` has the id of the page of a kind, which must have
   opened with no parameter; with no value it is the page of the Clusters
-  (SPEC-0016, P14).
+  (SPEC-0016, P14). `ip-address` has the value of `details` of the page of the
+  IP addresses, whose number of parts says the kind: what opened must be that
+  page, with `details` at the whole value, no filter by Cluster, and the title
+  `IPAddressClaim: <name>` for two parts or `IPAddress: <name>` for three
+  (SPEC-0015, P13).
   The check of the requests that are not a GET, to any group, is
   `writesOfAnyGroup` of `integration/__tests__/tree-checks.ts` ("Safety").
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop

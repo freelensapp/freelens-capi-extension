@@ -3419,3 +3419,23 @@ more, which the walk judges:
 P10 lets no button of the tree say the word of another page. "Open the provider"
 in the details of a node is the exception, since a provider is no node of a
 tree.
+
+Amended by SPEC-0015, in its third pull request, as its "Changes to the approved
+specs" says, for P10: the grammar of `data-capi-opens` has two words more, whose
+rows, in the form of the table of P10, are these, and which the walk judges:
+
+- `ip-addresses`, with the `<namespace>/<name>` of a Cluster, on the door
+  "IPAddressClaims" of the details of a Cluster: the page `ip-addresses`, its
+  parameter `cluster` at the value, no details over its list;
+- `ip-address`, with the value of the parameter `details` of that page, on a
+  reference to an IPAddressClaim or to an IPAddress from a page of a kind or
+  from a panel: the page `ip-addresses`, `details` at the value, no parameter
+  `cluster` set, the title "IPAddressClaim: <name>" for a value of two parts and
+  "IPAddress: <name>" for one of three, the first of which is `address`. It is
+  the one word of a page that stands for two kinds, since the addresses have no
+  page.
+
+The row "List" of P5 ends with that door, after those of the kinds of this spec
+and of the MachinePools. It has no count and is never left out, since the view
+of a Cluster reads no claim (SPEC-0015, P13), and it keeps the section Workers
+of a Cluster with no worker.

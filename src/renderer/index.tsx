@@ -8,6 +8,7 @@ import { OBJECT_FILTERS } from "../common/views/object-filter";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
 import { ClusterResourceSet } from "./api/cluster-resource-set/cluster-resource-set-v1beta2";
+import { IPAddress } from "./api/ip-address/ip-address-v1beta2";
 import { IPAddressClaim } from "./api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
@@ -18,6 +19,7 @@ import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
 import { ClusterClassPanel } from "./details/cluster-class-details";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { ControlPlanePanel } from "./details/control-plane-details-drawer";
+import { IPAddressClaimPanel, IPAddressPanel } from "./details/ip-address-details";
 import { MachineDeploymentPanel } from "./details/machine-deployment-details";
 import { MachinePanel } from "./details/machine-details";
 import { MachineHealthCheckPanel } from "./details/machine-health-check-details";
@@ -98,8 +100,8 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16, S5).
   // Those of a MachineDeployment and of a MachineSet (SPEC-0009, "The details", P7) and of a MachinePool (SPEC-0010,
   // "The details", P1) at v1beta2 too, those of a KubeadmControlPlane (SPEC-0011, P15), those of a ClusterClass
-  // (SPEC-0012, "The details of a ClusterClass") and those of a MachineHealthCheck (SPEC-0013, P6). The eight open the
-  // other views as the pages do (`view-doors.ts`).
+  // (SPEC-0012, "The details of a ClusterClass"), those of a MachineHealthCheck (SPEC-0013, P6), and those of an
+  // IPAddressClaim and of an IPAddress (SPEC-0015, P7). Each opens the other views as the pages do (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -132,6 +134,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(MachineHealthCheck, {
       priority: 250,
       Details: (props) => <MachineHealthCheckPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(IPAddressClaim, {
+      priority: 250,
+      Details: (props) => <IPAddressClaimPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(IPAddress, {
+      priority: 250,
+      Details: (props) => <IPAddressPanel {...props} {...viewDoors(this)} />,
     }),
   ];
 
@@ -256,9 +266,9 @@ export default class CapiRenderer extends Renderer.LensExtension {
       },
     },
     // The page of the IP addresses, with two parameters: `cluster`, the address of the Cluster whose IPAddressClaims
-    // alone its list shows (SPEC-0008, P2), and `details`, the address of the claim whose details are open over its list
-    // (SPEC-0015, "Two pages"; SPEC-0004, P6). The address of an IPAddress in `details`, the openers from the other views
-    // and the panel in the details of the host come with the third pull request of the spec.
+    // alone its list shows (SPEC-0008, P2), and `details`, the address of the claim whose details are open over its
+    // list, or that of an IPAddress, `address/<namespace>/<name>`, which has no page of its own (SPEC-0015, "Two
+    // pages"; SPEC-0004, P6).
     {
       id: IP_ADDRESSES_PAGE,
       params: { cluster: "", details: "" },

@@ -13,7 +13,7 @@
 // parameter with an empty value, which the history of the host would add once more without it (SPEC-0006, P2;
 // `treeParams`).
 
-import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
+import { detailsAddressOf, ipAddressDetailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { OBJECT_FILTERS } from "../../common/views/object-filter";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { treeParams } from "../../common/views/tree-address";
@@ -21,6 +21,7 @@ import {
   CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
   CONTROL_PLANES_PAGE,
+  IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
   MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
@@ -56,6 +57,11 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // Those of a MachineHealthCheck on the page of the health checks (SPEC-0013, P12).
     openMachineHealthCheck: (namespace, name) =>
       void extension.navigate(MACHINE_HEALTH_CHECKS_PAGE, { details: detailsAddressOf(namespace, name) }),
+    // Those of an IPAddressClaim and of an IPAddress on the page of the IP addresses (SPEC-0015, P13).
+    openIPAddressClaim: (namespace, name) =>
+      void extension.navigate(IP_ADDRESSES_PAGE, { details: detailsAddressOf(namespace, name) }),
+    openIPAddress: (namespace, name) =>
+      void extension.navigate(IP_ADDRESSES_PAGE, { details: ipAddressDetailsAddressOf(namespace, name) }),
     // The details of a control plane, or of a KubeadmControlPlaneTemplate, on the page of the control planes, whose
     // parameter names the kind too (SPEC-0011, P7, P11, P13; SPEC-0012, P8).
     openControlPlane: (controlPlane) =>

@@ -717,16 +717,18 @@ const CLUSTER_CLASS_READS: readonly ModulePart[] = [
 ];
 
 // The same rule for the page of the IP addresses (SPEC-0015, "Safety"): the page, what it takes of `kind-list.tsx`, its
-// notice, its drawer with the shell that it takes, and the part of `page-stores.ts` that names its kinds name no
-// KubeadmConfig kind for a list and follow no reference of a Machine or of a pool of Machines; and they name no Secret
-// and no MachineHealthCheck, which no rule of the model of a claim reads ("What the views read"). What the page reads of
+// notice, the details of its two kinds with their drawer and what they take of the shell of another, and the part of
+// `page-stores.ts` that names its kinds name no KubeadmConfig kind for a list and follow no reference of a Machine or of
+// a pool of Machines; and they name no Secret and no MachineHealthCheck, which no rule of the model of a claim reads
+// ("What the views read"). What the page reads of
 // a provider is the pool that a claim names, which the cases of `reads/page-stores.test.ts` and of
 // `pages/ip-addresses-page-v1beta2.test.tsx` prove by behaviour.
 const IP_ADDRESS_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "ip-addresses-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
   { module: join("renderer", "pages", "unclaimed-addresses.tsx"), references: false },
-  { module: join("renderer", "details", "ip-address-claim-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "ip-address-details.tsx"), references: false },
+  { module: join("renderer", "details", "ip-address-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),

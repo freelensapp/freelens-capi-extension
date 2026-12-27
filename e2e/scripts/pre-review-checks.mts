@@ -481,14 +481,15 @@ export function readsAsItOpens(target: string): boolean {
 }
 
 // The pages that a button of the details of a Cluster opens with the filter by that Cluster, and what their lists hold
-// (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12): the button says the id
-// of the page in its attribute, with the address of the Cluster.
+// (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12; SPEC-0015, P13): the
+// button says the id of the page in its attribute, with the address of the Cluster.
 const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
   ["machines", "Machines"],
   ["machine-deployments", "MachineDeployments"],
   ["machine-sets", "MachineSets"],
   ["machine-pools", "MachinePools"],
   ["machine-health-checks", "MachineHealthChecks"],
+  ["ip-addresses", "IPAddressClaims"],
 ]);
 
 // What the page of the Machines keeps of its filter by a health check (SPEC-0013, P8) under a reference that names
@@ -690,6 +691,21 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachineSet ${target}`,
             ];
+      // The details of that IPAddressClaim, or of that IPAddress, whose value has three parts, over the list of the
+      // page of the IP addresses, by their title, and no filter (SPEC-0015, "Two pages", P13).
+      case "ip-address": {
+        const parts = target.split("/");
+        const kind = parts.length === 3 ? "IPAddress" : "IPAddressClaim";
+
+        return opened.page === "ip-addresses" &&
+          opened.params.details === target &&
+          opened.title === `${kind}: ${parts.at(-1)}` &&
+          (opened.params.cluster ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the ${kind} ${target}`,
+            ];
+      }
       // The details of that control plane, of any provider, or of that KubeadmControlPlaneTemplate, over the list of the
       // page of the control planes, whose value names the kind too, by their title, and no filter (SPEC-0011, P7, P11,
       // P13). The title of a template comes before its read has ended, so its details show it too, or one of the states.

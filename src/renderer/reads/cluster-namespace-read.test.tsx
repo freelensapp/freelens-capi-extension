@@ -28,13 +28,14 @@ import {
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { viewHostOfMocks } from "../../../test/view-host";
-import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
+import { hostObjects, objectsOfStates, POOL_DEFINITIONS, POOL_GROUP, sourceOf } from "../../../test/view-sources";
 import { readFailuresOf } from "../../common/views/cluster-details";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
 import {
   clusterClassRowOf,
   controlPlaneRowOf,
   healthCheckRowOf,
+  ipAddressClaimRowOf,
   listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
@@ -66,6 +67,7 @@ import {
   CLUSTER_VIEW_KINDS,
   ClusterNamespaceRead,
   controlPlaneViewKindsOf,
+  IP_ADDRESS_VIEW_KINDS,
   KUBEADM_CONTROL_PLANE_VIEW_KINDS,
   MACHINE_DEPLOYMENT_VIEW_KINDS,
   MACHINE_HEALTH_CHECK_VIEW_KINDS,
@@ -5150,6 +5152,370 @@ describe("the read of one control plane of another provider outside the namespac
 
       expect(open, kind).toHaveLength(1);
     }
+    stop();
+  });
+});
+
+describe("the read of one IPAddressClaim or of one IPAddress outside the namespaces of the filter (SPEC-0015, P7, What the views read)", () => {
+  const IPAM_NAMESPACE = "freelens-capi-ip-addresses";
+  const IPAM_GROUP = "ipam.cluster.x-k8s.io";
+  const MODEL_KINDS = ["Cluster", "IPAddress", "IPAddressClaim", "Machine"];
+  const ADDRESS_POOL = `${POOL_GROUP}/AddressPool`;
+  const PREFIX_POOL = `${POOL_GROUP}/PrefixPool`;
+  const RETIRED_POOL = `${POOL_GROUP}/RetiredPool`;
+  const GLOBAL_POOL = `${POOL_GROUP}/GlobalPool`;
+  const OWNER = "infrastructure.cluster.x-k8s.io/DevMachine";
+  const SET = fixtureSet("ip-addresses");
+  const poolApi = (kind: string): StubApi => ({
+    kind,
+    apiVersionWithGroup: `${POOL_GROUP}/v1alpha1`,
+    apiBase: `/apis/${POOL_GROUP}/v1alpha1/${kind.toLowerCase()}s`,
+    isNamespaced: kind !== "GlobalPool",
+  });
+  const POOL_APIS = ["AddressPool", "PrefixPool", "GlobalPool"].map(poolApi);
+  const SECRETS: StubApi = {
+    kind: "Secret",
+    apiVersionWithGroup: "v1",
+    apiBase: "/api/v1/secrets",
+    isNamespaced: true,
+  };
+  const poolDefinitions = [
+    ...Object.values(POOL_DEFINITIONS).map((each) => hostObject(each as unknown as Record<string, unknown>)),
+    hostObject({
+      ...POOL_DEFINITIONS.AddressPool,
+      metadata: { name: `globalpools.${POOL_GROUP}`, namespace: undefined, labels: {} },
+      spec: {
+        group: POOL_GROUP,
+        names: { kind: "GlobalPool", plural: "globalpools" },
+        scope: "Cluster",
+        versions: [{ name: "v1alpha1", served: true, storage: true }],
+      },
+    }),
+  ];
+
+  // The host of a cluster that serves every kind that a view of the extension reads, three kinds of pool, the
+  // KubeadmConfigs and the Secrets, so that a store that this read does not build is one that it chose not to build.
+  function serveIpam(objects: readonly KubeObject[] = SET, failures: Partial<Record<string, unknown[]>> = {}) {
+    const items = hostObjects(objects);
+
+    serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, ...poolDefinitions]);
+    for (const api of [...Object.values(TREE_APIS), ...POOL_APIS, SECRETS]) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS), ...POOL_APIS]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: IPAM_NAMESPACE, error })),
+      });
+    }
+  }
+
+  // The set with one more claim, a copy of `waiting` with this reference to a pool.
+  const claiming = (apiGroup: string, kind: string): KubeObject[] => {
+    const claim = structuredClone(
+      SET.find((object) => object.kind === "IPAddressClaim" && object.metadata.name === "waiting"),
+    ) as KubeObject & { spec: { poolRef: unknown } };
+
+    claim.metadata.name = "another";
+    claim.spec.poolRef = { apiGroup, kind, name: "blue" };
+    return [...SET, claim];
+  };
+  const readOf = (name = "fulfilled") => new ClusterNamespaceRead(IPAM_NAMESPACE, name, IP_ADDRESS_VIEW_KINDS);
+  const treeRead = () => new ClusterNamespaceRead(IPAM_NAMESPACE, IPAM_NAMESPACE, TREE_VIEW_KINDS);
+  const kindsOf = (read: ClusterNamespaceRead) => [...byKind(read).keys()].sort();
+  const names = (items: readonly { readonly metadata?: { readonly name?: string } }[] = []) =>
+    items.map((item) => item.metadata?.name).sort();
+  const asked = (spied: { mock: { calls: unknown[][] } }) =>
+    [...new Set(spied.mock.calls.map(([group, kind]) => `${group}/${kind}`))].sort();
+
+  it.each(["fulfilled", "orphan"])(
+    "reads, for the claim or the address %s, the claims, the addresses, the Clusters, the Machines and the pools that they name, in their namespace alone, and nothing else",
+    async (name) => {
+      serveIpam();
+
+      const built = host.builtStores.length;
+      const read = readOf(name);
+      const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+      const stop = read.start();
+
+      await settle();
+
+      const kinds = byKind(read);
+
+      // No Secret, no KubeadmConfig, no MachineHealthCheck, no object of an owner and no infrastructure cluster.
+      expect(kindsOf(read)).toEqual([...MODEL_KINDS, "AddressPool", "PrefixPool"].sort());
+      expect(
+        builtSince(built)
+          .map((store) => store.api.kind)
+          .sort(),
+      ).toEqual(kindsOf(read));
+      expect(kinds.get("IPAddressClaim")).toBeInstanceOf(IPAddressClaimStore);
+      expect(kinds.get("IPAddress")).toBeInstanceOf(IPAddressStore);
+      expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
+      expect(kinds.get("Machine")).toBeInstanceOf(MachineStore);
+      expect(kinds.get("AddressPool")).toBeInstanceOf(ProviderObjectStore);
+      for (const [kind, store] of kinds) {
+        expect(
+          store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+          kind,
+        ).toEqual([[IPAM_NAMESPACE]]);
+        expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+      }
+      expect(host.registerStore).not.toHaveBeenCalled();
+      // Of the owners of the claims, the definition alone.
+      expect(asked(definitionsAsked)).toEqual([OWNER, ADDRESS_POOL, PREFIX_POOL, RETIRED_POOL].sort());
+      stop();
+    },
+  );
+
+  it("gives what the page gives: the Clusters, the Machines, the claims, the addresses, each pool with its resolution and the definitions of the owners, each kind with what it feeds", async () => {
+    serveIpam();
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    const { clusters, machines, controlPlanes, infrastructures, tree, ipam } = read.objects();
+
+    expect(names(clusters?.items)).toEqual(names(ofKind(SET, "Cluster")));
+    expect(names(machines.items)).toEqual(names(ofKind(SET, "Machine")));
+    expect(names(ipam?.claims.items)).toEqual(names(ofKind(SET, "IPAddressClaim")));
+    expect(names(ipam?.addresses.items)).toEqual(names(ofKind(SET, "IPAddress")));
+    expect([[...controlPlanes.keys()], [...(infrastructures ?? new Map()).keys()], tree]).toEqual([[], [], undefined]);
+
+    expect([...(ipam?.pools ?? new Map()).keys()].sort()).toEqual([ADDRESS_POOL, PREFIX_POOL, RETIRED_POOL].sort());
+    expect(ipam?.pools.get(ADDRESS_POOL)).toMatchObject({
+      key: storeKey(byKind(read).get("AddressPool") as never),
+      resolution: { state: "resolved", apiVersion: `${POOL_GROUP}/v1alpha1`, contract: "v1beta2" },
+    });
+    expect(names(ipam?.pools.get(ADDRESS_POOL)?.items)).toEqual(names(ofKind(SET, "AddressPool")));
+    // By its storage version, with no contract (P4).
+    expect(ipam?.pools.get(PREFIX_POOL)?.resolution).toMatchObject({ state: "resolved", contract: undefined });
+    expect(ipam?.pools.get(RETIRED_POOL)).toMatchObject({
+      key: undefined,
+      items: [],
+      resolution: { state: "unresolved", reason: "not-served" },
+    });
+    expect([...(ipam?.owners ?? new Map())]).toMatchObject([
+      [OWNER, { state: "resolved", plural: "devmachines", namespaced: true }],
+    ]);
+
+    // A kind that the cluster does not serve has no store to say anything of: its resolution says it.
+    expect(Object.fromEntries(read.kinds().map((kind) => [kind.kind, kind.feeds]))).toEqual({
+      IPAddressClaim: "rows",
+      IPAddress: "claim-addresses",
+      Cluster: "claim-clusters",
+      Machine: "claim-machines",
+      AddressPool: "claim-pools",
+      PrefixPool: "claim-pools",
+    });
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("has no Cluster of its own: a Cluster with the name of the claim gives it no store and no definition to ask for (P5)", async () => {
+    const [cluster] = ofKind<KubeObject>(fixtureSet("healthy"), "Cluster");
+    const homonym = { ...cluster, metadata: { ...cluster.metadata, name: "fulfilled", namespace: IPAM_NAMESPACE } };
+
+    serveIpam([homonym, ...SET]);
+
+    const read = readOf();
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    expect(names(read.clusters().items)).toContain("fulfilled");
+    expect(kindsOf(read)).toEqual([...MODEL_KINDS, "AddressPool", "PrefixPool"].sort());
+    expect(asked(definitionsAsked)).toEqual([OWNER, ADDRESS_POOL, PREFIX_POOL, RETIRED_POOL].sort());
+
+    const claim = read.objects().ipam?.claims.items.find((each) => each.metadata.name === "fulfilled");
+
+    expect(
+      ipAddressClaimRowOf(read.index(), claim as NonNullable<typeof claim>, CAPTURE, new StatusMemo()),
+    ).toMatchObject({ pending: false, cluster: { object: { metadata: { name: IPAM_NAMESPACE } } } });
+    stop();
+  });
+
+  it.each([
+    ["cluster.x-k8s.io", "MachineSet"],
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfig"],
+    ["", "Secret"],
+  ])(
+    "builds no store and asks for no definition of a kind that is no pool, %s %s, whatever a claim names (Safety)",
+    async (apiGroup, kind) => {
+      serveIpam(claiming(apiGroup, kind));
+
+      for (const [read, stores] of [
+        [readOf(), [...MODEL_KINDS, "AddressPool", "PrefixPool"].sort()],
+        [treeRead(), undefined],
+      ] as const) {
+        const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+        const stop = read.start();
+
+        await settle();
+        expect(names(read.ipAddressClaims().items)).toContain("another");
+        if (stores !== undefined) expect(kindsOf(read)).toEqual(stores);
+        expect(kindsOf(read)).not.toContain("Secret");
+        expect(asked(definitionsAsked)).not.toContain(`${apiGroup}/${kind}`);
+        stop();
+      }
+    },
+  );
+
+  it("reads no object of a kind of pool with no namespace, whose definition alone it gives, and waits for none (P4)", async () => {
+    serveIpam(claiming(POOL_GROUP, "GlobalPool"));
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    expect(kindsOf(read)).not.toContain("GlobalPool");
+    expect(read.objects().ipam?.pools.get(GLOBAL_POOL)).toMatchObject({
+      key: undefined,
+      items: [],
+      resolution: { state: "resolved", namespaced: false, plural: "globalpools" },
+    });
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("asks one by one for the definitions of the pools and of the owners while the host cannot list them (SPEC-0002, P3)", async () => {
+    serveIpam();
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+    });
+
+    const definitions = new Map([...DEV_DEFINITIONS, ...poolDefinitions].map((each) => [each.metadata?.name, each]));
+
+    host.crdGet.mockImplementation(async (name) => definitions.get(name) ?? null);
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    const requested = host.crdGet.mock.calls.map(([name]) => name);
+
+    expect(requested).toContain("devmachines.infrastructure.cluster.x-k8s.io");
+    expect(requested).toContain(`addresspools.${POOL_GROUP}`);
+    expect(new Set(requested).size).toBe(requested.length);
+    expect(kindsOf(read)).toEqual([...MODEL_KINDS, "AddressPool", "PrefixPool"].sort());
+    expect(read.objects().ipam?.owners?.get(OWNER)?.state).toBe("resolved");
+    stop();
+  });
+
+  it.each([
+    ["IPAddressClaim", "IPAddressClaims", "rows", IPAM_GROUP, "ipaddressclaims"],
+    ["IPAddress", "IPAddresses", "claim-addresses", IPAM_GROUP, "ipaddresses"],
+    ["AddressPool", "AddressPool objects", "claim-pools", POOL_GROUP, "addresspools"],
+  ])(
+    "folds a refusal of the kind %s into its reads alone, with what the view takes from it",
+    async (kind, noun, feeds, group, resource) => {
+      const message = `${resource}.${group} is forbidden in "${IPAM_NAMESPACE}"`;
+
+      serveIpam(SET, {
+        [kind]: [new Error(`Failed to load ${resource}`, { cause: { kind: "Status", code: 403, message } })],
+      });
+
+      const read = readOf();
+      const stop = read.start();
+
+      await settle();
+
+      const descriptor = read.kinds().find((each) => each.kind === kind);
+
+      expect(descriptor).toMatchObject({ noun, feeds, group, resource });
+      expect(read.reads.kinds[descriptor?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+      for (const other of read.kinds().filter((each) => each.kind !== kind)) {
+        expect(read.reads.kinds[other.key]?.loadHold, other.kind).toBeUndefined();
+      }
+      stop();
+    },
+  );
+
+  it("leaves one read running when the effect runs twice, and ends every subscription, the pools among them, when the view closes", async () => {
+    serveIpam();
+
+    const read = readOf();
+
+    read.start()();
+
+    const stop = read.start();
+    const open = (store: OwnStore) =>
+      store.subscribe.mock.calls.filter(([opts]) => !(opts.abortController as AbortController).signal.aborted);
+
+    await settle();
+
+    expect(byKind(read).has("AddressPool")).toBe(true);
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toHaveLength(1);
+    stop();
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toEqual([]);
+  });
+
+  it("gives the tree the definitions of the pools that the claims and the addresses name, and no store of a pool (P7)", async () => {
+    serveIpam(claiming(POOL_GROUP, "GlobalPool"));
+
+    const read = treeRead();
+    const stop = read.start();
+
+    await settle();
+
+    const { tree, ipam } = read.objects();
+
+    expect(ipam).toBeUndefined();
+    expect([...(tree?.pools ?? new Map())].map(([id, pool]) => [id, pool.state])).toEqual(
+      expect.arrayContaining([
+        [ADDRESS_POOL, "resolved"],
+        [PREFIX_POOL, "resolved"],
+        [GLOBAL_POOL, "resolved"],
+        [RETIRED_POOL, "unresolved"],
+      ]),
+    );
+    expect(tree?.pools?.size).toBe(4);
+    for (const pool of POOL_APIS) expect(kindsOf(read)).not.toContain(pool.kind);
+    expect(read.kinds().filter((kind) => kind.group === POOL_GROUP)).toEqual([]);
+    stop();
+  });
+
+  it("ends the first loads of the tree with the definitions of its pools unanswered, asked for one by one", async () => {
+    serveIpam();
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+    });
+
+    const definitions = new Map(
+      [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS].map((each) => [each.metadata?.name, each]),
+    );
+
+    host.crdGet.mockImplementation(async (name) =>
+      name.endsWith(POOL_GROUP) ? new Promise(() => undefined) : (definitions.get(name) ?? null),
+    );
+
+    const read = treeRead();
+    const stop = read.start();
+
+    await settle();
+
+    expect(host.crdGet.mock.calls.map(([name]) => name)).toContain(`addresspools.${POOL_GROUP}`);
+    expect(read.objects().tree?.pools?.get(ADDRESS_POOL)?.state).toBe("pending");
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("gives another view no claim, no address and no pool", async () => {
+    serveIpam();
+
+    const read = new ClusterNamespaceRead(IPAM_NAMESPACE, IPAM_NAMESPACE, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.objects().ipam).toBeUndefined();
+    expect([read.ipAddressClaims().key, read.ipAddresses().key]).toEqual([undefined, undefined]);
+    expect(kindsOf(read)).not.toContain("AddressPool");
     stop();
   });
 });

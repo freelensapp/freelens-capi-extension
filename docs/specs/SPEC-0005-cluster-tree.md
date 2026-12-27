@@ -4233,3 +4233,34 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   leaves the tree for the details of that provider on the page of the providers,
   since a provider is no node of a tree. The links to the objects of the tree
   still select their nodes. The outline and its tooltips have no such link.
+- Amended by SPEC-0015, in its third pull request, as its "Changes to the
+  approved specs" says. P5 and P12 are not named there, and their entries are
+  decided while implementing under the delegation for M2, not by the maintainer:
+  - for P6, the tree reads the definition of each kind of pool that the
+    IPAddressClaims of the Cluster and the IPAddresses of its namespace name, by
+    the rule of SPEC-0015, P4, and builds no store for one: no pool is read. The
+    first rows do not wait for these definitions. The provider that such a
+    definition names is given to the status model of the claim, so the node of a
+    claim can carry the mark Controller not available, as its row on the page of
+    the IP addresses does; until the definition is there, the marks of that
+    claim wait. The sentences of P6 that say that the definitions of the pools
+    are not read, and that the model notes the provider of the claim as not
+    given, no longer hold; a definition that names no provider is said among the
+    notes of the Status section (P17, 3), in the words of that page, and nothing
+    else of that section changes;
+  - for P8 and P9, the pool is still no node, and the role IPAM pool is on no
+    row;
+  - for P17, 4, the details of the node of a claim and of an address show the
+    sections Pool and Address of SPEC-0015, P7 in the place of the facts Pool,
+    IPAddress, Address, Prefix and Gateway. The pool is a link to the details of
+    the host by the definition of its kind, with no health, and its tooltip says
+    that the tree does not read it; where the definition gives no link it is
+    text, with why. The IPAddress of a claim is a button that selects its node,
+    where the tree holds it. The departure from the kit that P17 records stays
+    for the remediation template alone;
+  - for P5, an owner of a provider whose kind the tree does not read stays text
+    in the metadata, the pool that owns an IPAddress included, since the tree
+    cannot tell whether it exists: the link is in the section Pool of the same
+    details;
+  - for P12, a definition of a pool that cannot be read makes no node and no
+    notice over the tree, since no row rests on it: the section Pool says why.

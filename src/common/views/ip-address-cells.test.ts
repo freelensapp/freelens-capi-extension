@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { hostObjects, ipamObjectsOf, POOL_GROUP } from "../../../test/view-sources";
 import { indexContext, ipAddressClaimRowOf, StatusMemo } from "./context";
-import { activitySort, addressTextOf, rowCells, unclaimedEntriesOf } from "./ip-address-cells";
+import { activitySort, addressTextOf, poolCellOf, rowCells, unclaimedEntriesOf, waitingLine } from "./ip-address-cells";
 
 import type { IpamOptions } from "../../../test/view-sources";
 import type { KubeObjectData } from "../status/index";
@@ -221,7 +221,7 @@ describe("the pool of a claim (P2, P4)", () => {
       "its kind could not be read",
       "waiting",
       { held: ["addressPools"] },
-      ["Not read. Its kind could not be read in the namespace of the claim.", "addressPools is forbidden"],
+      ["Not read. Its kind could not be read in this namespace.", "addressPools is forbidden"],
     ],
     [
       "the host has no API for it at its version",
@@ -266,7 +266,7 @@ describe("the pool of a claim (P2, P4)", () => {
       selfLink: undefined,
       tooltip: [
         "bootstrap.cluster.x-k8s.io",
-        "It names a kind of Cluster API, which is no pool: the page does not read it.",
+        "It names a kind of Cluster API, which is no pool: this view does not read it.",
       ],
     });
   });
@@ -289,10 +289,19 @@ describe("the pool of a claim (P2, P4)", () => {
       selfLink: `/apis/${POOL_GROUP}/v1/addresspools/gone`,
       tooltip: [
         POOL_GROUP,
-        "Its kind has no namespace: the link rests on its definition, and the page does not read the pool.",
+        "Its kind has no namespace: the link rests on its definition, and this view does not read the pool.",
       ],
     });
     expect(cells.status.none).toBe("No Ready condition on this claim");
+  });
+});
+
+describe("the pool alone, that of a claim or of an address (P7)", () => {
+  it("has the cell of the row for every claim of the set, whatever its read", () => {
+    const rows = [...rowsOf(setOf()), ...rowsOf(setOf(), { held: ["addressPools"] })];
+
+    expect(new Set(rows.map((row) => row.pool.read.state))).toEqual(new Set(["found", "unread"]));
+    for (const row of rows) expect(poolCellOf(row.pool), row.claim.metadata.name).toEqual(rowCells(row).pool);
   });
 });
 
@@ -476,6 +485,39 @@ describe("the Status of a claim (P2)", () => {
     ["held back", { held: ["clusters", "addressPools"] }],
   ] as [string, IpamOptions][])("says that nothing is not found while the read of it is %s", (_what, options) => {
     expect(statusOf({ clusterName: "gone", pool: "gone" }, options)).toEqual(NONE);
+  });
+});
+
+describe("the line that says why a claim waits, for the details (P7)", () => {
+  it("is that of its Cluster or of its pool, and none where its own Ready says it, or nothing does", () => {
+    const lineOf = (name: string, objects?: readonly Writable[]) => waitingLine(rowOf(name, objects))?.text;
+
+    expect(lineOf("cluster-gone")).toBe("Cluster freelens-capi-gone not found: the provider does not serve this claim");
+    expect(lineOf("no-pool")).toBe("Pool gone not found");
+    expect(lineOf("pool-not-ready")).toBe("Pool not-ready not ready: The range of the pool has no prefix");
+    expect(["exhausted", "waiting", "fulfilled", "deleting"].map((name) => lineOf(name))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("is that of the pool of no claim whose own Ready is written, and of none that does not wait", () => {
+    const ready = { conditions: [{ type: "Ready", status: "False", reason: "PoolNotReady", message: "" }] };
+    const lineWith = (change: (claim: Writable) => void) =>
+      waitingLine(rowOf("pool-not-ready", changed("IPAddressClaim", "pool-not-ready", change)));
+
+    expect(
+      lineWith((claim) => {
+        claim.status = ready;
+      }),
+    ).toBeUndefined();
+    expect(
+      lineWith((claim) => {
+        claim.status = { addressRef: { name: "blue" } };
+      }),
+    ).toBeUndefined();
   });
 });
 

@@ -196,10 +196,10 @@ takes, and what rests on it reads Not known or N/A.
 
 ### ipam.cluster.x-k8s.io
 
-| API Version | Kind             | Scope      | Description                                                                                                        |
-| ----------- | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| v1beta2     | `IPAddressClaim` | Namespaced | The claims of an IP address: a page with their list, each with its address, and their details                      |
-| v1beta2     | `IPAddress`      | Namespaced | The addresses that the claims got, in the list of the claims, and those with no claim in a notice over it; no page |
+| API Version | Kind             | Scope      | Description                                                                                                     |
+| ----------- | ---------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| v1beta2     | `IPAddressClaim` | Namespaced | The claims of an IP address: a page with their list, each with its address, and their details                   |
+| v1beta2     | `IPAddress`      | Namespaced | The addresses that the claims got, in the list of the claims or in a notice over it, and their details; no page |
 
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo
@@ -235,18 +235,18 @@ pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
 details of a MachineDeployment, of a MachineSet and of a MachinePool, the pages
 of the control planes, of the ClusterClasses, of the health checks, of the
 ClusterResourceSets, of the IP addresses and of the providers, and the details
-of a KubeadmControlPlane and of a ClusterClass, also reads, over the whole
-cluster and whatever namespaces the filter selects, what tells whether the
-controller of each provider runs: the Deployments that carry the label
-`cluster.x-k8s.io/provider`, of which it reads the label and the availability
-alone, and the objects of the Cluster API Operator; and the overview and the
-page of the providers, for the versions, the types and the namespaces of the
-providers, the `Provider` objects of `clusterctl`, the inventory that
-`clusterctl` writes as it installs them, which no other view reads. It reads
-them once for all the views of a cluster, and keeps of a Deployment its name,
-its namespace, its `uid`, its `resourceVersion`, its `selfLink`, its labels, and
-of its status its `Available` condition and the counts of its replicas. Each
-needs `list` and `watch` over the whole cluster:
+of a KubeadmControlPlane, of a ClusterClass, of an IPAddressClaim and of an
+IPAddress, also reads, over the whole cluster and whatever namespaces the filter
+selects, what tells whether the controller of each provider runs: the
+Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
+the label and the availability alone, and the objects of the Cluster API
+Operator; and the overview and the page of the providers, for the versions, the
+types and the namespaces of the providers, the `Provider` objects of
+`clusterctl`, the inventory that `clusterctl` writes as it installs them, which
+no other view reads. It reads them once for all the views of a cluster, and
+keeps of a Deployment its name, its namespace, its `uid`, its `resourceVersion`,
+its `selfLink`, its labels, and of its status its `Available` condition and the
+counts of its replicas. Each needs `list` and `watch` over the whole cluster:
 
 | Read                                                                          | Group                         | Resources                                                                                                                                                 |
 | ----------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -643,10 +643,11 @@ and `watch` there:
 | The IPAddressClaims, the rows of the page                                   | `ipam.cluster.x-k8s.io`    | `ipaddressclaims`       |
 | The address of each claim, and the addresses with no claim                  | `ipam.cluster.x-k8s.io`    | `ipaddresses`           |
 | The Cluster of a claim, with its pause, and the Machine that a claim is for | `cluster.x-k8s.io`         | `clusters`, `machines`  |
-| The pools that the claims name, of a kind whose objects have a namespace    | the group of each provider | the plural of each kind |
+| The pools that claims and addresses name, of a kind with a namespace        | the group of each provider | the plural of each kind |
 
-The page reads the kinds of the last row that its claims name, and no other; a
-kind of Cluster API, which is no pool, it does not read for them.
+The page reads the kinds of the last row that its claims and the addresses name,
+and no other; a kind of Cluster API, which is no pool, it does not read for
+them.
 The list of such a kind returns each object whole: of a pool the page reads its
 name, its namespace, its deletion, its conditions, and the `selfLink` that its
 link opens, and no field of its spec. A pool of a kind whose objects have no
@@ -657,6 +658,14 @@ Machines, the owner of a claim is text; without the Clusters, the Cluster of a
 claim is text and its pause is not read; and without a kind of pool, its pools
 are text, and nothing says whether one is ready. The page says each such read
 over its list, with the message of the cluster and the permission.
+
+The details of an IPAddressClaim and of an IPAddress, over the page and in the
+panel of the extension in the details of Freelens, take these reads from that
+page while it is open, when it reads the namespace of the object and follows
+every one of its kinds. Otherwise they read the same kinds in that namespace
+alone, whatever namespaces the filter selects, with the same permissions there.
+The details of a Cluster open the page with the filter by that Cluster, and read
+no claim for it.
 
 The page of the providers reads these too, for the Clusters that each provider
 serves, in the namespaces that the namespace filter selects, or over the whole
@@ -709,9 +718,9 @@ kubeconfig: those are theirs, and this extension offers neither.
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
 a KubeadmControlPlaneTemplate, a ClusterClass, a MachineHealthCheck, a
-ClusterResourceSet, an IPAddressClaim or a node of the tree, end with the events
-about it, and the tree says which of its objects have a Warning. While they are
-open, the extension reads:
+ClusterResourceSet, an IPAddressClaim, an IPAddress or a node of the tree, end
+with the events about it, and the tree says which of its objects have a Warning.
+While they are open, the extension reads:
 
 | Read                                                                  | Group          | Resources |
 | --------------------------------------------------------------------- | -------------- | --------- |
@@ -768,11 +777,17 @@ it, and say why without it. The page and the details of a control plane read the
 same way the definition of the kind of each template of the infrastructure
 machines that the control planes name; without it, every cell of the list stays
 as it is, and those details show the template as text and say why. The page of
-the IP addresses reads the definition of each kind of pool that the claims name
-the same way; without it, the pool shows as text and says why. The definition of
-a kind of pool may carry no contract label, which the contract of the IPAM
-providers does not ask for: the version is then the one that the definition
-stores, when the cluster serves it, else the served one of the highest priority.
+the IP addresses and the details of a claim and of an address read the
+definition of each kind of pool that the claims and the addresses name the same
+way; without it, the pool shows as text and says why. They read that of the kind
+of the object that controls each claim too, for its link to the details of
+Freelens; without it, that object is text and says why. The tree of a Cluster
+reads the definition of each kind of pool that the claims of the Cluster and the
+addresses of its namespace name, and no pool: a pool is a link there by that
+definition alone, and without it text that says why. The definition of a kind of
+pool may carry no contract label, which the contract of the IPAM providers does
+not ask for: the version is then the one that the definition stores, when the
+cluster serves it, else the served one of the highest priority.
 The page of the ClusterClasses and the details of a ClusterClass read no
 definition for the templates that a class names, since the class writes the
 version of each. The page of the health checks, the details of a

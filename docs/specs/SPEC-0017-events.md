@@ -603,7 +603,9 @@ MachineSets alone, until the fifth of SPEC-0009 does the same in the view of one
 MachineSet. From there none of these kinds takes the shell, which is that of the
 MachineHealthChecks, of the ClusterResourceSets and of the IPAddressClaims, each
 from the second pull request of its spec until the third (SPEC-0013, SPEC-0014,
-SPEC-0015). The drawer of the control planes, which the first pull request of
+SPEC-0015). The view of a claim and of an address, from that third one, takes
+`ObjectEvents` itself, and their panels have neither (P7). The drawer of the
+control planes, which the first pull request of
 SPEC-0011 draws outside that shell, takes them itself, for a KubeadmControlPlane
 and for a control plane of another provider, and keeps them for one that is not
 there any more and for one that no Cluster names any more (SPEC-0011, "Notes and

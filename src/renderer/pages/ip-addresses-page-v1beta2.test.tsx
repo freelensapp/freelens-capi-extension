@@ -7,9 +7,19 @@ import { ipamPoolDefinitions } from "../../../e2e/scripts/manifests.mts";
 import { parseDocuments } from "../../../e2e/scripts/yaml.mts";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
-import { APIS, DEFINITIONS, definition, FakeStore, hostObject, serve, TREE_APIS } from "../../../test/host-stores";
+import {
+  APIS,
+  DEFINITIONS,
+  DEV_DEFINITIONS,
+  definition,
+  FakeStore,
+  hostObject,
+  serve,
+  TREE_APIS,
+} from "../../../test/host-stores";
+import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
-import { COLUMNS, IPAddressesPage, TABLE_ID } from "./ip-addresses-page-v1beta2";
+import { COLUMNS, IPAddressesPage, IPAddressPageSource, TABLE_ID } from "./ip-addresses-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -21,8 +31,10 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // order of P2; the search (P3); the notice of the addresses with no claim (P9), under the search of the host and the
 // filter by Cluster; that filter with its chip (SPEC-0008, P2); the stores that the page asks for and those that it
 // never does ("Safety"); the four cases of SPEC-0004, P20, with the group of the kind; the states that are not the happy
-// one; the budget of the watches of the page (SPEC-0004, P19); and the minimal details with their focus (SPEC-0004, P6,
-// P13, P15). The words of each cell in each state are cases of `ip-address-cells.test.ts`: the cases here say that the
+// one; the budget of the watches of the page (SPEC-0004, P19); and those of the third: the details of a claim and of an
+// address over the list, what opens each and gets the focus back (P7, P13; SPEC-0004, P6, P13, P15), and the reads that
+// the page publishes for the panels of the two kinds. What the details show is the case of
+// `../details/ip-address-details.test.tsx`. The words of each cell in each state are cases of `ip-address-cells.test.ts`: the cases here say that the
 // page shows what the cells give.
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
 // subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
@@ -194,6 +206,13 @@ function hold(stores: Stores, states: readonly string[]) {
   stores.machines.set(objectsOf(states, "Machine"));
   stores.addressPools.set(objectsOf(states, "AddressPool"));
   stores.prefixPools.set(objectsOf(states, "PrefixPool"));
+}
+
+// The objects that the stores that the details build for themselves read from the cluster.
+function serveOwn(states: readonly string[]) {
+  for (const api of [APIS.clusters, APIS.machines, TREE_APIS.ipAddressClaims, TREE_APIS.ipAddresses, ADDRESS_POOLS]) {
+    host.cluster.set(api.apiBase, { items: objectsOf(states, api.kind), failures: [] });
+  }
 }
 
 const refusal = (resource: string, namespace: string, group: string) =>
@@ -381,6 +400,32 @@ describe("the list layout of the page (SPEC-0015, Two pages, P1, P2; SPEC-0004, 
     expect(kindsRead()).toEqual(EVERY_KIND);
     // PrefixPool has no contract label: its storage version, not the served one of the highest priority (P4).
     expect(lastLayout().dependentStores.map(({ api }) => api.apiBase)).toContain(PREFIX_POOLS.apiBase);
+  });
+
+  it("gets the kind of pool that an address alone names once the addresses are read, for the details of that address, mounted again for it once (P7; SPEC-0004, P19)", async () => {
+    const stores = serving();
+    const namesPrefixPool = (claim: HostObject) =>
+      (claim as unknown as { spec: { poolRef: { kind: string } } }).spec.poolRef.kind === "PrefixPool";
+
+    hold(stores, [STATE]);
+    stores.claims.set(stores.claims.items.filter((claim) => !namesPrefixPool(claim)));
+    expect(stores.addresses.items.some(namesPrefixPool)).toBe(true);
+    select([NAMESPACE]);
+    render(pageOf(paramOf(`address/${NAMESPACE}/fulfilled-v6`)));
+    await loadEvery([NAMESPACE], ["IPAddressClaim"]);
+    expect(kindsRead()).toEqual(EVERY_KIND.filter((kind) => kind !== "PrefixPool"));
+
+    const mounts = host.layoutMounts;
+
+    await loadEvery([NAMESPACE], ["IPAddress"]);
+    expect(kindsRead()).toEqual(EVERY_KIND);
+    expect(host.layoutMounts).toBe(mounts + 1);
+
+    await loadEvery([NAMESPACE]);
+    expect(kindsRead()).toEqual(EVERY_KIND);
+    expect(host.layoutMounts).toBe(mounts + 1);
+    // The pool was found: its health stands in the Place of the address.
+    expect(screen.getByTestId("capi-ip-address-pool-health")).toBeDefined();
   });
 
   it("mounts the layout again, keyed by the set of its stores, when the definition of a kind of pool answers after the mount, so that the host subscribes the store of the pools (SPEC-0004, P19)", async () => {
@@ -660,13 +705,18 @@ describe("the search (SPEC-0015, P3)", () => {
 describe("the notice of the addresses with no claim (SPEC-0015, P9)", () => {
   const BOTH = ["10.10.0.13/24: claim released not found", "10.10.0.14/24: claim fulfilled has another address"];
 
-  it("holds, over the list, each address read that no row shows, with why, and no way to open it", async () => {
-    await opened();
+  it("holds, over the list, each address read that no row shows, with why, and a button that opens its details over the list (P13)", async () => {
+    const { details } = await opened();
 
     expect(notice()).toBe("2 addresses with no claim");
     expect(entries()).toEqual(BOTH);
     expect(screen.getByTestId("host-layout").contains(screen.getByTestId("capi-unclaimed-addresses"))).toBe(false);
-    expect(within(screen.getByTestId("capi-unclaimed-addresses")).queryByRole("button")).toBeNull();
+
+    const [button] = within(screen.getByTestId("capi-unclaimed-addresses")).getAllByRole("button");
+
+    fireEvent.click(button);
+    expect(details.set.mock.calls).toEqual([[`address/${NAMESPACE}/orphan`]]);
+    expect(title()).toBe("IPAddress: orphan");
   });
 
   it("is not there when every address has its claim, and nothing is in its place", async () => {
@@ -1214,11 +1264,12 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0015,
     expect(header()).toContain(`${ORDER.length} items`);
     expect(noticeIds()).toEqual([]);
 
-    act(() => details.set(`${NO_STATUS}/${NO_STATUS}`));
+    // The details of one of them read it with stores of their own, and the list and the notice stay as they are.
+    serveOwn(["no-status"]);
+    await act(async () => details.set(`${NO_STATUS}/${NO_STATUS}`));
     expect(title()).toBe(`IPAddressClaim: ${NO_STATUS}`);
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      `The namespace ${NO_STATUS} is not selected in the namespace filter, so the page has not read it.`,
-    );
+    expect(screen.getByTestId("capi-ip-address-claim-section-place")).toBeDefined();
+    expect([rows(), notice(), entries()]).toEqual(alone);
   });
 
   it("reads no kind of pool that the claims of a namespace outside the filter alone name, though the store of the page holds them", async () => {
@@ -1277,8 +1328,29 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0015,
   });
 });
 
-describe("the minimal details (SPEC-0015, Pull requests, 2; SPEC-0004, P6, P13, P15)", () => {
-  it("open from the name of a row, a button, by the address of the claim, with the metadata of the host, the Status section and the events, and close on their icon", async () => {
+// What the details show, each section by its test id.
+const sections = (view: string) =>
+  [...screen.getByTestId(view).querySelectorAll("[data-testid*='-section-']")].map((section) =>
+    section.getAttribute("data-testid"),
+  );
+
+const addressButton = (name: string) => within(rowOf(name)).getByTestId("capi-ip-address-claim-address-link");
+
+function entryOf(name: string): HTMLButtonElement {
+  const found = document.querySelector<HTMLButtonElement>(
+    `[data-testid="capi-unclaimed-addresses-entry"] [data-capi-ip-address="address/${NAMESPACE}/${name}"]`,
+  );
+
+  if (found === null) throw new Error(`No entry ${name}`);
+  return found;
+}
+
+function close() {
+  fireEvent.click(screen.getByTestId("capi-ip-address-claim-details-close"));
+}
+
+describe("the details over the list (SPEC-0015, P1, P7, P13; SPEC-0004, P6, P13, P15)", () => {
+  it("open from the name of a row, a button, by the address of the claim, with the metadata of the host, the sections of the claim and the events, and close on their icon", async () => {
     const { details } = await opened();
     const name = nameOf(CLAIM("exhausted"));
 
@@ -1288,17 +1360,21 @@ describe("the minimal details (SPEC-0015, Pull requests, 2; SPEC-0004, P6, P13, 
 
     expect(details.set.mock.calls).toEqual([[CLAIM("exhausted")]]);
     expect(title()).toBe("IPAddressClaim: exhausted");
-    expect(
-      [...screen.getByTestId("capi-ip-address-claim-details-view").querySelectorAll("[data-testid*='-section-']")].map(
-        (section) => section.getAttribute("data-testid"),
-      ),
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
+    expect(sections("capi-ip-address-claim-details-view")).toEqual([
+      "capi-details-section-metadata",
+      "capi-details-section-status",
+      "capi-ip-address-claim-section-place",
+      "capi-ip-address-claim-section-pool",
+      "capi-ip-address-claim-section-address",
+      "capi-details-section-conditions",
+      "capi-details-section-events",
+    ]);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
     expect(screen.getByTestId("capi-details-section-status").textContent).toContain(
       "No free address in AddressPool ready",
     );
 
-    fireEvent.click(screen.getByTestId("capi-ip-address-claim-details-close"));
+    close();
 
     expect(details.clear).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("capi-ip-address-claim-details")).toBeNull();
@@ -1314,11 +1390,77 @@ describe("the minimal details (SPEC-0015, Pull requests, 2; SPEC-0004, P6, P13, 
     expect(title()).toBe("IPAddressClaim: waiting");
   });
 
+  it("open those of the IPAddress, and not those of the claim, from the Address of a row, a button, which a claim with no address read has not, and give it the focus back", async () => {
+    const { details } = await opened();
+    const button = addressButton("no-condition") as HTMLButtonElement;
+
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.type).toBe("button");
+    expect(button.textContent).toBe("10.10.0.12/24");
+    expect(within(rowOf("waiting")).queryByTestId("capi-ip-address-claim-address-link")).toBeNull();
+    fireEvent.click(button);
+
+    expect(details.set.mock.calls).toEqual([[`address/${NAMESPACE}/no-condition`]]);
+    expect(title()).toBe("IPAddress: no-condition");
+    expect(sections("capi-ip-address-details-view")).toEqual([
+      "capi-details-section-metadata",
+      "capi-ip-address-section-place",
+      "capi-ip-address-section-address",
+      "capi-details-section-events",
+    ]);
+
+    close();
+
+    // The name of the claim, of the same name, is not what opened them.
+    expect(document.activeElement).toBe(addressButton("no-condition"));
+  });
+
+  it("give the focus back to the entry of the notice that opened them", async () => {
+    await opened();
+
+    fireEvent.click(entryOf("other"));
+    expect(title()).toBe("IPAddress: other");
+    close();
+
+    expect(document.activeElement).toBe(entryOf("other"));
+  });
+
+  it("link the owner of a claim to the details of the host, by the definition of its kind, which the page gives", async () => {
+    await opened({
+      details: CLAIM("fulfilled"),
+      change: () => {
+        host.crdStore.items = [...host.crdStore.items, ...DEV_DEFINITIONS];
+      },
+    });
+
+    const owner = screen.getByTestId("capi-ip-address-claim-section-place").querySelector("a");
+
+    expect(owner?.textContent).toBe(`DevMachine ${MACHINE}`);
+    expect(decodeURIComponent(owner?.getAttribute("href") ?? "")).toBe(
+      `?kube-details=/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/${NAMESPACE}/devmachines/${MACHINE}`,
+    );
+  });
+
+  it("go from a claim to its address, to the claim that this names and to its Machine, the first two through the parameter of the page, which keeps the filter by Cluster, and the third on the page of the Machines", async () => {
+    const { details, cluster } = await opened({ details: CLAIM("fulfilled"), cluster: `${NAMESPACE}/${CLUSTER}` });
+
+    fireEvent.click(within(screen.getByTestId("capi-ip-address-claim-address-object")).getByRole("button"));
+    expect(title()).toBe("IPAddress: fulfilled");
+    fireEvent.click(within(screen.getByTestId("capi-ip-address-place-claim")).getByRole("button"));
+    expect(title()).toBe("IPAddressClaim: fulfilled");
+    expect(details.set.mock.calls).toEqual([[`address/${NAMESPACE}/fulfilled`], [CLAIM("fulfilled")]]);
+    expect(cluster.get()).toBe(`${NAMESPACE}/${CLUSTER}`);
+    expect(host.navigateExtension).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByTestId("capi-ip-address-claim-place-machine")).getByRole("button"));
+    expect(host.navigateExtension.mock.calls).toEqual([["machines", { details: `${NAMESPACE}/${MACHINE}` }]]);
+  });
+
   it.each([
     [
       "capi-details-invalid",
-      `address/${NAMESPACE}/orphan`,
-      `The address names no IPAddressClaim: the value of details is "address/${NAMESPACE}/orphan", which is not <namespace>/<name>.`,
+      "address/orphan/of/four",
+      'The address names no IPAddressClaim and no IPAddress: the value of details is "address/orphan/of/four", which is neither <namespace>/<name> nor address/<namespace>/<name>.',
     ],
     [
       "capi-details-not-found",
@@ -1326,18 +1468,35 @@ describe("the minimal details (SPEC-0015, Pull requests, 2; SPEC-0004, P6, P13, 
       `No IPAddressClaim ${NAMESPACE}/another is in the namespace ${NAMESPACE}, which was read.`,
     ],
     [
-      "capi-details-outside",
-      "elsewhere/another",
-      "The namespace elsewhere is not selected in the namespace filter, so the page has not read it.",
+      "capi-details-not-found",
+      `address/${NAMESPACE}/another`,
+      `No IPAddress ${NAMESPACE}/another is in the namespace ${NAMESPACE}, which was read.`,
     ],
-  ])(
-    "say %s of an address that opens no claim, that of an IPAddress among them until its details come",
-    async (id, address, words) => {
-      await opened({ details: address });
+  ])("say %s of the value %s, which opens nothing", async (id, address, words) => {
+    await opened({ details: address });
 
-      expect(screen.getByTestId(id).textContent).toBe(words);
-    },
-  );
+    expect(screen.getByTestId(id).textContent).toBe(words);
+  });
+
+  it("read a claim and an address of a namespace that the filter does not select with stores of their own, and build none for one of the page", async () => {
+    const { details } = await opened({ details: CLAIM("fulfilled") });
+    // The stores that the details built, but for those of the events of their object (SPEC-0017, P3).
+    const built = () =>
+      host.builtStores.map((store) => (store as FakeStore).api.apiBase).filter((base) => base.includes(IPAM)).length;
+    const before = built();
+
+    act(() => details.set(`address/${NAMESPACE}/fulfilled`));
+    expect(built()).toBe(before);
+
+    serveOwn(["no-status"]);
+    await act(async () => details.set(`${NO_STATUS}/${NO_STATUS}`));
+    expect(built()).toBeGreaterThan(before);
+    expect(screen.getByTestId("capi-ip-address-claim-section-pool")).toBeDefined();
+
+    await act(async () => details.set(`address/${NO_STATUS}/${NO_STATUS}`));
+    expect(title()).toBe(`IPAddress: ${NO_STATUS}`);
+    expect(screen.getByTestId("capi-ip-address-address-text").textContent).toBe("10.0.0.10/24");
+  });
 
   it("keep what they showed of a claim that is not there any more, and say so", async () => {
     const { stores } = await opened({ details: CLAIM("exhausted") });
@@ -1346,6 +1505,29 @@ describe("the minimal details (SPEC-0015, Pull requests, 2; SPEC-0004, P6, P13, 
 
     expect(screen.getByTestId("capi-details-gone")).toBeDefined();
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+  });
+});
+
+describe("the reads that the page publishes (SPEC-0015, What the views read; SPEC-0004, P31)", () => {
+  it("are those of its stores, the claims and the addresses of the namespaces that the filter selects, while it is mounted, and withdrawn as it unmounts", async () => {
+    expect(mountedPageSource()).toBeUndefined();
+    await opened();
+
+    const source = mountedPageSource();
+
+    if (!(source instanceof IPAddressPageSource)) throw new Error("No reads of the page");
+
+    const named = (items: readonly { readonly metadata: { readonly name: string } }[]) =>
+      items.map(({ metadata }) => metadata.name).sort();
+
+    expect(named(source.ipAddressClaims().items)).toEqual([...ORDER].sort());
+    expect(named(source.ipAddresses().items)).toEqual(["fulfilled", "fulfilled-v6", "no-condition", "orphan", "other"]);
+    expect(named(source.clusters().items)).toEqual([CLUSTER]);
+    expect(source.kinds().map(({ kind }) => kind)).toEqual(EVERY_KIND);
+    expect([...source.providerObjects()]).toEqual([]);
+
+    cleanup();
+    expect(mountedPageSource()).toBeUndefined();
   });
 });
 

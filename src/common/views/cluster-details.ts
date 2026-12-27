@@ -693,11 +693,13 @@ function machinesLinksOf(
 }
 
 // The pages that the details of a Cluster open with the filter by it, by their ids (`src/renderer/pages/page-ids.ts`).
-export type ListPage = "machines" | "machine-deployments" | "machine-sets" | "machine-pools" | "machine-health-checks";
+export type ListPage =
+  "machines" | "machine-deployments" | "machine-sets" | "machine-pools" | "machine-health-checks" | "ip-addresses";
 
 // The kinds whose objects have a door in the Workers, in the order of the doors after the link to the Machines
 // (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12): the page of each, the kind and its
-// plural, for the words, and its objects among those that the view read.
+// plural, for the words, and its objects among those that the view read; none for the IPAddressClaims, last, which the view of a
+// Cluster never reads (SPEC-0015, P13).
 const DOOR_KINDS = [
   { page: "machine-deployments", kind: "MachineDeployment", noun: "MachineDeployments", objects: "machineDeployments" },
   { page: "machine-sets", kind: "MachineSet", noun: "MachineSets", objects: "machineSets" },
@@ -710,6 +712,7 @@ const DOOR_KINDS = [
     noun: "MachineHealthChecks",
     objects: "healthChecks",
   },
+  { page: "ip-addresses", kind: "IPAddressClaim", noun: "IPAddressClaims", objects: undefined },
 ] as const;
 
 // A door of the Workers to the page of a kind with the filter by the Cluster: the page, the kind and its plural, the
@@ -726,17 +729,23 @@ export interface ListDoor {
 
 // The doors of the Workers. The one of a kind is left out at 0, once the kind was read, since it would open an empty
 // list (SPEC-0009, P5), and on a cluster that does not serve the kind, whose page has no list to open (decided while
-// implementing under the delegation for M2; SPEC-0010, "Notes and deviations").
+// implementing under the delegation for M2; SPEC-0010, "Notes and deviations"). That of a kind that the view does not
+// read is always there, with no count, also on a cluster that does not serve the kind, whose page says so (SPEC-0015,
+// P13).
 function listDoorsOf(index: ContextIndex, cluster: ClusterObject): ListDoor[] {
   const namespace = namespaceOf(cluster) ?? "";
   const name = nameOf(cluster) ?? "";
 
   return DOOR_KINDS.flatMap(({ page, kind, noun, objects }) => {
+    const door = { page, kind, noun, namespace, cluster: name };
+
+    if (objects === undefined) return [{ ...door, count: undefined }];
+
     const { key, items } = index.objects[objects];
     const state = inputStateOf(index.objects.reads, key, namespace);
     const count = state === "given" ? items.filter((object) => isOfCluster(object, namespace, name)).length : undefined;
 
-    return state === "not-served" || count === 0 ? [] : [{ page, kind, noun, namespace, cluster: name, count }];
+    return state === "not-served" || count === 0 ? [] : [{ ...door, count }];
   });
 }
 
@@ -787,6 +796,12 @@ export interface WorkersSection {
   readonly unread: boolean;
 }
 
+// Whether the workers hold anything but their doors: the details of the root of the tree, which draw no door, leave the
+// section out without it (SPEC-0004, "The details"; SPEC-0015, "Notes and deviations").
+export function hasWorkers({ counters, versions, rows, pending, unread }: WorkersSection): boolean {
+  return counters !== undefined || versions.length > 0 || rows.length > 0 || pending || unread;
+}
+
 export interface InfrastructureSection {
   readonly reference: ReferenceView | undefined;
   readonly provisioned: Answer;
@@ -817,7 +832,7 @@ export interface ClusterDetails {
   readonly pending: boolean;
   readonly status: StatusSection;
   readonly controlPlane: ControlPlaneSection | undefined;
-  readonly workers: WorkersSection | undefined;
+  readonly workers: WorkersSection;
   readonly infrastructure: InfrastructureSection | undefined;
   readonly network: NetworkSection | undefined;
   readonly conditions: readonly ConditionView[] | undefined;
@@ -882,7 +897,7 @@ function workersSection(
   parts: ClusterParts,
   machinesLink: MachinesLink,
   doors: readonly ListDoor[],
-): WorkersSection | undefined {
+): WorkersSection {
   const lists = [
     rowsOf(parts.machineDeployments, replicasRow),
     rowsOf(parts.machinePools, replicasRow),
@@ -895,18 +910,8 @@ function workersSection(
   const pending = lists.some((list) => list.state === "pending");
   const unread = lists.some((list) => list.state === "held" || list.state === "not-read");
 
-  // An object that a door counts and that carries no label of the Cluster is none of its parts: the section stays for
-  // its door.
-  if (
-    rows.length === 0 &&
-    counters === undefined &&
-    versions.length === 0 &&
-    doors.every(({ count }) => count === undefined) &&
-    !pending &&
-    !unread
-  ) {
-    return undefined;
-  }
+  // The section is there also for a Cluster with no worker, for its doors: that to the IPAddressClaims is always there
+  // (SPEC-0015, P13), since the Machines of a control plane have claims too.
   return { counters, versions, rows, machinesLink, doors, pending, unread };
 }
 
