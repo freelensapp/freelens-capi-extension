@@ -67,6 +67,7 @@ import {
   kamajiProviderAsset,
   metallbManifest,
   pinnedContent,
+  RETRY_WAITS,
   sveltosChart,
   sveltosExtensionPackage,
 } from "../e2e/scripts/downloads.mts";
@@ -893,7 +894,7 @@ describe("the downloads", () => {
     return { fetch, calls: () => calls };
   }
 
-  const quiet = { log: () => undefined, retryDelay: 0 };
+  const quiet = { log: () => undefined, pause: async () => undefined };
 
   it("keeps a download that has its digest", async () => {
     const file = pinned(folder());
@@ -946,8 +947,75 @@ describe("the downloads", () => {
 
     writeFileSync(file.file, content);
     await expect(pinnedContent(file, { ...quiet, fetch, fresh: true })).rejects.toThrow(/no network/);
-    expect(calls()).toBe(3);
+    expect(calls()).toBe(RETRY_WAITS.length + 1);
     expect(readFileSync(file.file)).toEqual(content);
+  });
+
+  // A fetch that answers with each status in turn, and with the content once none is left; the waits and the lines of
+  // the log are kept.
+  function answering(...statuses: number[]) {
+    const waits: number[] = [];
+    const lines: string[] = [];
+    let calls = 0;
+
+    return {
+      waits,
+      lines,
+      calls: () => calls,
+      options: {
+        fetch: async () => {
+          const status = statuses[calls++] ?? 200;
+
+          return { ok: status === 200, status, arrayBuffer: async () => new Uint8Array(content).buffer };
+        },
+        log: (line: string) => lines.push(line),
+        pause: async (milliseconds: number) => waits.push(milliseconds),
+      },
+    };
+  }
+
+  it("waits longer before each new attempt while the host fails or asks to wait, and says so", async () => {
+    const file = pinned(folder());
+    const host = answering(503, 429, 408, 500);
+
+    expect(await pinnedContent(file, host.options)).toEqual(content);
+    expect(host.waits).toEqual([5_000, 15_000, 45_000, 90_000]);
+    expect(host.lines).toEqual([
+      "Downloading asset.yaml",
+      ...[
+        [503, 5],
+        [429, 15],
+        [408, 45],
+        [500, 90],
+      ].map(
+        ([status, seconds]) =>
+          `Downloading asset.yaml failed: ${file.url} answered ${status}. Another attempt in ${seconds} seconds`,
+      ),
+    ]);
+  });
+
+  it("gives up after the last wait, with the answer of the host", async () => {
+    const file = pinned(folder());
+    const host = answering(...Array<number>(RETRY_WAITS.length + 1).fill(503));
+
+    await expect(pinnedContent(file, host.options)).rejects.toThrow(
+      `Downloading asset.yaml failed: ${file.url} answered 503`,
+    );
+    expect(host.waits).toEqual(RETRY_WAITS);
+    expect(existsSync(file.file)).toBe(false);
+  });
+
+  it("does not ask again for a file that the host refuses for good", async () => {
+    for (const status of [403, 404, 410]) {
+      const file = pinned(folder());
+      const host = answering(status);
+
+      await expect(pinnedContent(file, host.options)).rejects.toThrow(
+        `Downloading asset.yaml failed: ${file.url} answered ${status}`,
+      );
+      expect(host.calls()).toBe(1);
+      expect(host.waits).toEqual([]);
+    }
   });
 
   it("lists every pinned file once, from the official source of its project", () => {
@@ -1030,7 +1098,7 @@ describe("the downloads", () => {
         arrayBuffer: async () => new TextEncoder().encode("another package").buffer as ArrayBuffer,
       });
 
-      await expect(pinnedContent(file, { fetch, log: () => undefined, retryDelay: 0 })).rejects.toThrow(
+      await expect(pinnedContent(file, { fetch, log: () => undefined })).rejects.toThrow(
         /kamaji-extension 2\.0\.1 has the SHA-256/,
       );
       expect(existsSync(file.file)).toBe(false);

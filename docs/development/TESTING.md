@@ -345,7 +345,8 @@ The scripts are `e2e/scripts/*.mts`, run by Node as they are. `environment.mts`
 is the entry that the scripts of `package.json` run, and `commands.mts` has the
 commands; the others are what the commands use, and what the unit tests check:
 `pins.mts` reads the pins, `checks.mts` has the checks, `downloads.mts` the
-pinned files and their cache, `state.mts` the state folder, its lock and the
+pinned files, their cache and the new attempts of a download that the network
+or the host fails, `state.mts` the state folder, its lock and the
 kubeconfig of the user, `host.mts` what the scripts need of the system and give
 the commands they run, `manifests.mts` what they give kind, kubectl and
 clusterctl, `states.mts` the states of the fixtures and how each one is
