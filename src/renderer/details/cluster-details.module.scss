@@ -414,6 +414,11 @@ div.remark:not(:last-child) {
   // 6.25em holds a line of the counts by health, such as "1 Unhealthy," of "3 Machines: 1 Unhealthy, 2 Healthy".
   :global(.TableCell).machines {
     flex: 1 0 6.25em;
+
+    // The count is a button, which wraps as the name does.
+    button {
+      text-align: start;
+    }
   }
 
   :global(.TableCell).revision,

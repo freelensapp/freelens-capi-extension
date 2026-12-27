@@ -627,11 +627,13 @@ variable (SPEC-0006, P4, P16).
   worst first, in the words that a MachinePool has for its own, and "0 Machines"
   for none; each row of the table of its MachineSets counts its own the same
   way, and so do the details of a MachineSet, for the Machines that it controls.
-  The counts are text until the sixth pull request of SPEC-0009 adds the filter
-  by these two owners to the page of the Machines. MachineSets or Machines that
-  the view did not read say "Not read." and why, and the Machines of a row of
-  that table then read N/A, with the same words in the tooltip (SPEC-0009, P10,
-  "Notes and deviations").
+  On the pages and in the panels each count is a button to the page of the
+  Machines with the filter by its owner, labelled "Open the 3 Machines of
+  MachineDeployment <name>", or of the MachineSet of the row or of the details;
+  it is text in the tree, and "0 Machines" is text everywhere. MachineSets or
+  Machines that the view did not read say "Not read." and why, and the Machines
+  of a row of that table then read N/A, with the same words in the tooltip
+  (SPEC-0009, P7, P10, "Notes and deviations").
 - The section Template of a MachineDeployment adds to the rows of a template
   "Machine names" and "Deletion order", which label fields as written, and says
   once "A change of the version, of the bootstrap, of the infrastructure
@@ -1326,19 +1328,23 @@ variable (SPEC-0006, P4, P16).
   is not `<namespace>/<name>`, that the address names no Cluster, with the
   value as written (SPEC-0008, "The states that are not the happy one", "Notes
   and deviations"). The filter by the owner of the Machines shows as a chip of
-  its own, the kind and the name of the owner, as "MachinePool <name>" or
-  "KubeadmControlPlane <name>", labelled "Remove the filter by MachinePool
-  <name>", and says, with the kind of its owner, "No Machines of MachinePool
-  <name> in <namespace>", or, with the filter by Cluster beside it, "No Machines
-  of <cluster> in <namespace> are of MachinePool <name> in <namespace>"; that
-  the namespace of the owner is not selected, so that the page has not read its
-  Machines; that no such owner is in the namespace, which the page read; and,
-  for a value that is not `<group>/<Kind>/<namespace>/<name>`, or that names a
-  kind that the page does not take, that the address names no owner, with the
-  value as written, which is then the text of the chip, and, for such a kind,
-  the kinds that the page takes, "and the control planes that the Clusters read
-  name" (SPEC-0009, P10, P15; SPEC-0010, P3, "Notes and deviations"; SPEC-0011,
-  P11).
+  its own, the kind and the name of the owner, as "MachineDeployment <name>",
+  "MachineSet <name>", "MachinePool <name>" or "KubeadmControlPlane <name>",
+  labelled "Remove the filter by MachinePool <name>", and says, with the kind of
+  its owner, "No Machines of MachinePool <name> in <namespace>", or, with the
+  filter by Cluster beside it, "No Machines of <cluster> in <namespace> are of
+  MachinePool <name> in <namespace>"; that the namespace of the owner is not
+  selected, so that the page has not read its Machines; that no such owner is in
+  the namespace, which the page read; for a MachineDeployment, whose Machines
+  its MachineSets tell, that the MachineSets of the namespace could not be read,
+  and are held back until a load of them ends well, with "not counted" in the
+  header, while those that are still loading show the spinner of the host, and
+  no count; and, for a value that is not `<group>/<Kind>/<namespace>/<name>`, or
+  that names a kind that the page does not take, that the address names no
+  owner, with the value as written, which is then the text of the chip, and, for
+  such a kind, the kinds that the page takes, "and the control planes that the
+  Clusters read name" (SPEC-0009, P10, P15, "Notes and deviations"; SPEC-0010,
+  P3, "Notes and deviations"; SPEC-0011, P11).
 - The list of the MachineDeployments with no row says "No MachineDeployments
   in the selected namespaces", and under the filter by Cluster "No
   MachineDeployments of <cluster> in <namespace>"; for a namespace that the
@@ -1665,20 +1671,21 @@ variable (SPEC-0006, P4, P16).
   keeps its own metadata and its own section Place; the links differ, and the
   events, which the panel leaves to the host ("The details of the host").
   From the first two, the Cluster opens its details, an owner that is a
-  MachinePool its own on their page (SPEC-0010, P14), and so does one that is a
-  control plane, of any provider (SPEC-0011, P11), any other owner and a
-  KubeadmConfig the tree of the Cluster at their node, a bootstrap object of
-  another provider and the infrastructure machine are links to the details of
-  the host, and a name in a message is text, but for that of the control plane
-  that owns the Machine, when the view read it, which opens its details; from
-  the third, each selects a
-  node of the tree, a KubeadmConfig always, the other two objects where the
-  tree holds them, and otherwise a link to the details of the host, or text
-  with why for one that the tree did not read (SPEC-0008, P1, "Notes and
-  deviations"). A Machine opened by its address in a namespace that
-  the page does not read, or reads without following it, is read through
-  stores of its own, as a view of one Cluster is (SPEC-0008, P7; SPEC-0004,
-  P31). The MachineDeployments have the page of their kind,
+  MachineSet its own on the page of the MachineSets (SPEC-0009, P11), and so do
+  one that is a MachinePool (SPEC-0010, P14) and one that is a control plane, of
+  any provider (SPEC-0011, P11), each on the page of its kind; an owner whose
+  kind is none of these, as the Cluster of a stand-alone Machine, and a
+  KubeadmConfig open the tree of the Cluster at their node, a bootstrap object
+  of another provider and the infrastructure machine are links to the details of
+  the host, and a name in a message is text, but for that of the MachineSet or
+  of the control plane that owns the Machine, when the view read it, which opens
+  its details; from the third, each selects a node of the tree, a KubeadmConfig
+  always, the other objects where the tree holds them, and otherwise a link to
+  the details of the host, or text with why for one that the tree did not read
+  (SPEC-0008, P1, "Notes and deviations"). A Machine opened by its address in a
+  namespace that the page does not read, or reads without following it, is read
+  through stores of its own, as a view of one Cluster is (SPEC-0008, P7;
+  SPEC-0004, P31). The MachineDeployments have the page of their kind,
   `machine-deployments`, and its parameter `details`, and their details are one
   content in the same three places, read outside the namespaces of the page the
   same way (SPEC-0009, P7, P13). From the page and from the panel, the Cluster
@@ -1844,16 +1851,20 @@ variable (SPEC-0006, P4, P16).
   Machines that this object controls, by their owner references and never by a
   label, by the rules of the filter by Cluster: its chip, after that of the
   Cluster, clears it alone, and with both filters a Machine shows when both
-  hold. The kinds that it takes are a list, the MachinePool of
-  `cluster.x-k8s.io` and the KubeadmControlPlane of
-  `controlplane.cluster.x-k8s.io` for now, and, beside it, the control planes of
-  the other providers that the Clusters read name. A kind that is on neither is
-  refused at once when it is of the group `cluster.x-k8s.io`, and otherwise only
-  once the Clusters of the namespace of the value are read, since they alone
-  tell whether it is a control plane. The count of the Machines in
-  the details of a pool or of a KubeadmControlPlane opens the page with it and
-  with no other parameter, so that the filter by Cluster and the details that
-  were open there go (SPEC-0009, P10; SPEC-0010, P3, P9; SPEC-0011, P10, P11).
+  hold. The kinds that it takes are a list, the MachineDeployment, the
+  MachineSet and the MachinePool of `cluster.x-k8s.io` and the
+  KubeadmControlPlane of `controlplane.cluster.x-k8s.io`, and, beside it, the
+  control planes of the other providers that the Clusters read name. The
+  Machines of a MachineDeployment are those that the MachineSets that it
+  controls control, found by the owner references of both. A kind that is on
+  neither is refused at once when it is of the group `cluster.x-k8s.io`, and
+  otherwise only once the Clusters of the namespace of the value are read, since
+  they alone tell whether it is a control plane. The count of the Machines in
+  the details of a MachineDeployment, of each MachineSet of its section Rollout,
+  of a MachineSet, of a pool or of a KubeadmControlPlane opens the page with it
+  and with no other parameter, so that the filter by Cluster and the details
+  that were open there go (SPEC-0009, P10; SPEC-0010, P3, P9; SPEC-0011, P10,
+  P11).
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a
@@ -1899,11 +1910,13 @@ variable (SPEC-0006, P4, P16).
   row opens its details on its page, and from the details of a
   MachineDeployment, over its list or in the panel, so does each MachineSet of
   its section Rollout, and from those of a MachineSet, in the same two places,
-  the MachineDeployment that controls it (SPEC-0009, P11). A control plane has a
-  page too: a reference to one from the page of another kind, or from the panel
-  of that kind, opens its details there, also for a control plane of another
-  provider, whose details carry the link to those of the host, while the views
-  of one Cluster, its details and its tree, keep what they do (SPEC-0011, P11).
+  the MachineDeployment that controls it, and from those of a Machine, in the
+  same two places, the MachineSet that owns it (SPEC-0009, P11). A control plane
+  has a page too: a reference to one from the page of another kind, or from the
+  panel of that kind, opens its details there, also for a control plane of
+  another provider, whose details carry the link to those of the host, while the
+  views of one Cluster, its details and its tree, keep what they do (SPEC-0011,
+  P11).
   In the details of a Cluster, its infrastructure cluster and a control plane of
   a provider keep the link to the details of the host, which SPEC-0001, A6 gives
   an object of a provider; in the tree, their node opens the details of the

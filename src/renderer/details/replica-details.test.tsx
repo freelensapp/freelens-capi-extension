@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
 import { host } from "../../../test/freelens-extensions";
 import { objectsOfStates, sourceOf } from "../../../test/view-sources";
@@ -11,6 +11,7 @@ import { MachinesSectionView, machineResultsOf, RemediationSectionView, Selector
 import type { SourceOptions } from "../../../test/view-sources";
 import type { MachineSetObject } from "../../common/status/index";
 import type { MachineCounts } from "../../common/views/machine-counts";
+import type { ReplicaLinks } from "./replica-details";
 
 // The parts that the details of a MachineDeployment and of a MachineSet share (SPEC-0009, P7), in the forms that the
 // two kinds give them; the view of one object, its states, its reads and its clock are cases of the two kinds, in
@@ -50,26 +51,91 @@ describe("the parts of the sections that the two kinds share", () => {
     expect(who()).toBeNull();
   });
 
+  it.each([
+    ["MachineDeployment", "capi-machine-deployment"],
+    ["MachineSet", "capi-machine-set"],
+  ] as const)(
+    "show the count of the Machines of a %s as a button that opens what the caller gives for it, with whose they are in the tooltip (P10)",
+    (kind, testIds) => {
+      const open = vi.fn<() => void>();
+      const machines = vi.fn<NonNullable<ReplicaLinks["machines"]>>((of, name) => ({
+        open,
+        opens: `owner:${of}/${name}`,
+      }));
+
+      render(
+        <MachinesSectionView
+          machines={{ state: "counted", total: 2, counts: "2 Machines: 2 Healthy" }}
+          kind={kind}
+          name="an-owner"
+          links={{ machines }}
+          counted="Those that it controls."
+          of={{ testIds, noStatus: "" }}
+        />,
+      );
+
+      const button = screen.getByRole("button");
+
+      expect(machines.mock.calls).toEqual([[kind, "an-owner"]]);
+      expect(button.textContent).toBe("2 Machines: 2 Healthy");
+      expect(button.getAttribute("aria-label")).toBe(`Open the 2 Machines of ${kind} an-owner`);
+      expect(button.getAttribute("data-capi-opens")).toBe(`owner:${kind}/an-owner`);
+      expect(screen.getByTestId(`${testIds}-machine-counts-tooltip`).textContent).toBe("Those that it controls.");
+      fireEvent.click(button);
+      expect(open).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each<[string, MachineCounts, string]>([
+    ["none", { state: "none" }, "0 Machines"],
+    [
+      "not read",
+      { state: "not-read", why: "Not read. It was refused.", messages: ["forbidden"], permission: undefined },
+      "Not read. It was refused.",
+    ],
+  ])(
+    "show the Machines %s in words with no button, also where the caller gives the door",
+    (_state, machines, words) => {
+      render(
+        <MachinesSectionView
+          machines={machines}
+          kind="MachineSet"
+          name="a-set"
+          links={{ machines: () => ({ open: () => undefined, opens: "owner:any" }) }}
+          counted="Those that it controls."
+          of={{ testIds: "capi-machine-set", noStatus: "" }}
+        />,
+      );
+
+      expect(screen.getByTestId("capi-machine-set-machine-count").textContent).toContain(words);
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
+
   it.each<[string, MachineCounts, string]>([
     ["counted", { state: "counted", total: 2, counts: "2 Machines: 2 Healthy" }, "2 Machines: 2 Healthy"],
     ["none", { state: "none" }, "0 Machines"],
-  ])("show the Machines %s in words with no button, and whose they are in the tooltip", (_state, machines, words) => {
-    render(
-      <MachinesSectionView
-        machines={machines}
-        kind="MachineSet"
-        name="a-set"
-        counted="Those that it controls."
-        of={{ testIds: "capi-machine-set", noStatus: "" }}
-      />,
-    );
+  ])(
+    "show the Machines %s in words with no button where the caller gives no door, and whose they are in the tooltip",
+    (_state, machines, words) => {
+      render(
+        <MachinesSectionView
+          machines={machines}
+          kind="MachineSet"
+          name="a-set"
+          links={{}}
+          counted="Those that it controls."
+          of={{ testIds: "capi-machine-set", noStatus: "" }}
+        />,
+      );
 
-    const count = screen.getByTestId("capi-machine-set-machine-count");
+      const count = screen.getByTestId("capi-machine-set-machine-count");
 
-    expect(count.textContent).toContain(words);
-    expect(count.textContent).toContain("Those that it controls.");
-    expect(screen.queryByRole("button")).toBeNull();
-  });
+      expect(count.textContent).toContain(words);
+      expect(count.textContent).toContain("Those that it controls.");
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
 });
 
 describe("the results of the Machines of a MachineSet, for the clock of the view", () => {

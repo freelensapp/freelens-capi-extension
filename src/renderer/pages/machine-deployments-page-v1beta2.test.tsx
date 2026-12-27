@@ -925,7 +925,7 @@ describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P
     expect(document.activeElement).toBe(nameOf(FIRST));
   });
 
-  it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of a MachineSet of the rollout, and the node of the KubeadmConfigTemplate in the tree (P9, P11, P12)", async () => {
+  it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of a MachineSet of the rollout, the node of the KubeadmConfigTemplate in the tree, and the Machines of the object and of each MachineSet (P9, P10, P11, P12)", async () => {
     await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED}` });
 
     const press = (element: HTMLElement) => {
@@ -943,6 +943,19 @@ describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P
     expect(sets.map((set) => set.textContent).sort()).toEqual([`${ROLLED}-k525t`, `${ROLLED}-xkg62`]);
     for (const set of sets) {
       expect(press(set)).toEqual([["machine-sets", { details: `${ROLLING}/${set.textContent}` }]]);
+    }
+    expect(press(screen.getByTestId("capi-machine-deployment-section-machines"))).toEqual([
+      ["machines", { owner: `cluster.x-k8s.io/MachineDeployment/${ROLLING}/${ROLLED}` }],
+    ]);
+
+    // The count of each row, under the name of its MachineSet.
+    const counts = screen.getAllByTestId("capi-machine-deployment-set-machine-counts");
+
+    expect(counts).toHaveLength(sets.length);
+    for (const [row, count] of counts.entries()) {
+      expect(press(count)).toEqual([
+        ["machines", { owner: `cluster.x-k8s.io/MachineSet/${ROLLING}/${sets[row].textContent}` }],
+      ]);
     }
     expect(press(screen.getByTestId("capi-machine-deployment-bootstrap-reference"))).toEqual([
       [

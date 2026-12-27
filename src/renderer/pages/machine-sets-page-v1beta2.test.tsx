@@ -1024,7 +1024,7 @@ describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P
     expect(document.activeElement).toBe(nameOf(FIRST));
   });
 
-  it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of the MachineDeployment that controls it, from the metadata, the Place, the Replicas and the Template, and the node of the KubeadmConfigTemplate in the tree (P11, P12)", async () => {
+  it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of the MachineDeployment that controls it, from the metadata, the Place, the Replicas and the Template, the node of the KubeadmConfigTemplate in the tree, and the Machines that it controls (P10, P11, P12)", async () => {
     await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED_NEW}` });
 
     const press = (element: HTMLElement) => {
@@ -1050,8 +1050,9 @@ describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P
         },
       ],
     ]);
-    // The count of its Machines is no door yet, which comes with the sixth pull request of the spec.
-    expect(within(screen.getByTestId("capi-machine-set-section-machines")).queryByRole("button")).toBeNull();
+    expect(press(screen.getByTestId("capi-machine-set-section-machines"))).toEqual([
+      ["machines", { owner: `cluster.x-k8s.io/MachineSet/${ROLLING}/${ROLLED_NEW}` }],
+    ]);
     // None of them closes the details, or opens those of the host.
     expect(title()).toBe(`MachineSet: ${ROLLED_NEW}`);
     expect(host.navigate).not.toHaveBeenCalled();

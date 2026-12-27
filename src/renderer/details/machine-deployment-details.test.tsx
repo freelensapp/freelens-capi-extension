@@ -46,7 +46,8 @@ import type { MachineDeploymentSource } from "./machine-deployment-details";
 // The cases of SPEC-0009, "Tests", "Unit", `machine-deployment-details.test.tsx`: the sections of the details of a
 // MachineDeployment from the sets of the fixtures, and from copies of them for the states that no fixture holds, each
 // inside its error boundary; the nested table of the MachineSets, whose names open their details on the page and in the
-// panel and their nodes in the tree, with the Machines of each in words everywhere (P10); a KubeadmConfigTemplate, which
+// panel and their nodes in the tree, with the Machines of each a button to their list on the page and in the panel, and
+// words in the tree (P7, P10); a KubeadmConfigTemplate, which
 // every view opens at its node in the tree, never in the details of the host (P11, P12); the shared sections of P7
 // equal between the page, a view with stores of its own, the panel and the tree, and the targets of their links
 // different; whose reads a view takes (P13); its states; and its clock. What the sections hold is the case of
@@ -304,11 +305,17 @@ const OLD_SET = `${ROLLING_DEPLOYMENT}-xkg62`;
 const BOOTSTRAP = `${ROLLING}-md-0-zq7j4`;
 const BOOTSTRAP_NODE = `bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/${BOOTSTRAP}`;
 const INFRASTRUCTURE = `${ROLLING}-md-0-hcxz5`;
+const OWNED = `owner:${CORE}/MachineDeployment/${ROLLING}/${ROLLING_DEPLOYMENT}`;
 const HEAD = ["Revision", "Name", "Replicas", "Version", "Activity", "Condition", "Machines"];
 
 // The address of the details of the host of an object of the infrastructure provider.
 function hostAddress(kind: string, namespace: string, name: string): string {
   return `?kube-details=${encodeURIComponent(`/apis/test/${kind}/${namespace}/${name}`)}`;
+}
+
+// What the count of the Machines of a MachineSet of the rollout opens.
+function ownedBySet(name: string): string {
+  return `owner:${CORE}/MachineSet/${ROLLING}/${name}`;
 }
 
 // What the controls of a section open.
@@ -687,18 +694,45 @@ describe("the section Place and the metadata (SPEC-0009, The details, 1 and 3)",
 });
 
 describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
-  it("opens each MachineSet from its name, and shows the Machines of each, and those of the object, in words with no button", () => {
+  it("opens each MachineSet from its name, and the Machines of each, and those of the object, from their count, on the page of the Machines with that owner alone", () => {
     const viewHost = viewHostOfMocks();
 
     page(viewOf("rolling-out"), viewHost);
 
     expect(targetsIn("rollout")).toEqual([
       `machine-set:${ROLLING}/${CURRENT_SET}`,
+      ownedBySet(CURRENT_SET),
       `machine-set:${ROLLING}/${OLD_SET}`,
+      ownedBySet(OLD_SET),
     ]);
-    expect(targetsIn("machines")).toEqual([]);
-    fireEvent.click(within(screen.getByTestId(SECTIONS.rollout)).getByRole("button", { name: OLD_SET }));
+    expect(targetsIn("machines")).toEqual([OWNED]);
+
+    const rollout = within(screen.getByTestId(SECTIONS.rollout));
+
+    expect(rollout.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      null,
+      `Open the 1 Machine of MachineSet ${CURRENT_SET}`,
+      null,
+      `Open the 2 Machines of MachineSet ${OLD_SET}`,
+    ]);
+    fireEvent.click(rollout.getByRole("button", { name: OLD_SET }));
     expect(viewHost.openMachineSet.mock.calls).toEqual([[ROLLING, OLD_SET]]);
+    expect(viewHost.openOwnedMachines).not.toHaveBeenCalled();
+
+    fireEvent.click(rollout.getByRole("button", { name: `Open the 2 Machines of MachineSet ${OLD_SET}` }));
+    fireEvent.click(
+      within(screen.getByTestId(SECTIONS.machines)).getByRole("button", {
+        name: `Open the 3 Machines of MachineDeployment ${ROLLING_DEPLOYMENT}`,
+      }),
+    );
+    expect(viewHost.openOwnedMachines.mock.calls).toEqual([
+      [{ group: CORE, kind: "MachineSet", namespace: ROLLING, name: OLD_SET }],
+      [{ group: CORE, kind: "MachineDeployment", namespace: ROLLING, name: ROLLING_DEPLOYMENT }],
+    ]);
+    // A click opens that page and nothing else.
+    for (const [name, opened] of Object.entries(viewHost)) {
+      expect([name, opened.mock.calls.length]).toEqual([name, { openMachineSet: 1, openOwnedMachines: 2 }[name] ?? 0]);
+    }
   });
 
   it("stands the table alone in a box that Tab reaches, named as the table, which scrolls where the drawer is too narrow for it", () => {
@@ -742,11 +776,12 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
     );
   });
 
-  it("shows an OnDelete with its words, a MachineSet with no Machine as 0 Machines, and N/A with why for a strategy and for a version that are not set", () => {
+  it("shows an OnDelete with its words, a MachineSet with no Machine as 0 Machines, with no door, and N/A with why for a strategy and for a version that are not set", () => {
     page(viewOf("rollout-states"));
 
     expect(rows("rollout")[0]).toBe("Strategy: OnDeleteA Machine is replaced only once it is deleted.");
     expect(tableRows()[1].at(-1)).toBe("0 Machines");
+    expect(within(screen.getAllByTestId("capi-machine-deployment-set")[0]).getAllByRole("button")).toHaveLength(1);
     cleanup();
 
     page(
@@ -794,6 +829,7 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
       } else {
         // The MachineSets are there, each with N/A for its Machines, and why in the tooltip.
         expect(tableRows().map((cells) => cells.at(-1))).toEqual(["Machines", "N/A", "N/A"]);
+        expect(targetsIn("rollout").filter((target) => target.startsWith("owner:"))).toEqual([]);
         expect(screen.getAllByTestId("capi-machine-deployment-set-machines-unread-tooltip")[0].textContent).toContain(
           FORBIDDEN.message,
         );
@@ -1045,14 +1081,24 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(targetsBySection(panel.container)).toEqual({
       place: [cluster],
       replicas: [cluster],
-      rollout: [`machine-set:${ROLLING}/${CURRENT_SET}`, `machine-set:${ROLLING}/${OLD_SET}`],
+      rollout: [
+        `machine-set:${ROLLING}/${CURRENT_SET}`,
+        ownedBySet(CURRENT_SET),
+        `machine-set:${ROLLING}/${OLD_SET}`,
+        ownedBySet(OLD_SET),
+      ],
+      machines: [OWNED],
       template: [`node:${BOOTSTRAP_NODE}`, hostAddress("DevMachineTemplate", ROLLING, INFRASTRUCTURE)],
     });
     // The panel opens them with the ways that the registration gives it.
     fireEvent.click(within(screen.getByTestId(SECTIONS.rollout)).getByRole("button", { name: CURRENT_SET }));
     fireEvent.click(within(screen.getByTestId(SECTIONS.place)).getByRole("button"));
     fireEvent.click(within(screen.getByTestId("capi-machine-deployment-bootstrap-reference")).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId(SECTIONS.machines)).getByRole("button"));
     expect(viewHost.openMachineSet.mock.calls).toEqual([[ROLLING, CURRENT_SET]]);
+    expect(viewHost.openOwnedMachines.mock.calls).toEqual([
+      [{ group: CORE, kind: "MachineDeployment", namespace: ROLLING, name: ROLLING_DEPLOYMENT }],
+    ]);
     expect(viewHost.openCluster.mock.calls).toEqual([[ROLLING, ROLLING]]);
     expect(viewHost.openTree.mock.calls).toEqual([[ROLLING, ROLLING, BOOTSTRAP_NODE]]);
     panel.unmount();
@@ -1067,6 +1113,14 @@ describe("the shared sections in the page, a view with stores of its own, the pa
       template: [`node:${BOOTSTRAP_NODE}`, `node:infrastructure.cluster.x-k8s.io/DevMachineTemplate/${INFRASTRUCTURE}`],
     });
     expect(tree.container.querySelector("a")).toBeNull();
+    // The counts are words there, of the object and of each MachineSet (P7).
+    expect(within(screen.getByTestId(SECTIONS.machines)).queryByRole("button")).toBeNull();
+    expect(screen.queryAllByTestId("capi-machine-deployment-set-open-machines")).toEqual([]);
+    expect(tableRows().map((cells) => cells.at(-1))).toEqual([
+      "Machines",
+      "1 Machine: 1 Unhealthy",
+      "2 Machines: 2 Healthy",
+    ]);
     for (const button of within(screen.getByTestId(SECTIONS.rollout)).getAllByRole("button")) fireEvent.click(button);
     expect(openNode.mock.calls).toEqual(sets.map((node) => [node]));
   });

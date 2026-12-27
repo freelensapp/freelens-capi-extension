@@ -395,7 +395,9 @@ export function referencesOf(
 //   plane that each names;
 // - the MachineHealthChecks, for the threshold of the tone of a Machine;
 // - the owner kinds, the MachineSets, the MachineDeployments and the MachinePools, of which the section Place of the
-//   details names and links the owner of a Machine;
+//   details names and links the owner of a Machine, and which the filter by owner takes with no read of its own: each
+//   says whether an owner of its kind is there, and the MachineSets which Machines are of a MachineDeployment
+//   (SPEC-0009, P10; SPEC-0010, P3);
 // - the kinds of control plane that the Clusters read name, each at the version of its contract (SPEC-0004, P3), a
 //   KubeadmControlPlane among them, with no store of the page for its model: the owner of a control plane Machine, the
 //   threshold of its certificates (P5), and whether the control plane is deleting or externally managed, which the

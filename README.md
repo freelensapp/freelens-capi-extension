@@ -273,16 +273,19 @@ a Machine those that this Machine names. Without the owners or the control
 planes, the list keeps every row, and the details of a Machine say in their
 section Place what they could not read, with the message of the cluster and
 the permission. The page can list the Machines of one owner alone, a
-MachinePool, a KubeadmControlPlane or a control plane of another provider that
-a Cluster names, which the count of the Machines in the details of a
-MachinePool or of a KubeadmControlPlane opens, and it reads nothing more for
-that. From the page, the control plane that owns a Machine opens its details on
-the page of the control planes, when it was read. Neither lists the
-KubeadmConfigs: the KubeadmConfig of a Machine is a button that opens its node
-in the tree of its Cluster, and the tree alone lists `kubeadmconfigs`, in the
-namespace of its Cluster, but for a Cluster whose own reference names a
-KubeadmConfig, which Cluster API never writes, whose kind is then read as the
-control plane that the Cluster names.
+MachineDeployment, a MachineSet, a MachinePool, a KubeadmControlPlane or a
+control plane of another provider that a Cluster names, which the count of the
+Machines in the details of an object of the first four kinds opens, and so does
+that of each MachineSet in the details of a MachineDeployment; it reads nothing
+more for that. The Machines of a MachineDeployment are those of its MachineSets:
+when these could not be read, and the page holds none from an earlier read, it
+says so in the place of its rows. From the page, the MachineSet, the MachinePool
+or the control plane that owns a Machine opens its details on the page of its
+kind, when it was read. Neither lists the KubeadmConfigs: the KubeadmConfig of a
+Machine is a button that opens its node in the tree of its Cluster, and the tree
+alone lists `kubeadmconfigs`, in the namespace of its Cluster, but for a Cluster
+whose own reference names a KubeadmConfig, which Cluster API never writes, whose
+kind is then read as the control plane that the Cluster names.
 
 The page of the MachineDeployments reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every

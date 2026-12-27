@@ -7,7 +7,7 @@
 //
 // - the details of the extension, which a row of the page of the Machines opens: the `Drawer` of the host that the page
 //   renders over its list, with the metadata of the host first, the namespace as the namespace badge and the owner that
-//   the view read as the link of the section Place (SPEC-0004, P32; SPEC-0005, P5; SPEC-0010, P14);
+//   the view read as the link of the section Place (SPEC-0004, P32; SPEC-0005, P5; SPEC-0009, P11; SPEC-0010, P14);
 // - the panel in the details of the host, registered with `kubeObjectDetailItems` at priority 250, after the metadata
 //   of the host, without them and without the events (SPEC-0004, P16, S5; SPEC-0017, P7);
 // - the details of the node of a Machine in the tree of its Cluster, where the metadata and the section Place are those
@@ -19,11 +19,11 @@
 // nothing to show and inside an error boundary of its own, keyed by the version of the Machine. What differs is what
 // the caller gives: the targets of the links, `MachineLinks`, and the refresh of the Machines that failed, which the
 // page and the panel say in the Status and the tree in its notices. The page and the panel open the details of the
-// Cluster, those of an owner that is a MachinePool or a control plane on the page of its kind (SPEC-0010, P14;
-// SPEC-0011, P11), the tree of the Cluster at the node of any other owner and at the node of a KubeadmConfig, and the
-// details of the host for the other bootstrap objects and the infrastructure machine; the tree opens its nodes
-// (SPEC-0005, P5). A KubeadmConfig never opens the details of the host, from any view (decided by the maintainer on
-// 2026-12-08).
+// Cluster, those of an owner that is a MachineSet, a MachinePool or a control plane on the page of its kind (SPEC-0009,
+// P11; SPEC-0010, P14; SPEC-0011, P11), the tree of the Cluster at the node of an owner of a kind with no page here, as
+// the Cluster that owns a stand-alone Machine, and at the node of a KubeadmConfig, and the details of the host for the
+// other bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A KubeadmConfig
+// never opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
 //
 // A view of one Machine takes its Machine and its context from the reads of the page of the Machines when that page
 // reads the namespace of the Machine and follows it, and otherwise reads them through stores of its own (P7; SPEC-0004,
@@ -45,7 +45,12 @@ import { clusterViewOf } from "../../common/views/cluster-view";
 import { machineRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { clusterCell } from "../../common/views/machine-cells";
-import { isControlPlaneOwner, machineDetailsOf, machineSubjectTarget } from "../../common/views/machine-details";
+import {
+  isControlPlaneOwner,
+  isMachineSetOwner,
+  machineDetailsOf,
+  machineSubjectTarget,
+} from "../../common/views/machine-details";
 import { machineStatusSection } from "../../common/views/node-details";
 import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
@@ -138,7 +143,7 @@ interface OwnerDoor {
 }
 
 // The ways to the pages of the kinds that own a Machine.
-type OwnerPages = Pick<ViewHost, "openMachinePool" | "openControlPlane">;
+type OwnerPages = Pick<ViewHost, "openMachineSet" | "openMachinePool" | "openControlPlane">;
 
 // The kinds of owner that have a page, each with the owners that are of it and with the door to its details there, in
 // the namespace of the Machine, where its owners are. A spec that gives another kind of owner its page adds its row here,
@@ -147,6 +152,14 @@ const OWNER_DOORS: readonly {
   readonly holds: (owner: FoundOwner) => boolean;
   readonly door: (pages: OwnerPages, namespace: string, owner: FoundOwner) => OwnerDoor;
 }[] = [
+  // The MachineSet (SPEC-0009, P11).
+  {
+    holds: isMachineSetOwner,
+    door: (pages, namespace, { name }) => ({
+      open: () => pages.openMachineSet(namespace, name),
+      opens: `machine-set:${detailsAddressOf(namespace, name)}`,
+    }),
+  },
   // The MachinePool (SPEC-0010, P14).
   {
     holds: ({ group, kind }) => group === CORE && kind === "MachinePool",
@@ -171,8 +184,8 @@ const OWNER_DOORS: readonly {
 
 // What the owner of a Machine opens, in one place for the metadata and for the section Place: the details of an owner
 // whose kind has a page on that page, which `pages` opens, from the page of the Machines and from the panel (SPEC-0004,
-// P6); an owner of any other kind its node in the tree of the Cluster of the Machine; and in the tree, which gives no
-// `pages`, every owner its node (SPEC-0005, P5).
+// P6); an owner of any other kind, as the Cluster that owns a stand-alone Machine, its node in the tree of the Cluster of
+// the Machine; and in the tree, which gives no `pages`, every owner its node (SPEC-0005, P5; SPEC-0009, P11).
 function ownerDoorOf(
   owner: FoundOwner,
   pages: OwnerPages | undefined,
@@ -884,12 +897,14 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
     openCluster: host.openCluster,
     owner: (owner) => ownerDoorOf(owner, host, namespace, openNode),
     openNode,
-    // The control plane that owns the Machine, when a message names it and the view read it, opens its details; any other
-    // name is text: the view reads no object by the name that a message gives (SPEC-0011, P11; SPEC-0004, P18).
+    // The MachineSet or the control plane that owns the Machine, when a message names it and the view read it, opens its
+    // details; any other name is text: the view reads no object by the name that a message gives (SPEC-0009, P11;
+    // SPEC-0011, P11; SPEC-0004, P18).
     messages: {
       target: (kind, subject) => machineSubjectTarget(details.place.owner, namespace, kind, subject),
       openCluster: host.openCluster,
       openNode,
+      openMachineSet: host.openMachineSet,
       openControlPlane: host.openControlPlane,
     },
     opensCluster: (clusterNamespace, clusterName) => `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,

@@ -55,7 +55,6 @@ import { detailsAddressOf, objectAddressOf } from "../../common/views/details-ad
 import { nextChangeOf } from "../../common/views/next-change";
 import { controlPlaneStatusSection } from "../../common/views/node-details";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
-import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
 import { isLoaded, namespaceRead, readOnceAt } from "../../common/views/read-state";
 import { isKubeadmControlPlane, isKubeadmControlPlaneTemplate } from "../../common/views/references";
@@ -77,6 +76,7 @@ import { DetailsDrawer } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
 import { NO_LINKS, RowStatusView } from "./kind-details-drawer";
 import { clusterOwnerNameOf, KeptAt, MetadataView, useClock } from "./reference-sections";
+import { ownedMachinesDoorOf } from "./replica-sections";
 import { templateDoorOf } from "./template-door";
 
 import type { ReactElement } from "react";
@@ -466,7 +466,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
     template: (template) => templateDoorOf(host.openControlPlane, template),
     openNode: NO_LINKS.openNode,
     // The Machines of a control plane are in its namespace (P10, P11).
-    machines: { open: () => host.openOwnedMachines(owner), opens: `owner:${ownerAddressOf(owner)}` },
+    machines: ownedMachinesDoorOf(host.openOwnedMachines, owner),
     machine: (machine) => ({
       open: () => host.openMachine(owner.namespace, machine),
       opens: `machine:${detailsAddressOf(owner.namespace, machine)}`,

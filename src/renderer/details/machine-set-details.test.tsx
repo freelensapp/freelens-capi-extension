@@ -44,7 +44,8 @@ import type { MachineSetSource } from "./machine-set-details";
 // boundary, which a change of the MachineDeployment alone starts again too; the MachineDeployment that controls it, a
 // link from the metadata, from Place, from the row Desired, from the Template and from a message, by its owner reference,
 // and never by the label that the Remediation reads; the shared sections of P7 equal between the page, a view with stores
-// of its own, the panel and the tree, and the targets of their links different; whose reads a view takes (P13); its
+// of its own, the panel and the tree, and the targets of their links different, the count of its Machines a button to
+// their list on the page and in the panel, and words in the tree (P7, P10); whose reads a view takes (P13); its
 // states; its clock; and its events (SPEC-0017, P1, P4, P7). What the sections hold is the case of
 // `machine-set-details.test.ts`, and the view of one object that the two kinds share has its cases in
 // `machine-deployment-details.test.tsx` too.
@@ -487,6 +488,25 @@ describe("the sections of the details of a MachineSet (SPEC-0009, The details)",
     );
   });
 
+  it("open the Machines that it controls from their count, on the page of the Machines with that owner alone (P10)", () => {
+    const viewHost = viewHostOfMocks();
+
+    page(viewOf("rolling-out", undefined, {}, OLD_SET), viewHost);
+    expect(targetsIn("machines")).toEqual([`owner:${CORE}/MachineSet/${ROLLING}/${OLD_SET}`]);
+    fireEvent.click(
+      within(screen.getByTestId(SECTIONS.machines)).getByRole("button", {
+        name: `Open the 2 Machines of MachineSet ${OLD_SET}`,
+      }),
+    );
+    expect(viewHost.openOwnedMachines.mock.calls).toEqual([
+      [{ group: CORE, kind: "MachineSet", namespace: ROLLING, name: OLD_SET }],
+    ]);
+    // A click opens that page and nothing else.
+    for (const [name, opened] of Object.entries(viewHost)) {
+      expect([name, opened.mock.calls.length]).toEqual([name, name === "openOwnedMachines" ? 1 : 0]);
+    }
+  });
+
   it("show one that its Cluster owns as Stand-alone with why, its Cluster a link from the metadata, its replicas set by nobody, what a change of its template does and no bound", () => {
     const viewHost = viewHostOfMocks();
     const cluster = `cluster:${WITHOUT_NODE}/${WITHOUT_NODE}`;
@@ -878,8 +898,8 @@ describe("the shared sections in the page, a view with stores of its own, the pa
 
     // Two rows of Place, or three with the selector, and the seven sections.
     expect(Object.keys(words).length).toBeGreaterThan(8);
-    // The count of the Machines is words, with no button, until the page of the Machines takes the kind.
-    expect(pageTargets.machines).toBeUndefined();
+    // The count of the Machines, a button here and in the panel (P10).
+    expect(pageTargets.machines).toEqual([`owner:${CORE}/MachineSet/${view.namespace}/${view.name}`]);
     ofPage.unmount();
 
     // The panel, from the reads of the page that is mounted, without the metadata, which the host shows above it.
@@ -933,11 +953,16 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(targetsBySection(panel.container)).toEqual({
       place: [`cluster:${ROLLING}/${ROLLING}`, DOOR],
       replicas: [DOOR],
+      machines: [`owner:${CORE}/MachineSet/${ROLLING}/${CURRENT_SET}`],
       template: [`node:${BOOTSTRAP_NODE}`, hostAddress("DevMachineTemplate", ROLLING, INFRASTRUCTURE), DOOR],
     });
     // The panel opens them with the ways that the registration gives it.
     fireEvent.click(within(screen.getByTestId(SECTIONS.replicas)).getByRole("button"));
     expect(viewHost.openMachineDeployment.mock.calls).toEqual([[ROLLING, DEPLOYMENT]]);
+    fireEvent.click(within(screen.getByTestId(SECTIONS.machines)).getByRole("button"));
+    expect(viewHost.openOwnedMachines.mock.calls).toEqual([
+      [{ group: CORE, kind: "MachineSet", namespace: ROLLING, name: CURRENT_SET }],
+    ]);
     panel.unmount();
 
     const openNode = vi.fn<(node: string) => void>();
@@ -953,6 +978,9 @@ describe("the shared sections in the page, a view with stores of its own, the pa
       ],
     });
     expect(tree.container.querySelector("a")).toBeNull();
+    // The count is words there (P7).
+    expect(rows("machines")).toEqual(["Count: 1 Machine: 1 Unhealthy"]);
+    expect(within(screen.getByTestId(SECTIONS.machines)).queryByRole("button")).toBeNull();
     fireEvent.click(within(screen.getByTestId(SECTIONS.replicas)).getByRole("button"));
     expect(openNode.mock.calls).toEqual([[node]]);
   });
