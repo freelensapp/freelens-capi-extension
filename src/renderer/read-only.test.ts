@@ -513,13 +513,15 @@ const MACHINE_SET_READS: readonly ModulePart[] = [
 
 // The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:
 // the page, its drawer, with the module of the shell that gives it the Status section of a row, the sections of its
-// details, with the modules of their data, and the part of `page-stores.ts` that names its kinds name no KubeadmConfig
-// kind for a list, and follow no reference of a Machine, those that the sections name among them, or of a pool: the one
-// that they follow is that of a KubeadmControlPlane to the template of its infrastructure machines
-// (`controlPlaneTemplateOf`). What the page reads of another provider is what a Cluster names as its control plane, and
-// those templates, never another kind of Cluster API, which the cases of `reads/page-stores.test.ts` and of
-// `pages/control-planes-page.test.tsx` prove by behaviour. The details of a KubeadmControlPlaneTemplate, which open in the
-// same drawer, and the button that opens them are held to it too; the read of that template has the rule below.
+// details, with the modules of their data, the part of `page-stores.ts` that names its kinds, and the two parts of
+// `cluster-namespace-read.ts` that name those of the details outside the filter and of the panel (P15), name no
+// KubeadmConfig and no KubeadmConfigTemplate for a list, and follow no reference of a Machine, those that the sections
+// name among them, or of a pool: the one that they follow is that of a KubeadmControlPlane to the template of its
+// infrastructure machines (`kubeadmTemplateReferencesOf`). What the page reads of another provider is what a Cluster
+// names as its control plane, and those templates, never another kind of Cluster API, which the cases of
+// `reads/page-stores.test.ts`, of `reads/cluster-namespace-read.test.tsx` and of `pages/control-planes-page.test.tsx`
+// prove by behaviour. The details of a KubeadmControlPlaneTemplate, which open in the same drawer, and the button that
+// opens them are held to it too; the read of that template has the rule below.
 const CONTROL_PLANE_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "control-planes-page.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
@@ -539,6 +541,18 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function controlPlanePageKinds(",
     to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const KUBEADM_CONTROL_PLANE_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "  #controlPlaneProviders(",
+    to: "\n  }\n",
     references: false,
   },
 ];
@@ -1075,7 +1089,7 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     const code = partOf(modules, part as ModulePart);
 
     expect(code).toBeDefined();
-    expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+    expect(code).not.toMatch(KUBEADM_TEMPLATE_LIST);
     expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
     expect(code).not.toMatch(EVERY_POOL_REFERENCE);
   });

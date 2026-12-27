@@ -189,10 +189,21 @@ else:
   which the tree alone lists, and no KubeadmControlPlaneTemplate, which no page
   lists (SPEC-0011, P13), also when a Cluster names one of them as its control
   plane. It holds the read of the providers as the page of the Clusters does
-  (SPEC-0006, P20). The stores of the details outside the namespaces of the
-  filter come with the sixth pull request of SPEC-0011, and the templates that
-  the control planes of the other providers name and the TenantControlPlanes with
-  the seventh;
+  (SPEC-0006, P20). The templates that the control planes of the other providers
+  name and the TenantControlPlanes come with the seventh pull request of
+  SPEC-0011;
+- for the details of a KubeadmControlPlane whose namespace the page does not
+  read, or reads with a kind that is read once and not followed (SPEC-0004, P19,
+  P34), in that namespace alone, through stores of the extension's own, which
+  the host never holds: the KubeadmControlPlanes, the Clusters, among which the
+  view finds the one that names the control plane, the Machines and the
+  MachineHealthChecks, and the template of the infrastructure machines that this
+  control plane alone names; no KubeadmConfig, no KubeadmConfigTemplate, no
+  KubeadmControlPlaneTemplate, no MachineSet, no MachineDeployment, no
+  MachinePool, no ClusterClass, no infrastructure cluster and no
+  TenantControlPlane (SPEC-0011, P13, P15;
+  `src/renderer/reads/cluster-namespace-read.ts`). A control plane of another
+  provider has no such stores until the seventh pull request of SPEC-0011;
 - for the details of a KubeadmControlPlaneTemplate, which open on that page, the
   one template, with one `get` of its name in its namespace each time they open,
   through the API that the host registers for the kind, and nothing else: no
@@ -412,19 +423,24 @@ kubeconfig actions, which hand it only to the user who asked.
   kinds of SPEC-0010, "The reads", named after the pool, whose Cluster it finds
   the same way, and those of a MachineDeployment and of a MachineSet for one
   object of the kind, each with the reads of its own page and the kinds of
-  SPEC-0009, P13. The details of a ClusterClass follow it for one class, from
-  the reads that the page of the ClusterClasses publishes, under the same two
-  conditions, or through the same read with the kinds of SPEC-0012, P14, named
-  after the class, which has no Cluster of its own and follows no reference of
-  the contract. A view of one Cluster takes the reads of a mounted page only
-  when they are those of a list of Clusters, since the contexts of the pages of
-  the Machines, of the MachineDeployments, of the MachineSets and of the
-  MachinePools hold no ClusterClass and no infrastructure cluster, and that of
+  SPEC-0009, P13. Those of a KubeadmControlPlane follow it for one control
+  plane, with the reads of the page of the control planes or the kinds of
+  SPEC-0011, P15; its Cluster is the one of the namespace whose reference names
+  it, found among those read, and never one taken from a name (SPEC-0011, P2).
+  The details of a ClusterClass follow it for one class, from the reads that the
+  page of the ClusterClasses publishes, under the same two conditions, or
+  through the same read with the kinds of SPEC-0012, P14, named after the class,
+  which has no Cluster of its own and follows no reference of the contract. A
+  view of one Cluster takes the reads of a mounted page only when they are those
+  of a list of Clusters, since the contexts of the pages of the Machines, of the
+  MachineDeployments, of the MachineSets and of the MachinePools hold no
+  ClusterClass and no infrastructure cluster, that of the page of the control
+  planes no MachineDeployment and no infrastructure cluster either, and that of
   the page of the ClusterClasses no Machine, and a view of one Machine, of one
-  MachineDeployment, of one MachineSet, of one MachinePool or of one
-  ClusterClass only when they are those of a list of its own kind (SPEC-0008,
-  P7, "Notes and deviations"; SPEC-0009, P13; SPEC-0010, "Notes and deviations";
-  SPEC-0012, P14).
+  MachineDeployment, of one MachineSet, of one MachinePool, of one
+  KubeadmControlPlane or of one ClusterClass only when they are those of a list
+  of its own kind (SPEC-0008, P7, "Notes and deviations"; SPEC-0009, P13;
+  SPEC-0010, "Notes and deviations"; SPEC-0011, P15; SPEC-0012, P14).
 - **Another extension.** The extension knows that another extension is there
   from `Common.App.getEnabledExtensions()` of the extension API, the names of
   the packages of the enabled extensions, which is observable: a view reads it

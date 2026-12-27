@@ -898,18 +898,18 @@ variable (SPEC-0006, P4, P16).
   Place says "managed by the topology of its Cluster" or "Not managed by a
   topology", and "Made from", the kind and the name of the template that its
   annotations name, with the group in the tooltip; the row is hidden without
-  those annotations. On the page a KubeadmControlPlaneTemplate is a button,
-  labelled "Open KubeadmControlPlaneTemplate <name>", and text with why while
-  the view does not know its namespace, which is that of the class of the
-  Cluster: "The template is in the namespace of the class of its Cluster, which
-  this view does not know.", with what the tooltip of that Cluster says under
-  it, or "The Cluster of this control plane names no class.". In the tree it is
-  text, with "The template is no node of this tree." and, for one that the page
-  opens, "It opens from the details of the control plane on the page "Control
-  Planes".". A template of any other kind is text in each place (SPEC-0011,
-  P13). The version of `status.version` shows in its Versions, with the label
-  "deprecated", only while `status.versions` holds none (SPEC-0011, P5, "The
-  details of a KubeadmControlPlane"; SPEC-0028, P11).
+  those annotations. On the page and in the panel a KubeadmControlPlaneTemplate
+  is a button, labelled "Open KubeadmControlPlaneTemplate <name>", and text with
+  why while the view does not know its namespace, which is that of the class of
+  the Cluster: "The template is in the namespace of the class of its Cluster,
+  which this view does not know.", with what the tooltip of that Cluster says
+  under it, or "The Cluster of this control plane names no class.". In the tree
+  it is text, with "The template is no node of this tree." and, for one that the
+  page opens, "It opens from the details of the control plane on the page
+  "Control Planes".". A template of any other kind is text in each place
+  (SPEC-0011, P13). The version of `status.version` shows in its Versions, with
+  the label "deprecated", only while `status.versions` holds none (SPEC-0011,
+  P5, "The details of a KubeadmControlPlane"; SPEC-0028, P11).
 - After the rows of the template, the section Template of a KubeadmControlPlane
   has "Infrastructure", the template of its infrastructure machines, with the
   message of `ScalingUp` under it while that condition is `False` and has one;
@@ -1349,15 +1349,17 @@ variable (SPEC-0006, P4, P16).
   is none, so the page does not read it.", for a kind of Cluster API other than
   the KubeadmControlPlane and its template; and "The address names no control
   plane that the view read: no <Kind> <name> in the namespace <namespace>, which
-  it read.", for an object that is not there. A KubeadmControlPlaneTemplate
-  opens its own details, also when a Cluster names it as its control plane, and
-  has its own words. One that is not there says two sentences, always both,
-  whatever opened the address: "No KubeadmControlPlaneTemplate <name> in the
-  namespace <namespace>." and "What named it, as the annotations of a control
-  plane made from it, may name a template that is gone since.". One that could
-  not be read says "The KubeadmControlPlaneTemplate <name> of the namespace
-  <namespace> could not be read.", with the message of the cluster and, when the
-  read was refused, the permission, "get on kubeadmcontrolplanetemplates of
+  it read.", for an object that is not there. The panel of a KubeadmControlPlane
+  has no address of a page: it says an object that is not there as a view of one
+  Machine does, with its own kind. A KubeadmControlPlaneTemplate opens its own
+  details, also when a Cluster names it as its control plane, and has its own
+  words. One that is not there says two sentences, always both, whatever opened
+  the address: "No KubeadmControlPlaneTemplate <name> in the namespace
+  <namespace>." and "What named it, as the annotations of a control plane made
+  from it, may name a template that is gone since.". One that could not be read
+  says "The KubeadmControlPlaneTemplate <name> of the namespace <namespace>
+  could not be read.", with the message of the cluster and, when the read was
+  refused, the permission, "get on kubeadmcontrolplanetemplates of
   controlplane.cluster.x-k8s.io"; an answer that holds no object is a read that
   failed, "The answer of the cluster holds no object." (SPEC-0011, P7, P15,
   "Notes and deviations").
@@ -1697,51 +1699,55 @@ variable (SPEC-0006, P4, P16).
   details are, for a KubeadmControlPlane, the metadata of the host, its sections
   and the events, and, for a control plane of another provider, until the
   seventh pull request of SPEC-0011 gives it its own, the metadata, the owners
-  as text, the Status section of the row and the events; those of a control
-  plane in a namespace that the page does not read say that its namespace is not
-  selected, until the sixth reads it. The kind of the address can also be
-  KubeadmControlPlaneTemplate, which has no list and no entry of the sidebar:
-  its details are read by its name each time they open, whatever namespaces the
-  filter selects, and are not followed; they have the metadata of the host, its
-  sections and the events. The ClusterClass among its owners is a button,
-  labelled "Open ClusterClass <name>", which opens the details of that class in
-  the namespace of the template; any other owner is text, and with no such owner
-  no class is looked for. No row of the list takes the focus when these details
-  close (SPEC-0011, P13, P15, "Notes and deviations"; SPEC-0012, P9). From the
-  page, the template that a KubeadmControlPlane was made from opens its details
-  there, when it is a KubeadmControlPlaneTemplate and the view knows the class
-  of the Cluster, whose namespace is that of the template (SPEC-0011, P13); the
-  Cluster of a KubeadmControlPlane, in its row, among the owners and beside who
-  sets the replicas, opens its details, the template of the infrastructure
-  machines is a link to the details of the host, the count of its Machines opens
-  the page of the Machines with the filter by the control plane, and the name of
-  a member, in the Members, in the Rollout, in the Remediation and in the
-  Certificates, and that of a Machine in a message, when the view read it, the
-  details of that Machine on their page; every other name in a message is text.
-  In the tree the Cluster beside who sets the replicas, the template, a member
-  and a name in a message each select their node, where the tree holds it, and
-  the count is text. The button of a member has the label "Open Machine <name>"
-  in each place (SPEC-0011, P5, P8, P10, P11, P12, "Keyboard and focus", "Notes
-  and deviations"). From the page of the Machines and from its panel, the
-  control plane that owns a Machine opens its details on the page of the control
-  planes; inside the tree it selects its node, and from the details of a Cluster
-  its control plane keeps opening where it does (SPEC-0011, P11). A value that
-  names no object has a state of its own, and reads nothing; whether a value of
-  the right form names a control plane of another provider, the page says once
-  the Clusters of its namespace are read, since they alone tell it. The
-  parameter `details` of the page of the IP addresses, `ip-addresses`, is
-  `<namespace>/<name>` of an IPAddressClaim, whose details are, until the third
-  pull request of SPEC-0015 gives them their sections, the metadata of the host,
-  the owners as text, the Status section of the row and the events; and an
-  IPAddress has details of its own, under a value of three parts, which names no
-  object until then (SPEC-0015, "Two pages", P7). The parameter `details` of the
-  page of the providers, `providers`, is the manifest label of a provider, as
-  `infrastructure-docker`, its only parameter: any text is a label, so none is
-  refused, and one that no row holds is not found. Its details are, until the
-  third pull request of SPEC-0016 gives them their other sections, the Summary
-  and the Status section of each object of the operator, with no metadata of the
-  host and no events, since a provider is no one object (SPEC-0016, "Scope";
-  SPEC-0017, "Scope").
+  as text, the Status section of the row and the events. Those of a
+  KubeadmControlPlane are one content in three places, over the list, in the
+  panel in the details of the host and in the details of its node in the tree,
+  and are read outside the namespaces of the page as those of a Machine are
+  (SPEC-0011, P15); those of a control plane of another provider there say that
+  its namespace is not selected, until the seventh reads it. The kind of the
+  address can also be KubeadmControlPlaneTemplate, which has no list and no
+  entry of the sidebar: its details are read by its name each time they open,
+  whatever namespaces the filter selects, and are not followed; they have the
+  metadata of the host, its sections and the events. The ClusterClass among its
+  owners is a button, labelled "Open ClusterClass <name>", which opens the
+  details of that class in the namespace of the template; any other owner is
+  text, and with no such owner no class is looked for. No row of the list takes
+  the focus when these details close (SPEC-0011, P13, P15, "Notes and
+  deviations"; SPEC-0012, P9). From the page and from the panel, the template
+  that a KubeadmControlPlane was made from opens its details on the page of the
+  control planes, when it is a KubeadmControlPlaneTemplate and the view knows
+  the class of the Cluster, whose namespace is that of the template (SPEC-0011,
+  P13); the Cluster of a KubeadmControlPlane, in its row, among the owners and
+  beside who sets the replicas, opens its details, the template of the
+  infrastructure machines is a link to the details of the host, the count of its
+  Machines opens the page of the Machines with the filter by the control plane,
+  and the name of a member, in the Members, in the Rollout, in the Remediation
+  and in the Certificates, and that of a Machine in a message, when the view
+  read it, the details of that Machine on their page; every other name in a
+  message is text. In the tree the Cluster beside who sets the replicas, the
+  template, a member and a name in a message each select their node, where the
+  tree holds it, and the count is text. The button of a member has the label
+  "Open Machine <name>" in each place (SPEC-0011, P5, P8, P10, P11, P12,
+  "Keyboard and focus", "Notes and deviations"). From the page of the Machines
+  and from its panel, the control plane that owns a Machine opens its details on
+  the page of the control planes; inside the tree it selects its node, and from
+  the details of a Cluster its control plane keeps opening where it does
+  (SPEC-0011, P11). A value that names no object has a state of its own, and
+  reads nothing; whether a value of the right form names a control plane of
+  another provider, the page says once the Clusters of its namespace are read,
+  since they alone tell it. The parameter `details` of the page of the IP
+  addresses, `ip-addresses`, is `<namespace>/<name>` of an IPAddressClaim, whose
+  details are, until the third pull request of SPEC-0015 gives them their
+  sections, the metadata of the host, the owners as text, the Status section of
+  the row and the events; and an IPAddress has details of its own, under a value
+  of three parts, which names no object until then (SPEC-0015, "Two pages", P7).
+  The parameter `details` of the page of the providers, `providers`, is the
+  manifest label of a provider, as `infrastructure-docker`, its only parameter:
+  any text is a label, so none is refused, and one that no row holds is not
+  found. Its details are, until the third pull request of SPEC-0016 gives them
+  their other sections, the Summary and the Status section of each object of the
+  operator, with no metadata of the host and no events, since a provider is no
+  one object (SPEC-0016, "Scope"; SPEC-0017, "Scope").
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the

@@ -17,8 +17,8 @@ import { Renderer } from "@freelensapp/extensions";
 import { classTemplateKey, providerTemplatesOf } from "../../common/views/cluster-class-details";
 import {
   contractReferenceOf,
-  controlPlaneTemplateOf,
   isClusterApiKind,
+  kubeadmTemplateReferencesOf,
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
   poolReferenceOf,
@@ -720,7 +720,7 @@ export interface ControlPlanePageKinds {
 // `v1beta2` alone, the version of the contract of its release (SPEC-0001, A2), and asks for no definition of it, so that
 // its rows and the row of a Cluster that names one give the status model the same context. The reference is that of the
 // kind, whatever object a Cluster names; the provider is the one that serves the kind (SPEC-0003, P24).
-const KUBEADM_CONTROL_PLANE: ResolvedReference = {
+export const KUBEADM_CONTROL_PLANE: ResolvedReference = {
   state: "resolved",
   reference: { apiGroup: "controlplane.cluster.x-k8s.io", kind: KubeadmControlPlane.kind, name: "" },
   apiVersion: KubeadmControlPlane.crd.apiVersions[0],
@@ -763,8 +763,7 @@ export function controlPlanePageKinds(
   const templateReferences = new Map<string, ContractReference>();
 
   for (const controlPlane of kubeadmItems) {
-    for (const { reference } of controlPlaneTemplateOf(controlPlane, "v1beta2")) {
-      if (isClusterApiKind(reference.apiGroup, reference.kind)) continue;
+    for (const { reference } of kubeadmTemplateReferencesOf(controlPlane)) {
       templateReferences.set(`${reference.apiGroup}/${reference.kind}`, reference);
     }
   }

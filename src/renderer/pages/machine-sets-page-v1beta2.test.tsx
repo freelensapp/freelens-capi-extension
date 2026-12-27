@@ -1427,10 +1427,11 @@ describe("the reads that the page publishes (SPEC-0009, P13; SPEC-0004, P16)", (
     expect([...source.providerObjects().keys()]).toEqual(["infrastructure.cluster.x-k8s.io/DevMachineTemplate"]);
     // The indexes of the list, built once for the list and for the details.
     expect(source.index()).toBe(source.index());
-    // The views of one Machine and of one MachinePool take the reads of a page by their members `machines` and
-    // `machinePools`, which these have not.
+    // The views of one Machine, of one MachinePool and of one KubeadmControlPlane take the reads of a page by their
+    // members `machines`, `machinePools` and `controlPlanes`, which these have not.
     expect("machines" in source).toBe(false);
     expect("machinePools" in source).toBe(false);
+    expect("controlPlanes" in source).toBe(false);
     // Nor the member of the page of the MachineDeployments, though this page reads that kind (P13).
     expect("machineDeployments" in source).toBe(false);
 

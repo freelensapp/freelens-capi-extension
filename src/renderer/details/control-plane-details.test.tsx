@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
+import { APIS, DEFINITIONS, DEV_DEFINITIONS, serve, TREE_APIS } from "../../../test/host-stores";
+import { READ_NO_DEPLOYMENT, withoutProvidersRead } from "../../../test/provider-sources";
 import { withCondition, withMetadata, withoutStatus, withSpec, withStatus } from "../../../test/status-objects";
 import { treeSourceOf } from "../../../test/tree-sources";
 import { viewHostOfMocks } from "../../../test/view-host";
@@ -13,8 +15,11 @@ import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "../../comm
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS } from "../../common/views/words";
+import { KUBEADM_CONTROL_PLANE_VIEW_KINDS } from "../reads/cluster-namespace-read";
+import { mountedPageSource, publishPageSource } from "../reads/cluster-source";
+import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
-import { ControlPlaneDetailsDrawer } from "./control-plane-details-drawer";
+import { ControlPlaneDetailsDrawer, ControlPlanePanel } from "./control-plane-details-drawer";
 import { ObjectDetails } from "./object-details";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -22,9 +27,11 @@ import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../../common/status/index";
 import type { NodeStatus, ObjectNode } from "../../common/views/cluster-tree";
 import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../common/views/context";
+import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type { ResolvedReference } from "../../common/views/references";
+import type { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import type { MessageLinks } from "./cluster-details-v1beta2";
-import type { ControlPlaneDrawerState, ShownControlPlane } from "./control-plane-details-drawer";
+import type { ControlPlaneDrawerState, ControlPlaneSource, ShownControlPlane } from "./control-plane-details-drawer";
 
 // The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.tsx`, for the sections of the third, of the
 // fourth and of the fifth pull request (P5, P10, P11, P12): Status, Place, Replicas, Members, Rollout, Remediation,
@@ -37,7 +44,16 @@ import type { ControlPlaneDrawerState, ShownControlPlane } from "./control-plane
 // the Members, the rows of the Rollout, of the Remediation and of the Certificates over made-up data those of
 // `control-plane-members.test.tsx` and of `control-plane-rollout.test.tsx`; the page around the drawer those of
 // `control-planes-page.test.tsx`. And, of the eighth pull request, the button of the row Made from, which opens the
-// template that the control plane was made from (P13).
+// template that the control plane was made from (P13). Those of the sixth pull request (P15; SPEC-0004, P16, P31): the
+// same sections in the drawer over stores of its own and in the panel in the details of the host, whose reads the panel
+// takes, what each reads and when its reads end, and the states of a view with no list above it.
+
+// The function of the details, as the drawer and the tree import it, which a case makes throw.
+vi.mock("../../common/views/control-plane-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/control-plane-details")>();
+
+  return { ...actual, controlPlaneDetailsOf: vi.fn(actual.controlPlaneDetailsOf) };
+});
 
 const GROUP = "controlplane.cluster.x-k8s.io";
 const KIND = "KubeadmControlPlane";
@@ -58,6 +74,8 @@ const changingPlane = (change: Change) => changing(KIND, change);
 const changingCluster = (change: Change) => changing("Cluster", change);
 
 interface View {
+  // The objects of the set, as a store of the host holds them, those of which the index is made.
+  readonly held: readonly KubeObjectData[];
   readonly index: ContextIndex;
   readonly row: ControlPlaneRow;
   readonly kinds: ReadonlyMap<string, ProviderKindObjects> | undefined;
@@ -89,7 +107,8 @@ function viewOf(
   const set = [...structuredClone(fixtureSetWithClass(state)), ...extra].map(change);
   const [cluster] = ofKind<KubeObject>(set, "Cluster");
   const name = cluster.metadata.name ?? "";
-  const source = treeSourceOf(hostObjects(set) as unknown as KubeObjectData[], {
+  const held = hostObjects(set) as unknown as KubeObjectData[];
+  const source = treeSourceOf(held, {
     cluster: { namespace: name, name },
     ...options,
   });
@@ -101,6 +120,7 @@ function viewOf(
 
   if (listed === undefined) throw new Error(`No control plane in ${state}`);
   return {
+    held,
     index: index.context,
     row: controlPlaneRowOf(index.context, listed, CAPTURE, memo),
     kinds,
@@ -1222,48 +1242,52 @@ describe("Template (The details, 10)", () => {
   });
 });
 
+// Texts of a kubeadm configuration: of a file, of a user, of a command and of an extra argument.
+const MARKED = ["marked-content-of-a-file", "marked-hash-of-a-password", "marked-command", "marked-extra-argument"];
+
+// The control plane of healthy with those texts in its kubeadm configuration, and in the annotation and the managed
+// fields that copy it.
+function markedView(): View {
+  const kubeadmConfigSpec = {
+    files: [{ path: "/etc/kubernetes/some-file", content: MARKED[0] }],
+    users: [{ name: "some-user", passwd: MARKED[1] }],
+    preKubeadmCommands: [MARKED[2]],
+  };
+
+  return viewOf(
+    "healthy",
+    changingPlane((plane) =>
+      withMetadata(withSpec(plane, { kubeadmConfigSpec }), {
+        annotations: {
+          ...plane.metadata.annotations,
+          "kubectl.kubernetes.io/last-applied-configuration": JSON.stringify({ spec: { kubeadmConfigSpec } }),
+        },
+        // The API server names an extra argument by its name and its value in the managed fields.
+        managedFields: [
+          {
+            manager: "kubectl",
+            operation: "Apply",
+            fieldsV1: { "f:spec": { [`k:{"name":"a","value":"${MARKED[3]}"}`]: {} } },
+          },
+        ],
+      }),
+    ),
+  );
+}
+
 describe("the kubeadm configuration, never shown (P4, Safety)", () => {
   it.each(PLACES)(
     "leaves no text of it in %s, nor of the annotation and the managed fields that copy it, tooltips included",
     (_, place) => {
-      const marked = [
-        "marked-content-of-a-file",
-        "marked-hash-of-a-password",
-        "marked-command",
-        "marked-extra-argument",
-      ];
-      const kubeadmConfigSpec = {
-        files: [{ path: "/etc/kubernetes/some-file", content: marked[0] }],
-        users: [{ name: "some-user", passwd: marked[1] }],
-        preKubeadmCommands: [marked[2]],
-      };
-      const view = viewOf(
-        "healthy",
-        changingPlane((plane) =>
-          withMetadata(withSpec(plane, { kubeadmConfigSpec }), {
-            annotations: {
-              ...plane.metadata.annotations,
-              "kubectl.kubernetes.io/last-applied-configuration": JSON.stringify({ spec: { kubeadmConfigSpec } }),
-            },
-            // The API server names an extra argument by its name and its value in the managed fields.
-            managedFields: [
-              {
-                manager: "kubectl",
-                operation: "Apply",
-                fieldsV1: { "f:spec": { [`k:{"name":"a","value":"${marked[3]}"}`]: {} } },
-              },
-            ],
-          }),
-        ),
-      );
+      const view = markedView();
 
       render(place(view));
 
       const shown = document.documentElement.outerHTML;
 
-      for (const text of [marked[0], marked[3]]) expect(JSON.stringify(view.row.object)).toContain(text);
+      for (const text of [MARKED[0], MARKED[3]]) expect(JSON.stringify(view.row.object)).toContain(text);
       expect(wordsOf("capi-control-plane-kubeadm-configuration")).toContain("not shown");
-      for (const text of marked) expect(shown).not.toContain(text);
+      for (const text of MARKED) expect(shown).not.toContain(text);
       expect(screen.getByTestId("capi-details-managed-fields").textContent).toContain("kubectl: Apply");
     },
   );
@@ -1390,5 +1414,830 @@ describe("an error in one section (P5; SPEC-0004, P15)", () => {
     rerender(at("2").tree());
     expect(failed()).toEqual([]);
     expect(screen.getByTestId("capi-control-plane-place-made-from")).toBeDefined();
+  });
+});
+
+// The places that no list of the page serves (P15; SPEC-0004, P16, P31): the drawer over stores of its own, for a
+// namespace that the page does not read, and the panel in the details of the host, from the reads of the page of the
+// control planes that is mounted or from stores of its own.
+
+async function settle() {
+  for (let turn = 0; turn < 8; turn++) await act(async () => undefined);
+}
+
+const addressOf = (view: View, name = view.row.object.metadata.name ?? "") =>
+  ({ state: "object", group: GROUP, kind: KIND, namespace: view.row.object.metadata.namespace ?? "", name }) as const;
+
+// The drawer of the page over stores of its own, at the address of the control plane of a view or at another name.
+function ownDrawerOf(view: View, name?: string) {
+  const address = addressOf(view, name);
+  const drawer = drawerOf(view, { state: "own", address, kinds: KUBEADM_CONTROL_PLANE_VIEW_KINDS });
+
+  return { ...drawer, props: { ...drawer.props, address } } as typeof drawer;
+}
+
+// The panel, given the object that the host holds.
+function panelOf(view: View, object: KubeObjectData = view.row.object) {
+  return <ControlPlanePanel object={object as unknown as KubeadmControlPlane} {...viewHost} />;
+}
+
+const OWN_PLACES = [
+  ["the drawer over stores of its own", ownDrawerOf],
+  ["the panel in the details of the host", (view: View) => panelOf(view)],
+] as const;
+
+const refusedAnswer = (resource: string, namespace: string) =>
+  new Error(`Failed to load the ${resource}`, {
+    cause: { kind: "Status", code: 403, message: `${resource} is forbidden in the namespace "${namespace}"` },
+  });
+
+// A cluster that holds the objects of a view and serves their kinds, those of the tree among them, so that a store that
+// a view does not build is one that it chose not to build; with the kinds that it refuses to list.
+function serveObjects(view: View, refused: readonly string[] = []) {
+  const { namespace = "" } = view.row.object.metadata;
+
+  serve(undefined, [...DEFINITIONS, ...DEV_DEFINITIONS]);
+  for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+  for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+    host.cluster.set(api.apiBase, {
+      items: view.held.filter((object) => object.kind === api.kind),
+      failures: refused.includes(api.kind)
+        ? [{ namespace, error: refusedAnswer(api.apiResource ?? "", namespace) }]
+        : [],
+    });
+  }
+}
+
+interface BuiltStore {
+  readonly api: { readonly kind?: string; readonly apiBase: string };
+  readonly items: { replace(items: readonly unknown[]): void };
+  readonly loadAll: ReturnType<typeof vi.fn>;
+  readonly subscribe: ReturnType<typeof vi.fn>;
+  failReload(error: Error): void;
+}
+
+// The stores that the views built since a number of them, without those of the read of the providers of the frame.
+const builtSince = (built: number) => withoutProvidersRead(host.builtStores.slice(built)) as BuiltStore[];
+
+function builtOf(kind: string): BuiltStore {
+  const found = (host.builtStores as BuiltStore[]).filter(({ api }) => api.kind === kind).at(-1);
+
+  if (found === undefined) throw new Error(`No store of ${kind}`);
+  return found;
+}
+
+// What the page of the control planes publishes over the objects of a view.
+function sourceOf({ index, kinds = new Map() }: View, reads: ReadsState = index.objects.reads): ControlPlaneSource {
+  const kind = (kind: string, group: string, key: string | undefined): KindDescriptor & { key: string } => ({
+    kind,
+    noun: `${kind}s`,
+    // Those of the KubeadmControlPlanes on their page, where the notice of the list says a load of them that failed.
+    feeds: kind === KIND ? "kubeadm-control-planes" : "machines",
+    group,
+    resource: `${kind.toLowerCase()}s`,
+    key: key ?? "",
+  });
+  const { clusters, controlPlanes, machines, healthChecks } = index.objects;
+
+  return {
+    reads,
+    definitions: undefined as unknown as ControlPlaneSource["definitions"],
+    clusters: () => clusters as ReturnType<ControlPlaneSource["clusters"]>,
+    objects: () => index.objects,
+    index: () => index,
+    kinds: () => [
+      kind("Cluster", "cluster.x-k8s.io", clusters?.key),
+      kind(KIND, GROUP, controlPlanes.get(`${GROUP}/${KIND}`)?.key),
+      kind("Machine", "cluster.x-k8s.io", machines.key),
+      kind("MachineHealthCheck", "cluster.x-k8s.io", healthChecks.key),
+    ],
+    controlPlanes: () => controlPlanes,
+    providerObjects: () => kinds,
+  };
+}
+
+// Publishes the reads of a mounted page until the function that it gives is called, or until the case ends.
+function published(source: Parameters<typeof publishPageSource>[0]): () => void {
+  const withdraw = publishPageSource(source);
+
+  onTestFinished(withdraw);
+  return withdraw;
+}
+
+// The panel over the reads of the page of the control planes, which is mounted until the case ends.
+function panelOverPage(view: View) {
+  published(sourceOf(view));
+  return panelOf(view);
+}
+
+// Takes out the lines of the read of the providers of the frame, which a view with stores of its own holds and the
+// drawer of these cases does not: they are no word of the object.
+function withoutProvidersLines() {
+  for (const line of document.querySelectorAll('[data-testid^="capi-details-providers"]')) line.remove();
+}
+
+describe("the shared sections over stores of their own and in the panel (P5, P15; SPEC-0004, P16, P31)", () => {
+  it.each([
+    "healthy",
+    "control-plane-remediating",
+    "control-plane-external-etcd",
+    "machine-states",
+    "no-status",
+    "deleting",
+    "without-topology",
+    "health-check-states",
+    "bootstrap-content",
+  ])(
+    "are for the control plane of %s those of the drawer of the page and of the node of the tree, with the links of the page, the panel without the metadata",
+    async (state) => {
+      // With the read of the providers of a frame that holds no Deployment of theirs, as that of the views over stores of
+      // their own is here.
+      const view = viewOf(state, same, { providers: READ_NO_DEPLOYMENT });
+      const { namespace, name } = addressOf(view);
+      // A control plane with no status has no section Conditions.
+      const hasConditions = ofKind(fixtureSetWithClass(state), KIND).some(
+        ({ status }) => ((status as { conditions?: unknown[] } | undefined)?.conditions ?? []).length > 0,
+      );
+      const onPage = hasConditions ? ON_PAGE : ON_PAGE.slice(0, -1);
+      const shown = () => {
+        withoutProvidersLines();
+        return onPage.filter((id) => SHARED.includes(id)).map((id) => wordsOf(id));
+      };
+      // What the buttons under the metadata open, in their order.
+      const targets = () =>
+        opened(
+          [...document.querySelectorAll("[data-capi-opens]")].filter(
+            (button) => button.closest(`[data-testid="${ON_PAGE[0]}"]`) === null,
+          ),
+        );
+      const madeFromButtons = () => {
+        const madeFrom = screen.queryByTestId("capi-control-plane-place-made-from");
+
+        return madeFrom === null ? 0 : within(madeFrom).queryAllByRole("button").length;
+      };
+      const page = render(drawerOf(view));
+
+      await settle();
+
+      const words = shown();
+      const place = wordsOf("capi-control-plane-section-place");
+      const doorsOfPage = targets();
+      const hasMembers = machinesOf(state, view.row.object).length > 0;
+
+      expect(doorsOfPage.some((door) => door?.startsWith(`cluster:${namespace}/`))).toBe(true);
+      expect(doorsOfPage.includes(`owner:${GROUP}/${KIND}/${namespace}/${name}`)).toBe(hasMembers);
+      expect(hasConditions).toBe(state !== "no-status");
+      expect(sectionIds()).toEqual([...onPage, EVENTS]);
+      // The template that it was made from, whose namespace every read below knows by the class of the Cluster (P13).
+      expect(doorsOfPage.filter((door) => door?.startsWith("control-plane:"))).toEqual(madeFromDoors(view));
+      expect(madeFromButtons()).toBe(madeFromDoors(view).length);
+      page.unmount();
+
+      // The panel from the reads of the page that is mounted.
+      const withdraw = published(sourceOf(view));
+      const panel = render(panelOf(view));
+
+      await settle();
+      expect(sectionIds()).toEqual(onPage.slice(1));
+      expect(shown()).toEqual(words);
+      expect(wordsOf("capi-control-plane-section-place")).toBe(place);
+      expect(targets()).toEqual(doorsOfPage);
+      expect(madeFromButtons()).toBe(madeFromDoors(view).length);
+      panel.unmount();
+      withdraw();
+
+      serveObjects(view);
+      for (const [, ownPlace] of OWN_PLACES) {
+        const own = render(ownPlace(view));
+
+        await settle();
+        expect(sectionIds()).toEqual(ownPlace === ownDrawerOf ? [...onPage, EVENTS] : onPage.slice(1));
+        expect(shown()).toEqual(words);
+        expect(wordsOf("capi-control-plane-section-place")).toBe(place);
+        expect(targets()).toEqual(doorsOfPage);
+        expect(madeFromButtons()).toBe(madeFromDoors(view).length);
+        own.unmount();
+      }
+
+      render(view.tree());
+      expect(shown()).toEqual(words);
+      expect(madeFromButtons()).toBe(0);
+      expect(screen.queryByTestId("capi-control-plane-open-machines")).toBeNull();
+    },
+  );
+
+  it("open from the panel the details of the Cluster and of a member, and the page of the Machines with this control plane", async () => {
+    const view = viewOf("healthy");
+    const { group, kind, namespace, name } = addressOf(view);
+    const [member] = machinesOf("healthy", view.row.object);
+
+    serveObjects(view);
+    render(panelOf(view));
+    await settle();
+
+    fireEvent.click(within(screen.getByTestId("capi-control-plane-place-cluster")).getByRole("button"));
+    expect(viewHost.openCluster.mock.calls).toEqual([[HEALTHY, HEALTHY]]);
+    fireEvent.click(screen.getByTestId("capi-control-plane-open-machines"));
+    expect(viewHost.openOwnedMachines.mock.calls).toEqual([[{ group, kind, namespace, name }]]);
+    fireEvent.click(
+      within(within(screen.getByTestId(MEMBERS)).getByTestId("capi-control-plane-member-name")).getByRole("button"),
+    );
+    expect(viewHost.openMachine.mock.calls).toEqual([[namespace, member]]);
+  });
+
+  it.each([...OWN_PLACES, ["the panel over the reads of the page", panelOverPage] as const])(
+    "open from %s the template that the control plane was made from, in the namespace of the class that the Cluster of its reads names, and read nothing of it (P13)",
+    async (_name, place) => {
+      const view = viewOf(
+        "healthy",
+        changingCluster((cluster) => {
+          const { topology } = cluster.spec as { topology: { classRef: object } };
+
+          return withSpec(cluster, {
+            topology: { ...topology, classRef: { ...topology.classRef, namespace: "some-classes" } },
+          });
+        }),
+      );
+      const built = host.builtStores.length;
+
+      serveObjects(view);
+      render(place(view));
+      await settle();
+
+      const button = within(screen.getByTestId("capi-control-plane-place-made-from")).getByRole("button");
+
+      expect(button.getAttribute("aria-label")).toBe("Open KubeadmControlPlaneTemplate quick-start-control-plane");
+      fireEvent.click(button);
+      expect(viewHost.openControlPlane.mock.calls).toEqual([
+        [
+          {
+            group: GROUP,
+            kind: "KubeadmControlPlaneTemplate",
+            namespace: "some-classes",
+            name: "quick-start-control-plane",
+          },
+        ],
+      ]);
+      expect(builtSince(built).map(({ api }) => api.kind)).not.toContain("KubeadmControlPlaneTemplate");
+    },
+  );
+
+  it.each(OWN_PLACES)(
+    "leave no text of the kubeadm configuration in %s, nor of the annotation and the managed fields that copy it (P4, Safety)",
+    async (_name, place) => {
+      const view = markedView();
+
+      serveObjects(view);
+      render(place(view));
+      await settle();
+
+      for (const text of [MARKED[0], MARKED[3]]) expect(JSON.stringify(view.row.object)).toContain(text);
+      expect(wordsOf("capi-control-plane-kubeadm-configuration")).toContain("not shown");
+      for (const text of MARKED) expect(document.documentElement.outerHTML).not.toContain(text);
+      // The metadata over the panel are those of the host, which the extension does not draw.
+      expect(screen.queryAllByTestId("capi-details-managed-fields").map(({ textContent }) => textContent)).toEqual(
+        place === ownDrawerOf ? [expect.stringContaining("kubectl: Apply")] : [],
+      );
+    },
+  );
+
+  // The KubeadmControlPlane of that set holds a marked text at every place of its kubeadm configuration that takes one
+  // (SPEC-0014, P3).
+  it.each([...PLACES, ...OWN_PLACES])(
+    "leave none of the marked texts of bootstrap-content in %s, tooltips included (P4, Safety)",
+    async (_name, place) => {
+      const view = viewOf("bootstrap-content");
+
+      serveObjects(view);
+      render(place(view));
+      await settle();
+
+      expect(new Set(JSON.stringify(view.row.object).match(/never-shown-[a-z0-9-]+/g)).size).toBeGreaterThan(30);
+      expect(wordsOf("capi-control-plane-kubeadm-configuration")).toContain("not shown");
+      expect(document.documentElement.outerHTML).not.toContain("never-shown-");
+    },
+  );
+});
+
+describe("the events over stores of their own and in the panel (SPEC-0017, P1, P7)", () => {
+  it.each([...OWN_PLACES.map(([name, place]) => [name, place, place === ownDrawerOf ? 1 : 0] as const)])(
+    "are around the sections in %s as many times as its place has them, the panel none, which reads none",
+    async (_name, place, count) => {
+      const view = viewOf("healthy");
+      const { uid, name, namespace } = view.row.object.metadata;
+
+      serveObjects(view);
+      host.cluster.set("/api/v1/events", {
+        items: [
+          {
+            apiVersion: "v1",
+            kind: "Event",
+            metadata: { name: "unhealthy", namespace, uid: "uid-of-unhealthy" },
+            involvedObject: { kind: KIND, name, uid },
+            type: "Warning",
+            reason: "ControlPlaneUnhealthy",
+            message: "waiting for the control plane",
+          },
+        ],
+        failures: [],
+      });
+
+      const built = host.builtStores.length;
+
+      render(place(view));
+      await settle();
+
+      expect(sectionIds()).toContain(SHARED.at(-1));
+      expect(screen.queryAllByTestId(EVENTS)).toHaveLength(count);
+      expect(screen.queryAllByTestId("capi-events-newest-warning").map((line) => line.textContent)).toEqual(
+        Array.from({ length: count }, () => "Newest warning: ControlPlaneUnhealthy"),
+      );
+      expect(builtSince(built).filter(({ api }) => api.apiBase === "/api/v1/events")).toHaveLength(count);
+    },
+  );
+});
+
+describe("what the panel reads, and whose reads it takes (P15; SPEC-0004, P16, P31)", () => {
+  it("reads nothing that the drawer over stores of its own does not, but the events that it leaves out, in the namespace of the object alone", async () => {
+    const view = viewOf("healthy");
+    const readBy = async (place: (view: View) => React.JSX.Element) => {
+      serveObjects(view);
+
+      const built = host.builtStores.length;
+      const { unmount } = render(place(view));
+
+      await settle();
+
+      const stores = builtSince(built);
+
+      for (const store of stores) {
+        expect(
+          store.loadAll.mock.calls.map(([options]) => options.namespaces),
+          store.api.apiBase,
+        ).toEqual([[HEALTHY]]);
+      }
+      unmount();
+      return stores.map(({ api }) => api.apiBase).sort();
+    };
+    const byDrawer = await readBy(ownDrawerOf);
+    const byPanel = await readBy((each) => panelOf(each));
+
+    expect(byPanel).toEqual(
+      [APIS.clusters, APIS.kubeadmControlPlanes, APIS.machines, APIS.healthChecks, TREE_APIS.devMachineTemplates]
+        .map(({ apiBase }) => apiBase)
+        .sort(),
+    );
+    expect(byDrawer.filter((base) => !byPanel.includes(base))).toEqual(["/api/v1/events"]);
+    expect(byPanel.filter((base) => !byDrawer.includes(base))).toEqual([]);
+    expect(host.registerStore).not.toHaveBeenCalled();
+  });
+
+  it.each(OWN_PLACES)(
+    "ends the reads of %s when it closes, and lets the read of the providers go",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view);
+
+      const built = host.builtStores.length;
+      const { unmount } = render(place(view));
+
+      await settle();
+
+      const stores = builtSince(built).filter(({ api }) => api.apiBase !== "/api/v1/events");
+      const aborted = () =>
+        stores.flatMap(({ subscribe }) =>
+          subscribe.mock.calls.map(([{ abortController }]) => (abortController as AbortController).signal.aborted),
+        );
+
+      expect(aborted()).toEqual(stores.map(() => false));
+      expect(stores.length).toBe(5);
+      expect(heldProvidersRead()).toBeDefined();
+      unmount();
+      await settle();
+      expect(aborted()).toEqual(stores.map(() => true));
+      expect(heldProvidersRead()).toBeUndefined();
+    },
+  );
+
+  // Whether the panel shows the object at once, from the reads that the page publishes, or waits for stores of its own,
+  // which no API of the host gives in this case.
+  async function takesReadsOf(view: View, source: Parameters<typeof publishPageSource>[0]): Promise<boolean> {
+    const withdraw = published(source);
+    const { unmount } = render(panelOf(view));
+
+    await settle();
+
+    const taken = screen.queryByTestId("capi-control-plane-details-view") !== null;
+
+    expect(screen.queryByTestId("capi-details-spinner") === null).toBe(taken);
+    unmount();
+    withdraw();
+    return taken;
+  }
+
+  it("takes the reads of the page of the control planes that reads its namespace, never those of another page or of another namespace", async () => {
+    const view = viewOf("healthy");
+    const source = sourceOf(view);
+    const { controlPlanes, providerObjects, ...ofClusters } = source;
+    const withFilter = (filter: ReadsState["filter"]) => sourceOf(view, { ...source.reads, filter });
+
+    expect(mountedPageSource()).toBeUndefined();
+    await expect(takesReadsOf(view, source)).resolves.toBe(true);
+    await expect(takesReadsOf(view, withFilter({ namespaces: ["default"], selectedAll: false }))).resolves.toBe(false);
+    await expect(takesReadsOf(view, withFilter(undefined))).resolves.toBe(false);
+    await expect(takesReadsOf(view, ofClusters)).resolves.toBe(false);
+    await expect(
+      takesReadsOf(view, {
+        ...ofClusters,
+        machinePools: () => view.index.objects.machinePools,
+        providerObjects,
+      } as never),
+    ).resolves.toBe(false);
+    expect(controlPlanes().size).toBe(1);
+  });
+
+  // The two ways in which a page reads a kind once and does not follow it: the host, after a list over the whole cluster
+  // with no global watch (SPEC-0004, P34), and the page itself, past the budget of its watches (SPEC-0004, P19).
+  it.each([
+    ["Cluster", { overWholeCluster: true, followed: false }],
+    [KIND, { overWholeCluster: true, followed: false }],
+    ["Machine", { overWholeCluster: false, followed: false, pastBudget: true }],
+    ["MachineHealthCheck", { overWholeCluster: false, followed: false, pastBudget: true }],
+  ])("never takes those of a page that does not follow its %ss (SPEC-0004, P19, P34)", async (kind, last) => {
+    const view = viewOf("healthy");
+    const source = sourceOf(view);
+    const key = source.kinds().find((each) => each.kind === kind)?.key ?? "";
+    const of = source.reads.kinds[key];
+
+    expect(of).toBeDefined();
+    await expect(
+      takesReadsOf(
+        view,
+        sourceOf(view, {
+          ...source.reads,
+          kinds: { ...source.reads.kinds, [key]: { ...of, last: { ...of?.last, ...last } } },
+        } as ReadsState),
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it("shows the object of its own store, never the one that the host hands it", async () => {
+    const view = viewOf("healthy");
+    const version = (view.row.object.spec as { version: string }).version;
+
+    serveObjects(view);
+
+    const [handed] = hostObjects([withSpec(view.row.object, { version: "v9.9.9" }) as unknown as KubeObject]);
+
+    render(panelOf(view, handed as unknown as KubeObjectData));
+    await settle();
+
+    expect(rowsOf("capi-control-plane-section-versions")[0]).toContain(version);
+    expect(document.documentElement.outerHTML).not.toContain("v9.9.9");
+  });
+});
+
+describe("the states of a view with no list above it (The states that are not the happy one; P15)", () => {
+  const permissionOf = (resource: string, group: string) => `get, list and watch on ${resource} of ${group}`;
+
+  it.each(OWN_PLACES)(
+    "are in %s the spinner of the host until its own store has read the control plane",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view);
+      render(place(view));
+      expect(screen.getByTestId("capi-details-spinner")).toBeDefined();
+      expect(screen.queryByTestId("capi-control-plane-details-view")).toBeNull();
+      await settle();
+      expect(screen.queryByTestId("capi-details-spinner")).toBeNull();
+      expect(screen.getByTestId("capi-control-plane-details-view")).toBeDefined();
+    },
+  );
+
+  it.each(OWN_PLACES)(
+    "say in %s a namespace that the user may not read, with the answer of the cluster and the permission",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view, [KIND]);
+      render(place(view));
+      await settle();
+
+      const said = screen.getByTestId("capi-details-not-read");
+
+      expect(said.textContent).toBe(
+        `The namespace ${HEALTHY} cannot be read: you may not list its KubeadmControlPlanes.` +
+          `kubeadmcontrolplanes is forbidden in the namespace "${HEALTHY}"` +
+          `Reading them takes ${permissionOf("kubeadmcontrolplanes", GROUP)}, in that namespace or over the whole cluster.`,
+      );
+      expect(said.getAttribute("role")).toBe("status");
+      expect(screen.queryByTestId("capi-control-plane-details-view")).toBeNull();
+    },
+  );
+
+  // The panel has no address that names a control plane: it says its object as the panels of the other kinds do.
+  it.each([
+    [
+      "the drawer, in the words of the page",
+      (view: View) => ownDrawerOf(view, "never-there"),
+      `The address names no control plane that the view read: no KubeadmControlPlane never-there in the namespace ${HEALTHY}, which it read.`,
+    ],
+    [
+      "the panel, in those of a view of one object",
+      (view: View) => {
+        const [gone] = hostObjects([withMetadata(structuredClone(view.row.object), { name: "never-there" }) as never]);
+
+        return panelOf(view, gone as unknown as KubeObjectData);
+      },
+      `No KubeadmControlPlane ${HEALTHY}/never-there is in the namespace ${HEALTHY}, which was read.`,
+    ],
+  ])("say in %s a control plane that its namespace, which was read, does not hold", async (_name, place, words) => {
+    const view = viewOf("healthy");
+
+    serveObjects(view);
+    render(place(view));
+    await settle();
+
+    expect(wordsOf("capi-details-not-found")).toBe(words);
+    expect(screen.getByTestId("capi-details-not-found").getAttribute("role")).toBe("status");
+    expect(screen.queryByTestId("capi-control-plane-details-view")).toBeNull();
+  });
+
+  it.each(OWN_PLACES)(
+    "keep in %s what it showed of a control plane that is not there any more, with a line that says so and no clock",
+    async (_name, place) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+      vi.setSystemTime(CAPTURE);
+
+      const view = viewOf("healthy");
+      const left = () => screen.getByTestId("capi-control-plane-certificates-left").textContent;
+      const later = () => act(() => void vi.advanceTimersByTime(4 * 3_600_000));
+
+      serveObjects(view);
+      render(place(view));
+      await settle();
+      later();
+
+      const first = left();
+      const sections = sectionIds();
+
+      // The clock of one that is there, without which its end would prove nothing.
+      later();
+      expect(left()).not.toBe(first);
+
+      const last = left();
+
+      expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+      act(() => builtOf(KIND).items.replace([]));
+      await settle();
+      expect(wordsOf("capi-details-gone")).toBe(
+        "This KubeadmControlPlane is not there any more: what it showed is kept until the details close.",
+      );
+      expect(sectionIds()).toEqual(sections);
+      later();
+      expect(left()).toBe(last);
+    },
+  );
+
+  it.each(OWN_PLACES)(
+    "turn in %s the tone of a control plane at the time that its result names, and not before (SPEC-0003, How a view uses it)",
+    async (_name, place) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+      vi.setSystemTime(CAPTURE);
+
+      const view = viewOf("provisioning");
+      const tone = () => screen.getByTestId("capi-details-health").getAttribute("data-tone");
+
+      serveObjects(view);
+      render(place(view));
+      await settle();
+
+      const first = tone();
+
+      expect(first).toBeTruthy();
+      // The first provisioning of a Cluster has 30 minutes from its start (SPEC-0003, D2).
+      act(() => void vi.advanceTimersByTime(29 * 60_000));
+      expect(tone()).toBe(first);
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(tone()).toBe("warning");
+      expect(tone()).not.toBe(first);
+    },
+  );
+
+  it.each(OWN_PLACES)(
+    "say in the Status of %s a refresh of its kind that failed, when and why, over the sections that stay, and not one of another kind (SPEC-0004, P26)",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view);
+      render(place(view));
+      await settle();
+
+      const sections = sectionIds();
+
+      act(() => builtOf("Machine").failReload(new Error("the list of the Machines failed")));
+      await settle();
+      expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+
+      act(() => builtOf(KIND).failReload(new Error("the list after the watch expired failed")));
+      await settle();
+      expect(rowsOf("capi-details-section-status").find((row) => row.startsWith("Freshness"))).toBe(
+        `Freshness: The KubeadmControlPlanes could not be read again, at ${new Date(CAPTURE).toISOString()}the list after the watch expired failed`,
+      );
+      expect(sectionIds()).toEqual(sections);
+    },
+  );
+
+  it("says nothing in the panel of a load of the KubeadmControlPlanes that failed in another namespace of the page, whose notice says it", () => {
+    const view = viewOf("healthy");
+    const source = sourceOf(view);
+    const key = source.controlPlanes().get(`${GROUP}/${KIND}`)?.key ?? "";
+    const failure = { refused: true, message: "forbidden" };
+    const of = source.reads.kinds[key];
+    // A load that fails in one namespace holds the kind back in every namespace of the load (SPEC-0004, P25), while the
+    // object that the store holds proves that its namespace was read.
+    const reads = {
+      ...source.reads,
+      kinds: {
+        ...source.reads.kinds,
+        [key]: { ...of, loadHold: { namespaces: [HEALTHY, "other"], failures: [failure], at: CAPTURE } },
+      },
+    } as ReadsState;
+
+    published(sourceOf(view, reads));
+    render(panelOf(view));
+
+    expect(screen.getByTestId("capi-control-plane-details-view")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+  });
+
+  it.each(OWN_PLACES)(
+    "leave in %s the Cluster as text, with the answer and the permission, when the Clusters are refused",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view, ["Cluster"]);
+      render(place(view));
+      await settle();
+
+      const cluster = screen.getByTestId("capi-control-plane-place-cluster");
+
+      expect(within(cluster).queryByRole("button")).toBeNull();
+      expect(cluster.textContent).toContain(HEALTHY);
+      expect(cluster.textContent).toContain("Not read.");
+      expect(cluster.textContent).toContain(`clusters is forbidden in the namespace "${HEALTHY}"`);
+      expect(within(cluster).getByTestId("capi-control-plane-permission").textContent).toContain(
+        permissionOf("clusters", "cluster.x-k8s.io"),
+      );
+      // The class of the Cluster gives the namespace of the template that the control plane was made from (P13).
+      expect(within(screen.getByTestId("capi-control-plane-place-made-from")).queryByRole("button")).toBeNull();
+      expect(tooltipOf("capi-control-plane-place-made-from")).toContain(
+        "The template is in the namespace of the class of its Cluster, which this view does not know.",
+      );
+      expect(sectionIds()).toContain(MEMBERS);
+    },
+  );
+
+  it.each(OWN_PLACES)(
+    "say in the Members of %s Not read, with the answer and the permission, when the Machines are refused",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view, ["Machine"]);
+      render(place(view));
+      await settle();
+
+      const members = wordsOf(MEMBERS);
+
+      expect(members).toContain("Not read.");
+      expect(members).toContain(`machines is forbidden in the namespace "${HEALTHY}"`);
+      expect(members).toContain(permissionOf("machines", "cluster.x-k8s.io"));
+      expect(rowsOf("capi-control-plane-section-replicas")[0]).toContain("Desired: 1 Machine");
+    },
+  );
+
+  it.each(OWN_PLACES)(
+    "leave in %s the template of the infrastructure machines as text, with why, when it is refused",
+    async (_name, place) => {
+      const view = viewOf("healthy");
+
+      serveObjects(view, ["DevMachineTemplate"]);
+      render(place(view));
+      await settle();
+
+      expect(within(screen.getByTestId("capi-control-plane-infrastructure-reference")).queryByRole("link")).toBeNull();
+      expect(wordsOf("capi-control-plane-infrastructure-reference-unread")).toBe(
+        "Not read. Its kind could not be read in the namespace of the Cluster.",
+      );
+      expect(wordsOf("capi-control-plane-infrastructure")).toContain(
+        `devmachinetemplates is forbidden in the namespace "${HEALTHY}"`,
+      );
+    },
+  );
+});
+
+describe("the next address in the same place, and an error in one (P5; SPEC-0004, P15)", () => {
+  // The control plane of `healthy`, and a second one of its namespace that no Cluster names.
+  const SECOND = "second-control-plane";
+  const withSecond = () => {
+    const [plane] = ofKind<KubeObject>(fixtureSetWithClass("healthy"), KIND);
+
+    return viewOf("healthy", same, {
+      extra: [withMetadata(structuredClone(plane), { name: SECOND, uid: "uid-of-second" })],
+    });
+  };
+  const places = [
+    ["the drawer over stores of its own", (view: View, name?: string) => ownDrawerOf(view, name)],
+    [
+      "the panel in the details of the host",
+      (view: View, name?: string) =>
+        panelOf(
+          view,
+          name === undefined
+            ? undefined
+            : view.held.find(({ kind, metadata }) => kind === KIND && metadata.name === name),
+        ),
+    ],
+  ] as const;
+
+  it.each(places)(
+    "shows in %s nothing of the control plane before, gone, once another is opened",
+    async (_name, place) => {
+      const view = withSecond();
+
+      serveObjects(view);
+
+      const { rerender } = render(place(view));
+
+      await settle();
+      act(() => builtOf(KIND).items.replace([]));
+      await settle();
+      expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+
+      rerender(place(view, SECOND));
+      // The spinner of its own reads, at once.
+      expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+      expect(screen.queryByTestId("capi-control-plane-details-view")).toBeNull();
+      expect(screen.getByTestId("capi-details-spinner")).toBeDefined();
+      await settle();
+      expect(screen.getByTestId("capi-control-plane-details-view")).toBeDefined();
+      expect(screen.getByTestId("capi-control-plane-place-cluster").textContent).toContain("Cluster");
+    },
+  );
+
+  it.each(places)(
+    "shows the error view of the host in %s when its details throw, and the details of another control plane once it is opened, the boundary being keyed by the address",
+    async (_name, place) => {
+      const view = withSecond();
+      const actual = vi.mocked(controlPlaneDetailsOf).getMockImplementation();
+      const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const boundaries = () => [...document.querySelectorAll(".ErrorBoundary")].map((each) => each.textContent);
+
+      if (actual === undefined) throw new Error("The mock of the details draws nothing.");
+      onTestFinished(() => {
+        vi.mocked(controlPlaneDetailsOf).mockImplementation(actual);
+        written.mockRestore();
+      });
+      vi.mocked(controlPlaneDetailsOf).mockImplementation((input) => {
+        if (input.row.object.metadata.name !== SECOND) throw new Error("the details broke");
+        return actual(input);
+      });
+      serveObjects(view);
+
+      const { rerender } = render(place(view));
+
+      await settle();
+      expect(boundaries()).toHaveLength(1);
+      expect(boundaries()[0]).toContain("the details broke");
+
+      rerender(place(view, SECOND));
+      await settle();
+      expect(boundaries()).toEqual([]);
+      expect(screen.getByTestId("capi-control-plane-details-view")).toBeDefined();
+    },
+  );
+
+  it("leaves the other sections of the panel when one breaks", async () => {
+    const item = Renderer.Component.DrawerItem;
+    const draw = item.getMockImplementation();
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const view = viewOf("healthy");
+
+    onTestFinished(() => {
+      if (draw !== undefined) item.mockImplementation(draw);
+      written.mockRestore();
+    });
+    item.mockImplementation((props) => {
+      if (props.name === "Strategy") throw new Error("the section broke");
+      return draw?.(props) ?? null;
+    });
+    serveObjects(view);
+    render(panelOf(view));
+    await settle();
+
+    expect(screen.queryAllByText("Error: the section broke").map((each) => each.className)).toEqual(["ErrorBoundary"]);
+    expect(sectionIds()).toEqual(ON_PAGE.slice(1).filter((id) => id !== "capi-control-plane-section-rollout"));
   });
 });

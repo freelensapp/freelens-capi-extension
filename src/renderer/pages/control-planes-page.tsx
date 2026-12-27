@@ -29,14 +29,15 @@
 // when the host registers the API of a kind that it reads (AGENTS.md, "Rules That Fail Silently").
 //
 // The page has one parameter, `details`, which holds `<group>/<Kind>/<namespace>/<name>` of the control plane whose
-// details are open, since two rows of a namespace can share a name (P7), or of a KubeadmControlPlaneTemplate, which
-// is no row, whose details read that one template by its name, with one `get` and no store of the page (P13, P15):
-// the list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (SPEC-0004,
-// P13), a button that names a template sets it too, and closing the details clears it; the details are a drawer over
-// the list (SPEC-0004, P15), which reads the templates of the infrastructure machines that the KubeadmControlPlanes
-// name, through the same subscription; no cell of the list shows one. The parameter `cluster` comes with the
-// seventh, with its chip. The page publishes no reads: they would serve the panel in the details of the host, which
-// the sixth registers.
+// details are open, since two rows of a namespace can share a name (P7), or of a KubeadmControlPlaneTemplate, which is
+// no row, whose details read that one template by its name, with one `get` and no store of the page (P13, P15): the
+// list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (SPEC-0004, P13), a
+// button that names a template sets it too, and closing the details clears it; the details are a drawer over the list
+// (SPEC-0004, P15), which reads the templates of the infrastructure machines that the KubeadmControlPlanes name,
+// through the same subscription; no cell of the list shows one. The parameter `cluster` comes with the seventh, with
+// its chip. The details of a KubeadmControlPlane whose namespace the page does not read, or reads with a kind that it
+// does not follow, read it through stores of their own (P15); and the page publishes its reads while it is mounted, for
+// the panel of a KubeadmControlPlane in the details of the host.
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`: the head of a column, the four cases before the
 // list, the words of the Empty state, the customizer of the header, the model of the list and the effects of its reads,
@@ -44,7 +45,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CLUSTER_DEFINITION } from "../../common/views/availability";
 import { versionRanks } from "../../common/views/cluster-cells";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
@@ -57,6 +58,7 @@ import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { NoticeView } from "../components/notice";
 import { ControlPlaneDetailsDrawer, controlPlaneDrawerStateOf } from "../details/control-plane-details-drawer";
+import { publishPageSource, readsNamespace } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { controlPlanePageKinds, storeOfModel } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
@@ -85,11 +87,19 @@ import type { Common } from "@freelensapp/extensions";
 
 import type { ReactElement } from "react";
 
-import type { KubeObjectData } from "../../common/status/index";
+import type { ClusterObject, KubeObjectData } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
-import type { ContextObjects, ControlPlaneRow, KindObjects } from "../../common/views/context";
+import type {
+  ContextIndex,
+  ContextObjects,
+  ControlPlaneRow,
+  KindObjects,
+  ProviderKindObjects,
+} from "../../common/views/context";
 import type { ControlPlaneRowCells } from "../../common/views/control-plane-cells";
-import type { Notice, ReadsState, RowSource } from "../../common/views/read-state";
+import type { KindDescriptor, Notice, ReadsState, RowSource } from "../../common/views/read-state";
+import type { ControlPlaneSource } from "../details/control-plane-details-drawer";
+import type { DefinitionReads } from "../reads/definitions";
 import type { ControlPlanePageKinds, PageStore, ProviderKind, ReadKind } from "../reads/page-stores";
 import type { NotListed } from "./kind-list";
 
@@ -201,6 +211,70 @@ function contextObjectsOf(reads: ReadsState, kinds: ControlPlanePageKinds): Cont
   };
 }
 
+// What the page keeps for its mount, over the store of the Clusters, that of its layout (`kind-list.tsx`).
+type ControlPlaneListModel = KindListModel<Cluster>;
+
+// The kinds that the page reads, from the Clusters and the KubeadmControlPlanes of the namespaces that it has loaded. In
+// the render: the host makes the store of a kind of a definition when it is first asked for it, which a derivation of
+// mobx may not do.
+function kindsOf(model: ControlPlaneListModel): ControlPlanePageKinds {
+  return controlPlanePageKinds(
+    model.items as unknown as readonly KubeObjectData[],
+    model.loadedOf(storeOfModel(KubeadmControlPlane)) as unknown as readonly KubeObjectData[],
+    model.store,
+    model.definitions,
+  );
+}
+
+// The reads of the page, as the panel of a KubeadmControlPlane in the details of the host takes them (SPEC-0011, P15;
+// SPEC-0004, P31): the kinds of control plane and those of the templates that they name, with what every source gives. A
+// view tells whose reads a mounted page publishes by its members: the kinds of control plane of this page are its
+// `controlPlanes`, and it has none of the members of the pages of the other kinds.
+export class ControlPlanePageSource implements ControlPlaneSource {
+  readonly #model: ControlPlaneListModel;
+
+  constructor(model: ControlPlaneListModel) {
+    this.#model = model;
+  }
+
+  get reads(): ReadsState {
+    return this.#model.reads.state;
+  }
+
+  get definitions(): DefinitionReads {
+    return this.#model.definitions;
+  }
+
+  clusters(): KindObjects<ClusterObject> {
+    return objectsOf(kindsOf(this.#model).clusters);
+  }
+
+  controlPlanes(): ReadonlyMap<string, ProviderKindObjects> {
+    return providerObjectsOf(kindsOf(this.#model).controlPlanes);
+  }
+
+  providerObjects(): ReadonlyMap<string, ProviderKindObjects> {
+    return providerObjectsOf(kindsOf(this.#model).templates);
+  }
+
+  objects(): ContextObjects {
+    return contextObjectsOf(this.reads, kindsOf(this.#model));
+  }
+
+  // The indexes that the list builds, once for each change of what they read, and not again for the details.
+  index(): ContextIndex {
+    return this.#model.indexOf(this.objects());
+  }
+
+  // The Clusters first, whose store, that of the layout, `noticeKindsOf` leaves out: a view asks of every kind whether the
+  // page follows it.
+  kinds(): (KindDescriptor & { readonly key: string })[] {
+    const kinds = kindsOf(this.#model);
+
+    return [{ ...kinds.clusters, key: this.#model.key }, ...noticeKindsOf(kinds, this.#model.store)];
+  }
+}
+
 // The key under which the reads of the page follow a kind, undefined while it has no store.
 function keyOf({ store }: ReadKind): string | undefined {
   return store === undefined ? undefined : storeKey(store);
@@ -306,14 +380,10 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
   // What the page keeps for its mount (`kind-list.tsx`), over the store of the layout: its items are here the Clusters
   // that name the control planes, and not the rows, whose number the page gives it for the header of the layout.
   const [model] = useState(() => new KindListModel<Cluster>(clusterStore));
+  const [source] = useState(() => new ControlPlanePageSource(model));
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
-  const kinds = controlPlanePageKinds(
-    model.items as unknown as readonly KubeObjectData[],
-    model.loadedOf(storeOfModel(KubeadmControlPlane)) as unknown as readonly KubeObjectData[],
-    clusterStore,
-    model.definitions,
-  );
+  const kinds = kindsOf(model);
   const { referenceIds, stores } = kinds;
   // The key of the layout: the set of its stores, each by its identity, so that rows that change their order mount
   // nothing again (SPEC-0004, P19).
@@ -380,8 +450,10 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
 
     [...names].find((name) => name.dataset.capiControlPlane === value)?.focus();
   };
-  const drawerState = controlPlaneDrawerStateOf(address, { kinds, kubeadm, index }, (value) =>
-    [...rows.values()].find((row) => row.address === value),
+  const drawerState = controlPlaneDrawerStateOf(
+    address,
+    { kinds, kubeadm, index, readsNamespace: (namespace) => readsNamespace(source, namespace) },
+    (value) => [...rows.values()].find((row) => row.address === value),
   );
 
   // The model is evaluated again at the earliest time that a result of a row names; the control plane of the details is
@@ -394,6 +466,10 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
       now,
     ),
   });
+
+  // The panel of a KubeadmControlPlane in the details of the host takes the reads of the page while the page is mounted
+  // (SPEC-0011, P15).
+  useEffect(() => publishPageSource(source), [source]);
 
   // The sorting of the columns (SPEC-0011, "The list"; SPEC-0004, P28): the Cluster and the Kind by their pairs with
   // the name, and the Replicas by theirs, as the counters of the Clusters return arrays; a row whose marks of state
@@ -546,7 +622,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
         }}
       />
       {/* The details, from the row of the page and from what it read, the templates of the infrastructure machines among
-          them, which no cell of the list shows (SPEC-0011, "The reads"). */}
+          them, which no cell of the list shows (SPEC-0011, "The reads"), or over stores of their own (P15). */}
       <ControlPlaneDetailsDrawer
         address={address}
         state={drawerState}

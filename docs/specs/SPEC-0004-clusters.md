@@ -3389,7 +3389,8 @@ No question is open.
     the limit from about 123 namespaces by the same count, not measured. It is
     the host's to correct. And the details of a MachineDeployment, until the
     fourth pull request of SPEC-0009, those of a MachineSet, until its fifth,
-    those of a control plane, until the sixth of SPEC-0011, and those of a
+    those of a KubeadmControlPlane, until the sixth of SPEC-0011, those of a
+    control plane of another provider, until its seventh, and those of a
     ClusterClass, until the third of SPEC-0012, read the row of their page
     alone, and show what the page read once where it does not follow a kind,
     under the notice of the page;

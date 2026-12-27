@@ -19,6 +19,7 @@ import {
   isKubeadmControlPlane,
   isKubeadmControlPlaneTemplate,
   isTemplateKind,
+  kubeadmTemplateReferencesOf,
   machinePoolObjectReferencesOf,
   machineReferencesOf,
   objectReferenceOf,
@@ -362,6 +363,43 @@ describe("the KubeadmControlPlaneTemplate (SPEC-0011, P7, P13)", () => {
     ["controlplane.cluster.x-k8s.io", "KamajiControlPlaneTemplate"],
   ])("is not %s %s", (group, kind) => {
     expect(isKubeadmControlPlaneTemplate(group, kind)).toBe(false);
+  });
+});
+
+describe("the template of a KubeadmControlPlane whose object its page and its details read (SPEC-0011, P13, P15)", () => {
+  const [controlPlane] = (fixtureSet("healthy") as unknown as KubeObjectData[]).filter(
+    (object) => object.kind === "KubeadmControlPlane",
+  );
+  const naming = (infrastructureRef: Record<string, string> | undefined): KubeObjectData => ({
+    ...controlPlane,
+    spec: { machineTemplate: { spec: infrastructureRef === undefined ? {} : { infrastructureRef } } },
+  });
+
+  it("is the template of its infrastructure machines", () => {
+    expect(kubeadmTemplateReferencesOf(controlPlane).map(({ from: _from, ...entry }) => entry)).toEqual([
+      {
+        field: "spec.machineTemplate.spec.infrastructureRef",
+        role: "template",
+        reference: {
+          apiGroup: "infrastructure.cluster.x-k8s.io",
+          kind: "DevMachineTemplate",
+          name: "freelens-capi-healthy-rclml",
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ["a template of Cluster API", { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfigTemplate", name: "a" }],
+    [
+      "a template of a control plane",
+      { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlaneTemplate", name: "a" },
+    ],
+    ["a MachineSet", { apiGroup: "cluster.x-k8s.io", kind: "MachineSet", name: "a" }],
+    ["a kind that is no template", { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachine", name: "a" }],
+    ["nothing", undefined],
+  ])("is none for a reference to %s", (_what, reference) => {
+    expect(kubeadmTemplateReferencesOf(naming(reference))).toEqual([]);
   });
 });
 
