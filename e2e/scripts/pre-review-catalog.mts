@@ -2221,8 +2221,10 @@ export function placeEnds(
 // SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 6, 9), the page of the health checks and its entry of
 // the sidebar (SPEC-0013, P1) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2, 5), the
 // page of the ClusterResourceSets and its entry of the sidebar until the third of SPEC-0014, which brings the rest of
-// theirs (SPEC-0014, "Pull requests", 2, 3), the page of the IP addresses and its entry of the sidebar until the fifth
-// of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 5), and the page of the providers and its entry of
+// theirs (SPEC-0014, "Pull requests", 2, 3), the page of the IP addresses, its entry of the sidebar and the panels of the IPAddressClaims and of the IPAddresses in
+// the details of the host (SPEC-0015, P7) until the fifth
+// of SPEC-0015, which brings theirs (SPEC-0015, "Pull
+// requests", 2, 3, 5), and the page of the providers and its entry of
 // the sidebar (SPEC-0016, P12) until the fourth pull request of SPEC-0016, which brings theirs (SPEC-0016, "Pull
 // requests", 2, 4).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
@@ -2251,6 +2253,8 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPageMenus cluster-resource-sets under cluster-api": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPages ip-addresses": IP_ADDRESSES_PENDING,
   "clusterPageMenus ip-addresses under cluster-api": IP_ADDRESSES_PENDING,
+  "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2": IP_ADDRESSES_PENDING,
+  "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2": IP_ADDRESSES_PENDING,
   "clusterPages providers": PROVIDERS_PENDING,
   "clusterPageMenus providers under cluster-api": PROVIDERS_PENDING,
 };

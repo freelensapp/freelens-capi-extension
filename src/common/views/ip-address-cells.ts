@@ -29,11 +29,24 @@ import type { JoinedKind } from "./joined-kinds";
 const LAST = "\uffff";
 
 // The two kinds that a row joins to its claim.
-const MACHINES: JoinedKind = { kind: "Machine", noun: "Machines", resource: "machines", group: "cluster.x-k8s.io" };
-const ADDRESSES: JoinedKind = {
+export const MACHINES: JoinedKind = {
+  kind: "Machine",
+  noun: "Machines",
+  resource: "machines",
+  group: "cluster.x-k8s.io",
+};
+export const ADDRESSES: JoinedKind = {
   kind: "IPAddress",
   noun: "IPAddresses",
   resource: "ipaddresses",
+  group: "ipam.cluster.x-k8s.io",
+};
+
+// The IPAddressClaims, which the details of an IPAddress join to it (P7).
+export const CLAIMS: JoinedKind = {
+  kind: "IPAddressClaim",
+  noun: "IPAddressClaims",
+  resource: "ipaddressclaims",
   group: "ipam.cluster.x-k8s.io",
 };
 
@@ -113,8 +126,12 @@ export interface ClaimPoolCell {
 }
 
 // Why a pool is text (P4): in words of its own where those of the other references speak of a contract label, which a
-// pool may lack, or of the namespace of a Cluster, which a claim may not name.
-function unreadPoolWords(name: string, read: Extract<ClaimPool["read"], { readonly state: "unread" }>): string[] {
+// pool may lack, or of the namespace of a Cluster, which a claim may not name. The messages of the answers of the
+// cluster come after them, for the details one by one (P7).
+export function unreadPoolWords(
+  name: string,
+  read: Extract<ClaimPool["read"], { readonly state: "unread" }>,
+): string[] {
   const { reason } = read;
 
   switch (reason) {
@@ -137,7 +154,11 @@ function unreadPoolWords(name: string, read: Extract<ClaimPool["read"], { readon
 }
 
 export function poolCell(row: IPAddressClaimRow): ClaimPoolCell {
-  const { group, kind, name, read } = row.pool;
+  return poolCellOf(row.pool);
+}
+
+// The same of a pool alone, that of a claim or of an address (P7).
+export function poolCellOf({ group, kind, name, read }: ClaimPool): ClaimPoolCell {
   const selfLink =
     read.state === "found"
       ? textOf(metadataOf(read.object)?.selfLink)
@@ -243,24 +264,21 @@ function statusLine(text: string, quoted: StatusCell["lines"] = []): ClaimStatus
   return { text, lines, reported: true, none: undefined, sort: text };
 }
 
-// The four lines in the order of the spec, of which the first, the third and the fourth say why a claim waits, and only
-// while it does; "not found" is said of a Cluster and of a pool whose kind was read in the namespace of the claim alone.
-export function statusCell(row: IPAddressClaimRow): ClaimStatusCell {
+// The line that says why a claim waits, the first, the third or the fourth of the spec, which a view writes only while
+// the claim waits; undefined for one whose own `Ready` says it, the second, or of which nothing says it. "Not found" is
+// said of a Cluster and of a pool whose kind was read in the namespace of the claim alone.
+export function waitingLine(row: IPAddressClaimRow): ClaimStatusCell | undefined {
   const { conditions, clusterName, pool } = row;
-  const waits = isWaiting(row);
 
-  if (waits && row.cluster === "not-found" && clusterName !== undefined) {
+  if (!isWaiting(row)) return undefined;
+  if (row.cluster === "not-found" && clusterName !== undefined) {
     return statusLine(IP_ADDRESS_WORDS.clusterNotFound(clusterName));
   }
-
-  const ready = conditionStatusCell(conditions, "Ready");
-
-  if (ready.reported) return { ...ready, none: undefined, sort: ready.text === "N/A" ? LAST : ready.text };
-
-  if (waits && pool.read.state === "unread" && pool.read.reason === "not-found") {
+  if (conditionStatusCell(conditions, "Ready").reported) return undefined;
+  if (pool.read.state === "unread" && pool.read.reason === "not-found") {
     return statusLine(IP_ADDRESS_WORDS.poolNotFound(pool.name));
   }
-  if (waits && pool.read.state === "found" && pool.read.conditions.state === "read") {
+  if (pool.read.state === "found" && pool.read.conditions.state === "read") {
     const poolReady = pool.read.conditions.conditions.find((condition) => condition.type === "Ready");
 
     if (poolReady !== undefined && poolReady.status !== "True") {
@@ -273,6 +291,18 @@ export function statusCell(row: IPAddressClaimRow): ClaimStatusCell {
       );
     }
   }
+  return undefined;
+}
+
+// The first line that holds, in the order of the spec.
+export function statusCell(row: IPAddressClaimRow): ClaimStatusCell {
+  const waiting = waitingLine(row);
+
+  if (waiting !== undefined) return waiting;
+
+  const ready = conditionStatusCell(row.conditions, "Ready");
+
+  if (ready.reported) return { ...ready, none: undefined, sort: ready.text === "N/A" ? LAST : ready.text };
   return { text: "N/A", lines: [], reported: false, none: IP_ADDRESS_WORDS.noReady, sort: LAST };
 }
 

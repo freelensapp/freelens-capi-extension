@@ -39,6 +39,7 @@ import { MachineHealthChecksPage } from "../pages/machine-health-checks-page-v1b
 import { ClusterClassPanel } from "./cluster-class-details";
 import { ClusterPanel, ProviderDoor } from "./cluster-details-v1beta2";
 import { ControlPlanePanel } from "./control-plane-details-drawer";
+import { IPAddressClaimPanel } from "./ip-address-details";
 import { MachineDeploymentPanel } from "./machine-deployment-details";
 import { MachinePanel } from "./machine-details";
 import { MachineHealthCheckPanel } from "./machine-health-check-details";
@@ -159,6 +160,7 @@ describe("the link beside the cause Controller not available (SPEC-0016, P14)", 
     ["KubeadmControlPlane", "healthy", "control-plane-kubeadm", ControlPlanePanel],
     ["ClusterClass", "healthy", "cluster-api", ClusterClassPanel],
     ["MachineHealthCheck", "health-check-states", "cluster-api", MachineHealthCheckPanel],
+    ["IPAddressClaim", "ip-addresses", "ipam-example", IPAddressClaimPanel],
   ];
 
   it.each(PANELS)("opens the provider from the panel of a %s, once for a click", async (kind, state, label, Panel) => {
@@ -182,7 +184,7 @@ describe("the link beside the cause Controller not available (SPEC-0016, P14)", 
     expect(outside).not.toHaveBeenCalled();
   });
 
-  // The kinds whose details open over the list of their page alone, by the address of an object.
+  // The details over the list of a page, by the address of an object.
   const [CLAIM] = fixtureSet("ip-addresses")
     .filter((object) => object.kind === "IPAddressClaim")
     .map((object) => `${object.metadata.namespace}/${object.metadata.name}`);
@@ -363,7 +365,7 @@ describe("the views that build the links of their messages (SPEC-0016, P14)", ()
         "details/cluster-details-v1beta2.tsx",
         "details/cluster-resource-set-details-drawer.tsx",
         "details/control-plane-details-drawer.tsx",
-        "details/ip-address-claim-details-drawer.tsx",
+        "details/ip-address-details.tsx",
         "details/kind-details-drawer.tsx",
         "details/machine-deployment-details.tsx",
         "details/machine-details.tsx",

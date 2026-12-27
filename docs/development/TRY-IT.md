@@ -311,7 +311,9 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    of each state shows what that state holds: the objects not found of
    `deleting`, the Paused of `paused`, the remediation of `remediation`, and,
    in `no-status`, an IPAddressClaim of the Cluster and its address under Other
-   objects.
+   objects. The details of that claim show its pool, a link to the details of
+   Freelens whose tooltip says that the tree does not read the pool, and its
+   address, a button that selects the node of the IPAddress.
 
 ## Walk through the Machines
 

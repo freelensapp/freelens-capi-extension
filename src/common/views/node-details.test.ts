@@ -30,6 +30,7 @@ import {
   healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
+  ipAddressRowOf,
   listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
@@ -45,6 +46,7 @@ import {
   controlPlaneTemplateActivities,
   healthCheckStatusSection,
   ipAddressClaimStatusSection,
+  ipAddressStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
   machineSetStatusSection,
@@ -75,21 +77,21 @@ import type {
 } from "./context";
 import type { ControlPlaneOfNode, Fact, MachinePoolOfNode, NodeDetails, NodeDetailsInputs } from "./node-details";
 import type { ReadFailure } from "./read-state";
-import type { ResolvedReference } from "./references";
+import type { ResolvedPool, ResolvedReference } from "./references";
 
 // The cases of SPEC-0005, "Tests", "Unit", `node-details.test.ts` (P17, P20): the sections of each kind, shown or
 // hidden; the place of a node and the field that found it, and the reason of each case under Other objects; the
 // owners as links to their nodes, and an owner that the tree does not hold as text; the subjects of a message as links
 // to their nodes, whatever the number of their kind; the templates of an object as links to their rows; the phase with
-// its remark for a Machine and a MachinePool, and with none for a MachineDeployment; the pool of a claim as text with
-// its role; the reason of an object under the row of an
-// owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
+// its remark for a Machine and a MachinePool, and with none for a MachineDeployment; the pool and the address of a
+// claim and of an address, in the sections of their details (SPEC-0015, P7); the reason of an object under the row of
+// an owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
 // presence alone they say; and the names of the variables and of the patches of the class, with none of their values.
 // And those of a MachinePool, whose sections are those that every view of one shares (SPEC-0010, P1): what its node
-// gives them, and its Status section; and those of a KubeadmControlPlane, of a MachineDeployment and of a MachineSet, by
-// the same rule (SPEC-0011, P5; SPEC-0009, P7), as is that of a MachineHealthCheck (SPEC-0013, P6). Last, the activities of a KubeadmControlPlaneTemplate, which is no node
-// of the tree (SPEC-0011, P13). A value that the fixtures do not hold is written by the case into a copy of a fixture,
-// which the case says.
+// gives them, and its Status section; and those of a KubeadmControlPlane, of a MachineDeployment and of a MachineSet,
+// by the same rule (SPEC-0011, P5; SPEC-0009, P7), as is that of a MachineHealthCheck (SPEC-0013, P6). Last, the
+// activities of a KubeadmControlPlaneTemplate, which is no node of the tree (SPEC-0011, P13). A value that the fixtures
+// do not hold is written by the case into a copy of a fixture, which the case says.
 
 interface Writable {
   apiVersion: string;
@@ -384,9 +386,6 @@ describe("the metadata of a node (P5, P20)", () => {
     expect(details.metadata?.owners).toEqual([
       { kind: "AddressPool", name: "freelens-capi-no-status", node: undefined },
     ]);
-    expect(factOf(details, "Address")).toMatchObject({ text: "10.0.0.10" });
-    expect(factOf(details, "Prefix")).toMatchObject({ text: "24" });
-    expect(factOf(details, "Gateway")).toMatchObject({ text: "10.0.0.1" });
   });
 
   it("give the annotations of the kinds of P20 in a row of their own, the one that kubectl apply writes left out and its presence said", () => {
@@ -1589,8 +1588,33 @@ describe("the facts of each kind (P17)", () => {
     });
   });
 
-  it("of an IPAddressClaim: its pool as text with its role, its group in the tooltip, and its IPAddress as a link", () => {
-    const objects = setOf("healthy");
+  // The claim and the address of `no-status` in the namespace of `healthy`, the claim naming its Cluster and the address.
+  const CLAIM_NODE = "ipam.cluster.x-k8s.io/IPAddressClaim/freelens-capi-no-status";
+  const ADDRESS_NODE = "ipam.cluster.x-k8s.io/IPAddress/freelens-capi-no-status";
+  const POOL_KIND = "ipam.test-environment.freelens.app/AddressPool";
+  // The link rests on the definition alone, and the tree says so and shows no health.
+  const POOL_OF_NODE = {
+    kind: "AddressPool",
+    name: "freelens-capi-no-status",
+    group: "ipam.test-environment.freelens.app",
+    cell: {
+      text: "AddressPool freelens-capi-no-status",
+      pending: false,
+      selfLink: `/apis/ipam.test-environment.freelens.app/v1alpha1/namespaces/${HEALTHY}/addresspools/freelens-capi-no-status`,
+      tooltip: [
+        "ipam.test-environment.freelens.app",
+        "The link rests on the definition of its kind: the tree does not read the pool.",
+      ],
+      sort: ["AddressPool", "freelens-capi-no-status"],
+    },
+    read: undefined,
+    unread: undefined,
+  };
+
+  function claimView(
+    change: (claim: Writable, address: Writable) => void = () => undefined,
+    options: TreeSourceOptions = {},
+  ): View {
     const [claim, address] = ["IPAddressClaim", "IPAddress"].map((kind) =>
       structuredClone(named(setOf("no-status"), kind)),
     );
@@ -1598,25 +1622,109 @@ describe("the facts of each kind (P17)", () => {
     for (const object of [claim, address]) object.metadata.namespace = HEALTHY;
     claim.spec.clusterName = HEALTHY;
     claim.status = { addressRef: { name: "freelens-capi-no-status" } };
+    change(claim, address);
+    return viewOf([...setOf("healthy"), claim, address], HEALTHY, options);
+  }
 
-    const details = detailsOf(
-      viewOf([...objects, claim, address], HEALTHY),
-      "ipam.cluster.x-k8s.io/IPAddressClaim/freelens-capi-no-status",
+  it("of an IPAddressClaim: none, and its pool, a link by its definition, with its address and the node of it (SPEC-0015, P7)", () => {
+    const details = detailsOf(claimView(), CLAIM_NODE);
+
+    expect(details.facts).toEqual([]);
+    expect(details.ipam?.pool).toEqual(POOL_OF_NODE);
+    expect(details.ipam?.address).toMatchObject({
+      state: "found",
+      name: "freelens-capi-no-status",
+      text: "10.0.0.10/24",
+      gateway: "10.0.0.1",
+      family: "IPv4",
+    });
+    expect(details.ipam?.addressNode).toBe(ADDRESS_NODE);
+  });
+
+  it("of an IPAddress: the same two sections, with its own address and no node to open", () => {
+    const details = detailsOf(claimView(), ADDRESS_NODE);
+
+    expect(details.facts).toEqual([]);
+    expect(details.ipam).toMatchObject({ pool: POOL_OF_NODE, address: { state: "found", text: "10.0.0.10/24" } });
+    expect(details.ipam?.addressNode).toBeUndefined();
+    expect(detailsOf(stateView("healthy"), machine(WORKER)).ipam).toBeUndefined();
+  });
+
+  it("of an IPAddressClaim whose pool has no definition, or one that loads: its pool as text, with why or the spinner", () => {
+    const poolWith = (resolution: object) =>
+      detailsOf(claimView(undefined, { pools: { [POOL_KIND]: resolution as ResolvedPool } }), CLAIM_NODE).ipam?.pool
+        .cell;
+    const reference = { apiGroup: "ipam.test-environment.freelens.app", kind: "AddressPool", name: "x" };
+
+    expect(poolWith({ state: "unresolved", reference, reason: "not-served", failure: undefined })).toMatchObject({
+      pending: false,
+      selfLink: undefined,
+      tooltip: [reference.apiGroup, "Not read. This cluster serves no such kind."],
+    });
+    expect(poolWith({ state: "pending", reference })).toMatchObject({ pending: true, selfLink: undefined });
+  });
+
+  it("of an IPAddressClaim with no address, with one that is not there, or whose IPAddresses were not read: what its own details say, and no node", () => {
+    const addressWith = (change: (claim: Writable, address: Writable) => void, options: TreeSourceOptions = {}) => {
+      const { ipam } = detailsOf(claimView(change, options), CLAIM_NODE);
+
+      expect(ipam?.addressNode).toBeUndefined();
+      return ipam?.address;
+    };
+    // The address of the set names the claim and has no controller, so that the claim does not own it (P8).
+    const none = (claim: Writable) => {
+      claim.status = undefined;
+    };
+
+    expect(addressWith(none)).toMatchObject({ state: "none", text: "No address yet" });
+    expect(
+      addressWith((claim) => {
+        claim.status = { addressRef: { name: "missing" } };
+      }),
+    ).toMatchObject({ state: "none", text: "IPAddress missing not found" });
+    expect(
+      addressWith(none, { failures: { "ipam.cluster.x-k8s.io/IPAddress": [{ refused: true, message: "forbidden" }] } }),
+    ).toMatchObject({
+      state: "unread",
+      text: "Not read.",
+      refused: {
+        messages: ["forbidden"],
+        permission: "get, list and watch on ipaddresses of ipam.cluster.x-k8s.io",
+      },
+    });
+  });
+
+  it("of an IPAddressClaim that names no address and that controls one: that address, by its owner reference (SPEC-0015, P8)", () => {
+    const { ipam } = detailsOf(
+      claimView((claim, address) => {
+        claim.status = undefined;
+        address.metadata.ownerReferences = [
+          { apiVersion: claim.apiVersion, kind: claim.kind, name: claim.metadata.name, controller: true },
+        ];
+      }),
+      CLAIM_NODE,
     );
 
-    expect(factOf(details, "Pool")).toEqual({
-      name: "Pool",
-      form: "text",
-      text: "AddressPool freelens-capi-no-status, IPAM pool",
-      tooltip: "ipam.test-environment.freelens.app",
+    expect([ipam?.address.state, ipam?.addressNode]).toEqual(["found", ADDRESS_NODE]);
+  });
+
+  it("of an IPAddressClaim: a note that the definition of its pool names no provider, never that it was not read when it was", () => {
+    const notesWith = (options: TreeSourceOptions) =>
+      detailsOf(claimView(undefined, options), CLAIM_NODE).status?.notes;
+    const reference = { apiGroup: "ipam.test-environment.freelens.app", kind: "AddressPool", name: "x" };
+    const noProvider =
+      "The definition of its pool names no provider, so whether the controller of that provider is available is not known.";
+    const notRead = "Not read, so not given to the status model: the provider of its definition.";
+
+    expect(notesWith({})).toContain(noProvider);
+    expect(notesWith({})).not.toContain(notRead);
+
+    const refused = notesWith({
+      pools: { [POOL_KIND]: { state: "unresolved", reference, reason: "definition-refused", failure: REFUSED } },
     });
-    expect(factOf(details, "IPAddress")).toEqual({
-      name: "IPAddress",
-      form: "links",
-      links: [
-        { node: "ipam.cluster.x-k8s.io/IPAddress/freelens-capi-no-status", text: "IPAddress freelens-capi-no-status" },
-      ],
-    });
+
+    expect(refused).toContain(notRead);
+    expect(refused).not.toContain(noProvider);
   });
 
   it("of the ClusterClass: none, and its row, with the Cluster of the tree as its only Cluster (SPEC-0012, P7)", () => {
@@ -2094,6 +2202,33 @@ describe("the Status section of an IPAddressClaim, from its row (SPEC-0015, P7, 
     expect(section.phase).toBeUndefined();
   });
 
+  it("says of a claim that waits that it waits for an address, since when, and the line that says why, and of its own Ready nothing twice (P2, P6, P7)", () => {
+    const waitOf = (name: string) => {
+      const [activity, ...others] = sectionOf(name).activities;
+
+      expect(others, name).toEqual([]);
+      expect(activity, name).toMatchObject({ name: "Provisioning", since: { state: "written" } });
+      return [activity.remark, activity.lines?.map((line) => line.text)];
+    };
+    const waiting = "Waiting for an address";
+
+    expect(waitOf("waiting")).toEqual([waiting, undefined]);
+    expect(waitOf("no-pool")).toEqual([waiting, ["Pool gone not found"]]);
+    expect(waitOf("pool-not-ready")).toEqual([
+      waiting,
+      ["Pool not-ready not ready: The range of the pool has no prefix"],
+    ]);
+    expect(waitOf("cluster-gone")).toEqual([
+      waiting,
+      ["Cluster freelens-capi-gone not found: the provider does not serve this claim"],
+    ]);
+    // Its Ready is the summary of the section, with its message.
+    expect(waitOf("exhausted")).toEqual([waiting, undefined]);
+    // One that is served or that is deleting waits for nothing.
+    expect(sectionOf("fulfilled").activities).toEqual([]);
+    expect(sectionOf("deleting").activities.map(({ remark }) => remark)).toEqual([undefined]);
+  });
+
   it("says, with no Ready, that the health rests on the IPAddress that the claim names, or that there is none yet", () => {
     const named = sectionOf("no-condition");
     const waiting = sectionOf("waiting");
@@ -2104,6 +2239,28 @@ describe("the Status section of an IPAddressClaim, from its row (SPEC-0015, P7, 
       undefined,
     ]);
     expect([waiting.health.mark?.word, waiting.restsOn.text]).toEqual(["Unknown", "No address yet"]);
+  });
+
+  it("says that the claim names no IPAddress, and not that there is none, for one that controls an address without naming it and while the IPAddresses are not read (P8)", () => {
+    const controlling = sectionOf("no-condition", (objects) => {
+      (named(objects, "IPAddressClaim", "no-condition") as { status?: unknown }).status = undefined;
+    });
+
+    expect([controlling.health.mark?.word, controlling.restsOn.text]).toEqual([
+      "Unknown",
+      "The claim names no IPAddress",
+    ]);
+    for (const options of [{ held: ["addresses"] }, { pending: ["addresses"] }] as const) {
+      expect(sectionOf("waiting", undefined, options).restsOn.text).toBe("The claim names no IPAddress");
+    }
+  });
+
+  it("notes that its Cluster was not read only when it was not, and never of one that is not there", () => {
+    const notRead = "Not read, so not given to the status model: its Cluster.";
+
+    // Its Cluster was looked for in a namespace that was read.
+    expect(sectionOf("cluster-gone").notes.filter((note) => note === notRead)).toEqual([]);
+    expect(sectionOf("cluster-gone", undefined, { held: ["clusters"] }).notes).toContain(notRead);
   });
 
   it("notes that the definition of the pool names no provider only when it was read, else that the provider was not read", () => {
@@ -2230,6 +2387,40 @@ describe("the Status section of a ClusterResourceSet, from its row (SPEC-0014, T
 
     expect(text).not.toContain("never-shown");
     expect(text).not.toContain("sha256");
+  });
+});
+
+describe("the Status section of an IPAddress, from its row (SPEC-0015, P7, Status)", () => {
+  function sectionOf(
+    change: (address: Writable) => void = () => {},
+    options: Parameters<typeof ipamObjectsOf>[1] = {},
+  ) {
+    const objects = setOf("ip-addresses");
+    const address = named(objects, "IPAddress", "fulfilled");
+
+    change(address);
+
+    const index = indexContext(ipamObjectsOf(objects as unknown as KubeObjectData[], options));
+
+    return ipAddressStatusSection(
+      ipAddressRowOf(index, address as unknown as KubeObjectData, CAPTURE, new StatusMemo()),
+    );
+  }
+
+  it("is left out of an address that is not deleting, which has no health", () => {
+    expect(sectionOf()).toBeUndefined();
+  });
+
+  it("says of one that is deleting since when, with no health, no summary and no note", () => {
+    const section = sectionOf((address) => {
+      address.metadata.deletionTimestamp = at(-30);
+    });
+
+    expect(section).toMatchObject({ pending: false, health: { mark: undefined }, issues: [], notes: [] });
+    expect(section?.activities).toMatchObject([
+      { name: "Deleting", since: { state: "written", text: at(-30) }, pause: undefined },
+    ]);
+    expect([section?.summary, section?.phase, section?.failure]).toEqual([undefined, undefined, undefined]);
   });
 });
 

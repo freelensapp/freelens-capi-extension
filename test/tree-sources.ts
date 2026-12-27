@@ -6,7 +6,12 @@
 // one.
 
 import { NO_READS, reduceReads } from "../src/common/views/read-state";
-import { followedObjectsOf, followedReferencesOf, isClusterApiKind } from "../src/common/views/references";
+import {
+  followedObjectsOf,
+  followedReferencesOf,
+  isClusterApiKind,
+  poolReferenceOf,
+} from "../src/common/views/references";
 import { ROLE_WORDS } from "../src/common/views/words";
 import { CAPTURE } from "./fixture-sets";
 
@@ -16,7 +21,7 @@ import type { ClusterTree, TreeNode } from "../src/common/views/cluster-tree";
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
 import type { ProvidersObjects } from "../src/common/views/providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
-import type { ResolvedReference } from "../src/common/views/references";
+import type { ResolvedPool, ResolvedReference } from "../src/common/views/references";
 import type { TenantGate } from "../src/common/views/tenant";
 
 // The kinds that the tree reads through its models, by `group/kind`, with the plural of their API.
@@ -91,6 +96,9 @@ export interface TreeSourceOptions {
   readonly failures?: Readonly<Record<string, readonly ReadFailure[]>>;
   // The resolution of the references to a kind of a provider, resolved by default.
   readonly resolutions?: Readonly<Record<string, ResolvedReference>>;
+  // The resolution of the kinds of pool that the claims and the addresses name, by `group/kind`, in the place of that of
+  // a kind with a namespace whose definition names no provider, as those of the fixtures (SPEC-0015, P7).
+  readonly pools?: Readonly<Record<string, ResolvedPool>>;
   // The kinds that the cluster does not serve, which have no store.
   readonly notServed?: readonly string[];
   // The namespace in which the reads of the tree read the ClusterClasses, that of the Cluster by default.
@@ -175,6 +183,34 @@ function providerKinds(
     }).flatMap(({ object, controlPlane: contract }) => followedReferencesOf(object, contract)),
   );
   return { cluster, tree };
+}
+
+// The definitions of the kinds of pool that the claims and the addresses name, as the read of the tree gives them, none of
+// a kind of Cluster API.
+function poolDefinitions(objects: readonly KubeObjectData[], options: TreeSourceOptions): Map<string, ResolvedPool> {
+  const pools = new Map<string, ResolvedPool>();
+
+  for (const object of objects.filter(({ kind }) => kind === "IPAddressClaim" || kind === "IPAddress")) {
+    const reference = poolReferenceOf(object);
+
+    if (reference === undefined || isClusterApiKind(reference.apiGroup, reference.kind)) continue;
+
+    const { apiGroup, kind } = reference;
+
+    pools.set(
+      `${apiGroup}/${kind}`,
+      options.pools?.[`${apiGroup}/${kind}`] ?? {
+        state: "resolved",
+        reference,
+        apiVersion: `${apiGroup}/v1alpha1`,
+        plural: `${kind.toLowerCase()}s`,
+        contract: "v1beta2",
+        provider: undefined,
+        namespaced: true,
+      },
+    );
+  }
+  return pools;
 }
 
 export interface TreeSource {
@@ -273,6 +309,7 @@ export function treeSourceOf(objects: readonly KubeObjectData[], options: TreeSo
         clusterResourceSetBindings: of("addons.cluster.x-k8s.io/ClusterResourceSetBinding"),
         ipAddressClaims: of("ipam.cluster.x-k8s.io/IPAddressClaim"),
         ipAddresses: of("ipam.cluster.x-k8s.io/IPAddress"),
+        pools: poolDefinitions(objects, options),
         providers: new Map([...providers.tree].map(provider)),
       },
       ...(tenants === undefined

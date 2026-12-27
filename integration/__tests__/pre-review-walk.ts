@@ -1624,15 +1624,17 @@ export async function followReferences(
     // of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes active; the
     // tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved specs"), those of
     // a MachinePool (SPEC-0010, P14), those of a MachineDeployment and of a MachineSet (SPEC-0009, P9, P11), those of a
-    // ClusterClass (SPEC-0012, P9), and those of a control plane, whose kind the value names, as that of any provider
+    // ClusterClass (SPEC-0012, P9), those of an IPAddressClaim or of an IPAddress, which the parts of the value tell
+    // apart (SPEC-0015, P13), and those of a control plane, whose kind the value names, as that of any provider
     // (SPEC-0011, P7, P11), with what they read as they open for a KubeadmControlPlaneTemplate, whose title comes
     // before it (SPEC-0011, P15); and, by the address, the page of the Clusters, that of the Machines, of the
-    // MachineDeployments, of the MachineSets or of the MachinePools with its filter by a Cluster (SPEC-0008, P2;
-    // SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"), that of the Machines with its filter by an owner
-    // (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the Clusters with its filter by a
-    // ClusterClass (SPEC-0012, P4). The details of a MachineHealthCheck open by their title too, and its list with the
-    // filter by a Cluster by the address (SPEC-0013, P12); and the details of a provider by their drawer, and the page
-    // of a kind by its id (SPEC-0016, P14). A wait that ends with nothing is judged as it is.
+    // MachineDeployments, of the MachineSets, of the MachinePools or of the IP addresses with its filter by a Cluster
+    // (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0015, P13), that of the
+    // Machines with its filter by an owner (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the
+    // Clusters with its filter by a ClusterClass (SPEC-0012, P4). The details of a MachineHealthCheck open by their
+    // title too, and its list with the filter by a Cluster by the address (SPEC-0013, P12); and the details of a
+    // provider by their drawer, and the page of a kind by its id (SPEC-0016, P14). A wait that ends with nothing is
+    // judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -1654,6 +1656,8 @@ export async function followReferences(
           return moved && shown.title.startsWith("MachineSet: ");
         case "machine-health-check":
           return moved && shown.title.startsWith("MachineHealthCheck: ");
+        case "ip-address":
+          return moved && shown.title.startsWith(value.split("/").length === 3 ? "IPAddress: " : "IPAddressClaim: ");
         case "control-plane":
           return (
             moved &&

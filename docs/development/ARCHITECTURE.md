@@ -39,7 +39,10 @@ else:
   the bootstrap configs and their templates, the ClusterResourceSets and their
   bindings, and the IPAddressClaims and the IPAddresses, in the namespace of the
   Cluster, and its ClusterClass in the namespace that its class reference names
-  (SPEC-0005, P6); which of those ClusterResourceSets are of the Cluster is the
+  (SPEC-0005, P6); of the kinds of pool that the claims of the Cluster and the
+  addresses of its namespace name, the definitions alone, with no store of a
+  pool, for which the first rows do not wait (SPEC-0015, P7); which of those
+  ClusterResourceSets are of the Cluster is the
   answer of one function, `reachOf` of `src/common/views/add-on-reach.ts`
   (SPEC-0014, P5);
 - for the page of the Machines, through the stores of the host as the
@@ -289,17 +292,27 @@ else:
   each joined in the row of its claim, or said in a notice over the list when it
   is the address of none; the Machines, one of which names the owner of a claim
   as its infrastructure machine, and which no model of a claim takes; and the
-  pools that the claims name, of the kinds whose objects have a namespace, each
-  kind at the version of the next point, of which it reads the name, the
+  pools that the claims and the addresses name, of the kinds whose objects have
+  a namespace, each kind at the version of the next point, of which it reads the
+  name, the
   deletion and the conditions, and no field of the spec (SPEC-0015, "What the
   views read", P4, P5, P8, P9; `ipAddressPageKinds` of
   `src/renderer/reads/page-stores.ts`). A pool of a kind with no namespace is a
   link by its definition alone and is not read, until the fourth pull request of
   SPEC-0015 brings the reads of such kinds, and a kind of Cluster API, which is
-  no pool, is not read for a claim that names it as one. The page lists no
+  no pool, is not read for a claim that names it as one. Of the object that
+  controls a claim it reads the definition of the kind alone, for the link in
+  the details, and no object (SPEC-0015, P7). The page lists no
   MachineHealthCheck, since no rule of the model of a claim reads one, and no
   KubeadmConfig, and it reads no Secret. It holds the read of the providers as
   the page of the Clusters does (SPEC-0006, P20);
+- for the details of an IPAddressClaim or of an IPAddress whose namespace the
+  page does not read, or reads with a kind that is read once and not followed,
+  the same in that namespace alone, through stores of the extension's own, which
+  the host never holds: the IPAddressClaims, the IPAddresses, the Clusters, the
+  Machines and the pools that the claims and the addresses of that namespace
+  name, with the same definitions, and no other kind (SPEC-0015, P7, "What the
+  views read"; `src/renderer/reads/cluster-namespace-read.ts`);
 - for the page of the providers, whose rows are no objects of a kind but the
   providers themselves, from the definitions and from the read of the providers
   with its inventory, which it holds as the overview does (SPEC-0016, P1, P13):
@@ -326,7 +339,8 @@ else:
   served, else at the served version of the highest priority (SPEC-0015, P4);
 - the definitions of those kinds, from the store of definitions of the host,
   or each read by its name when the user may not list them, for those labels,
-  and, for the pools, for their versions and their scope;
+  and, for the pools and for the objects that control the claims, for their
+  versions and their scope;
 - for a Cluster whose control plane is a KamajiControlPlane, and only while
   the Kamaji extension of the organization, `@freelensapp/kamaji-extension`,
   is enabled in Freelens, the TenantControlPlanes of `kamaji.clastix.io` at

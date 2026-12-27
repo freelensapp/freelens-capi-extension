@@ -30,22 +30,26 @@
 // 5. Conditions: each with its weight, its type, its status and its reason as written, the instant of its last
 //    transition, a mark of an older generation, and its message, nested.
 //
-// The pool of an IPAddressClaim is text: the tree does not read it, nor the definition of its kind (P8, P17). The node
-// of a ClusterClass has no fact of its own: its variables and its patches are in the sections that every view of a
-// class shares, with nothing of them but what SPEC-0012, P1 lists.
+// An IPAddressClaim and an IPAddress have, in the place of facts, the sections Pool and Address that their details
+// share with them (SPEC-0015, P7; `ip-address-details.ts`): the pool is a link by the definition of its kind, which the
+// tree reads, and never the pool. The node of a ClusterClass has no fact of its own: its variables and its patches are
+// in the sections that every view of a class shares, with nothing of them but what SPEC-0012, P1 lists.
 
 import { parseTime } from "../parsers/time";
-import { claimAddress, conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
+import { conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
 import { activityCell, conditionOf, healthCell } from "./cluster-cells";
 import { conditionViews, messageLines, noteWords, parsedTimeOf, subjectKindsOf, toneSourceOf } from "./cluster-details";
-import { pausedByAnnotation, unreadWords } from "./cluster-tree";
-import { clusterLabelOf } from "./context";
+import { pausedByAnnotation, poolDefinitionOf, unreadWords } from "./cluster-tree";
+import { clusterLabelOf, inputStateOf } from "./context";
 import { summaryTypeOf } from "./control-plane-cells";
 import { targetsBasisText } from "./health-check-cells";
+import { waitingLine } from "./ip-address-cells";
+import { addressSectionOf, addressSectionOfClaim, poolSectionOfNode } from "./ip-address-details";
+import { addressIndexOf, addressOfClaim } from "./ip-addresses";
 import { poolActivityCell, statusCell as poolStatusCell } from "./machine-pool-cells";
-import { countOf, fieldsOf, groupOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
-import { readOnceAt } from "./read-state";
+import { fieldsOf, groupOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
+import { NO_READS, readOnceAt } from "./read-state";
 import {
   CONTROL_PLANE_TEMPLATE,
   classReferenceOf,
@@ -92,11 +96,13 @@ import type {
   ControlPlaneRow,
   HealthCheckRow,
   IPAddressClaimRow,
+  IPAddressRow,
   MachineDeploymentRow,
   MachinePoolRow,
   MachineRow,
   MachineSetRow,
 } from "./context";
+import type { AddressSection, PoolSection } from "./ip-address-details";
 import type { InfrastructurePoolRead, MachineKindAnswer, PoolStatusCell } from "./machine-pool-cells";
 import type { ProviderOperatorObject } from "./provider-rows";
 import type { WordsCell } from "./tree-cells";
@@ -156,7 +162,8 @@ export interface NodeActivity {
   readonly stage: { readonly reason: string | undefined; readonly lines: readonly MessageLineView[] } | undefined;
   readonly pause: NodePause | undefined;
   // The message of the condition of the activity, nested, and what the view says of the activity beside it; set on a
-  // KubeadmControlPlane, on a MachineDeployment and on a MachineSet alone (SPEC-0011 and SPEC-0009, "The details", 2).
+  // KubeadmControlPlane, on a MachineDeployment and on a MachineSet alone (SPEC-0011 and SPEC-0009, "The details", 2),
+  // and, on an IPAddressClaim that waits, for what, and the line that says why (SPEC-0015, P7).
   readonly lines?: readonly MessageLineView[];
   readonly remark?: string;
   // The object that makes it hold, when it is another.
@@ -255,6 +262,9 @@ export interface NodeDetails {
   readonly machineDeployment?: MachineDeploymentOfNode;
   // For the node of a MachineSet that the tree read and evaluated, in the same place (SPEC-0009, P7).
   readonly machineSet?: MachineSetOfNode;
+  // For the node of an IPAddressClaim or of an IPAddress that the tree read: the sections Pool and Address, in the place
+  // of its facts (SPEC-0015, P7), whose Status and Place stay those of the node.
+  readonly ipam?: IpamOfNode;
   // For the node of a control plane of any provider that the tree read and evaluated, in the same place (SPEC-0011, P5,
   // P14).
   readonly controlPlane?: ControlPlaneOfNode;
@@ -267,8 +277,16 @@ export interface NodeDetails {
   readonly classTemplateNode?: (apiVersion: string, kind: string, name: string) => string | undefined;
 }
 
-// The control plane of a node of the tree, of any provider, for the sections of its details that every view of one shares
-// (SPEC-0011, P5, P14).
+// The sections Pool and Address of the node of an IPAddressClaim or of an IPAddress (SPEC-0015, P7).
+export interface IpamOfNode {
+  readonly pool: PoolSection;
+  readonly address: AddressSection;
+  // The node of the IPAddress of a claim, where the tree holds it; undefined for the node of an IPAddress itself.
+  readonly addressNode: string | undefined;
+}
+
+// The control plane of a node of the tree, of any provider, for the sections of its details that every view of one
+// shares (SPEC-0011, P5, P14).
 export interface ControlPlaneOfNode {
   // The row of the control plane, as its page builds one, with what the tree computed for its node.
   readonly row: ControlPlaneRow;
@@ -832,8 +850,38 @@ export function healthCheckStatusSection(row: HealthCheckRow): NodeStatusSection
   return { ...section, restsOn: { text: targetsBasisText(health.restsOn), tooltip: [] } };
 }
 
-// The Status section of an IPAddressClaim, from its row (SPEC-0015, P7, Status), for the minimal details of its page:
-// `Ready` is the condition that its types define (fact 2).
+// The notes of the model on an IPAddressClaim, in their words, for its details and for its node in the tree: a definition
+// of its pool that was read and names no provider is not one that was not read, and neither is a Cluster that is not
+// there, which its Place says (SPEC-0015, "Notes and deviations").
+function claimNotes(notes: ObjectStatus["notes"], poolNamesNoProvider: boolean, clusterNotFound: boolean): string[] {
+  return notes.flatMap((note) => {
+    if (note.code === "input-not-given") {
+      if (note.input === "provider" && poolNamesNoProvider) return [IP_ADDRESS_WORDS.poolNoProvider];
+      if (note.input === "cluster" && clusterNotFound) return [];
+    }
+    return noteWords(note) ?? [];
+  });
+}
+
+// The activities of an IPAddressClaim: Provisioning of one that waits says for what, with the line of the cell Status of
+// the list that says why, nested, but its own `Ready`, which the section shows below (SPEC-0015, P2, P6, P7).
+function claimActivities(section: NodeStatusSection, row: IPAddressClaimRow): readonly NodeActivity[] {
+  const lines = (waitingLine(row)?.lines ?? []).map(({ text: line }) => ({
+    text: line,
+    bullet: false,
+    subject: undefined,
+    children: [],
+  }));
+
+  return section.activities.map((activity) =>
+    activity.name === "Provisioning"
+      ? { ...activity, remark: IP_ADDRESS_WORDS.waiting, ...(lines.length === 0 ? {} : { lines }) }
+      : activity,
+  );
+}
+
+// The Status section of an IPAddressClaim, from its row (SPEC-0015, P7, Status): `Ready` is the condition that its types
+// define (fact 2).
 export function ipAddressClaimStatusSection(row: IPAddressClaimRow): NodeStatusSection {
   const { claim } = row;
   const { health } = row.status;
@@ -842,25 +890,34 @@ export function ipAddressClaimStatusSection(row: IPAddressClaimRow): NodeStatusS
     { ...row, cluster: row.cluster === "none" ? "not-found" : row.cluster },
     "Ready",
   );
-  // A definition of the pool that was read and names no provider is not one that was not read ("Notes and deviations").
   const section = {
     ...shown,
-    notes: row.status.notes.flatMap((note) =>
-      row.poolNamesNoProvider && note.code === "input-not-given" && note.input === "provider"
-        ? [IP_ADDRESS_WORDS.poolNoProvider]
-        : (noteWords(note) ?? []),
-    ),
+    activities: claimActivities(shown, row),
+    notes: claimNotes(row.status.notes, row.poolNamesNoProvider, row.cluster === "not-found"),
   };
 
-  // With no `Ready`, the health rests on the address that the claim names (SPEC-0003, P13).
+  // With no `Ready`, the health rests on the address that the claim names (SPEC-0003, P13). "No address yet" is for the
+  // claim that has none by P8: one that controls an address without naming it, or whose IPAddresses were not read, names
+  // none, and the section Address says the rest.
   if (health.health === "none" || health.restsOn.form !== "address") return section;
 
   const { address } = health.restsOn;
+  const none = row.address.state === "none" ? IP_ADDRESS_WORDS.noAddress : IP_ADDRESS_WORDS.namesNoAddress;
 
-  return {
-    ...section,
-    restsOn: { text: address === undefined ? IP_ADDRESS_WORDS.noAddress : `IPAddress ${address}`, tooltip: [] },
-  };
+  return { ...section, restsOn: { text: address === undefined ? none : `IPAddress ${address}`, tooltip: [] } };
+}
+
+// The Status section of an IPAddress, from its row: only while it is deleting, since it has no health (SPEC-0015, P7).
+export function ipAddressStatusSection(row: IPAddressRow): NodeStatusSection | undefined {
+  const { address, status, pending } = row;
+
+  if (metadataOf(address)?.deletionTimestamp === undefined) return undefined;
+  return rowStatusSection(
+    { group: IPAM, kind: "IPAddress", name: nameOf(address) ?? "", object: address },
+    // The kind has no condition and no pause, so its Cluster changes nothing here.
+    { status, conditions: { state: "read", conditions: [], notes: [] }, pending },
+    "Ready",
+  );
 }
 
 // The Status section of an object of the Cluster API Operator, from the row of its provider (SPEC-0016, "The details",
@@ -1229,8 +1286,9 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
   // A Machine has no fact of its kind here: its version, its provider ID, its Node and the objects that it names are
   // in the sections that every view of a Machine shares (SPEC-0008, P1), which take the place of its facts. Nor has a
   // MachinePool, whose counters, versions and references are in its own (SPEC-0010, P1), nor a KubeadmControlPlane, a
-  // MachineDeployment or a MachineSet, by the same rule (SPEC-0011, P5; SPEC-0009, P7), nor the control plane of another
-  // provider, whose role the reference of the Cluster gives (SPEC-0011, P14).
+  // MachineDeployment or a MachineSet, by the same rule (SPEC-0011, P5; SPEC-0009, P7), nor the control plane of
+  // another provider, whose role the reference of the Cluster gives (SPEC-0011, P14), nor an IPAddressClaim or an
+  // IPAddress, whose pool and address are in the two that they share with their details (SPEC-0015, P7).
   if (node.role !== undefined && node.role !== "control-plane") {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
@@ -1271,32 +1329,6 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
 
     if (items.length > 0) facts.push({ name: "Entries", form: "list", items });
   }
-  if (node.group === "ipam.cluster.x-k8s.io" && node.kind === "IPAddressClaim") {
-    const pool = contractReferenceOf(spec?.poolRef);
-
-    if (pool !== undefined) {
-      facts.push({
-        name: "Pool",
-        form: "text",
-        text: `${pool.kind} ${pool.name}, ${ROLE_WORDS["ipam-pool"]}`,
-        tooltip: pool.apiGroup,
-      });
-    }
-
-    const address = claimAddress(object).name;
-    const id = address === undefined ? undefined : addressOf("ipam.cluster.x-k8s.io", "IPAddress", address);
-
-    if (id !== undefined && tree.nodes.has(id)) {
-      facts.push({ name: "IPAddress", form: "links", links: [{ node: id, text: `IPAddress ${address}` }] });
-    }
-  }
-  if (node.group === "ipam.cluster.x-k8s.io" && node.kind === "IPAddress") {
-    facts.push(
-      ...text("Address", textOf(spec?.address)),
-      ...text("Prefix", countOf(spec?.prefix)?.toString()),
-      ...text("Gateway", textOf(spec?.gateway)),
-    );
-  }
   if (isTemplate(tree, node.id)) {
     facts.push({ name: "Status", form: "text", text: "Its kind has no status." });
 
@@ -1328,14 +1360,48 @@ function entryWords(state: "applied" | "not applied" | "missing" | "not-read" | 
   }
 }
 
+// The IPAddressClaim or the IPAddress of a node, for the sections Pool and Address (SPEC-0015, P7): its pool by the
+// definition that the tree read of its kind, and the address, that of a claim by P8 among those of the tree, or how the
+// tree did not read them, as the page says it.
+function ipamOfNode(tree: ClusterTree, node: ObjectNode, context: NodeDetailsInputs["context"]): IpamOfNode {
+  const { object } = node;
+  const pool = poolSectionOfNode(object, poolDefinitionOf(context?.tree?.pools, object));
+
+  if (node.kind === "IPAddress") return { pool, address: addressSectionOf(object), addressNode: undefined };
+
+  const reads = context?.reads ?? NO_READS;
+  const key = context?.tree?.ipAddresses.key;
+  const state = context?.tree === undefined ? "given" : inputStateOf(reads, key, node.namespace);
+  const addresses = [...tree.nodes.values()].flatMap((each) =>
+    each.form === "object" && each.group === IPAM && each.kind === "IPAddress" ? [each.object] : [],
+  );
+  const address = state === "given" ? addressOfClaim(object, addressIndexOf(addresses)) : { state, name: undefined };
+
+  return {
+    pool,
+    address: addressSectionOfClaim(reads, key, node.namespace, address),
+    addressNode: address.state === "found" ? addressOf(IPAM, "IPAddress", address.name) : undefined,
+  };
+}
+
+// Whether the definition of the pool that a claim of the tree names was read and names no provider, as the row of the
+// page says it (`poolNamesNoProvider`).
+function poolNamesNoProvider(object: KubeObjectData, context: NodeDetailsInputs["context"]): boolean {
+  const definition = poolDefinitionOf(context?.tree?.pools, object);
+
+  return definition?.state === "resolved" && definition.provider === undefined;
+}
+
 // The details of a node
 
 export interface NodeDetailsInputs {
   readonly status: NodeStatus | undefined;
   readonly conditions: ConditionsResult | undefined;
   // What the read of the providers holds, for the time of a read of it that is not followed, which the row of a Machine
-  // and those of the kinds with shared sections carry (SPEC-0006, P20).
-  readonly context?: Pick<ContextObjects, "providers">;
+  // and those of the kinds with shared sections carry (SPEC-0006, P20). And the kinds that the tree adds, for the
+  // sections Pool and Address of the node of an IPAddressClaim or of an IPAddress: the definitions of the kinds of
+  // pool, and how the IPAddresses were read (SPEC-0015, P7).
+  readonly context?: Pick<ContextObjects, "reads" | "providers" | "tree">;
   // What the tree computed for the object of another node, by its identity, which the sections of a MachinePool take of
   // its Machines and of the objects that it names (SPEC-0010, P9, P11, P15), those of a MachineDeployment of its
   // MachineSets and of their Machines, and those of a MachineSet of its Machines (SPEC-0009, P9, P10).
@@ -1376,6 +1442,11 @@ export function nodeDetailsOf(
   const row: TreeRow = { node, depth: 0, expandable: false, expanded: false };
   const cells = treeCellsOf(tree, row, { status: inputs.status, counts: undefined, conditions: inputs.conditions });
   const restsOn: WordsCell = cells.status.form === "words" ? cells.status.words : { text: "", tooltip: [] };
+  const section =
+    inputs.status === undefined
+      ? undefined
+      : statusSection(node, tree.root.object as ClusterObject, inputs.status, restsOn);
+  const isClaim = node.group === IPAM && node.kind === "IPAddressClaim";
 
   return {
     node,
@@ -1383,9 +1454,13 @@ export function nodeDetailsOf(
     metadata: metadataView(tree, node),
     place,
     status:
-      inputs.status === undefined
-        ? undefined
-        : statusSection(node, tree.root.object as ClusterObject, inputs.status, restsOn),
+      section === undefined || inputs.status === undefined || !isClaim
+        ? section
+        : {
+            ...section,
+            // Its Cluster is the root of the tree.
+            notes: claimNotes(inputs.status.status.notes, poolNamesNoProvider(node.object, inputs.context), false),
+          },
     unread: undefined,
     loading: inputs.status === undefined,
     facts: factsOf(tree, node, inputs.status?.status),
@@ -1412,6 +1487,9 @@ export function nodeDetailsOf(
       : {}),
     ...(node.kind === "MachineHealthCheck" && evaluated !== undefined
       ? { healthCheck: machineHealthCheckOfNode(tree, node, evaluated.status, evaluated.conditions, inputs) }
+      : {}),
+    ...(isClaim || (node.group === IPAM && node.kind === "IPAddress")
+      ? { ipam: ipamOfNode(tree, node, inputs.context) }
       : {}),
     // Of another group than those above, so by its own test: a KubeadmControlPlane, which has no role, and the control
     // plane of another provider, which the reference of the Cluster gives its own (SPEC-0011, P14).

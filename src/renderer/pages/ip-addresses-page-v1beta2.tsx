@@ -19,27 +19,35 @@
 // model of a claim takes, no Secret and no KubeadmConfig ("Safety"). It is an `observer`, and follows when the host
 // registers the API of a kind that it reads (AGENTS.md, "Rules That Fail Silently").
 //
-// The page has two parameters: `cluster`, the address of the Cluster whose claims alone the list shows, with its chip in
-// the header of the list (SPEC-0008, P2), and `details`, the address of the claim whose details are open over the list
-// (SPEC-0004, P6). The search of the host narrows the notice too: the page reads it from the parameter of the address
-// that the host keeps it in (P9). The details are minimal, and the address and the entries of the notice are text, until
-// the third pull request of the spec.
+// The page has two parameters: `cluster`, the address of the Cluster whose claims alone the list shows, with its chip
+// in the header of the list (SPEC-0008, P2), and `details`, the address of the claim, or of the IPAddress, whose
+// details are open over the list (SPEC-0004, P6): a name opens those of its claim, and an address of a row or of the
+// notice its own (P2, P9). The search of the host narrows the notice too: the page reads it from the parameter of the
+// address that the host keeps it in (P9). The details take the reads of the page, which it publishes while it is
+// mounted, for the panels of the two kinds in the details of the host too (P7; SPEC-0004, P16, P31).
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ipAddressClaimRowOf } from "../../common/views/context";
-import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
+import {
+  detailsAddressOf,
+  ipAddressDetailsAddressOf,
+  parseDetailsAddress,
+  parseIPAddressesAddress,
+} from "../../common/views/details-address";
 import { rowCells, unclaimedEntriesOf } from "../../common/views/ip-address-cells";
 import { listedClaimsOf } from "../../common/views/ip-addresses";
 import { nextChangeOf } from "../../common/views/next-change";
 import { isListReady, listNotices, namespaceRead } from "../../common/views/read-state";
 import { REPLICA_WORDS } from "../../common/views/words";
+import { IPAddress } from "../api/ip-address/ip-address-v1beta2";
 import { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import { NoticeView } from "../components/notice";
-import { IPAddressClaimDetailsDrawer, ipAddressClaimDrawerStateOf } from "../details/ip-address-claim-details-drawer";
+import { IPAddressDetailsDrawer } from "../details/ip-address-details-drawer";
+import { publishPageSource } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { ipAddressClaimsKind, ipAddressPageKinds, storeOfModel } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
@@ -71,13 +79,21 @@ import type { Common } from "@freelensapp/extensions";
 
 import type { ReactElement } from "react";
 
-import type { IPAddressClaimObject } from "../../common/status/index";
+import type { ClusterObject, IPAddressClaimObject, KubeObjectData } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
-import type { ContextObjects, KindObjects, PoolKindObjects } from "../../common/views/context";
+import type {
+  ContextIndex,
+  ContextObjects,
+  KindObjects,
+  PoolKindObjects,
+  ProviderKindObjects,
+} from "../../common/views/context";
 import type { IPAddressClaimRowCells } from "../../common/views/ip-address-cells";
-import type { ReadsState } from "../../common/views/read-state";
+import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type { IPAddressClaimApi } from "../api/ip-address-claim/ip-address-claim-v1beta2";
-import type { ShownIPAddressClaim } from "../details/ip-address-claim-details-drawer";
+import type { ViewHost } from "../details/cluster-details-v1beta2";
+import type { IPAddressSource } from "../details/ip-address-details";
+import type { DefinitionReads } from "../reads/definitions";
 import type { IPAddressPageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 import type { NotListed } from "./kind-list";
@@ -184,8 +200,80 @@ function contextObjectsOf(
           { ...objectsOf(kind), resolution: kind.resolution },
         ]),
       ),
+      owners: kinds.owners,
     },
   };
+}
+
+// The claims of the page as the context holds them: the items of their store, under the key of its reads.
+function claimsOf(claimStore: PageStore): KindObjects<IPAddressClaimObject> {
+  return { key: storeKey(claimStore), items: claimStore.items as unknown as readonly IPAddressClaimObject[] };
+}
+
+// What the page keeps for its mount (`kind-list.tsx`), with what it reads beside its rows: from every claim and every
+// address of the namespaces that it has loaded, whatever the filter by Cluster shows of them, and whichever details are
+// open, so that neither changes a store of the layout ("What the views read"). It is read in the render: the host makes
+// the store of a kind of a definition when it is first asked for it, which a derivation of mobx may not do.
+class IPAddressListModel extends KindListModel<IPAddressClaim> {
+  kinds(): IPAddressPageKinds {
+    return ipAddressPageKinds(
+      this.items as unknown as readonly KubeObjectData[],
+      this.store,
+      this.definitions,
+      this.loadedOf<IPAddress>(storeOfModel(IPAddress)) as unknown as readonly KubeObjectData[],
+    );
+  }
+}
+
+// The reads of the page, as the details of the extension and the panels of an IPAddressClaim and of an IPAddress in the
+// details of the host take them (P7; SPEC-0004, P31). A view tells whose reads a mounted page publishes by its members:
+// this one has `ipAddressClaims`, and none of the members of the other pages.
+export class IPAddressPageSource implements IPAddressSource {
+  readonly #model: IPAddressListModel;
+
+  constructor(model: IPAddressListModel) {
+    this.#model = model;
+  }
+
+  get reads(): ReadsState {
+    return this.#model.reads.state;
+  }
+
+  get definitions(): DefinitionReads {
+    return this.#model.definitions;
+  }
+
+  clusters(): KindObjects<ClusterObject> {
+    return objectsOf(this.#model.kinds().clusters);
+  }
+
+  ipAddressClaims(): KindObjects<IPAddressClaimObject> {
+    return claimsOf(this.#model.store);
+  }
+
+  ipAddresses(): KindObjects {
+    return objectsOf(this.#model.kinds().addresses);
+  }
+
+  // The pools are in the context, by their own rule (P4), and no object of the page names another kind of a provider.
+  providerObjects(): ReadonlyMap<string, ProviderKindObjects> {
+    return new Map();
+  }
+
+  objects(): ContextObjects {
+    return contextObjectsOf(this.reads, this.#model.kinds(), this.ipAddressClaims());
+  }
+
+  // The indexes that the list builds, once for each change of what they read, and not again for the details.
+  index(): ContextIndex {
+    return this.#model.indexOf(this.objects());
+  }
+
+  kinds(): (KindDescriptor & { readonly key: string })[] {
+    const { key, store } = this.#model;
+
+    return [{ ...ipAddressClaimsKind(store), key }, ...noticeKindsOf(this.#model.kinds(), store)];
+  }
 }
 
 // The search of the list, which the host keeps in the address of the frame, in its parameter `search`
@@ -239,11 +327,38 @@ function PoolView({ cell }: { cell: IPAddressClaimRowCells["pool"] }) {
   );
 }
 
-// The address of a claim (P2, P8), or N/A with why; the spinner of the host until the IPAddresses have answered.
-function AddressView({ cell }: { cell: IPAddressClaimRowCells["address"] }) {
+// The address of a claim (P2, P8), a button to the details of its IPAddress, `name`, or N/A with why; the spinner of
+// the host until the IPAddresses have answered. The button holds the value of the parameter of those details, by which
+// it gets the focus back when they close (SPEC-0004, P15).
+function AddressView({
+  cell,
+  namespace,
+  name,
+  open,
+}: {
+  cell: IPAddressClaimRowCells["address"];
+  namespace: string;
+  name: string | undefined;
+  open: (namespace: string, name: string) => void;
+}) {
   if (cell.pending) return <Spinner data-testid={cellId("address-pending")} />;
   return (
-    <LinesCellView cell={{ text: cell.text, tooltip: linesOf(cell) }} testId={cellId("address")} classes={CLASSES} />
+    <LinesCellView cell={{ text: cell.text, tooltip: linesOf(cell) }} testId={cellId("address")} classes={CLASSES}>
+      {name === undefined ? undefined : (
+        <button
+          type="button"
+          className={`${styles.nameButton} ${styles.link}`}
+          data-testid={cellId("address-link")}
+          data-capi-ip-address={ipAddressDetailsAddressOf(namespace, name)}
+          onClick={(event) => {
+            event.stopPropagation();
+            open(namespace, name);
+          }}
+        >
+          {cell.text}
+        </button>
+      )}
+    </LinesCellView>
   );
 }
 
@@ -261,7 +376,8 @@ interface IPAddressesListProps {
 
 // The list of the IP addresses, from the store of the host for IPAddressClaims at v1beta2.
 const IPAddressesList = observer(({ claimStore, details, cluster, extension }: IPAddressesListProps) => {
-  const [model] = useState(() => new KindListModel<IPAddressClaim>(claimStore));
+  const [model] = useState(() => new IPAddressListModel(claimStore));
+  const [source] = useState(() => new IPAddressPageSource(model));
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
   const { key } = model;
@@ -278,29 +394,33 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
 
   model.shows(items.length);
 
-  // The kinds of pool are those that every claim read names, so that the filter changes no store.
-  const kinds = ipAddressPageKinds(read, claimStore, model.definitions);
+  const kinds = model.kinds();
   const { referenceIds, stores } = kinds;
   // The key of the layout: the set of its stores, each by its identity, so that rows that change their order mount
   // nothing again (SPEC-0004, P19).
   const layoutKey = storesKey(stores);
   const rowsAdapter = model.reads.adapterOf(claimStore as unknown as HostStore<IPAddressClaim>);
   const dependentAdapters = stores.filter((store) => store !== claimStore).map((store) => model.reads.adapterOf(store));
-  const index = model.indexOf(
-    contextObjectsOf(state, kinds, { key, items: claimStore.items as unknown as readonly IPAddressClaimObject[] }),
-  );
+  const index = model.indexOf(contextObjectsOf(state, kinds, claimsOf(claimStore)));
   const now = Date.now();
 
   model.memo.sweep();
 
-  const shownOf = (claim: IPAddressClaim): ShownIPAddressClaim & { readonly cells: IPAddressClaimRowCells } => {
-    const row = ipAddressClaimRowOf(index, claim, now, model.memo);
-
-    return { object: claim, row, cells: rowCells(row) };
-  };
   // A row for every claim that the list shows: under the filter by Cluster the others are not evaluated.
-  const rows = new Map(items.map((claim) => [claim.getId(), shownOf(claim)] as const));
+  const rows = new Map(
+    items.map((claim) => {
+      const row = ipAddressClaimRowOf(index, claim, now, model.memo);
+
+      return [claim.getId(), { row, cells: rowCells(row) }] as const;
+    }),
+  );
   const cellsOf = (claim: IPAddressClaim): IPAddressClaimRowCells | undefined => rows.get(claim.getId())?.cells;
+  // The name of the IPAddress of a claim (P8), where the page read it.
+  const addressNameOf = (claim: IPAddressClaim): string | undefined => {
+    const address = rows.get(claim.getId())?.row.address;
+
+    return address?.state === "found" ? address.name : undefined;
+  };
   // The IPAddresses that are the address of no claim, under the filter by Cluster and the search of the host (P9).
   const search = searchOfHost();
   const unclaimed = useMemo(() => unclaimedEntriesOf(index, filter, search), [index, filter, search]);
@@ -315,10 +435,11 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
   // before the claims that a running load may bring (SPEC-0004, P19).
   const ready = isListReady(state, key, items.length);
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
-  const address = parseDetailsAddress(details?.get());
-  const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
-  // The details of a Cluster and of a Machine, on their pages, from the columns of those names (P2; SPEC-0004, P6).
-  const { openCluster, openMachine, openProvider } = viewDoors(extension);
+  const openClaim = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
+  const openAddress = (namespace: string, name: string) => details?.set(ipAddressDetailsAddressOf(namespace, name));
+  // The doors of the page (P13): a claim and an address open their details here, through the parameter of the page,
+  // which keeps the filter by Cluster; every other view opens on its own page.
+  const host: ViewHost = { ...viewDoors(extension), openIPAddressClaim: openClaim, openIPAddress: openAddress };
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -334,31 +455,31 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
         testId={`${PAGE_TEST_ID}-cluster-chip`}
       />
     );
-  // The name of a claim in the list, which gets the focus back when its details close (SPEC-0004, P15).
+  // What opened the details gets the focus back when they close (SPEC-0004, P15), by the value of their parameter: the
+  // name of a claim in the list, the address of its row, or an entry of the notice, which holds the addresses that no
+  // row shows (P9).
   const focusName = (value: string) => {
-    const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-ip-address-claim]") ?? [];
+    const openers =
+      root.current?.querySelectorAll<HTMLElement>("[data-capi-ip-address-claim], [data-capi-ip-address]") ?? [];
 
-    [...names].find((name) => name.dataset.capiIpAddressClaim === value)?.focus();
+    [...openers]
+      .find(({ dataset }) => dataset.capiIpAddressClaim === value || dataset.capiIpAddress === value)
+      ?.focus();
   };
-  // The claim of the details, among those that the page read, whatever the filter by Cluster shows of them.
-  const drawerState = ipAddressClaimDrawerStateOf(address, state, key, (namespace, name) => {
-    const claim = read.find((item) => (item.getNs() ?? "") === namespace && item.getName() === name);
-
-    return claim === undefined ? undefined : (rows.get(claim.getId()) ?? shownOf(claim));
-  });
 
   useKindListReads(model, {
     layoutKey,
     referenceIds,
-    // The rows, and the claim of the details, which may not be one of them.
+    // The rows alone: the view of the details has a clock of its own.
     next: nextChangeOf(
-      [
-        ...[...rows.values()].map(({ row }) => row.status),
-        ...(drawerState.state === "shown" ? [drawerState.shown.row.status] : []),
-      ],
+      [...rows.values()].map(({ row }) => row.status),
       now,
     ),
   });
+
+  // The reads of the page, for the panels of the two kinds in the details of the host, while the page is mounted
+  // (SPEC-0004, P16, P31).
+  useEffect(() => publishPageSource(source), [source]);
 
   // The sorting of the columns (P2; SPEC-0004, P28): the Cluster and the Pool by their pairs, the Activity by its tuple,
   // which the host compares element by element; a row whose marks of state show the spinner sorts after every other.
@@ -392,7 +513,7 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
             <NoticeView key={notice.id} notice={notice} />
           ))}
           {/* Another filter or another search is another notice, which shows its first entries (P9). */}
-          <UnclaimedAddresses key={JSON.stringify([filterValue, search])} entries={unclaimed} />
+          <UnclaimedAddresses key={JSON.stringify([filterValue, search])} entries={unclaimed} open={openAddress} />
         </div>
       )}
       <KubeObjectListLayout<IPAddressClaim, IPAddressClaimApi>
@@ -411,7 +532,7 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
         isSelectable={false}
         renderItemMenu={() => null}
         addRemoveButtons={{ onRemove: undefined }}
-        onDetails={(claim: IPAddressClaim) => openDetails(claim.getNs() ?? "", claim.getName())}
+        onDetails={(claim: IPAddressClaim) => openClaim(claim.getNs() ?? "", claim.getName())}
         renderHeaderTitle={PAGE_TITLE}
         // The chip of the filter by Cluster, and the count of the rows that the list shows (SPEC-0008, P2; SPEC-0004,
         // P25).
@@ -460,7 +581,7 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
                 data-capi-ip-address-claim={detailsAddressOf(namespace, name)}
                 onClick={(event) => {
                   event.stopPropagation();
-                  openDetails(namespace, name);
+                  openClaim(namespace, name);
                 }}
               >
                 {name}
@@ -469,7 +590,7 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
             <NamespaceSelectBadge namespace={namespace} />,
             <ClusterCellView
               cell={cells.cluster}
-              open={() => openCluster(namespace, cells.cluster.text)}
+              open={() => host.openCluster(namespace, cells.cluster.text)}
               cellTestId={CELL_TEST_ID}
               classes={CLASSES}
             />,
@@ -478,13 +599,13 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
             ) : (
               <ReferenceCellView
                 cell={{ ...cells.machine, tooltip: tooltipOf(cells.machine) }}
-                open={() => openMachine(namespace, cells.machine.text)}
+                open={() => host.openMachine(namespace, cells.machine.text)}
                 testId={cellId("machine")}
                 classes={CLASSES}
               />
             ),
             <PoolView cell={cells.pool} />,
-            <AddressView cell={cells.address} />,
+            <AddressView cell={cells.address} namespace={namespace} name={addressNameOf(claim)} open={openAddress} />,
             cells.pending ? <Spinner /> : <ActivityCellView cell={cells.activity} cellTestId={CELL_TEST_ID} />,
             cells.pending ? (
               <Spinner />
@@ -509,14 +630,12 @@ const IPAddressesList = observer(({ claimStore, details, cluster, extension }: I
           ];
         }}
       />
-      {/* The details of this pull request show the claim from the row of the page alone (SPEC-0015, "Pull requests",
-          2). */}
-      <IPAddressClaimDetailsDrawer
-        address={address}
-        state={drawerState}
+      <IPAddressDetailsDrawer
+        address={parseIPAddressesAddress(details?.get())}
+        page={source}
+        host={host}
         close={() => details?.clear()}
         focusName={focusName}
-        openProvider={openProvider}
       />
     </div>
   );

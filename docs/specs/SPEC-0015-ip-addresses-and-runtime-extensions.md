@@ -721,7 +721,7 @@ for M2:
 Decided while implementing the second pull request, the page of the IP addresses, under the delegation for M2:
 
 - **A pool of a kind with no namespace** (P4), the point found on 2026-12-25: its definition says so, in `spec.scope`.
-  Such a pool is a link by its definition alone, to the object with no namespace, and its tooltip says that the page
+  Such a pool is a link by its definition alone, to the object with no namespace, and its tooltip says that the view
   does not read it. It is never "not found", and Status says nothing of its `Ready`. The page reads the pools of the
   kinds with a namespace alone; to read the others takes the reads of a kind with no namespace, which the fourth pull
   request brings.
@@ -791,3 +791,80 @@ Decided while implementing the second pull request, the page of the IP addresses
   run on a cluster as this entry was written.
 - **What SPEC-0005 says of a pool** does not change with this pull request: in the tree it is text, and no node, until
   the third, which shares the sections of P7.
+
+Decided while implementing the third pull request, the details of a claim and of an address, under the delegation for
+M2:
+
+- **One drawer for the two kinds.** The kind is in its title and in the value of `details`, whose number of parts
+  decides: `address/<name>` is the claim `<name>` of a namespace named `address`, and only three parts, the first of
+  them `address`, are an address. A value of any other form names neither, and the details say so with the value as
+  written, under the title "IPAddressClaim", the kind of the rows.
+- **The pool in the tree, for an address too** (P7). The section Pool is on the node of an IPAddress as well as on that
+  of a claim, since the Place of a node has no row for a pool; on the page the pool of an address stays in its Place, as
+  the table of P7 has it. In the tree the pool is a link by its definition alone, whatever the scope of its kind, and
+  the tooltip says what the link rests on. One that the definition gives no link for is text, with why.
+- **The owner of a claim** (P7) is a link by the definition of its kind, as the pool in the tree is, and its object is
+  not read. The definition of the kind of each controller owner is asked for that, with no store, and the tooltip says
+  that the view does not read the owner. An owner of a kind of Cluster API is text, with why, since the link of P7 is
+  for a kind of a provider. The Machine that names the owner is shown beside it, and never in its place; when none does,
+  the row of the Machine says why and that of the owner names it.
+- **The group of a pool** (P7) stands on a line under its name in the details and in the tree, and its tooltip does not
+  repeat it; the cell of the list keeps it in the tooltip (P4).
+- **What was refused** reads "Not read." in the row of its value, with the answer of the cluster and the permission on
+  lines of their own, where a cell of the list has them in its tooltip.
+- **An address that is there while its claim holds another one** says in its Place that it is the address of no claim,
+  in the words of the notice of P9. When the claim itself is not there, the row of the claim says it alone, "Claim
+  <name> not found", and nothing repeats it.
+- **"Claim <name> not found"** is said only when the claims of the namespace were read, as every "not found" of the
+  page. Otherwise the row says "Not read." with the permission, or that the namespace is not selected.
+- **The pools that the addresses name** are read by the page beside those that the claims name, with their definitions,
+  whichever details are open: the stores of the page do not depend on the drawer.
+- **The door of a Cluster** (P13) is there on every Cluster and has no count, also on a cluster that does not serve the
+  claims, where the page says why it is empty: the view of a Cluster reads no claim, and P13 asks the door to be always
+  there. So the section Workers, which holds the door, is there for a Cluster with no worker too, on the page and in the
+  panel; the root of the tree, whose details have no door, leaves it out when it has nothing else.
+- **The reads that the page publishes**, for the panels of the two kinds, are never those of the panel of a Cluster,
+  as those of the pages of the other kinds are not: they hold no infrastructure cluster.
+- **The provider of a claim in the tree.** The tree now reads the definition of the pool ("What the views read"), so it
+  gives the status model the provider that this definition names, as the page does, and Controller not available shows
+  on the node of a claim too. The note of the model that the provider was not given would be false there; a definition
+  that names no provider has the words that the page has. The marks of a claim wait for that definition, as on the page;
+  its row, and the first rows of the tree, do not.
+- **The words of the Status section** (P7): "Waiting for an address" stands on the activity Provisioning, whose own word
+  stays beside it, with the duration, and the line of P2 is nested under it: that of the Cluster or of the pool, and
+  never that of the `Ready` of the claim, which the section shows below with its whole message. Both are on the page and
+  in the panel; the Status of the node in the tree stays that of a node, as P7 says. A claim that controls an address
+  that its status does not name yet keeps those words beside the address of the section Address: what it waits for is
+  that name, which its provider writes last.
+- **What SPEC-0005 says of a pool** changes with this pull request in more rules than "Changes to the approved specs"
+  names: P5, whose owner that the tree does not hold stays text, and P12, whose nodes that cannot be read never include
+  a pool, are in its notes too.
+- **A refresh of the IPAddresses that failed** is said in the row Freshness of the Status section for every other kind.
+  An address has that section only while it is deleting, so its details say it in a line before the sections otherwise.
+- **The pool of an address** has its health and its `Ready` in Place, in the rows "Pool health" and "Pool Ready", since
+  P7 gives an address no section Pool of its own on the page. The rows of its Cluster and of its Machine are there only
+  when its claim was found. The row "Pool of the claim" names the other pool with its link and its group, or why it is
+  text, and shows no health and no `Ready` of it.
+- **The names in a message** of a claim or of a pool are text: the project words no subject in them that a view could
+  link.
+- **The shell of the minimal details**, `KindDetailsDrawer` of `src/renderer/details/kind-details-drawer.tsx`, has no
+  user in this spec any more. It stays for the ClusterResourceSets, until the third pull request of SPEC-0014, which can
+  remove the shell and not its module whole: `NO_LINKS` and `RowStatusView`, which the module exports too, are used by the
+  details of other kinds, these among them.
+- **What the health of a claim with no `Ready` rests on** is `status.addressRef` (SPEC-0003, P13), and not the address of
+  P8. So "No address yet" is there only when the claim has no address by P8; one that controls an address that it does
+  not name, or whose IPAddresses were not read, says "The claim names no IPAddress", and the section Address says the
+  rest.
+- **A Cluster that is not there** is not one that was not read: the note of the model that the Cluster was not given is
+  left out of the details of such a claim, whose Place says that its Cluster is not in the namespace, which was read. The
+  note stays when the Clusters were refused, are loading or are of a namespace that is not selected.
+- **An owner of the core group** has no definition, so none is asked for: the owner is text, with "It is of a core kind of
+  Kubernetes, to which this view gives no link."
+- **The words of a pool that is text** say "this namespace" and "this view", since the details of an address, the panels
+  and the tree show them too.
+- **No session opens these details yet**: the two panels are among the views that the pass lists as pending, beside the
+  page, until the fifth pull request. The walk already follows the door of the details of a Cluster and the button of an
+  address in the tree, and judges both; it was not run on a cluster as this entry was written. Its check of what opened
+  asks that the page has no filter by Cluster, which holds from every other page. Inside the page the claim and the
+  address open each other through `details` alone, and keep the filter, so the fifth pull request gives the check the
+  filter that stood before the click, if the walk follows them on a filtered page.

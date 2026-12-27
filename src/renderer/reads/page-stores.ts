@@ -15,6 +15,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { classTemplateKey, providerTemplatesOf } from "../../common/views/cluster-class-details";
+import { controllerOwnerOf } from "../../common/views/ip-addresses";
 import { fieldsOf, nameOf, namespaceOf } from "../../common/views/objects";
 import {
   contractReferenceOf,
@@ -971,16 +972,22 @@ export interface PoolKind extends ReadKind {
 // - the Machines, one of which names the owner of a claim (P5), and which no model of a claim takes;
 // - the kinds of pool that the claims read name, each through its definition (P4).
 //
+// Of the kinds of the controller owners of the claims it reads the definitions alone, for a link of the details (P7).
+//
 // It names no MachineHealthCheck and no other kind of the context, which no rule of the model of a claim reads
 // (SPEC-0003, "What it takes and returns"), no Secret and no KubeadmConfig ("Safety").
 export interface IPAddressPageKinds {
-  // The kinds of pool that the claims name, by `group/kind`, sorted, for the GET of the definitions that the store of
-  // definitions does not give (SPEC-0004, P3).
+  // The kinds of pool that the claims and the addresses name and those of the controller owners of the claims, by
+  // `group/kind`, sorted, each once, for the GET of the definitions that the store of definitions does not give
+  // (SPEC-0004, P3).
   readonly referenceIds: readonly string[];
   readonly clusters: ReadKind;
   readonly addresses: ReadKind;
   readonly machines: ReadKind;
   readonly pools: ReadonlyMap<string, PoolKind>;
+  // The definitions of the kinds of the controller owners of the claims, by `group/kind`, for the link of an owner in the
+  // details (P7): no store is read for them.
+  readonly owners: ReadonlyMap<string, ResolvedPool>;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
@@ -991,11 +998,13 @@ export function ipAddressPageKinds(
   items: readonly KubeObjectData[],
   claimStore: PageStore,
   definitions: DefinitionReads,
+  // The IPAddresses that the page read, in the namespaces that it has loaded: their details show their own pool (P7).
+  addressItems: readonly KubeObjectData[] = [],
 ): IPAddressPageKinds {
   const references = new Map<string, ContractReference>();
 
-  for (const claim of items) {
-    const reference = poolReferenceOf(claim);
+  for (const object of [...items, ...addressItems]) {
+    const reference = poolReferenceOf(object);
 
     // No kind of Cluster API is a pool, whatever a claim names, so none is read for one ("Safety").
     if (reference === undefined || isClusterApiKind(reference.apiGroup, reference.kind)) continue;
@@ -1006,17 +1015,43 @@ export function ipAddressPageKinds(
   const addresses = modelKind(IPAddress, "IPAddresses", "claim-addresses");
   const machines = modelKind(Machine, "Machines", "claim-machines");
   const pools = new Map([...references].map(([id, reference]) => [id, poolKind(reference, definitions)]));
+  const owners = claimOwnerKindsOf(items, definitions);
   const readKinds = [clusters, addresses, machines, ...pools.values()];
 
   return {
-    referenceIds: [...references.keys()].sort(),
+    referenceIds: [...new Set([...references.keys(), ...owners.keys()])].sort(),
     clusters,
     addresses,
     machines,
     pools,
+    owners,
     readKinds,
     stores: uniqueStores([ipAddressClaimsKind(claimStore), ...readKinds]),
   };
+}
+
+// The definitions of the kinds of the controller owners of these claims, by `group/kind`, for the link of an owner to the
+// details of the host (SPEC-0015, P7), resolved by the rule of a pool, since the contract asks no label of the kind of an
+// owner either: an infrastructure machine, or an object between it and the claim (fact 3). No object of these kinds is
+// read. A kind of Cluster API is left out, whose link the details do not give, and so is one of the core group, which no
+// definition defines.
+export function claimOwnerKindsOf(
+  claims: readonly KubeObjectData[],
+  definitions: DefinitionReads,
+): ReadonlyMap<string, ResolvedPool> {
+  const owners = new Map<string, ResolvedPool>();
+
+  for (const claim of claims) {
+    const owner = controllerOwnerOf(claim);
+
+    if (owner === undefined || owner.group === "" || isClusterApiKind(owner.group, owner.kind)) continue;
+
+    const { group: apiGroup, kind, name } = owner;
+    const id = `${apiGroup}/${kind}`;
+
+    if (!owners.has(id)) owners.set(id, resolvePool({ apiGroup, kind, name }, definitions.readOf(apiGroup, kind)));
+  }
+  return owners;
 }
 
 // The kind of a pool, through its definition, with the store that the host has for it at the version of P4.

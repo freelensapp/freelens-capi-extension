@@ -57,6 +57,7 @@ import {
   isClusterApiKind,
   isKubeadmControlPlane,
   isTemplateKind,
+  poolReferenceOf,
 } from "./references";
 import { addressOf } from "./tree-address";
 
@@ -78,6 +79,7 @@ import type {
   ContractReference,
   FollowedReference,
   ReferenceRole,
+  ResolvedPool,
   ResolvedReference,
   UnreadReason,
 } from "./references";
@@ -1906,8 +1908,9 @@ export interface NodeStatus {
 // MachineHealthChecks of its namespace and the controllers that the Cluster takes, and the inputs of its kind: the
 // Machines that it controls, those of its MachineSets for a MachineDeployment, those that its targets name for a
 // MachineHealthCheck, the one that owns it for a bootstrap config or an infrastructure machine; the bindings of the
-// namespace with their Clusters for a ClusterResourceSet; and the role, the contract and the provider of an object of a
-// provider. The class and the ClusterResourceSets, which other Clusters share, take no Cluster.
+// namespace with their Clusters for a ClusterResourceSet; the provider that the definition of its pool names for an
+// IPAddressClaim; and the role, the contract and the provider of an object of a provider. The class and the
+// ClusterResourceSets, which other Clusters share, take no Cluster.
 export function evaluateTree(
   tree: ClusterTree,
   index: TreeIndex,
@@ -2010,6 +2013,10 @@ export function evaluateTree(
           )
         : undefined;
     const resolution = node.resolution;
+    const pool =
+      node.group === "ipam.cluster.x-k8s.io" && node.kind === "IPAddressClaim"
+        ? poolDefinitionOf(index.objects.tree?.pools, node.object)
+        : undefined;
     const context: StatusContext = {
       ...base,
       ...(shared ? {} : { cluster }),
@@ -2018,6 +2025,7 @@ export function evaluateTree(
       ...(node.role === undefined ? {} : { role: node.role }),
       ...(resolution === undefined ? {} : { contract: resolution.contract }),
       ...(resolution?.provider === undefined ? {} : { provider: resolution.provider }),
+      ...(pool?.state !== "resolved" || pool.provider === undefined ? {} : { provider: pool.provider }),
       ...(node.placement.by === "reference" && node.placement.field === "spec.controlPlaneRef"
         ? controlPlaneContextOf(index, node)
         : {}),
@@ -2028,10 +2036,27 @@ export function evaluateTree(
       status: memo.status(node.object, context, key),
       context,
       key,
-      pending: pending || sharedPending || (node.kind === "ClusterResourceSet" && bindingsState === "pending"),
+      pending:
+        pending ||
+        sharedPending ||
+        pool?.state === "pending" ||
+        (node.kind === "ClusterResourceSet" && bindingsState === "pending"),
     });
   }
   return statuses;
+}
+
+// The definition of the pool that an IPAddressClaim or an IPAddress of the tree names, among those that the tree read: it
+// gives the link of the pool, and names the provider of a claim, as its row on the page of the IP addresses takes it
+// (SPEC-0015, P7, "What the views read"; SPEC-0003, P24). The marks of the claim wait for it, and its node does not.
+// Undefined for a reference that names no kind that the tree asks for.
+export function poolDefinitionOf(
+  pools: ReadonlyMap<string, ResolvedPool> | undefined,
+  object: KubeObjectData,
+): ResolvedPool | undefined {
+  const reference = poolReferenceOf(object);
+
+  return reference === undefined ? undefined : pools?.get(kindId(reference.apiGroup, reference.kind));
 }
 
 // The role, the contract and the provider that the context of a Cluster gives its control plane, from the resolution of

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, STATES } from "../../../test/fixture-sets";
-import { detailsAddressOf, objectAddressOf, parseDetailsAddress, parseObjectAddress } from "./details-address";
+import {
+  detailsAddressOf,
+  ipAddressDetailsAddressOf,
+  objectAddressOf,
+  parseDetailsAddress,
+  parseIPAddressesAddress,
+  parseObjectAddress,
+} from "./details-address";
 
 // The parameter `details` of the page of the Clusters (SPEC-0004, P6): `<namespace>/<name>` of the Cluster whose details
 // are open, and a value that is not a namespace, a DNS-1123 label, and a name, a DNS-1123 subdomain, joined by one `/`
@@ -54,6 +61,68 @@ describe("the address of the details of a Cluster (P6)", () => {
       namespace: "a-namespace",
       name: "a.name-2",
     });
+  });
+});
+
+describe("the address of the details on the page of the IP addresses (SPEC-0015, Two pages, P1)", () => {
+  it("is closed when the parameter is empty or not there", () => {
+    expect(parseIPAddressesAddress("")).toEqual({ state: "closed" });
+    expect(parseIPAddressesAddress(undefined)).toEqual({ state: "closed" });
+  });
+
+  it("names a claim with two parts and an address with three, each as its writer writes it", () => {
+    const names = { namespace: "a-namespace", name: "a.name-2" };
+
+    expect(ipAddressDetailsAddressOf("a-namespace", "a.name-2")).toBe("address/a-namespace/a.name-2");
+    expect(parseIPAddressesAddress(detailsAddressOf("a-namespace", "a.name-2"))).toEqual({
+      state: "object",
+      kind: "IPAddressClaim",
+      ...names,
+    });
+    expect(parseIPAddressesAddress(ipAddressDetailsAddressOf("a-namespace", "a.name-2"))).toEqual({
+      state: "object",
+      kind: "IPAddress",
+      ...names,
+    });
+  });
+
+  it("tells the two apart by the number of parts, so that a namespace named address is one as any other", () => {
+    const names = { namespace: "address", name: "x" };
+
+    expect(parseIPAddressesAddress("address/x")).toEqual({ state: "object", kind: "IPAddressClaim", ...names });
+    expect(parseIPAddressesAddress("address/address/x")).toEqual({ state: "object", kind: "IPAddress", ...names });
+  });
+
+  it.each([
+    ["a-name-alone"],
+    ["address"],
+    // Of three parts whose first is another word, and of four.
+    ["claim/a-namespace/a-name"],
+    ["a/b/c"],
+    ["Address/a-namespace/a-name"],
+    ["address/a-namespace/a-name/more"],
+    ["address/a-namespace/a-name/"],
+    // A part that is empty.
+    ["/"],
+    ["/a-name"],
+    ["a-namespace/"],
+    ["address//a-name"],
+    ["address/a-namespace/"],
+    ["/a-namespace/a-name"],
+    // Dot segments, which the host would join into the path of its requests as they are.
+    ["../x"],
+    ["address/../x"],
+    ["address/x/.."],
+    // Not a DNS-1123 label as a namespace, or not a DNS-1123 subdomain as a name.
+    ["Upper/x"],
+    ["address/Upper/x"],
+    ["address/a.b/x"],
+    ["address/a/X"],
+    [`${"a".repeat(64)}/x`],
+    [`address/${"a".repeat(64)}/x`],
+    [`address/a/${"a".repeat(254)}`],
+  ])("names neither with %s, kept as written", (value) => {
+    expect(parseIPAddressesAddress(value)).toEqual({ state: "invalid", value });
   });
 });
 

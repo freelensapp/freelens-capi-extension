@@ -307,7 +307,7 @@ src/
                                  #   panel in the details of the host and for the details of its node in the tree (P1),
                                  #   with the Status section that a node of the tree, a Machine, a MachineDeployment, a
                                  #   MachineSet, a MachinePool, a control plane, a ClusterClass, a MachineHealthCheck, a
-                                 #   ClusterResourceSet, an IPAddressClaim and an
+                                 #   ClusterResourceSet, an IPAddressClaim, an IPAddress and an
                                  #   object of the Cluster API Operator, in the details of its provider, share
                                  #   (node-status.tsx); the details of a MachinePool (SPEC-0010), its sections one
                                  #   content too (machine-pool-details.tsx) for the same three places (P1), and those of
@@ -316,6 +316,9 @@ src/
                                  #   object among it (replica-details.tsx), and one drawer (replica-details-drawer.tsx),
                                  #   both of which serve those of a MachineHealthCheck too
                                  #   (machine-health-check-details.tsx; SPEC-0013, P6),
+                                 #   those of an IPAddressClaim and of an IPAddress (ip-address-details.tsx; SPEC-0015,
+                                 #   P7), on that view of one object too, with one drawer (ip-address-details-drawer.tsx),
+                                 #   whose sections Pool and Address alone the tree shares,
                                  #   and of a ClusterClass (cluster-class-details.tsx; SPEC-0012, P7) the same way, over
                                  #   what they share with those of a Machine, the metadata of the host, the Cluster of
                                  #   an object, a reference, a copy control and a disclosure (reference-sections.tsx),
@@ -331,7 +334,7 @@ src/
                                  #   of a Machine, which its own details and those of its control plane share
                                  #   (certificates.tsx; SPEC-0008, P5); the frame of the drawers of the kinds
                                  #   (details-drawer.tsx), and on it the shell for a kind whose whole details are not
-                                 #   there yet, the ClusterResourceSets (SPEC-0014) and the IPAddressClaims (SPEC-0015),
+                                 #   there yet, the ClusterResourceSets (SPEC-0014),
                                  #   from the row of their list (kind-details-drawer.tsx), the drawer of a control plane
                                  #   of any provider (SPEC-0011), from the row of its list too, with those sections,
                                  #   with the view that has stores of its own and the panel of a KubeadmControlPlane
@@ -401,7 +404,9 @@ src/
                                  #   (cluster-resource-set-cells.ts; SPEC-0014, P2), what a cell says of a kind that its
                                  #   row joins and that was not read (joined-kinds.ts), how a claim, its IPAddress, its
                                  #   owner and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with
-                                 #   the cells of a claim (ip-address-cells.ts; SPEC-0015, P2), the revisions of the
+                                 #   the cells of a claim (ip-address-cells.ts; SPEC-0015, P2) and the data of the details
+                                 #   of a claim and of an address (ip-address-details.ts; SPEC-0015, P7), the revisions
+                                 #   of the
                                  #   MachineSets of a
                                  #   MachineDeployment (revisions.ts; SPEC-0009, P4), the address, with the kind of its
                                  #   object for a page of several kinds (SPEC-0011, P7), the owner by which the list of
@@ -548,7 +553,8 @@ ClusterClasses in the details of the host, the page of the health checks of
 SPEC-0013, its child with the order 90, with no panel yet, the page of the
 ClusterResourceSets of SPEC-0014, its child with the order 110, with no panel
 yet, the page of the IP addresses of SPEC-0015, its child with the order 120,
-with no panel yet, and the page of the providers of SPEC-0016, its last child,
+with the panels of the IPAddressClaims
+and of the IPAddresses in the details of the host, and the page of the providers of SPEC-0016, its last child,
 with the order 140 and no panel; each feature adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
@@ -1072,8 +1078,9 @@ KubeadmConfig, of a Secret or of a ConfigMap and for the hash of a binding.
 The page of the IP addresses reads through the stores of the host too
 (`ipAddressPageKinds` of `src/renderer/reads/page-stores.ts`): the
 IPAddressClaims, its rows, then the Clusters, the IPAddresses, the Machines, one
-of which names the owner of a claim, and the pools that the claims name
-(SPEC-0015, "What the views read", P4, P5, P8). A pool is resolved by
+of which names the owner of a claim, and the pools that the claims and the
+addresses name (SPEC-0015, "What the views read", P4, P5, P8). A pool is
+resolved by
 `resolvePool` of `src/common/views/references.ts` and by no other function: its
 definition may carry no contract label, and its version is then the storage
 version when it is served, else the served one of the highest priority, a rule
@@ -1082,7 +1089,13 @@ it (`DefinitionData`). A pool of a kind with no namespace is a link by its
 definition alone and has no store, since the reads go by namespace until the
 fourth pull request of SPEC-0015 (SPEC-0015, "Notes and deviations"). A kind of
 Cluster API that a claim names as its pool has no store either: it is no pool,
-and its name is text. The page
+and its name is text. Of the object that controls a claim the page reads the
+definition of the kind alone, for the link in the details (`claimOwnerKindsOf`).
+The details of a claim or of an address outside the namespaces of the page read
+the same kinds through stores of their own (`IP_ADDRESS_VIEW_KINDS` of
+`src/renderer/reads/cluster-namespace-read.ts`), and the tree reads the
+definitions of the kinds of pool and never a pool: it builds no store for one,
+and no row and no first load waits for these definitions. The page
 holds no store of a MachineHealthCheck, which no rule of the model of a claim
 reads, of a KubeadmConfig or of a Secret, and it holds the read of the
 providers. The provider of a claim, for the mark Controller not available, is the
@@ -1161,7 +1174,9 @@ The page of the ClusterResourceSets, `cluster-resource-sets`, takes `cluster`
 and `details`, the second `<namespace>/<name>` of a ClusterResourceSet, and its
 entry, "Cluster Resource Sets", text only, has the order 110 (SPEC-0014, P1,
 P3). The page of the IP addresses, `ip-addresses`, takes `cluster` and
-`details`, the second `<namespace>/<name>` of an IPAddressClaim, and its entry,
+`details`, the second `<namespace>/<name>` of an IPAddressClaim or `address/<namespace>/<name>`
+of an IPAddress, which `parseIPAddressesAddress` tells apart by the number of
+the parts, and its entry,
 "IP Addresses", text only, has the order 120 (SPEC-0015, "Two pages"). The page
 of the providers, `providers`, takes the parameter `details` alone, the manifest
 label of a provider, and its entry, "Providers", text only, has the order 140,
@@ -1174,35 +1189,35 @@ model class: the panel of the Clusters, `ClusterPanel`, at priority 250, so
 that it comes after the metadata of the host and before its custom resource
 section and its events (SPEC-0004, P16), and the panels of the Machines, of
 the MachineDeployments, of the MachineSets, of the MachinePools, of the
-KubeadmControlPlanes, of the ClusterClasses and of the MachineHealthChecks at
-the same priority (SPEC-0008, "The details"; SPEC-0009, P7; SPEC-0010, P1;
-SPEC-0011, P15; SPEC-0012, P7; SPEC-0013, P6). The details of the extension are
-not a registration: the page renders them over its list while its parameter
-`details`, which its registration declares in `params`, names a Cluster (P6,
-P15), as the page of the tree renders the details of a node over the tree
-(SPEC-0005, P17), the page of the Machines those of a Machine over its list
-(SPEC-0008), the page of the MachineDeployments those of a MachineDeployment and
-the page of the MachineSets those of a MachineSet, each over its list
-(SPEC-0009), the page of the MachinePools those of a MachinePool over its list
-(SPEC-0010), the page of the control planes those of a control plane over its
-list (SPEC-0011), the page of the ClusterClasses those of a ClusterClass over
-its list (SPEC-0012), the page of the health checks those of a
-MachineHealthCheck over its list (SPEC-0013), the page of the
-ClusterResourceSets those of a ClusterResourceSet over its list (SPEC-0014), the
-page of the IP addresses those of an IPAddressClaim over its list (SPEC-0015),
-and the page of the providers those of a provider over its list (SPEC-0016); a
-ClusterResourceSet and an IPAddressClaim have no panel in the details of the
-host yet. The page of a kind of the template is made by
-`createAvailableVersionPage` from the list pages of its versions, newest first:
-it renders the first one whose store the host has, and a "not available" message
-when the cluster serves neither. The page of the Clusters departs from it
-(SPEC-0004, P20): it reads one version alone, `v1beta2`, and tells from the APIs
-that the host registers and from its store of definitions whether the host is
-still checking, Cluster API is not installed, or the cluster serves Clusters at
-an older version alone, which that page does not tell apart. The page of the
-control planes tells the same from the Clusters, and says in a notice over its
-list that the cluster serves the KubeadmControlPlanes at `v1beta1` alone, when
-it does (SPEC-0011, "The page and its sidebar entry").
+KubeadmControlPlanes, of the ClusterClasses, of the MachineHealthChecks, of the
+IPAddressClaims and of the IPAddresses at the same priority (SPEC-0008, "The
+details"; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P15; SPEC-0012, P7;
+SPEC-0013, P6; SPEC-0015, P7). The details of the extension are not a
+registration: the page renders them over its list while its parameter `details`,
+which its registration declares in `params`, names a Cluster (P6, P15), as the
+page of the tree renders the details of a node over the tree (SPEC-0005, P17),
+the page of the Machines those of a Machine over its list (SPEC-0008), the page
+of the MachineDeployments those of a MachineDeployment and the page of the
+MachineSets those of a MachineSet, each over its list (SPEC-0009), the page of
+the MachinePools those of a MachinePool over its list (SPEC-0010), the page of
+the control planes those of a control plane over its list (SPEC-0011), the page
+of the ClusterClasses those of a ClusterClass over its list (SPEC-0012), the
+page of the health checks those of a MachineHealthCheck over its list
+(SPEC-0013), the page of the ClusterResourceSets those of a ClusterResourceSet
+over its list (SPEC-0014), the page of the IP addresses those of an
+IPAddressClaim and of an IPAddress over its list (SPEC-0015), and the page of
+the providers those of a provider over its list (SPEC-0016); a
+ClusterResourceSet has no panel in the details of the host yet. The page of a
+kind of the template is made by `createAvailableVersionPage` from the list pages
+of its versions, newest first: it renders the first one whose store the host
+has, and a "not available" message when the cluster serves neither. The page of
+the Clusters departs from it (SPEC-0004, P20): it reads one version alone,
+`v1beta2`, and tells from the APIs that the host registers and from its store of
+definitions whether the host is still checking, Cluster API is not installed, or
+the cluster serves Clusters at an older version alone, which that page does not
+tell apart. The page of the control planes tells the same from the Clusters, and
+says in a notice over its list that the cluster serves the KubeadmControlPlanes
+at `v1beta1` alone, when it does (SPEC-0011, "The page and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
 of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of
@@ -1222,12 +1237,13 @@ providers, which are known only at run time, stay in the tree too, and so does
 the KubeadmControlPlaneTemplate, which has a model and details but no page and
 no list (SPEC-0011, P6, P13), the ClusterResourceSetBinding, whose entries show
 in the list of the ClusterResourceSets (SPEC-0014, P2), and the IPAddress, whose
-objects show in the list of the claims and in its notice (SPEC-0015, "Scope").
-So do the `Provider` of `clusterctl` and the seven kinds of the operator: the
-page of the providers lists providers, not the objects of a kind, and registers
-none of them (SPEC-0016, P12). The host rejects an entry it cannot read (no
-`kind`, no `crd` or `apiBase`, a core-group resource) with an error in the log,
-and the resource stays in the tree (contract C6 of `api.md`).
+objects show in the list of the claims and in its notice, and have details and a
+panel but no page (SPEC-0015, "Scope"). So do the `Provider` of `clusterctl` and
+the seven kinds of the operator: the page of the providers lists providers, not
+the objects of a kind, and registers none of them (SPEC-0016, P12). The host
+rejects an entry it cannot read (no `kind`, no `crd` or `apiBase`, a core-group
+resource) with an error in the log, and the resource stays in the tree (contract
+C6 of `api.md`).
 
 The page is an `observer`. `getStore()` reads the host's API registry, which
 is observable, and the host registers a CRD's APIs only after the cluster
@@ -1482,13 +1498,14 @@ address.
   the host, `ClusterClassPanel`, and for the node of the class in the tree, where they count the Cluster of the tree
   alone. A kind whose whole details are not there yet has a shell over the frame, `KindDetailsDrawer` of
   `src/renderer/details/kind-details-drawer.tsx`, which shows from the row of its page alone the metadata of the host,
-  the owners as text, the Status section, the events, and what it says when it has no object to show. Two kinds take it
-  now: the ClusterResourceSets, in `src/renderer/details/cluster-resource-set-details-drawer.tsx`, titled
+  the owners as text, the Status section, the events, and what it says when it has no object to show. One kind takes it
+  now, the ClusterResourceSets, in `src/renderer/details/cluster-resource-set-details-drawer.tsx`, titled
   "ClusterResourceSet: <name>", with their Conditions after the Status section, until the third of SPEC-0014 gives a set
-  its other sections (SPEC-0014, "Pull requests", 2, 3); and the IPAddressClaims, in
-  `src/renderer/details/ip-address-claim-details-drawer.tsx`, titled "IPAddressClaim: <name>", until the third of
-  SPEC-0015 gives a claim and an address their sections (SPEC-0015, "Pull requests", 2, 3). The page of the control
-  planes has its drawer in the same frame
+  its other sections (SPEC-0014, "Pull requests", 2, 3). The IPAddressClaims and the IPAddresses have one drawer,
+  `src/renderer/details/ip-address-details-drawer.tsx`, titled with the kind of the object, over the view of one object
+  that the kinds with replicas share, `replicaViewsOf` of `src/renderer/details/replica-details.tsx` (SPEC-0015, P7);
+  the tree draws their sections Pool and Address alone, `NodeIpamSections` of
+  `src/renderer/details/ip-address-details.tsx`. The page of the control planes has its drawer in the same frame
   (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the object, as
   "KubeadmControlPlane: <name>", with words of its own for an object that it does not show, since a control plane of
   another provider is found through its Cluster. For the address of a KubeadmControlPlaneTemplate it mounts

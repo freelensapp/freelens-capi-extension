@@ -939,18 +939,35 @@ export const IP_ADDRESS_WORDS = {
   poolNotFound: (name: string) => `Pool ${name} not found`,
   poolNotReady: (name: string, why: string) => `Pool ${name} not ready: ${why}`,
   poolNoGroup: "Its reference names no API group, and so no kind.",
-  poolKindNotRead: "Its kind could not be read in the namespace of the claim.",
+  poolKindNotRead: "Its kind could not be read in this namespace.",
   poolNotServed: "Its definition gives no version of this kind that this cluster serves.",
-  poolOfClusterApi: "It names a kind of Cluster API, which is no pool: the page does not read it.",
+  poolOfClusterApi: "It names a kind of Cluster API, which is no pool: this view does not read it.",
   poolNoProvider:
     "The definition of its pool names no provider, so whether the controller of that provider is available is not known.",
-  poolNoNamespace: "Its kind has no namespace: the link rests on its definition, and the page does not read the pool.",
+  poolNoNamespace: "Its kind has no namespace: the link rests on its definition, and this view does not read the pool.",
   unclaimed: (count: number) => (count === 1 ? "1 address with no claim" : `${count} addresses with no claim`),
   claimNotFound: (name: string) => `claim ${name} not found`,
   claimHasAnother: (name: string) => `claim ${name} has another address`,
   claimNamesMissing: (name: string, address: string) => `claim ${name} names IPAddress ${address}, not found`,
   claimNotOwner: (name: string) => `claim ${name} does not own it`,
   showAll: (count: number) => `Show all ${count}`,
+  // The details of a claim and of an address (P7).
+  waiting: "Waiting for an address",
+  namesNoAddress: "The claim names no IPAddress",
+  claimMissing: (name: string) => `Claim ${name} not found`,
+  gatewayNotSet: "not set",
+  copyAddress: "Copy the address",
+  openAddress: (text: string, name: string) => `${text}, open the details of IPAddress ${name}`,
+  ownerNotRead: "Its definition could not be read, so there is no link to it.",
+  ownerByDefinition: "The link rests on the definition of its kind: this view does not read the owner.",
+  ownerOfCore: "It is of a core kind of Kubernetes, to which this view gives no link.",
+  ownerOfClusterApi: "It is of a kind of Cluster API, whose details this link does not open.",
+  // The pool in the tree, which reads its definition alone.
+  poolNotReadInTree: "The link rests on the definition of its kind: the tree does not read the pool.",
+  poolOfClaim: "Pool of the claim",
+  addressOfNoClaim: (why: string) => `It is the address of no claim: ${why}.`,
+  addressInvalid: (value: string) =>
+    `The address names no IPAddressClaim and no IPAddress: the value of details is "${value}", which is neither <namespace>/<name> nor address/<namespace>/<name>.`,
 } as const;
 
 // The sentence of the mark CA not injected of an ExtensionConfig, with the Secret as its annotation names it

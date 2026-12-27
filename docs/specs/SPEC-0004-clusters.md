@@ -3462,7 +3462,7 @@ No question is open.
   name, which now goes out for the kinds of the pools that the claims name too.
   For P18: the pool of an IPAddressClaim whose kind has no namespace is a link by
   its definition alone, though no store of the page holds it, and its tooltip
-  says that the page does not read it (SPEC-0015, P4, "Notes and deviations").
+  says that the view does not read it (SPEC-0015, P4, "Notes and deviations").
   Every other pool of that page follows P18.
 - Amended by SPEC-0017, in its third pull request, decided while implementing on
   2026-12-26, under the delegation for M2, and not by the maintainer:
@@ -3491,3 +3491,25 @@ No question is open.
   of the providers. So has the same cause of the ClusterClass of the topology.
   The words of the cause do not change, and the tooltip of a cell of the list
   has no link, since a tooltip takes no click.
+- Amended by SPEC-0015, in its third pull request, as its "Changes to the
+  approved specs" says:
+  - for "The details": the row "List" of the workers ends with a door more,
+    "IPAddressClaims", which opens the page of the IP addresses with the filter
+    by the Cluster. The view of a Cluster reads no claim, so the door has no
+    count and is always there, also on a cluster that does not serve the kind
+    (SPEC-0015, P13). So the section Workers is never hidden on the page and in
+    the panel, and the root of the tree, which has no door, still hides it for a
+    Cluster with no worker;
+  - for P18: two links show with no read of their target beside that of the
+    second pull request. The pool of a claim or of an address, in the tree, is a
+    link by the definition of its kind, which the tree reads, and its tooltip
+    says that the tree does not read the pool; and the controller owner of a
+    claim, in the details of the claim on their page and in the panel, is a link
+    to the details of the host when it is of a kind of a provider whose
+    definition was read, and its tooltip says that the view does not read the
+    owner. The details that either opens say when the object is not there
+    (SPEC-0015, P7, "Notes and deviations");
+  - for P3: the GET of a definition by its name goes out in the tree for the
+    kinds of those pools, and, on the page of the IP addresses and in its
+    details, for the kinds of the pools that the addresses name and of the
+    owners of the claims.

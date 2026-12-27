@@ -13,8 +13,8 @@
 //
 // The node of a Machine shows, in the place of its status, of the facts of its kind and of its conditions, the sections
 // that every view of a Machine shares, those of `machine-details.tsx`, with the links of the tree; its metadata and its
-// place stay those of the node (SPEC-0008, P1; SPEC-0005, P17). The node of a MachinePool shows those that every view of
-// a MachinePool shares the same way, those of `machine-pool-details.tsx`, the row Topology, which is the pool's own,
+// place stay those of the node (SPEC-0008, P1; SPEC-0005, P17). The node of a MachinePool shows those that every view
+// of a MachinePool shares the same way, those of `machine-pool-details.tsx`, the row Topology, which is the pool's own,
 // after the rows of its place (SPEC-0010, P1). The nodes of a MachineDeployment and of a MachineSet do the same with
 // those of `machine-deployment-details.tsx` and of `machine-set-details.tsx`, the rows Topology and Selector, and the
 // Revision of a MachineSet, after the rows of their place (SPEC-0009, P7). The node of a KubeadmControlPlane does the
@@ -26,7 +26,9 @@
 // the rows of its place, and its targets are links to their nodes, or text with why for one that the tree does not hold
 // (SPEC-0013, P6). The node of a ClusterClass
 // shows those that every view of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the
-// tree alone (SPEC-0012, P7).
+// tree alone (SPEC-0012, P7). The nodes of an IPAddressClaim and of an IPAddress keep the place and the status of a
+// node, and show the sections Pool and Address that every view of the two kinds shares, those of
+// `ip-address-details.tsx`, after the place, in the place of the facts of their kind (SPEC-0015, P7).
 
 import { Renderer } from "@freelensapp/extensions";
 import { versionOf } from "../../common/views/objects";
@@ -45,6 +47,7 @@ import {
 } from "./cluster-details-v1beta2";
 import { NodeControlPlaneSections } from "./control-plane-details";
 import { ObjectEvents } from "./events-section";
+import { NodeIpamSections } from "./ip-address-details";
 import { NodeMachineDeploymentSections } from "./machine-deployment-details";
 import { NodeMachineSections } from "./machine-details";
 import { NodeMachineHealthCheckSections } from "./machine-health-check-details";
@@ -382,6 +385,16 @@ export function ObjectDetails({
                 <NodeStatusView status={details.status} links={links} providers={providers} />
               )}
             </Section>
+            {details.ipam === undefined ? null : (
+              <NodeIpamSections
+                key={details.node.id}
+                ipam={details.ipam}
+                links={links}
+                openNode={openNode}
+                own={details.node.kind === "IPAddress"}
+                resetKey={resetKey}
+              />
+            )}
             {details.facts.length === 0 ? null : (
               <Section resetKey={resetKey}>
                 <FactsSection details={details} openNode={openNode} />

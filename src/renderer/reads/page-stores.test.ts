@@ -1590,6 +1590,7 @@ describe("the kinds of the page of the IP addresses (SPEC-0015, What the views r
     host.reset();
     stores = serve(undefined, [
       ...DEFINITIONS,
+      ...DEV_DEFINITIONS,
       hostObject(POOL_DEFINITIONS.AddressPool as unknown as Record<string, unknown>),
       hostObject(POOL_DEFINITIONS.PrefixPool as unknown as Record<string, unknown>),
       GLOBAL_POOLS,
@@ -1606,8 +1607,15 @@ describe("the kinds of the page of the IP addresses (SPEC-0015, What the views r
     } as KubeObjectData;
   }
 
-  function kindsFor(claims: readonly KubeObjectData[], added: ReturnType<typeof serveIpam>) {
-    return ipAddressPageKinds(claims, added.claims as unknown as PageStore, new DefinitionReads());
+  // The kind of the controller owner of the claims of the set, whose definition alone the page reads (P7).
+  const OWNER = "infrastructure.cluster.x-k8s.io/DevMachine";
+
+  function kindsFor(
+    claims: readonly KubeObjectData[],
+    added: ReturnType<typeof serveIpam>,
+    addresses?: readonly KubeObjectData[],
+  ) {
+    return ipAddressPageKinds(claims, added.claims as unknown as PageStore, new DefinitionReads(), addresses);
   }
 
   const claimsOfSet = () => ofKind<KubeObjectData>(fixtureSet("ip-addresses"), "IPAddressClaim");
@@ -1639,7 +1647,7 @@ describe("the kinds of the page of the IP addresses (SPEC-0015, What the views r
       added.addressPools,
       added.prefixPools,
     ]);
-    expect(kinds.referenceIds).toEqual([ADDRESS_POOL, PREFIX_POOL, `${POOL_GROUP}/RetiredPool`]);
+    expect(kinds.referenceIds).toEqual([OWNER, ADDRESS_POOL, PREFIX_POOL, `${POOL_GROUP}/RetiredPool`]);
     // By its contract label, and by its storage version, with no contract.
     expect([kinds.pools.get(ADDRESS_POOL)?.resolution, kinds.pools.get(PREFIX_POOL)?.resolution]).toMatchObject([
       { state: "resolved", apiVersion: `${POOL_GROUP}/v1alpha1`, contract: "v1beta2" },
@@ -1689,7 +1697,59 @@ describe("the kinds of the page of the IP addresses (SPEC-0015, What the views r
       expect(kinds.stores).not.toContain(store);
     }
     expect([...kinds.pools.keys()]).toEqual([ADDRESS_POOL, PREFIX_POOL, `${POOL_GROUP}/RetiredPool`]);
-    expect(kinds.referenceIds).toHaveLength(3);
+    expect(kinds.referenceIds).toEqual([OWNER, ADDRESS_POOL, PREFIX_POOL, `${POOL_GROUP}/RetiredPool`]);
+  });
+
+  it("hold the kinds of pool that the addresses name beside those of the claims, each once, and none of Cluster API (P7)", () => {
+    const added = serveIpam();
+    const kinds = kindsFor([claiming(POOL_GROUP, "AddressPool")], added, [
+      claiming(POOL_GROUP, "AddressPool", "green"),
+      claiming(POOL_GROUP, "PrefixPool"),
+      claiming("bootstrap.cluster.x-k8s.io", "KubeadmConfig"),
+    ]);
+
+    expect([...kinds.pools.keys()]).toEqual([ADDRESS_POOL, PREFIX_POOL]);
+    expect(kinds.referenceIds).toEqual([ADDRESS_POOL, PREFIX_POOL]);
+    expect(kinds.stores).toEqual([
+      added.claims,
+      stores.clusters,
+      added.addresses,
+      stores.machines,
+      added.addressPools,
+      added.prefixPools,
+    ]);
+  });
+
+  it("hold the definition of the kind of each controller owner of a claim, with no store of it, and none of a kind of Cluster API or of the core group (P7)", () => {
+    const added = serveIpam();
+    const owned = (apiVersion: string, kind: string, controller = true) =>
+      ({
+        ...claiming(POOL_GROUP, "AddressPool"),
+        metadata: { name: kind, ownerReferences: [{ apiVersion, kind, name: "owner", controller }] },
+      }) as KubeObjectData;
+    const kinds = kindsFor(
+      [
+        owned("infrastructure.cluster.x-k8s.io/v1beta2", "DevMachine"),
+        owned(`${POOL_GROUP}/v1alpha1`, "GlobalPool"),
+        owned("cluster.x-k8s.io/v1beta2", "Machine"),
+        owned("bootstrap.cluster.x-k8s.io/v1beta2", "KubeadmConfig"),
+        owned("v1", "Secret"),
+        owned(`${POOL_GROUP}/v1alpha1`, "PrefixPool", false),
+      ],
+      added,
+    );
+
+    expect([...kinds.owners.keys()]).toEqual([OWNER, `${POOL_GROUP}/GlobalPool`]);
+    expect(kinds.owners.get(OWNER)).toMatchObject({
+      state: "resolved",
+      apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+      plural: "devmachines",
+      namespaced: true,
+    });
+    expect(kinds.owners.get(`${POOL_GROUP}/GlobalPool`)).toMatchObject({ state: "resolved", namespaced: false });
+    expect(kinds.referenceIds).toEqual([OWNER, ADDRESS_POOL, `${POOL_GROUP}/GlobalPool`]);
+    expect([...kinds.pools.keys()]).toEqual([ADDRESS_POOL]);
+    expect(kinds.stores).toEqual([added.claims, stores.clusters, added.addresses, stores.machines, added.addressPools]);
   });
 
   it("keep a kind of pool whose definition loads, with no store, and a kind of Cluster API that is not served", () => {

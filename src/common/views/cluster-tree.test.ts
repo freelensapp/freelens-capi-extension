@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ADD_ON_CLUSTERS, ADD_ON_NAMESPACE, addOnObjects } from "../../../integration/__tests__/add-on-objects";
 import { EXPECTED_TREES, outlineRows, TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSetWithClass, STATES } from "../../../test/fixture-sets";
+import { providerDeployment, providersOf, source } from "../../../test/provider-sources";
 import { resolved, treeKeyOf, treeOutline, treeSourceOf } from "../../../test/tree-sources";
 import { statusOf } from "../status/index";
 import {
@@ -19,9 +20,10 @@ import * as references from "./references";
 
 import type { OutlineRow } from "../../../integration/__tests__/tree-expectations";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
-import type { KubeObjectData, StatusContext } from "../status/index";
+import type { KubeObjectData, ObjectStatus, StatusContext } from "../status/index";
 import type { ClusterTree, KindNode, ObjectNode, ReferenceNode, TreeNode } from "./cluster-tree";
 import type { ReadFailure } from "./read-state";
+import type { ResolvedPool } from "./references";
 
 // The cases of SPEC-0005, "Tests", "Unit", `cluster-tree.test.ts` (P7, P8, P12, P21): the tree of the Cluster of each
 // state of the fixtures, against the expected trees that `tree-expectations.ts` writes by hand from the sets; then the
@@ -1227,6 +1229,73 @@ describe("the IPAddressClaims of a Cluster (P7, P21)", () => {
     }
     expect(objects.filter((object) => object.kind.endsWith("Pool"))).toHaveLength(3);
     expect([...tree.nodes.keys()].filter((id) => /(Address|Prefix)Pool/.test(id))).toEqual([]);
+  });
+
+  describe("the provider that the definition of its pool names (SPEC-0015, What the views read; SPEC-0003, P24)", () => {
+    const CLAIM = "ipam.cluster.x-k8s.io/IPAddressClaim/freelens-capi-no-status";
+    const POOL_KIND = "ipam.test-environment.freelens.app/AddressPool";
+    const PROVIDER = "ipam-example";
+    const reference = { apiGroup: "ipam.test-environment.freelens.app", kind: "AddressPool", name: "blue" };
+    const providers = providersOf(
+      source("deployments", [providerDeployment("ipam", "ipam-system", PROVIDER, "False", { reason: "Stopped" })]),
+    );
+
+    function claimStatus(pool?: ResolvedPool) {
+      const given = treeSourceOf(claimed(), {
+        providers,
+        ...(pool === undefined ? {} : { pools: { [POOL_KIND]: pool } }),
+      });
+      const index = indexTree(given.clusters, given.objects);
+      const { tree } = buildTree(index, HEALTHY, HEALTHY) as { tree: ClusterTree };
+
+      // The node is drawn whatever its pool is.
+      expect(tree.nodes.get(CLAIM)?.form).toBe("object");
+
+      const statuses = evaluateTree(tree, index, CAPTURE, new StatusMemo());
+      const address = statuses.get("ipam.cluster.x-k8s.io/IPAddress/freelens-capi-no-status");
+
+      return { claim: statuses.get(CLAIM), address };
+    }
+
+    const labelled: ResolvedPool = {
+      state: "resolved",
+      reference,
+      apiVersion: `${reference.apiGroup}/v1alpha1`,
+      plural: "addresspools",
+      contract: "v1beta2",
+      provider: PROVIDER,
+      namespaced: true,
+    };
+    const providerNotes = (status: { status: ObjectStatus } | undefined) =>
+      status?.status.notes.filter((note) => note.code === "input-not-given" && note.input === "provider");
+
+    it("marks a claim whose provider has no controller available, and gives it no role and no contract of its pool", () => {
+      const { claim } = claimStatus(labelled);
+
+      expect(claim).toMatchObject({
+        pending: false,
+        status: { freshness: [{ cause: "Controller not available", provider: PROVIDER }] },
+        context: { provider: PROVIDER },
+      });
+      expect([claim?.context.role, claim?.context.contract]).toEqual([undefined, undefined]);
+      expect(providerNotes(claim)).toEqual([]);
+    });
+
+    it("marks none with a definition that names no provider, which the model notes as not given", () => {
+      const { claim } = claimStatus();
+
+      expect([claim?.pending, claim?.status.freshness]).toEqual([false, []]);
+      expect(providerNotes(claim)).toHaveLength(1);
+    });
+
+    it("holds the marks of the claim back while the definition loads, and those of its address not", () => {
+      const { claim, address } = claimStatus({ state: "pending", reference });
+
+      expect([claim?.pending, address?.pending]).toEqual([true, false]);
+      expect(
+        claimStatus({ state: "unresolved", reference, reason: "not-served", failure: undefined }).claim?.pending,
+      ).toBe(false);
+    });
   });
 });
 

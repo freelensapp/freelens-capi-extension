@@ -573,9 +573,9 @@ function conditionOf(cluster: KubeObject, type: string): Fields | undefined {
 // The sections of the details of a Cluster, in their order (SPEC-0004, "The details"), each shown when it has
 // something to show, from its fixture as written: the metadata, the row Tree, which opens the tree of the Cluster
 // before the status (SPEC-0005, P3), and the status always, the control plane and the infrastructure with their
-// reference or a status, the workers with their counters or a part to count, the topology and the network with their
-// fields of the spec, and the conditions with one; and last the events, always, whatever the cluster keeps about the
-// Cluster (SPEC-0017, P1, P6).
+// reference or a status, the workers always, for their door to the IPAddressClaims (SPEC-0015, P13), the topology and
+// the network with their fields of the spec, and the conditions with one; and last the events, always, whatever the
+// cluster keeps about the Cluster (SPEC-0017, P1, P6).
 const SECTIONS = [
   "metadata",
   "tree",
@@ -589,16 +589,15 @@ const SECTIONS = [
   "events",
 ];
 
-function sectionsOf({ cluster, objects }: FixtureCluster): string[] {
+function sectionsOf({ cluster }: FixtureCluster): string[] {
   const spec = fields(cluster.spec);
   const status = fields(cluster.status);
-  const parts = objects.some((object) => object.kind === "MachineDeployment" || object.kind === "MachinePool");
   const shown: Record<string, boolean> = {
     metadata: true,
     tree: true,
     status: true,
     "control-plane": spec?.controlPlaneRef !== undefined || status !== undefined,
-    workers: status?.workers !== undefined || parts,
+    workers: true,
     infrastructure: spec?.infrastructureRef !== undefined || status !== undefined,
     topology: spec?.topology !== undefined,
     network: spec?.clusterNetwork !== undefined,

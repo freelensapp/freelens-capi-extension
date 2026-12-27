@@ -5177,6 +5177,15 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     no details over it. `page` alone stays the page of the Clusters;
   - the link of the first is the one of the details of a node that opens a page of a thing that is no node of the tree
     (SPEC-0009, P10).
+- Amended by SPEC-0015, in its third pull request, as its "Changes to the approved specs" says, for P10: the grammar of
+  `data-capi-opens` has two words more, which the walk judges from this pull request on:
+  - `ip-addresses`, with the `<namespace>/<name>` of a Cluster, on the door "IPAddressClaims" of its details: the page
+    `ip-addresses`, its parameter `cluster` at the value, no details over its list;
+  - `ip-address`, with the value of the parameter `details` of that page, on a reference to a claim,
+    `<namespace>/<name>`, or to an address, `address/<namespace>/<name>`: the page `ip-addresses`, `details` at the
+    value, no `cluster`, the title "IPAddressClaim: <name>" for two parts and "IPAddress: <name>" for three.
+- The two panels of SPEC-0015 in the details of the host are listed as pending with its page (`PENDING_VIEWS`), until
+  the pull request of its sessions.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

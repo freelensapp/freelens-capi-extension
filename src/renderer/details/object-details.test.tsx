@@ -52,7 +52,8 @@ import type { MessageLinks } from "./cluster-details-v1beta2";
 // it, the nodes that they name as buttons that open them, the object of a provider linked to the details of the host;
 // and an error thrown in a section, which leaves the other sections and the tree. What the details hold is the case of
 // `node-details.test.ts`; these cases render it. And those of SPEC-0017 for these details (P1): the section Events last
-// for a node whose object the tree read, and for no other; its cases are in `events-section.test.tsx`.
+// for a node whose object the tree read, and for no other; its cases are in `events-section.test.tsx`. And those of
+// SPEC-0015, P7, for the nodes of an IPAddressClaim and of an IPAddress: their sections Pool and Address.
 
 const EXTENSION = new Renderer.LensExtension({
   name: "@freelensapp/capi-extension",
@@ -401,6 +402,9 @@ describe("the details of a node (P17)", () => {
             : shared === undefined
               ? [
                   ...(details.status === undefined && node.form === "object" ? [null] : ["capi-node-section-status"]),
+                  // The node of an IPAddressClaim and that of an IPAddress the sections Pool and Address, in the place
+                  // of the facts of those kinds (SPEC-0015, P7).
+                  ...(details.ipam === undefined ? [] : ["capi-node-section-pool", "capi-node-section-address"]),
                   ...(details.facts.length === 0 ? [] : ["capi-node-section-facts"]),
                 ]
               : [
@@ -549,6 +553,51 @@ describe("the details of a node (P17)", () => {
     expect(within(row).getByTestId("capi-details-no-activity-tooltip").textContent).toBe("Its kind has no status.");
     expect(within(row).getByTestId("capi-details-no-activity").dataset.expandable).toBe("false");
     expect(rowNamed("Health").querySelector(".value")?.textContent).toBe("N/ANo health: its kind has no status");
+  });
+
+  it("draw Pool and Address of the node of an IPAddressClaim: the pool a link to the details of the host by its definition, with its group and no health, since the tree reads no pool, and its IPAddress a button that selects its node (SPEC-0015, P7; SPEC-0005, P5)", () => {
+    const view = stateView("ip-addresses");
+    const { openNode } = rendered(detailsOf(view, "ipam.cluster.x-k8s.io/IPAddressClaim/fulfilled"));
+    const pool = screen.getByTestId("capi-node-section-pool");
+
+    expect(valueOf("capi-node-pool")).toBe(
+      "AddressPool ready" +
+        "The link rests on the definition of its kind: the tree does not read the pool." +
+        "ipam.test-environment.freelens.app",
+    );
+    expect(within(pool).getByRole("link").getAttribute("href")).toContain(encodeURIComponent("/addresspools/ready"));
+    expect(screen.queryByTestId("capi-node-pool-health")).toBeNull();
+    expect(screen.queryByTestId("capi-node-pool-ready")).toBeNull();
+    expect(screen.getByTestId("capi-node-address-text").textContent).toBe("10.10.0.11/24");
+    expect(valueOf("capi-node-address-gateway")).toBe("10.10.0.1");
+    expect(screen.queryByTestId("capi-node-address-family")).toBeNull();
+    // What the two sections say is no fact of the node a second time.
+    expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
+
+    const button = within(screen.getByTestId("capi-node-address-object")).getByRole("button");
+
+    expect(button.textContent).toBe("fulfilled");
+    expect(button.getAttribute("data-capi-opens")).toBe("node:ipam.cluster.x-k8s.io/IPAddress/fulfilled");
+    fireEvent.click(button);
+    expect(openNode.mock.calls).toEqual([["ipam.cluster.x-k8s.io/IPAddress/fulfilled"]]);
+  });
+
+  it("draw Pool and Address of the node of an IPAddress: its own address, with its gateway or why there is none, and its family, and no button to itself (SPEC-0015, P7)", () => {
+    const view = stateView("ip-addresses");
+    const { unmount } = rendered(detailsOf(view, "ipam.cluster.x-k8s.io/IPAddress/fulfilled-v6"));
+
+    expect(valueOf("capi-node-pool")).toMatch(/^PrefixPool unreported/);
+    expect(screen.getByTestId("capi-node-address-text").textContent).toBe("fd00:10:10::11/64");
+    expect(valueOf("capi-node-address-gateway")).toBe("N/Anot set");
+    expect(valueOf("capi-node-address-family")).toBe("IPv6");
+    expect(screen.queryByTestId("capi-node-address-object")).toBeNull();
+    unmount();
+
+    // A claim with no address yet says it, and offers nothing to open.
+    rendered(detailsOf(view, "ipam.cluster.x-k8s.io/IPAddressClaim/waiting"));
+    expect(valueOf("capi-node-address-value")).toBe("No address yet");
+    expect(screen.queryByTestId("capi-node-address-object")).toBeNull();
+    expect(screen.queryByTestId("capi-node-address-copy")).toBeNull();
   });
 
   it("make the object above a node, an owner that the tree holds and the objects that a Machine names buttons that open their nodes, in the shared sections of the Machine (SPEC-0008, P1; SPEC-0005, P5)", () => {
