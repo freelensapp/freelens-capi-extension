@@ -51,6 +51,7 @@
     "test:integration:large": "vitest run --config vitest.integration-large.config.ts",
     "test:integration:machines": "vitest run --config vitest.integration-machines.config.ts",
     "test:integration:machine-pools": "vitest run --config vitest.integration-machine-pools.config.ts",
+    "test:integration:control-planes": "vitest run --config vitest.integration-control-planes.config.ts",
     "test:integration:cluster-classes": "vitest run --config vitest.integration-cluster-classes.config.ts",
     "test:integration:events": "vitest run --config vitest.integration-events.config.ts",
     "test:integration:cluster-resource-sets": "vitest run --config vitest.integration-cluster-resource-sets.config.ts",

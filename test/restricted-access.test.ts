@@ -26,6 +26,11 @@ import {
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
+  CONTROL_PLANE_NAMESPACES,
+  CONTROL_PLANE_TEMPLATE,
+  CONTROL_PLANES_ACCESSES,
+  CONTROL_PLANES_PAGE_DEFINITIONS,
+  CONTROL_PLANES_PAGE_KINDS,
   DEFINITIONS_PATH,
   DEPLOYMENTS,
   EVENTS,
@@ -198,9 +203,9 @@ describe("the cases of the restricted session", () => {
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
 
     // The numbers kept for the cases of the pages of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests"),
-    // 34 to 38, and of that of the control planes (SPEC-0011, "Tests"), 39 to 43, which come in pull requests of their
-    // own. Once a case takes one of them it stands here twice, and this case fails until the number leaves the list.
-    const kept = [34, 35, 36, 37, 38, 39, 40, 41, 42, 43];
+    // which come in a pull request of their own. Once a case takes one of them it stands here twice, and this case fails
+    // until the number leaves the list.
+    const kept = [34, 35, 36, 37, 38];
     const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
 
     expect(numbers).toEqual(numbers.map((_, place) => place + 1));
@@ -220,6 +225,7 @@ describe("the identity of the restricted session (P23)", () => {
       ...TREE_KINDS,
       ...PROVIDER_KINDS,
       ...CLASS_TEMPLATE_KINDS,
+      CONTROL_PLANE_TEMPLATE,
       EVENTS,
     ]);
     // The rules, which the page of the Clusters and the tree do not read (SPEC-0013, P13).
@@ -264,13 +270,17 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses and of the ClusterResourceSets among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets and of the control planes among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
     for (const access of [
       ...ACCESSES,
-      ...[MACHINES_ACCESSES, MACHINE_POOLS_ACCESSES, CLUSTER_CLASSES_ACCESSES, CLUSTER_RESOURCE_SETS_ACCESSES].flatMap(
-        (each) => Object.values(each),
-      ),
+      ...[
+        MACHINES_ACCESSES,
+        MACHINE_POOLS_ACCESSES,
+        CLUSTER_CLASSES_ACCESSES,
+        CLUSTER_RESOURCE_SETS_ACCESSES,
+        CONTROL_PLANES_ACCESSES,
+      ].flatMap((each) => Object.values(each)),
     ]) {
       const objects = accessObjects(access);
       const roles = new Map(objectsOfKind(objects, "ClusterRole").map((role) => [role.metadata.name, role.rules]));
@@ -537,9 +547,14 @@ describe("the identity of the restricted session (P23)", () => {
       `/apis/cluster.x-k8s.io/v1beta2/namespaces/${PAUSED}/machines`,
     ]);
     expect(refusedLists(CLUSTERS_IN_PAUSED, "every")).toEqual([
-      ...[...PAGE_KINDS, MACHINE_DRAIN_RULES, ...TREE_KINDS, ...PROVIDER_KINDS, ...CLASS_TEMPLATE_KINDS].map(
-        (each) => `/apis/${each.group}/${each.version}/${each.plural}`,
-      ),
+      ...[
+        ...PAGE_KINDS,
+        MACHINE_DRAIN_RULES,
+        ...TREE_KINDS,
+        ...PROVIDER_KINDS,
+        ...CLASS_TEMPLATE_KINDS,
+        CONTROL_PLANE_TEMPLATE,
+      ].map((each) => `/apis/${each.group}/${each.version}/${each.plural}`),
       "/api/v1/events",
     ]);
     expect(refusedLists(OVER_THE_CLUSTER, "every")).toEqual([]);
@@ -1326,6 +1341,106 @@ describe("the page of the ClusterResourceSets for the restricted identity (SPEC-
       for (const namespace of [HEALTHY, PAUSED]) {
         expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
       }
+    }
+  });
+});
+
+describe("the page of the control planes for the restricted identity (SPEC-0011, The reads, P13)", () => {
+  const {
+    clustersRefused,
+    controlPlanesRefused,
+    machinesRefused,
+    templateRefused,
+    definitionRefused,
+    definitionGiven,
+  } = CONTROL_PLANES_ACCESSES;
+  const [HEALTHY, PAUSED] = CONTROL_PLANE_NAMESPACES;
+  const pathOf = (plural: string, group = "cluster.x-k8s.io") =>
+    `/apis/${group}/v1beta2/namespaces/${HEALTHY}/${plural}`;
+  const refusedBy = (access: Access) => refusedLists(access, NAMESPACES, CONTROL_PLANES_PAGE_KINDS);
+  // The control planes of every set, a KubeadmControlPlane or one that a Cluster names, with the reference to its
+  // template of the infrastructure machines when it holds one.
+  const planes = STATES.flatMap((state) => fixtureSet(state)).filter((object) => object.kind.endsWith("ControlPlane"));
+
+  it("reads the Clusters, the two kinds of control plane of the fixtures, the Machines, the MachineHealthChecks and the infrastructure templates that the control planes name, and never a KubeadmControlPlaneTemplate or a TenantControlPlane", () => {
+    expect(CONTROL_PLANES_PAGE_KINDS.map((each) => `${each.group}/${each.version}/${each.plural}`).sort()).toEqual([
+      "cluster.x-k8s.io/v1beta2/clusters",
+      "cluster.x-k8s.io/v1beta2/machinehealthchecks",
+      "cluster.x-k8s.io/v1beta2/machines",
+      "controlplane.cluster.x-k8s.io/v1alpha2/kamajicontrolplanes",
+      "controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanes",
+      "infrastructure.cluster.x-k8s.io/v1beta2/devmachinetemplates",
+    ]);
+
+    // The kinds of control plane and of their templates that the fixtures hold are those that the page reads.
+    const held = new Set(planes.map((plane) => `${plane.kind.toLowerCase()}s`));
+    const templates = new Set(
+      planes.flatMap((plane) => {
+        const reference = (plane.spec as Record<string, any>)?.machineTemplate?.spec?.infrastructureRef;
+
+        return reference === undefined ? [] : [`${reference.kind.toLowerCase()}s`];
+      }),
+    );
+    const read = CONTROL_PLANES_PAGE_KINDS.map((each) => each.plural);
+
+    expect(held.size).toBeGreaterThan(1);
+    expect(templates.size).toBeGreaterThan(0);
+    for (const plural of [...held].filter((each) => each !== "tenantcontrolplanes")) expect(read).toContain(plural);
+    for (const plural of templates) expect(read).toContain(plural);
+    // Every kind of the page is one that the identity is granted, or refused, by an access, and so is the template.
+    for (const each of [...CONTROL_PLANES_PAGE_KINDS, CONTROL_PLANE_TEMPLATE]) expect(READ_KINDS).toContainEqual(each);
+  });
+
+  it("gets by their names the definitions of the KamajiControlPlanes and of the infrastructure templates, and never that of the KubeadmControlPlanes", () => {
+    expect(CONTROL_PLANES_PAGE_DEFINITIONS).toEqual([KAMAJI_CONTROL_PLANE_DEFINITION, MACHINE_TEMPLATE_DEFINITION]);
+    expect(CONTROL_PLANES_PAGE_DEFINITIONS).not.toContain(CONTROL_PLANE_DEFINITION);
+    for (const name of CONTROL_PLANES_PAGE_DEFINITIONS) expect(NAMED_DEFINITIONS).toContain(name);
+  });
+
+  it("refuses with the accesses of cases 39 to 43 what each case says, in the namespace of healthy alone, and grants no Secret", () => {
+    expect([HEALTHY, PAUSED]).toEqual(["freelens-capi-healthy", "freelens-capi-paused"]);
+    expect(refusedBy(clustersRefused)).toEqual([pathOf("clusters")]);
+    expect(refusedBy(controlPlanesRefused)).toEqual([pathOf("kubeadmcontrolplanes", "controlplane.cluster.x-k8s.io")]);
+    expect(refusedBy(machinesRefused)).toEqual([pathOf("machines")]);
+    // Case 42: no list of the page is refused, and the template alone is, so that its case names the path of one object.
+    expect(refusedBy(templateRefused)).toEqual([]);
+    expect(refusedLists(templateRefused, NAMESPACES, READ_KINDS)).toEqual([
+      pathOf("kubeadmcontrolplanetemplates", "controlplane.cluster.x-k8s.io"),
+    ]);
+    expect(allows(templateRefused, CONTROL_PLANE_TEMPLATE, PAUSED)).toBe(true);
+    // Case 43: the definition of the KamajiControlPlanes, in a frame that may not list the definitions, and no other
+    // that a view of that frame reads by its name; then every one of them given.
+    expect(refusedBy(definitionRefused)).toEqual([]);
+    expect(refusedDefinitions(definitionRefused)).toEqual([
+      DEFINITIONS_PATH,
+      `${DEFINITIONS_PATH}/${KAMAJI_CONTROL_PLANE_DEFINITION}`,
+    ]);
+    expect(refusedDefinitions(definitionGiven)).toEqual([DEFINITIONS_PATH]);
+    for (const [name, access] of Object.entries(CONTROL_PLANES_ACCESSES)) {
+      const rules = objectsOfKind(accessObjects(access), "ClusterRole").flatMap(
+        (role) => (role.rules ?? []) as { resources?: string[]; verbs?: string[] }[],
+      );
+
+      expect(
+        rules.flatMap((rule) => rule.resources ?? []).filter((each) => each === "secrets" || each === "*"),
+        name,
+      ).toEqual([]);
+      for (const rule of rules)
+        expect(["get", "list", "watch"], name).toEqual(expect.arrayContaining(rule.verbs ?? []));
+      expect(allowsDefinitions(access), name).toBe(access !== definitionRefused && access !== definitionGiven);
+    }
+  });
+
+  it("grants under the planted run each access with nothing refused, a frame that may not list the definitions kept so, and the read of the providers in the namespaces of the control planes", () => {
+    for (const [name, access] of Object.entries(CONTROL_PLANES_ACCESSES)) {
+      const whole = grantedWhole(access, CONTROL_PLANE_NAMESPACES);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual(allowsDefinitions(access) ? [] : [DEFINITIONS_PATH]);
+      for (const namespace of CONTROL_PLANE_NAMESPACES) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+      expect(allowsProviders(whole, DEPLOYMENTS, undefined), name).toBe(false);
     }
   });
 });

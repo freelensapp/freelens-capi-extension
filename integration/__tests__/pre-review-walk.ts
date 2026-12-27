@@ -20,6 +20,7 @@ import * as path from "node:path";
 import {
   CLUSTER_CLASSES_COLUMN_IDS,
   CLUSTERS_COLUMN_IDS,
+  CONTROL_PLANES_COLUMN_IDS,
   DEMO_NAMESPACE,
   entryName,
   MACHINE_POOLS_COLUMN_IDS,
@@ -74,6 +75,15 @@ import {
   CLUSTER_CLASSES_PAGE,
   clusterClassesAddress,
 } from "./cluster-classes-page";
+import {
+  CONTROL_PLANE_DRAWER,
+  CONTROL_PLANE_LIST,
+  CONTROL_PLANES_PAGE,
+  controlPlaneAddressOf,
+  controlPlaneRows,
+  controlPlanesAddress,
+  openControlPlanesPage,
+} from "./control-planes-page";
 import {
   extensionPageAddress,
   hostLists,
@@ -240,6 +250,7 @@ export interface ReadCutCell extends CutCell {
 // 176), and a row has one cell for each head, in the same order. A row is told by the address of its Machine, which the
 // page of the Machines carries in `data-capi-machine` on the button of its name, by that of its MachinePool, which the
 // page of the MachinePools carries in `data-capi-machine-pool` the same way (SPEC-0010, "The list"), by that of its
+// control plane, which the page of the control planes carries in `data-capi-control-plane` (SPEC-0011, P9), by that of its
 // ClusterClass, which the page of the ClusterClasses carries in `data-capi-cluster-class` (SPEC-0012, "The list"), by the
 // label of its provider, which the page of the providers carries in `data-capi-provider` (SPEC-0016, P12), by the
 // name of its Cluster, which the page of the Clusters carries in `data-capi-cluster` (R13), or by its place: a row of the
@@ -266,6 +277,7 @@ export async function readListRows(list: Locator): Promise<ListRead> {
       const name =
         row.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
         row.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
+        row.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
         row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
         row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
@@ -398,6 +410,7 @@ export async function readEveryRow(
     return (
       row?.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
       row?.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
+      row?.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
       row?.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
       row?.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
       row?.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
@@ -424,6 +437,7 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
       const name =
         row.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
         row.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
+        row.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
         row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
         row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
@@ -537,9 +551,9 @@ export async function readHeaderParts(root: Locator): Promise<Box[][]> {
 // finalizers that the metadata of the host draws itself, `.DrawerItem.labelsOnly`, pull their value over the column of
 // the label by a negative margin, on purpose (freelens:drawer-item.scss:53-57), and are no parts of the extension.
 // The section of the events, the one table of the details that it reads by its cells, gives the same for them: each as a
-// row by the title of its column, and the boxes of the cells of a row, with those of its head. Two of its cells are not read for raw digits,
-// the message, which is the text of the writer of the event, and the count, a number of times (SPEC-0007, "Notes and
-// deviations").
+// row by the title of its column, and the boxes of the cells of a row, with those of its head. Two of its cells are not
+// read for raw digits, the message, which is the text of the writer of the event, and the count, a number of times
+// (SPEC-0007, "Notes and deviations").
 export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow[]; boxes: Box[][]; texts: Text[] }> {
   return root.evaluate((element, eventsSection) => {
     const items = [...element.querySelectorAll(".DrawerItem")].filter(
@@ -621,9 +635,9 @@ export interface ReadMark {
 // element of the host that holds the mark, read as the token of its place (F9), and the background of the element under
 // the mark, the nearest that has one.
 // Each is told by its row: the Machine of a row of the page of the Machines, the MachinePool of a row of the page of the
-// MachinePools, the ClusterClass of a row of the page of the ClusterClasses, the provider of a row of the page of the
-// providers, the Cluster of a row of the page of the Clusters, the id of a row of the tree, or the label of a row of the
-// details.
+// MachinePools, the control plane of a row of the page of the control planes, the ClusterClass of a row of the page of the
+// ClusterClasses, the provider of a row of the page of the providers, the Cluster of a row of the page of the Clusters,
+// the id of a row of the tree, or the label of a row of the details.
 export async function readMarks(root: Locator): Promise<ReadMark[]> {
   const marks = await root.evaluate((element, tokens) => {
     const marks: ReadMark[] = [];
@@ -663,6 +677,7 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
           ? "the view"
           : (row.querySelector("[data-capi-machine]")?.getAttribute("data-capi-machine") ??
             row.querySelector("[data-capi-machine-pool]")?.getAttribute("data-capi-machine-pool") ??
+            row.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
             row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
             row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
             row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
@@ -851,7 +866,10 @@ export function namespacesOf(entry: Entry, target: Pick<WalkTarget, "everyState"
           : "class" in entry.way
             ? entry.way.class
             : undefined;
-  const namespace = address?.includes("/") ? address.split("/")[0] : undefined;
+  const parts = address?.split("/") ?? [];
+  // `<namespace>/<name>`, or the four parts of the address of a control plane or of its template, whose third is its
+  // namespace (SPEC-0011, P7).
+  const namespace = parts.length === 4 ? parts[2] : parts.length > 1 ? parts[0] : undefined;
 
   return namespace === undefined ? [...target.everyState] : [namespace];
 }
@@ -862,6 +880,7 @@ const HOST_PANELS: Readonly<Record<Extract<Entry["way"], { hostList: string }>["
   "clusters.cluster.x-k8s.io": "capi-cluster-details-view",
   "machines.cluster.x-k8s.io": "capi-machine-details-view",
   "machinepools.cluster.x-k8s.io": "capi-machine-pool-details-view",
+  "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io": "capi-control-plane-details-view",
   "clusterclasses.cluster.x-k8s.io": "capi-cluster-class-details-view",
 };
 
@@ -872,16 +891,18 @@ const ROW_ATTRIBUTES: Readonly<Partial<Record<Entry["place"], NameAttribute>>> =
   overview: "data-capi-cluster",
   machines: "data-capi-machine",
   "machine-pools": MACHINE_POOL_LIST.nameAttribute,
+  "control-planes": CONTROL_PLANE_LIST.nameAttribute,
   "cluster-classes": CLUSTER_CLASS_LIST.nameAttribute,
   providers: "data-capi-provider",
 };
 
 // The subtree of the frame that the readers of an entry read: the page of the Clusters, the details of the extension
-// over it, the panel in the details of the host alone, that of a Cluster, of a Machine, of a MachinePool or of a
-// ClusterClass, the page of the tree, the details of a node over it, the page of the Machines and the details of a Machine
-// over it, the page of the MachinePools and the details of a MachinePool over it, the page of the ClusterClasses and the
-// details of a class over it, or the page of the providers and the details of a provider over it (P10; SPEC-0008; SPEC-0010;
-// SPEC-0012; SPEC-0016).
+// over it, the panel in the details of the host alone, that of a Cluster, of a Machine, of a MachinePool, of a
+// KubeadmControlPlane or of a ClusterClass, the page of the tree, the details of a node over it, the page of the
+// Machines and the details of a Machine over it, the page of the MachinePools and the details of a MachinePool over it,
+// the page of the control planes and the details of a control plane or of its template over it, the page of the
+// ClusterClasses and the details of a class over it, or the page of the providers and the details of a provider over it
+// (P10; SPEC-0008; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0016).
 export function rootOf(frame: Frame, entry: Entry): Locator {
   switch (entry.place) {
     case "clusters":
@@ -910,6 +931,10 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
       return frame.getByTestId(`${MACHINE_POOL_LIST.pageTestId}-page`);
     case "machine-pool-details":
       return frame.getByTestId(MACHINE_POOL_DRAWER);
+    case "control-planes":
+      return frame.getByTestId(`${CONTROL_PLANE_LIST.pageTestId}-page`);
+    case "control-plane-details":
+      return frame.getByTestId(CONTROL_PLANE_DRAWER);
     case "cluster-classes":
       return frame.getByTestId(`${CLUSTER_CLASS_LIST.pageTestId}-page`);
     case "cluster-class-details":
@@ -943,22 +968,30 @@ function rowsOf(frame: Frame, entry: Entry): Locator {
   return entry.place === "cluster-tree" ? root.locator('[role="row"][id]') : root.locator(".ItemListLayout .TableRow");
 }
 
-// The address of the details of the host of an object of Cluster API, by the plural of its kind and its address,
+// The plural and the group of the kind of a list of the host that an entry names, `<plural>.<group>`.
+function hostKindOf(hostList: string): { readonly group: string; readonly plural: string } {
+  const [plural, ...group] = hostList.split(".");
+
+  return { group: group.join("."), plural };
+}
+
+// The address of the details of the host of an object of Cluster API, by the list of its kind and its address,
 // `<namespace>/<name>`, as the panel of the extension opens in them (P7).
-function hostDetailsAddress(plural: string, address: string): string {
+function hostDetailsAddress(hostList: string, address: string): string {
+  const { group, plural } = hostKindOf(hostList);
   const [namespace, name] = address.split("/");
 
-  return `?kube-details=${encodeURIComponent(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/${plural}/${name}`)}`;
+  return `?kube-details=${encodeURIComponent(`/apis/${group}/v1beta2/namespaces/${namespace}/${plural}/${name}`)}`;
 }
 
 // Opens the details of the host of an object of Cluster API from the list of the host for its kind, the namespace of
 // the object alone in the filter of that list and its row drawn, once the drawers before it have left.
-async function openHostDetails(frame: Frame, plural: string, address: string): Promise<void> {
+async function openHostDetails(frame: Frame, hostList: string, address: string): Promise<void> {
   const [namespace, name] = address.split("/");
 
-  await hostLists(frame, { group: "cluster.x-k8s.io", plural }, namespace, [name]);
+  await hostLists(frame, hostKindOf(hostList), namespace, [name]);
   await left(frame);
-  await navigateCluster(frame, hostDetailsAddress(plural, address));
+  await navigateCluster(frame, hostDetailsAddress(hostList, address));
 }
 
 // The address of an entry of the page of the tree, as the catalog writes its parameters, valid or not.
@@ -999,7 +1032,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   if ("hostList" in entry.way) {
     // The details of the host of a Machine of the demo, whose name is random, are opened by the step `machineOf`.
     if (entry.way.details !== undefined) {
-      await openHostDetails(frame, entry.way.hostList.split(".")[0], entry.way.details);
+      await openHostDetails(frame, entry.way.hostList, entry.way.details);
     }
   } else if (entry.way.page === "machines") {
     // The page of the Machines, then its parameters, the filter by Cluster of P2, that by owner and the details of a
@@ -1020,6 +1053,16 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     if (cluster !== undefined || details !== undefined) {
       await left(frame);
       await navigateCluster(frame, machinePoolsAddress({ cluster, details }));
+    }
+  } else if (entry.way.page === "control-planes") {
+    // The page of the control planes, then its parameters, the same way (SPEC-0011, P7); the details of the control
+    // plane of the demo, whose name is random, are opened by the step `controlPlaneOf`.
+    const { cluster, details } = entry.way;
+
+    await openExtensionPage(frame, CONTROL_PLANES_PAGE);
+    if (cluster !== undefined || details !== undefined) {
+      await left(frame);
+      await navigateCluster(frame, controlPlanesAddress({ cluster, details }));
     }
   } else if (entry.way.page === "cluster-classes") {
     // The page of the ClusterClasses, then its one parameter, the same way (SPEC-0012, P2).
@@ -1157,7 +1200,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 
       const address = `${row.namespace}/${row.name}`;
 
-      if ("hostList" in entry.way) await openHostDetails(frame, entry.way.hostList.split(".")[0], address);
+      if ("hostList" in entry.way) await openHostDetails(frame, entry.way.hostList, address);
       else {
         await left(frame);
         await navigateCluster(frame, machinesAddress({ details: address }));
@@ -1177,6 +1220,21 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       }
       await left(frame);
       await navigateCluster(frame, machinePoolsAddress({ details: `${row.namespace}/${row.name}` }));
+    } else if ("controlPlaneOf" in step) {
+      // On the demo cluster, the control plane of a Cluster, read from the rows of the page of the control planes in the
+      // namespaces of the entry (SPEC-0011, P9).
+      const { cluster } = step.controlPlaneOf;
+      const [namespace, name] = cluster.split("/");
+      const rows = await controlPlaneRows(await openControlPlanesPage(frame));
+      const row = rows.find((each) => each.namespace === namespace && each.cluster === name);
+
+      if (row === undefined) {
+        throw new Error(
+          `${entryName(entry)}: no control plane of ${cluster} among the ${rows.length} rows of the page of the control planes: ${rows.map((each) => `${each.namespace}/${each.name} of ${each.cluster}`).join("; ") || "none"}`,
+        );
+      }
+      await left(frame);
+      await navigateCluster(frame, controlPlanesAddress({ details: controlPlaneAddressOf(row) }));
     } else if ("expandParent" in step) {
       // The host draws the children of an entry of the sidebar while it is expanded, which its storage of the sidebar
       // keeps and a click on the entry toggles (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:
@@ -1408,13 +1466,15 @@ export async function checkEntry(
   }
 
   // The list of the page of the Clusters, of the tree, of the overview, of the page of the Machines, of that of the
-  // MachinePools, of that of the ClusterClasses, or of that of the providers, whose parts above it its readers leave out;
-  // each but the tree and the last, a plain table of the host in an element of the page, is a list of the host.
+  // MachinePools, of that of the control planes, of that of the ClusterClasses, or of that of the providers, whose
+  // parts above it its readers leave out; each but the tree and the last, a plain table of the host in an element of
+  // the page, is a list of the host.
   const ofHost =
     entry.place === "clusters" ||
     entry.place === "overview" ||
     entry.place === "machines" ||
     entry.place === "machine-pools" ||
+    entry.place === "control-planes" ||
     entry.place === "cluster-classes";
   const ofProviders = entry.place === "providers";
   const isList = ofHost || ofProviders || entry.place === "cluster-tree";
@@ -1462,19 +1522,21 @@ export async function checkEntry(
             ? MACHINES_COLUMN_IDS
             : entry.place === "machine-pools"
               ? MACHINE_POOLS_COLUMN_IDS
-              : entry.place === "cluster-classes"
-                ? CLUSTER_CLASSES_COLUMN_IDS
-                : ofProviders
-                  ? PROVIDERS_COLUMNS
-                  : TREE_COLUMNS;
+              : entry.place === "control-planes"
+                ? CONTROL_PLANES_COLUMN_IDS
+                : entry.place === "cluster-classes"
+                  ? CLUSTER_CLASSES_COLUMN_IDS
+                  : ofProviders
+                    ? PROVIDERS_COLUMNS
+                    : TREE_COLUMNS;
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
       push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       // Every row read, against the count of the header of the list, on the pages of the Clusters, of the Machines, of
-      // the MachinePools and of the ClusterClasses, whose header counts the rows that the list shows (SPEC-0004, P25;
-      // SPEC-0008, P2; SPEC-0010 and SPEC-0012, "The list"); and on that of the providers, whose header is its own
-      // (SPEC-0016, P12).
+      // the MachinePools, of the control planes and of the ClusterClasses, whose header counts the rows that the list shows
+      // (SPEC-0004, P25; SPEC-0008, P2; SPEC-0010, SPEC-0011 and SPEC-0012, "The list"); and on that of the providers,
+      // whose header is its own (SPEC-0016, P12).
       if (ofHost && entry.place !== "overview")
         push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
       else if (ofProviders) push("empty-cells", rowCountProblems(where, rows.rows.length, await providersCount(root)));
@@ -1896,6 +1958,7 @@ const LIST_DRAWERS: Readonly<Partial<Record<Entry["place"], string>>> = {
   clusters: "capi-cluster-details",
   machines: "capi-machine-details",
   "machine-pools": MACHINE_POOL_DRAWER,
+  "control-planes": CONTROL_PLANE_DRAWER,
   "cluster-classes": CLUSTER_CLASS_DRAWER,
   providers: PROVIDER_DRAWER,
 };
@@ -1915,6 +1978,9 @@ const PROVIDER_TABLE_BOXES = ["deployments", "inventory", "kinds", "clusters"]
 // copy of the provider ID; on the page of the MachinePools the button of the name of each row, the link of its Cluster
 // and the chip of the filter by Cluster, and in the details of a MachinePool the buttons that say what they open, the
 // copy of the name of a Node, "Show n more" and "Show the provider IDs" (SPEC-0010, "Keyboard and focus"); on the page of
+// the control planes the button of the name of each row, the link of its Cluster and the chip of the filter by Cluster, and
+// in the details of a control plane or of its template the buttons that say what they open and the box of the Members,
+// which takes the focus of Tab only while it scrolls (SPEC-0011, "Keyboard and focus"; P10); on the page of
 // the ClusterClasses the button of the name of each row and that of its Clusters, and in the details of a class the
 // buttons that say what they open and the boxes of its tables, which Tab reaches and the arrow keys scroll (SPEC-0012,
 // "Keyboard and focus"; P16); on the page of the providers the button of the name of each row, and in the details of a
@@ -1935,6 +2001,10 @@ export function keyboardControlsOf(entry: Entry): string {
       return '[data-testid="capi-machine-pool-name"] button, [data-testid="capi-machine-pool-cluster-link"], [data-testid="capi-machine-pools-cluster-chip"]';
     case "machine-pool-details":
       return `button[data-capi-opens], [data-testid="capi-machine-pool-node-names-copy"], [data-testid="capi-machine-pool-node-names-more"], [data-testid="capi-machine-pool-show-provider-ids"], ${EVENTS_BUTTONS}`;
+    case "control-planes":
+      return '[data-testid="capi-control-plane-name"] button, [data-testid="capi-control-plane-cluster-link"], [data-testid="capi-control-planes-cluster-chip"]';
+    case "control-plane-details":
+      return `button[data-capi-opens], [data-testid="capi-control-plane-members-box"][tabindex="0"], ${EVENTS_BUTTONS}`;
     case "cluster-classes":
       return '[data-testid="capi-class-name"] button, [data-testid="capi-class-clusters-link"]';
     case "cluster-class-details":
@@ -2021,6 +2091,7 @@ export async function checkKeyboard(
         const given =
           each.getAttribute("data-capi-machine") ??
           each.getAttribute("data-capi-machine-pool") ??
+          each.getAttribute("data-capi-control-plane") ??
           each.getAttribute("data-capi-cluster-class") ??
           each.getAttribute("data-capi-provider") ??
           each.getAttribute("data-capi-cluster") ??
@@ -2117,6 +2188,7 @@ export async function checkKeyboard(
           (
             control.getAttribute("data-capi-machine") ??
               control.getAttribute("data-capi-machine-pool") ??
+              control.getAttribute("data-capi-control-plane") ??
               control.getAttribute("data-capi-cluster-class") ??
               control.getAttribute("data-capi-provider") ??
               control.getAttribute("data-capi-cluster") ??
@@ -2171,8 +2243,9 @@ export async function checkKeyboard(
 
   // On a page of a list, Enter on the name of its first row, the first control of the place, opens the details of its
   // object, and Escape gives the focus back to it: the drawer of a Cluster, of a Machine (SPEC-0008, "Keyboard and
-  // focus"), of a MachinePool (SPEC-0010, "Keyboard and focus"), of a ClusterClass (SPEC-0012, "Keyboard and focus"), or of
-  // a provider (SPEC-0016, "The theme, keyboard and focus, words").
+  // focus"), of a MachinePool (SPEC-0010, "Keyboard and focus"), of a control plane (SPEC-0011, "Keyboard and focus"),
+  // of a ClusterClass (SPEC-0012, "Keyboard and focus"), or of a provider (SPEC-0016, "The theme, keyboard and focus,
+  // words").
   const drawer = LIST_DRAWERS[entry.place];
 
   if (drawer !== undefined && controls.length > 0) {

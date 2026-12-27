@@ -2423,3 +2423,9 @@ in a light theme; the others ran after it ("The planted runs", above).
   approved specs" says, for P10: the page of the runtime extensions, "Runtime
   Extensions", is a child more of the root entry, with the order 130, between
   the IP addresses and the providers.
+- Amended by SPEC-0011, with its ninth pull request, under the delegation for
+  M2: in the full scope of the integration workflow the session of the control
+  planes runs after that of the MachinePools and before that of the
+  ClusterClasses, on the apply made for the session of the Machines, which does
+  not change. The restricted session has the cases 39 to 43 too, in its step and
+  under its limit.

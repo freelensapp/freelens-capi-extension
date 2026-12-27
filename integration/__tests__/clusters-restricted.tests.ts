@@ -56,6 +56,11 @@
 //    Clusters, the rows staying with their Clusters N/A, which says the permission, and the chip with what it cannot tell;
 //    and the ClusterResourceSets refused there, said once over the set of `paused` and in the place of the rows, then in
 //    both namespaces;
+// 39. to 42. the page of the control planes (SPEC-0011, "Tests", the restricted identity): the Clusters refused in the
+//    namespace of `healthy`, said once, its KubeadmControlPlane staying with its Cluster as text and why; the
+//    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
+//    its Activity Unknown, never Idle, and its details "Not read." where they count Machines; and the template that it was
+//    made from, which its row Made from still opens, on the words of the refusal and nothing else;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10); and the page of the providers, each Recorded by Not known, never Not recorded (SPEC-0016, P11);
@@ -82,6 +87,9 @@
 //    infrastructure of the class of `healthy` a link that opens the details of the host at the version that the class
 //    names, with no request of the frame for a definition by its name while it shows the page of the ClusterClasses
 //    (SPEC-0012, P13);
+// 43. in that frame, the definition of the KamajiControlPlanes refused: the control plane of the Cluster of
+//    `kamaji-healthy` no row, with why and the permission in the place of the rows and in its details, then, the
+//    definition given, its row (SPEC-0011, P1);
 // 11. in the frame of case 3, the read of the providers granted: the part of the providers of the overview with the row
 //    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11); and on the page of the
 //    providers that row, recorded by clusterctl, its Clusters N/A with the same permission (SPEC-0016, P11);
@@ -106,19 +114,21 @@
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
-// the frame starts and keeps, cases 9, 18, 23, 28 and 11 after it, in that frame, which case 18 loads again with the same
-// refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to 22,
-// 25 to 27 and 30 to 33 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the
-// definitions, among cases 9 to 11. One that needs the access that another case leaves goes after it, with no load of the
-// frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10.
+// the frame starts and keeps, cases 9, 18, 23, 28, 43 and 11 after it, in that frame, which case 18 loads again with the
+// same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to
+// 22, 25 to 27, 30 to 33 and 39 to 42 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not
+// list the definitions, among cases 9 to 11. One that needs the access that another case leaves goes after it, with no
+// load of the frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10.
 // With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with
 // nothing refused, so that its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20
 // to 24 does, so that its first check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of
 // cases 25 to 27 and 29 does, while case 28, which refuses nothing that its page reads, takes its access without the
 // DevClusterTemplates, with TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its
-// first check, that of the notice of the section Events, fails with its words, and with
-// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to 33 does, so that its first notice never comes, and with
-// TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the read of the providers over the whole cluster; with
+// first check, that of the notice of the section Events, fails with its words, with
+// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to 33 does, so that its first notice never comes, with
+// TEST_PLANT_CONTROL_PLANES_GRANTED each of cases 39 to 43 does, so that its first wait for what a refusal shows ends
+// with its words, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the read of the providers
+// over the whole cluster; with
 // TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
 // of the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
 // `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
@@ -132,8 +142,9 @@
 // of the details (SPEC-0006, "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those
 // of the page of the Machines and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the
 // MachinePools and of the details of a pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of
-// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), cases 31
-// to 33 those of the page of the ClusterResourceSets (SPEC-0014), and cases 44 to 46 those of the page of the providers
+// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to
+// 33 those of the page of the ClusterResourceSets (SPEC-0014), cases 39 to 43 those of the page of the control planes,
+// of the details of one and of its template (SPEC-0011), and cases 44 to 46 those of the page of the providers
 // (SPEC-0016).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
@@ -175,6 +186,16 @@ import {
   openClusterResourceSetsPage,
 } from "./cluster-resource-sets-page";
 import {
+  CONTROL_PLANE_LIST,
+  CONTROL_PLANE_TEMPLATE_VIEW,
+  CONTROL_PLANES_PAGE,
+  controlPlaneAddressOf,
+  controlPlaneDetailsOf,
+  controlPlaneDrawer,
+  controlPlaneRows,
+  openControlPlanesPage,
+} from "./control-planes-page";
+import {
   CONTROLLERS_NAMESPACE,
   CORE_DEPLOYMENT,
   controllerDeployments,
@@ -203,6 +224,7 @@ import {
   selectNamespaces,
   untilQuiet,
 } from "./extension-helpers";
+import { rowsOfList } from "./list-page";
 import { LIST_HEAD, writeSearch } from "./list-search";
 import { EXPECTED_MACHINES } from "./machine-expectations";
 import { EXPECTED_MACHINE_POOLS } from "./machine-pool-expectations";
@@ -257,6 +279,11 @@ import {
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
+  CONTROL_PLANE_NAMESPACES,
+  CONTROL_PLANE_TEMPLATE,
+  CONTROL_PLANES_ACCESSES,
+  CONTROL_PLANES_PAGE_DEFINITIONS,
+  CONTROL_PLANES_PAGE_KINDS,
   DEFINITIONS_PATH,
   EVENTS,
   EVENTS_ACCESSES,
@@ -315,6 +342,7 @@ import {
 import type { Frame, Locator } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { ReadControlPlaneRow } from "./control-planes-page";
 import type { EventRequest, ReadEventsSection } from "./events-page";
 import type { ExpectedRefusal } from "./expected-refusals";
 import type { AppSession, SentRequest } from "./extension-helpers";
@@ -354,6 +382,7 @@ const CLUSTERS = PAGE_KINDS.find((kind) => kind.plural === "clusters") as Kind;
 const MACHINES = PAGE_KINDS.find((kind) => kind.plural === "machines") as Kind;
 const MACHINE_POOLS = PAGE_KINDS.find((kind) => kind.plural === "machinepools") as Kind;
 const CLUSTER_CLASSES = PAGE_KINDS.find((kind) => kind.plural === "clusterclasses") as Kind;
+const KUBEADM_CONTROL_PLANES = PAGE_KINDS.find((kind) => kind.plural === "kubeadmcontrolplanes") as Kind;
 
 // The accesses of the cases, in the order in which the session grants them.
 const CLUSTERS_IN_PAUSED: Access = {
@@ -458,6 +487,8 @@ const MACHINE_POOLS_ADDRESS = extensionPageAddress(MACHINE_POOLS_PAGE);
 const CLUSTER_CLASSES_ADDRESS = extensionPageAddress(CLUSTER_CLASSES_PAGE);
 // The page of the ClusterResourceSets (SPEC-0014), by whose address its cases do the same.
 const CLUSTER_RESOURCE_SETS_ADDRESS = extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE);
+// The page of the control planes (SPEC-0011), by whose address its cases do the same.
+const CONTROL_PLANES_ADDRESS = extensionPageAddress(CONTROL_PLANES_PAGE);
 // The page of the providers (SPEC-0016), by whose address its cases do the same.
 const PROVIDERS_ADDRESS = extensionPageAddress(PROVIDERS_PAGE);
 
@@ -550,6 +581,29 @@ function resourceSetOf(state: string): string {
 
 const HEALTHY_SET = resourceSetOf("healthy");
 const PAUSED_SET = resourceSetOf("paused");
+
+// The one control plane of a state, with the name of the template that it was made from, which the project writes in its
+// annotation, when it has one (cluster-api:api/core/v1beta2/common_types.go), from its files.
+interface ControlPlaneOfFiles {
+  readonly kind: string;
+  readonly namespace: string;
+  readonly name: string;
+  readonly template: string | undefined;
+}
+
+function controlPlaneOf(state: string, kind: string): ControlPlaneOfFiles {
+  const found = readFixtureSet(path.join(repository, FIXTURES_FOLDER, state)).filter((object) => object.kind === kind);
+
+  if (found.length !== 1) throw new Error(`The fixtures of ${state} hold ${found.length} objects ${kind}, not one`);
+
+  const { name, namespace, annotations } = found[0].metadata;
+
+  return { kind, namespace: namespace ?? "", name, template: annotations?.["cluster.x-k8s.io/cloned-from-name"] };
+}
+
+const HEALTHY_CONTROL_PLANE = controlPlaneOf("healthy", "KubeadmControlPlane");
+const PAUSED_CONTROL_PLANE = controlPlaneOf("paused", "KubeadmControlPlane");
+const KAMAJI_PLANE = controlPlaneOf("kamaji-healthy", "KamajiControlPlane");
 
 // The accesses of cases 10, 11 and 14 of the overview (SPEC-0006, "With a restricted identity"): the read of the
 // providers over the whole cluster but the `Provider` of `clusterctl` (case 10); the same read, whole, in the frame of
@@ -644,6 +698,21 @@ const CLUSTER_RESOURCE_SETS_LIST_PERMISSION =
 const BINDINGS_READING =
   "Reading them takes get, list and watch on clusterresourcesetbindings of addons.cluster.x-k8s.io";
 const CLUSTERS_READING = "Reading them takes get, list and watch on clusters of cluster.x-k8s.io";
+// What the page of the control planes says of a refusal of its two kinds of the fixtures and of the Clusters that name the
+// others, and what the list goes without (SPEC-0011, P1, P2, "The states that are not the happy one").
+const CONTROL_PLANES_LIST_PERMISSION =
+  "Listing them takes get, list and watch on kubeadmcontrolplanes of controlplane.cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+const CONTROL_PLANES_WITHOUT_CLUSTERS =
+  "Until they can be read, the page cannot find the control planes of other providers, which only a Cluster names, in the namespaces that could not be read, and the Cluster of a control plane is the text of its label.";
+const CLUSTERS_HELD =
+  "The Clusters of this namespace could not be read, and are held back until a load of them ends well.";
+const CONTROL_PLANES_UNREAD = "The list holds none of those that could not be read.";
+const MACHINES_IN_THAT_NAMESPACE =
+  "Reading it takes get, list and watch on machines of cluster.x-k8s.io, in that namespace or over the whole cluster.";
+const CONTROL_PLANE_TEMPLATE_PERMISSION =
+  "Reading it takes get on kubeadmcontrolplanetemplates of controlplane.cluster.x-k8s.io, in that namespace or over the whole cluster.";
+const DEFINITION_PERMISSION =
+  "Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions.k8s.io, for that definition.";
 // What the page of the providers says of a refusal of the Clusters or of the Machines, which it lists and follows and
 // never gets by a name, in its notice and in the cells that count them (SPEC-0016, "The reads", P11); of the inventory
 // that could not be read, in a cell; and of the definitions that could not be listed.
@@ -3135,6 +3204,324 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
+  // The access of a case of the page of the control planes, or, with TEST_PLANT_CONTROL_PLANES_GRANTED, the same with
+  // nothing refused, so that the first wait of the case for what a refusal shows ends with its words.
+  function plantedForControlPlanes(access: Access): Access {
+    return process.env.TEST_PLANT_CONTROL_PLANES_GRANTED ? grantedWhole(access, CONTROL_PLANE_NAMESPACES) : access;
+  }
+
+  function expectControlPlaneRefusals(access: Access): () => void {
+    return expectRefusals(refusedLists(access, CONTROL_PLANE_NAMESPACES, CONTROL_PLANES_PAGE_KINDS), {
+      page: CONTROL_PLANES_ADDRESS,
+    });
+  }
+
+  // The page of the control planes in `default` alone, which holds none, with the words of the Empty state and no notice,
+  // before the frame leaves it.
+  async function settleControlPlanes(page: Locator) {
+    await selectNamespaces(opened().frame, ["default"]);
+    await until(
+      "the page of the control planes in default to say that it holds none, with no notice",
+      async () =>
+        (await page.getByTestId("capi-control-planes-empty").count()) === 1 &&
+        (await machineNotices(page)).length === 0,
+    );
+  }
+
+  // The rows of the list, each by what a case reads of it, sorted; none while the list draws none, since the reader of
+  // every row waits for the first.
+  async function controlPlanesRead(page: Locator, read: (row: ReadControlPlaneRow) => string): Promise<string[]> {
+    if ((await rowsOfList(page, CONTROL_PLANE_LIST).count()) === 0) return [];
+    return (await controlPlaneRows(page)).map((row) => `${row.namespace}/${row.name} ${read(row)}`.trim()).sort();
+  }
+
+  const controlPlaneNames = (page: Locator) => controlPlanesRead(page, () => "");
+  const fullNameOf = ({ namespace, name }: ControlPlaneOfFiles) => `${namespace}/${name}`;
+
+  // The ids of the notices of the page that name a permission, each once.
+  async function noticesOf(page: Locator, permission: string): Promise<string[]> {
+    return (await machineNotices(page)).filter((notice) => notice.text.includes(permission)).map((notice) => notice.id);
+  }
+
+  // The details of a control plane over its page, opened by their address, once no section shows a spinner.
+  async function controlPlaneDetailsByAddress(plane: ControlPlaneOfFiles): Promise<Locator> {
+    const { frame } = opened();
+
+    await openControlPlanesPage(frame, { details: controlPlaneAddressOf(plane) });
+    return controlPlaneDetailsOf(frame, plane);
+  }
+
+  // The lines of the words that the drawer shows in the place of an object that could not be read, once it shows them.
+  async function unreadLines(what: string): Promise<string[]> {
+    const unread = controlPlaneDrawer(opened().frame).getByTestId("capi-details-unread");
+
+    await until(`the details to say that ${what} could not be read`, async () => (await unread.count()) === 1);
+    return unread
+      .locator("> *")
+      .evaluateAll((lines) => lines.map((line) => (line.textContent ?? "").replace(/\s+/g, " ").trim()));
+  }
+
+  // Closes the details of a control plane or of a template by the close icon of their drawer.
+  async function closeControlPlaneDetails() {
+    const drawer = controlPlaneDrawer(opened().frame);
+
+    await drawer.getByTestId("capi-control-plane-details-close").click();
+    await drawer.waitFor({ state: "detached", ...viewTimeout });
+  }
+
+  it(
+    "case 39: the Clusters refused in the namespace of healthy, the page of the control planes says it once, with the message of the answer, the permission and what it cannot find, and the KubeadmControlPlane there stays with its Cluster as text and why, as that of paused, read by the same load, until the filter selects its namespace alone (SPEC-0011, P1, P2; SPEC-0004, P25)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForControlPlanes(CONTROL_PLANES_ACCESSES.clustersRefused);
+      const refused = listPath(CLUSTERS, HEALTHY);
+      const stop = expectControlPlaneRefusals(access);
+      const noticeId = "capi-notice-list-partial-cluster-x-k8s-io-Cluster";
+      const clusters = (page: Locator) =>
+        controlPlanesRead(page, (row) => `${row.cluster} ${row.clusterIsLink ? "a link" : "text"}`);
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openControlPlanesPage(frame);
+
+        await selectNamespaces(frame, CONTROL_PLANE_NAMESPACES);
+
+        const notice = page.getByTestId(noticeId);
+
+        await until(
+          "the notice of the Clusters refused over the list of the control planes",
+          async () => (await notice.count()) === 1,
+        );
+        // One load reads the two namespaces, and the store of the host names none in a failure: both are held back.
+        await expect
+          .poll(() => clusters(page), viewTimeout)
+          .toEqual(
+            [
+              `${fullNameOf(HEALTHY_CONTROL_PLANE)} ${HEALTHY_CLUSTER} text`,
+              `${fullNameOf(PAUSED_CONTROL_PLANE)} ${PAUSED_CLUSTER} text`,
+            ].sort(),
+          );
+
+        const said = (await notice.textContent()) ?? "";
+
+        expect(said).toContain("The Clusters could not all be read");
+        expect(said).toContain(refusalMessage(refused));
+        expect(said).toContain("get, list and watch on clusters of cluster.x-k8s.io");
+        expect(said).toContain(CONTROL_PLANES_WITHOUT_CLUSTERS);
+        expect(await noticesOf(page, "clusters of cluster.x-k8s.io")).toEqual([noticeId]);
+
+        const cell = page
+          .locator(`.TableRow:has([data-capi-control-plane="${controlPlaneAddressOf(HEALTHY_CONTROL_PLANE)}"])`)
+          .getByTestId("capi-control-plane-cluster");
+
+        expect(await tooltipLines(frame, session.window, cell)).toContain(CLUSTERS_HELD);
+        await shot("control-planes-clusters-refused");
+
+        // A load of the namespace of paused alone ends well, and links the Cluster of its control plane.
+        await selectNamespaces(frame, [PAUSED]);
+        await expect
+          .poll(() => clusters(page), viewTimeout)
+          .toEqual([`${fullNameOf(PAUSED_CONTROL_PLANE)} ${PAUSED_CLUSTER} a link`]);
+        await settleControlPlanes(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 40: the KubeadmControlPlanes refused in the namespace of healthy, the page of the control planes says it once, over the row of paused and in the place of the rows with healthy alone, with the message of the answer and the permission (SPEC-0011, P1, The states that are not the happy one)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForControlPlanes(CONTROL_PLANES_ACCESSES.controlPlanesRefused);
+      const refused = listPath(KUBEADM_CONTROL_PLANES, HEALTHY);
+      const stop = expectControlPlaneRefusals(access);
+      const idOf = (state: "partial" | "restricted") =>
+        `capi-notice-list-${state}-controlplane-cluster-x-k8s-io-KubeadmControlPlane`;
+      const permission = "kubeadmcontrolplanes of controlplane.cluster.x-k8s.io";
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openControlPlanesPage(frame);
+
+        await selectNamespaces(frame, CONTROL_PLANE_NAMESPACES);
+        await until(
+          "the notice of the KubeadmControlPlanes refused over the list of the control planes",
+          async () => (await page.getByTestId(idOf("partial")).count()) === 1,
+        );
+        await expect.poll(() => controlPlaneNames(page), viewTimeout).toEqual([fullNameOf(PAUSED_CONTROL_PLANE)]);
+
+        const partial = (await page.getByTestId(idOf("partial")).textContent()) ?? "";
+
+        expect(partial).toContain("The KubeadmControlPlanes could not all be read");
+        expect(partial).toContain(refusalMessage(refused));
+        expect(partial).toContain(CONTROL_PLANES_LIST_PERMISSION);
+        expect(partial).toContain(CONTROL_PLANES_UNREAD);
+        expect(await noticesOf(page, permission)).toEqual([idOf("partial")]);
+        await shot("control-planes-partial");
+
+        await selectNamespaces(frame, [HEALTHY]);
+        await until(
+          "the notice of the KubeadmControlPlanes refused in the place of the rows of the control planes",
+          async () => (await page.getByTestId(idOf("restricted")).count()) === 1,
+        );
+
+        const restricted = (await page.getByTestId(idOf("restricted")).textContent()) ?? "";
+
+        expect(restricted).toContain(
+          "You may not list the KubeadmControlPlanes of the namespaces that the filter selects",
+        );
+        expect(restricted).toContain(refusalMessage(refused));
+        expect(restricted).toContain(CONTROL_PLANES_LIST_PERMISSION);
+        await page.locator(".header").getByTestId("capi-control-planes-not-counted").waitFor(viewTimeout);
+        expect(await controlPlaneNames(page)).toEqual([]);
+        expect(await page.getByTestId("capi-control-planes-empty").count()).toBe(0);
+        expect(await noticesOf(page, permission)).toEqual([idOf("restricted")]);
+        await shot("control-planes-restricted");
+        await settleControlPlanes(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 41: the Machines refused in the namespace of healthy, its control plane reads Unknown for its Activity, never Idle, and its details say Not read. for its Machines, those not up to date, the pending remediation and the certificates of its members, each with the message of the answer and the permission (SPEC-0011, P9, P10, P12)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForControlPlanes(CONTROL_PLANES_ACCESSES.machinesRefused);
+      const refused = listPath(MACHINES, HEALTHY);
+      const stop = expectControlPlaneRefusals(access);
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openControlPlanesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const notice = page.getByTestId("capi-notice-kind-Machine");
+
+        await until(
+          "the notice of the Machines refused over the list of the control planes",
+          async () => (await notice.count()) === 1,
+        );
+
+        const said = (await notice.textContent()) ?? "";
+        const message = refusalMessage(refused);
+
+        expect(said).toContain(message);
+        expect(said).toContain(MACHINES_PERMISSION);
+        expect(said).toContain("the control planes of those namespaces are evaluated without them");
+        await expect
+          .poll(() => controlPlanesRead(page, (row) => row.activities.map(({ word }) => word).join(", ")), viewTimeout)
+          .toEqual([`${fullNameOf(HEALTHY_CONTROL_PLANE)} Unknown`]);
+        await shot("control-planes-machines-refused");
+
+        const view = await controlPlaneDetailsByAddress(HEALTHY_CONTROL_PLANE);
+
+        for (const [section, row, unread] of [
+          ["members", "machine-count", "machines-unread"],
+          ["rollout", "not-up-to-date", "not-up-to-date-unread"],
+          ["remediation", "remediation-pending", "remediation-pending-unread"],
+          ["certificates", "certificates-members", "certificates-members-unread"],
+        ]) {
+          const shown = view
+            .getByTestId(`capi-control-plane-section-${section}`)
+            .getByTestId(`capi-control-plane-${row}`);
+
+          await until(
+            `the section ${section} to say that the Machines were not read`,
+            async () => (await shown.getByTestId(`capi-control-plane-${unread}`).count()) === 1,
+          );
+          expect(
+            (await shown.getByTestId(`capi-control-plane-${unread}`).textContent())?.trim(),
+            `the section ${section}`,
+          ).toMatch(/^Not read\./);
+
+          const text = (await shown.textContent()) ?? "";
+
+          expect(text, `the section ${section}`).toContain(message);
+          expect(text, `the section ${section}`).toContain(MACHINES_IN_THAT_NAMESPACE);
+        }
+        // No member is drawn, since none was read.
+        expect(await view.getByTestId("capi-control-plane-member").count()).toBe(0);
+        await shot("control-planes-details-machines-refused");
+        await closeControlPlaneDetails();
+        await settleControlPlanes(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 42: the get of the KubeadmControlPlaneTemplates refused in the namespace of healthy, the row Made from of its control plane still opens its template, whose details say that it could not be read, with the message of the answer and the permission, and nothing else (SPEC-0011, P13)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForControlPlanes(CONTROL_PLANES_ACCESSES.templateRefused);
+      const { template } = HEALTHY_CONTROL_PLANE;
+
+      if (template === undefined) throw new Error("The control plane of healthy names no template in its files");
+
+      // The template by its name alone: a list of the kind, which the page never asks for, is an error of the case.
+      const refused = `${listPath(CONTROL_PLANE_TEMPLATE, HEALTHY)}/${template}`;
+      const stop = expectRefusals([refused], { page: CONTROL_PLANES_ADDRESS });
+
+      try {
+        await startStep(access, { reload: true });
+
+        const page = await openControlPlanesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const view = await controlPlaneDetailsByAddress(HEALTHY_CONTROL_PLANE);
+        const madeFrom = view.getByTestId("capi-control-plane-place-made-from").locator("button");
+
+        expect((await madeFrom.textContent())?.trim()).toBe(`KubeadmControlPlaneTemplate ${template}`);
+        await madeFrom.click();
+
+        const drawer = controlPlaneDrawer(frame);
+
+        await until(
+          `the details titled for the KubeadmControlPlaneTemplate ${template}`,
+          async () => (await titleOf(drawer)) === `KubeadmControlPlaneTemplate: ${template}`,
+        );
+        expect(await unreadLines(`the KubeadmControlPlaneTemplate ${template}`)).toEqual([
+          `The KubeadmControlPlaneTemplate ${template} of the namespace ${HEALTHY} could not be read.`,
+          refusalMessage(refused),
+          CONTROL_PLANE_TEMPLATE_PERMISSION,
+        ]);
+        // Neither a section of the template nor one of the control plane under it.
+        expect(await drawer.getByTestId(CONTROL_PLANE_TEMPLATE_VIEW).count()).toBe(0);
+        expect(await drawer.locator('[data-testid*="-section-"]').count()).toBe(0);
+        await shot("control-planes-template-refused");
+        await closeControlPlaneDetails();
+        await settleControlPlanes(page);
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
   it(
     "case 10: the Provider objects of clusterctl refused over the whole cluster, the other reads of the providers granted, say so in the part of the providers alone, with the row infrastructure-docker from its definitions and its version and namespace N/A (SPEC-0006, P10, P15)",
     async () => {
@@ -3708,6 +4095,91 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await grant(EVERY_DEFINITION_BY_NAME);
       } finally {
         recorder.stop();
+        for (const stop of stops) stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 43: in the frame that may not list the definitions, the definition of the KamajiControlPlanes refused, the page of the control planes says in the place of the rows that they could not be read, with the message of the answer and the permission, and so do the details of that of kamaji-healthy; that definition given, its row, with its Cluster as a link (SPEC-0011, P1; SPEC-0004, P3)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForControlPlanes(CONTROL_PLANES_ACCESSES.definitionRefused);
+      const refused = `${DEFINITIONS_PATH}/${KAMAJI_CONTROL_PLANE_DEFINITION}`;
+      const noticeId = "capi-notice-list-unread-controlplane-cluster-x-k8s-io-KamajiControlPlane";
+      const stops = [
+        expectRefusals([DEFINITIONS_PATH], { anyPage: true }),
+        expectRefusals(
+          refusedDefinitions(access, CONTROL_PLANES_PAGE_DEFINITIONS).filter((path) => path !== DEFINITIONS_PATH),
+          { page: CONTROL_PLANES_ADDRESS },
+        ),
+      ];
+
+      try {
+        // The access granted with the page of the Clusters in `default`: the frame, which case 18 loaded again, asked for
+        // that definition in no case since, so it need not load again.
+        const clusters = await openPage();
+
+        await selectNamespaces(frame, ["default"]);
+        await clusters.locator(".NoItems").waitFor(viewTimeout);
+        await grant(access);
+
+        const page = await openControlPlanesPage(frame);
+
+        await selectNamespaces(frame, [KAMAJI]);
+
+        const notice = page.getByTestId(noticeId);
+
+        await until(
+          "the notice of the KamajiControlPlanes, whose definition is refused, in the place of the rows",
+          async () => (await notice.count()) === 1,
+        );
+
+        const said = (await notice.textContent()) ?? "";
+        const message = refusalMessage(refused);
+
+        expect(said).toContain("could not be read");
+        expect(said).toContain(message);
+        expect(said).toContain(DEFINITION_PERMISSION);
+        expect(said).toContain(CONTROL_PLANES_UNREAD);
+        await page.locator(".header").getByTestId("capi-control-planes-not-counted").waitFor(viewTimeout);
+        expect(await controlPlaneNames(page)).toEqual([]);
+        await shot("control-planes-definition-refused");
+
+        await openControlPlanesPage(frame, { details: controlPlaneAddressOf(KAMAJI_PLANE) });
+        expect(await unreadLines(`the KamajiControlPlane ${KAMAJI_PLANE.name}`)).toEqual([
+          `The KamajiControlPlane ${KAMAJI_PLANE.name} of the namespace ${KAMAJI}, which a Cluster names as its control plane, could not be read.`,
+          message,
+          DEFINITION_PERMISSION,
+        ]);
+        await closeControlPlaneDetails();
+        await settleControlPlanes(page);
+
+        // The definition given by its name: the page, mounted again, reads it, and lists the control plane.
+        await openPage();
+        await grant(CONTROL_PLANES_ACCESSES.definitionGiven);
+
+        const again = await openControlPlanesPage(frame);
+
+        await selectNamespaces(frame, [KAMAJI]);
+        await expect
+          .poll(
+            () =>
+              controlPlanesRead(again, (row) => `${row.kind} ${row.cluster} ${row.clusterIsLink ? "a link" : "text"}`),
+            viewTimeout,
+          )
+          .toEqual([`${fullNameOf(KAMAJI_PLANE)} KamajiControlPlane ${KAMAJI_CLUSTER} a link`]);
+        expect(await machineNotices(again)).toEqual([]);
+        await settleControlPlanes(again);
+        await openPage();
+        expectRefusalsSeen([refused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+
+        // The access that case 11 finds: every definition by its name.
+        await grant(EVERY_DEFINITION_BY_NAME);
+      } finally {
         for (const stop of stops) stop();
       }
     },

@@ -627,16 +627,20 @@ function StageRow({ stage, links }: { stage: StageView; links: MachineLinks }) {
         {STAGE_STATE_WORDS[state]}
       </span>
       {startedAt === undefined ? null : state === "in-progress" ? (
-        <span className={styles.since}>
+        <span>
           {" since "}
-          <Instant since={startedAt} />
+          <span className={styles.instant}>
+            <Instant since={startedAt} />
+          </span>
           {", "}
           <Lasting since={startedAt} />
         </span>
       ) : (
-        <span className={styles.since}>
+        <span>
           {", started "}
-          <Instant since={startedAt} />
+          <span className={styles.instant}>
+            <Instant since={startedAt} />
+          </span>
           {started === undefined || ended === undefined ? null : `, lasted ${duration(ended - started)}`}
         </span>
       )}

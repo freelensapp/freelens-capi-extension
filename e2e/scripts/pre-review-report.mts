@@ -69,6 +69,8 @@ export const PLACE_TITLES: Readonly<Record<Place, string>> = {
   "machine-details": "The details of a Machine",
   "machine-pools": "The page of the MachinePools",
   "machine-pool-details": "The details of a MachinePool",
+  "control-planes": "The page of the control planes",
+  "control-plane-details": "The details of a control plane or of its template",
   "cluster-classes": "The page of the ClusterClasses",
   "cluster-class-details": "The details of a ClusterClass",
   providers: "The page of the providers",

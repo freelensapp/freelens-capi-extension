@@ -4098,3 +4098,140 @@ implementing under the delegation for M2, on 2026-12-26:
   with few permissions, those of the Clusters and of the tenants among them,
   wait for the restricted session of the ninth, with the walk of the page with
   `cluster`.
+
+Decided while implementing the ninth pull request, the sessions, under the
+delegation for M2 and not by the maintainer, each for the review of the
+milestone:
+
+- **The session shares an apply.** "In Freelens, on the definitions and the
+  fixtures" and "Pull requests", 9, give it a step of its own after an apply of
+  its own. It has the step, in the full scope of the integration workflow alone,
+  and runs on the apply made for the session of the Machines, after that session
+  and that of the MachinePools, as the session of the ClusterClasses does
+  (SPEC-0012, "Notes and deviations"): the marks of an apply hold for 25
+  minutes, and the session fails at its start when they are older. An apply took
+  288 seconds in the full run of 2026-12-27, more than the cases of any of these
+  sessions, and none of its cases needs a state as it is in its first minutes:
+  `provisioning` and `deleting` are read inside those 25. It has a
+  configuration, `vitest.integration-control-planes.config.ts`, and a script,
+  `pnpm test:integration:control-planes`.
+- **Its limit and that of the job.** The step has 600 seconds, that of the
+  session of the MachinePools, an estimate until its first run in CI: in the run
+  of 2026-12-27 the sessions of the Machines, of the MachinePools and of the
+  ClusterClasses took 39, 30 and 31 seconds. The session of the ClusterClasses,
+  which starts after it on the same apply, ends inside the 25 minutes by its
+  limit when this one takes 120 seconds at most, an estimate too. The job of the
+  full scope has 212 minutes, its eleven steps, that of the session of the
+  providers of SPEC-0016 among them, with 180 of limits. The job took 37 of its
+  195 in that run.
+- **The places of the walk** share 1160 seconds of its step, no longer 1100. The
+  seconds of an entry of the two new places are estimates: the page at those of
+  the page of the ClusterClasses, the details at those of the details of a
+  Machine. With them, and with the two places of the providers, one and a half
+  times what the entries take is more than the 1100 less the last 30. The last
+  place still ends inside the 25 minutes of the apply: 319 seconds for the apply
+  at most, 15 for the start and 1160 are 1494. That holds because three places
+  are counted again, from what the same runs in CI measured and not from the
+  largest rate of any: the page of the Clusters at 6.6 seconds for each of its
+  five entries, the 28 that three of them took and a second and a half for each
+  of the two under a chip, where 9.4 counted all five at the rate of those
+  three; the page of the Machines at 13.1, the 73.5 of its five and 5 for the
+  one under the chip of a control plane; and the panel in the details of the
+  host at 9, the 61.4 of its seven and 10 for that of a KubeadmControlPlane,
+  what each adds to what was measured being an estimate. With the seconds as
+  they were, the places of the providers and of the control planes together
+  asked for 1185, 19 more than the window leaves. Those of the demo share 1080
+  seconds, no longer 1020, for the same reason: with the three entries of this
+  spec and the three of SPEC-0016 a place ended before one and a half times what
+  the entries up to it took at most. The step of the sessions of the real tier
+  keeps its 40 minutes, of which the walk leaves 240 seconds at worst to the
+  others.
+- **A template in the walk** is under the place of the details of a control
+  plane, since it opens in the same drawer. A template that is not there has no
+  entry: its 404 is an error of the console, which an entry of the catalog has
+  no way to expect, and the session proves it.
+- **The control plane of the demo** is found by its Cluster, since its name has
+  a new suffix in every demo.
+- **The expected 404** is left out of the errors in a list of its own
+  (`expectNotFound` and `notFoundLeftOut` of the session of the app), never
+  among the refusals, so that a check of the refusals keeps its meaning. It must
+  come from GETs alone, with no query, at the address of one object by its name,
+  from the frame and on the page that the expectation names. The session checks
+  that the frame sent the `get` once and that one 404 was left out for it: the
+  read sends one for each opening (P15), also in `React.StrictMode`, which runs
+  the effect that sends it twice. What the collector of the errors takes of the
+  steps of a session, and which list each answer goes to, is a class of
+  `expected-refusals.ts`, `ExpectedAnswers`, with unit cases.
+- **The order of the sections** is read from the document, by the readers of
+  `control-planes-page.ts`. The reader that the sessions share, `sectionTexts`
+  of `list-page.ts`, gives the sections in the order in which it is asked for
+  them, so the sessions before this one see a section that is missing and not
+  one out of its place. It is left as it is here: a change of it changes what
+  those sessions check, and needs a run of each. The place of the section
+  Machines in the details of a control plane of another provider has no fixture,
+  since the one KamajiControlPlane of the sets controls no Machine, so no case
+  of the session holds it.
+- **The templates of the KubeadmConfigs in the check of "Safety".** That section
+  asks that no request lists the KubeadmConfigs or their templates: the tree
+  lists both, so the check is on every request outside it
+  (`kubeadmConfigurationRequests`), and `TEST_PLANT_KUBEADM_CONFIG_READ` lists
+  both.
+- **The entry of the sidebar in the walk.** "The pass of SPEC-0007" names it on
+  the cluster of the definitions. The walk opens the sidebar on the demo cluster
+  alone (SPEC-0007, P7), so the entry is there, as those of the views before it.
+- **The numbers of the cases of the restricted identity** are 39 to 43: 34 to 38
+  are left to the sessions of SPEC-0009, written at the same time, and the unit
+  case that lets no number be left out names them until they come. Cases 39
+  to 42, the Clusters, the KubeadmControlPlanes, the Machines and the `get` of
+  the template refused, run after case 33 and before case 10. Case 43, the
+  definition of the KamajiControlPlanes refused and then given, runs between
+  cases 28 and 11, in the frame that may not list the definitions, and leaves
+  the access that case 11 finds. They have one planted run,
+  `TEST_PLANT_CONTROL_PLANES_GRANTED`. Their step keeps its 1380 seconds: it
+  took 467 with 34 cases in the run of 2026-12-27, and five cases more add about
+  60, an estimate.
+- **The versions in the check of "Safety".** The session writes the reason of
+  one condition of the Machine of `control-plane-single` through the status
+  subresource, and puts back the whole list of its conditions, since a merge
+  patch replaces a list. So that Machine has another version at the end, which
+  the check takes from the last write of the session; every other object keeps
+  the one that it had.
+- **The planted runs of the session** are six: `TEST_PLANT_WRITE`,
+  `TEST_PLANT_SECRET_READ`, `TEST_PLANT_KUBEADM_CONFIG_READ`,
+  `TEST_PLANT_V1BETA1_READ`, `TEST_PLANT_CONTROL_PLANE_TEMPLATE_LIST` and
+  `TEST_PLANT_CONTROL_PLANE_TEMPLATE_ON_CLASSES`. The tree lists the
+  KubeadmConfigs, so its window is left out of the check of these.
+- **The Restricted case of the Machines**, 41, selects the namespace of `healthy`
+  alone, so that the Activity of its one row is Unknown and nothing else is read
+  beside it.
+- **The one mark that may be cut** in the table of the Members is `stale`, once
+  the last step, that of the health, is taken: the widths of the table leave its
+  room out there (`src/common/views/member-columns.ts`). The session fails on
+  any other mark, activity or end of a name that is cut.
+- **What the session on the real project compares of a Status** in the list is
+  the reason of `Available` when it is `True`, which has no message; of any other
+  the cell must hold some word. The Health of the details may be Healthy or
+  Degraded when `clusterctl` prints `True`, is Unhealthy for `False` and Unknown
+  for any other.
+- **The entries of a template in the walk** take no rule of the colors and none
+  of the contrast: a template has no status, so its details draw no mark.
+- **The rollout of the manual verification** is a step of TRY-IT.md, "Walk
+  through the control planes", with `clusterctl alpha rollout restart` on the
+  control plane of `freelens-capi-md`. No test runs it.
+- **What the first run in Freelens corrected**, on 2026-12-27, with Freelens
+  2.2.0 on a cluster made for it. In the narrowest drawer, 300 px, the row
+  Components was 6 px wider than the drawer, which scrolled sideways: "since"
+  and its instant were kept on one line. In every details the instant alone
+  stays whole now (`.instant` of `cluster-details.module.scss`), and the words
+  around it wrap. The other three were of the session: a door asked for by the
+  test id of the table, which the host drops; the empty element that the host
+  puts after the text of a badge with a tooltip, counted as a part of the cell;
+  and a reader of the rows that waited for a first row where cases 40 and 43
+  expect none.
+- **What was run and what was not.** On that cluster the 11 cases of the session
+  passed, in 45 seconds, and so did the 42 cases of the restricted identity,
+  two of them, 40 and 43, after that correction, and the entries of the two
+  places of the walk on the cluster of the definitions. The session on the real
+  project, the entries of the walk on the demo cluster, the rollout by hand and
+  the planted runs of the sessions were not run. The numbers of seconds above
+  that are called estimates wait for the first full run in CI.

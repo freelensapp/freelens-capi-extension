@@ -537,9 +537,11 @@ function Line({ line, links }: { line: MessageLineView; links: MessageLinks }) {
 export function Since({ since, lasting = false }: { since: Time | undefined; lasting?: boolean }) {
   if (since === undefined) return null;
   return (
-    <span className={styles.since} data-testid="capi-details-since">
+    <span data-testid="capi-details-since">
       {" since "}
-      <Instant since={since} />
+      <span className={styles.instant}>
+        <Instant since={since} />
+      </span>
       {lasting ? (
         <>
           {", "}

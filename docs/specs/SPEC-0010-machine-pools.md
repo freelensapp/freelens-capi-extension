@@ -3461,3 +3461,8 @@ pools, with the same states and counters. What it says otherwise than P12:
 - **The message of the upgrade of its Cluster** has a colon after the version,
   "Cluster is upgrading to v1.37.0:"
   (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:228).
+
+Amended by SPEC-0011, with its ninth pull request, whose "Notes and deviations"
+say why: the session of the control planes follows that of the MachinePools on
+the same apply, before that of the ClusterClasses; the places of the walk,
+sixteen now, share 1160 seconds; and the job of the full scope has 212 minutes.

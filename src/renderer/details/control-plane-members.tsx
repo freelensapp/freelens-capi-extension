@@ -285,7 +285,7 @@ function MembersTable({
       data-testid={`${TEST_IDS}-members-box`}
     >
       <div style={{ minWidth: floor }}>
-        <Table scrollable={false} data-testid={`${TEST_IDS}-members-table`}>
+        <Table scrollable={false}>
           <TableHead flat sticky={false}>
             <TableCell {...machine}>{WORDS.machine}</TableCell>
             <TableCell {...version}>{WORDS.version}</TableCell>

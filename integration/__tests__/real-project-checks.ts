@@ -15,8 +15,10 @@
 // the Machines that `kubectl get machines --output wide` prints, against the list and the details of the Machines, with
 // the time of the certificates of a control plane Machine (SPEC-0008, "With the real project",
 // `machines-real.tests.ts`), and a MachinePool as kubectl reads it with a jsonpath, against its row, its Machines, its
-// health and the end of a scale of it (SPEC-0010, "With the real project", `machine-pools-real.tests.ts`). Its name does
-// not match `*.tests.ts`, so Vitest does not collect it as a session.
+// health and the end of a scale of it (SPEC-0010, "With the real project", `machine-pools-real.tests.ts`), and a
+// KubeadmControlPlane as kubectl reads it and its Machines with jsonpaths, and as clusterctl prints it, against its row,
+// its details, its Members and their certificates (SPEC-0011, "With the real project", `control-planes-real.tests.ts`).
+// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The cells of the row of a Cluster in the table of `clusterctl describe cluster`: REPLICAS, the current of the
 // desired Machines, AVAILABLE, READY and UP TO DATE, and the STATUS and REASON of its `Available` (R4.21, R4.22).
@@ -1185,6 +1187,298 @@ export function scaleEndProblems(wanted: number, scripts: PoolEnd, view: PoolEnd
           `the Machines ${view.machines.join(", ") || "none"} in the view, ${scripts.machines.join(", ") || "none"} in kubectl`,
         ]),
   ];
+}
+
+// The KubeadmControlPlanes (SPEC-0011, "With the real project")
+
+// A KubeadmControlPlane as the scripts read it with `CONTROL_PLANE_PATH`: the Cluster of its label, the replicas asked,
+// the four counters of its status, the version wanted and those of `status.versions`, whether its control plane is
+// initialized, as written, and the status and the reason of its `Available`. A field that the object does not hold is
+// undefined, never 0.
+export interface PrintedControlPlane {
+  readonly name: string;
+  readonly cluster: string | undefined;
+  readonly desired: number | undefined;
+  readonly current: number | undefined;
+  readonly ready: number | undefined;
+  readonly available: number | undefined;
+  readonly upToDate: number | undefined;
+  readonly version: string | undefined;
+  readonly versions: readonly string[];
+  readonly initialized: string | undefined;
+  readonly status: string | undefined;
+  readonly reason: string | undefined;
+}
+
+// The jsonpath that gives a line for each KubeadmControlPlane, its fields between bars: these fields alone, never the
+// object whole, whose spec holds the kubeadm configuration (SPEC-0011, P4, "Safety"). The versions come joined by spaces.
+export const CONTROL_PLANE_PATH = `{range .items[*]}${[
+  "{.metadata.name}",
+  "{.metadata.labels.cluster\\.x-k8s\\.io/cluster-name}",
+  "{.spec.replicas}",
+  "{.status.replicas}",
+  "{.status.readyReplicas}",
+  "{.status.availableReplicas}",
+  "{.status.upToDateReplicas}",
+  "{.spec.version}",
+  "{.status.versions[*].version}",
+  "{.status.initialization.controlPlaneInitialized}",
+  '{.status.conditions[?(@.type=="Available")].status}',
+  '{.status.conditions[?(@.type=="Available")].reason}',
+].join('{"|"}')}{"\\n"}{end}`;
+
+// The KubeadmControlPlanes that kubectl prints with `CONTROL_PLANE_PATH`. A line with another number of fields is
+// refused.
+export function printedControlPlanes(output: string): PrintedControlPlane[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const fields = line.split("|").map((field) => field.trim());
+
+      if (fields.length !== 12) throw new Error(`Not a KubeadmControlPlane of the jsonpath: "${line}"`);
+
+      const count = (field: string) => (field === "" ? undefined : Number(field));
+      const [name, cluster, desired, current, ready, available, upToDate, version, versions, ...rest] = fields;
+      const [initialized, status, reason] = rest;
+
+      return {
+        name,
+        cluster: cluster || undefined,
+        desired: count(desired),
+        current: count(current),
+        ready: count(ready),
+        available: count(available),
+        upToDate: count(upToDate),
+        version: version || undefined,
+        versions: versions.split(/\s+/).filter((each) => each !== ""),
+        initialized: initialized || undefined,
+        status: status || undefined,
+        reason: reason || undefined,
+      };
+    });
+}
+
+// The row of a KubeadmControlPlane as the session reads it from the list: the text of its cells, and the lines of the
+// tooltip of its Replicas.
+export interface ShownControlPlane {
+  readonly name: string;
+  readonly cluster: string;
+  readonly replicas: string;
+  readonly version: string;
+  readonly initialized: string;
+  readonly status: string;
+  readonly replicasLines: readonly string[];
+}
+
+// What differs between a KubeadmControlPlane that kubectl reads and its row (SPEC-0011, "With the real project", 1): its
+// Cluster, each counter of the tooltip of its Replicas, which must have its line, the cell itself, the available of the
+// desired, the version wanted with those reported, which the cell gives when one is another, the word of Initialized,
+// and the Status, the reason of an `Available` that is True, which has no message, and some word for any other. Empty when
+// they agree.
+export function controlPlaneDifferences(printed: PrintedControlPlane, shown: ShownControlPlane): string[] {
+  const said = (what: string, view: string, tool: string) =>
+    view === tool ? [] : [`${printed.name}: ${what} "${view}" in the list, "${tool}" in kubectl`];
+  const counters = replicaCountersOf(shown.replicasLines);
+  const counted = POOL_COUNTERS.flatMap(([label, field]) =>
+    counters.has(label.toLowerCase())
+      ? said(label, saidCount(counters.get(label.toLowerCase())), saidCount(printed[field]))
+      : [`${printed.name}: the tooltip of its Replicas has no line ${label}`],
+  );
+  const versions = shownVersions(shown.version);
+  const others = printed.versions.some((version) => version !== printed.version);
+
+  return [
+    ...said("Cluster", shown.cluster, printed.cluster ?? "N/A"),
+    ...counted,
+    ...said("Replicas", shown.replicas, `${saidCount(printed.available)}/${saidCount(printed.desired)}`),
+    ...said("the version wanted", versions.wanted, printed.version ?? "N/A"),
+    ...said(
+      "the versions reported",
+      [...(versions.reported ?? [])].sort().join(", "),
+      others ? [...printed.versions].sort().join(", ") : "",
+    ),
+    ...said("Initialized", shown.initialized, printed.initialized === "true" ? "Yes" : "No"),
+    ...(printed.status === "True"
+      ? said("Status", shown.status, printed.reason ?? "N/A")
+      : ["", "N/A"].includes(shown.status) && printed.status !== undefined
+        ? [`${printed.name}: Status "${shown.status}" in the list, while its Available is ${printed.status} in kubectl`]
+        : []),
+  ];
+}
+
+// The details of a KubeadmControlPlane as the session reads them: the word of its health, the line of its summary, and
+// its counters by their labels in lower case.
+export interface ShownControlPlaneDetails {
+  readonly health: string;
+  readonly summary: string;
+  readonly counters: ReadonlyMap<string, number | undefined>;
+}
+
+// The health that the summary of a control plane allows (SPEC-0003, "Health"): one with other issues beside an
+// `Available` that is True is Degraded, which the row of the tool does not say.
+const HEALTH_BY_STATUS: Readonly<Record<string, readonly string[]>> = {
+  True: ["Healthy", "Degraded"],
+  False: ["Unhealthy"],
+};
+
+// What differs between the row that clusterctl prints of the KubeadmControlPlane of a name and its details (SPEC-0011,
+// "With the real project", 2): the counters, the status and the reason of `Available`, which the tool shows on that row
+// (SPEC-0001, R4.22), and a health that this status does not allow. Empty when they agree; a tool that prints no such row,
+// and details with no summary, are said too.
+export function describedControlPlaneDifferences(
+  rows: readonly DescribedRow[],
+  name: string,
+  details: ShownControlPlaneDetails,
+): string[] {
+  const row = rows.find(({ object }) => object?.kind === "KubeadmControlPlane" && object.name === name);
+
+  if (row === undefined) return [`clusterctl prints no row of the KubeadmControlPlane ${name}`];
+
+  const summary = summaryConditionOf(details.summary);
+  const allowed = HEALTH_BY_STATUS[row.status] ?? ["Unknown"];
+
+  return [
+    ...countersDifferences(row, details.counters),
+    ...(summary === undefined
+      ? [`${name}: the details give no summary: "${details.summary}"`]
+      : (["type", "status", "reason"] as const)
+          .map((field) => [field, summary[field], field === "type" ? "Available" : row[field]] as const)
+          .filter(([, view, tool]) => view !== tool)
+          .map(
+            ([field, view, tool]) => `${name}: ${field} ${view} in the summary, ${tool || "nothing"} in clusterctl`,
+          )),
+    ...(allowed.includes(details.health)
+      ? []
+      : [`${name}: the health ${details.health || "nothing"}, while clusterctl prints ${row.status || "nothing"}`]),
+  ];
+}
+
+// A Machine of a control plane as the scripts read it with `CONTROL_PLANE_MACHINE_PATH`: the status and the reason of
+// each of its conditions, by their type, and the time at which its certificates expire, as written.
+export interface PrintedMember {
+  readonly name: string;
+  readonly conditions: ReadonlyMap<string, { readonly status: string; readonly reason: string }>;
+  readonly expiry: string | undefined;
+}
+
+// The jsonpath that gives a line for each Machine: its name, its conditions, each `<type>=<status>=<reason>` and joined
+// by spaces, which neither a type nor a reason holds, and `status.certificatesExpiryDate`.
+export const CONTROL_PLANE_MACHINE_PATH =
+  '{range .items[*]}{.metadata.name}{"|"}{range .status.conditions[*]}{.type}{"="}{.status}{"="}{.reason}{" "}{end}{"|"}{.status.certificatesExpiryDate}{"\\n"}{end}';
+
+// The Machines that kubectl prints with `CONTROL_PLANE_MACHINE_PATH`. A line with another number of fields, and a
+// condition with another number of parts, are refused.
+export function printedMembers(output: string): PrintedMember[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const fields = line.split("|").map((field) => field.trim());
+
+      if (fields.length !== 3) throw new Error(`Not a Machine of the jsonpath: "${line}"`);
+
+      const [name, conditions, expiry] = fields;
+
+      return {
+        name,
+        conditions: new Map(
+          conditions
+            .split(/\s+/)
+            .filter((condition) => condition !== "")
+            .map((condition) => {
+              const parts = condition.split("=");
+
+              if (parts.length !== 3) throw new Error(`Not a condition of the jsonpath: "${condition}"`);
+              return [parts[0], { status: parts[1], reason: parts[2] }] as const;
+            }),
+        ),
+        expiry: expiry || undefined,
+      };
+    });
+}
+
+// The conditions of a control plane Machine that have a column in the table of the Members, with the title of each
+// (SPEC-0011, P10).
+const MEMBER_COLUMNS = [
+  ["APIServerPodHealthy", "API server"],
+  ["ControllerManagerPodHealthy", "Controller manager"],
+  ["SchedulerPodHealthy", "Scheduler"],
+  ["EtcdPodHealthy", "etcd Pod"],
+  ["EtcdMemberHealthy", "etcd member"],
+] as const;
+
+// A row of the table of the Members, by the name of its Machine, and, by the title of each column, the weight and the
+// reason that its cell shows, undefined for N/A.
+export interface ShownMember {
+  readonly name: string;
+  readonly conditions: Readonly<
+    Record<string, { readonly weight: string | undefined; readonly reason: string | undefined }>
+  >;
+}
+
+// The weight of a condition of the Members, all of positive polarity, by its status as written (SPEC-0003, "The weight of
+// a condition").
+const weightOfStatus = (status: string) => (status === "True" ? "Ok" : status === "False" ? "Issue" : "Unknown");
+
+// What differs between the control plane Machines that kubectl reads and the table of the Members, type by type
+// (SPEC-0011, "With the real project", 3): the names of the Machines, and, of each, the status, by its weight, and the
+// reason of each condition that has a column, or N/A for one that it does not report. Empty when they agree.
+export function memberDifferences(printed: readonly PrintedMember[], shown: readonly ShownMember[]): string[] {
+  const names = (members: readonly { readonly name: string }[]) => members.map(({ name }) => name);
+
+  if (!sameNames(names(printed), names(shown))) {
+    return [
+      `the Members ${names(shown).join(", ") || "none"} in the details, ${names(printed).join(", ") || "none"} in kubectl`,
+    ];
+  }
+  return printed.flatMap(({ name, conditions }) => {
+    const row = shown.find((member) => member.name === name);
+
+    return MEMBER_COLUMNS.flatMap(([type, title]) => {
+      const cell = row?.conditions[title];
+      const condition = conditions.get(type);
+
+      if (cell === undefined) return [`${name}: the table has no column ${title}`];
+
+      const view = cell.weight === undefined ? "N/A" : [cell.weight, cell.reason ?? ""].join(" ").trim();
+      const tool =
+        condition === undefined ? "N/A" : [weightOfStatus(condition.status), condition.reason].join(" ").trim();
+
+      return view === tool ? [] : [`${name}: ${type} "${view}" in the details, "${tool}" in kubectl`];
+    });
+  });
+}
+
+// What differs between the times at which the certificates of the control plane Machines expire,
+// `status.certificatesExpiryDate` as kubectl reads it, and the rows of the section Certificates (SPEC-0011, "With the
+// real project", 4): the names of the Machines, and, of each, the same instant, in another time zone or not, or N/A for
+// a Machine with no date. Empty when they agree.
+export function memberExpiryDifferences(
+  printed: readonly PrintedMember[],
+  shown: readonly { readonly name: string; readonly expiry: string }[],
+): string[] {
+  const names = (members: readonly { readonly name: string }[]) => members.map(({ name }) => name);
+
+  if (!sameNames(names(printed), names(shown))) {
+    return [
+      `the certificates of ${names(shown).join(", ") || "none"} in the details, ${names(printed).join(", ") || "none"} in kubectl`,
+    ];
+  }
+  return printed.flatMap(({ name, expiry }) => {
+    const text = (shown.find((member) => member.name === name)?.expiry ?? "").trim();
+    const instant = SHOWN_INSTANT.exec(text)?.[0];
+
+    if (expiry === undefined) {
+      return text === "N/A" ? [] : [`${name}: the certificates read "${text}", and kubectl prints no date`];
+    }
+
+    const written = Date.parse(expiry);
+
+    if (Number.isNaN(written)) return [`${name}: status.certificatesExpiryDate holds "${expiry}", which is not a time`];
+    if (instant === undefined) return [`${name}: the certificates show no instant: "${text}"`];
+    return Date.parse(instant) === written ? [] : [`${name}: the certificates show ${instant}, and kubectl ${expiry}`];
+  });
 }
 
 // The words after the count asked of a pool whose replicas the topology of its Cluster sets (P7), in the first line of
