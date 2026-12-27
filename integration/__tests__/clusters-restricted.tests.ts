@@ -1222,17 +1222,17 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       .evaluateAll((marks) => marks.map((mark) => mark.dataset.word ?? null));
   }
 
-  // Whether an element comes before the table of the layout, as a notice over the list does.
-  function beforeTheTable(notice: Locator): Promise<boolean> {
-    return notice.evaluate((element) => {
-      const table = element.closest('[data-testid="capi-clusters-page"]')?.querySelector(".TableHead");
+  // Whether an element comes before the table of the layout of its page, as a notice over the list does.
+  function beforeTheTable(notice: Locator, pageTestId = "capi-clusters-page"): Promise<boolean> {
+    return notice.evaluate((element, testId) => {
+      const table = element.closest(`[data-testid="${testId}"]`)?.querySelector(".TableHead");
 
       return (
         table !== null &&
         table !== undefined &&
         (element.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
       );
-    });
+    }, pageTestId);
   }
 
   // The namespace `default` alone, where every access lets the identity read every kind, and the empty list of the host,
@@ -5576,7 +5576,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
           expect(words).toMatch(/This list was read once, at .+, over the whole cluster, and is not followed/);
           for (const line of NOT_FOLLOWED_LINES) expect(words).toMatch(line);
-          expect(await beforeTheTable(notice)).toBe(true);
+          expect(await beforeTheTable(notice, `${list.pageTestId}-page`)).toBe(true);
           await expect
             .poll(
               async () => (await rows(page)).map((row) => `${row.namespace}/${row.name}`).sort(),

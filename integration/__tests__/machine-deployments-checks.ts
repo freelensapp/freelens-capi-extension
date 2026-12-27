@@ -496,7 +496,9 @@ export function modelDeploymentDetails(objects: readonly KubeObject[], now: numb
           : undefined,
         revision,
         "current-held":
-          sets.state === "rows" && sets.held.length > 0 ? together(...sets.held.map(({ text }) => text)) : undefined,
+          sets.state === "rows" && sets.held.length > 0
+            ? together(...sets.held.map(({ bullet, text }) => (bullet ? `* ${text}` : text)))
+            : undefined,
         "no-current":
           sets.state === "rows" && !sets.hasCurrent ? MACHINE_DEPLOYMENT_DETAIL_WORDS.noCurrentMachineSet : undefined,
         remediation: together(remediation.bound, remediation.who),

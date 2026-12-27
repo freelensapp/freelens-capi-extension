@@ -3440,6 +3440,20 @@ M2, each for the review of the milestone:
   stays as it is, and whoever reads the first full run decides on it with the
   measure. The planted runs of the two sessions and of the restricted cases need
   the app too, and are seen failing in their first runs.
+- **What the first run in Freelens corrected**, on 2026-12-27, with Freelens
+  2.2.0 on a cluster made for it. Two things, both of the sessions, and no view.
+  The words expected under "Current MachineSet" of `scaling-up-held` left out the
+  marks of the list of the message, which the details draw as the project writes
+  them (SPEC-0003, P27), and so did those of the model that the unit case
+  compares them with. And case 38 looked for the notice of a list read once over
+  the table of the page of the Clusters, not over that of its own page.
+- **What was run and what was not.** On that cluster the 13 cases of the session
+  passed, in 81 seconds, and so did the 47 cases of the restricted identity, in
+  691, one of each after that correction, and the entries of the four places of
+  the walk on the cluster of the definitions, in 84. The session on the real
+  project with its rollout, the entries of the walk on the demo cluster and the
+  planted runs of the sessions were not run. The numbers of seconds above that
+  are called estimates wait for the first full run in CI.
 
 For the review of M2, three points that this spec does not settle:
 

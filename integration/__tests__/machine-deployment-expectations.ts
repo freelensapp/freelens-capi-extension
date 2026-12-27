@@ -573,12 +573,13 @@ export const EXPECTED_MACHINE_DEPLOYMENT_DETAILS: readonly ExpectedReplicaDetail
       "set-by": "not set by the topology",
       "strategy-words": `${SURGE}, ${noMachinePast(3)}`,
       revision: "1",
-      // The message of the ScalingUp of its MachineSet, line by line, without the marks of its list (fact 7).
+      // The message of the ScalingUp of its MachineSet, line by line, with the marks of its list as the project wrote
+      // them, which the details draw (fact 7; SPEC-0003, P27).
       "current-held": [
         "Scaling up from 1 to 2 replicas is blocked because:",
-        'KubeadmControlPlane freelens-capi-scaling-up-held/freelens-capi-scaling-up-held-jr7rd is upgrading ("ControlPlaneIsStable" preflight check failed)',
-        `MachineSet version (${HELD_VERSION.slice(1)}) and ControlPlane version (${HOLDING_VERSION.slice(1)}) do not conform to kubeadm version skew policy as kubeadm only supports joining with the same major+minor version as the control plane ("KubeadmVersionSkew" preflight check failed)`,
-        `MachineSet version (${HELD_VERSION}) is not yet the same as the ControlPlane version (${HOLDING_VERSION}), waiting for version to be propagated to the MachineSet ("ControlPlaneVersionSkew" preflight check failed)`,
+        '* KubeadmControlPlane freelens-capi-scaling-up-held/freelens-capi-scaling-up-held-jr7rd is upgrading ("ControlPlaneIsStable" preflight check failed)',
+        `* MachineSet version (${HELD_VERSION.slice(1)}) and ControlPlane version (${HOLDING_VERSION.slice(1)}) do not conform to kubeadm version skew policy as kubeadm only supports joining with the same major+minor version as the control plane ("KubeadmVersionSkew" preflight check failed)`,
+        `* MachineSet version (${HELD_VERSION}) is not yet the same as the ControlPlane version (${HOLDING_VERSION}), waiting for version to be propagated to the MachineSet ("ControlPlaneVersionSkew" preflight check failed)`,
       ].join(" "),
     }),
     sets: [
