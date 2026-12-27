@@ -126,7 +126,12 @@ const MACHINE = {
 // workstation; the apply of the fixtures of every state, 10 minutes for 206 seconds at most; the sessions of a walk on
 // the cluster of the definitions, 25 minutes for 688 seconds at most (the walk 256, the restricted session 397, the
 // session of the two extensions 35), and on the demo cluster 40 minutes for 370 at most (the walk 324, the two sessions
-// of the real tier 17 and 29).
+// of the real tier 17 and 29). In the full run of the integration tests of 2026-12-27 the walk on the definitions took
+// 413 seconds and the restricted session 467, 915 in all with the 35 of the session of the two extensions, still within
+// the factor. What came after that run should add 225 to the walk, for the entries of SPEC-0009, SPEC-0011 and
+// SPEC-0016, and 160 to 220 to the restricted session, for its cases 34 to 46: with these estimates the sessions take
+// 1300 to 1360 seconds, and the 25 minutes are about 1.1 times that and no longer one and a half times, until a full
+// run measures them (SPEC-0009, "Notes and deviations").
 const START_LIMIT = 15 * 60 * 1000;
 const BUILD_LIMIT = 5 * 60 * 1000;
 const APPLY_LIMIT = 10 * 60 * 1000;

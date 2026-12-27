@@ -10,10 +10,11 @@ import type { TestSpecification } from "vitest/node";
 // which the job of the real project of test-environment.yaml runs, on each release of Freelens of the integration
 // tests, before it takes the environment down.
 
-// The sessions that write a state of the real project last, in the order that Vitest gives the others: that of the
-// MachinePools, which scales a pool and back (SPEC-0010, "With the real project"), then that of the Machines, which
-// deletes a worker of the real project. Each ends once the project is as it was before, so no other session of the tier
-// runs over the scale or over the deletion (SPEC-0008, "Notes and deviations").
+// The sessions that write a state of the real project last, after the others in the order that Vitest gives them: that
+// of the MachineDeployments, which starts a rollout (SPEC-0009, "With the real project"), that of the MachinePools,
+// which scales a pool and back (SPEC-0010, "With the real project"), then that of the Machines, which deletes a worker
+// of the real project. Each ends once the project is at rest again, so no other session of the tier runs over the
+// rollout, the scale or the deletion (SPEC-0008, "Notes and deviations").
 class WritersLast extends BaseSequencer {
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     return realProjectOrder(await super.sort(files));

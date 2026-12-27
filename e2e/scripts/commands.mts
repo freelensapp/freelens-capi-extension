@@ -1939,6 +1939,10 @@ export interface RealProjectSession extends TierSession {
   // of the project, which the sessions of the real tier compare the view with (SPEC-0004, "With the real project";
   // SPEC-0005, "With the real project").
   describeCluster(name: string, flags?: readonly string[]): Promise<string>;
+  // Starts a rollout of a MachineDeployment of that namespace with `clusterctl alpha rollout restart`, with the pinned
+  // clusterctl, which writes `spec.rollout.after` of it (SPEC-0001, R4.66), as the capture of `rolling-out` does: its
+  // controller then replaces every Machine of it (SPEC-0009, "With the real project").
+  restartRollout(machineDeployment: string): Promise<void>;
   // What `clusterctl upgrade plan` prints on its standard output, with the pinned clusterctl and the configuration of
   // the scripts, from their local repository, with no network, writing nothing (SPEC-0006, "With the real project", 1;
   // H21): the table of the providers that the session of the overview compares its part of the providers with.
@@ -2068,6 +2072,14 @@ export async function openRealProject(): Promise<RealProjectSession> {
         clusterctl(await binary(), MANAGEMENT, ["describe", "cluster", name, "--namespace", NAMESPACE, ...flags], {
           quiet: true,
         }),
+      restartRollout: async (machineDeployment) => {
+        clusterctl(
+          await binary(),
+          MANAGEMENT,
+          ["alpha", "rollout", "restart", `machinedeployment/${machineDeployment}`, "--namespace", NAMESPACE],
+          { quiet: true },
+        );
+      },
       upgradePlan: async () => clusterctl(await binary(), MANAGEMENT, ["upgrade", "plan"], { quiet: true }),
       sveltos: async () => {
         const extension = sveltosExtensionPackage(pins, DOWNLOADS);

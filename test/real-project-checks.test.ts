@@ -4,13 +4,15 @@
 // the Sveltos extension sends without a watch, the tree that the tool prints with every row of an object shown,
 // against the tree of the extension, the Machines that kubectl prints with `--output wide`, against the list and the
 // details of the Machines (SPEC-0008, "With the real project"), a MachinePool as kubectl reads it with a jsonpath,
-// against its row, its Machines, its health and the end of a scale of it (SPEC-0010, "With the real project"), and what
-// kubectl and the tool print of a ClusterClass and of the topologies, against its row, its details and the section
-// Topology (SPEC-0012, "With the real project"). The tables of the tool are written for these cases, in the layout of
-// R4.21: the columns of R4.21, no border, and cells at least two spaces apart, each column as wide as its widest cell,
-// a cell that the tool leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Those of kubectl are
-// made below from their cells, as its printer aligns them. Every counter of a row, and of a sum, has a value of its
-// own, so that two counters read in each other's place fail.
+// against its row, its Machines, its health and the end of a scale of it (SPEC-0010, "With the real project"), the
+// MachineDeployment and its MachineSets that kubectl and the tool print, against their rows, the details and the
+// section Rollout, during a rollout and at its end (SPEC-0009, "With the real project"), and what kubectl and the tool
+// print of a ClusterClass and of the topologies, against its row, its details and the section Topology (SPEC-0012,
+// "With the real project"). The tables of the tool are written for these cases, in the layout of R4.21: the columns of
+// R4.21, no border, and cells at least two spaces apart, each column as wide as its widest cell, a cell that the tool
+// leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Those of kubectl are made below from their
+// cells, as its printer aligns them. Every counter of a row, and of a sum, has a value of its own, so that two counters
+// read in each other's place fail.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -30,6 +32,7 @@ import {
   describedConditionType,
   describedControlPlaneDifferences,
   describedMachinesOf,
+  describedSetsDifferences,
   describedTree,
   describedVersion,
   desiredProblem,
@@ -39,6 +42,7 @@ import {
   memberDifferences,
   memberExpiryDifferences,
   namesDifferences,
+  OWNED_MACHINE_PATH,
   objectOfNode,
   partPath,
   partsDifferences,
@@ -49,8 +53,16 @@ import {
   printedMachinePools,
   printedMembers,
   printedNames,
+  printedOwnedMachines,
   printedParts,
+  printedRollout,
+  ROLLOUT_PATH,
   replicaCountersOf,
+  replicaDetailDifferences,
+  replicaRowDifferences,
+  rolloutDifferences,
+  rolloutEndProblems,
+  rolloutReadProblems,
   scaleEndProblems,
   scaleOfRow,
   shownVersions,
@@ -59,7 +71,10 @@ import {
   summedCounters,
   TREE_FLAGS,
   treeDifferences,
+  unsettledRollout,
   upgradePlanRows,
+  wideMachineDeployments,
+  wideMachineSets,
   wideMachines,
 } from "../integration/__tests__/real-project-checks";
 
@@ -73,7 +88,11 @@ import type {
   ShownMachinePool,
   ShownMember,
   ShownPart,
+  ShownReplicaRow,
+  ShownRollout,
   WideMachine,
+  WideMachineDeployment,
+  WideMachineSet,
 } from "../integration/__tests__/real-project-checks";
 
 const HEADER =
@@ -1169,6 +1188,411 @@ describe('a MachinePool of the real project (SPEC-0010, "With the real project")
     expect(desiredProblem("Desired: 2 Machines", 2)).toBe(
       'Desired reads "Desired: 2 Machines", not 2 set by the topology of its Cluster',
     );
+  });
+});
+
+describe('the MachineDeployment and the MachineSets of the real project (SPEC-0009, "With the real project")', () => {
+  // The titles of the printer columns of both definitions at v1beta2, in their order, in capitals
+  // (api/core/v1beta2/machinedeployment_types.go and machineset_types.go, at v1.15.1): the first names two columns
+  // AVAILABLE, the condition and then the count. Every count has a value of its own.
+  const DEPLOYMENT_TITLES = [
+    ...["NAME", "CLUSTER", "AVAILABLE", "DESIRED", "CURRENT", "READY", "AVAILABLE", "UP-TO-DATE"],
+    ...["PAUSED", "PHASE", "AGE", "VERSION"],
+  ];
+  const SET_TITLES = [
+    ...["NAME", "CLUSTER", "DESIRED", "CURRENT", "READY", "AVAILABLE", "UP-TO-DATE", "PAUSED", "AGE", "VERSION"],
+  ];
+  const DEPLOYMENT_ROW = [
+    "md-0",
+    "workload-a",
+    "True",
+    "7",
+    "8",
+    "5",
+    "4",
+    "3",
+    "False",
+    "ScalingUp",
+    "12m",
+    "v1.37.0",
+  ];
+  const SET_ROW = ["md-0-new", "workload-a", "6", "5", "4", "3", "2", "False", "1m", "v1.37.0"];
+  const EMPTY_SET_ROW = ["md-0-empty", "workload-a", "1", "", "<none>", "0", "<nil>", "", "5s", ""];
+  // What those rows hold.
+  const deployment: WideMachineDeployment = {
+    name: "md-0",
+    cluster: "workload-a",
+    availableCondition: "True",
+    desired: 7,
+    current: 8,
+    ready: 5,
+    available: 4,
+    upToDate: 3,
+    paused: "False",
+    phase: "ScalingUp",
+    age: "12m",
+    version: "v1.37.0",
+  };
+  const set: WideMachineSet = {
+    name: "md-0-new",
+    cluster: "workload-a",
+    desired: 6,
+    current: 5,
+    ready: 4,
+    available: 3,
+    upToDate: 2,
+    paused: "False",
+    age: "1m",
+    version: "v1.37.0",
+  };
+  const empty: WideMachineSet = {
+    name: "md-0-empty",
+    cluster: "workload-a",
+    desired: 1,
+    current: undefined,
+    ready: undefined,
+    available: 0,
+    upToDate: undefined,
+    paused: undefined,
+    age: "5s",
+    version: undefined,
+  };
+
+  describe("as kubectl prints them with --output wide", () => {
+    it("reads the two columns AVAILABLE of a MachineDeployment by their place, the condition and the count", () => {
+      expect(wideMachineDeployments(kubectlTable(DEPLOYMENT_TITLES, [DEPLOYMENT_ROW]))).toEqual([deployment]);
+    });
+
+    it("reads each counter of a MachineSet by its column, one with no value undefined and a 0 as a 0", () => {
+      expect(wideMachineSets(kubectlTable(SET_TITLES, [SET_ROW, EMPTY_SET_ROW]))).toEqual([set, empty]);
+      expect(wideMachineSets("")).toEqual([]);
+    });
+
+    it("refuses a header with one column AVAILABLE for a MachineDeployment, and a cell of a counter that is no count", () => {
+      const one = DEPLOYMENT_TITLES.filter((_, index) => index !== 6);
+
+      expect(() =>
+        wideMachineDeployments(kubectlTable(one, [DEPLOYMENT_ROW.filter((_, index) => index !== 6)])),
+      ).toThrow(/no column AVAILABLE number 2: NAME +CLUSTER +AVAILABLE/);
+      expect(() => wideMachineSets(kubectlTable(SET_TITLES, [SET_ROW.with(5, "True")]))).toThrow(
+        'md-0-new: the cell available of the table of kubectl is "True", not a count',
+      );
+    });
+  });
+
+  describe("against their rows and the details", () => {
+    const row: ShownReplicaRow = {
+      name: "md-0",
+      cluster: "workload-a",
+      replicas: "4/7",
+      upToDate: "3/7",
+      version: "v1.37.0",
+      replicasLines: [
+        "Desired: 7 Machines, set by the topology of its Cluster",
+        "Current: 8 Machines",
+        "Ready: 5 Machines",
+        "Available: 4 Machines",
+        "Up to date: 3 Machines",
+      ],
+    };
+
+    it("says nothing when they agree, a MachineSet having no cell Up to date", () => {
+      expect(replicaRowDifferences(deployment, row)).toEqual([]);
+      expect(
+        replicaRowDifferences(empty, {
+          name: "md-0-empty",
+          cluster: "workload-a",
+          replicas: "0/1",
+          version: "N/A",
+          replicasLines: [
+            "Desired: 1 Machine, set by its MachineDeployment",
+            "Current: N/A, not written yet",
+            "Ready: N/A, not written yet",
+            "Available: 0 Machines",
+            "Up to date: N/A, not written yet",
+          ],
+        }),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ["Replicas", { replicas: "5/7" }, 'md-0: Replicas "5/7" in the list, "4/7" in kubectl'],
+      ["Up to date", { upToDate: "7/7" }, 'md-0: Up to date "7/7" in the list, "3/7" in kubectl'],
+      ["the version", { version: "v1.36.4" }, 'md-0: the version "v1.36.4" in the list, "v1.37.0" in kubectl'],
+      ["the Cluster", { cluster: "workload-b" }, 'md-0: the Cluster "workload-b" in the list, "workload-a" in kubectl'],
+      [
+        "a counter of the tooltip",
+        { replicasLines: row.replicasLines.with(2, "Ready: 7 Machines") },
+        "md-0: Ready 7 in the list, 5 in kubectl",
+      ],
+      [
+        "a counter with no line",
+        { replicasLines: row.replicasLines.slice(0, 4) },
+        "md-0: the tooltip of its Replicas has no line Up to date",
+      ],
+    ])("says %s that differs, and that alone", (_what, changed, difference) => {
+      expect(replicaRowDifferences(deployment, { ...row, ...changed })).toEqual([difference]);
+    });
+
+    it("compares each counter of the section Replicas of the details, one with no value said", () => {
+      const values = new Map([
+        ["Desired", "7 Machines"],
+        ["Current", "8 Machines"],
+        ["Ready", "5 Machines"],
+        ["Available", "4 Machines"],
+        ["Up to date", "3 Machines"],
+      ]);
+
+      expect(replicaDetailDifferences(deployment, values)).toEqual([]);
+      expect(replicaDetailDifferences(deployment, new Map([...values, ["Current", "7 Machines"]]))).toEqual([
+        "md-0: Current 7 in the details, 8 in kubectl",
+      ]);
+      expect(replicaDetailDifferences(deployment, new Map([...values, ["Available", ""]]))).toEqual([
+        "md-0: the section Replicas of its details has no line Available",
+      ]);
+    });
+  });
+
+  describe("the rows of the Rollout against those that clusterctl prints under the MachineDeployment", () => {
+    const NAME = "freelens-capi-md-md-0-ttd2x";
+    const rows = describedTree(MD_TREE);
+    const shown = [
+      {
+        revision: "1 Current",
+        name: `${NAME}-b4lzj`,
+        replicas: "2/2",
+        version: "v1.37.0",
+        machines: "2 Machines: 1 Healthy, 1 Unhealthy",
+      },
+    ];
+
+    it("says nothing when they agree", () => {
+      expect(describedSetsDifferences(rows, NAME, shown)).toEqual([]);
+    });
+
+    it.each([
+      ["replicas", "1/2", `${NAME}-b4lzj: Replicas "1/2" in the Rollout, "2/2" in clusterctl`],
+      ["version", "v1.36.4", `${NAME}-b4lzj: the version "v1.36.4" in the Rollout, "v1.37.0" in clusterctl`],
+      ["machines", "3 Machines: 3 Healthy", `${NAME}-b4lzj: Machines "3" in the Rollout, "2" in clusterctl`],
+      ["machines", "No Machines", `${NAME}-b4lzj: Machines "0" in the Rollout, "2" in clusterctl`],
+    ])("says the %s that differ: %s", (field, value, difference) => {
+      expect(describedSetsDifferences(rows, NAME, [{ ...shown[0], [field]: value }])).toEqual([difference]);
+    });
+
+    it("says a MachineSet that one side alone has, and a tree with no row of the MachineDeployment or of its MachineSets", () => {
+      expect(describedSetsDifferences(rows, NAME, [])).toEqual([
+        `the Rollout has no row of ${NAME}-b4lzj, which clusterctl prints`,
+      ]);
+      expect(describedSetsDifferences(rows, NAME, [...shown, { ...shown[0], name: "another" }])).toEqual([
+        "the Rollout has a row of another, which clusterctl does not print",
+      ]);
+      expect(describedSetsDifferences(rows, "another", shown)).toEqual([
+        "clusterctl prints no row of the MachineDeployment another",
+      ]);
+      expect(
+        describedSetsDifferences(
+          rows.filter((row) => row.object?.kind !== "MachineSet"),
+          NAME,
+          shown,
+        ),
+      ).toEqual([`clusterctl prints no MachineSet under ${NAME}`]);
+    });
+  });
+
+  describe("during a rollout and at its end", () => {
+    // What kubectl reads half way: the old MachineSet first, as it lists them by name, and one of another
+    // MachineDeployment, each count with a value of its own.
+    const HALF_WAY = [
+      "MachineDeployment|md-0|7|8|5|4|3|v1.37.0|10|True|",
+      "MachineSet|md-0-a|5|6|2|1|0|v1.36.4|9||md-0",
+      "MachineSet|md-0-b|2|3|1|0||v1.37.0|10||md-0",
+      "MachineSet|md-1-a|1|1|1|1|1|v1.37.0|1||md-1",
+    ].join("\n");
+    const halfWay = printedRollout(HALF_WAY);
+    const rolling = { word: "Rolling out", text: "Rolling out 45s" };
+    const shown: ShownRollout = {
+      replicas: "4/7",
+      upToDate: "3/7",
+      version: "v1.37.0",
+      activities: [rolling, { word: "Scaling up", text: "Scaling up 40s" }],
+      detailActivities: [rolling],
+      counters: new Map([
+        ["Desired", "7 Machines"],
+        ["Current", "8 Machines"],
+        ["Ready", "5 Machines"],
+        ["Available", "4 Machines"],
+        ["Up to date", "3 Machines"],
+      ]),
+      revision: "10",
+      sets: [
+        { revision: "10 Current", name: "md-0-b", replicas: "0/2", version: "v1.37.0" },
+        { revision: "9 Old", name: "md-0-a", replicas: "1/5", version: "v1.36.4" },
+      ],
+    };
+    const idle = [{ word: "Idle", text: "Idle" }];
+    // Before the rollout and at its end, with two Machines.
+    const before = printedRollout(
+      "MachineDeployment|md-0|2|2|2|2|2|v1.37.0|9|False|\nMachineSet|md-0-a|2|2|2|2|2|v1.37.0|9||md-0",
+    );
+    const after = printedRollout(
+      "MachineDeployment|md-0|2|2|2|2|2|v1.37.0|10|False|\nMachineSet|md-0-b|2|2|2|2|2|v1.37.0|10||md-0",
+    );
+    const machines = printedOwnedMachines("m-1|md-0-b||True|True\nm-2|md-0-b||True|True\ncp-1|kcp||False|False");
+    const machinesBefore = printedOwnedMachines("m-8|md-0-a||True|True\nm-9|md-0-a||True|True\ncp-1|kcp||False|False");
+    const settled: ShownRollout = {
+      replicas: "2/2",
+      upToDate: "2/2",
+      version: "v1.37.0",
+      activities: idle,
+      detailActivities: idle,
+      counters: new Map([...shown.counters.keys()].map((label) => [label, "2 Machines"])),
+      revision: "10",
+      sets: [{ revision: "10 Current", name: "md-0-b", replicas: "2/2", version: "v1.37.0" }],
+    };
+
+    it("reads the lines of the jsonpath, the MachineSets of the MachineDeployment alone, the highest revision first as a number", () => {
+      expect(halfWay.deployment).toEqual({
+        kind: "MachineDeployment",
+        name: "md-0",
+        desired: 7,
+        current: 8,
+        ready: 5,
+        available: 4,
+        upToDate: 3,
+        version: "v1.37.0",
+        revision: "10",
+        rollingOut: "True",
+        controller: undefined,
+      });
+      expect(halfWay.sets.map(({ name, revision }) => [name, revision])).toEqual([
+        ["md-0-b", "10"],
+        ["md-0-a", "9"],
+      ]);
+      expect(halfWay.sets[0].upToDate).toBeUndefined();
+      expect(halfWay.sets[1].upToDate).toBe(0);
+      expect(() => printedRollout("")).toThrow("kubectl prints 0 MachineDeployments, not one");
+      expect(() => printedRollout("MachineSet|md-0-a")).toThrow('Not an object of the jsonpath: "MachineSet|md-0-a"');
+      // Each path writes as many fields as a line is read with, and the annotation has the dots of its key escaped.
+      expect(ROLLOUT_PATH.split('{"|"}')).toHaveLength(11);
+      expect(ROLLOUT_PATH).toContain("{.metadata.annotations.machinedeployment\\.clusters\\.x-k8s\\.io/revision}");
+      expect(OWNED_MACHINE_PATH.split('{"|"}')).toHaveLength(5);
+    });
+
+    it("reads a Machine with its controller, its deletion and its two conditions, a field not written undefined", () => {
+      expect(printedOwnedMachines("m-1|md-0-a|2026-12-27T10:00:00Z|False|True\nm-2|||| \n")).toEqual([
+        { name: "m-1", controller: "md-0-a", deleting: true, upToDate: "False", available: "True" },
+        { name: "m-2", controller: undefined, deleting: false, upToDate: undefined, available: undefined },
+      ]);
+    });
+
+    it("says nothing when the page agrees with kubectl, half way and at the end", () => {
+      expect(rolloutDifferences(halfWay, shown)).toEqual([]);
+      expect(rolloutDifferences(after, settled)).toEqual([]);
+    });
+
+    it.each<[string, Partial<ShownRollout>, string]>([
+      ["the cell Up to date", { upToDate: "4/7" }, 'md-0: Up to date "4/7" in the list, "3/7" in kubectl'],
+      [
+        "a counter of the details",
+        { counters: new Map([...shown.counters, ["Up to date", "4 Machines"]]) },
+        "md-0: Up to date 4 in the details, 3 in kubectl",
+      ],
+      ["a row with no Rolling out", { activities: idle }, "md-0: Idle in the list, RollingOut True in kubectl"],
+      [
+        "details with no Rolling out",
+        { detailActivities: [] },
+        "md-0: no activity in the details, RollingOut True in kubectl",
+      ],
+      ["the revision", { revision: "9" }, 'md-0: Revision "9" in the details, "10" in kubectl'],
+      [
+        "an old MachineSet that reads Current",
+        { sets: [shown.sets[0], { ...shown.sets[1], revision: "9 Current" }] },
+        "the MachineSets 10 Current, md-0-b; 9 Current, md-0-a in the Rollout, 10 Current, md-0-b; 9 Old, md-0-a in kubectl",
+      ],
+      [
+        "the MachineSets in another order",
+        { sets: [...shown.sets].reverse() },
+        "the MachineSets 9 Old, md-0-a; 10 Current, md-0-b in the Rollout, 10 Current, md-0-b; 9 Old, md-0-a in kubectl",
+      ],
+      [
+        "the replicas of a MachineSet",
+        { sets: [shown.sets[0], { ...shown.sets[1], replicas: "5/5" }] },
+        'md-0-a: Replicas "5/5" in the Rollout, "1/5" in kubectl',
+      ],
+    ])("says %s that differs, and that alone", (_what, changed, difference) => {
+      expect(rolloutDifferences(halfWay, { ...shown, ...changed })).toEqual([difference]);
+    });
+
+    it("says a Rolling out that kubectl does not read", () => {
+      expect(rolloutDifferences(after, { ...settled, activities: [rolling] })).toEqual([
+        "md-0: Rolling out in the list, RollingOut False in kubectl",
+      ]);
+    });
+
+    it("says a Rolling out with no duration, in the row or in the details, and two MachineSets that read Current, in any read", () => {
+      expect(rolloutReadProblems(shown)).toEqual([]);
+      expect(rolloutReadProblems({ ...shown, activities: [{ word: "Rolling out", text: "Rolling out" }] })).toEqual([
+        'the activity "Rolling out" says no duration',
+      ]);
+      expect(
+        rolloutReadProblems({ ...shown, detailActivities: [{ word: "Rolling out", text: "Rolling out N/A" }] }),
+      ).toEqual(['the activity "Rolling out N/A" says no duration']);
+      expect(
+        rolloutReadProblems({ ...shown, activities: [{ word: "Rolling out", text: "Rolling out 2m5s" }] }),
+      ).toEqual([]);
+      expect(
+        rolloutReadProblems({ ...shown, sets: [shown.sets[0], { ...shown.sets[1], revision: "9 Current" }] }),
+      ).toEqual(["md-0-b and md-0-a both read Current"]);
+    });
+
+    it("says what of a rollout is left running: RollingOut, a second MachineSet, a counter, and a Machine", () => {
+      expect(unsettledRollout(after, machines, ["md-0-a"])).toEqual([]);
+      expect(unsettledRollout(before, machinesBefore)).toEqual([]);
+      expect(unsettledRollout({ ...after, deployment: { ...after.deployment, rollingOut: "True" } }, machines)).toEqual(
+        ["md-0: RollingOut is True"],
+      );
+      expect(unsettledRollout({ ...after, sets: [...after.sets, ...before.sets] }, machines)).toEqual([
+        "md-0 controls 2 MachineSets, not one",
+      ]);
+      expect(unsettledRollout(after, machines, ["md-0-b"])).toEqual(["the MachineSet md-0-b is still there"]);
+      expect(unsettledRollout({ ...after, deployment: { ...after.deployment, upToDate: 1 } }, machines)).toEqual([
+        "md-0: Up to date 1 of 2 desired",
+      ]);
+      expect(unsettledRollout(after, machines.slice(1))).toEqual(["md-0 has 1 Machines, of 2 desired"]);
+      expect(
+        unsettledRollout(after, [
+          { ...machines[0], deleting: true },
+          { ...machines[1], upToDate: "False", available: undefined },
+        ]),
+      ).toEqual([
+        "the Machine m-1 is deleting",
+        "the Machine m-2: UpToDate False",
+        "the Machine m-2: Available not written",
+      ]);
+    });
+
+    it("says the end of a rollout only with the next revision, the old MachineSet gone, and Idle in the row and in the details", () => {
+      expect(rolloutEndProblems(before, after, machines, settled)).toEqual([]);
+      // Before its controller begins, everything is at rest, and nothing has ended.
+      expect(
+        rolloutEndProblems(before, before, machinesBefore, {
+          ...settled,
+          revision: "9",
+          sets: [{ ...settled.sets[0], revision: "9 Current", name: "md-0-a" }],
+        }),
+      ).toEqual(["the MachineSet md-0-a is still there", "md-0 is at the revision 9, not 10"]);
+      expect(
+        rolloutEndProblems(before, after, machines, {
+          ...settled,
+          activities: [{ word: "Scaling down", text: "Scaling down 5s" }],
+          detailActivities: [],
+        }),
+      ).toEqual(["md-0: Scaling down in the list, not Idle", "md-0: no activity in the details, not Idle"]);
+      // A page that has not followed the end yet.
+      expect(rolloutEndProblems(before, after, machines, { ...settled, replicas: "1/2" })).toEqual([
+        'md-0: Replicas "1/2" in the list, "2/2" in kubectl',
+      ]);
+    });
   });
 });
 

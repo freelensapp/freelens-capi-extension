@@ -998,8 +998,14 @@ describe.skipIf(definitions === undefined)("the page of the MachinePools", () =>
         expect(await titleOf(machinePoolDrawer(frame))).toBe(`MachinePool: ${name}`);
         expect(poolDetailsProblems(name, (await readPoolDetails(view)).details, shown.details)).toEqual([]);
       } finally {
-        // The frame leaves the details first, so that their watches do not follow the end of the namespace.
-        await poolsPage();
+        // The frame leaves the details first, so that their watches do not follow the end of the namespace. A frame that
+        // does not is told and not thrown: the namespace goes in any case, and the failure of the check stays the one
+        // that the case reports.
+        await poolsPage().catch((error: unknown) => {
+          console.warn(
+            `The frame did not leave the objects of ${what}: ${error instanceof Error ? error.message : error}`,
+          );
+        });
         remove();
         pending.delete(what);
       }

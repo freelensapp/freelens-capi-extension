@@ -80,15 +80,18 @@ const WINDOW_MINUTES = 25;
 // and that of the Machines did before it, and the limit of that step stayed (SPEC-0012, "Pull requests"; SPEC-0008, "Notes
 // and deviations"; docs/development/TESTING.md, "Continuous integration").
 //
-// The places share 1160 seconds, 1100 before those of the control planes and of the providers (SPEC-0011, "The pass of
-// SPEC-0007"; SPEC-0016, "In Freelens"). The window counts from the apply, whose slowest in CI took 319 seconds, and
-// the walk opened its first entry about 15 after its session began: so the last place ends inside the window, also when
-// the places take every second that they have, and the step keeps 340 seconds for the start of the walk, for its last
-// check and for its end. Each place has a share by the seconds that its entries take, after those of the places before
-// it, whose rest it has too (`placeEnds`): the end of a place is at least one and a half times what the entries up to
-// it take at the seconds of `DEFINITIONS_ENTRY_SECONDS`, measured in the full runs in CI of 26 December 2026 but for
-// those of the entries that came after them, estimates, which a unit case holds. The first three with the places of the
-// ClusterClasses took 597, 362 and 359 seconds for the places (SPEC-0012, "Notes and deviations").
+// The places share 1160 seconds, 1100 before those of the MachineDeployments, of the MachineSets, of the control planes
+// and of the providers (SPEC-0009, "Pull requests", 7; SPEC-0011, "The pass of SPEC-0007"; SPEC-0016, "In Freelens").
+// The window counts from the apply, whose slowest in CI took 319 seconds, and the walk opened its first entry about 15
+// after its session began: so the last place ends inside the window, also when the places take every second that they
+// have, and the step keeps 340 seconds for the start of the walk, for its last check and for its end. Each place has a
+// share by the seconds that its entries take, after those of the places before it, whose rest it has too (`placeEnds`):
+// the end of a place is at least 1.3 times what the entries up to it take at the seconds of
+// `DEFINITIONS_ENTRY_SECONDS`, measured in the full runs in CI of 26 December 2026 but for those of the entries that
+// came after them, estimates, which a unit case holds. One and a half times, as before the entries of the
+// MachineDeployments and of the MachineSets, asks 1307 seconds, and the window leaves 1166 after that apply and that
+// start (SPEC-0009, "Notes and deviations"). The first three with the places of the ClusterClasses took 597, 362 and
+// 359 seconds for the places (SPEC-0012, "Notes and deviations").
 const PLACES_SECONDS = 1160;
 
 // The seconds that the last entry of the walk may still take once its place stops opening entries: the longest wait of

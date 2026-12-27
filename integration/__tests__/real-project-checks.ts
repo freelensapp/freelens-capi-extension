@@ -14,11 +14,14 @@
 // Cluster (SPEC-0012, "With the real project", `cluster-classes-real.tests.ts`), and
 // the Machines that `kubectl get machines --output wide` prints, against the list and the details of the Machines, with
 // the time of the certificates of a control plane Machine (SPEC-0008, "With the real project",
-// `machines-real.tests.ts`), and a MachinePool as kubectl reads it with a jsonpath, against its row, its Machines, its
-// health and the end of a scale of it (SPEC-0010, "With the real project", `machine-pools-real.tests.ts`), and a
-// KubeadmControlPlane as kubectl reads it and its Machines with jsonpaths, and as clusterctl prints it, against its row,
-// its details, its Members and their certificates (SPEC-0011, "With the real project", `control-planes-real.tests.ts`).
-// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// `machines-real.tests.ts`), a MachinePool as kubectl reads it with a jsonpath, against its row, its Machines, its
+// health and the end of a scale of it (SPEC-0010, "With the real project", `machine-pools-real.tests.ts`), the
+// MachineDeployment and its MachineSets that kubectl and the tool print, against their rows, the details and the
+// section Rollout, with each step of a rollout and its end (SPEC-0009, "With the real project",
+// `machine-deployments-real.tests.ts`), and a KubeadmControlPlane as kubectl reads it and its Machines with jsonpaths,
+// and as clusterctl prints it, against its row, its details, its Members and their certificates (SPEC-0011, "With the
+// real project", `control-planes-real.tests.ts`). Its name does not match `*.tests.ts`, so Vitest does not collect it
+// as a session.
 
 // The cells of the row of a Cluster in the table of `clusterctl describe cluster`: REPLICAS, the current of the
 // desired Machines, AVAILABLE, READY and UP TO DATE, and the STATUS and REASON of its `Available` (R4.21, R4.22).
@@ -471,10 +474,12 @@ export function upgradePlanRows(output: string): PlannedProvider[] {
 // column starts where its title starts in the header and ends where the next one starts, whatever the widths; a cell
 // that kubectl leaves empty has no mark in its place. A header that lacks a column of the definition at `v1beta2`, as
 // that of another version would, is refused with the header; no header, as for a namespace with no object, whose words
-// kubectl writes on its standard error, gives no row. Every field but the name may be empty.
+// kubectl writes on its standard error, gives no row. Every field but the name may be empty. A definition may give two
+// columns one title, as that of MachineDeployment gives AVAILABLE to a condition and then to a count: a field takes the
+// first column of its title, or the one that its place says, from 1, `["AVAILABLE", 2]`.
 function kubectlTable<Field extends string>(
   output: string,
-  titled: Readonly<Record<Field, string>>,
+  titled: Readonly<Record<Field, string | readonly [title: string, place: number]>>,
 ): ({ readonly name: string } & Readonly<Record<Field, string | undefined>>)[] {
   const lines = output.replaceAll(COLORS, "").split("\n");
   const header = lines.findIndex((line) => /^NAME\s/.test(line));
@@ -485,13 +490,18 @@ function kubectlTable<Field extends string>(
     title: found[0],
     start: found.index,
   }));
-  const startOf = (title: string): number => {
-    const found = titles.findIndex((each) => each.title === title);
+  const startOf = (column: string | readonly [title: string, place: number]): number => {
+    const [title, place] = typeof column === "string" ? [column, 1] : column;
+    const found = titles.flatMap((each, index) => (each.title === title ? [index] : []))[place - 1];
 
-    if (found === -1) throw new Error(`The table of kubectl has no column ${title}: ${lines[header]}`);
+    if (found === undefined) {
+      throw new Error(
+        `The table of kubectl has no column ${title}${place === 1 ? "" : ` number ${place}`}: ${lines[header]}`,
+      );
+    }
     return found;
   };
-  const columns = (Object.entries(titled) as [Field, string][]).map(
+  const columns = (Object.entries(titled) as [Field, string | readonly [string, number]][]).map(
     ([field, title]) => [field, startOf(title)] as const,
   );
   const name = startOf("NAME");
@@ -1006,7 +1016,7 @@ export interface ShownMachinePool {
   readonly nodeNames: readonly string[];
 }
 
-const POOL_COUNTERS = [
+const REPLICA_COUNTERS = [
   ["Desired", "desired"],
   ["Current", "current"],
   ["Ready", "ready"],
@@ -1018,21 +1028,43 @@ const saidCount = (count: number | undefined) => (count === undefined ? "N/A" : 
 const sameNames = (one: readonly string[], other: readonly string[]) =>
   [...one].sort().join(" ") === [...other].sort().join(" ");
 
-// What differs between a MachinePool that kubectl reads and its row (SPEC-0010, "With the real project"): each counter of
-// the tooltip of the Replicas cell, which must have its line, the cell itself, the available of the desired, the number
-// of its Nodes with their names, and the version wanted. Empty when they agree.
-export function machinePoolDifferences(printed: PrintedMachinePool, shown: ShownMachinePool): string[] {
-  const counters = replicaCountersOf(shown.replicasLines);
-  const differences = POOL_COUNTERS.flatMap(([label, field]) => {
+// The counters of an object with replicas as kubectl reads them; one that the object does not hold is undefined, never
+// 0.
+export interface PrintedCounters {
+  readonly name: string;
+  readonly desired: number | undefined;
+  readonly current: number | undefined;
+  readonly ready: number | undefined;
+  readonly available: number | undefined;
+  readonly upToDate: number | undefined;
+}
+
+// What differs between the counters that kubectl reads of an object and those of a view of it, by their labels in lower
+// case: `source` is where the view has a line for each, and `where` the view.
+function counterDifferences(
+  printed: PrintedCounters,
+  counters: ReadonlyMap<string, number | undefined>,
+  source: string,
+  where: string,
+): string[] {
+  return REPLICA_COUNTERS.flatMap(([label, field]) => {
     const line = label.toLowerCase();
 
-    if (!counters.has(line)) return [`${printed.name}: the tooltip of its Replicas has no line ${label}`];
+    if (!counters.has(line)) return [`${printed.name}: ${source} has no line ${label}`];
     return counters.get(line) === printed[field]
       ? []
       : [
-          `${printed.name}: ${label} ${saidCount(counters.get(line))} in the list, ${saidCount(printed[field])} in kubectl`,
+          `${printed.name}: ${label} ${saidCount(counters.get(line))} in the ${where}, ${saidCount(printed[field])} in kubectl`,
         ];
   });
+}
+
+// What differs between a MachinePool that kubectl reads and its row (SPEC-0010, "With the real project"): each counter
+// of the tooltip of the Replicas cell, which must have its line, the cell itself, the available of the desired, the
+// number of its Nodes with their names, and the version wanted. Empty when they agree.
+export function machinePoolDifferences(printed: PrintedMachinePool, shown: ShownMachinePool): string[] {
+  const counters = replicaCountersOf(shown.replicasLines);
+  const differences = counterDifferences(printed, counters, "the tooltip of its Replicas", "list");
   const replicas = `${saidCount(printed.available)}/${saidCount(printed.desired)}`;
 
   if (shown.replicas !== replicas) {
@@ -1280,7 +1312,7 @@ export function controlPlaneDifferences(printed: PrintedControlPlane, shown: Sho
   const said = (what: string, view: string, tool: string) =>
     view === tool ? [] : [`${printed.name}: ${what} "${view}" in the list, "${tool}" in kubectl`];
   const counters = replicaCountersOf(shown.replicasLines);
-  const counted = POOL_COUNTERS.flatMap(([label, field]) =>
+  const counted = REPLICA_COUNTERS.flatMap(([label, field]) =>
     counters.has(label.toLowerCase())
       ? said(label, saidCount(counters.get(label.toLowerCase())), saidCount(printed[field]))
       : [`${printed.name}: the tooltip of its Replicas has no line ${label}`],
@@ -1490,4 +1522,435 @@ export function desiredProblem(text: string, wanted: number): string | undefined
   return Number(read?.[1]) === wanted
     ? undefined
     : `Desired reads "${text.trim()}", not ${wanted} set by the topology of its Cluster`;
+}
+
+// The MachineDeployments and the MachineSets (SPEC-0009, "With the real project")
+
+// A row of the table that `kubectl get machinesets.v1beta2.cluster.x-k8s.io --output wide` prints in a namespace, by
+// the printer columns of the definition (api/core/v1beta2/machineset_types.go, at `v1.15.1`): the counters, as numbers.
+export interface WideMachineSet extends PrintedCounters {
+  readonly cluster: string | undefined;
+  readonly paused: string | undefined;
+  readonly age: string | undefined;
+  readonly version: string | undefined;
+}
+
+// A row of the table that `kubectl get machinedeployments.v1beta2.cluster.x-k8s.io --output wide` prints
+// (api/core/v1beta2/machinedeployment_types.go, at `v1.15.1`): the same, with the phase and the status of `Available`.
+export interface WideMachineDeployment extends WideMachineSet {
+  readonly availableCondition: string | undefined;
+  readonly phase: string | undefined;
+}
+
+const WIDE_REPLICA_COLUMNS = {
+  cluster: "CLUSTER",
+  desired: "DESIRED",
+  current: "CURRENT",
+  ready: "READY",
+  upToDate: "UP-TO-DATE",
+  paused: "PAUSED",
+  age: "AGE",
+  version: "VERSION",
+} as const;
+
+// A row with its counters as numbers. A cell that is no whole number is refused, since it is the cell of another
+// column.
+function counted<Row extends { readonly name: string } & Record<CounterField, string | undefined>>(
+  row: Row,
+): Omit<Row, CounterField> & Record<CounterField, number | undefined> {
+  const count = (field: CounterField): number | undefined => {
+    const cell = row[field];
+
+    if (cell !== undefined && !/^\d+$/.test(cell)) {
+      throw new Error(`${row.name}: the cell ${field} of the table of kubectl is "${cell}", not a count`);
+    }
+    return cell === undefined ? undefined : Number(cell);
+  };
+
+  return {
+    ...row,
+    desired: count("desired"),
+    current: count("current"),
+    ready: count("ready"),
+    available: count("available"),
+    upToDate: count("upToDate"),
+  };
+}
+
+type CounterField = (typeof REPLICA_COUNTERS)[number][1];
+
+// The MachineDeployments of the table that kubectl prints. It has two columns AVAILABLE, the condition and then the
+// count.
+export function wideMachineDeployments(output: string): WideMachineDeployment[] {
+  return kubectlTable(output, {
+    ...WIDE_REPLICA_COLUMNS,
+    availableCondition: "AVAILABLE",
+    available: ["AVAILABLE", 2],
+    phase: "PHASE",
+  }).map(counted);
+}
+
+// The MachineSets of the table that kubectl prints.
+export function wideMachineSets(output: string): WideMachineSet[] {
+  return kubectlTable(output, { ...WIDE_REPLICA_COLUMNS, available: "AVAILABLE" }).map(counted);
+}
+
+// The row of a MachineDeployment or of a MachineSet as the session reads it from its list: the text of its cells, that
+// of Up to date for a MachineDeployment alone, and the lines of the tooltip of its Replicas.
+export interface ShownReplicaRow {
+  readonly name: string;
+  readonly cluster: string;
+  readonly replicas: string;
+  readonly upToDate?: string;
+  readonly version: string;
+  readonly replicasLines: readonly string[];
+}
+
+const fraction = (part: number | undefined, desired: number | undefined) =>
+  part === undefined && desired === undefined ? "N/A" : `${saidCount(part)}/${saidCount(desired)}`;
+
+// What differs between the fractions and the version of a row and what kubectl reads of its object.
+function replicaCellDifferences(
+  printed: PrintedCounters & { readonly version: string | undefined },
+  shown: { readonly replicas: string; readonly upToDate?: string; readonly version: string },
+  where: string,
+): string[] {
+  const cells: [cell: string, view: string, tool: string][] = [
+    ["Replicas", shown.replicas, fraction(printed.available, printed.desired)],
+    ...(shown.upToDate === undefined
+      ? []
+      : [["Up to date", shown.upToDate, fraction(printed.upToDate, printed.desired)] as [string, string, string]]),
+    ["the version", wantedOf(shown.version), printed.version ?? "N/A"],
+  ];
+
+  return cells.flatMap(([cell, view, tool]) =>
+    view === tool ? [] : [`${printed.name}: ${cell} "${view}" in the ${where}, "${tool}" in kubectl`],
+  );
+}
+
+// What differs between a MachineDeployment or a MachineSet that kubectl prints and its row: each counter of the tooltip
+// of its Replicas, which must have its line, the cells Replicas and Up to date, the Cluster and the version. Empty when
+// they agree.
+export function replicaRowDifferences(printed: WideMachineSet, shown: ShownReplicaRow): string[] {
+  return [
+    ...counterDifferences(printed, replicaCountersOf(shown.replicasLines), "the tooltip of its Replicas", "list"),
+    ...replicaCellDifferences(printed, shown, "list"),
+    ...(shown.cluster === (printed.cluster ?? "N/A")
+      ? []
+      : [`${printed.name}: the Cluster "${shown.cluster}" in the list, "${printed.cluster ?? "N/A"}" in kubectl`]),
+  ];
+}
+
+// The counters of the section Replicas of the details, each the value of its row by its label, `2 Machines` or `N/A,
+// not written yet`, as lines of the tooltip of a list hold them.
+export function replicaDetailDifferences(printed: PrintedCounters, values: ReadonlyMap<string, string>): string[] {
+  const lines = [...values].map(([label, value]) => `${label}: ${value}`);
+
+  return counterDifferences(printed, replicaCountersOf(lines), "the section Replicas of its details", "details");
+}
+
+// A row of the table of the MachineSets of the section Rollout as the comparisons read it (P9).
+export interface ShownRolloutSet {
+  readonly revision: string;
+  readonly name: string;
+  readonly replicas: string;
+  readonly version: string;
+}
+
+// What differs between the rows of the section Rollout and the MachineSets that `clusterctl describe cluster` prints
+// right under the MachineDeployment with `TREE_FLAGS` (SPEC-0001, R4.20, R4.22): their names, in any order, since the
+// tool sorts them by their text, and of each the available of the desired, the version, and the number that the cell
+// Machines says, `2 Machines: 2 Healthy`, against the Machines under the row. The tool draws `!! DELETED !!` before one
+// that is deleting, which is compared as any other. Empty when they agree.
+export function describedSetsDifferences(
+  rows: readonly DescribedRow[],
+  machineDeployment: string,
+  shown: readonly (ShownRolloutSet & { readonly machines: string })[],
+): string[] {
+  const deployment = rows.findIndex(
+    (row) => row.object?.kind === "MachineDeployment" && row.object.name === machineDeployment,
+  );
+
+  if (deployment === -1) return [`clusterctl prints no row of the MachineDeployment ${machineDeployment}`];
+
+  const described = rows.flatMap((row, index) =>
+    row.parent === deployment && row.object?.kind === "MachineSet"
+      ? [
+          {
+            row,
+            object: row.object,
+            machines: rows.filter((each) => each.parent === index && each.object?.kind === "Machine"),
+          },
+        ]
+      : [],
+  );
+
+  if (described.length === 0) return [`clusterctl prints no MachineSet under ${machineDeployment}`];
+
+  const views = new Map(shown.map((set) => [set.name, set]));
+
+  return [
+    ...described.flatMap(({ row, object, machines }) => {
+      const view = views.get(object.name);
+
+      if (view === undefined) return [`the Rollout has no row of ${object.name}, which clusterctl prints`];
+
+      const desired = row.replicas.split("/")[1] ?? "";
+      const cells: [cell: string, view: string, tool: string][] = [
+        ["Replicas", view.replicas, `${row.available || "N/A"}/${desired || "N/A"}`],
+        ["the version", view.version, object.version ?? "N/A"],
+        ["Machines", /^(\d+) Machines?\b/.exec(view.machines)?.[1] ?? "0", String(machines.length)],
+      ];
+
+      return cells.flatMap(([cell, one, other]) =>
+        one === other ? [] : [`${object.name}: ${cell} "${one}" in the Rollout, "${other}" in clusterctl`],
+      );
+    }),
+    ...shown
+      .filter(({ name }) => !described.some(({ object }) => object.name === name))
+      .map(({ name }) => `the Rollout has a row of ${name}, which clusterctl does not print`),
+  ];
+}
+
+// A MachineDeployment or a MachineSet as the scripts read it during a rollout, in one request for both kinds: its
+// counters, the version, the revision of its annotation, the status of `RollingOut`, which a MachineSet does not have,
+// and the name of the object that controls it.
+export interface PrintedReplicas extends PrintedCounters {
+  readonly kind: string;
+  readonly version: string | undefined;
+  readonly revision: string;
+  readonly rollingOut: string | undefined;
+  readonly controller: string | undefined;
+}
+
+const CONTROLLER_PATH = "{.metadata.ownerReferences[?(@.controller==true)].name}";
+
+// The jsonpath that gives a line for each object, its fields between bars, as `MACHINE_POOL_PATH` does. The annotation
+// of the revision is the one that the controller writes on the MachineDeployment and on its MachineSets
+// (cluster-api:api/core/v1beta2/machinedeployment_types.go, `RevisionAnnotation`).
+export const ROLLOUT_PATH = `{range .items[*]}${[
+  "{.kind}",
+  "{.metadata.name}",
+  "{.spec.replicas}",
+  "{.status.replicas}",
+  "{.status.readyReplicas}",
+  "{.status.availableReplicas}",
+  "{.status.upToDateReplicas}",
+  "{.spec.template.spec.version}",
+  "{.metadata.annotations.machinedeployment\\.clusters\\.x-k8s\\.io/revision}",
+  '{.status.conditions[?(@.type=="RollingOut")].status}',
+  CONTROLLER_PATH,
+].join('{"|"}')}{"\\n"}{end}`;
+
+// The lines of a jsonpath whose fields stand between bars, each with its fields. A line with another number is refused.
+function barLines(output: string, count: number, what: string): string[][] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const fields = line.split("|").map((field) => field.trim());
+
+      if (fields.length !== count) throw new Error(`Not ${what} of the jsonpath: "${line}"`);
+      return fields;
+    });
+}
+
+// The one MachineDeployment that kubectl reads with `ROLLOUT_PATH`, and the MachineSets that it controls, the highest
+// revision first, as the section Rollout sorts them (P9).
+export interface PrintedRollout {
+  readonly deployment: PrintedReplicas;
+  readonly sets: readonly PrintedReplicas[];
+}
+
+export function printedRollout(output: string): PrintedRollout {
+  const objects = barLines(output, 11, "an object").map((fields): PrintedReplicas => {
+    const [kind, name, desired, current, ready, available, upToDate, version, revision, rollingOut, controller] =
+      fields;
+    const count = (field: string) => (field === "" ? undefined : Number(field));
+
+    return {
+      kind,
+      name,
+      desired: count(desired),
+      current: count(current),
+      ready: count(ready),
+      available: count(available),
+      upToDate: count(upToDate),
+      version: version || undefined,
+      revision,
+      rollingOut: rollingOut || undefined,
+      controller: controller || undefined,
+    };
+  });
+  const deployments = objects.filter(({ kind }) => kind === "MachineDeployment");
+
+  if (deployments.length !== 1) throw new Error(`kubectl prints ${deployments.length} MachineDeployments, not one`);
+
+  const [deployment] = deployments;
+
+  return {
+    deployment,
+    sets: objects
+      .filter(({ kind, controller }) => kind === "MachineSet" && controller === deployment.name)
+      .sort((one, other) => Number(other.revision) - Number(one.revision)),
+  };
+}
+
+// A Machine as the scripts read it during a rollout: the object that controls it, whether it is deleting, and the
+// statuses of its conditions `UpToDate` and `Available`.
+export interface PrintedOwnedMachine {
+  readonly name: string;
+  readonly controller: string | undefined;
+  readonly deleting: boolean;
+  readonly upToDate: string | undefined;
+  readonly available: string | undefined;
+}
+
+export const OWNED_MACHINE_PATH = `{range .items[*]}${[
+  "{.metadata.name}",
+  CONTROLLER_PATH,
+  "{.metadata.deletionTimestamp}",
+  '{.status.conditions[?(@.type=="UpToDate")].status}',
+  '{.status.conditions[?(@.type=="Available")].status}',
+].join('{"|"}')}{"\\n"}{end}`;
+
+export function printedOwnedMachines(output: string): PrintedOwnedMachine[] {
+  return barLines(output, 5, "a Machine").map(([name, controller, deletion, upToDate, available]) => ({
+    name,
+    controller: controller || undefined,
+    deleting: deletion !== "",
+    upToDate: upToDate || undefined,
+    available: available || undefined,
+  }));
+}
+
+// What the page of the MachineDeployments shows of one of them with its details open, read in one call in the page: the
+// cells of its row, the activities of the row and of the details, each its word and its whole text, `Rolling out 45s`,
+// the counters of the section Replicas by their labels, and the section Rollout.
+export interface ShownRollout {
+  readonly replicas: string;
+  readonly upToDate: string;
+  readonly version: string;
+  readonly activities: readonly { readonly word: string; readonly text: string }[];
+  readonly detailActivities: readonly { readonly word: string; readonly text: string }[];
+  readonly counters: ReadonlyMap<string, string>;
+  readonly revision: string;
+  readonly sets: readonly ShownRolloutSet[];
+}
+
+const ROLLING_OUT = "Rolling out";
+
+// What differs between what the scripts read of a rollout and what the page shows of it with the details open: the
+// cells of the row, the counters of the details, the activity Rolling out, in both, when and only when `RollingOut` is
+// `True`, the revision, and the MachineSets of the table, in the order of their revisions, that of the
+// MachineDeployment with the word Current and every other one with Old. Empty when they agree.
+export function rolloutDifferences({ deployment, sets }: PrintedRollout, shown: ShownRollout): string[] {
+  const rolling = deployment.rollingOut === "True";
+  const activities: [where: string, words: readonly { readonly word: string }[]][] = [
+    ["list", shown.activities],
+    ["details", shown.detailActivities],
+  ];
+  const wanted = sets.map(
+    (set) => `${set.revision} ${set.revision === deployment.revision ? "Current" : "Old"}, ${set.name}`,
+  );
+  const drawn = shown.sets.map((set) => `${set.revision}, ${set.name}`);
+
+  return [
+    ...replicaCellDifferences(deployment, shown, "list"),
+    ...replicaDetailDifferences(deployment, shown.counters),
+    ...activities.flatMap(([where, words]) =>
+      words.some(({ word }) => word === ROLLING_OUT) === rolling
+        ? []
+        : [
+            `${deployment.name}: ${words.map(({ word }) => word).join(", ") || "no activity"} in the ${where}, RollingOut ${deployment.rollingOut ?? "not written"} in kubectl`,
+          ],
+    ),
+    ...(shown.revision === deployment.revision
+      ? []
+      : [`${deployment.name}: Revision "${shown.revision}" in the details, "${deployment.revision}" in kubectl`]),
+    ...(drawn.join("; ") === wanted.join("; ")
+      ? sets.flatMap((set, index) => replicaCellDifferences(set, shown.sets[index], "Rollout"))
+      : [`the MachineSets ${drawn.join("; ") || "none"} in the Rollout, ${wanted.join("; ") || "none"} in kubectl`]),
+  ];
+}
+
+// The time that a mark says after its word, in the units of the host: `45s`, `1m5s`.
+const MARK_DURATION = /^(?:\d+[smhdy])+$/;
+
+// What is wrong with a read of a rollout whatever the cluster holds at that moment: a mark Rolling out with no duration
+// after its word, or two MachineSets that read Current.
+export function rolloutReadProblems(shown: ShownRollout): string[] {
+  const current = shown.sets.filter(({ revision }) => revision.endsWith(" Current"));
+
+  return [
+    ...[...shown.activities, ...shown.detailActivities]
+      .filter(({ word, text }) => word === ROLLING_OUT && !MARK_DURATION.test(text.slice(ROLLING_OUT.length).trim()))
+      .map(({ text }) => `the activity "${text}" says no duration`),
+    ...(current.length > 1 ? [`${current.map(({ name }) => name).join(" and ")} both read Current`] : []),
+  ];
+}
+
+// What of a rollout is not over yet on the side of the scripts (SPEC-0009, "With the real project"): `RollingOut` True,
+// more than one MachineSet, one of `gone`, those that the rollout replaces, still there, a counter that is not the
+// desired one, and a Machine of the MachineDeployment that is deleting, not up to date or not available. Empty once
+// nothing of it is left running.
+export function unsettledRollout(
+  { deployment, sets }: PrintedRollout,
+  machines: readonly PrintedOwnedMachine[],
+  gone: readonly string[] = [],
+): string[] {
+  const names = new Set(sets.map(({ name }) => name));
+  const owned = machines.filter(({ controller }) => controller !== undefined && names.has(controller));
+
+  return [
+    ...(deployment.rollingOut === "True" ? [`${deployment.name}: RollingOut is True`] : []),
+    ...(sets.length === 1 ? [] : [`${deployment.name} controls ${sets.length} MachineSets, not one`]),
+    ...sets.filter(({ name }) => gone.includes(name)).map(({ name }) => `the MachineSet ${name} is still there`),
+    ...REPLICA_COUNTERS.flatMap(([label, field]) =>
+      deployment[field] !== undefined && deployment[field] === deployment.desired
+        ? []
+        : [`${deployment.name}: ${label} ${saidCount(deployment[field])} of ${saidCount(deployment.desired)} desired`],
+    ),
+    ...(owned.length === deployment.desired
+      ? []
+      : [`${deployment.name} has ${owned.length} Machines, of ${saidCount(deployment.desired)} desired`]),
+    ...owned.flatMap(({ name, deleting, upToDate, available }) => [
+      ...(deleting ? [`the Machine ${name} is deleting`] : []),
+      ...(upToDate === "True" ? [] : [`the Machine ${name}: UpToDate ${upToDate ?? "not written"}`]),
+      ...(available === "True" ? [] : [`the Machine ${name}: Available ${available ?? "not written"}`]),
+    ]),
+  ];
+}
+
+// What is not yet as a rollout leaves it, on both sides: nothing of it left running, one MachineSet with the revision
+// after that of before, which reads Current, and a page that agrees with the scripts and reads Idle in the row and in
+// the details.
+export function rolloutEndProblems(
+  before: PrintedRollout,
+  printed: PrintedRollout,
+  machines: readonly PrintedOwnedMachine[],
+  shown: ShownRollout,
+): string[] {
+  const next = String(Number(before.deployment.revision) + 1);
+  const idle = (words: readonly { readonly word: string }[]) => words.map(({ word }) => word).join(", ");
+
+  return [
+    ...unsettledRollout(
+      printed,
+      machines,
+      before.sets.map(({ name }) => name),
+    ),
+    ...(printed.deployment.revision === next
+      ? []
+      : [`${printed.deployment.name} is at the revision ${printed.deployment.revision}, not ${next}`]),
+    ...rolloutDifferences(printed, shown),
+    ...(
+      [
+        ["list", idle(shown.activities)],
+        ["details", idle(shown.detailActivities)],
+      ] as const
+    ).flatMap(([where, words]) =>
+      words === "Idle" ? [] : [`${printed.deployment.name}: ${words || "no activity"} in the ${where}, not Idle`],
+    ),
+  ];
 }

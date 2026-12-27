@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  MACHINE_DEPLOYMENT_ROWS,
+  SET_BY_TOPOLOGY,
+  shortOf,
+} from "../../../integration/__tests__/machine-deployment-expectations";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, source } from "../../../test/provider-sources";
 import { withCondition, withSpec, withStatus } from "../../../test/status-objects";
@@ -105,125 +110,16 @@ function changing(
 const wordsOf = (marks: MachineDeploymentRowCells["activity"]["marks"]) =>
   marks.map((mark) => (mark.state === undefined ? mark.word : `${mark.word} ${mark.state}`)).join(", ");
 
-const SET = "set by the topology of its Cluster";
-const short = (available: number, required: number) =>
-  `${available} available replicas, at least ${required} required (spec.strategy.rollout.maxUnavailable is 0, spec.replicas is ${required})`;
-
-// The cells of every MachineDeployment of the fixtures, written by hand: the counters, the version and who sets the
-// replicas from the files of its set, the health, stale and the activities from the marks that SPEC-0003 gives it ("The
-// fixtures of SPEC-0002 give these results") and that the session of the tree expects, and the text of its Available.
-type ExpectedRow = readonly [
-  state: string,
-  name: string,
-  replicas: string,
-  upToDate: string,
-  version: string,
-  setBy: string | undefined,
-  health: string,
-  activities: string,
-  status: string,
-];
-
-const EXPECTED: readonly ExpectedRow[] = [
-  ["bootstrap-content", "md-0", "0/1", "1/1", "v1.37.0", undefined, "Unhealthy", "Provisioning", short(0, 1)],
-  ["deleting", "md-0-8dcql", "0/2", "1/2", "v1.37.0", SET, "N/A", "Deleting", "Deletion in progress"],
-  ["healthy", "md-0-m9x7h", "2/2", "2/2", "v1.37.0", SET, "Healthy", "Idle", "Available"],
-  ["kamaji-healthy", "md-0", "1/1", "1/1", "v1.36.4", undefined, "Healthy", "Idle", "Available"],
-  ["kamaji-not-ready", "md-0", "0/1", "1/1", "v1.36.4", undefined, "Unhealthy stale", "Provisioning", short(0, 1)],
-  ["kamaji-paused", "md-0", "1/1", "1/1", "v1.36.4", undefined, "Healthy stale", "Paused", "Available"],
-  ["kamaji-scaling", "md-0", "1/1", "1/1", "v1.36.4", undefined, "Healthy", "Idle", "Available"],
-  ["kamaji-sleeping", "md-0", "0/1", "1/1", "v1.36.4", undefined, "Unhealthy stale", "Provisioning", short(0, 1)],
-  ["kamaji-upgrading", "md-0", "1/1", "1/1", "v1.36.4", undefined, "Healthy", "Idle", "Available"],
-  ["kamaji-version-refused", "md-0", "1/1", "1/1", "v1.36.4", undefined, "Healthy", "Idle", "Available"],
-  [
-    "machine-states",
-    "md-0-h6t4w",
-    "1/2",
-    "2/2",
-    "v1.37.0",
-    SET,
-    "Unhealthy",
-    "Provisioning, Rolling out, Scaling down",
-    short(1, 2),
-  ],
-  ["machine-without-node", "md-0-glbqj", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
-  ["no-status", "md-0", "N/A/2", "N/A/2", "v1.37.0", undefined, "Unknown", "Unknown", "N/A"],
-  ["paused", "md-0-vzf8f", "1/1", "1/1", "v1.37.0", SET, "Healthy stale", "Paused", "Available"],
-  ["provisioning", "md-0-5cs96", "0/1", "1/1", "v1.37.0", SET, "Unhealthy", "Provisioning", short(0, 1)],
-  [
-    "remediation",
-    "md-0-qrjs5",
-    "0/2",
-    "2/2",
-    "v1.37.0",
-    SET,
-    "Unhealthy",
-    "Provisioning, Remediating, Replacing",
-    short(0, 2),
-  ],
-  [
-    "rolling-out",
-    "md-0-t96dp",
-    "2/2",
-    "1/2",
-    "v1.37.0",
-    SET,
-    "Degraded",
-    "Provisioning, Rolling out, Scaling down",
-    "Available",
-  ],
-  ["rollout-states", "on-delete", "2/2", "0/2", "v1.37.0", undefined, "Healthy", "Idle", "Available"],
-  ["rollout-states", "paused", "1/1", "0/1", "v1.37.0", undefined, "Healthy", "Rollout paused", "Available"],
-  ["rollout-states", "percentages", "2/2", "2/2", "v1.37.0", undefined, "Healthy", "Idle", "Available"],
-  ["scaling-down", "md-0-97cl7", "1/1", "2/1", "v1.37.0", SET, "Degraded", "Scaling down", "Available"],
-  ["scaling-up", "md-0-474jl", "1/2", "2/2", "v1.37.0", SET, "Unhealthy", "Provisioning", short(1, 2)],
-  [
-    "scaling-up-held",
-    "md-0-fn7vm",
-    "1/2",
-    "1/2",
-    "v1.36.4",
-    "not set by the topology",
-    "Unhealthy",
-    "Scaling up",
-    short(1, 2),
-  ],
-  ["topology-deferred", "md-0-t5lqx", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
-  ["topology-deferred", "md-1-h4dxw", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-deferred", "md-2-r9gpz", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-failed", "md-0-8f9bq", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
-  ["topology-hook-blocked", "md-0-5z68p", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-pending", "md-0-j8xwd", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-pending", "md-1-q2lpv", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-pending", "md-2-v5nqr", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-pending", "md-3-d9krs", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-pending", "md-4-t4zdj", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["topology-shared-class", "md-0-p7cvg", "1/1", "1/1", "v1.37.0", SET, "Healthy", "Idle", "Available"],
-  [
-    "topology-states",
-    "md-0-rz8kw",
-    "1/1",
-    "1/1",
-    "wanted v1.36.4, reported v1.35.2, v1.36.4",
-    SET,
-    "Degraded",
-    "Provisioning, Rolling out, Scaling down",
-    "Available",
-  ],
-  ["topology-states", "md-1-jd5hr", "1/1", "1/1", "v1.35.2", SET, "Healthy", "Idle", "Available"],
-  ["upgrading", "md-0-82krw", "1/1", "1/1", "v1.36.4", SET, "Healthy", "Idle", "Available"],
-  ["without-topology", "md-0", "2/2", "2/2", "v1.37.0", undefined, "Healthy", "Idle", "Available"],
-];
-
 describe("the cells of every MachineDeployment of the fixtures (The lists)", () => {
   it("are written for each of them, and for no other", () => {
     const names = STATES.flatMap((state) => rowsOf([state]).map((row) => [state, nameOf(row)] as const));
 
-    expect(names.map(([state]) => state)).toEqual(EXPECTED.map(([state]) => state));
-    for (const [index, [, name]] of names.entries()) expect(name.endsWith(`-${EXPECTED[index][1]}`)).toBe(true);
+    expect(names.map(([state]) => state)).toEqual(MACHINE_DEPLOYMENT_ROWS.map(([state]) => state));
+    for (const [index, [, name]] of names.entries())
+      expect(name.endsWith(`-${MACHINE_DEPLOYMENT_ROWS[index][1]}`)).toBe(true);
   });
 
-  it.each(EXPECTED)(
+  it.each(MACHINE_DEPLOYMENT_ROWS)(
     "are those of its file and of the model for the one of %s that ends with %s",
     (state, end, replicas, upToDate, version, setBy, health, activities, status) => {
       const row = rowOf(state, {}, end);
@@ -273,7 +169,10 @@ describe("the Replicas (The lists, Replicas; P8)", () => {
       { label: "Available", value: "2 Machines" },
       { label: "Up to date", value: "1 Machine" },
     ]);
-    expect(replicas.setBy).toMatchObject({ answers: [{ text: SET, target: "cluster" }], bounds: undefined });
+    expect(replicas.setBy).toMatchObject({
+      answers: [{ text: SET_BY_TOPOLOGY, target: "cluster" }],
+      bounds: undefined,
+    });
   });
 
   it("say N/A, not written yet, for a counter that is not written, and the bounds of an autoscaler", () => {
@@ -479,8 +378,8 @@ describe("the Condition (The lists, Condition)", () => {
 describe("the Status (The lists, Status)", () => {
   it("is the summary of Available with its whole message in the tooltip, and N/A while it is not written", () => {
     expect(cellsOf("provisioning").status).toEqual({
-      text: short(0, 1),
-      lines: [{ indentation: 0, text: short(0, 1) }],
+      text: shortOf(0, 1),
+      lines: [{ indentation: 0, text: shortOf(0, 1) }],
       reported: true,
     });
     expect(cellsOf("no-status").status).toEqual({ text: "N/A", lines: [], reported: false });

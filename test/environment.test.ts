@@ -206,6 +206,7 @@ import integrationConfig, {
   CLUSTER_RESOURCE_SETS_SESSIONS,
   CONTROL_PLANES_SESSIONS,
   EVENTS_SESSIONS,
+  MACHINE_DEPLOYMENTS_SESSIONS,
   MACHINE_POOLS_SESSIONS,
   PROVIDERS_SESSIONS,
   REAL_PROJECT_SESSIONS,
@@ -214,6 +215,7 @@ import clusterClassesConfig from "../vitest.integration-cluster-classes.config";
 import clusterResourceSetsConfig from "../vitest.integration-cluster-resource-sets.config";
 import controlPlanesConfig from "../vitest.integration-control-planes.config";
 import eventsConfig from "../vitest.integration-events.config";
+import machineDeploymentsConfig from "../vitest.integration-machine-deployments.config";
 import machinePoolsConfig from "../vitest.integration-machine-pools.config";
 import providersConfig from "../vitest.integration-providers.config";
 
@@ -8466,8 +8468,10 @@ const FIXTURE_WINDOW_SECONDS = 25 * 60;
 // second of a run, which finds the objects of the first there (SPEC-0012, "Notes and deviations").
 const SLOWEST_APPLY_SECONDS = 319;
 
-// The seconds that the session of the control planes may take before that of the ClusterClasses starts on the same apply:
-// an estimate, until its first run in CI (SPEC-0011, "Notes and deviations").
+// The seconds that the session of the MachineDeployments and of the MachineSets, and that of the control planes, may
+// take before that of the ClusterClasses starts on the same apply: estimates, until the first run in CI of each
+// (SPEC-0009 and SPEC-0011, "Notes and deviations").
+const MACHINE_DEPLOYMENTS_SECONDS = 90;
 const CONTROL_PLANES_SECONDS = 120;
 
 // The minutes that the job of the full scope has beside the limits of its sessions: its three applies of the fixtures,
@@ -8489,6 +8493,7 @@ function shortScopeProblems(text: string): string[] {
     "Apply the fixtures of every state for the walk",
     "Run the walk of the pass",
     "Apply the fixtures of every state again",
+    "Run the session of the MachineDeployments and of the MachineSets",
     "Run the session of the MachinePools",
     "Run the session of the control planes",
     "Run the session of the ClusterClasses",
@@ -8520,7 +8525,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 212 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 217 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -8905,7 +8910,7 @@ describe("the workflows of the long suites", () => {
   const prose = (words: string) => words.replace(/\s+(?:# )?/g, " ");
   const testing = prose(readFileSync(join(root, "docs/development/TESTING.md"), "utf8"));
 
-  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachinePools, no session of the control planes, no session of the ClusterClasses, no restricted session, no session of the events, no session of the providers, no session of the ClusterResourceSets and no large management cluster", () => {
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachineDeployments, no session of the MachinePools, no session of the control planes, no session of the ClusterClasses, no restricted session, no session of the events, no session of the providers, no session of the ClusterResourceSets and no large management cluster", () => {
     expect(shortScopeProblems(integration)).toEqual([]);
   });
 
@@ -8918,20 +8923,45 @@ describe("the workflows of the long suites", () => {
     return { job, steps: workflowSteps(job).map((step) => ({ step, name: step.get("name")?.value ?? "" })) };
   };
 
-  it("run the session of the MachinePools through a config of its own, which the step of the tests leaves out, in a step with a limit, after the session of the Machines, within the window of the same apply, and before those of the control planes and of the ClusterClasses (SPEC-0010, Tests)", () => {
+  it("run the session of the MachineDeployments and of the MachineSets through a config of its own, which the step of the tests leaves out, in a step with a limit, right after the session of the Machines and with no apply before it (SPEC-0009, Tests)", () => {
+    const { steps } = sessionSteps();
+    const at = steps.findIndex(
+      ({ name }) => name === "Run the session of the MachineDeployments and of the MachineSets",
+    );
+    const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
+
+    expect(steps[at - 1]?.name).toBe("Run the session of the Machines");
+    expect(scriptOf(steps[at]?.step)).toMatch(
+      /^timeout \d+ pnpm --color=always test:integration:machine-deployments --reporter=verbose /,
+    );
+    expect(scripts["test:integration:machine-deployments"]).toBe(
+      "vitest run --config vitest.integration-machine-deployments.config.ts",
+    );
+    // The one config that owns the session, and the one of the real tier the session of the real project.
+    expect(machineDeploymentsConfig.test?.include).toEqual(MACHINE_DEPLOYMENTS_SESSIONS);
+    expect(integrationConfig.test?.exclude).toEqual(
+      expect.arrayContaining([
+        ...MACHINE_DEPLOYMENTS_SESSIONS,
+        "integration/__tests__/machine-deployments-real.tests.ts",
+      ]),
+    );
+  });
+
+  it("run the session of the MachinePools through a config of its own, which the step of the tests leaves out, in a step with a limit, after the session of the MachineDeployments, within the window of the same apply, and before those of the control planes and of the ClusterClasses (SPEC-0010, Tests)", () => {
     const { steps } = sessionSteps();
     const names = steps.map(({ name }) => name);
     const first = names.indexOf("Apply the fixtures of every state again");
     const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
 
-    expect(names.slice(first, first + 5)).toEqual([
+    expect(names.slice(first, first + 6)).toEqual([
       "Apply the fixtures of every state again",
       "Run the session of the Machines",
+      "Run the session of the MachineDeployments and of the MachineSets",
       "Run the session of the MachinePools",
       "Run the session of the control planes",
       "Run the session of the ClusterClasses",
     ]);
-    expect(scriptOf(steps[first + 2].step)).toMatch(
+    expect(scriptOf(steps[first + 3].step)).toMatch(
       /^timeout \d+ pnpm --color=always test:integration:machine-pools --reporter=verbose /,
     );
     expect(scripts["test:integration:machine-pools"]).toBe(
@@ -8950,10 +8980,11 @@ describe("the workflows of the long suites", () => {
 
     expect(steps[at - 1]?.name).toBe("Run the session of the MachinePools");
     expect(script).toMatch(/^timeout \d+ pnpm --color=always test:integration:control-planes --reporter=verbose /);
-    // The apply, and the 72 and 56 seconds that the sessions of the Machines and of the MachinePools took at most.
-    expect(SLOWEST_APPLY_SECONDS + 72 + 56 + Number(/^timeout (\d+) /.exec(script)?.[1])).toBeLessThanOrEqual(
-      FIXTURE_WINDOW_SECONDS,
-    );
+    // The apply, the 72 and 56 seconds that the sessions of the Machines and of the MachinePools took at most, and
+    // those of the session of the MachineDeployments and of the MachineSets.
+    expect(
+      SLOWEST_APPLY_SECONDS + 72 + MACHINE_DEPLOYMENTS_SECONDS + 56 + Number(/^timeout (\d+) /.exec(script)?.[1]),
+    ).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
     expect(scripts["test:integration:control-planes"]).toBe(
       "vitest run --config vitest.integration-control-planes.config.ts",
     );
@@ -8965,7 +8996,7 @@ describe("the workflows of the long suites", () => {
     );
   });
 
-  it("run, after the step of the tests, the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachinePools, of the control planes and of the ClusterClasses inside that of one more, then the restricted session, that of the events, that of the providers, that of the ClusterResourceSets and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0010, Tests; SPEC-0011, Tests; SPEC-0012, Tests; SPEC-0014, Tests; SPEC-0016, Tests; SPEC-0017, Tests)", () => {
+  it("run, after the step of the tests, the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachineDeployments, of the MachinePools, of the control planes and of the ClusterClasses inside that of one more, then the restricted session, that of the events, that of the providers, that of the ClusterResourceSets and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0009, Tests; SPEC-0010, Tests; SPEC-0011, Tests; SPEC-0012, Tests; SPEC-0014, Tests; SPEC-0016, Tests; SPEC-0017, Tests)", () => {
     const { job, steps } = sessionSteps();
     const names = steps.map(({ name }) => name);
     const first = names.indexOf("Run integration tests");
@@ -8979,6 +9010,7 @@ describe("the workflows of the long suites", () => {
       "Run integration tests",
       "Run the walk of the pass",
       "Run the session of the Machines",
+      "Run the session of the MachineDeployments and of the MachineSets",
       "Run the session of the MachinePools",
       "Run the session of the control planes",
       "Run the session of the ClusterClasses",
@@ -8989,12 +9021,13 @@ describe("the workflows of the long suites", () => {
       "Run the session of the large management cluster",
     ];
 
-    expect(names.slice(first, first + 13)).toEqual([
+    expect(names.slice(first, first + 14)).toEqual([
       "Run integration tests",
       "Apply the fixtures of every state for the walk",
       "Run the walk of the pass",
       "Apply the fixtures of every state again",
       "Run the session of the Machines",
+      "Run the session of the MachineDeployments and of the MachineSets",
       "Run the session of the MachinePools",
       "Run the session of the control planes",
       "Run the session of the ClusterClasses",
@@ -9021,10 +9054,16 @@ describe("the workflows of the long suites", () => {
     // apply: the walk opens its first entry about 15 seconds after its own.
     expect(places + 240).toBeLessThanOrEqual(limitOf("Run the walk of the pass"));
     expect(SLOWEST_APPLY_SECONDS + 15 + places).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
-    // So does the session of the ClusterClasses by its limit, after the 72 seconds that the session of the Machines took at
-    // most, the 56 of that of the MachinePools and those of that of the control planes.
+    // So does the session of the ClusterClasses by its limit, after the 72 seconds that the session of the Machines
+    // took at most, those of that of the MachineDeployments and of the MachineSets, the 56 of that of the MachinePools
+    // and those of that of the control planes.
     expect(
-      SLOWEST_APPLY_SECONDS + 72 + 56 + CONTROL_PLANES_SECONDS + limitOf("Run the session of the ClusterClasses"),
+      SLOWEST_APPLY_SECONDS +
+        72 +
+        MACHINE_DEPLOYMENTS_SECONDS +
+        56 +
+        CONTROL_PLANES_SECONDS +
+        limitOf("Run the session of the ClusterClasses"),
     ).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
 
     // The minutes of the job: every limit together, and those that it has beside them.
@@ -9040,7 +9079,7 @@ describe("the workflows of the long suites", () => {
     );
     expect(testing).toContain(`and ${minutes} minutes for its job.`);
     expect(testing).toContain(
-      `The job of the full scope has ${minutes} minutes, room for the eleven steps, whose limits add up to ${together}, and ${beside} more`,
+      `The job of the full scope has ${minutes} minutes, room for the twelve steps, whose limits add up to ${together}, and ${beside} more`,
     );
   });
 
@@ -9126,7 +9165,7 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 212 || 30 }}", "'full' && 212 || 20 }}"),
+      (text: string) => text.replace("'full' && 217 || 30 }}", "'full' && 217 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [
@@ -9160,6 +9199,15 @@ describe("the workflows of the long suites", () => {
           "- name: Run the restricted session\n        if: ${{ !cancelled() }}",
         ),
       /the short scope runs the step Run the restricted session/,
+    ],
+    [
+      "the session of the MachineDeployments and of the MachineSets",
+      (text: string) =>
+        text.replace(
+          "- name: Run the session of the MachineDeployments and of the MachineSets\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the session of the MachineDeployments and of the MachineSets\n        if: ${{ !cancelled() }}",
+        ),
+      /^the short scope runs the step Run the session of the MachineDeployments and of the MachineSets$/,
     ],
     [
       "the session of the MachinePools",

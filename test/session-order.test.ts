@@ -1,8 +1,8 @@
 // The order that the configurations of the sessions give their files (docs/development/TESTING.md, "Continuous
 // integration"), with no app: the session of the overview first on the cluster of the definitions, and, in the real
-// tier, the session that scales the MachinePool of the real project last but one and the one that deletes a worker of
-// it last, whatever order Vitest gave the files; and that the step of the tests leaves out every session that has a
-// configuration, and so a step or a job, of its own.
+// tier, the session that rolls out the MachineDeployment of the real project last but two, the one that scales its
+// MachinePool last but one and the one that deletes a worker of it last, whatever order Vitest gave the files; and that
+// the step of the tests leaves out every session that has a configuration, and so a step or a job, of its own.
 
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import integration, {
   FIRST_SESSION,
   LAST_BUT_ONE_REAL_PROJECT_SESSION,
+  LAST_BUT_TWO_REAL_PROJECT_SESSION,
   LAST_REAL_PROJECT_SESSION,
   REAL_PROJECT_SESSIONS,
   realProjectOrder,
@@ -30,13 +31,14 @@ const root = join(import.meta.dirname, "..");
 describe("the sessions with a configuration of their own", () => {
   const configurations = readdirSync(root).filter((name) => /^vitest\.integration-.+\.config\.ts$/.test(name));
 
-  it("are those of the real tier, of the large management cluster, of the Machines, of the MachinePools, of the control planes, of the ClusterClasses, of the events, of the providers and of the ClusterResourceSets, among others", () => {
+  it("are those of the real tier, of the large management cluster, of the Machines, of the MachineDeployments, of the MachinePools, of the control planes, of the ClusterClasses, of the events, of the providers and of the ClusterResourceSets, among others", () => {
     expect(configurations).toEqual(
       expect.arrayContaining(
         [
           "real-project",
           "large",
           "machines",
+          "machine-deployments",
           "machine-pools",
           "control-planes",
           "cluster-classes",
@@ -82,45 +84,59 @@ describe("the order of the sessions", () => {
     ).toEqual(["a.tests.ts", "machines-real.tests.ts"]);
   });
 
-  it("runs the session of the MachinePools last but one in the real tier and that of the Machines last, in whatever order Vitest gave them", () => {
-    const [pools, machines] = [LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION];
+  it("runs the session of the MachineDeployments last but two in the real tier, that of the MachinePools last but one and that of the Machines last, in whatever order Vitest gave them", () => {
+    const [deployments, pools, machines] = [
+      LAST_BUT_TWO_REAL_PROJECT_SESSION,
+      LAST_BUT_ONE_REAL_PROJECT_SESSION,
+      LAST_REAL_PROJECT_SESSION,
+    ];
 
-    expect([pools, machines]).toEqual(["machine-pools-real.tests.ts", "machines-real.tests.ts"]);
-    for (const name of [pools, machines]) {
+    expect([deployments, pools, machines]).toEqual([
+      "machine-deployments-real.tests.ts",
+      "machine-pools-real.tests.ts",
+      "machines-real.tests.ts",
+    ]);
+    for (const name of [deployments, pools, machines]) {
       expect(
         REAL_PROJECT_SESSIONS.filter((path) => path.endsWith(`/${name}`)),
         name,
       ).toHaveLength(1);
     }
     for (const given of [
-      [pools, machines, "a.tests.ts", "b.tests.ts"],
-      [machines, pools, "a.tests.ts", "b.tests.ts"],
-      ["a.tests.ts", machines, "b.tests.ts", pools],
-      ["a.tests.ts", pools, "b.tests.ts", machines],
-      [machines, "a.tests.ts", "b.tests.ts", pools],
-      ["a.tests.ts", "b.tests.ts", pools, machines],
+      // Each order of the three, before, around and after the others.
+      [deployments, pools, machines, "a.tests.ts", "b.tests.ts"],
+      [machines, pools, deployments, "a.tests.ts", "b.tests.ts"],
+      [pools, "a.tests.ts", machines, "b.tests.ts", deployments],
+      ["a.tests.ts", pools, deployments, "b.tests.ts", machines],
+      [machines, "a.tests.ts", deployments, "b.tests.ts", pools],
+      ["a.tests.ts", "b.tests.ts", deployments, machines, pools],
+      ["a.tests.ts", "b.tests.ts", deployments, pools, machines],
     ]) {
       expect(namesOf(realProjectOrder(filesOf(given))), given.join(", ")).toEqual([
         "a.tests.ts",
         "b.tests.ts",
+        deployments,
         pools,
         machines,
       ]);
     }
   });
 
-  it("runs the session of the ClusterClasses, which writes nothing, before those of the MachinePools and of the Machines, which write on the real project (SPEC-0012, With the real project)", () => {
+  it("runs the session of the ClusterClasses, which writes nothing, before those of the MachineDeployments, of the MachinePools and of the Machines, which write on the real project (SPEC-0012, With the real project)", () => {
     const [given, run] = [filesOf(REAL_PROJECT_SESSIONS), realProjectOrder(filesOf(REAL_PROJECT_SESSIONS))].map(
       namesOf,
     );
     const classes = "cluster-classes-real.tests.ts";
 
+    const writers = [LAST_BUT_TWO_REAL_PROJECT_SESSION, LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION];
+
     expect(run).toContain(classes);
-    for (const writer of [LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION]) {
+    for (const writer of writers) {
+      expect(run.indexOf(writer), writer).toBeGreaterThan(-1);
       expect(run.indexOf(classes), writer).toBeLessThan(run.indexOf(writer));
-      // The order given, with that of the ClusterClasses after it, would run it on what the write left.
-      expect(given.indexOf(classes), writer).toBeGreaterThan(given.indexOf(writer));
     }
+    // The order given has a writer before that of the ClusterClasses, which it would run on what the write left.
+    expect(writers.some((writer) => given.indexOf(writer) < given.indexOf(classes))).toBe(true);
   });
 
   it("runs the session of the overview first on the cluster of the definitions, the others in the order given", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MACHINE_SET_ROWS, STAND_ALONE } from "../../../integration/__tests__/machine-deployment-expectations";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
@@ -125,220 +126,25 @@ const ownedBy =
 const wordsOf = (marks: MachineSetRowCells["activity"]["marks"]) =>
   marks.map((mark) => (mark.state === undefined ? mark.word : `${mark.word} ${mark.state}`)).join(", ");
 
-const of = (available: number | "N/A", replicas: number) => `${available} of ${replicas} Machines available`;
-const ALONE = "Stand-alone";
-
-// The cells of every MachineSet of the fixtures, written by hand: the MachineDeployment, the revision, the counters and
-// the version from the files of its set, the health, stale and the activities from the rules of SPEC-0003 on the
-// conditions of the MachineSet and of its Machines, and the Status from its replicas. A MachineSet of an `OnDelete`
-// whose Machines wait for a new one reads Idle: it is no activity of its own (SPEC-0003, P4).
-type ExpectedRow = readonly [
-  state: string,
-  name: string,
-  machineDeployment: string,
-  revision: string,
-  replicas: string,
-  version: string,
-  health: string,
-  activities: string,
-  status: string,
-];
-
-const EXPECTED: readonly ExpectedRow[] = [
-  ["bootstrap-content", "md-0-x6v2r", "md-0", "1 Current", "0/1", "v1.37.0", "Unhealthy", "Provisioning", of(0, 1)],
-  ["deleting", "md-0-8dcql-vp49h", "md-0-8dcql", "1 Current", "0/2", "v1.37.0", "N/A", "Deleting", "N/A"],
-  [
-    "health-check-states",
-    "workers",
-    ALONE,
-    "N/A",
-    "5/11",
-    "v1.37.0",
-    "Unhealthy",
-    "Provisioning, Remediating, Replacing",
-    of(5, 11),
-  ],
-  ["healthy", "md-0-m9x7h-m5gtb", "md-0-m9x7h", "1 Current", "2/2", "v1.37.0", "Healthy", "Idle", of(2, 2)],
-  ["kamaji-healthy", "md-0-7gpjd", "md-0", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  [
-    "kamaji-not-ready",
-    "md-0-jnlth",
-    "md-0",
-    "1 Current",
-    "0/1",
-    "v1.36.4",
-    "Unhealthy stale",
-    "Provisioning",
-    of(0, 1),
-  ],
-  ["kamaji-paused", "md-0-tdm64", "md-0", "1 Current", "1/1", "v1.36.4", "Healthy stale", "Paused", of(1, 1)],
-  ["kamaji-scaling", "md-0-4lkln", "md-0", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["kamaji-sleeping", "md-0-w82mz", "md-0", "1 Current", "0/1", "v1.36.4", "Unhealthy stale", "Provisioning", of(0, 1)],
-  ["kamaji-upgrading", "md-0-s75j7", "md-0", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["kamaji-version-refused", "md-0-nmk5k", "md-0", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  [
-    "machine-states",
-    "md-0-h6t4w-n8vkb",
-    "md-0-h6t4w",
-    "1 Current",
-    "1/2",
-    "v1.37.0",
-    "Unhealthy",
-    "Provisioning, Scaling down",
-    of(1, 2),
-  ],
-  [
-    "machine-without-node",
-    "md-0-glbqj-j9nhm",
-    "md-0-glbqj",
-    "1 Current",
-    "1/1",
-    "v1.37.0",
-    "Healthy",
-    "Idle",
-    of(1, 1),
-  ],
-  ["machine-without-node", "node-without-node", ALONE, "N/A", "0/1", "v1.37.0", "Unhealthy", "Provisioning", of(0, 1)],
-  ["no-status", "no-status-set", ALONE, "N/A", "N/A/1", "v1.37.0", "Unknown", "Unknown", of("N/A", 1)],
-  ["paused", "md-0-vzf8f-62l5g", "md-0-vzf8f", "1 Current", "1/1", "v1.37.0", "Healthy stale", "Paused", of(1, 1)],
-  [
-    "provisioning",
-    "md-0-5cs96-hbvpm",
-    "md-0-5cs96",
-    "1 Current",
-    "0/1",
-    "v1.37.0",
-    "Unhealthy",
-    "Provisioning",
-    of(0, 1),
-  ],
-  [
-    "remediation",
-    "md-0-qrjs5-t4crs",
-    "md-0-qrjs5",
-    "1 Current",
-    "0/2",
-    "v1.37.0",
-    "Unhealthy",
-    "Provisioning, Remediating, Replacing",
-    of(0, 2),
-  ],
-  [
-    "rolling-out",
-    "md-0-t96dp-k525t",
-    "md-0-t96dp",
-    "2 Current",
-    "0/1",
-    "v1.37.0",
-    "Unhealthy",
-    "Provisioning",
-    of(0, 1),
-  ],
-  ["rolling-out", "md-0-t96dp-xkg62", "md-0-t96dp", "1 Old", "2/2", "v1.37.0", "Healthy", "Idle", of(2, 2)],
-  ["rollout-states", "on-delete-9tgkt", "on-delete", "2 Current", "0/0", "v1.37.0", "Healthy", "Idle", of(0, 0)],
-  ["rollout-states", "on-delete-wrd8d", "on-delete", "1 Old", "2/2", "v1.37.0", "Healthy", "Idle", of(2, 2)],
-  ["rollout-states", "paused-jvgt4", "paused", "1 Old", "1/1", "v1.37.0", "Healthy", "Idle", of(1, 1)],
-  ["rollout-states", "percentages-6zn7d", "percentages", "1 Current", "2/2", "v1.37.0", "Healthy", "Idle", of(2, 2)],
-  [
-    "scaling-down",
-    "md-0-97cl7-8p6v4",
-    "md-0-97cl7",
-    "1 Current",
-    "1/1",
-    "v1.37.0",
-    "Degraded",
-    "Scaling down",
-    of(1, 1),
-  ],
-  [
-    "scaling-up",
-    "md-0-474jl-xnzdc",
-    "md-0-474jl",
-    "1 Current",
-    "1/2",
-    "v1.37.0",
-    "Unhealthy",
-    "Provisioning",
-    of(1, 2),
-  ],
-  [
-    "scaling-up-held",
-    "md-0-fn7vm-v7kvn",
-    "md-0-fn7vm",
-    "1 Current",
-    "1/2",
-    "v1.36.4",
-    "Unhealthy",
-    "Scaling up",
-    of(1, 2),
-  ],
-  ["topology-deferred", "md-0-t5lqx-gw8nd", "md-0-t5lqx", "2 Current", "1/1", "v1.37.0", "Healthy", "Idle", of(1, 1)],
-  ["topology-deferred", "md-1-h4dxw-z6rqk", "md-1-h4dxw", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["topology-deferred", "md-2-r9gpz-l7csb", "md-2-r9gpz", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["topology-failed", "md-0-8f9bq-p6hf4", "md-0-8f9bq", "1 Current", "1/1", "v1.37.0", "Healthy", "Idle", of(1, 1)],
-  [
-    "topology-hook-blocked",
-    "md-0-5z68p-lg7kt",
-    "md-0-5z68p",
-    "1 Current",
-    "1/1",
-    "v1.36.4",
-    "Healthy",
-    "Idle",
-    of(1, 1),
-  ],
-  ["topology-pending", "md-0-j8xwd-r5vcl", "md-0-j8xwd", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["topology-pending", "md-1-q2lpv-n7dbj", "md-1-q2lpv", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["topology-pending", "md-2-v5nqr-m8jxc", "md-2-v5nqr", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["topology-pending", "md-3-d9krs-h5qgt", "md-3-d9krs", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["topology-pending", "md-4-t4zdj-k9lhb", "md-4-t4zdj", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  [
-    "topology-shared-class",
-    "md-0-p7cvg-d9qtx",
-    "md-0-p7cvg",
-    "1 Current",
-    "1/1",
-    "v1.37.0",
-    "Healthy",
-    "Idle",
-    of(1, 1),
-  ],
-  ["topology-states", "md-0-rz8kw-5xcjq", "md-0-rz8kw", "1 Old", "1/1", "v1.35.2", "Healthy", "Idle", of(1, 1)],
-  [
-    "topology-states",
-    "md-0-rz8kw-tv2md",
-    "md-0-rz8kw",
-    "2 Current",
-    "0/1",
-    "v1.36.4",
-    "Unhealthy",
-    "Provisioning",
-    of(0, 1),
-  ],
-  ["topology-states", "md-1-jd5hr-c8wtn", "md-1-jd5hr", "1 Current", "1/1", "v1.35.2", "Healthy", "Idle", of(1, 1)],
-  ["upgrading", "md-0-82krw-g5cdv", "md-0-82krw", "1 Current", "1/1", "v1.36.4", "Healthy", "Idle", of(1, 1)],
-  ["without-topology", "md-0-rpwxk", "md-0", "1 Current", "2/2", "v1.37.0", "Healthy", "Idle", of(2, 2)],
-];
-
 describe("the cells of every MachineSet of the fixtures (The lists)", () => {
   it("are written for each of them, and for no other", () => {
     const names = STATES.flatMap((state) => rowsOf([state]).map((row) => [state, nameOf(row)] as const));
 
-    expect(names.map(([state]) => state)).toEqual(EXPECTED.map(([state]) => state));
-    for (const [index, [, name]] of names.entries()) expect(name.endsWith(`-${EXPECTED[index][1]}`)).toBe(true);
+    expect(names.map(([state]) => state)).toEqual(MACHINE_SET_ROWS.map(([state]) => state));
+    for (const [index, [, name]] of names.entries()) expect(name.endsWith(`-${MACHINE_SET_ROWS[index][1]}`)).toBe(true);
   });
 
-  it.each(EXPECTED)(
+  it.each(MACHINE_SET_ROWS)(
     "are those of its file and of the model for the one of %s that ends with %s",
     (state, end, machineDeployment, revision, replicas, version, health, activities, status) => {
       const row = rowOf(state, {}, end);
       const cells = rowCells(row);
       const { mark, stale } = cells.health;
       const cluster = TREE_CLUSTERS[state];
-      const owner = machineDeployment === ALONE ? ALONE : `${cluster}-${machineDeployment}`;
+      const owner = machineDeployment === STAND_ALONE ? STAND_ALONE : `${cluster}-${machineDeployment}`;
 
       expect(cells.cluster).toMatchObject({ text: cluster, link: true, tooltip: undefined });
-      expect(cells.machineDeployment).toMatchObject({ text: owner, link: owner !== ALONE });
+      expect(cells.machineDeployment).toMatchObject({ text: owner, link: owner !== STAND_ALONE });
       expect(cells.revision.text).toBe(revision);
       expect(cells.replicas.text).toBe(replicas);
       expect(cells.version.text).toBe(version);
@@ -680,9 +486,12 @@ describe("the Status (The lists, Status; SPEC-0005, P10)", () => {
     expect(treeStatusOf(state, name, change)).toEqual({ form: "words", words: { text, tooltip: lines } });
   }
 
-  it.each(EXPECTED.map(([state, end]) => [state, end]))("is that of the tree for the one of %s %s", (state, end) => {
-    expectTheTree(state, nameOf(rowOf(state, {}, end)), end);
-  });
+  it.each(MACHINE_SET_ROWS.map(([state, end]) => [state, end]))(
+    "is that of the tree for the one of %s %s",
+    (state, end) => {
+      expectTheTree(state, nameOf(rowOf(state, {}, end)), end);
+    },
+  );
 
   it("is that of the tree for a status of the wrong type, on which no health rests", () => {
     const wrong = changing("MachineSet", (set) => ({ ...set, status: "text" }) as unknown as KubeObjectData);

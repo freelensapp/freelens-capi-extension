@@ -5,7 +5,7 @@ import type { TestSpecification } from "vitest/node";
 
 // The sessions of the real tier, which run on the cluster of the real project, in its job of test-environment.yaml,
 // through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration"), in the
-// order that Vitest gives them but for the two that write a state of the project, which run last (`realProjectOrder`).
+// order that Vitest gives them but for the three that write a state of the project, which run last (`realProjectOrder`).
 export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
@@ -20,11 +20,19 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/machine-pools-real.tests.ts",
   // The ClusterClass of the real project and the topologies of its two Clusters (SPEC-0012, "With the real project").
   "integration/__tests__/cluster-classes-real.tests.ts",
+  // The MachineDeployment and the MachineSets of the real project, with a rollout to its end (SPEC-0009, "With the real
+  // project").
+  "integration/__tests__/machine-deployments-real.tests.ts",
   // The control planes of the two Clusters of the real project (SPEC-0011, "With the real project").
   "integration/__tests__/control-planes-real.tests.ts",
   // The providers that `clusterctl` installs on the real project (SPEC-0016, "In Freelens").
   "integration/__tests__/providers-real.tests.ts",
 ];
+
+// The session of the real tier that runs after all but the last two (`LAST_BUT_ONE_REAL_PROJECT_SESSION`): the one that
+// starts a rollout of the MachineDeployment of the real project and waits for its end, which replaces the workers and the
+// MachineSet that the sessions before it read (SPEC-0009, "With the real project").
+export const LAST_BUT_TWO_REAL_PROJECT_SESSION = "machine-deployments-real.tests.ts";
 
 // The session of the real tier that runs after all but the last (`LAST_REAL_PROJECT_SESSION`): the one that scales the
 // MachinePool of the real project and back, whose instances change the network of the machine as they come and go
@@ -50,13 +58,11 @@ export function withSessionAt<File extends { readonly moduleId: string }>(
 }
 
 // The sessions of the real tier in the order in which they run: those that write a state of the real project last, that
-// of the MachinePools and then that of the Machines, the others in the order given.
+// of the MachineDeployments, that of the MachinePools and then that of the Machines, the others in the order given.
 export function realProjectOrder<File extends { readonly moduleId: string }>(files: readonly File[]): File[] {
-  return withSessionAt(
-    withSessionAt(files, LAST_BUT_ONE_REAL_PROJECT_SESSION, "last"),
-    LAST_REAL_PROJECT_SESSION,
-    "last",
-  );
+  return [LAST_BUT_TWO_REAL_PROJECT_SESSION, LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION].reduce<
+    File[]
+  >((ordered, name) => withSessionAt(ordered, name, "last"), [...files]);
 }
 
 // The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of
@@ -70,6 +76,12 @@ export const LARGE_SESSIONS = ["integration/__tests__/overview-large.tests.ts"];
 // there it reads its rows inside the window of the marks of the fixtures, whatever the sessions of the step of the tests
 // took, and the Machine that its case of P7 deletes and applies again harms no session of that step.
 export const MACHINES_SESSIONS = ["integration/__tests__/machines.tests.ts"];
+
+// The session of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests", "In Freelens, on the definitions and
+// the fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
+// workflow, after the session of the Machines and inside the window of the same apply, through
+// vitest.integration-machine-deployments.config.ts.
+export const MACHINE_DEPLOYMENTS_SESSIONS = ["integration/__tests__/machine-deployments.tests.ts"];
 
 // The session of the MachinePools (SPEC-0010, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
 // the cluster of the definitions in a step of its own of the full scope of the integration workflow, after the session of
@@ -126,6 +138,7 @@ export default defineConfig({
       ...REAL_PROJECT_SESSIONS,
       ...LARGE_SESSIONS,
       ...MACHINES_SESSIONS,
+      ...MACHINE_DEPLOYMENTS_SESSIONS,
       ...MACHINE_POOLS_SESSIONS,
       ...CONTROL_PLANES_SESSIONS,
       ...CLUSTER_CLASSES_SESSIONS,
