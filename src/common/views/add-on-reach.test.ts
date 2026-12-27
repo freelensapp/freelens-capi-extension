@@ -11,7 +11,7 @@ import {
   ADD_ON_SETS,
   addOnObjects,
 } from "../../../integration/__tests__/add-on-objects";
-import { bindingInputsOf, boundClusterOf, clustersOfSet, reachOf } from "./add-on-reach";
+import { bindingInputsOf, boundClusterOf, clustersOfSet, isSetOf, reachOf } from "./add-on-reach";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ClusterObject, ClusterResourceSetBindingObject, KubeObjectData } from "../status/index";
@@ -102,6 +102,27 @@ describe("what a ClusterResourceSet is to a Cluster (SPEC-0014, P5)", () => {
       reached: undefined,
       entry: undefined,
     });
+  });
+});
+
+describe("whether a ClusterResourceSet is of a Cluster (SPEC-0014, P3, P5)", () => {
+  const isOf = (set: string, cluster: KubeObjectData | string, bound: string) =>
+    isSetOf(setOf(set), cluster, bindingOf(bound));
+
+  it("holds for one that reaches it now, and for one that its binding names", () => {
+    const { a, b, c } = ADD_ON_CLUSTERS;
+
+    // It selects the Cluster, whose binding has no entry for it; its entry alone; neither.
+    expect(isOf("paused", clusterOf(a), a)).toBe(true);
+    expect(isOf("stale", clusterOf(c), c)).toBe(true);
+    expect(isOf("stale", clusterOf(b), b)).toBe(false);
+  });
+
+  it("rests on the binding alone for a Cluster known by its name", () => {
+    const { a } = ADD_ON_CLUSTERS;
+
+    expect(isOf("complete", a, a)).toBe(true);
+    expect(isOf("paused", a, a)).toBe(false);
   });
 });
 
@@ -265,6 +286,24 @@ describe("the Clusters that a ClusterResourceSet is of (SPEC-0014, P5)", () => {
     ).toEqual([
       [a, "object", true, undefined],
       [b, "object", true, ["applied", "applied"]],
+    ]);
+  });
+
+  it("say of an entry that cannot be read that it cannot, and not of a Cluster with none", () => {
+    const entry = { clusterResourceSetName: "complete", resources: "none" };
+    const broken = { ...bindings[0], spec: { clusterName: a, bindings: [entry] } };
+    const unreadableIn = (bound: readonly unknown[]) =>
+      clustersOfSet(setOf("complete"), clusters, bound as ClusterResourceSetBindingObject[], true).map(
+        ({ name, unreadable }) => [name, unreadable],
+      );
+
+    expect(unreadableIn([broken])).toEqual([
+      [a, true],
+      [b, false],
+    ]);
+    expect(unreadableIn(bindings)).toEqual([
+      [a, false],
+      [b, false],
     ]);
   });
 });

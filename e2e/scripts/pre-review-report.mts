@@ -79,6 +79,8 @@ export const PLACE_TITLES: Readonly<Record<Place, string>> = {
   "cluster-class-details": "The details of a ClusterClass",
   providers: "The page of the providers",
   "provider-details": "The details of a provider",
+  "cluster-resource-sets": "The page of the ClusterResourceSets",
+  "cluster-resource-set-details": "The details of a ClusterResourceSet",
 };
 
 // A line of the records of a walk (P13): the outcome of one check of one entry, a measure, a screenshot, a check that

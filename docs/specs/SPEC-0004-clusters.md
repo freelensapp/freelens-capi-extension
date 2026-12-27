@@ -3545,3 +3545,30 @@ No question is open.
   `isExpectedNotFound`, for the 404 of the `get` of one object that is not
   there, with `isExpectedRefusal` not changed (SPEC-0011, "Notes and
   deviations"). The limit of the step of that session does not change.
+- Amended by SPEC-0014, in its third pull request, as its "Changes to the
+  approved specs" says:
+  - for "What the view reads", the page of the Clusters reads two kinds more, at
+    `v1beta2`, in the namespaces of the filter: the ClusterResourceSets and the
+    ClusterResourceSetBindings, for one row of the details. They are the last of
+    its dependent stores, so past the budget of the watches (P19) they are the
+    first that are read once. No cell of the list waits for them, and a refusal
+    or a failure of them holds back no row: a notice over the list says it, as
+    for every kind. The overview, which shares the other kinds of the page, does
+    not take them (SPEC-0006, P3);
+  - for P31, a view of one Cluster outside the namespaces of the filter, and its
+    panel, read the two in the namespace of the Cluster, through stores of their
+    own like the others;
+  - for "The details", the section Add-ons comes after Network and before
+    Conditions, with one row, ClusterResourceSets: a button with how many are of
+    the Cluster, by the rule of the tree (SPEC-0014, P5), which opens their page
+    with the filter by the Cluster, and at zero a text, since the zero is the
+    answer. While one of the two kinds loads or was not read, and over the
+    overview, when the details take its reads, the button has no number. The
+    section is left out on a cluster that does not serve the kind and in the
+    tree, whose node Add-ons holds the sets (SPEC-0014, P3, "Notes and
+    deviations");
+  - for "Safety", the check of the reads covers the modules of the details of a
+    ClusterResourceSet and of this section, none of which names a Secret, a
+    ConfigMap or a KubeadmConfig kind for a read. The closed list of the members
+    of a kubeadm configuration, the check 2 of SPEC-0014, "Safety", comes with
+    the fourth pull request of SPEC-0014.

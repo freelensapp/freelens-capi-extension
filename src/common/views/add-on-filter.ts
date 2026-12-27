@@ -7,10 +7,10 @@
 // of a Cluster when its selector selects it or when the binding of the Cluster names it (P5, `add-on-reach.ts`), so what
 // the page shows under the chip follows from what it read of the Clusters and of the bindings.
 
-import { boundClusterOf, reachOf } from "./add-on-reach";
+import { setsOfCluster } from "./add-on-reach";
 import { inputStateOf } from "./context";
 import { CLUSTER_RESOURCE_SET_BINDINGS, CLUSTERS, readingTakes } from "./joined-kinds";
-import { nameOf, namespaceOf } from "./objects";
+import { nameOf } from "./objects";
 import { ADD_ON_WORDS } from "./words";
 
 import type { ClusterResourceSetObject } from "../status/index";
@@ -53,16 +53,9 @@ export function listedSetsOf(
 
   // The index holds the namespaces whose read is done alone: none of a kind that was not read.
   const cluster = index.addOns?.clusters.get(namespace)?.find((each) => nameOf(each) === name);
-  const binding = index.addOns?.bindings.get(namespace)?.find((each) => boundClusterOf(each) === name);
 
   return {
-    items: sets.filter((set) => {
-      if (namespaceOf(set) !== namespace) return false;
-
-      const { reached, entry } = reachOf(set, cluster ?? name, binding);
-
-      return reached === true || entry !== undefined;
-    }),
+    items: setsOfCluster(sets, index.addOns?.bindings.get(namespace), namespace, cluster ?? name),
     state: "read",
     missing: clustersRead !== "given" ? "clusters" : bindingsRead !== "given" ? "bindings" : undefined,
   };

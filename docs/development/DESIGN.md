@@ -307,12 +307,14 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   Kind, Tenant, for a KamajiControlPlane, and In Freelens do (SPEC-0011, P5,
   P14). An IPAddressClaim and an IPAddress show there two
   sections of the details of their page, Pool and Address, and keep the Status
-  and the Place of a node (SPEC-0015, P7). Every drawer of the extension that
-  shows one object ends, after its
-  conditions, with the section Events, the events about that object, and, when
-  they hold a Warning, starts with a line that names the newest one. A node of
-  the tree that is no object, or whose object was not read, was not found or
-  still loads, has neither (SPEC-0017, P1, P4).
+  and the Place of a node (SPEC-0015, P7). A ClusterResourceSet shows there the
+  sections of the details of its page, from the Status on, with the Cluster of
+  the tree alone (SPEC-0014, "The details of a ClusterResourceSet"). Every
+  drawer of the extension that shows one object ends, after its conditions, with
+  the section Events, the events about that object, and, when they hold a
+  Warning, starts with a line that names the newest one. A node of the tree that
+  is no object, or whose object was not read, was not found or still loads, has
+  neither (SPEC-0017, P1, P4).
 - The phase is never a column. The details show it as the project writes it,
   with the remark that the project tells no software to decide on it where
   the type of the phase says so, as for a Cluster, a Machine and a
@@ -1376,6 +1378,64 @@ variable (SPEC-0006, P4, P16).
   addons.cluster.x-k8s.io/resource-set", "A workload cluster could not be
   reached" and "A resource could not be applied to a workload cluster"
   (SPEC-0014, P6).
+- The Status section of a ClusterResourceSet counts the resources of its issues
+  in one line, "3 resources missing or not applied in 2 Clusters", in the place
+  of a line for each, since the table of the Clusters has them; an issue of
+  another form keeps its line. Its row "Last failure" has the words above,
+  "reported <age>", and "The controller logs hold the error.": it says last, and
+  not the cause, since a later problem can leave an older failure in place
+  (SPEC-0014, P6).
+- The section Selection of a ClusterResourceSet has two rows. Selector is the
+  selector in the form of that of a MachineHealthCheck, "Selector not valid", or
+  "None: it selects no Cluster" for an empty one. Strategy is the word of the
+  project, then what it means for a Cluster already served: for `ApplyOnce`, "a
+  resource already applied is not applied again when it changes", and for
+  `Reconcile`, "a resource is applied again when its content changes". The
+  tooltip says that neither the strategy nor the selector of a set can be
+  changed, and, for `ApplyOnce`, that an object that was already in the Cluster
+  counts as applied. A word outside the two is N/A, as in the list (SPEC-0014,
+  P7).
+- The section Clusters of a ClusterResourceSet is a table, Cluster, Reached,
+  Applied and "Last try", with a row for each Cluster that the set reaches now
+  or whose binding has an entry for it: first those reached and not complete,
+  then those not reached, or of which that is not known, then the complete ones,
+  each group by name. More than five complete ones are folded under a button,
+  "6 Clusters with every resource applied", which says whether it is open.
+  Reached reads "Selected", "Being deleted", "No longer selected", with "Its
+  binding keeps what was applied. Nothing removes it from the Cluster.", "Not
+  known" when the Clusters were not read, or "Not found" when no Cluster has
+  that name. Applied is `<applied> of <resources>`, of the resources that the
+  set names now; "Nothing recorded", with why, for a Cluster reached with no
+  entry; "not read" without the bindings; and N/A with "Its entry in the binding
+  could not be read." for an entry of another form. Last try is the latest time
+  of the entry, else N/A. After the table, "Not selected in this namespace: "
+  names three Clusters and says how many more; with no row, "It reaches no
+  Cluster" stands in its place (SPEC-0014, P5, "Notes and deviations").
+- Why nothing is recorded for a Cluster is the first that holds of: "The
+  ClusterResourceSet is being deleted: it applies nothing more.", "The
+  ClusterResourceSet is paused: it applies nothing until it is resumed.", its
+  last failure, when that one comes before any entry, and "The project has
+  recorded nothing for this Cluster yet. If it stays so, the controller logs say
+  why." (SPEC-0014, P5).
+- Under the row of a Cluster each resource has a line, `<Kind> <name>`, with one
+  of five states: "applied <age>"; "not applied, last tried <age>", whose
+  tooltip tells an apply that failed, "The apply failed. A part of its objects
+  may be in the Cluster.", from a content that could not be read, "Its content
+  could not be read as Kubernetes objects. The project says so in the controller
+  logs alone."; "in no binding of this Cluster", with "The project skips a
+  resource that it does not find, and applies nothing to a Cluster that it
+  cannot reach.", or, where the view knows why the set applies nothing there,
+  with that, in the words of the paragraph above, or "The ClusterResourceSet no
+  longer reaches this Cluster, so nothing applies it."; and "no longer named by
+  the set", with "Nothing removes it from the Cluster.". The tooltip of an age
+  is its instant; a state with no time is the word alone (SPEC-0014, P5).
+- The section Resources of a ClusterResourceSet lists what the set names, in its
+  order, with "applied to 2 of 3 Clusters", of those that it reaches now, and
+  with no count while the Clusters or the bindings are not read, or when it
+  reaches no Cluster. In the tree it
+  has no count at all, and the section Clusters says "counted in this tree
+  alone: the page Cluster Resource Sets shows every Cluster" (SPEC-0014, "The
+  details of a ClusterResourceSet", P5, P8).
 - The list of the providers shows of each its manifest label as the Name, its
   Version, its Namespace, what records it, under "Recorded by", the number of
   the Clusters that it serves, its Controller, then Activity, Condition and
@@ -1612,8 +1672,9 @@ variable (SPEC-0006, P4, P16).
   details showed under a line that says so, the time left of its certificates
   and the durations of its deletion as they were said last. The views of one
   MachineDeployment, of one MachineSet, of one MachinePool, of one
-  IPAddressClaim and of one IPAddress do the same, each with its own kind
-  (SPEC-0009, SPEC-0010, SPEC-0015, "The states that are not the happy one").
+  ClusterResourceSet, of one IPAddressClaim and of one IPAddress do the same,
+  each with its own kind (SPEC-0009, SPEC-0010, SPEC-0014, SPEC-0015, "The
+  states that are not the happy one").
 - A view of one ClusterClass says two of those states in words of its own: "Not
   found in <namespace>, which the view read", for a class that its namespace
   does not hold, and "Not read." before the namespace that the user may not
@@ -1660,6 +1721,18 @@ variable (SPEC-0006, P4, P16).
   Workers is there for every Cluster, but in the details of the root of the
   tree, which have no such row and leave it out for a Cluster with no worker
   (SPEC-0015, P13, "Notes and deviations").
+- The ClusterResourceSets of a Cluster, in its details: the section Add-ons,
+  before the conditions, has one row, "ClusterResourceSets", with a button, "1
+  ClusterResourceSet", "<n> ClusterResourceSets", or "ClusterResourceSets" while
+  one of the two kinds that tell them loads or was not read, and over the
+  overview, which reads neither, unless the details read the namespace of the
+  Cluster by themselves (SPEC-0004, P19, P31). It opens the page of the sets
+  with the filter by that Cluster. At zero there is no button, unlike the doors
+  of the row "List", since the zero is the answer: "None: no ClusterResourceSet
+  of its namespace selects it", or "None" for a Cluster that is deleting. The
+  section is left out on a cluster that does not serve the kind, and in the
+  tree, whose node Add-ons holds the sets (SPEC-0014, P3, "Notes and
+  deviations").
 - The list of the Machines with no row says "No Machines in the selected
   namespaces", and under the filter by Cluster "No Machines of <cluster> in
   <namespace>" when the page read that namespace; when it did not, that the
@@ -2245,9 +2318,14 @@ variable (SPEC-0006, P4, P16).
   P13). The
   parameter `details` of the page of the ClusterResourceSets,
   `cluster-resource-sets`, is `<namespace>/<name>` of a ClusterResourceSet,
-  whose details are, until the third pull request of SPEC-0014 gives them their
-  other sections, the metadata of the host, the Status section of the row, the
-  conditions and the events (SPEC-0014, "Pull requests", 2, 3). The parameter
+  whose details are one content in the same three places, read outside the
+  namespaces of the page as those of a Machine are (SPEC-0014, "The details of a
+  ClusterResourceSet", P4). From the page and from the panel, the name of a
+  Cluster of its table opens the details of that Cluster, and "tree" beside it
+  the node of the set in the tree of that Cluster; a Cluster that was not read or
+  is not there is text with why, and has no "tree". In the
+  tree the name of the Cluster selects the root, and there is no "tree". A
+  resource is text in every place (SPEC-0014, P5, P8). The parameter
   `details` of the page of the IP addresses, `ip-addresses`, is
   `<namespace>/<name>` of an IPAddressClaim or `address/<namespace>/<name>` of
   an IPAddress, which has no page: the number of the parts tells the two apart,
@@ -2328,7 +2406,7 @@ variable (SPEC-0006, P4, P16).
   page of the ClusterResourceSets takes it too, with the same chip,
   for the sets of that Cluster: those that reach it and those whose resources a
   binding of the Cluster records, the sets of the node Add-ons of its tree; the
-  details of a Cluster open it from the third pull request of SPEC-0014 on
+  details of a Cluster open it from their section Add-ons, and the tree does not
   (SPEC-0014, P3). The page of the IP addresses takes it too, with the same chip, for the claims
   whose field `spec.clusterName`, or else whose label
   `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
@@ -3116,6 +3194,15 @@ ClusterClass, above, since the one that `kubectl apply` leaves copies all of
 these. The Secret of the CA is a name, never a link and never read. The details
 of the host, which the extension cannot change, still show the object whole.
 
+A resource of a ClusterResourceSet, a Secret or a ConfigMap, is its kind and its
+name as text in every view: no link, no read and no count of its keys, since
+both hold the manifests that the set applies, which can hold credentials. The
+hash that a binding keeps of a resource never shows: the extension reads whether
+there is one, which tells an apply that failed from a content that could not be
+read. The message of the deprecated condition of a set, the text of an error,
+which can repeat a value of what was applied, never shows either, and its reason
+shows in the words of the extension (SPEC-0014, P6, P8, "Safety").
+
 Of the spec of an object of the Cluster API Operator, the details of a provider
 show the settings of a closed list alone. The value of an argument and of an
 environment variable, a patch and its target, the address or the selector that
@@ -3188,3 +3275,4 @@ day (SPEC-0016, P10).
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfigTemplate that a MachineDeployment names is a button that opens its node in the tree of its Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                             | The list of the kind returns, in clear, the content of the files that the spec of each holds, and a page would list it over every namespace of the filter to draw one link: the tree, which reads it in the namespace of one Cluster, is the one view that lists it, until SPEC-0014 gives the kind a view                                                         | SPEC-0009, P12                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ClusterClass of a row of the page of the Clusters is a button that opens the details of that class, shown with no read of the class, so also for one that does not exist, which the details then say                                                                                         | A Cluster can name a class of a namespace that the filter does not select, which the page does not read: by the directive the reference would be text there, with no way from the Cluster to its class                                                                                                                                                             | SPEC-0012, P9                                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ExtensionConfig that the upgrade plan of a ClusterClass names is a button that opens the details of that extension, shown with no read of it, so also for one that does not exist, which the details then say                                                                                | The kind has no namespace: to read it for one link, every view of a ClusterClass would need a permission over the whole cluster, and a class names it by a free text that nothing checks                                                                                                                                                                           | SPEC-0015, P13                               |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | A resource of a ClusterResourceSet, a Secret or a ConfigMap, is text: its kind and its name                                                                                                                                                                                                      | The two hold the manifests that the set applies, which can hold credentials: no view reads them, so none can tell whether they exist, and none leads to them                                                                                                                                                                                                       | SPEC-0014, P8                                |

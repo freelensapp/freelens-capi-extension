@@ -2977,6 +2977,34 @@ describe("the notices of the page of the ClusterResourceSets (SPEC-0014, The sta
   });
 });
 
+describe("the two kinds of the section Add-ons in the notices of the page of the Clusters (SPEC-0014, P3)", () => {
+  it("say, held back, what the details of the Clusters show, and leave the rows", () => {
+    const ADD_ONS = "addons.cluster.x-k8s.io";
+    const context = (["ClusterResourceSet", "ClusterResourceSetBinding"] as const).map((kind) => ({
+      key: `/apis/${ADD_ONS}/v1beta2/${kind.toLowerCase()}s`,
+      kind,
+      noun: `${kind}s`,
+      resource: `${kind.toLowerCase()}s`,
+      group: ADD_ONS,
+      feeds: "cluster-add-ons" as const,
+    }));
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(clusters.key, 9, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, clusters, context, 2);
+
+    expect(notices.overList.map(({ title, lines }) => [title, lines[1]])).toEqual(
+      ["ClusterResourceSets", "ClusterResourceSetBindings"].map((noun) => [
+        `The ${noun} could not all be read`,
+        "Until they can be read, the details of the Clusters of those namespaces show their ClusterResourceSets with no number.",
+      ]),
+    );
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
 describe("the notices of the Clusters and of the Machines of the page of the providers (SPEC-0016, P11, The states that are not the happy one)", () => {
   const served = [
     { ...clusters, feeds: "provider-clusters" },

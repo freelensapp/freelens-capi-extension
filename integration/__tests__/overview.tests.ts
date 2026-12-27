@@ -76,6 +76,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
+import { ADD_ONS_DOOR, ADD_ONS_SECTION } from "./cluster-resource-sets-page";
 import {
   appReady,
   catalogLists,
@@ -109,7 +110,7 @@ import {
 } from "./overview-expectations";
 import { DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import { openWatches, waitingWatches, watchedNamespaces } from "./request-checks";
-import { CLUSTERS_PAGE_KINDS, listPath } from "./restricted-access";
+import { listPath, OVERVIEW_KINDS } from "./restricted-access";
 import { partsProblems } from "./tree-checks";
 import { TREE_CLUSTERS } from "./tree-expectations";
 import { detailsOf, rendered, TREE_PAGE, titleOf, tooltipLines, treeOf, until } from "./tree-page";
@@ -236,10 +237,10 @@ const namespaces = states.map((state) => state.namespace);
 // The namespace of a state that needs no look, which the filter adds in step 1, so that the step reads what the choice
 // loads, and finds its Cluster counted with the choice and not before it.
 const LATE = states.find((state) => state.name === "without-topology")?.namespace ?? "";
-// The paths of the kinds that the list of the overview reads, over the whole cluster: those of the page of the Clusters,
-// which one function names for both (SPEC-0006, P3), the kinds of the providers that the Clusters of the fixtures name
-// among them.
-const LIST_PATHS = CLUSTERS_PAGE_KINDS.map((kind) => listPath(kind));
+// The paths of the kinds that the list of the overview reads, over the whole cluster: those of the page of the Clusters
+// but the two of the section Add-ons (SPEC-0006, P3; SPEC-0014, P3), the kinds of the providers that the Clusters of the
+// fixtures name among them.
+const LIST_PATHS = OVERVIEW_KINDS.map((kind) => listPath(kind));
 const folder = process.env.TEST_SCREENSHOTS_DIR || undefined;
 
 // The namespace and the name of the Cluster of a state, and its id, `<namespace>/<name>`.
@@ -1970,6 +1971,14 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
       await details.waitFor(viewTimeout);
       expect(new URL(frame.url()).searchParams.get("details")).toBe(`${namespace}/${name}`);
+
+      // The section Add-ons counts nothing here, since the overview reads neither the ClusterResourceSets nor their
+      // bindings: its door has the name of the kind and no number (SPEC-0014, P3).
+      const addOns = details.getByTestId(ADD_ONS_SECTION).getByTestId(ADD_ONS_DOOR);
+
+      await addOns.waitFor(viewTimeout);
+      expect((await addOns.textContent())?.trim()).toBe("ClusterResourceSets");
+      expect(await addOns.getAttribute("data-capi-opens")).toBe(`cluster-resource-sets:${namespace}/${name}`);
 
       // The control plane, a reference of Cluster API, opens the tree at its node, never the details of the host.
       const controlPlane = details.getByTestId("capi-details-section-control-plane").locator("button").first();

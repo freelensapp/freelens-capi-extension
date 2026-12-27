@@ -144,7 +144,8 @@ function named(objects: readonly Writable[], kind: string, name?: string): Writa
 function viewOf(objects: readonly unknown[], name: string, options: TreeSourceOptions = {}): View {
   const source = treeSourceOf(objects as KubeObjectData[], { cluster: { namespace: name, name }, ...options });
   const index = indexTree(source.clusters, source.objects);
-  const outcome = buildTree(index, name, name);
+  // The Cluster that the options name, for a namespace that holds several.
+  const outcome = buildTree(index, options.cluster?.namespace ?? name, options.cluster?.name ?? name);
 
   if (outcome.state !== "found") throw new Error(`No tree of ${name}`);
 
@@ -1650,14 +1651,43 @@ describe("the facts of each kind (P17)", () => {
     expect(nodeDetailsOf(view.tree, node, { status: undefined, conditions: undefined }).healthCheck).toBeUndefined();
   });
 
-  it("of a ClusterResourceSet: its selector as text and what it applied to this Cluster", () => {
-    const details = detailsOf(view, "addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet");
+  describe("of a ClusterResourceSet (SPEC-0014, The details of a ClusterResourceSet)", () => {
+    const nodeOf = (name: string) => `addons.cluster.x-k8s.io/ClusterResourceSet/${name}`;
+    const addOns = (options: TreeSourceOptions = {}) =>
+      viewOf(addOnObjects(), ADD_ON_NAMESPACE, {
+        cluster: { namespace: ADD_ON_NAMESPACE, name: ADD_ON_CLUSTERS.a },
+        ...options,
+      });
 
-    expect(factOf(details, "Selector")?.form).toBe("list");
-    expect(factOf(details, "Applied to this Cluster")).toEqual({
-      name: "Applied to this Cluster",
-      form: "list",
-      items: ["ConfigMap cni-kindnet: applied"],
+    it("gives its shared sections its row, of the Cluster of the tree alone, and has no fact of its own", () => {
+      const details = detailsOf(addOns(), nodeOf("complete"));
+
+      expect(details.facts).toEqual([]);
+      expect(details.clusterResourceSet).toMatchObject({
+        clustersRead: "given",
+        bindingsRead: "given",
+        pending: false,
+      });
+      expect(details.clusterResourceSet?.set.metadata.name).toBe("complete");
+      expect(
+        details.clusterResourceSet?.clusters.map(({ name, reached, recorded }) => [
+          name,
+          reached,
+          recorded?.resources.map(({ state }) => state),
+        ]),
+      ).toEqual([[ADD_ON_CLUSTERS.a, true, ["applied", "applied"]]]);
+    });
+
+    it("says of the bindings held back that they were not read, and of those that load that they are pending", () => {
+      const BINDING = "addons.cluster.x-k8s.io/ClusterResourceSetBinding";
+      const rowOf = (options: TreeSourceOptions) => detailsOf(addOns(options), nodeOf("complete")).clusterResourceSet;
+
+      expect(rowOf({ failures: { [BINDING]: [REFUSED] } })?.bindingsRead).toBe("held");
+      expect(rowOf({ pending: [BINDING] })?.bindingsRead).toBe("pending");
+    });
+
+    it("is of no other node", () => {
+      expect(detailsOf(view, `cluster.x-k8s.io/Cluster/${HEALTHY}`).clusterResourceSet).toBeUndefined();
     });
   });
 
@@ -2376,8 +2406,12 @@ describe("the Status section of a ClusterResourceSet, from its row (SPEC-0014, T
   // The note of the model on the controllers, of which the read of the providers holds no Deployment here.
   const CONTROLLER = "The availability of the controller of cluster-api is not known.";
 
-  function sectionOf(name: string, options: TreeSourceOptions = {}) {
-    const { clusters, objects: read } = treeSourceOf(addOnObjects() as unknown as KubeObjectData[], {
+  function sectionOf(name: string, options: TreeSourceOptions = {}, change: (set: Writable) => void = () => {}) {
+    const objects = addOnObjects() as unknown as Writable[];
+
+    change(named(objects, "ClusterResourceSet", name));
+
+    const { clusters, objects: read } = treeSourceOf(objects as unknown as KubeObjectData[], {
       cluster: { namespace: ADD_ON_NAMESPACE, name: ADD_ON_CLUSTERS.a },
       providers: READ_NO_DEPLOYMENT,
       ...options,
@@ -2423,6 +2457,26 @@ describe("the Status section of a ClusterResourceSet, from its row (SPEC-0014, T
       { ...missing, cluster: ADD_ON_CLUSTERS.a },
       { ...missing, cluster: ADD_ON_CLUSTERS.b },
     ]);
+  });
+
+  it("counts the resources missing or not applied in one line, with the Clusters that they are of", () => {
+    expect(sectionOf("missing").issuesCounted).toBe("2 resources missing or not applied in 2 Clusters");
+    expect(sectionOf("apply-failed").issuesCounted).toBe("1 resource missing or not applied in 1 Cluster");
+    // Each resource of each Cluster is one, and a Cluster with two of them is one Cluster.
+    expect(
+      sectionOf("missing", {}, (set) => {
+        set.spec.resources.push({ kind: "ConfigMap", name: "another" });
+      }).issuesCounted,
+    ).toBe("4 resources missing or not applied in 2 Clusters");
+    expect(sectionOf("complete").issuesCounted).toBeUndefined();
+  });
+
+  it("gives the last failure its words and since when, and none to a set that reported none", () => {
+    expect(sectionOf("wrong-type").lastFailure).toEqual({
+      words: "A Secret is not of the type addons.cluster.x-k8s.io/resource-set",
+      since: { state: "written", text: "2025-12-31T23:40:00Z" },
+    });
+    expect(sectionOf("missing").lastFailure).toBeUndefined();
   });
 
   it("gives a deleting set no health, and keeps its ResourcesApplied as the summary", () => {

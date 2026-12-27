@@ -358,6 +358,9 @@ export interface PageKinds {
   readonly infrastructures: ReadonlyMap<string, ProviderKind>;
   // The TenantControlPlanes of Kamaji, when a listed Cluster names a KamajiControlPlane (SPEC-0028, P16).
   readonly tenants: TenantKind | undefined;
+  // The ClusterResourceSets and their bindings, for the section Add-ons of the details of a Cluster (SPEC-0014, P3), of
+  // the page of the Clusters alone: the overview does not take them (SPEC-0006, P3).
+  readonly addOns?: { readonly sets: ReadKind; readonly bindings: ReadKind };
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
@@ -393,6 +396,27 @@ export function pageKinds(
     controlPlanes,
     infrastructures,
     tenants,
+    readKinds,
+    stores: uniqueStores([clustersKind(clusterStore), ...readKinds]),
+  };
+}
+
+// What the page of the Clusters reads: the kinds of the list, and after them the ClusterResourceSets and their bindings
+// (SPEC-0014, "What the views read"), which one row of the details takes and no cell of the list. They come last, so that
+// past the budget of the watches of a page they are the first that are not followed (SPEC-0004, P19).
+export function clustersPageKinds(
+  items: readonly { readonly spec?: unknown }[],
+  clusterStore: PageStore,
+  definitions: DefinitionReads,
+): PageKinds {
+  const kinds = pageKinds(items, clusterStore, definitions);
+  const sets = modelKind(ClusterResourceSet, "ClusterResourceSets", "cluster-add-ons");
+  const bindings = modelKind(ClusterResourceSetBinding, "ClusterResourceSetBindings", "cluster-add-ons");
+  const readKinds = [...kinds.readKinds, sets, bindings];
+
+  return {
+    ...kinds,
+    addOns: { sets, bindings },
     readKinds,
     stores: uniqueStores([clustersKind(clusterStore), ...readKinds]),
   };

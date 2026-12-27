@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { observable, runInAction } from "mobx";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { ADD_ON_CLUSTERS, ADD_ON_NAMESPACE, addOnObjects } from "../../../integration/__tests__/add-on-objects";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -2238,5 +2239,132 @@ describe("the read of the providers on the page (SPEC-0006, P20)", () => {
       /The controllers of the providers were read once, at 2026-01-01T00:00:00.000Z, over the whole cluster, and are not followed/,
     );
     expect(screen.queryByTestId("capi-notice-list-not-followed")).toBeNull();
+  });
+});
+
+describe("the section Add-ons of the details of a Cluster (SPEC-0014, P3)", () => {
+  const { a, b, c } = ADD_ON_CLUSTERS;
+  const NAMESPACE = ADD_ON_NAMESPACE;
+  const LINK = "capi-details-add-ons-cluster-resource-sets-link";
+  const NONE = "capi-details-add-ons-none";
+  const SECTION = "capi-details-section-add-ons";
+  const ADD_ON_KINDS = ["ClusterResourceSet", "ClusterResourceSetBinding"];
+
+  type Fields = Record<string, any>;
+
+  const without = (kind: string) => (objects: Fields[]) => objects.filter((object) => object.kind !== kind);
+
+  // The page over the objects of `add-on-states`, as the case changes them, with the details of a Cluster open; every
+  // kind loaded, but those that the case leaves.
+  async function openedOn(
+    name: string,
+    {
+      change = (objects) => objects,
+      served = true,
+      loaded = true,
+      refuse,
+    }: {
+      change?: (objects: Fields[]) => Fields[];
+      served?: boolean;
+      loaded?: boolean;
+      refuse?: string;
+    } = {},
+  ) {
+    const objects = change(addOnObjects() as unknown as Fields[]);
+    const itemsOf = (kind: string) =>
+      objects.filter((object) => object.kind === kind).map((object) => hostObject(object));
+    const stores = serve();
+    const params = detailsParam(`${NAMESPACE}/${name}`);
+
+    stores.clusters?.set(itemsOf("Cluster"));
+    if (served) {
+      for (const api of [TREE_APIS.clusterResourceSets, TREE_APIS.clusterResourceSetBindings]) {
+        const store = new FakeStore(api);
+
+        store.set(refuse === api.kind ? [] : itemsOf(api.kind));
+        if (refuse === api.kind) store.failures = [refused(NAMESPACE)];
+        host.registerApi(api, store);
+      }
+    }
+    select([NAMESPACE]);
+    render(pageOf(params));
+    await loadEvery(
+      [NAMESPACE],
+      loaded
+        ? undefined
+        : adaptersOf(lastLayout()).flatMap(({ api }) => (ADD_ON_KINDS.includes(api.kind) ? [] : [api.kind])),
+    );
+  }
+
+  const rows = () => lastLayout().items.map((cluster) => cluster.getName());
+
+  it("is a door with the number of its sets, after the Network and before the Conditions, which opens their page with the filter by the Cluster", async () => {
+    await openedOn(b);
+
+    const door = screen.getByTestId(LINK);
+    const sections = [...document.querySelectorAll("[data-testid^='capi-details-section-']")].map((section) =>
+      section.getAttribute("data-testid"),
+    );
+
+    expect(door.textContent).toBe("6 ClusterResourceSets");
+    expect(door.getAttribute("data-capi-opens")).toBe(`cluster-resource-sets:${NAMESPACE}/${b}`);
+    expect(sections.indexOf(SECTION)).toBeGreaterThan(sections.indexOf("capi-details-section-network"));
+    expect(sections.indexOf(SECTION)).toBeLessThan(sections.indexOf("capi-details-section-conditions"));
+    fireEvent.click(door);
+    expect(host.navigateExtension.mock.calls).toStrictEqual([
+      ["cluster-resource-sets", { cluster: `${NAMESPACE}/${b}` }],
+    ]);
+  });
+
+  it("says one set in the singular", async () => {
+    await openedOn(c);
+
+    expect(screen.getByTestId(LINK).textContent).toBe("1 ClusterResourceSet");
+  });
+
+  it("is text at zero, that of a Cluster that is being deleted with nothing of a selector", async () => {
+    await openedOn(c, { change: without("ClusterResourceSetBinding") });
+
+    expect(screen.queryByTestId(LINK)).toBeNull();
+    expect(screen.getByTestId(NONE).textContent).toBe("None: no ClusterResourceSet of its namespace selects it");
+
+    cleanup();
+    host.reset();
+    await openedOn(a, {
+      change: (objects) =>
+        without("ClusterResourceSetBinding")(objects).map((object) =>
+          object.kind === "Cluster"
+            ? { ...object, metadata: { ...object.metadata, deletionTimestamp: "2026-01-01T00:00:00Z" } }
+            : object,
+        ),
+    });
+
+    expect(screen.getByTestId(NONE).textContent).toBe("None");
+  });
+
+  it("is a door with no number while the two kinds load, which hold back no row", async () => {
+    await openedOn(a, { loaded: false });
+
+    expect(screen.getByTestId(LINK).textContent).toBe("ClusterResourceSets");
+    expect(rows()).toEqual([a, b, c]);
+    expect(lastLayout().isReady).toBe(true);
+  });
+
+  it.each(ADD_ON_KINDS)(
+    "is a door with no number with the %ss refused, which hold back no row, with a notice over the list",
+    async (kind) => {
+      await openedOn(a, { refuse: kind });
+
+      expect(screen.getByTestId(LINK).textContent).toBe("ClusterResourceSets");
+      expect(rows()).toEqual([a, b, c]);
+      expect(document.body.textContent).toContain(`The ${kind}s could not all be read`);
+    },
+  );
+
+  it("is left out on a cluster that does not serve them", async () => {
+    await openedOn(a, { served: false });
+
+    expect(screen.getByTestId("capi-details-section-conditions")).toBeDefined();
+    expect(screen.queryByTestId(SECTION)).toBeNull();
   });
 });

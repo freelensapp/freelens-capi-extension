@@ -9,14 +9,15 @@
 
 import { firstNames } from "./class-clusters";
 import { activityCell, conditionLines, conditionOf, healthCell, searchWords, statusCell } from "./cluster-cells";
-import { noteWords } from "./cluster-details";
+import { noteWords, parsedTimeOf } from "./cluster-details";
 import { CLUSTER_RESOURCE_SET_BINDINGS, CLUSTERS, notReadWords } from "./joined-kinds";
 import { fieldsOf, listOf, namespaceOf, textOf } from "./objects";
 import { issueRestsOn } from "./overview-reasons";
 import { ADD_ON_WORDS, LAST_FAILURE_WORDS, REPLICA_WORDS } from "./words";
 
+import type { DeprecatedReason, ObjectStatus } from "../status/index";
 import type { AddOnCluster } from "./add-on-reach";
-import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
+import type { ActivityCell, HealthCell, StatusCell, Time } from "./cluster-cells";
 import type { AddOnRead, ClusterResourceSetRow } from "./context";
 import type { JoinedKind } from "./joined-kinds";
 
@@ -68,7 +69,7 @@ export interface ClusterResourceSetRowCells {
 
 // Whether every resource that the set names is applied in a Cluster: never with no entry, nor with one that cannot be
 // read; one that the set no longer names says nothing of it (P5).
-function isComplete({ recorded }: AddOnCluster): boolean {
+export function isComplete({ recorded }: AddOnCluster): boolean {
   return (
     recorded?.resources.every((resource) => resource.state === "applied" || resource.state === "no longer named") ===
     true
@@ -109,12 +110,12 @@ function clustersCell(row: ClusterResourceSetRow): SetClustersCell {
   };
 }
 
-interface NamedResource {
+export interface NamedResource {
   readonly kind: string;
   readonly name: string;
 }
 
-function resourcesOf(row: ClusterResourceSetRow): readonly NamedResource[] {
+export function resourcesOf(row: ClusterResourceSetRow): readonly NamedResource[] {
   return listOf(fieldsOf(row.set.spec)?.resources).map((entry) => {
     const fields = fieldsOf(entry);
 
@@ -137,7 +138,7 @@ function resourcesCell(resources: readonly NamedResource[]): SetResourcesCell {
 // The two words of fact 9.
 const STRATEGIES: readonly string[] = ["ApplyOnce", "Reconcile"];
 
-function strategyCell(row: ClusterResourceSetRow): SetStrategyCell {
+export function strategyCell(row: ClusterResourceSetRow): SetStrategyCell {
   const strategy = fieldsOf(row.set.spec)?.strategy;
 
   if (typeof strategy === "string" && STRATEGIES.includes(strategy)) {
@@ -151,21 +152,35 @@ function strategyCell(row: ClusterResourceSetRow): SetStrategyCell {
   };
 }
 
+// The last failure that the project reported of a ClusterResourceSet: its reason, the words of it, and since when; none
+// for a reason with no words (P6). It is the note of the status model, never the message, which is the text of an error.
+export interface LastFailure {
+  readonly reason: DeprecatedReason;
+  readonly words: string;
+  readonly since: Time | undefined;
+}
+
+export function lastFailureOf(status: Pick<ObjectStatus, "notes">): LastFailure | undefined {
+  const note = status.notes.find(({ code }) => code === "deprecated-reason");
+
+  if (note?.code !== "deprecated-reason" || note.type !== "ResourcesApplied") return undefined;
+
+  const words = LAST_FAILURE_WORDS[note.reason];
+
+  return words === undefined ? undefined : { reason: note.reason, words, since: parsedTimeOf(note.time) };
+}
+
 // What the Status says in the place of the headline of `ResourcesApplied`, the first that holds: no Cluster is reached,
 // when both kinds were read; the last failure, by its reason; the first issue of the health.
 function wordsBeforeCondition(row: ClusterResourceSetRow): string | undefined {
-  const { health, notes } = row.status;
+  const { health } = row.status;
   const read = row.clustersRead === "given" && row.bindingsRead === "given";
 
   if (read && !row.clusters.some((cluster) => cluster.reached === true)) return ADD_ON_WORDS.reachesNone;
 
-  const failure = notes.find((note) => note.code === "deprecated-reason");
-  const failed =
-    failure?.code === "deprecated-reason" && failure.type === "ResourcesApplied"
-      ? LAST_FAILURE_WORDS[failure.reason]
-      : undefined;
+  const failure = lastFailureOf(row.status);
 
-  if (failed !== undefined) return failed;
+  if (failure !== undefined) return failure.words;
 
   const [issue] = health.health === "none" ? [] : health.issues;
 

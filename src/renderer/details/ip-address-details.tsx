@@ -47,7 +47,15 @@ import {
 } from "./cluster-details-v1beta2";
 import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
-import { ClusterValue, CopyButton, clusterOwnerNameOf, DoorButton, Refusal, selectContent } from "./reference-sections";
+import {
+  ClusterValue,
+  CopyButton,
+  clusterOwnerNameOf,
+  DoorButton,
+  NO_CLUSTER,
+  Refusal,
+  selectContent,
+} from "./reference-sections";
 import { replicaViewsOf } from "./replica-details";
 import { Words } from "./replica-sections";
 
@@ -66,7 +74,7 @@ import type {
   PoolSection,
 } from "../../common/views/ip-address-details";
 import type { IpamOfNode } from "../../common/views/node-details";
-import type { ClusterPlace, Refused } from "../../common/views/reference-sections";
+import type { Refused } from "../../common/views/reference-sections";
 import type { IPAddress } from "../api/ip-address/ip-address-v1beta2";
 import type { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -631,9 +639,6 @@ function AddressSections({
 }
 
 // The views (P7; "What the views read")
-
-// The place of a claim that names no Cluster, for the view of one object, which opens nothing of a Cluster from it.
-const NO_CLUSTER: ClusterPlace = { namespace: "", name: "", read: "not-found", messages: [], permission: undefined };
 
 // The page of the IP addresses publishes its reads, as those of the other kinds do, and theirs hold no claim of a list.
 function isIPAddressSource(source: ClusterSource): source is IPAddressSource {

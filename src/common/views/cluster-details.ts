@@ -15,7 +15,8 @@
 //   (SPEC-0028, P17), its counters, versions, whether it is initialized (P27) and its endpoint.
 // - Workers: their counters and versions, and one row for each part that the Cluster sums (P17).
 // - Infrastructure: its object, whether it is provisioned (P27), and the failure domains.
-// - Network and Conditions. The Topology, between the Infrastructure and the Network, is `cluster-topology.ts`.
+// - Network and Conditions. The Topology, between the Infrastructure and the Network, is `cluster-topology.ts`, and the
+//   Add-ons, between the Network and the Conditions, are `cluster-add-ons.ts` (SPEC-0014, P3).
 //
 // A reference to an object of Cluster API of the Cluster opens the tree of the Cluster at its node, with its details,
 // the details of the extension that SPEC-0005 gives every object of a Cluster (SPEC-0005, P3, P5): as the maintainer
@@ -33,6 +34,7 @@
 // Cluster follows (`cluster-filter.ts`), while a reference to one of them keeps opening its node in the tree
 // (SPEC-0009, P11; SPEC-0010, P14).
 
+import { clusterAddOnsOf } from "./cluster-add-ons";
 import {
   activityCell,
   compareVersions,
@@ -64,6 +66,7 @@ import type {
   ObjectStatus,
   WeightedCondition,
 } from "../status/index";
+import type { ClusterAddOns } from "./cluster-add-ons";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time, Tone, VersionCount } from "./cluster-cells";
 import type { Holds } from "./cluster-view";
 import type { ClusterParts, ContextIndex, InputState, MachinePart, Part, ProviderKindObjects } from "./context";
@@ -700,7 +703,8 @@ export type ListPage =
   | "machine-pools"
   | "machine-health-checks"
   | "machine-drain-rules"
-  | "ip-addresses";
+  | "ip-addresses"
+  | "cluster-resource-sets";
 
 // The kinds whose objects have a door in the Workers, in the order of the doors after the link to the Machines
 // (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12): the page of each, the kind and its
@@ -843,6 +847,8 @@ export interface ClusterDetails {
   readonly workers: WorkersSection;
   readonly infrastructure: InfrastructureSection | undefined;
   readonly network: NetworkSection | undefined;
+  // The section Add-ons (SPEC-0014, P3), which the tree leaves out; undefined on a cluster that does not serve them.
+  readonly addOns: ClusterAddOns | undefined;
   readonly conditions: readonly ConditionView[] | undefined;
 }
 
@@ -1027,6 +1033,7 @@ export function clusterDetailsOf(
     workers: workersSection(cluster, parts, machinesLinks.workers, listDoorsOf(index, cluster)),
     infrastructure: infrastructureSection(cluster, parts, index),
     network: networkSection(cluster),
+    addOns: clusterAddOnsOf(index, cluster),
     conditions: conditionViews(row.conditions),
   };
 }

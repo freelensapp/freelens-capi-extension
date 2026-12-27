@@ -23,7 +23,8 @@
 // the header of the list (P3; SPEC-0008, P2), and `details`, the address of the set whose details are open over the list
 // (SPEC-0004, P6). No field of a set names a Cluster: what the list shows under the chip rests on the two kinds that it
 // joins, and the page says what it goes without when one of them, or both, could not be read (`add-on-filter.ts`). The
-// details are minimal until the third pull request of the spec.
+// details take the reads of the page, which it publishes while it is mounted, for the panel of a set in the details of
+// the host too, or stores of their own for a set outside the namespaces of the filter (P4).
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`.
 
@@ -39,10 +40,7 @@ import { isListReady, listNotices, namespaceRead } from "../../common/views/read
 import { REPLICA_WORDS } from "../../common/views/words";
 import { ClusterResourceSet } from "../api/cluster-resource-set/cluster-resource-set-v1beta2";
 import { NoticeView } from "../components/notice";
-import {
-  ClusterResourceSetDetailsDrawer,
-  clusterResourceSetDrawerStateOf,
-} from "../details/cluster-resource-set-details-drawer";
+import { ClusterResourceSetDetailsDrawer } from "../details/cluster-resource-set-details-drawer";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { clusterResourceSetPageKinds, clusterResourceSetsKind, storeOfModel } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
@@ -64,6 +62,7 @@ import {
   SEARCH,
   useKindListReads,
 } from "./kind-list";
+import { ReplicaPageSource, replicaDetailsOf } from "./replica-list";
 import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
@@ -74,7 +73,7 @@ import type { ClusterResourceSetRowCells } from "../../common/views/cluster-reso
 import type { ContextObjects, KindObjects } from "../../common/views/context";
 import type { ReadsState } from "../../common/views/read-state";
 import type { ClusterResourceSetApi } from "../api/cluster-resource-set/cluster-resource-set-v1beta2";
-import type { ShownClusterResourceSet } from "../details/cluster-resource-set-details-drawer";
+import type { ClusterResourceSetSource } from "../details/cluster-resource-set-details";
 import type { ClusterResourceSetPageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 import type { NotListed } from "./kind-list";
@@ -171,6 +170,31 @@ function contextObjectsOf(
   };
 }
 
+// The reads of the page (`ReplicaPageSource`), with the sets as its `clusterResourceSets`, by which a view of one set
+// knows them.
+class ClusterResourceSetPageSource
+  extends ReplicaPageSource<ClusterResourceSet, ClusterResourceSetPageKinds>
+  implements ClusterResourceSetSource
+{
+  constructor(model: KindListModel<ClusterResourceSet>) {
+    super(model, {
+      rowsKind: clusterResourceSetsKind,
+      kindsOf: (_items, store) => clusterResourceSetPageKinds(store),
+      contextOf: contextObjectsOf,
+    });
+  }
+
+  clusterResourceSets(): KindObjects<ClusterResourceSetObject> {
+    return this.rows();
+  }
+}
+
+// The details over the list, over the reads of the page, which it publishes while it is mounted (P4; SPEC-0004, P31).
+const ClusterResourceSetDetails = replicaDetailsOf(
+  (model: KindListModel<ClusterResourceSet>) => new ClusterResourceSetPageSource(model),
+  ClusterResourceSetDetailsDrawer,
+);
+
 // The test id of a cell of a row, by its column.
 function cellId(cell: string): string {
   return `${CELL_TEST_ID}-${cell}`;
@@ -242,15 +266,14 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster, extensio
 
   model.memo.sweep();
 
-  const shownOf = (
-    set: ClusterResourceSet,
-  ): ShownClusterResourceSet & { readonly cells: ClusterResourceSetRowCells } => {
-    const row = clusterResourceSetRowOf(index, set, now, model.memo);
-
-    return { object: set, row, cells: rowCells(row) };
-  };
   // A row for every set that the list shows: under the filter by Cluster the others are not evaluated.
-  const rows = new Map(items.map((set) => [set.getId(), shownOf(set)] as const));
+  const rows = new Map(
+    items.map((set) => {
+      const row = clusterResourceSetRowOf(index, set, now, model.memo);
+
+      return [set.getId(), { row, cells: rowCells(row) }] as const;
+    }),
+  );
   const cellsOf = (set: ClusterResourceSet): ClusterResourceSetRowCells | undefined => rows.get(set.getId())?.cells;
   const notices = listNotices(
     state,
@@ -275,8 +298,6 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster, extensio
   const header = !ready ? "none" : notices.notCounted || untold ? "not-counted" : "count";
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
-  // The details of a provider, from the cause Controller not available in the details of a set (SPEC-0016, P14).
-  const { openProvider } = viewDoors(extension);
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -298,23 +319,13 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster, extensio
 
     [...names].find((name) => name.dataset.capiClusterResourceSet === value)?.focus();
   };
-  // The set of the details, among those that the page read, whatever the filter by Cluster shows of them.
-  const drawerState = clusterResourceSetDrawerStateOf(address, state, key, (namespace, name) => {
-    const set = read.find((item) => (item.getNs() ?? "") === namespace && item.getName() === name);
-
-    return set === undefined ? undefined : (rows.get(set.getId()) ?? shownOf(set));
-  });
 
   useKindListReads(model, {
     layoutKey,
     // A set names a Secret or a ConfigMap by its kind alone, and nothing that has a definition.
     referenceIds: [],
-    // The rows, and the set of the details, which may not be one of them.
     next: nextChangeOf(
-      [
-        ...[...rows.values()].map(({ row }) => row.status),
-        ...(drawerState.state === "shown" ? [drawerState.shown.row.status] : []),
-      ],
+      [...rows.values()].map(({ row }) => row.status),
       now,
     ),
   });
@@ -469,13 +480,12 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster, extensio
           ];
         }}
       />
-      {/* The details of this pull request show the set from the row of the page alone (SPEC-0014, "Pull requests", 2). */}
-      <ClusterResourceSetDetailsDrawer
+      <ClusterResourceSetDetails
+        model={model}
         address={address}
-        state={drawerState}
+        host={viewDoors(extension)}
         close={() => details?.clear()}
         focusName={focusName}
-        openProvider={openProvider}
       />
     </div>
   );
@@ -483,8 +493,7 @@ const ClusterResourceSetsList = observer(({ setStore, details, cluster, extensio
 
 export interface ClusterResourceSetsPageProps extends Common.Types.PageComponentProps {
   // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
-  // details of a provider from those of a set. Nothing else opens another view yet: the details of the third pull
-  // request do.
+  // other views from the details of a set: a Cluster, its tree, and a provider (P5; SPEC-0016, P14).
   readonly extension: Renderer.LensExtension;
 }
 

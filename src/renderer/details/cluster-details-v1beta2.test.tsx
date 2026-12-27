@@ -30,6 +30,7 @@ import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/con
 import { reduceReads } from "../../common/views/read-state";
 import { CLUSTER_CLASS_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import {
+  CLUSTER_RESOURCE_SETS_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
   MACHINE_DRAIN_RULES_PAGE,
@@ -1563,6 +1564,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
             MACHINE_POOLS_PAGE,
             MACHINE_DRAIN_RULES_PAGE,
             MACHINE_HEALTH_CHECKS_PAGE,
+            CLUSTER_RESOURCE_SETS_PAGE,
             IP_ADDRESSES_PAGE,
           ].includes(what)
         ) {
@@ -1581,10 +1583,11 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     // Each form that the details give a button was read, the name of a Cluster in a message among them, those of the
     // page of the Machines, the link of a part and a Machine named in a message (SPEC-0008, P2), and the doors to the
     // pages of the MachineDeployments and of the MachineSets (SPEC-0009, P5), of the MachinePools (SPEC-0010, "The pass
-    // of SPEC-0007"), of the health checks and of the drain rules (SPEC-0013, P12) and of the IP addresses (SPEC-0015,
-    // P13).
+    // of SPEC-0007"), of the health checks and of the drain rules (SPEC-0013, P12), of the ClusterResourceSets
+    // (SPEC-0014, P3) and of the IP addresses (SPEC-0015, P13).
     expect([...forms].sort()).toEqual([
       "cluster",
+      "cluster-resource-sets",
       "ip-addresses",
       "machine",
       "machine-deployments",
@@ -3030,6 +3033,7 @@ describe("the panel in the details of the host (P16, P31)", () => {
     ["MachineDeployments", "machineDeployments", "SPEC-0009, P13"],
     ["MachineSets", "machineSets", "SPEC-0009, P13"],
     ["IPAddressClaims", "ipAddressClaims", "SPEC-0015, P7"],
+    ["ClusterResourceSets", "clusterResourceSets", "SPEC-0014, P4"],
   ])(
     "reads with stores of its own when the page that is mounted published the reads of a list of %s, its member %s, which hold no context of a Cluster (%s)",
     async (_kind, member) => {

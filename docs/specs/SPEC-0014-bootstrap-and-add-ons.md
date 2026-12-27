@@ -861,3 +861,123 @@ Decided while implementing the second pull request, under the delegation for M2:
   control planes, for its nine columns, and not measured yet: at a window 1280
   px wide each column has its basis, and nothing should scroll sideways from
   1016 px up.
+
+Decided while implementing the third pull request, under the delegation for M2:
+
+- **The section Add-ons over the overview** (P3). The overview does not read the
+  two kinds, and the details of a Cluster open over it too: when they take its
+  reads the door is there with no number, as while a kind is pending. Those of a
+  Cluster outside the filter, or over an overview that does not follow all that
+  it reads, read the namespace of the Cluster by themselves (SPEC-0004, P19,
+  P31), the two kinds among the others, and the door has its number.
+- **The two kinds are the last that the page of the Clusters reads** (P3), so
+  past the budget of the watches they are the first read once and not followed
+  (SPEC-0004, P19), and no other kind of that page comes after them.
+- **A cluster that does not serve the ClusterResourceSets** has no section
+  Add-ons: their page would have no list to open (SPEC-0009, P5).
+- **An entry that is there and cannot be read** (P5) reads N/A under Applied,
+  with "Its entry in the binding could not be read." and no line of a resource:
+  "Nothing recorded" would be false. `reachOf` stays as it was, and the list of
+  the Clusters of a set says which entry could not be read.
+- **Why nothing is recorded, for two cases that P5 names and does not word**:
+  "The ClusterResourceSet is being deleted: it applies nothing more." and "The
+  ClusterResourceSet is paused: it applies nothing until it is resumed.".
+- **A Cluster whose reach is not known, or that is not there** (P5) stands in
+  the second group, with those not reached now.
+- **A Cluster that is deleting, that the selector selects and for which nothing
+  is recorded** (P5) is in no row, since the set does not reach it, and neither
+  among those "Not selected in this namespace", which would not be true.
+- **A state with no time** (P5), which the project does not write, says its word
+  alone: "applied" or "not applied".
+- **The issues counted** (the Status section) are those of the model, so a
+  Cluster that the set does not reach now does not count (P6). In the tree the
+  count is that of the health of the node, which is of every Cluster that the
+  set reaches, while the table has one. An issue of another form keeps its line.
+- **The name of a Cluster is a link whenever the view read it** (P5), also of one
+  that is deleting.
+- **In the tree, bindings that were not read** say the permission, and not that
+  the namespace is not selected, which means nothing there.
+- **A Cluster with "Nothing recorded", or whose bindings were not read** (P5),
+  has no line of a resource under its row: with no entry there is no state to
+  say, and the row says why.
+- **The resources of a set that reaches no Cluster** have no count: "applied to
+  0 of 0 Clusters" would say nothing.
+- **One function says which sets are of a Cluster** (P3, P5), `setsOfCluster` of
+  `src/common/views/add-on-reach.ts`, over `reachOf`: the chip of the page and
+  the number of the button both take it, so they agree.
+- **Why a resource is in no binding of a Cluster** (P5): the tooltip of the table
+  of P5 gives two reasons of the project, and neither is the true one for a
+  Cluster that the set no longer reaches, nor while the set is being deleted, is
+  paused, or stopped before any entry. There the tooltip says "The
+  ClusterResourceSet no longer reaches this Cluster, so nothing applies it.", or
+  the reason that a Cluster with nothing recorded has in the same case.
+- **The names in a message of a set** are text, but for a provider, whose
+  details open: a message names no other object that the view reads (SPEC-0004,
+  P18).
+- **With no row and a kind that was not read** (P5), the section says what was
+  not read, and never "It reaches no Cluster".
+- **The row of a Cluster and the lines of its resources** (P5) are rows of the
+  table of the host, the lines in one cell over its width, since that table
+  draws no other child (AGENTS.md, "Rules That Fail Silently").
+- **The three words of a resource in the outline of the tree** (SPEC-0005, P17)
+  stay: the third pull request gives the five states to the table of the
+  details, and changes no node.
+- **`kind-details-drawer.tsx` stays**, though no page takes it from this pull
+  request on: a kind whose page comes before its whole details takes it.
+- **The widths of the table** of the Clusters are worked out for the drawer and
+  not measured yet, as those of the list.
+- **The dark and the light theme** ("Unit") have no case of a component: jsdom
+  computes no color of the stylesheets. `src/renderer/styles.test.ts` finds no
+  color written out in them, and the pass reads the page and the details in both.
+- **Where the sessions read.** The session of the page reads the four sets that
+  "In Freelens", 1 names, then the filter from the details of `add-on-c` and of
+  `add-on-a`, on the objects that it applies itself. The restricted session has
+  three cases more, 48 to 50, on the sets of `healthy` and of `paused`. No step,
+  no apply of the fixtures and no limit of the workflow is added; what the new
+  cases take is an estimate until a run in CI (TESTING.md, "The workflows").
+- **The step of the real tier** is a case of the session of the ClusterClasses on
+  the real project, `integration/__tests__/cluster-classes-real.tests.ts`, which
+  writes nothing and starts Freelens for a page of a kind already.
+- **The seconds of the two places of the pass** are those of the ClusterClasses,
+  whose page has a column more and whose details have more sections, until a run
+  in CI measures them. The table of the Clusters has no rule of the overlap in
+  the pass: the session of the page reads it row by row.
+- **The end of a place of the walk is at least 1.25 times what the entries up to
+  it take**, and no longer 1.3 times (SPEC-0009, "Notes and deviations"). On the
+  cluster of the definitions the 11 entries of this pull request add 46 seconds
+  at the slowest rate to those of the specs before it, 229 entries in all, and
+  1.3 times what they take asks 1189 seconds for the places, one and a half
+  times 1376. The window of the marks leaves them 1166. So they share 1165, no
+  longer 1160, the last place still ends inside the window, and the unit case
+  asks 1.25 times (SPEC-0007, "Notes and deviations"). By that rule the window
+  has room for 3 seconds more of entries: those of SPEC-0013 and of SPEC-0015
+  should need another apply, or a walk in two steps, unless a full run measures
+  less than these estimates.
+- **The places on the demo cluster** share 1360 seconds, no longer 1280, by the
+  rule of one and a half times: the page and the details of this spec, which no
+  run has measured yet, count there with the most that a place took, 31 seconds
+  each.
+- **The minutes of a walk of the pass** stay 25 for its sessions on the cluster
+  of the definitions, which should take 1406 to 1466 seconds with the entries
+  and the cases of this pull request, 46 and 60 seconds more than SPEC-0009
+  counts: the limit is 1.02 to 1.07 times that, and whoever reads the first full
+  run decides on it with the measure (SPEC-0009, "What is not measured").
+- **The numbers of the restricted cases** leave out 47 alone, which the unit
+  case that reads them allows until a case takes it.
+- **The objects of `add-on-states` are not in the pass**, which reads the
+  fixture sets alone: its entries are the details of the sets of `healthy`, of
+  `paused` and of `provisioning`, and the states of the others are in the
+  session of the page.
+- **What the first run in Freelens corrected**, on 2026-12-27, with Freelens
+  2.2.0 on a cluster made for it. In the table of the Clusters the state and the
+  age of a resource stood 3 px above its name: each is a box of the line that
+  cuts what overflows, which stands on the baseline by its bottom edge, and the
+  rule that levels the values of the details does not reach the cell of a table.
+  And case 50 counted the lists of the kinds of the operator, which the read of
+  the providers takes over the whole cluster.
+- **What was run and what was not.** On that cluster the 9 cases of the session
+  passed, in 23 seconds, and so did cases 48 to 50 of the restricted identity and
+  the 9 entries of the two places of the walk on the cluster of the definitions,
+  in 15. The details of eleven sets and the section Add-ons of three Clusters
+  were looked at in photographs, in the dark and in the light theme. The step on
+  the real project and the entries of the walk on the demo cluster were not run.

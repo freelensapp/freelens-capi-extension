@@ -54,9 +54,36 @@ export function reachOf(
   };
 }
 
+// Whether a ClusterResourceSet is of a Cluster: it reaches it now, or the binding of the Cluster holds an entry for it
+// (P5).
+export function isSetOf(
+  set: KubeObjectData,
+  cluster: KubeObjectData | string,
+  binding: KubeObjectData | undefined,
+): boolean {
+  const { reached, entry } = reachOf(set, cluster, binding);
+
+  return reached === true || entry !== undefined;
+}
+
 // The name of the Cluster of a binding, which its `spec.clusterName` gives and its own name need not (fact 4).
 export function boundClusterOf(binding: ClusterResourceSetBindingObject): string | undefined {
   return textOf(fieldsOf(binding.spec)?.clusterName);
+}
+
+// The ClusterResourceSets of a Cluster of a namespace, or of the name of one that was not read, with the bindings of
+// that namespace. The one list of the chip of the page and of the count of the section Add-ons of a Cluster (P3), whose
+// door opens that page.
+export function setsOfCluster<T extends KubeObjectData>(
+  sets: readonly T[],
+  bindings: readonly ClusterResourceSetBindingObject[] | undefined,
+  namespace: string,
+  cluster: KubeObjectData | string,
+): readonly T[] {
+  const name = typeof cluster === "string" ? cluster : nameOf(cluster);
+  const binding = bindings?.find((each) => boundClusterOf(each) === name);
+
+  return sets.filter((set) => namespaceOf(set) === namespace && isSetOf(set, cluster, binding));
 }
 
 // The objects of a namespace by a name that each gives, the first of each name, so that no caller looks through the
@@ -105,8 +132,11 @@ export interface AddOnCluster {
   readonly object: ClusterObject | undefined;
   // Whether the ClusterResourceSet reaches it now; undefined when the Clusters were not read.
   readonly reached: boolean | undefined;
-  // What its binding records for the ClusterResourceSet; undefined with no entry, or with the bindings not read.
+  // What its binding records for the ClusterResourceSet; undefined with no entry, with one that cannot be read, or with
+  // the bindings not read.
   readonly recorded: AppliedToCluster | undefined;
+  // The binding holds an entry for the ClusterResourceSet, and it cannot be read.
+  readonly unreadable: boolean;
 }
 
 // Every Cluster that a ClusterResourceSet is of, by name: those that it reaches now, then those that a binding still
@@ -128,17 +158,21 @@ export function clustersOfSet(
       const { reached, entry } = reachOf(set, object ?? name, binding);
 
       if (reached !== true && entry === undefined) return [];
+
+      // One binding at a time, so that one that cannot be read says nothing of the other Clusters.
+      const recorded =
+        binding === undefined || entry === undefined
+          ? undefined
+          : appliedToClustersOf(set, [{ binding, reached }])?.[0];
+
       return [
         {
           name,
           object,
           // No Cluster has the name: the set reaches none, when the Clusters were read.
           reached: object === undefined && clustersRead ? false : reached,
-          // One binding at a time, so that one that cannot be read says nothing of the other Clusters.
-          recorded:
-            binding === undefined || entry === undefined
-              ? undefined
-              : appliedToClustersOf(set, [{ binding, reached }])?.[0],
+          recorded,
+          unreadable: entry !== undefined && recorded === undefined,
         },
       ];
     })

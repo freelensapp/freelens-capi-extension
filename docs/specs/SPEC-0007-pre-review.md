@@ -5235,6 +5235,16 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   1080, by the rule of one and a half times. The step of the walk took 413 seconds in the full run of 2026-12-27, with
   162 entries, and the 56 that came with the three specs after it should add 225 at most at that rate, an estimate until
   a run in CI measures them.
+- Amended by SPEC-0014, in its third pull request, as its "Changes to the approved specs" says, for P10: the grammar of
+  `data-capi-opens` has one word more, which the walk judges from this pull request on: `cluster-resource-sets`, with
+  the `<namespace>/<name>` of a Cluster, on the door of the section Add-ons of its details: the page
+  `cluster-resource-sets`, its parameter `cluster` at the value, no details over its list. The page of the
+  ClusterResourceSets and its entry of the sidebar have their entries in the catalog, and leave `PENDING_VIEWS`. With
+  them, and with its details, its panel and its node of the tree, the places of the walk on the cluster of the
+  definitions are twenty-two, with 229 entries, and share 1165 seconds, one less than the window of the fixtures leaves
+  them. So the end of each is at least 1.25 times what the entries up to it take at the slowest rate, and no longer 1.3.
+  Those of the demo, twenty-three with 68 entries, share 1360 seconds, no longer 1280, by the rule of one and a half
+  times (SPEC-0014, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

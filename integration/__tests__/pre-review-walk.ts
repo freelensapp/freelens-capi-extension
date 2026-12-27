@@ -19,6 +19,7 @@ import { homedir, tmpdir } from "node:os";
 import * as path from "node:path";
 import {
   CLUSTER_CLASSES_COLUMN_IDS,
+  CLUSTER_RESOURCE_SETS_COLUMN_IDS,
   CLUSTERS_COLUMN_IDS,
   CONTROL_PLANES_COLUMN_IDS,
   DEMO_NAMESPACE,
@@ -77,6 +78,12 @@ import {
   CLUSTER_CLASSES_PAGE,
   clusterClassesAddress,
 } from "./cluster-classes-page";
+import {
+  CLUSTER_RESOURCE_SET_DRAWER,
+  CLUSTER_RESOURCE_SET_LIST,
+  CLUSTER_RESOURCE_SETS_PAGE,
+  clusterResourceSetsAddress,
+} from "./cluster-resource-sets-page";
 import {
   CONTROL_PLANE_DRAWER,
   CONTROL_PLANE_LIST,
@@ -268,9 +275,10 @@ export interface ReadCutCell extends CutCell {
 // (SPEC-0009, "The lists"), by that of its MachinePool, which the page of the MachinePools carries in
 // `data-capi-machine-pool` (SPEC-0010, "The list"), by that of its control plane, which the page of the control planes
 // carries in `data-capi-control-plane` (SPEC-0011, P9), by that of its ClusterClass, which the page of the
-// ClusterClasses carries in `data-capi-cluster-class` (SPEC-0012, "The list"), by the label of its provider, which the
-// page of the providers carries in `data-capi-provider` (SPEC-0016, P12), by the name of its Cluster, which the page of
-// the Clusters carries in `data-capi-cluster` (R13), or by its place: a row of the page of the Machines, of the
+// ClusterClasses carries in `data-capi-cluster-class` (SPEC-0012, "The list"), by that of its ClusterResourceSet, which
+// their page carries in `data-capi-cluster-resource-set` (SPEC-0014, P2), by the label of its provider, which the page
+// of the providers carries in `data-capi-provider` (SPEC-0016, P12), by the name of its Cluster, which the page of the
+// Clusters carries in `data-capi-cluster` (R13), or by its place: a row of the page of the Machines, of the
 // MachineDeployments, of the MachineSets or of the MachinePools is told by its own object first, since several share a
 // Cluster.
 export async function readListRows(list: Locator): Promise<ListRead> {
@@ -300,6 +308,7 @@ export async function readListRows(list: Locator): Promise<ListRead> {
         row.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
         row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
         row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
+        row.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
         (row.id === "" ? `row ${index + 1}` : row.id);
       const boxes: Box[] = [];
@@ -435,6 +444,7 @@ export async function readEveryRow(
       row?.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
       row?.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
       row?.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
+      row?.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
       row?.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
       row?.id ??
       ""
@@ -464,6 +474,7 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
         row.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
         row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
         row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
+        row.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
         (row.id || `row ${index + 1}`);
 
@@ -660,9 +671,10 @@ export interface ReadMark {
 // the mark, the nearest that has one.
 // Each is told by its row: the Machine of a row of the page of the Machines, the MachineDeployment or the MachineSet of
 // a row of the page of its kind, the MachinePool of a row of the page of the MachinePools, the control plane of a row
-// of the page of the control planes, the ClusterClass of a row of the page of the ClusterClasses, the provider of a row
-// of the page of the providers, the Cluster of a row of the page of the Clusters, the id of a row of the tree, or the
-// label of a row of the details.
+// of the page of the control planes, the ClusterClass of a row of the page of the ClusterClasses, the
+// ClusterResourceSet of a row of the page of the ClusterResourceSets, the provider of a row of the page of the
+// providers, the Cluster of a row of the page of the Clusters, the id of a row of the tree, or the label of a row of
+// the details.
 export async function readMarks(root: Locator): Promise<ReadMark[]> {
   const marks = await root.evaluate((element, tokens) => {
     const marks: ReadMark[] = [];
@@ -707,6 +719,7 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
             row.querySelector("[data-capi-control-plane]")?.getAttribute("data-capi-control-plane") ??
             row.querySelector("[data-capi-cluster-class]")?.getAttribute("data-capi-cluster-class") ??
             row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
+            row.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
             row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
             (row.id ||
               (row.querySelector(":scope > .name")?.textContent ?? "").trim() ||
@@ -911,6 +924,7 @@ const HOST_PANELS: Readonly<Record<Extract<Entry["way"], { hostList: string }>["
   "machinepools.cluster.x-k8s.io": "capi-machine-pool-details-view",
   "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io": "capi-control-plane-details-view",
   "clusterclasses.cluster.x-k8s.io": "capi-cluster-class-details-view",
+  "clusterresourcesets.addons.cluster.x-k8s.io": "capi-cluster-resource-set-details-view",
 };
 
 // The attribute with which the name of a row carries the address of its object, by the place of its list, as
@@ -925,16 +939,18 @@ const ROW_ATTRIBUTES: Readonly<Partial<Record<Entry["place"], NameAttribute>>> =
   "control-planes": CONTROL_PLANE_LIST.nameAttribute,
   "cluster-classes": CLUSTER_CLASS_LIST.nameAttribute,
   providers: "data-capi-provider",
+  "cluster-resource-sets": CLUSTER_RESOURCE_SET_LIST.nameAttribute,
 };
 
 // The subtree of the frame that the readers of an entry read: the page of the Clusters, the details of the extension
 // over it, the panel in the details of the host alone, that of a Cluster, of a Machine, of a MachineDeployment, of a
-// MachineSet, of a MachinePool, of a KubeadmControlPlane or of a ClusterClass, the page of the tree, the details of a
-// node over it, the page of the Machines and the details of a Machine over it, the page of the MachineDeployments or of
-// the MachineSets and the details of an object of its kind over it, the page of the MachinePools and the details of a
-// MachinePool over it, the page of the control planes and the details of a control plane or of its template over it,
-// the page of the ClusterClasses and the details of a class over it, or the page of the providers and the details of a
-// provider over it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0016).
+// MachineSet, of a MachinePool, of a KubeadmControlPlane, of a ClusterClass or of a ClusterResourceSet, the page of the
+// tree, the details of a node over it, the page of the Machines and the details of a Machine over it, the page of the
+// MachineDeployments or of the MachineSets and the details of an object of its kind over it, the page of the
+// MachinePools and the details of a MachinePool over it, the page of the control planes and the details of a control
+// plane or of its template over it, the page of the ClusterClasses and the details of a class over it, the page of the
+// providers and the details of a provider over it, or the page of the ClusterResourceSets and the details of a set over
+// it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0014; SPEC-0016).
 export function rootOf(frame: Frame, entry: Entry): Locator {
   switch (entry.place) {
     case "clusters":
@@ -983,6 +999,10 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
       return frame.getByTestId(PROVIDERS_PAGE_ROOT);
     case "provider-details":
       return frame.getByTestId(PROVIDER_DRAWER);
+    case "cluster-resource-sets":
+      return frame.getByTestId(`${CLUSTER_RESOURCE_SET_LIST.pageTestId}-page`);
+    case "cluster-resource-set-details":
+      return frame.getByTestId(CLUSTER_RESOURCE_SET_DRAWER);
   }
 }
 
@@ -1009,15 +1029,16 @@ function rowsOf(frame: Frame, entry: Entry): Locator {
 }
 
 // The plural and the group of the kind of a list of the host that an entry names, `<plural>.<group>`.
-function hostKindOf(hostList: string): { readonly group: string; readonly plural: string } {
+export function hostKindOf(hostList: string): { readonly group: string; readonly plural: string } {
   const [plural, ...group] = hostList.split(".");
 
   return { group: group.join("."), plural };
 }
 
 // The address of the details of the host of an object of Cluster API, by the list of its kind and its address,
-// `<namespace>/<name>`, as the panel of the extension opens in them (P7).
-function hostDetailsAddress(hostList: string, address: string): string {
+// `<namespace>/<name>`, as the panel of the extension opens in them (P7). The version is the one of every group of
+// Cluster API that the extension reads.
+export function hostDetailsAddress(hostList: string, address: string): string {
   const { group, plural } = hostKindOf(hostList);
   const [namespace, name] = address.split("/");
 
@@ -1135,6 +1156,16 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     if (details !== undefined) {
       await left(frame);
       await navigateCluster(frame, providersAddress({ details }));
+    }
+  } else if (entry.way.page === "cluster-resource-sets") {
+    // The page of the ClusterResourceSets, then its parameters, the same way: the Cluster of its filter and the set whose
+    // details are open (SPEC-0014, P3).
+    const { cluster, details } = entry.way;
+
+    await openExtensionPage(frame, CLUSTER_RESOURCE_SETS_PAGE);
+    if (cluster !== undefined || details !== undefined) {
+      await left(frame);
+      await navigateCluster(frame, clusterResourceSetsAddress({ cluster, details }));
     }
   } else if (entry.way.page === "overview") {
     await openExtensionPage(frame, "overview");
@@ -1545,8 +1576,10 @@ export async function checkEntry(
 
   // The list of the page of the Clusters, of the tree, of the overview, of the page of the Machines, of that of the
   // MachineDeployments, of that of the MachineSets, of that of the MachinePools, of that of the control planes, of that
-  // of the ClusterClasses, or of that of the providers, whose parts above it its readers leave out; each but the tree
-  // and the last, a plain table of the host in an element of the page, is a list of the host.
+  // of the ClusterClasses, of that of the ClusterResourceSets, or of that of the providers, whose
+  // parts above it its readers leave out; each but the tree
+  // and the last, a plain table of the host in an element of the
+  // page, is a list of the host.
   const ofHost =
     entry.place === "clusters" ||
     entry.place === "overview" ||
@@ -1555,7 +1588,8 @@ export async function checkEntry(
     entry.place === "machine-sets" ||
     entry.place === "machine-pools" ||
     entry.place === "control-planes" ||
-    entry.place === "cluster-classes";
+    entry.place === "cluster-classes" ||
+    entry.place === "cluster-resource-sets";
   const ofProviders = entry.place === "providers";
   const isList = ofHost || ofProviders || entry.place === "cluster-tree";
   const list = ofHost
@@ -1610,18 +1644,20 @@ export async function checkEntry(
                     ? CONTROL_PLANES_COLUMN_IDS
                     : entry.place === "cluster-classes"
                       ? CLUSTER_CLASSES_COLUMN_IDS
-                      : ofProviders
-                        ? PROVIDERS_COLUMNS
-                        : TREE_COLUMNS;
+                      : entry.place === "cluster-resource-sets"
+                        ? CLUSTER_RESOURCE_SETS_COLUMN_IDS
+                        : ofProviders
+                          ? PROVIDERS_COLUMNS
+                          : TREE_COLUMNS;
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
       push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       // Every row read, against the count of the header of the list, on the pages of the Clusters, of the Machines, of
-      // the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes and of the
-      // ClusterClasses, whose header counts the rows that the list shows (SPEC-0004, P25; SPEC-0008, P2; SPEC-0009,
-      // "The lists"; SPEC-0010, SPEC-0011 and SPEC-0012, "The list"); and on that of the providers, whose header is its
-      // own (SPEC-0016, P12).
+      // the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses
+      // and of the ClusterResourceSets, whose header counts the rows that the list shows (SPEC-0004, P25; SPEC-0008,
+      // P2; SPEC-0009, "The lists"; SPEC-0010, SPEC-0011 and SPEC-0012, "The list"; SPEC-0014, P2); and on that of the
+      // providers, whose header is its own (SPEC-0016, P12).
       if (ofHost && entry.place !== "overview")
         push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
       else if (ofProviders) push("empty-cells", rowCountProblems(where, rows.rows.length, await providersCount(root)));
@@ -1851,14 +1887,14 @@ export async function followReferences(
     // apart, and those of an ExtensionConfig (SPEC-0015, P13), and those of a control plane, whose kind the value names,
     // as that of any provider (SPEC-0011, P7, P11), with what they read as they open for a KubeadmControlPlaneTemplate,
     // whose title comes before it (SPEC-0011, P15); and, by the address, the page of the Clusters, that of the Machines, of the
-    // MachineDeployments, of the MachineSets, of the MachinePools or of the IP addresses with its filter by a Cluster
-    // (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0015, P13), that of the
-    // Machines with its filter by an owner (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the
-    // Clusters with its filter by a ClusterClass (SPEC-0012, P4). The details of a MachineHealthCheck open by their
-    // title too, and its list with the filter by a Cluster by the address (SPEC-0013, P12), and so those of a
-    // MachineDrainRule, its list, and the page of the Machines with the filter by one; and the details of a
-    // provider by their drawer, and the page of a kind by its id (SPEC-0016, P14). A wait that ends with nothing is
-    // judged as it is.
+    // MachineDeployments, of the MachineSets, of the MachinePools, of the ClusterResourceSets or of the IP addresses
+    // with its filter by a Cluster (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry";
+    // SPEC-0014, P3; SPEC-0015, P13), that of the Machines with its filter by an owner (SPEC-0009, P10) or by a
+    // MachineHealthCheck (SPEC-0013, P8), and that of the Clusters with its filter by a ClusterClass (SPEC-0012, P4).
+    // The details of a MachineHealthCheck open by their title too, and its list with the filter by a Cluster by the
+    // address (SPEC-0013, P12), and so those of a MachineDrainRule, its list, and the page of the Machines with the
+    // filter by one; and the details of a provider by their drawer, and the page of a kind by its id (SPEC-0016, P14).
+    // A wait that ends with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -2049,6 +2085,7 @@ const LIST_DRAWERS: Readonly<Partial<Record<Entry["place"], string>>> = {
   "control-planes": CONTROL_PLANE_DRAWER,
   "cluster-classes": CLUSTER_CLASS_DRAWER,
   providers: PROVIDER_DRAWER,
+  "cluster-resource-sets": CLUSTER_RESOURCE_SET_DRAWER,
 };
 
 // The boxes of the tables in the details of a provider, one for each section that holds a table, by the test ids that the
@@ -2077,8 +2114,10 @@ const PROVIDER_TABLE_BOXES = ["deployments", "inventory", "kinds", "clusters"]
 // the buttons that say what they open and the boxes of its tables, which Tab reaches and the arrow keys scroll
 // (SPEC-0012, "Keyboard and focus"; P16); on the page of the providers the button of the name of each row, and in the
 // details of a provider the buttons that say what they open, the copies of the names that no link opens and the boxes
-// of its tables (SPEC-0016, "The theme, keyboard and focus, words"); and in the details of any object the buttons of
-// its events, each a button of the extension.
+// of its tables (SPEC-0016, "The theme, keyboard and focus, words"); on the page of the ClusterResourceSets the button
+// of the name of each row and the chip of the filter by Cluster, and in the details of a set the buttons that say what
+// they open and the box of its table (SPEC-0014, P2, P3, P5); and in the details of any object the buttons of its
+// events, each a button of the extension.
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
@@ -2111,6 +2150,10 @@ export function keyboardControlsOf(entry: Entry): string {
       return '[data-testid="capi-provider-name"] button';
     case "provider-details":
       return `button[data-capi-opens], [data-testid="capi-provider-details-copy"], ${PROVIDER_TABLE_BOXES}`;
+    case "cluster-resource-sets":
+      return '[data-testid="capi-cluster-resource-set-name"] button, [data-testid="capi-cluster-resource-sets-cluster-chip"]';
+    case "cluster-resource-set-details":
+      return `button[data-capi-opens], [data-testid="capi-cluster-resource-set-table-box"], ${EVENTS_BUTTONS}`;
     case "sidebar":
       throw new Error(`${entryName(entry)}: the sidebar draws no control of the extension for the keyboard path`);
     default:
@@ -2194,6 +2237,7 @@ export async function checkKeyboard(
           each.getAttribute("data-capi-control-plane") ??
           each.getAttribute("data-capi-cluster-class") ??
           each.getAttribute("data-capi-provider") ??
+          each.getAttribute("data-capi-cluster-resource-set") ??
           each.getAttribute("data-capi-cluster") ??
           (each.matches(events) ? each.getAttribute("data-testid") : null) ??
           each.getAttribute("aria-label");
@@ -2293,6 +2337,7 @@ export async function checkKeyboard(
               control.getAttribute("data-capi-control-plane") ??
               control.getAttribute("data-capi-cluster-class") ??
               control.getAttribute("data-capi-provider") ??
+              control.getAttribute("data-capi-cluster-resource-set") ??
               control.getAttribute("data-capi-cluster") ??
               (control.matches(events) ? control.getAttribute("data-testid") : null) ??
               control.getAttribute("aria-label") ??
@@ -2347,7 +2392,8 @@ export async function checkKeyboard(
   // object, and Escape gives the focus back to it: the drawer of a Cluster, of a Machine (SPEC-0008, "Keyboard and
   // focus"), of a MachineDeployment or of a MachineSet (SPEC-0009, "Keyboard and focus"), of a MachinePool (SPEC-0010,
   // "Keyboard and focus"), of a control plane (SPEC-0011, "Keyboard and focus"), of a ClusterClass (SPEC-0012,
-  // "Keyboard and focus"), or of a provider (SPEC-0016, "The theme, keyboard and focus, words").
+  // "Keyboard and focus"), of a provider (SPEC-0016, "The theme, keyboard and focus, words"), or of a
+  // ClusterResourceSet (SPEC-0014, P5).
   const drawer = LIST_DRAWERS[entry.place];
 
   if (drawer !== undefined && controls.length > 0) {

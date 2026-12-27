@@ -71,6 +71,7 @@ import {
   NAMED_DEFINITIONS,
   NAMESPACES,
   OPERATOR_KINDS,
+  OVERVIEW_KINDS,
   PAGE_KINDS,
   PROVIDER_KINDS,
   PROVIDER_LABEL_SELECTOR,
@@ -200,7 +201,7 @@ describe("the screenshots of the restricted session that keep an element in view
 });
 
 describe("the cases of the restricted session", () => {
-  it("have each a number of its own, from 1 on and none left out, in whatever order they run, but the second part of case 14, which has that of the first", () => {
+  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but those that the sessions of other specs take, 34 to 47, before the three of the details of a ClusterResourceSet", () => {
     const session = readFileSync(
       join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
       "utf8",
@@ -214,7 +215,13 @@ describe("the cases of the restricted session", () => {
 
     expect(numbered(true)).toEqual([14]);
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
-    expect(numbered(false)).toEqual(numbered(false).map((_, place) => place + 1));
+
+    // The number kept for a case, 47, which none has taken. Once a case takes it, it stands here twice, and this case
+    // fails until the number leaves the list.
+    const kept = [47];
+    const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
+
+    expect(numbers).toEqual(numbers.map((_, place) => place + 1));
   });
 });
 
@@ -586,19 +593,24 @@ describe("the identity of the restricted session (P23)", () => {
   // The cases of the page of the Clusters leave out the refusals of what that page reads alone, so that the page of the
   // Clusters reading a kind or a definition of the tree, which it never reads, is a refusal that no case expects.
   it("expects in the cases of the page of the Clusters the refusals of the kinds and of the definitions that that page reads alone", () => {
-    expect(CLUSTERS_PAGE_KINDS).toEqual([...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE]);
+    // The two kinds of the section Add-ons come last, and the overview does not read them (SPEC-0014, P3).
+    const addOns = TREE_KINDS.filter((each) => each.group === "addons.cluster.x-k8s.io");
+
+    expect(addOns.map((each) => each.plural)).toEqual(["clusterresourcesets", "clusterresourcesetbindings"]);
+    expect(OVERVIEW_KINDS).toEqual([...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE]);
+    expect(CLUSTERS_PAGE_KINDS).toEqual([...OVERVIEW_KINDS, ...addOns]);
     expect(CLUSTERS_PAGE_DEFINITIONS).toEqual([
       CONTROL_PLANE_DEFINITION,
       KAMAJI_CONTROL_PLANE_DEFINITION,
       INFRASTRUCTURE_DEFINITION,
     ]);
     expect(refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS)).toEqual(
-      [...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE].map(
+      [...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE, ...addOns].map(
         (each) => `/apis/${each.group}/${each.version}/${each.plural}`,
       ),
     );
     for (const each of [
-      ...TREE_KINDS,
+      ...TREE_KINDS.filter((kind) => !addOns.includes(kind)),
       ...PROVIDER_KINDS.filter((provider) => provider !== INFRASTRUCTURE && provider !== KAMAJI_CONTROL_PLANE),
       // The events, which the details over the page read in a namespace whose events the identity may read, so that a
       // refusal of theirs is none of the page (SPEC-0017, P2).
@@ -1294,7 +1306,8 @@ describe("the page of the ClusterClasses for the restricted identity (SPEC-0012,
 });
 
 describe("the page of the ClusterResourceSets for the restricted identity (SPEC-0014, What the views read)", () => {
-  const { bindingsRefused, clustersRefused, setsRefused, setsRefusedInBoth } = CLUSTER_RESOURCE_SETS_ACCESSES;
+  const { bindingsRefused, clustersRefused, setsRefused, setsRefusedInBoth, nothingRefused } =
+    CLUSTER_RESOURCE_SETS_ACCESSES;
   const [HEALTHY, PAUSED] = CLUSTER_RESOURCE_SET_NAMESPACES;
   const ADDONS = "/apis/addons.cluster.x-k8s.io/v1beta2/namespaces";
   const refusedBy = (access: Access) => refusedLists(access, NAMESPACES, CLUSTER_RESOURCE_SETS_PAGE_KINDS);
@@ -1308,7 +1321,8 @@ describe("the page of the ClusterResourceSets for the restricted identity (SPEC-
     for (const each of CLUSTER_RESOURCE_SETS_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
   });
 
-  it("refuses with the accesses of cases 31 to 33 what each case says, in the namespace of healthy, the ClusterResourceSets then in that of paused too, and lists the definitions", () => {
+  it("refuses with the accesses of cases 31 to 33 what each case says, in the namespace of healthy, the ClusterResourceSets then in that of paused too, refuses nothing with that of case 50, and lists the definitions", () => {
+    expect(refusedBy(nothingRefused)).toEqual([]);
     expect([HEALTHY, PAUSED]).toEqual(["freelens-capi-healthy", "freelens-capi-paused"]);
     expect(refusedBy(bindingsRefused)).toEqual([`${ADDONS}/${HEALTHY}/clusterresourcesetbindings`]);
     expect(refusedBy(clustersRefused)).toEqual([`/apis/cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/clusters`]);
@@ -1336,6 +1350,13 @@ describe("the page of the ClusterResourceSets for the restricted identity (SPEC-
         expectedClusterResourceSets(objects).map((set) => [set.clusters, set.health, set.stale]),
         state,
       ).toEqual([["1 of 1", "Healthy", false]]);
+      // What cases 48 to 50 read of its details: one Cluster, whose binding holds its one resource, applied.
+      expect(
+        expectedClusterResourceSets(objects).flatMap(({ tables }) =>
+          tables.clusters.map((row) => [row.name, row.reached, row.applied, row.lines.map(({ words }) => words)]),
+        ),
+        state,
+      ).toEqual([[names("Cluster")[0], "Selected", "1 of 1", ["applied"]]]);
     }
   });
 

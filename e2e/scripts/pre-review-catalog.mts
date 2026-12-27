@@ -21,15 +21,16 @@
 // KubeadmControlPlaneTemplate, its panel and the node of a control plane in the tree, which that of its sessions adds
 // (SPEC-0011, "The pass of SPEC-0007"), those of the page of the ClusterClasses of SPEC-0012, its details, its panel
 // and the page of the Clusters under the chip of a class, which that of its sessions adds (SPEC-0012, "The pass of
-// SPEC-0007"), and those of the page of the providers of SPEC-0016 and of its details, which that of its sessions adds.
-// A view that no entry opens yet is listed as pending, with the pull request that brings it (`PENDING_VIEWS`): the
-// pages of the health checks and of the drain rules of SPEC-0013, the page of the ClusterResourceSets of SPEC-0014, the
-// page of the IP addresses and that of the runtime extensions of SPEC-0015, the entry of the sidebar of each, and the
-// panels of the MachineHealthChecks, of the MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the
-// ExtensionConfigs in the details of the host, until the pull requests of their sessions. None of M1 is: the page of
-// the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions with the
-// pull request of its sessions, which landed after it, and its entries on the demo cluster, the page and its entry of
-// the sidebar, with the walk of the demo, joined with it (P17).
+// SPEC-0007"), those of the page of the providers of SPEC-0016 and of its details, which that of its sessions adds, and
+// those of the page of the ClusterResourceSets of SPEC-0014, its details, its panel and its node of the tree, which the
+// pull request of its details adds (SPEC-0014, "Pull requests", 3). A view that no entry opens yet is listed as
+// pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the health checks and of the drain
+// rules of SPEC-0013, the page of the IP addresses and that of the runtime extensions of SPEC-0015, the entry of the
+// sidebar of each, and the panels of the MachineHealthChecks, of the MachineDrainRules, of the IPAddressClaims, of the
+// IPAddresses and of the ExtensionConfigs in the details of the host, until the pull requests of their sessions. None
+// of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the
+// definitions with the pull request of its sessions, which landed after it, and its entries on the demo cluster, the
+// page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -57,7 +58,9 @@ export type Place =
   | "cluster-classes"
   | "cluster-class-details"
   | "providers"
-  | "provider-details";
+  | "provider-details"
+  | "cluster-resource-sets"
+  | "cluster-resource-set-details";
 
 // The cluster that an entry is opened on: the demo cluster of `pnpm demo:up`, or the cluster of the definitions with
 // the fixtures of every state (P7).
@@ -191,6 +194,8 @@ export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
   ["sidebar-demo-cluster-classes.png", "cluster-classes-demo.png"],
   // The page of the providers with the namespace of the demo as its entry of the sidebar opens it (SPEC-0016, P12).
   ["sidebar-demo-providers.png", "providers-demo.png"],
+  // The page of the ClusterResourceSets in `default` as its entry of the sidebar opens it (SPEC-0014, P1).
+  ["sidebar-demo-cluster-resource-sets.png", "cluster-resource-sets-demo.png"],
 ];
 
 // Whether two files of the screenshots of a theme are of entries that show one view by design (P12, P14).
@@ -220,12 +225,13 @@ export const POOL_NODE_COUNT = '[data-testid="capi-machine-pool-node-count"]';
 // Cluster of its filter and the control plane or the template whose details are open,
 // `<group>/<Kind>/<namespace>/<name>` (SPEC-0011, P7); the page of the ClusterClasses, with the class whose details are
 // open (SPEC-0012, P2); the page of the providers, with the manifest label of the provider whose details are open
-// (SPEC-0016, P12); or the list of the host for the Clusters, for the Machines, for the MachineDeployments, for the
-// MachineSets, for the MachinePools, for the KubeadmControlPlanes or for the ClusterClasses, with the details of the
-// host of an object of the kind, `<namespace>/<name>`, where the panel of the extension opens (P7). A parameter is
-// written as the address holds it. The details of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool
-// or of a control plane of the demo, whose names are random, are named by a step, `machineOf`, `replicasOf`,
-// `machinePoolOf` or `controlPlaneOf`, and not by the way.
+// (SPEC-0016, P12); the page of the ClusterResourceSets, with the Cluster of its filter and the set whose details are
+// open (SPEC-0014, P3); or the list of the host for the Clusters, for the Machines, for the MachineDeployments, for the
+// MachineSets, for the MachinePools, for the KubeadmControlPlanes, for the ClusterClasses or for the
+// ClusterResourceSets, with the details of the host of an object of the kind, `<namespace>/<name>`, where the panel of
+// the extension opens (P7). A parameter is written as the address holds it. The details of a Machine, of a
+// MachineDeployment, of a MachineSet, of a MachinePool or of a control plane of the demo, whose names are random, are
+// named by a step, `machineOf`, `replicasOf`, `machinePoolOf` or `controlPlaneOf`, and not by the way.
 export type Way =
   | { readonly page: "clusters"; readonly details?: string; readonly class?: string }
   | { readonly page: "cluster-tree"; readonly cluster?: string; readonly details?: string }
@@ -240,6 +246,7 @@ export type Way =
   | { readonly page: "control-planes"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "cluster-classes"; readonly details?: string }
   | { readonly page: "providers"; readonly details?: string }
+  | { readonly page: "cluster-resource-sets"; readonly cluster?: string; readonly details?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "machines.cluster.x-k8s.io"; readonly details?: string }
   | {
@@ -248,7 +255,8 @@ export type Way =
     }
   | { readonly hostList: "machinepools.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"; readonly details: string }
-  | { readonly hostList: "clusterclasses.cluster.x-k8s.io"; readonly details: string };
+  | { readonly hostList: "clusterclasses.cluster.x-k8s.io"; readonly details: string }
+  | { readonly hostList: "clusterresourcesets.addons.cluster.x-k8s.io"; readonly details: string };
 
 // The role of a Machine as the column Role of the page of the Machines writes it (SPEC-0008, "The list").
 export type MachineRole = "Control plane" | "Worker";
@@ -583,9 +591,39 @@ export const PROVIDERS_COLUMNS = [
   "Age",
 ] as const;
 
+// The titles of the columns of the page of the ClusterResourceSets, in their order, as its session reads them (SPEC-0014,
+// P2; `CLUSTER_RESOURCE_SET_COLUMNS` of `integration/__tests__/cluster-resource-sets-page.ts`, which a unit case
+// compares).
+export const CLUSTER_RESOURCE_SETS_COLUMNS = [
+  "Name",
+  "Namespace",
+  "Clusters",
+  "Resources",
+  "Strategy",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The ids of the heads of the columns of the page of the ClusterResourceSets, whose cells the rule of the empty cells
+// reads: every column, never the cell of the menu, as on the page of the Machines (P10).
+export const CLUSTER_RESOURCE_SETS_COLUMN_IDS = [
+  "name",
+  "namespace",
+  "clusters",
+  "resources",
+  "strategy",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
 // The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachineDeployments and of the
 // MachineSets of SPEC-0009, those of the MachinePools of SPEC-0010, those of the control planes of SPEC-0011, those of
-// the ClusterClasses of SPEC-0012 and those of the providers of SPEC-0016, as the entries name them.
+// the ClusterClasses of SPEC-0012, those of the providers of SPEC-0016 and those of the ClusterResourceSets of
+// SPEC-0014, as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
 const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
@@ -630,6 +668,12 @@ const CLUSTER_CLASS_PANEL: ViewRef = {
   field: "kubeObjectDetailItems",
   kind: "ClusterClass",
   apiVersions: ["cluster.x-k8s.io/v1beta2"],
+};
+const CLUSTER_RESOURCE_SETS_PAGE: ViewRef = { field: "clusterPages", id: "cluster-resource-sets" };
+const CLUSTER_RESOURCE_SET_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "ClusterResourceSet",
+  apiVersions: ["addons.cluster.x-k8s.io/v1beta2"],
 };
 
 // The address of the Cluster of a state, `<namespace>/<name>`: each state is a namespace of the same name as its
@@ -819,6 +863,22 @@ export function clusterClassAddressOf(state: string, which: string): string {
   return `${clusterAddressOf(state).split("/")[0]}/${name}`;
 }
 
+// The states whose ClusterResourceSet the walk opens on the cluster of the definitions: that of `healthy`, whose
+// references it follows, that of a Cluster that is paused, and that of a Cluster whose workload cluster could not be
+// reached, whose last try failed (SPEC-0014, "Notes and deviations"). Each of these sets, the one of its namespace, has
+// the name of the network add-on that it applies: a unit case finds it in the set of its state.
+export const WALKED_CLUSTER_RESOURCE_SETS = ["healthy", "paused", "provisioning"] as const;
+export const NETWORK_ADD_ON = "cni-kindnet";
+
+// The address of the ClusterResourceSet of a state that the walk opens, `<namespace>/<name>`
+// (`WALKED_CLUSTER_RESOURCE_SETS`).
+export function clusterResourceSetAddressOf(state: string): string {
+  if (!(WALKED_CLUSTER_RESOURCE_SETS as readonly string[]).includes(state)) {
+    throw new Error(`The walk opens no ClusterResourceSet of the state ${state}`);
+  }
+  return `${clusterAddressOf(state).split("/")[0]}/${NETWORK_ADD_ON}`;
+}
+
 // The states whose Cluster the walk opens for the section Topology of its details, a part of their entry: that of
 // `upgrading`, and those of the sets of P15 (SPEC-0012, "The pass of SPEC-0007"). The Clusters of other states have a
 // topology too, whose section the same rules read and no part names.
@@ -866,8 +926,12 @@ function referencesOn(state: string): readonly Rule[] {
 // object.
 const EVENTS_SECTION: Part = { testId: "capi-details-section-events" };
 
+// The section of the ClusterResourceSets of a Cluster, in the details over the page of the Clusters, for each Cluster of
+// a cluster that serves them, also when no set selects it (SPEC-0014, P3).
+const ADD_ONS_SECTION: Part = { testId: "capi-details-section-add-ons" };
+
 // The details of the Cluster of a state, over the page of the Clusters, the namespace of the state alone in the filter,
-// with their section Topology on the states of `TOPOLOGY_STATES`.
+// with their section Add-ons, and their section Topology on the states of `TOPOLOGY_STATES`.
 function clusterDetails(state: string): Entry {
   return {
     view: CLUSTERS_PAGE,
@@ -881,6 +945,7 @@ function clusterDetails(state: string): Entry {
       { text: `Cluster: ${clusterAddressOf(state).split("/")[1]}` },
       { role: "button", name: "Open the tree of this Cluster" },
       ...(TOPOLOGY_STATES.includes(state) ? [{ testId: "capi-details-section-topology" }] : []),
+      ADD_ONS_SECTION,
       EVENTS_SECTION,
     ],
     rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
@@ -990,6 +1055,7 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane and that of a ClusterClass
 // also the sections of their page, of which the Members and the Template are there for every control plane, the second
 // with the row of its kubeadm configuration (SPEC-0011, P4, P5, P10), and the Clusters for every class (SPEC-0012, P7);
+// that of a ClusterResourceSet the sections of its page too, of which the Clusters are there for each (SPEC-0014, P5);
 // that of a KamajiControlPlane the sections of a control plane of another provider, of which the Contract is there for
 // each (SPEC-0011, P14); and all of them end with the events of their object (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
@@ -1013,6 +1079,9 @@ export function nodePartsOf(kind: string): readonly Part[] {
   }
   if (kind === "ClusterClass") {
     return [{ testId: "capi-node-section-metadata" }, { testId: "capi-class-details-clusters" }, EVENTS_SECTION];
+  }
+  if (kind === "ClusterResourceSet") {
+    return [{ testId: "capi-node-section-metadata" }, { testId: "capi-details-section-clusters" }, EVENTS_SECTION];
   }
   return [{ testId: "capi-node-section-metadata" }, EVENTS_SECTION];
 }
@@ -1314,9 +1383,9 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
 ];
 
 // The rules of the list of the page of the Machines, of that of the MachineDeployments, of that of the MachineSets, of
-// that of the MachinePools, of that of the control planes, of that of the ClusterClasses, and of that of the Clusters
-// under the chip of a class: those of the list of the page of the Clusters but the resize of a column, which runs on
-// one entry of the page of the Clusters alone (P10).
+// that of the MachinePools, of that of the control planes, of that of the ClusterClasses, of that of the
+// ClusterResourceSets, and of that of the Clusters under the chip of a class: those of the list of the page of the
+// Clusters but the resize of a column, which runs on one entry of the page of the Clusters alone (P10).
 const MACHINE_LIST_RULES: readonly Rule[] = [
   "nested-links",
   "empty-cells",
@@ -1328,8 +1397,8 @@ const MACHINE_LIST_RULES: readonly Rule[] = [
   "contrast",
 ];
 
-// The rules of the details of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool, of a control plane
-// or of a ClusterClass, over the page or in the panel, as those of the details of a Cluster.
+// The rules of the details of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool, of a control plane,
+// of a ClusterClass or of a ClusterResourceSet, over the page or in the panel, as those of the details of a Cluster.
 function machineDetailsRules(state: string): readonly Rule[] {
   return [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"];
 }
@@ -2421,6 +2490,173 @@ export const PROVIDERS_ENTRIES: readonly Entry[] = [
   },
 ];
 
+// The details of the ClusterResourceSet of a state that the walk opens, over the page of the ClusterResourceSets, the
+// namespace of the state alone in the filter: the title of the drawer, the Status, the selection, the Clusters, the
+// resources and the events (SPEC-0017, P1), each found once (SPEC-0014, P5). Its table is read for its overlap by no
+// rule, as those of a ClusterClass: its session reads it row by row.
+function clusterResourceSetDetails(state: (typeof WALKED_CLUSTER_RESOURCE_SETS)[number]): Entry {
+  const address = clusterResourceSetAddressOf(state);
+
+  return {
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-set-details",
+    state,
+    cluster: "definitions",
+    way: { page: "cluster-resource-sets", details: address },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ text: `ClusterResourceSet: ${address.split("/")[1]}` }, ...CLUSTER_RESOURCE_SET_PARTS, EVENTS_SECTION],
+    rules: machineDetailsRules(state),
+    window: true,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+// The sections of the details of a ClusterResourceSet that are there for each, over the page and in the panel.
+const CLUSTER_RESOURCE_SET_PARTS: readonly Part[] = [
+  { testId: "capi-details-section-status" },
+  { testId: "capi-details-section-selection" },
+  { testId: "capi-details-section-clusters" },
+  { testId: "capi-details-section-resources" },
+];
+
+const MISSING_CLUSTER_RESOURCE_SET = "freelens-capi-healthy/pre-review-not-found";
+
+// The entries of the page of the ClusterResourceSets of SPEC-0014 on the cluster of the definitions, which the pull
+// request of its details adds (SPEC-0014, "Pull requests", 3), in the order of those of the ClusterClasses and for the
+// same reasons: the page with no ClusterResourceSet, its words those of the page (`capi-cluster-resource-sets-empty`), in
+// a namespace with no Cluster, where no set of the fixtures is; the search of the page that matches nothing; the page
+// with every set of every state; the page under the chip of the Cluster of `healthy`, as the section Add-ons of its
+// details opens it (P3); the details of a set not found and of an address that names none; the details of the sets of
+// `WALKED_CLUSTER_RESOURCE_SETS`, that of `healthy` last, whose references the walk follows; the panel in the details of
+// the host of that set; and that set as a node of the tree of its Cluster, with the sections that the node shares with
+// the details of the page (P5).
+export const CLUSTER_RESOURCE_SETS_ENTRIES: readonly Entry[] = [
+  {
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-sets",
+    state: "empty",
+    cluster: "definitions",
+    way: { page: "cluster-resource-sets" },
+    namespaces: "with-no-cluster",
+    steps: [],
+    parts: [{ columns: CLUSTER_RESOURCE_SETS_COLUMNS }, { testId: "capi-cluster-resource-sets-empty" }],
+    // No `a` and no `button`: no row, and no filter.
+    rules: ["overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-sets",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "cluster-resource-sets" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ columns: CLUSTER_RESOURCE_SETS_COLUMNS }],
+    // The links of the host for the filter of the search, as on the page of the Machines.
+    rules: ["empty-state", "nested-links", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-sets",
+    state: "every-state",
+    cluster: "definitions",
+    way: { page: "cluster-resource-sets" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ columns: CLUSTER_RESOURCE_SETS_COLUMNS }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  {
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-sets",
+    state: "healthy",
+    cluster: "definitions",
+    way: { page: "cluster-resource-sets", cluster: clusterAddressOf("healthy") },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ columns: CLUSTER_RESOURCE_SETS_COLUMNS }, { testId: "capi-cluster-resource-sets-cluster-chip" }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ part: "filter", widths: BASE_WIDTH }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  notHappy(
+    CLUSTER_RESOURCE_SETS_PAGE,
+    "cluster-resource-set-details",
+    "not-found",
+    { page: "cluster-resource-sets", details: MISSING_CLUSTER_RESOURCE_SET },
+    [{ text: "ClusterResourceSet: pre-review-not-found" }, { testId: "capi-details-not-found" }],
+    false,
+  ),
+  notHappy(
+    CLUSTER_RESOURCE_SETS_PAGE,
+    "cluster-resource-set-details",
+    "address-with-no-set",
+    { page: "cluster-resource-sets", details: "pre-review" },
+    [{ testId: "capi-details-invalid" }],
+    false,
+  ),
+  clusterResourceSetDetails("paused"),
+  clusterResourceSetDetails("provisioning"),
+  clusterResourceSetDetails("healthy"),
+  // The panel of the ClusterResourceSets in the details of the host of a set, from the list of the host for them (P7;
+  // SPEC-0014, P5): told from the panels of the other kinds by the part of its screenshot.
+  {
+    view: CLUSTER_RESOURCE_SET_PANEL,
+    place: "host-details",
+    state: "healthy",
+    cluster: "definitions",
+    way: {
+      hostList: "clusterresourcesets.addons.cluster.x-k8s.io",
+      details: clusterResourceSetAddressOf("healthy"),
+    },
+    namespaces: "of-state",
+    steps: [],
+    parts: CLUSTER_RESOURCE_SET_PARTS,
+    rules: machineDetailsRules("healthy"),
+    window: true,
+    expects: [],
+    shots: [{ part: "cluster-resource-set", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: TREE_PAGE,
+    place: "node-details",
+    state: "healthy",
+    cluster: "definitions",
+    way: {
+      page: "cluster-tree",
+      cluster: clusterAddressOf("healthy"),
+      details: `addons.cluster.x-k8s.io/ClusterResourceSet/${NETWORK_ADD_ON}`,
+    },
+    namespaces: "of-state",
+    steps: [],
+    parts: [...nodePartsOf("ClusterResourceSet"), { testId: "capi-details-section-selection" }],
+    rules: machineDetailsRules("healthy"),
+    window: true,
+    expects: [],
+    // Kept in view by the page of the tree, as the node of the Machine above (P12).
+    shots: [{ part: "cluster-resource-set", widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
+    judgment: [WORDS],
+  },
+];
+
 // The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
 // (P7; TRY-IT.md).
 export const DEMO_NAMESPACE = "default";
@@ -2576,6 +2812,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       parts: [
         { text: `Cluster: ${address.split("/")[1]}` },
         { role: "button", name: "Open the tree of this Cluster" },
+        ADD_ONS_SECTION,
         EVENTS_SECTION,
       ],
       rules: [
@@ -3084,9 +3321,63 @@ export const PROVIDERS_DEMO_ENTRIES: readonly Entry[] = [
   }),
 ];
 
+// The ClusterResourceSet of the demo, which applies the network add-on of `freelens-capi-md`, by the template
+// `development` of the release (TRY-IT.md): its name holds no random suffix.
+export const DEMO_CLUSTER_RESOURCE_SET = `${DEMO_NAMESPACE}/${NETWORK_ADD_ON}`;
+
+// The entries of the page of the ClusterResourceSets of SPEC-0014 on the demo cluster (P7), which the pull request of its
+// details adds: its entry of the sidebar (SPEC-0014, P1), its parent expanded, opened here alone as that of the other
+// pages is; the page in the namespace of the demo; and the details of its one set, whose references the walk follows; the
+// keyboard path on the page and on the details.
+export const CLUSTER_RESOURCE_SETS_DEMO_ENTRIES: readonly Entry[] = [
+  demo({
+    view: { field: "clusterPageMenus", id: "cluster-resource-sets", parentId: "cluster-api" },
+    place: "sidebar",
+    state: "demo",
+    way: { page: "cluster-resource-sets" },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Cluster Resource Sets" }],
+    rules: [],
+    shots: [{ part: "cluster-resource-sets", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the ClusterResourceSets 1",
+  }),
+  demo({
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-sets",
+    state: "demo",
+    way: { page: "cluster-resource-sets" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ columns: CLUSTER_RESOURCE_SETS_COLUMNS }],
+    rules: [...MACHINE_LIST_RULES, "keyboard"],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+    walkthrough: "Walk through the ClusterResourceSets 1",
+  }),
+  demo({
+    view: CLUSTER_RESOURCE_SETS_PAGE,
+    place: "cluster-resource-set-details",
+    state: "demo",
+    way: { page: "cluster-resource-sets", details: DEMO_CLUSTER_RESOURCE_SET },
+    namespaces: "demo",
+    steps: [],
+    parts: [
+      { text: `ClusterResourceSet: ${DEMO_CLUSTER_RESOURCE_SET.split("/")[1]}` },
+      ...CLUSTER_RESOURCE_SET_PARTS,
+      EVENTS_SECTION,
+    ],
+    rules: ["references", "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast", "keyboard"],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+    walkthrough: "Walk through the ClusterResourceSets 2",
+  }),
+];
+
 // Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the
-// MachineDeployments, the MachineSets, the MachinePools, the control planes, the ClusterClasses and the providers among
-// them, then those of the demo cluster (P7).
+// MachineDeployments, the MachineSets, the MachinePools, the control planes, the ClusterClasses, the providers and the
+// ClusterResourceSets among them, then those of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
@@ -3097,6 +3388,7 @@ export const CATALOG: readonly Entry[] = [
   ...CONTROL_PLANES_ENTRIES,
   ...CLUSTER_CLASSES_ENTRIES,
   ...PROVIDERS_ENTRIES,
+  ...CLUSTER_RESOURCE_SETS_ENTRIES,
   ...DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
   ...MACHINE_DEPLOYMENTS_DEMO_ENTRIES,
@@ -3105,12 +3397,14 @@ export const CATALOG: readonly Entry[] = [
   ...CONTROL_PLANES_DEMO_ENTRIES,
   ...CLUSTER_CLASSES_DEMO_ENTRIES,
   ...PROVIDERS_DEMO_ENTRIES,
+  ...CLUSTER_RESOURCE_SETS_DEMO_ENTRIES,
 ];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines, that of the
-// MachineDeployments, that of the MachineSets, that of the MachinePools, that of the control planes and that of the
-// ClusterClasses, each through its one entry `every-state`, the details of a Cluster and the tree (P5, P7). Not the
-// page of the providers, whose rows are the providers of the cluster and no object of a state.
+// MachineDeployments, that of the MachineSets, that of the MachinePools, that of the control planes, that of the
+// ClusterClasses and that of the ClusterResourceSets, each through its one entry `every-state`, the details of a
+// Cluster and the tree (P5, P7). Not the page of the providers, whose rows are the providers of the cluster and no
+// object of a state.
 export const EVERY_STATE_PLACES: readonly Place[] = [
   "clusters",
   "cluster-details",
@@ -3121,6 +3415,7 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
   "machine-pools",
   "control-planes",
   "cluster-classes",
+  "cluster-resource-sets",
 ];
 
 // The seconds that an entry of each place of the walk on the cluster of the definitions takes at most: what the place
@@ -3142,7 +3437,9 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // page of the control planes takes what that of the ClusterClasses does, and their details, whose references the walk
 // follows on `healthy` and on `deleting`, what those of a Machine do, which it follows on the same two states. The page
 // of the providers takes what that of the ClusterClasses does, which draws more rows, and their details what those of a
-// Cluster do.
+// Cluster do. The page of the ClusterResourceSets and their details take what those of the ClusterClasses do, whose
+// page has one column more and whose details have more sections, and their panel and their node in the tree what the
+// other entries of the panel and of the details of a node do, estimates too (SPEC-0014, "Notes and deviations").
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,
@@ -3164,6 +3461,8 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
   "cluster-class-details": 1.3,
   providers: 6.9,
   "provider-details": 3.4,
+  "cluster-resource-sets": 6.9,
+  "cluster-resource-set-details": 1.3,
 };
 
 // The second of a walk until which each place opens its entries, counted from the start of the walk (P4; F7): the
@@ -3218,20 +3517,20 @@ export function placeEnds(
 // of the host, the panels on the cluster of the definitions alone too (SPEC-0009, P7; "Pull requests", 7), so does that
 // of the sessions of the control planes, the ninth of SPEC-0011, for the page of the control planes, its entry of the
 // sidebar (SPEC-0011, P6) and the panel of the KubeadmControlPlanes in the details of the host (SPEC-0011, P15), the
-// panel on the cluster of the definitions alone too (SPEC-0011, "The pass of SPEC-0007"), and so does that of the
-// sessions of the providers, the fourth of SPEC-0016, for their page and its entry of the sidebar (SPEC-0016, P12),
-// which have no panel. The page of the health checks, that of the drain rules, the entry of the sidebar of each
-// (SPEC-0013, P1) and the panel of each in the details of the host (P6, P10) are pending until the fifth pull request
-// of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the page of the ClusterResourceSets and its
-// entry of the sidebar until the third of SPEC-0014, which brings the rest of theirs (SPEC-0014, "Pull requests", 2,
-// 3), and the page of the IP addresses and that of the runtime extensions, the entry of the sidebar of each and the
-// panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details of the host (SPEC-0015,
-// P7, P11) until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 3, 4, 5).
+// panel on the cluster of the definitions alone too (SPEC-0011, "The pass of SPEC-0007"), so does that of the sessions
+// of the providers, the fourth of SPEC-0016, for their page and its entry of the sidebar (SPEC-0016, P12), which have
+// no panel, and so does that of the details of the ClusterResourceSets, the third of SPEC-0014, for their page, its
+// entry of the sidebar and their panel in the details of the host, the panel on the cluster of the definitions alone
+// too. The page of the health checks, that of the drain rules, the entry of the sidebar of each (SPEC-0013, P1) and the
+// panel of each in the details of the host (P6, P10) are pending until the fifth pull request of SPEC-0013, which
+// brings theirs (SPEC-0013, "Pull requests", 2 to 5), and the page of the IP addresses and that of the runtime
+// extensions, the entry of the sidebar of each and the panels of the IPAddressClaims, of the IPAddresses and of the
+// ExtensionConfigs in the details of the host (SPEC-0015, P7, P11) until the fifth of SPEC-0015, which brings theirs
+// (SPEC-0015, "Pull requests", 2, 3, 4, 5).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the health checks";
 const DRAIN_RULES_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the drain rules";
-const CLUSTER_RESOURCE_SETS_PENDING = "the third pull request of SPEC-0014, the details of the ClusterResourceSets";
 const SPEC_0015_PENDING = "the fifth pull request of SPEC-0015, the sessions of the two pages";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
@@ -3241,8 +3540,6 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-drain-rules": DRAIN_RULES_PENDING,
   "clusterPageMenus machine-drain-rules under cluster-api": DRAIN_RULES_PENDING,
   "kubeObjectDetailItems MachineDrainRule cluster.x-k8s.io/v1beta2": DRAIN_RULES_PENDING,
-  "clusterPages cluster-resource-sets": CLUSTER_RESOURCE_SETS_PENDING,
-  "clusterPageMenus cluster-resource-sets under cluster-api": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPages ip-addresses": SPEC_0015_PENDING,
   "clusterPageMenus ip-addresses under cluster-api": SPEC_0015_PENDING,
   "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,

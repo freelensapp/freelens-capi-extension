@@ -912,6 +912,35 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the page of the ClusterResourceSets with the filter by the Cluster that a door named, and fail on another page, on another Cluster, on no filter and on details over the list (SPEC-0014, P3)", () => {
+    const cluster = "freelens-capi-healthy/freelens-capi-healthy";
+    const button = { tag: "button" as const, text: "1 ClusterResourceSet", opens: `cluster-resource-sets:${cluster}` };
+    const page: Opened = {
+      page: "cluster-resource-sets",
+      params: { cluster, kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "1 ClusterResourceSet" opened ${opened} with the filter ${filter} and the details ${details}, not the ClusterResourceSets of the Cluster ${cluster}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "cluster-resource-sets", target: cluster });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, page: "cluster-classes" })).toEqual([
+      problem("cluster-classes", cluster, "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("cluster-resource-sets", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([
+      problem("cluster-resource-sets", "none", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("cluster-resource-sets", cluster, "a/b"),
+    ]);
+  });
+
   // The two words that the third pull request of SPEC-0015 brings (P13): the list of the claims of a Cluster, and the
   // details of a claim and of an address, whose value tells the kind by its parts.
   it("hold on the page of the IP addresses with the filter by the Cluster that a door named, and fail on another page, on another Cluster, on no filter and on details over the list (SPEC-0015, P13)", () => {
@@ -1985,6 +2014,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       "machine-pools",
       "control-planes",
       "cluster-classes",
+      "cluster-resource-sets",
     ] as const) {
       expect(
         controlsOf(place).filter((control) => EVENTS.includes(control)),

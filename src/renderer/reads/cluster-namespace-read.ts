@@ -220,6 +220,7 @@ import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type {
   ClusterObject,
+  ClusterResourceSetObject,
   IPAddressClaimObject,
   KubeObjectData,
   MachineDeploymentObject,
@@ -295,14 +296,15 @@ type DrainRuleKind = "drainRules";
 // or of its MachineSet alone, that of its control plane to the template of its infrastructure machines, with that of
 // the Cluster that names a control plane of another provider, those of the templates of its ClusterClass, or, for a
 // view of one IPAddressClaim or of one IPAddress (SPEC-0015, P7), those of the claims and of the addresses of the
-// namespace to their pools, and none for a MachineHealthCheck or a MachineDrainRule. A view of one Machine reads no
-// ClusterClass, a view of one MachinePool no MachineSet, no MachineDeployment and no KubeadmControlPlane either, a view
-// of one MachineDeployment or of one MachineSet no MachinePool, no KubeadmControlPlane and no ClusterClass, a view of
-// one KubeadmControlPlane no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, a view of one
-// MachineHealthCheck nothing but the checks, the Clusters and the Machines, a view of one MachineDrainRule nothing but
-// the rules, the Clusters and the Machines, a view of one IPAddressClaim or of one IPAddress nothing but the two kinds,
-// the Clusters and the Machines, and a view of one ClusterClass nothing but the ClusterClasses and the Clusters, so the
-// models of every other kind are ones that a view may leave out.
+// namespace to their pools, and none for a MachineHealthCheck, a MachineDrainRule or a ClusterResourceSet (SPEC-0014,
+// P4). A view of one Machine reads no ClusterClass, a view of one MachinePool no MachineSet, no MachineDeployment and no
+// KubeadmControlPlane either, a view of one MachineDeployment or of one MachineSet no MachinePool, no
+// KubeadmControlPlane and no ClusterClass, a view of one KubeadmControlPlane no MachineSet, no MachineDeployment, no
+// MachinePool and no ClusterClass, a view of one MachineHealthCheck nothing but the checks, the Clusters and the
+// Machines, a view of one MachineDrainRule nothing but the rules, the Clusters and the Machines, a view of one
+// IPAddressClaim or of one IPAddress nothing but the two kinds, the Clusters and the Machines, a view of one
+// ClusterResourceSet nothing but the sets, their bindings and the Clusters, and a view of one ClusterClass nothing but
+// the ClusterClasses and the Clusters, so the models of every other kind are ones that a view may leave out.
 export interface ViewKinds {
   readonly models: Readonly<Record<EveryViewKind, ModelKind>> &
     Readonly<Partial<Record<Exclude<ContextKind, EveryViewKind> | TreeKind | DrainRuleKind, ModelKind>>>;
@@ -316,6 +318,7 @@ export interface ViewKinds {
     | "machine-health-check"
     | "machine-drain-rule"
     | "ip-address"
+    | "cluster-resource-set"
     | "kubeadm-control-plane"
     | "other-control-plane"
     | "cluster-class";
@@ -371,10 +374,6 @@ const CONTEXT_KINDS: Readonly<Record<ContextKind, ModelKind>> = {
   },
 };
 
-// The kinds that the details of a Cluster and the panel in the details of the host read (SPEC-0004, "What the view
-// reads", P31).
-export const CLUSTER_VIEW_KINDS: ViewKinds = { models: CONTEXT_KINDS, references: "cluster" };
-
 // The IPAddressClaims and the IPAddresses, as the tree reads them; a view of one of them says what they feed in it.
 const IPAM_KINDS: Readonly<Record<"ipAddressClaims" | "ipAddresses", ModelKind>> = {
   ipAddressClaims: {
@@ -385,6 +384,36 @@ const IPAM_KINDS: Readonly<Record<"ipAddressClaims" | "ipAddresses", ModelKind>>
     where: "cluster",
   },
   ipAddresses: { model: IPAddress, Store: IPAddressStore, noun: "IPAddresses", feeds: "nodes", where: "cluster" },
+};
+
+// The ClusterResourceSets and their bindings, as the tree reads them; a view of a set, or of a Cluster, says what they
+// feed in it (SPEC-0014, "What the views read").
+const ADD_ON_KINDS: Readonly<Record<"clusterResourceSets" | "clusterResourceSetBindings", ModelKind>> = {
+  clusterResourceSets: {
+    model: ClusterResourceSet,
+    Store: ClusterResourceSetStore,
+    noun: "ClusterResourceSets",
+    feeds: "nodes",
+    where: "cluster",
+  },
+  clusterResourceSetBindings: {
+    model: ClusterResourceSetBinding,
+    Store: ClusterResourceSetBindingStore,
+    noun: "ClusterResourceSetBindings",
+    feeds: "bindings",
+    where: "cluster",
+  },
+};
+
+// The kinds that the details of a Cluster and the panel in the details of the host read (SPEC-0004, "What the view
+// reads", P31), the ClusterResourceSets and their bindings among them, for the section Add-ons (SPEC-0014, P3).
+export const CLUSTER_VIEW_KINDS: ViewKinds = {
+  models: {
+    ...CONTEXT_KINDS,
+    clusterResourceSets: { ...ADD_ON_KINDS.clusterResourceSets, feeds: "cluster-add-ons" },
+    clusterResourceSetBindings: { ...ADD_ON_KINDS.clusterResourceSetBindings, feeds: "cluster-add-ons" },
+  },
+  references: "cluster",
 };
 
 // The kinds that the tree of a Cluster reads (SPEC-0005, "What the tree reads", P6).
@@ -406,20 +435,7 @@ export const TREE_VIEW_KINDS: ViewKinds = {
       feeds: "nodes",
       where: "cluster",
     },
-    clusterResourceSets: {
-      model: ClusterResourceSet,
-      Store: ClusterResourceSetStore,
-      noun: "ClusterResourceSets",
-      feeds: "nodes",
-      where: "cluster",
-    },
-    clusterResourceSetBindings: {
-      model: ClusterResourceSetBinding,
-      Store: ClusterResourceSetBindingStore,
-      noun: "ClusterResourceSetBindings",
-      feeds: "bindings",
-      where: "cluster",
-    },
+    ...ADD_ON_KINDS,
     ...IPAM_KINDS,
   },
   references: "tree",
@@ -606,6 +622,19 @@ export const IP_ADDRESS_VIEW_KINDS: ViewKinds = {
   references: "ip-address",
 };
 
+// The kinds that the details of a ClusterResourceSet read outside the namespaces of the filter, and its panel in the
+// details of the host (SPEC-0014, P4): the sets, their bindings and the Clusters of its namespace, each with what the
+// page of the ClusterResourceSets takes from it (`clusterResourceSetPageKinds`), and no kind of a provider. The name of
+// such a view is that of its set.
+export const CLUSTER_RESOURCE_SET_VIEW_KINDS: ViewKinds = {
+  models: {
+    clusters: { ...CONTEXT_KINDS.clusters, feeds: "add-on-clusters" },
+    clusterResourceSets: { ...ADD_ON_KINDS.clusterResourceSets, feeds: "rows" },
+    clusterResourceSetBindings: { ...ADD_ON_KINDS.clusterResourceSetBindings, feeds: "add-on-bindings" },
+  },
+  references: "cluster-resource-set",
+};
+
 // The group of a model, from the first of its versions.
 function groupOfModel(model: ModelKind["model"]): string {
   return model.crd.apiVersions[0].split("/")[0];
@@ -766,6 +795,11 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // MachineHealthCheck, its object among them (SPEC-0013, P13).
   healthChecks(): KindObjects<MachineHealthCheckObject> {
     return this.#modelObjects(this.viewKinds.models.healthChecks);
+  }
+
+  // The ClusterResourceSets of the namespace, for the details of one of them (SPEC-0014, P4).
+  clusterResourceSets(): KindObjects<ClusterResourceSetObject> {
+    return this.#modelObjects(this.viewKinds.models.clusterResourceSets);
   }
 
   // The kinds of control plane that the view reads, by `group/kind`, each with its resolution, as the page of the control
@@ -940,6 +974,11 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return this.viewKinds.references === "ip-address";
   }
 
+  // Whether the name of the view is that of a ClusterResourceSet (SPEC-0014, P4), which is of no single Cluster.
+  #isOfClusterResourceSet(): boolean {
+    return this.viewKinds.references === "cluster-resource-set";
+  }
+
   // The references to a kind of pool of the claims and of the addresses of the namespace, for the details of one of them
   // and for the tree: the first to each kind, by `group/kind`, none to a kind of Cluster API, which is no pool, whatever
   // a claim names ("Safety"), as on the page (`ipAddressPageKinds`). None for another view.
@@ -1016,11 +1055,14 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // The Cluster of the view, once its store holds it: the one that the view names, or, for a view of one Machine, of
   // one MachinePool, of one MachineDeployment, of one MachineSet or of one MachineHealthCheck, the one that its object
   // names, once the objects of that kind of the namespace are read (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009,
-  // P13); none for a view of one ClusterClass (SPEC-0012, P14), for a view of one control plane (SPEC-0011, P2, P15)
-  // and for a view of one IPAddressClaim or of one IPAddress (SPEC-0015, P5), whose name a Cluster of the namespace may
-  // have too, and for a view of one MachineDrainRule, which names no Cluster (SPEC-0013, P13).
+  // P13); none for a view of one ClusterClass (SPEC-0012, P14), for a view of one control plane (SPEC-0011, P2, P15),
+  // for a view of one IPAddressClaim or of one IPAddress (SPEC-0015, P5) and for a view of one ClusterResourceSet
+  // (SPEC-0014, P4), whose name a Cluster of the namespace may have too, and for a view of one MachineDrainRule, which
+  // names no Cluster (SPEC-0013, P13).
   #own(): ClusterObject | undefined {
-    if (this.#isOfClass() || this.#isOfControlPlane() || this.#isOfIPAddress()) return undefined;
+    if (this.#isOfClass() || this.#isOfControlPlane() || this.#isOfIPAddress() || this.#isOfClusterResourceSet()) {
+      return undefined;
+    }
 
     const name = this.#isOfObject() ? this.clusterNameOf(this.namespace, this.name) : this.name;
 
@@ -1060,9 +1102,9 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // plane Machine, the threshold of its certificates and the stages of a deletion, and reads no infrastructure cluster
   // (SPEC-0008, P7). A view of one MachinePool, of one MachineDeployment or of one MachineSet reads neither: no section
   // of its details and no rule of its model takes one (SPEC-0010, "The reads"; SPEC-0009, P13). Nor does a view of one
-  // MachineHealthCheck or of one MachineDrainRule, which follow no reference (SPEC-0013, P13), nor one of one control
-  // plane, which has no Cluster of its own (SPEC-0011, P15): that of another provider finds its own kind by
-  // `#controlPlaneReference`.
+  // MachineHealthCheck or of one MachineDrainRule, which follow no reference (SPEC-0013, P13), nor one of one
+  // ClusterResourceSet (SPEC-0014, P4), nor one of one control plane, which has no Cluster of its own (SPEC-0011, P15):
+  // that of another provider finds its own kind by `#controlPlaneReference`.
   #providers(field: "controlPlaneRef" | "infrastructureRef"): ProviderRead[] {
     const ofMachine = this.viewKinds.references === "machine";
 
@@ -1233,10 +1275,15 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       // The Clusters, which the models of a Machine, of a MachinePool and of a MachineDeployment take as their
       // `cluster`, as that of a MachineSet does (SPEC-0003, "What it takes and returns"), among which the index finds
       // the one that names a control plane (SPEC-0011, P2), which the model of a MachineHealthCheck takes for the
-      // pause (SPEC-0003, P11), and which the row of a ClusterClass counts (SPEC-0012, P4), and which the model of an IPAddressClaim takes too (SPEC-0015, P5): a view of one object of
-      // these kinds gives them, as the pages of these kinds do; a view of one Cluster, whose Cluster is its row, gives
-      // none.
-      ...(this.#isOfObject() || ofControlPlane || this.#isOfClass() || this.#isOfIPAddress()
+      // pause (SPEC-0003, P11), which the row of a ClusterClass counts (SPEC-0012, P4), which the model of an
+      // IPAddressClaim takes too (SPEC-0015, P5), and which a ClusterResourceSet reaches (SPEC-0014, P5): a view of one
+      // object of these kinds gives them, as the pages of these kinds do; a view of one Cluster, whose Cluster is its
+      // row, gives none.
+      ...(this.#isOfObject() ||
+      ofControlPlane ||
+      this.#isOfClass() ||
+      this.#isOfIPAddress() ||
+      this.#isOfClusterResourceSet()
         ? { clusters: this.clusters() }
         : {}),
       machines: this.#modelObjects(models.machines),
@@ -1268,6 +1315,16 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             },
           }
         : {}),
+      // The rows of a view of one ClusterResourceSet, and what the section Add-ons of a Cluster counts (SPEC-0014, P3,
+      // P4); the tree has its own, above.
+      ...(this.#isOfClusterResourceSet() || this.viewKinds.references === "cluster"
+        ? {
+            addOns: {
+              sets: this.clusterResourceSets(),
+              bindings: this.#modelObjects(models.clusterResourceSetBindings),
+            },
+          }
+        : {}),
       ...(this.#isOfIPAddress()
         ? {
             ipam: {
@@ -1291,8 +1348,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // view of one control plane of another provider, whether that is one, once a Cluster names it (SPEC-0011, P15); never
   // for a view of one Machine, of one MachinePool, of one MachineDeployment, of one MachineSet, of one
   // MachineHealthCheck or of one MachineDrainRule, which shows no row Tenant and reads no TenantControlPlane
-  // (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009, P13), nor for a view of one KubeadmControlPlane, which has no
-  // Cluster of its own (SPEC-0011, P15).
+  // (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009, P13), nor for a view of one KubeadmControlPlane or of one
+  // ClusterResourceSet, which has no Cluster of its own (SPEC-0011, P15; SPEC-0014, P4).
   #namesKamajiControlPlane(): boolean {
     if (this.#isOfObject()) return false;
 

@@ -35,6 +35,7 @@ import {
   clusterClassPageKinds,
   clusterResourceSetPageKinds,
   clusterResourceSetsKind,
+  clustersPageKinds,
   controlPlanePageKinds,
   extensionConfigPageKinds,
   extensionConfigsKind,
@@ -2001,5 +2002,43 @@ describe("the kinds of the page of the runtime extensions (SPEC-0015, What the v
 
     expect(kinds.classes).toMatchObject({ kind: "ClusterClass", store: undefined });
     expect(kinds.stores).toEqual([added.extensions]);
+  });
+});
+
+// What the page of the Clusters reads for the section Add-ons of its details (SPEC-0014, P3, "What the views read").
+describe("the kinds of the page of the Clusters", () => {
+  function served() {
+    const sets = new FakeStore(TREE_APIS.clusterResourceSets);
+    const bindings = new FakeStore(TREE_APIS.clusterResourceSetBindings);
+
+    for (const store of [sets, bindings]) host.registerApi(store.api, store);
+    return { sets, bindings };
+  }
+
+  const clusterStore = () => stores.clusters as unknown as PageStore;
+
+  it("are those of a list of the Clusters, then the ClusterResourceSets and their bindings, each once, for the details alone", () => {
+    const { sets, bindings } = served();
+    const definitions = new DefinitionReads();
+    const kinds = clustersPageKinds([cluster, cluster], clusterStore(), definitions);
+    const ofList = pageKinds([cluster, cluster], clusterStore(), definitions);
+
+    expect(kinds.stores).toEqual([...ofList.stores, sets, bindings]);
+    expect(kinds.readKinds.slice(0, -2)).toEqual(ofList.readKinds);
+    expect(kinds.readKinds.slice(-2).map((kind) => [kind.kind, kind.feeds, kind.resource])).toEqual([
+      ["ClusterResourceSet", "cluster-add-ons", "clusterresourcesets"],
+      ["ClusterResourceSetBinding", "cluster-add-ons", "clusterresourcesetbindings"],
+    ]);
+    expect([kinds.addOns?.sets.store, kinds.addOns?.bindings.store]).toEqual([sets, bindings]);
+    // The list of the overview takes none of the two (SPEC-0006, P3).
+    expect(ofList.addOns).toBeUndefined();
+    expect(ofList.stores).not.toContain(sets);
+  });
+
+  it("keep the two with no store on a cluster that does not serve them", () => {
+    const kinds = clustersPageKinds([], clusterStore(), new DefinitionReads());
+
+    expect(kinds.addOns?.sets).toMatchObject({ kind: "ClusterResourceSet", store: undefined });
+    expect(kinds.stores).toEqual(kindsOf([]).stores);
   });
 });
