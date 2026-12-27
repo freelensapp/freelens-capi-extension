@@ -5270,3 +5270,13 @@ stays:
   - Tab reaches the title before the rows, and in each row the label before the
     count. These buttons say nothing in `data-capi-opens`, as the others of the
     overview.
+- Changed by SPEC-0014, P3, with its third pull request, as its "Changes to the
+  approved specs" says, for P3. Where P3 says that the dependent stores of the
+  overview are those that the page of the Clusters reads, this holds: that page
+  reads two kinds more, the ClusterResourceSets and their bindings, for the
+  section Add-ons of the details of a Cluster, and the overview does not. The
+  details of a Cluster over the overview have the section, whose button opens
+  the page of the sets with the filter by the Cluster and has no number when
+  they take the reads of the overview; those that read the namespace of the
+  Cluster by themselves (SPEC-0004, P19, P31) read the two kinds, and have it
+  (SPEC-0014, "Notes and deviations").

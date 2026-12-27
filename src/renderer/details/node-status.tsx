@@ -11,14 +11,16 @@
 // wherever they open, over the list of the page of the Machines, in the panel in the details of the host and in the
 // tree of its Cluster (SPEC-0008, "The details", 2; P1), and in the same three places those of a MachineDeployment and
 // of a MachineSet (SPEC-0009, "The details", 2; P7), of a MachinePool (SPEC-0010, "The details", 2; P1), of a
-// KubeadmControlPlane (SPEC-0011, P5, P15) and of a ClusterClass (SPEC-0012, P7), some of them with the message of each
-// of their activities; so it stands in a module of its own, which the details of a node and those of these kinds
+// KubeadmControlPlane (SPEC-0011, P5, P15), of a ClusterClass (SPEC-0012, P7) and of a ClusterResourceSet, whose issues
+// are counted and whose last failure has a row (SPEC-0014, P6), some of them with the message of each of their
+// activities; so it stands in a module of its own, which the details of a node and those of these kinds
 // render.
 // A read of the kind of the object that failed is said in its row Freshness by the view of one object of these kinds,
 // as the details of a Cluster say theirs (SPEC-0004, P25), and by the tree in its notices alone.
 
 import { Renderer } from "@freelensapp/extensions";
 import { NOT_APPLICABLE } from "../../common/views/tree-cells";
+import { ADD_ON_DETAIL_WORDS } from "../../common/views/words";
 import { MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import {
@@ -36,6 +38,7 @@ import {
   Since,
   ToneRow,
 } from "./cluster-details-v1beta2";
+import { Age } from "./reference-sections";
 
 import type { ReactNode } from "react";
 
@@ -244,7 +247,37 @@ export function NodeStatusView({
           <Lines lines={summary.lines} links={links} />
         </DrawerItem>
       )}
-      {status.pending ? null : <IssuesRow issues={status.issues} renderMachine={renderMachine} />}
+      {/* The issues of a ClusterResourceSet, one for each resource and Cluster, counted in the place of their lines
+          (SPEC-0014, "The details of a ClusterResourceSet", 2); an issue of another form keeps its line. */}
+      {status.pending || status.issuesCounted === undefined ? null : (
+        <DrawerItem name="Issues" data-testid="capi-details-issues-counted">
+          {status.issuesCounted}
+        </DrawerItem>
+      )}
+      {status.pending ? null : (
+        <IssuesRow
+          issues={
+            status.issuesCounted === undefined
+              ? status.issues
+              : status.issues.filter((issue) => issue.form !== "resource")
+          }
+          renderMachine={renderMachine}
+        />
+      )}
+      {/* The last failure that the project reported of a ClusterResourceSet, which may be older than its state
+          (SPEC-0014, P6). */}
+      {status.pending || status.lastFailure === undefined ? null : (
+        <DrawerItem name="Last failure" data-testid="capi-details-last-failure">
+          <div>{status.lastFailure.words}</div>
+          {status.lastFailure.since === undefined ? null : (
+            <div>
+              {`${ADD_ON_DETAIL_WORDS.failureReported} `}
+              <Age since={status.lastFailure.since} />
+            </div>
+          )}
+          <p className={styles.remark}>{ADD_ON_DETAIL_WORDS.failureLogs}</p>
+        </DrawerItem>
+      )}
       {status.pending ? null : (
         <NotesRow
           notes={status.notes}

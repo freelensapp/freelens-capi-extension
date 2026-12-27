@@ -28,7 +28,9 @@
 // shows those that every view of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the
 // tree alone (SPEC-0012, P7). The nodes of an IPAddressClaim and of an IPAddress keep the place and the status of a
 // node, and show the sections Pool and Address that every view of the two kinds shares, those of
-// `ip-address-details.tsx`, after the place, in the place of the facts of their kind (SPEC-0015, P7).
+// `ip-address-details.tsx`, after the place, in the place of the facts of their kind (SPEC-0015, P7). The node of a
+// ClusterResourceSet shows those that every view of a set shares, those of `cluster-resource-set-details.tsx`, whose
+// table has the Cluster of the tree alone (SPEC-0014, "The details of a ClusterResourceSet").
 
 import { Renderer } from "@freelensapp/extensions";
 import { versionOf } from "../../common/views/objects";
@@ -45,6 +47,7 @@ import {
   Section,
   TextButton,
 } from "./cluster-details-v1beta2";
+import { NodeClusterResourceSetSections } from "./cluster-resource-set-details";
 import { NodeControlPlaneSections } from "./control-plane-details";
 import { ObjectEvents } from "./events-section";
 import { NodeIpamSections } from "./ip-address-details";
@@ -285,6 +288,8 @@ export function ObjectDetails({
   const ofCheck = details.healthCheck !== undefined && healthCheck !== undefined ? details.healthCheck : undefined;
   // The node of a ClusterClass, whose sections take nothing of the read of the tree but its row.
   const ofClass = details.clusterClass;
+  // The node of a ClusterResourceSet, the same way.
+  const ofResourceSet = details.clusterResourceSet;
 
   return (
     <div className={styles.details} data-testid="capi-node-details">
@@ -368,6 +373,15 @@ export function ObjectDetails({
             key={details.node.id}
             row={ofClass}
             templateNode={details.classTemplateNode ?? (() => undefined)}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofResourceSet !== undefined ? (
+          // Those that every view of a ClusterResourceSet shares, keyed the same way (SPEC-0014).
+          <NodeClusterResourceSetSections
+            key={details.node.id}
+            row={ofResourceSet}
             links={links}
             openNode={openNode}
             providers={providers}

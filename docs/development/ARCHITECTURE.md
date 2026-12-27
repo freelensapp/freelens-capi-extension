@@ -35,6 +35,14 @@ else:
   with a kind that is read once and not followed, the same kinds in that
   namespace alone, through stores of the extension's own class, one for each
   kind, which the host never holds (SPEC-0004, P19, P31, P34);
+- for the page of the Clusters and for a view of one Cluster with stores of its
+  own, over the overview too, and never for the overview itself, which shares
+  the other kinds of that page, the ClusterResourceSets
+  and their bindings, for one row of the details, the door of the section
+  Add-ons: they are the last of the dependent stores, so the first that the
+  budget of the watches leaves out, and no cell of the list waits for them or
+  loses its row to their refusal (SPEC-0014, P3; `clustersPageKinds` of
+  `src/renderer/reads/page-stores.ts`);
 - for the tree of a Cluster, always through stores of its own, those kinds and
   the bootstrap configs and their templates, the ClusterResourceSets and their
   bindings, and the IPAddressClaims and the IPAddresses, in the namespace of the
@@ -306,6 +314,16 @@ else:
   kind of the context, since no rule of the model of a set reads one: neither
   the MachineHealthChecks nor the KubeadmConfigs. It holds the read of the
   providers as the page of the Clusters does (SPEC-0006, P20);
+- for the details of a ClusterResourceSet whose namespace the page does not
+  read, or reads with a kind that is read once and not followed, and for its
+  panel in the details of the host where no such page is mounted, the same three
+  kinds in the namespace of the set alone, through stores of the extension's
+  own, and no other kind and no definition (SPEC-0014, P4;
+  `CLUSTER_RESOURCE_SET_VIEW_KINDS` of
+  `src/renderer/reads/cluster-namespace-read.ts`). What the details show is one
+  pure function over the row of the set, `clusterResourceSetDetailsOf` of
+  `src/common/views/cluster-resource-set-details.ts`, for the drawer, the panel
+  and the node of the tree, whose row has the Cluster of the tree alone;
 - for the page of the IP addresses, through the stores of the host, in the
   namespaces of the filter, the IPAddressClaims as the store of its list, and,
   as its dependent stores, the Clusters, for the pause of a claim, for the floor

@@ -25,13 +25,12 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // the sets as its rows, each with the Clusters that it reaches, its resources and its strategy (P1, P2, P5), in the
 // default order of P2; the search; the chip of a Cluster, with each case of the table of P3; the stores that the page
 // asks for and those that it never does ("Safety"); the four cases of SPEC-0004, P20, with the group of the kind; the
-// states that are not the happy one; the budget of the watches of the page (SPEC-0004, P19); and the minimal details with
-// their focus (SPEC-0004, P6, P13, P15). The words of each cell in each state are cases of
-// `cluster-resource-set-cells.test.ts`, and the sets of each Cluster those of `add-on-filter.test.ts`: the cases here say
-// that the page shows what they give.
-// The layout of the stub records its props and renders the parts where the host calls back into the page; the
-// subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
-// would.
+// states that are not the happy one; the budget of the watches of the page (SPEC-0004, P19); and the details with
+// their focus (SPEC-0004, P6, P13, P15), those of a set that the filter leaves out among them (SPEC-0014, P4). The
+// words of each cell in each state are cases of `cluster-resource-set-cells.test.ts`, and the sets of each Cluster
+// those of `add-on-filter.test.ts`: the cases here say that the page shows what they give. The layout of the stub
+// records its props and renders the parts where the host calls back into the page; the subscription is the host's,
+// which the stub does not run: the test drives the loads through the adapters, as the host would.
 
 type Fields = Record<string, unknown>;
 
@@ -322,6 +321,10 @@ function nameOf(address: string): HTMLButtonElement {
 
 const title = () =>
   within(screen.getByTestId("capi-cluster-resource-set-details")).getByTestId("host-drawer-title").textContent;
+
+const settle = async () => {
+  for (let turn = 0; turn < 8; turn++) await act(async () => undefined);
+};
 
 beforeEach(() => {
   host.reset();
@@ -1116,10 +1119,16 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0014,
     expect(header()).toContain(`${ORDER.length} items`);
     expect(document.querySelectorAll('[data-testid^="capi-notice-"]')).toHaveLength(0);
 
-    act(() => details.set(`${NO_STATUS}/${NO_STATUS}`));
-    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
-      `The namespace ${NO_STATUS} is not selected in the namespace filter, so the page has not read it.`,
+    // Not even in the details, which then read that namespace through stores of their own (SPEC-0014, P4).
+    const built = host.builtStores.length;
+
+    act(() => details.set(`${NO_STATUS}/any`));
+    expect(screen.getByTestId("capi-details-loading")).toBeDefined();
+    await settle();
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No ClusterResourceSet ${NO_STATUS}/any is in the namespace ${NO_STATUS}, which was read.`,
     );
+    expect(host.builtStores.length).toBeGreaterThan(built);
   });
 
   it("follows, in 70 namespaces read one by one, the kinds that fit, the ClusterResourceSets first, and names the other over the list, whose rows stay", async () => {
@@ -1150,13 +1159,13 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0014,
   });
 });
 
-describe("the minimal details (SPEC-0014, Pull requests, 2; SPEC-0004, P6, P13, P15)", () => {
+describe("the details (SPEC-0014, P4; SPEC-0004, P6, P13, P15)", () => {
   const sections = () =>
     [
       ...screen.getByTestId("capi-cluster-resource-set-details-view").querySelectorAll("[data-testid*='-section-']"),
     ].map((section) => section.getAttribute("data-testid"));
 
-  it("open from the name of a row, a button, by the address of the set, with the metadata of the host, the Status section, the Conditions and the events, last, and close on their icon", async () => {
+  it("open from the name of a row, a button, by the address of the set, with the metadata of the host, the sections of a set and the events, last, and close on their icon", async () => {
     const { details } = await opened();
     const name = nameOf(SET("apply-failed"));
 
@@ -1169,6 +1178,9 @@ describe("the minimal details (SPEC-0014, Pull requests, 2; SPEC-0004, P6, P13, 
     expect(sections()).toEqual([
       "capi-details-section-metadata",
       "capi-details-section-status",
+      "capi-details-section-selection",
+      "capi-details-section-clusters",
+      "capi-details-section-resources",
       "capi-details-section-conditions",
       "capi-details-section-events",
     ]);
@@ -1200,6 +1212,9 @@ describe("the minimal details (SPEC-0014, Pull requests, 2; SPEC-0004, P6, P13, 
     expect(sections()).toEqual([
       "capi-details-section-metadata",
       "capi-details-section-status",
+      "capi-details-section-selection",
+      "capi-details-section-clusters",
+      "capi-details-section-resources",
       "capi-details-section-events",
     ]);
   });
@@ -1225,15 +1240,44 @@ describe("the minimal details (SPEC-0014, Pull requests, 2; SPEC-0004, P6, P13, 
       SET("another"),
       `No ClusterResourceSet ${NAMESPACE}/another is in the namespace ${NAMESPACE}, which was read.`,
     ],
-    [
-      "capi-details-outside",
-      "elsewhere/another",
-      "The namespace elsewhere is not selected in the namespace filter, so the page has not read it.",
-    ],
   ])("say %s of an address that opens no set", async (id, address, words) => {
     await opened({ details: address });
 
     expect(screen.getByTestId(id).textContent).toBe(words);
+  });
+
+  it("open a set of a namespace that the filter does not select through stores of their own, of the sets, of their bindings and of the Clusters, and of no Secret and no ConfigMap (P4, Safety)", async () => {
+    const elsewhere = "elsewhere";
+    const moved: Change = (object) => ({
+      ...object,
+      metadata: { ...(object.metadata as Fields), namespace: elsewhere },
+    });
+    const { details } = await opened();
+
+    for (const [api, kind] of [
+      [APIS.clusters, "Cluster"],
+      [TREE_APIS.clusterResourceSets, "ClusterResourceSet"],
+      [TREE_APIS.clusterResourceSetBindings, "ClusterResourceSetBinding"],
+    ] as const) {
+      host.cluster.set(api.apiBase, { items: objectsOf(kind, [], moved), failures: [] });
+    }
+
+    const built = host.builtStores.length;
+
+    act(() => details.set(`${elsewhere}/missing`));
+    await settle();
+
+    expect(title()).toBe("ClusterResourceSet: missing");
+    expect(screen.getAllByTestId("capi-set-cluster-applied").map((cell) => cell.textContent)).toEqual([
+      "1 of 2",
+      "1 of 2",
+    ]);
+    expect(rowNames().sort()).toEqual(ORDER);
+
+    const kinds = (host.builtStores.slice(built) as { api: { kind: string } }[]).map(({ api }) => api.kind);
+
+    // The events are the read of the details themselves (SPEC-0017, P2).
+    expect([...new Set(kinds)].filter((kind) => kind !== "Event").sort()).toEqual([...EVERY_KIND].sort());
   });
 
   it("keep what they showed of a set that is not there any more, and say so", async () => {

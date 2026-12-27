@@ -495,8 +495,8 @@ export function saysExtensionNotFound(name: string, { states, notFoundWords = []
 }
 
 // The pages that a button of the details of a Cluster opens with the filter by that Cluster, and what their lists hold
-// (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12; SPEC-0015, P13): the
-// button says the id of the page in its attribute, with the address of the Cluster.
+// (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12; SPEC-0014, P3; SPEC-0015,
+// P13): the button says the id of the page in its attribute, with the address of the Cluster.
 const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
   ["machines", "Machines"],
   ["machine-deployments", "MachineDeployments"],
@@ -504,6 +504,7 @@ const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
   ["machine-pools", "MachinePools"],
   ["machine-health-checks", "MachineHealthChecks"],
   ["machine-drain-rules", "MachineDrainRules"],
+  ["cluster-resource-sets", "ClusterResourceSets"],
   ["ip-addresses", "IPAddressClaims"],
 ]);
 

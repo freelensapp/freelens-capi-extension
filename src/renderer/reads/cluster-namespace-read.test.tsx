@@ -3,7 +3,8 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { autorun, runInAction } from "mobx";
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { ADD_ON_CLUSTERS, ADD_ON_NAMESPACE, addOnObjects } from "../../../integration/__tests__/add-on-objects";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
@@ -67,6 +68,7 @@ import { MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
 import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1beta2";
 import {
   CLUSTER_CLASS_VIEW_KINDS,
+  CLUSTER_RESOURCE_SET_VIEW_KINDS,
   CLUSTER_VIEW_KINDS,
   ClusterNamespaceRead,
   controlPlaneViewKindsOf,
@@ -514,6 +516,9 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     const expected = [
       "Cluster",
       "ClusterClass",
+      // For the section Add-ons (SPEC-0014, P3).
+      "ClusterResourceSet",
+      "ClusterResourceSetBinding",
       "DevCluster",
       "KubeadmControlPlane",
       "Machine",
@@ -5671,5 +5676,99 @@ describe("the read of one IPAddressClaim or of one IPAddress outside the namespa
     expect([read.ipAddressClaims().key, read.ipAddresses().key]).toEqual([undefined, undefined]);
     expect(kindsOf(read)).not.toContain("AddressPool");
     stop();
+  });
+});
+
+describe("the read of one ClusterResourceSet outside the namespaces of the filter (SPEC-0014, P4)", () => {
+  const KINDS = ["Cluster", "ClusterResourceSet", "ClusterResourceSetBinding"];
+  const { a } = ADD_ON_CLUSTERS;
+  const names = (items: readonly { readonly metadata: { readonly name: string } }[] = []) =>
+    items.map((item) => item.metadata.name);
+  const namesOf = (kind: string) => names(ofKind<KubeObject>(addOnObjects(), kind));
+
+  // The host of a cluster that serves every kind that a view of the extension reads, so that a store that the read does
+  // not build is one that it chose not to build.
+  function serveAddOns(failures: Partial<Record<string, unknown[]>> = {}) {
+    const items = hostObjects(addOnObjects());
+
+    serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+    for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: ADD_ON_NAMESPACE, error })),
+      });
+    }
+  }
+
+  async function readOf(name: string, viewKinds: ViewKinds, failures?: Partial<Record<string, unknown[]>>) {
+    serveAddOns(failures);
+
+    const read = new ClusterNamespaceRead(ADD_ON_NAMESPACE, name, viewKinds);
+
+    onTestFinished(read.start());
+    await settle();
+    return read;
+  }
+
+  it("reads the sets, their bindings and the Clusters in the namespace of the set alone, each through a store of its own, and nothing else", async () => {
+    const read = await readOf("missing", CLUSTER_RESOURCE_SET_VIEW_KINDS);
+    const kinds = byKind(read);
+
+    expect([...kinds.keys()].sort()).toEqual(KINDS);
+    expect(kinds.get("ClusterResourceSet")).toBeInstanceOf(ClusterResourceSetStore);
+    expect(kinds.get("ClusterResourceSetBinding")).toBeInstanceOf(ClusterResourceSetBindingStore);
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[ADD_ON_NAMESPACE]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+    }
+    expect([...read.providerObjects().keys()]).toEqual([]);
+    expect(read.kinds().map(({ kind, feeds }) => [kind, feeds])).toEqual(
+      expect.arrayContaining([
+        ["ClusterResourceSet", "rows"],
+        ["Cluster", "add-on-clusters"],
+        ["ClusterResourceSetBinding", "add-on-bindings"],
+      ]),
+    );
+  });
+
+  it("gives the context what the page of the ClusterResourceSets gives it, also for a set with the name of a Cluster", async () => {
+    for (const name of ["missing", a]) {
+      const read = await readOf(name, CLUSTER_RESOURCE_SET_VIEW_KINDS);
+      const context = read.objects();
+
+      expect(names(read.clusterResourceSets().items), name).toEqual(namesOf("ClusterResourceSet"));
+      expect(names(context.clusters?.items), name).toEqual(namesOf("Cluster"));
+      expect(names(context.addOns?.sets.items), name).toEqual(namesOf("ClusterResourceSet"));
+      expect(names(context.addOns?.bindings.items), name).toEqual(namesOf("ClusterResourceSetBinding"));
+      // It follows no reference of a Cluster, not even of one with its name.
+      expect([...read.providerObjects().keys()], name).toEqual([]);
+      expect([...byKind(read).keys()].sort(), name).toEqual(KINDS);
+    }
+  });
+
+  it("gives a view of one Cluster the two kinds for its section Add-ons, and a view of another kind none", async () => {
+    const ofCluster = (await readOf(a, CLUSTER_VIEW_KINDS)).objects();
+
+    expect(names(ofCluster.addOns?.sets.items)).toEqual(namesOf("ClusterResourceSet"));
+    expect(names(ofCluster.addOns?.bindings.items)).toEqual(namesOf("ClusterResourceSetBinding"));
+    expect((await readOf(a, MACHINE_VIEW_KINDS)).objects().addOns).toBeUndefined();
+  });
+
+  it("holds the two kinds back from a view of one Cluster that may not read them, and the Cluster stays read", async () => {
+    const refused = new Error("Failed to load", { cause: { kind: "Status", code: 403, message: "forbidden" } });
+    const read = await readOf(a, CLUSTER_VIEW_KINDS, {
+      ClusterResourceSet: [refused],
+      ClusterResourceSetBinding: [refused],
+    });
+    const { addOns } = read.objects();
+    const readIn = (key: string | undefined) => namespaceRead(read.reads, key ?? "", ADD_ON_NAMESPACE).state;
+
+    expect([readIn(addOns?.sets.key), readIn(addOns?.bindings.key)]).toEqual(["held", "held"]);
+    expect(readIn(read.clusters().key)).toBe("read");
+    expect(names(read.clusters().items)).toContain(a);
   });
 });

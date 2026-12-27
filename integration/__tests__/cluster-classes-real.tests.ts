@@ -21,9 +21,12 @@
 // 5. each part of the section Topology of each Cluster, its version and, while an upgrade is on, its stage, against the
 //    version that its object asks and `status.versions` of it (`partsDifferences`);
 // 6. the frame sent no request but a GET, to any group, but the one of the metrics of the host (`writesOfAnyGroup`),
-//    which `TEST_PLANT_WRITE`, a label patched on the ClusterClass from the frame, makes fail.
+//    which `TEST_PLANT_WRITE`, a label patched on the ClusterClass from the frame, makes fail;
+// 7. before that check, the page of the ClusterResourceSets shows the set of the network add-on, `cni-kindnet`, applied to
+//    its Cluster, `1 of 1`, and its details the row of that Cluster with the time of the last try, against the
+//    `lastAppliedTime` of the binding, read with a jsonpath of that field alone (SPEC-0014, "In Freelens").
 //
-// The objects of the real project change as its controllers write them, so 1 to 5 read both sides again until they
+// The objects of the real project change as its controllers write them, so 1 to 5 and 7 read both sides again until they
 // agree, five minutes at most each. It writes nothing to the cluster but, planted, the label that its end removes, so it
 // runs before the sessions that change the project, which are the last of the real tier.
 
@@ -36,6 +39,13 @@ import {
   readClassTables,
   readClusterClassRow,
 } from "./cluster-classes-page";
+import {
+  CLUSTER_RESOURCE_SET_DRAWER,
+  clusterResourceSetRows,
+  openClusterResourceSetsPage,
+  readClusterResourceSetDetails,
+  readSetTables,
+} from "./cluster-resource-sets-page";
 import { openClusterDetails, readTopology } from "./cluster-topology-page";
 import {
   appReady,
@@ -48,6 +58,7 @@ import {
 } from "./extension-helpers";
 import { LIST_HEAD } from "./list-search";
 import {
+  ageBounds,
   CLASS_REFERENCES_PATH,
   clusterClassDifferences,
   clustersOfClass,
@@ -82,6 +93,11 @@ const MP = "freelens-capi-mp";
 // The kinds that the scripts read, each at the version that the views read.
 const CLUSTER = "clusters.v1beta2.cluster.x-k8s.io";
 const CLUSTER_CLASS = "clusterclasses.v1beta2.cluster.x-k8s.io";
+const SET_BINDING = "clusterresourcesetbindings.v1beta2.addons.cluster.x-k8s.io";
+// The set of the real project, which applies the network add-on of the one workload cluster with its label (TESTING.md,
+// "The real project"), and the seconds by which the clocks of the cluster and of the machine of the session may differ.
+const NETWORK_ADD_ON = "cni-kindnet";
+const CLOCKS_SECONDS = 60;
 // The kinds of the parts of a topology, each with the path of the name under which the section Topology shows it, that
 // of the object of the control plane and that of the entry of the workers, which the project writes as a label
 // (cluster-api:api/core/v1beta2/common_types.go:37, 69), and the path of the version that the object asks.
@@ -354,6 +370,53 @@ describe.skipIf(project === undefined)("the ClusterClass of the real project, ag
       expect(await opened().session.errors()).toEqual([]);
     },
     7 * 60 * 1000,
+  );
+
+  it(
+    "shows the ClusterResourceSet of the network add-on applied to its Cluster, 1 of 1, with the time of the last try that a jsonpath of its binding reads (7; SPEC-0014)",
+    async () => {
+      const { frame } = opened();
+      const page = await openClusterResourceSetsPage(frame);
+
+      await expect
+        .poll(
+          async () =>
+            (await clusterResourceSetRows(page)).map(({ name, namespace, clusters }) => [namespace, name, clusters]),
+          settleTimeout,
+        )
+        .toEqual([[NAMESPACE, NETWORK_ADD_ON, "1 of 1"]]);
+
+      await openClusterResourceSetsPage(frame, { details: `${NAMESPACE}/${NETWORK_ADD_ON}` });
+      await readClusterResourceSetDetails(frame, NETWORK_ADD_ON);
+      await expect
+        .poll(async () => {
+          const written = jsonpath(
+            ["get", SET_BINDING, MD, "--namespace", NAMESPACE],
+            `{.spec.bindings[?(@.clusterResourceSetName=="${NETWORK_ADD_ON}")].resources[0].lastAppliedTime}`,
+          ).trim();
+          const { clusters } = await readSetTables(
+            frame.getByTestId(CLUSTER_RESOURCE_SET_DRAWER),
+            `the details of the ClusterResourceSet ${NETWORK_ADD_ON}`,
+          );
+          const since = (Date.now() - Date.parse(written)) / 1000;
+
+          return clusters.map(({ name, reached, applied, lastTry }) => {
+            const [from, to] = ageBounds(lastTry) ?? [Number.NaN, Number.NaN];
+            const agrees = from - CLOCKS_SECONDS <= since && since < to + CLOCKS_SECONDS;
+
+            return [
+              name,
+              reached,
+              applied,
+              agrees ? "" : `Last try is "${lastTry}", and the binding says "${written}"`,
+            ];
+          });
+        }, settleTimeout)
+        .toEqual([[MD, "Selected", "1 of 1", ""]]);
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    // The two polls, five minutes at most each, and their last readings.
+    12 * 60 * 1000,
   );
 
   it.runIf(process.env.TEST_PLANT_WRITE)(

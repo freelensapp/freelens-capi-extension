@@ -219,6 +219,9 @@ export type KindFeeds =
   // The ClusterResourceSetBindings as the context of the ClusterResourceSets of their page (SPEC-0014, P5, P6): what
   // each set applied, for its Clusters column, its health and its chip.
   | "add-on-bindings"
+  // The ClusterResourceSets and their bindings as the details of a Cluster read them, on its page, in its panel and out
+  // of the filter (SPEC-0014, P3): the door of the section Add-ons alone, no cell of the list and no model of a Cluster.
+  | "cluster-add-ons"
   // The Clusters and the Machines of the page of the providers (SPEC-0016, P13): the Clusters that each provider serves,
   // the Machines for those of the bootstrap providers alone.
   | "provider-clusters"
@@ -803,6 +806,7 @@ const FEEDS_WORDS: Record<
     | "rule-machines"
     | "add-on-clusters"
     | "add-on-bindings"
+    | "cluster-add-ons"
     | "provider-clusters"
     | "provider-machines"
     | "events"
@@ -917,6 +921,9 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the Clusters column of the ${noun} of those namespaces reads N/A, and a resource missing or not applied counts in every Cluster that a binding names.`;
     case "add-on-bindings":
       return `Until they can be read, the Clusters column of the ${noun} of those namespaces reads N/A, and their health rests on ResourcesApplied alone.`;
+    // SPEC-0014, P3: the section Add-ons of the details of a Cluster.
+    case "cluster-add-ons":
+      return `Until they can be read, the details of the ${noun} of those namespaces show their ClusterResourceSets with no number.`;
     case "provider-clusters":
       return "Until they can be read, the Clusters that each provider serves are not counted.";
     // SPEC-0015, "The states that are not the happy one", Partial: "Used by" alone reads them.

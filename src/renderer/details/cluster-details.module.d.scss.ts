@@ -48,6 +48,11 @@ declare const classNames: {
   readonly revision: "revision";
   readonly version: "version";
   readonly machines: "machines";
+  readonly setClusters: "setClusters";
+  readonly reached: "reached";
+  readonly applied: "applied";
+  readonly lastTry: "lastTry";
+  readonly setResources: "setResources";
   readonly providerRows: "providerRows";
   readonly wide: "wide";
   readonly middle: "middle";

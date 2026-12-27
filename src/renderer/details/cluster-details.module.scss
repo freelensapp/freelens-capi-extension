@@ -443,6 +443,65 @@ div.remark:not(:last-child) {
   }
 }
 
+// The table of the Clusters of a ClusterResourceSet (SPEC-0014, P5), in that box. A row takes the lines that its names and
+// its words need, and no word is cut; the resources of a Cluster stand in a row of their own, one cell over the width of
+// the table, under the row of the Cluster. The `min-width` is the floor under which the box scrolls, the smallest widths
+// of its columns, summed. The numbers, in em of the font of the table, 14 px, share the 47em that the details open with;
+// they are worked out, and wait for their own measure in the running app.
+.table.setClusters {
+  min-width: 31em;
+
+  :global(.TableCell) {
+    align-items: flex-start;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+
+    > div {
+      min-width: 0;
+    }
+
+    button {
+      text-align: start;
+    }
+  }
+
+  // The name of a Cluster, with the link to its tree, on two lines at the smallest.
+  :global(.TableCell).partName {
+    flex: 2 1 12em;
+    min-width: 8em;
+  }
+
+  // 8em holds "No longer" and "Selected", and what follows from them wraps under them.
+  :global(.TableCell).reached {
+    flex: 1 1 11em;
+    min-width: 8em;
+  }
+
+  // 9em holds "Nothing recorded" on two lines, and why under it.
+  :global(.TableCell).applied {
+    flex: 1 1 13em;
+    min-width: 9em;
+  }
+
+  // 6em holds the title, "Last try", and an age such as "23h59m".
+  :global(.TableCell).lastTry {
+    flex: 0 0 6em;
+  }
+
+  :global(.TableCell).setResources {
+    flex: 1 1 100%;
+    padding-top: 0;
+    padding-left: 2em;
+  }
+
+  // The state and the age of a resource, each a box of the line that cuts what overflows, stand at its middle, as in
+  // the values of the details above: on the baseline they rise above the name beside them.
+  :global(.TableCell).setResources .whole > div {
+    vertical-align: middle;
+  }
+}
+
 // The tables of the details of a provider (SPEC-0016, "The details", 2 and 4 to 6), each in that box, over three widths
 // of a column. A row takes the lines that its names need, and no word is cut: the names break between their words, and a
 // text with its tooltip, which the host keeps on one line, wraps as the rest. The `min-width` of a table is the floor

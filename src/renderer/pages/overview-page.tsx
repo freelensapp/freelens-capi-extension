@@ -1160,7 +1160,7 @@ interface OverviewProps {
 
 const Overview = observer(({ clusterStore, details, showParam, extension, queue }: OverviewProps) => {
   const [model] = useState(() => new OverviewModel(clusterStore, queue));
-  const [source] = useState(() => new PageSource(model));
+  const [source] = useState(() => new PageSource(model, pageKinds));
   const [tick, setTick] = useState(0);
   const [allReasons, setAllReasons] = useState(false);
   const [focusFilter, setFocusFilter] = useState<string | undefined>(undefined);

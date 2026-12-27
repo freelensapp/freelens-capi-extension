@@ -17,7 +17,7 @@ import {
 import { CAPTURE } from "../../../test/fixture-sets";
 import { providersOf, READ_NO_DEPLOYMENT, source } from "../../../test/provider-sources";
 import { treeSourceOf } from "../../../test/tree-sources";
-import { rowCells } from "./cluster-resource-set-cells";
+import { lastFailureOf, rowCells } from "./cluster-resource-set-cells";
 import { clusterResourceSetRowOf, indexContext, StatusMemo } from "./context";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
@@ -402,5 +402,26 @@ describe("the search (P2)", () => {
 
     expect(loading.pending).toBe(true);
     expect(loading.search).toEqual([a, b, "network-manifests", "storage-manifests", "ApplyOnce"]);
+  });
+});
+
+describe("the last failure of a set (SPEC-0014, P6)", () => {
+  const DEPRECATED = { code: "deprecated-reason", type: "ResourcesApplied", reason: "ApplyFailed" } as const;
+  const TIME = { state: "accepted", text: "2025-12-31T23:00:00Z", instant: Date.UTC(2025, 11, 31, 23) } as const;
+  const failureOf = (note: object) =>
+    lastFailureOf({ notes: [note] } as unknown as Parameters<typeof lastFailureOf>[0]);
+
+  it("is the note of the model, with its words and since when", () => {
+    expect(failureOf({ ...DEPRECATED, time: TIME })).toEqual({
+      reason: "ApplyFailed",
+      words: "A resource could not be applied to a workload cluster",
+      since: { state: "written", text: TIME.text },
+    });
+  });
+
+  it("is none with no note, for another condition and for a reason that has no words", () => {
+    expect(lastFailureOf({ notes: [] })).toBeUndefined();
+    expect(failureOf({ ...DEPRECATED, type: "Ready", time: TIME })).toBeUndefined();
+    expect(failureOf({ ...DEPRECATED, reason: "MachineCreationFailed", time: TIME })).toBeUndefined();
   });
 });

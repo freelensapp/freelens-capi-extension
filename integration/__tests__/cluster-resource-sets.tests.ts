@@ -15,22 +15,33 @@
 // 2. the sort by Clusters, the least complete first, and the search by "Degraded" and by the name of a Cluster (P2);
 // 3. the chip of a Cluster, from the address of the page: the sets that select the Cluster and those that its binding
 //    names (P3, P5);
-// 4. the drawer of a set, opened by its name: its metadata, Status, Conditions and events, each once, with the health and
-//    what it rests on ("Pull requests", 2; SPEC-0017, P7);
-// 5. last, "Safety": no request of the frame that is not a GET, none that reads a Secret or a ConfigMap, which the sets
-//    name, none at `v1beta1`, and none for a KubeadmConfig or for a template of the kubeadm providers. No text of the
-//    page or of the drawer that steps 1 and 4 read holds the message of a deprecated condition or the hash of a binding.
+// 4. the drawer of a set, opened by its name, of `missing`, `apply-failed`, `unreadable` and `stale`: every section once
+//    and in its order, the events last, the issues counted, the last failure, the selector and the strategy, each row of
+//    the table of the Clusters with the lines of its resources, their ages and their tooltips, the Clusters not selected
+//    and the count of each resource ("The details", P5 to P8; SPEC-0017, P7);
+// 5. the doors of the details of `complete`: the name of a Cluster opens its details, and "tree" the node of the set in
+//    the tree of that Cluster, with the same sections on the row of that Cluster alone and no other door to a tree (P5);
+// 6. the filter, from the details of a Cluster: the section Add-ons opens the page with the chip, its rows are the sets
+//    that the door counted, the chip goes away; and an address that names no Cluster (P3);
+// 7. the panel in the details of the host of a set, with the same sections but the metadata and the events, from stores of
+//    its own, as the filter of the host does not select its namespace (P4);
+// 8. last, "Safety": no request of the frame that is not a GET, none that reads a Secret or a ConfigMap, which the sets
+//    name, none at `v1beta1`, and none for a KubeadmConfig or for a template of the kubeadm providers while the frame
+//    shows the page or a set in the details of the host: the tree of step 5 reads them. No text of a set that the steps
+//    read holds the message of a deprecated condition or the hash of a binding.
 //
-// The third pull request of the spec adds the details section by section, the section Add-ons of a Cluster and case 2.
+// Its planted runs: TEST_PLANT_SETS_ROW expects another strategy in a row, which step 1 sees; TEST_PLANT_SETS_DETAILS
+// expects that `apply-failed` is not applied in the other Cluster, which step 4 sees; TEST_PLANT_SETS_TREE expects at
+// the node of step 5 what the page shows, every Cluster; TEST_PLANT_SETS_ADD_ONS expects one set more behind the door
+// of step 6; TEST_PLANT_SETS_PANEL expects the metadata in the panel of step 7; and, each a branch of step 8, which
+// fails on its own assertion, TEST_PLANT_WRITE patches a label of a set from the frame; TEST_PLANT_SECRET_READ lists
+// the Secrets of the namespace of the session; TEST_PLANT_CONFIG_MAP_READ its ConfigMaps; TEST_PLANT_V1BETA1_READ its
+// ClusterResourceSets at `v1beta1`; and TEST_PLANT_CONFIG_READ its KubeadmConfigs. That namespace holds no
+// KubeadmConfig, and no Secret of the project.
 //
-// Its planted runs: TEST_PLANT_SETS_ROW expects another strategy in a row, which step 1 sees; and, each a branch of step
-// 5, which fails on its own assertion, TEST_PLANT_WRITE patches a label of a set from the frame; TEST_PLANT_SECRET_READ
-// lists the Secrets of the namespace of the session; TEST_PLANT_CONFIG_MAP_READ its ConfigMaps;
-// TEST_PLANT_V1BETA1_READ its ClusterResourceSets at `v1beta1`; and TEST_PLANT_CONFIG_READ its KubeadmConfigs. That
-// namespace holds no KubeadmConfig, and no Secret of the project.
-//
-// With TEST_SCREENSHOTS_DIR it takes three screenshots, the list, the chip and the drawer, in the theme of the profile,
-// which TEST_THEME and TEST_THEME_VARIANT check: a run for each theme gives both.
+// With TEST_SCREENSHOTS_DIR it takes screenshots of the list, the chip, two drawers, the section Add-ons of a Cluster,
+// the node of a set in the tree and the panel in the details of the host, in the theme of the profile, which TEST_THEME
+// and TEST_THEME_VARIANT check: a run for each theme gives both.
 //
 // The end of the session, also when a step failed, takes the finalizers off its objects, one of which is deleting, deletes
 // the namespace, and checks that it is gone.
@@ -39,15 +50,24 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { ADD_ON_CLUSTERS, ADD_ON_NAMESPACE, ADD_ON_SETS, addOnObjects } from "./add-on-objects";
 import {
+  addOnsDoorWords,
+  CLUSTER_RESOURCE_SET_NODE_SECTIONS,
+  CLUSTER_RESOURCE_SET_PANEL_SECTIONS,
+  CLUSTER_RESOURCE_SET_SECTIONS,
   clustersSortProblems,
   expectedClusterResourceSets,
+  inTheTreeOf,
   keptSetsProblems,
   neverShownProblems,
+  STRATEGY_TOOLTIPS,
   setDetailsProblems,
   setListProblems,
   setsRequestProblems,
+  setTablesProblems,
 } from "./cluster-resource-sets-checks";
 import {
+  ADD_ONS_DOOR,
+  ADD_ONS_SECTION,
   CLUSTER_RESOURCE_SET_COLUMNS,
   CLUSTER_RESOURCE_SETS_CHIP,
   CLUSTER_RESOURCE_SETS_PAGE,
@@ -55,8 +75,13 @@ import {
   clusterResourceSetCell,
   clusterResourceSetDrawer,
   clusterResourceSetRows,
+  clusterResourceSetsAddress,
   openClusterResourceSetsPage,
   readClusterResourceSetDetails,
+  readSetSections,
+  readSetTables,
+  setClusterRow,
+  setResourceLine,
 } from "./cluster-resource-sets-page";
 import {
   appReady,
@@ -64,6 +89,7 @@ import {
   disconnectKindCluster,
   expectNoKamajiExtension,
   extensionPageAddress,
+  hostLists,
   installExtension,
   navigateCluster,
   openKindCluster,
@@ -74,9 +100,9 @@ import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pag
 import { searchList } from "./list-page";
 import { LIST_HEAD } from "./list-search";
 import { expandRootEntry } from "./pre-review-walk";
-import { requestsBetween } from "./request-checks";
+import { requestsBetween, requestsWithin } from "./request-checks";
 import { checkTheme, makeScreenshotsFolder, screenshotsFolder, settle, shoot } from "./theme-shots";
-import { titleOf, tooltipLines, until } from "./tree-page";
+import { titleOf, tooltipLines, detailsOf as treeDetailsOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -105,6 +131,11 @@ function expectedSet(name: SetName): ExpectedClusterResourceSet {
 
 const addressOf = (name: string) => `${ADD_ON_NAMESPACE}/${name}`;
 
+// The node of a set in the tree of a Cluster, as the parameter `details` of the page of the tree and the doors name it.
+const nodeOf = (name: string) => `addons.cluster.x-k8s.io/ClusterResourceSet/${name}`;
+
+const CLUSTERS_ADDRESS = extensionPageAddress("clusters");
+
 async function open(): Promise<DefinitionsSession | undefined> {
   try {
     return await openDefinitions();
@@ -127,10 +158,82 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
   // The moment from which the frame shows a page of the extension: the host may show before it the page that it restored
   // as the cluster opened, whose requests are its own.
   let from = Number.POSITIVE_INFINITY;
+  // The moment at which the objects were applied, from which the ages of the details count.
+  let applied = Number.NaN;
+  // The windows in which the frame shows the page of the ClusterResourceSets, or a set in the details of the host: the
+  // requests for the kubeadm kinds are read in them, since the tree of a Cluster reads those kinds.
+  const setWindows: { from: number; to?: number }[] = [];
 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) throw new Error("The cluster is not open");
     return { session, frame };
+  }
+
+  // A window opens before the frame goes to a view that must read no kubeadm kind, so that the lists that it sends as it
+  // mounts are in it, and closes before the session takes the frame elsewhere.
+  function showsSets() {
+    if (setWindows.length === 0 || setWindows.at(-1)?.to !== undefined) setWindows.push({ from: Date.now() });
+  }
+
+  function leavesSets() {
+    const last = setWindows.at(-1);
+
+    if (last !== undefined) last.to ??= Date.now();
+  }
+
+  // The seconds since the objects were applied, which the ages of the details may have more than when they were written.
+  const sinceApplied = () => (Date.now() - applied) / 1000;
+
+  // The page and the parameters of the address of the frame that hold a value.
+  function shownAddress(): { page: string; params: Record<string, string> } {
+    const url = new URL(opened().frame.url());
+
+    return {
+      page: url.pathname,
+      params: Object.fromEntries([...url.searchParams].filter(([, value]) => value !== "")),
+    };
+  }
+
+  // What differs in the sections and in the tables of a view of a set, and what it shows that no view may show.
+  async function viewProblems(
+    view: Locator,
+    what: string,
+    expected: ExpectedClusterResourceSet,
+    sections: readonly string[],
+  ) {
+    const read = await readSetSections(view, what);
+
+    return [
+      ...setDetailsProblems(read, expected, sections),
+      ...setTablesProblems(await readSetTables(view, what), expected, sinceApplied()),
+      ...neverShownProblems(what, (await view.textContent()) ?? ""),
+    ];
+  }
+
+  // Closes the drawer of the page, and waits until it is gone.
+  async function closeSet(name: string) {
+    const drawer = clusterResourceSetDrawer(opened().frame);
+
+    await drawer.getByTestId("capi-cluster-resource-set-details-close").click();
+    await until(`the details of ${name} to close`, async () => (await titleOf(drawer)) === null);
+  }
+
+  // The details of a Cluster over the page of the Clusters, by their address, with its section Add-ons counted.
+  async function addOnsOfCluster(name: string): Promise<Locator> {
+    const { frame } = opened();
+    const drawer = frame.getByTestId("capi-cluster-details");
+
+    leavesSets();
+    await navigateCluster(frame, `${CLUSTERS_ADDRESS}?${new URLSearchParams({ details: addressOf(name) })}`);
+    await until(`the details of the Cluster ${name}`, async () => (await titleOf(drawer)) === `Cluster: ${name}`);
+
+    const door = drawer.getByTestId(ADD_ONS_SECTION).getByTestId(ADD_ONS_DOOR);
+
+    // The door has no number while the two kinds load (P3).
+    await until(`the section Add-ons of the Cluster ${name} to count its sets`, async () =>
+      /^\d/.test(((await door.textContent()) ?? "").trim()),
+    );
+    return door;
   }
 
   // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helpers that
@@ -159,6 +262,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
   beforeAll(async () => {
     // What a run that was killed left goes first.
     removeObjects(cluster, ADD_ON_NAMESPACE);
+    applied = Date.now();
     applyObjects(cluster, ADD_ON_NAMESPACE, OBJECTS);
 
     session = await connectApp();
@@ -172,6 +276,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
     await frame.getByTestId("capi-clusters-page").waitFor(viewTimeout);
     await selectNamespaces(frame, [ADD_ON_NAMESPACE]);
     from = Date.now();
+    showsSets();
     if (screenshotsFolder() !== undefined) makeScreenshotsFolder();
     // Once, before a drawer is open, so that no click on the sidebar is one outside a drawer.
     await expandRootEntry(frame);
@@ -346,22 +451,225 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
   );
 
   it(
-    "step 4: a name opens the details of its set, with the metadata, the Status, the Conditions and the events, each once ('Pull requests', 2; SPEC-0017, P7)",
+    "step 4: a name opens the details of its set, with every section once, and shows of missing, apply-failed, unreadable and stale the issues counted, the last failure, the selection, each Cluster with its resources and their ages, and the count of each resource (The details, P5 to P8; SPEC-0017, P7)",
     async () => {
       const { session, frame } = opened();
       const page = await openClusterResourceSetsPage(frame);
       const drawer = clusterResourceSetDrawer(frame);
 
-      for (const name of ["missing", "apply-failed"] as const) {
+      for (const name of ["missing", "apply-failed", "unreadable", "stale"] as const) {
         await clusterResourceSetCell(page, addressOf(name), "name").locator("button").click(viewTimeout);
+        // The title of the set before its sections, so that none of the set before it is read.
+        await readClusterResourceSetDetails(frame, name);
 
-        const read = await readClusterResourceSetDetails(frame, name);
+        const what = `the details of ${name}`;
+        const view = drawer.getByTestId("capi-cluster-resource-set-details-view");
+        const set = expectedSet(name);
+        const expected =
+          process.env.TEST_PLANT_SETS_DETAILS && name === "apply-failed"
+            ? { ...set, tables: { ...set.tables, clusters: [...set.tables.clusters].reverse() } }
+            : set;
 
-        expect(setDetailsProblems(read, expectedSet(name))).toEqual([]);
-        expect(neverShownProblems(`the details of ${name}`, (await drawer.textContent()) ?? "")).toEqual([]);
+        expect(await viewProblems(view, what, expected, CLUSTER_RESOURCE_SET_SECTIONS)).toEqual([]);
+
+        // The tooltip of the strategy, and of the first line of each state that has one.
+        const tables = await readSetTables(view, what);
+        const [word] = set.tables.strategy;
+        const seen = new Set<string>();
+
+        expect(
+          await tooltipLines(frame, session.window, view.getByTestId("capi-cluster-resource-set-strategy-words")),
+          `the tooltip of the strategy of ${name}`,
+        ).toEqual(STRATEGY_TOOLTIPS[word]);
+        for (const row of set.tables.clusters) {
+          for (const { resource, tooltip } of row.lines) {
+            if (tooltip === undefined || seen.has(tooltip)) continue;
+            seen.add(tooltip);
+            expect(
+              await tooltipLines(
+                frame,
+                session.window,
+                setResourceLine(view, tables, row.name, resource).getByTestId("capi-set-resource-state"),
+              ),
+              `the tooltip of ${resource} on ${row.name} in ${what}`,
+            ).toEqual([tooltip]);
+          }
+        }
+        expect(seen.size, `the tooltips of the resources of ${name}`).toBeGreaterThan(0);
         if (name === "missing") await shot("cluster-resource-sets-details.png");
-        await drawer.getByTestId("capi-cluster-resource-set-details-close").click();
-        await until(`the details of ${name} to close`, async () => (await titleOf(drawer)) === null);
+        if (name === "stale") await shot("cluster-resource-sets-details-stale.png");
+        await closeSet(name);
+      }
+      expect(await session.newErrors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 5: from the details of complete the name of a Cluster opens its details, and 'tree' the node of the set in the tree of that Cluster, with the same sections on its row alone (P5)",
+    async () => {
+      const { session, frame } = opened();
+      const { a } = ADD_ON_CLUSTERS;
+      const set = expectedSet("complete");
+      const what = "the details of complete";
+      const doors = [`cluster:${addressOf(a)}`, `node:${nodeOf("complete")}`];
+      const open = async () => {
+        await openClusterResourceSetsPage(frame, { details: addressOf("complete") });
+        await readClusterResourceSetDetails(frame, "complete");
+        return clusterResourceSetDrawer(frame).getByTestId("capi-cluster-resource-set-details-view");
+      };
+      const view = await open();
+
+      expect(await viewProblems(view, what, set, CLUSTER_RESOURCE_SET_SECTIONS)).toEqual([]);
+
+      const tables = await readSetTables(view, what);
+
+      expect(tables.clusters.find((row) => row.name === a)?.opens, `the doors of ${a}`).toEqual(doors);
+
+      // The name of the Cluster: its details over the page of the Clusters.
+      const clusterDetails = frame.getByTestId("capi-cluster-details");
+
+      leavesSets();
+      await setClusterRow(view, a).locator(`[data-capi-opens="${doors[0]}"]`).click(viewTimeout);
+      await until(`the details of the Cluster ${a}`, async () => (await titleOf(clusterDetails)) === `Cluster: ${a}`);
+      expect(shownAddress()).toEqual({ page: CLUSTERS_ADDRESS, params: { details: addressOf(a) } });
+
+      // "tree": the node of the set in the tree of that Cluster.
+      showsSets();
+
+      const again = await open();
+
+      leavesSets();
+      await setClusterRow(again, a).locator(`[data-capi-opens="${doors[1]}"]`).click(viewTimeout);
+
+      const node = treeDetailsOf(frame);
+
+      await until(
+        `the details of the node of complete in the tree of ${a}`,
+        async () => (await titleOf(node)) === "ClusterResourceSet: complete",
+      );
+      expect(shownAddress()).toEqual({
+        page: extensionPageAddress("cluster-tree"),
+        params: { cluster: addressOf(a), details: nodeOf("complete") },
+      });
+
+      const inTree = `the node of complete in the tree of ${a}`;
+
+      expect(
+        await viewProblems(
+          node,
+          inTree,
+          process.env.TEST_PLANT_SETS_TREE ? set : inTheTreeOf(set, a),
+          CLUSTER_RESOURCE_SET_NODE_SECTIONS,
+        ),
+      ).toEqual([]);
+
+      const [row] = (await readSetTables(node, inTree)).clusters;
+
+      // The name selects the root of the tree; there is no other door.
+      expect(row.opens, "the doors of the one row of the node").toEqual([`node:cluster.x-k8s.io/Cluster/${a}`]);
+      await shot("cluster-resource-sets-tree-node.png");
+      expect(await session.newErrors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 6: the section Add-ons of a Cluster opens the page with its chip and the sets that it counted, the chip goes away, and an address that names no Cluster says so (P3)",
+    async () => {
+      const { session, frame } = opened();
+
+      for (const name of [ADD_ON_CLUSTERS.c, ADD_ON_CLUSTERS.a]) {
+        const own = EXPECTED.filter((set) => set.of.includes(name));
+        const door = await addOnsOfCluster(name);
+        const count = own.length + (process.env.TEST_PLANT_SETS_ADD_ONS ? 1 : 0);
+
+        expect((await door.textContent())?.trim(), `the door of ${name}`).toBe(addOnsDoorWords(count));
+        expect(await door.getAttribute("data-capi-opens")).toBe(`cluster-resource-sets:${addressOf(name)}`);
+        if (name === ADD_ON_CLUSTERS.a) {
+          await door.scrollIntoViewIfNeeded(viewTimeout);
+          await shot("cluster-resource-sets-add-ons.png");
+        }
+        showsSets();
+        await door.click(viewTimeout);
+
+        const page = frame.getByTestId("capi-cluster-resource-sets-page");
+        const chip = frame.getByTestId(CLUSTER_RESOURCE_SETS_CHIP);
+
+        await until(
+          `the chip of the Cluster ${name}`,
+          async () => (await chip.getAttribute("aria-label")) === `Remove the filter by Cluster ${name}`,
+        );
+        expect(shownAddress()).toEqual({
+          page: extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE),
+          params: { cluster: addressOf(name) },
+        });
+        await keeps(page, `the sets behind the door of ${name}`, own);
+        await chip.click(viewTimeout);
+        await until(`the chip of ${name} to go away`, async () => (await chip.count()) === 0);
+        await keeps(page, `every set once the chip of ${name} is gone`, EXPECTED);
+        expect(shownAddress().params).toEqual({});
+      }
+
+      // A value that is no address, and an address that no Cluster has.
+      const page = frame.getByTestId("capi-cluster-resource-sets-page");
+
+      for (const [value, id, words] of [
+        [
+          ADD_ON_CLUSTERS.a,
+          "filter-invalid",
+          `The address names no Cluster: the value of cluster is "${ADD_ON_CLUSTERS.a}", which is not <namespace>/<name>.`,
+        ],
+        [addressOf("add-on-gone"), "empty", `No ClusterResourceSets of add-on-gone in ${ADD_ON_NAMESPACE}`],
+      ] as const) {
+        await navigateCluster(frame, clusterResourceSetsAddress({ cluster: value }));
+
+        const shown = page.getByTestId(`capi-cluster-resource-sets-${id}`);
+
+        await shown.waitFor(viewTimeout);
+        await expect.poll(async () => (await shown.textContent())?.trim(), viewTimeout).toBe(words);
+        expect(await clusterResourceSetAddresses(page)).toEqual([]);
+      }
+      expect(await session.newErrors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 7: the details of the host of a set hold the panel, with the sections of its details but the metadata and the events, from stores of its own (P4; SPEC-0004, P16)",
+    async () => {
+      const { session, frame } = opened();
+      const name = "apply-failed";
+      const hostDetails = frame.locator(".KubeObjectDetails");
+      const panel = hostDetails.getByTestId("capi-cluster-resource-set-details-view");
+      const selfLink = `/apis/addons.cluster.x-k8s.io/v1beta2/namespaces/${ADD_ON_NAMESPACE}/clusterresourcesets/${name}`;
+
+      showsSets();
+      try {
+        // The list of the host with `default` alone selected, so that no list reads the namespace of the set.
+        await selectNamespaces(frame, ["default"]);
+        await hostLists(frame, { group: "addons.cluster.x-k8s.io", plural: "clusterresourcesets" }, "default", []);
+        await navigateCluster(frame, `?kube-details=${encodeURIComponent(selfLink)}`);
+        await until(
+          `the details of the host of ${name}`,
+          async () => (await titleOf(hostDetails)) === `ClusterResourceSet: ${name}`,
+        );
+        expect(
+          await viewProblems(
+            panel,
+            `the panel of ${name}`,
+            expectedSet(name),
+            process.env.TEST_PLANT_SETS_PANEL
+              ? ["metadata", ...CLUSTER_RESOURCE_SET_PANEL_SECTIONS]
+              : CLUSTER_RESOURCE_SET_PANEL_SECTIONS,
+          ),
+        ).toEqual([]);
+        await panel.scrollIntoViewIfNeeded(viewTimeout);
+        await shot("cluster-resource-sets-panel.png");
+        await hostDetails.locator('.drawer-title [data-icon-name="close"]').click();
+        await hostDetails.waitFor({ state: "detached", ...viewTimeout });
+      } finally {
+        await selectNamespaces(frame, [ADD_ON_NAMESPACE]);
       }
       expect(await session.newErrors()).toEqual([]);
     },
@@ -379,7 +687,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
     );
   }
 
-  // The planted runs of step 5, each what its variable asks for, while the frame shows the page.
+  // The planted runs of step 8, each what its variable asks for, while the frame shows the page.
   async function plants() {
     const reads = [
       ["TEST_PLANT_SECRET_READ", "/api/v1", "secrets"],
@@ -408,22 +716,28 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
     }
   }
 
-  it("step 5: sends no request but a GET from the frame, to any group, none that reads a Secret or a ConfigMap, none at v1beta1, and none for a KubeadmConfig or for a template of the kubeadm providers (Safety)", async () => {
+  it("step 8: sends no request but a GET from the frame, to any group, none that reads a Secret or a ConfigMap, none at v1beta1, and, while it shows the page or a set in the details of the host, none for a KubeadmConfig or for a template of the kubeadm providers (Safety)", async () => {
+    showsSets();
+    await openClusterResourceSetsPage(opened().frame);
     await plants();
+    leavesSets();
 
     const requests = requestsBetween(recorder?.requests() ?? [], from);
+    const shown = requestsWithin(requests, setWindows);
     // What the page reads beside its rows, so that a check of requests that recorded none of the page says so.
     const read = ["clusterresourcesets", "clusterresourcesetbindings", "clusters"].filter((plural) =>
-      requests.some(({ url }) => new URL(url).pathname.endsWith(`/namespaces/${ADD_ON_NAMESPACE}/${plural}`)),
+      shown.some(({ url }) => new URL(url).pathname.endsWith(`/namespaces/${ADD_ON_NAMESPACE}/${plural}`)),
     );
 
-    console.log(`the check of Safety read ${requests.length} requests`);
+    console.log(
+      `the check of Safety read ${requests.length} requests, ${shown.length} of them in ${setWindows.length} windows of the page and of the panel`,
+    );
     expect(read, "the kinds of the page that the requests name").toEqual([
       "clusterresourcesets",
       "clusterresourcesetbindings",
       "clusters",
     ]);
-    expect(setsRequestProblems(requests)).toEqual([]);
+    expect(setsRequestProblems(requests, shown)).toEqual([]);
     expect(await opened().session.newErrors()).toEqual([]);
   });
 });

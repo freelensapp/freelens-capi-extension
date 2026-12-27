@@ -1148,3 +1148,14 @@ describe("the read of the providers in the details of a Cluster (SPEC-0006, P20)
     expect(details.status?.notes).toContain("The availability of the controller of cluster-api is not known.");
   });
 });
+
+describe("the section Add-ons of the details of a Cluster (SPEC-0014, P3)", () => {
+  it("is in the details, a door with no number for a view that does not read the two kinds", () => {
+    expect(detailsOf(["healthy"]).addOns).toEqual({
+      form: "door",
+      namespace: "freelens-capi-healthy",
+      cluster: "freelens-capi-healthy",
+      count: undefined,
+    });
+  });
+});

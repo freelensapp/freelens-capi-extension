@@ -47,7 +47,7 @@ import { publishPageSource } from "../reads/cluster-source";
 import { DefinitionReads } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey, storesKey } from "../reads/page-reads";
-import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
+import { clustersKind, clustersPageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
 import { headerWith, KindChip, SEARCH } from "./kind-list";
@@ -66,7 +66,7 @@ import type { KindDescriptor, Notice, ReadsState } from "../../common/views/read
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
-import type { PageKinds, PageStore, ProviderKind, ReadKind } from "../reads/page-stores";
+import type { PageKinds, PageStore, ProviderKind, pageKinds, ReadKind } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
 const {
@@ -186,7 +186,7 @@ export function providerObjectsOf(kinds: ReadonlyMap<string, ProviderKind>): Map
 
 export function contextObjectsOf(
   reads: ReadsState,
-  { context, controlPlanes, infrastructures, tenants }: PageKinds,
+  { context, controlPlanes, infrastructures, tenants, addOns }: PageKinds,
 ): ContextObjects {
   return {
     reads,
@@ -201,6 +201,8 @@ export function contextObjectsOf(
     controlPlanes: providerObjectsOf(controlPlanes),
     infrastructures: providerObjectsOf(infrastructures),
     ...(tenants === undefined ? {} : { tenants: { gate: tenants.gate, ...objectsOf(tenants) } }),
+    // For the section Add-ons of the details alone (SPEC-0014, P3); none for the overview.
+    ...(addOns === undefined ? {} : { addOns: { sets: objectsOf(addOns.sets), bindings: objectsOf(addOns.bindings) } }),
   };
 }
 
@@ -271,9 +273,12 @@ export class ListModel {
 // details, and the panel in the details of the host while the page is mounted (P16, P31).
 export class PageSource implements ClusterSource {
   readonly #model: ListModel;
+  readonly #kindsOf: typeof pageKinds;
 
-  constructor(model: ListModel) {
+  // The kinds are those of the page of the Clusters, or those that the overview gives, which reads fewer (SPEC-0006, P3).
+  constructor(model: ListModel, kindsOf: typeof pageKinds = clustersPageKinds) {
     this.#model = model;
+    this.#kindsOf = kindsOf;
   }
 
   get reads(): ReadsState {
@@ -285,7 +290,7 @@ export class PageSource implements ClusterSource {
   }
 
   #kinds(): PageKinds {
-    return pageKinds(this.#model.items, this.#model.clusterStore, this.#model.definitions);
+    return this.#kindsOf(this.#model.items, this.#model.clusterStore, this.#model.definitions);
   }
 
   clusters(): KindObjects<ClusterObject> {
@@ -508,7 +513,7 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
 
   shown.count = items.length;
 
-  const kinds = pageKinds(read, clusterStore, model.definitions);
+  const kinds = clustersPageKinds(read, clusterStore, model.definitions);
   const { referenceIds, stores } = kinds;
   // The key of the layout: the set of its stores, each by its identity, so that rows that change their order mount
   // nothing again (P19).

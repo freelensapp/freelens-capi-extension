@@ -816,6 +816,25 @@ describe("the table of the tree (P9, P13, P16)", () => {
     expect(added[1].status).toMatch(/^Applied at /);
   });
 
+  it("leaves the section Add-ons out of the details of the root, whose tree has the node Add-ons (SPEC-0014, P3)", async () => {
+    await opened(ROOT);
+
+    expect(screen.getByTestId("capi-details-section-conditions")).toBeDefined();
+    expect(rowOf("virtual:add-ons")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-section-add-ons")).toBeNull();
+  });
+
+  it("opens the details of the node of a ClusterResourceSet with the sections of its page, on the Cluster of the tree alone, whose name opens the root (SPEC-0014, The details of a ClusterResourceSet)", async () => {
+    const { params } = await opened("addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet");
+
+    expect(screen.getByTestId("capi-details-section-selection")).toBeDefined();
+    expect(screen.getByTestId("capi-cluster-resource-set-in-tree")).toBeDefined();
+    expect([...document.querySelectorAll("[data-capi-set-cluster]")]).toHaveLength(1);
+    expect(screen.queryByTestId("capi-set-cluster-tree")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("capi-set-cluster-name")).getByRole("button"));
+    expect(params.details.get()).toBe(ROOT);
+  });
+
   it("says in the tooltip of the replicas of Workers that a MachinePool of the Cluster has no Machines, as the list does", async () => {
     const name = "freelens-capi-pool-without-machines";
 

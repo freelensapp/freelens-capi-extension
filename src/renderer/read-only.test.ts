@@ -851,7 +851,8 @@ const UNREAD_BY_DRAIN_RULES =
 
 // The same rule for the page of the ClusterResourceSets (SPEC-0014, "Safety"): the page, what it takes of
 // `kind-list.tsx`, its drawer with the shell that it takes, its model, its cells, what tells the Clusters of a set and the
-// sets of a Cluster, and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a list and
+// sets of a Cluster, its details, the section Add-ons of a Cluster, and the parts of `page-stores.ts` that name the kinds of
+// the two pages that read them name no KubeadmConfig kind for a list and
 // follow no reference of a Machine or of a pool of Machines; and they read no Secret and no ConfigMap, whose kinds are
 // words of the spec of a set and never a store or an API, and no MachineHealthCheck. None of them reads the hash of a
 // binding, which no view shows (SPEC-0014, "Safety"). The stores themselves are proved by behaviour, in
@@ -860,6 +861,7 @@ const CLUSTER_RESOURCE_SET_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "cluster-resource-sets-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
   { module: join("renderer", "details", "cluster-resource-set-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "cluster-resource-set-details.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   {
     module: join("renderer", "api", "cluster-resource-set", "cluster-resource-set-v1beta2.ts"),
@@ -868,6 +870,14 @@ const CLUSTER_RESOURCE_SET_READS: readonly ModulePart[] = [
   { module: join("common", "views", "cluster-resource-set-cells.ts"), references: false },
   { module: join("common", "views", "add-on-reach.ts"), references: false },
   { module: join("common", "views", "add-on-filter.ts"), references: false },
+  { module: join("common", "views", "cluster-resource-set-details.ts"), references: false },
+  { module: join("common", "views", "cluster-add-ons.ts"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function clustersPageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function clusterResourceSetPageKinds(",

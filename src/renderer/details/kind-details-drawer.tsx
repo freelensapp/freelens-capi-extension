@@ -4,8 +4,9 @@
  */
 
 // The shell of the details of an object that its page shows from the row of its list alone, for a kind that has no view
-// of its own, or whose whole details are not there yet: the ClusterResourceSets, until the third pull request of their
-// spec (SPEC-0014, "Pull requests", 2, 3), in the frame that the drawers of the kinds share (`details-drawer.tsx`). It
+// of its own, or whose whole details are not there yet, in the frame that the drawers of the kinds share
+// (`details-drawer.tsx`). The ClusterResourceSets, the last kind that it held, have theirs since the third pull request
+// of their spec (SPEC-0014, "Pull requests", 3). It
 // holds what the address shows, the words of each state and the metadata of the host, with the owners as text
 // (SPEC-0004, P32), and the events of the object, under the line of the newest Warning and after every other section
 // (SPEC-0017, P1, P4). The sections of the kind are its children, a function of what the page showed of the object; the

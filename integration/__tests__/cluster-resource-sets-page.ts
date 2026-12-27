@@ -161,12 +161,15 @@ export async function readClusterResourceSetDetails(
   frame: Frame,
   name: string,
 ): Promise<ReadClusterResourceSetDetails> {
-  const view = await drawerDetailsOf(frame, CLUSTER_RESOURCE_SET_LIST, name);
-
-  await until(
-    `the details of the ClusterResourceSet ${name} to show no spinner`,
-    async () => (await view.locator(".Spinner").count()) === 0,
+  return readSetSections(
+    await drawerDetailsOf(frame, CLUSTER_RESOURCE_SET_LIST, name),
+    `the details of the ClusterResourceSet ${name}`,
   );
+}
+
+/** The same from a view of a set that stands anywhere, its drawer, its panel or its node, once it shows no spinner. */
+export async function readSetSections(view: Locator, what: string): Promise<ReadClusterResourceSetDetails> {
+  await settledSet(view, what);
 
   const read = await view.locator('[data-testid^="capi-details-section-"]').evaluateAll((sections) =>
     sections.map((section) => ({
@@ -180,3 +183,117 @@ export async function readClusterResourceSetDetails(
     texts: Object.fromEntries([...read].reverse().map((section) => [section.name, section.text])),
   };
 }
+
+// Waits until a view of a set shows its table of the Clusters, or the words in its place, and no spinner.
+async function settledSet(view: Locator, what: string): Promise<void> {
+  await until(
+    `${what} to show the Clusters, with no spinner`,
+    async () =>
+      (await view.getByTestId("capi-details-section-clusters").count()) === 1 &&
+      (await view.locator(".Spinner").count()) === 0,
+  );
+}
+
+/** A row of the table of the Clusters of a set, with the lines of its resources under it (P5). */
+export interface ReadSetCluster {
+  readonly name: string;
+  readonly reached: string;
+  readonly applied: string;
+  readonly lastTry: string;
+  // What each of its buttons says that it opens.
+  readonly opens: readonly string[];
+  readonly lines: readonly { readonly resource: string; readonly text: string }[];
+}
+
+/** What the sections Status, Selection, Clusters and Resources of a view of a set show; null for what is not there. */
+export interface ReadSetTables {
+  readonly issues: string | null;
+  readonly lastFailure: string | null;
+  readonly selector: string | null;
+  readonly strategy: string | null;
+  readonly clusters: readonly ReadSetCluster[];
+  readonly none: string | null;
+  readonly notSelected: string | null;
+  readonly folded: string | null;
+  readonly inTree: string | null;
+  readonly unread: string | null;
+  readonly resources: readonly { readonly resource: string; readonly text: string }[];
+}
+
+/**
+ * The tables of a view of a set, from its element. The sessions run it in the frame, through `readSetTables`, which hands
+ * it to the page as its text: it reads nothing but its argument. Its unit test reads the sections that it renders with it.
+ */
+export function setTablesIn(element: Element): ReadSetTables {
+  const textOf = (found: Element) => (found.textContent ?? "").replace(/\s+/g, " ").trim();
+  // The text of an element, of a row of the drawer its value alone, without its name beside it.
+  const one = (testId: string, inside: Element = element) => {
+    const found = inside.querySelector(`[data-testid="${testId}"]`);
+
+    return found === null ? null : textOf(found.querySelector(":scope > .value") ?? found);
+  };
+  const ofSet = (name: string) => one(`capi-cluster-resource-set-${name}`);
+  // The rows of the Clusters and the lines of the resources in the order of the document, each line of the last row of a
+  // Cluster before it.
+  const marks = [...element.querySelectorAll<HTMLElement>("[data-capi-set-cluster], [data-capi-set-resource]")];
+  const clusters: { name: string; row: Element; lines: { resource: string; text: string }[] }[] = [];
+
+  for (const mark of marks) {
+    const { capiSetCluster, capiSetResource } = mark.dataset;
+
+    if (capiSetCluster !== undefined) {
+      clusters.push({ name: capiSetCluster, row: mark.closest(".TableRow") ?? mark, lines: [] });
+    }
+    if (capiSetResource !== undefined) {
+      clusters.at(-1)?.lines.push({ resource: capiSetResource, text: textOf(mark) });
+    }
+  }
+  return {
+    issues: one("capi-details-issues-counted"),
+    lastFailure: one("capi-details-last-failure"),
+    selector: ofSet("selector"),
+    strategy: ofSet("strategy"),
+    clusters: clusters.map(({ name, row, lines }) => ({
+      name,
+      reached: one("capi-set-cluster-reached", row) ?? "",
+      applied: one("capi-set-cluster-applied", row) ?? "",
+      lastTry: one("capi-set-cluster-last-try", row) ?? "",
+      opens: [...row.querySelectorAll<HTMLElement>("[data-capi-opens]")].map((door) => door.dataset.capiOpens ?? ""),
+      lines,
+    })),
+    none: ofSet("none"),
+    notSelected: ofSet("not-selected"),
+    folded: ofSet("complete"),
+    inTree: ofSet("in-tree"),
+    unread:
+      [...element.querySelectorAll('[data-testid="capi-cluster-resource-set-unread"]')].map(textOf).join(" ") || null,
+    resources: [...element.querySelectorAll<HTMLElement>("[data-capi-set-names]")].map((resource) => ({
+      resource: resource.dataset.capiSetNames ?? "",
+      text: textOf(resource),
+    })),
+  };
+}
+
+/** The tables of a view of a set, its drawer, its panel or its node in the tree, once it shows no spinner. */
+export async function readSetTables(view: Locator, what: string): Promise<ReadSetTables> {
+  await settledSet(view, what);
+  return view.evaluate(setTablesIn);
+}
+
+/** The row of a Cluster in the table of a view of a set, by its name. */
+export function setClusterRow(view: Locator, cluster: string): Locator {
+  const mark = `[data-capi-set-cluster="${cluster}"]`;
+
+  return view.locator(`.TableRow${mark}, .TableRow:has(${mark})`);
+}
+
+/** The line of a resource under the row of a Cluster, by the places of the two in the tables that were read. */
+export function setResourceLine(view: Locator, tables: ReadSetTables, cluster: string, resource: string): Locator {
+  const lines = tables.clusters.flatMap((row) => row.lines.map((line) => `${row.name} ${line.resource}`));
+
+  return view.locator("[data-capi-set-resource]").nth(lines.indexOf(`${cluster} ${resource}`));
+}
+
+/** The section Add-ons of the details of a Cluster, and its door to the page of the ClusterResourceSets (P3). */
+export const ADD_ONS_SECTION = "capi-details-section-add-ons";
+export const ADD_ONS_DOOR = "capi-details-add-ons-cluster-resource-sets-link";

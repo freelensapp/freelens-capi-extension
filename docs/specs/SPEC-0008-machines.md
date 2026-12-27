@@ -2429,3 +2429,7 @@ in a light theme; the others ran after it ("The planted runs", above).
   ClusterClasses, on the apply made for the session of the Machines, which does
   not change. The restricted session has the cases 39 to 43 too, in its step and
   under its limit.
+- Amended by SPEC-0014, in its third pull request, for "Safety": the parts of the
+  details of a ClusterResourceSet, and the section Add-ons of the details of a
+  Cluster, come under the check of `src/renderer/read-only.test.ts` too, with
+  the same refusals as the modules of the page (SPEC-0014, "Safety", 1).

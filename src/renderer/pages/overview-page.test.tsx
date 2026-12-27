@@ -1213,6 +1213,46 @@ describe("the details over the page (P11)", () => {
   });
 });
 
+describe("the section Add-ons of the details over the page (SPEC-0014, P3)", () => {
+  it("is a door with no number, since the overview does not read the ClusterResourceSets", async () => {
+    await opened(["healthy"], param(), param("freelens-capi-healthy/freelens-capi-healthy"));
+    await runSlices();
+
+    const door = screen.getByTestId("capi-details-add-ons-cluster-resource-sets-link");
+
+    expect(door.textContent).toBe("ClusterResourceSets");
+    host.navigateExtension.mockClear();
+    fireEvent.click(door);
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["cluster-resource-sets", { cluster: "freelens-capi-healthy/freelens-capi-healthy" }],
+    ]);
+  });
+
+  it("is a door with its number for a Cluster outside the filter, whose details read the two kinds in its namespace by themselves", async () => {
+    const built = host.builtStores.length;
+
+    // The stores of the details are theirs, not of the frame.
+    onTestFinished(() => {
+      host.builtStores.splice(built);
+    });
+    for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, {
+        items: fixtureSet("healthy")
+          .filter((object) => object.kind === api.kind)
+          .map((object) => hostObject(object as unknown as Record<string, unknown>)),
+        failures: [],
+      });
+    }
+    await opened(["paused"], param(), param("freelens-capi-healthy/freelens-capi-healthy"));
+    await runSlices();
+
+    expect(screen.getByTestId("capi-details-add-ons-cluster-resource-sets-link").textContent).toBe(
+      "1 ClusterResourceSet",
+    );
+  });
+});
+
 describe("the details opened from a row of the list (P11)", () => {
   it("open from a click on a row, with no name pressed, and give the focus back on Escape to the name in that row of the list, never to the same Cluster in What is changing", async () => {
     const { details } = await opened(["healthy", "rolling-out"], param("all"));
@@ -1242,7 +1282,12 @@ describe("the details opened from a row of the list (P11)", () => {
 });
 
 describe("the reads of the page (P3, P20)", () => {
-  it("are the kinds of the list of the page of the Clusters, from the one function of page-stores.ts, and the source of the mounted page while it is mounted", async () => {
+  it("are the kinds of the list of the page of the Clusters, without those that its details alone take, and the source of the mounted page while it is mounted", async () => {
+    // The ClusterResourceSets and their bindings are the kinds that the details of the page of the Clusters count
+    // (SPEC-0014, P3), which the overview does not read (P3).
+    const addOns = [TREE_APIS.clusterResourceSets, TREE_APIS.clusterResourceSetBindings];
+
+    for (const api of addOns) host.registerApi(api, new FakeStore(api));
     await opened(["healthy"]);
 
     const overview = lastLayout().dependentStores.map((adapter) => adapter.api.apiBase);
@@ -1254,7 +1299,12 @@ describe("the reads of the page (P3, P20)", () => {
     layout.mockClear();
     render(<ClustersPage params={{}} extension={EXTENSION} />);
     await loadEvery(["freelens-capi-healthy"]);
-    expect(lastLayout().dependentStores.map((adapter) => adapter.api.apiBase)).toEqual(overview);
+
+    const ofClusters = lastLayout().dependentStores.map((adapter) => adapter.api.apiBase);
+    const added = addOns.map(({ apiBase }) => apiBase);
+
+    expect(ofClusters.filter((base) => added.includes(base))).toEqual(added);
+    expect(ofClusters.filter((base) => !added.includes(base))).toEqual(overview);
   });
 
   it("say over the parts which kinds the page read once and does not follow, past the budget of its watches, and what the user can do about it, with every part drawn (SPEC-0004, P19, P34)", async () => {

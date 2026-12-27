@@ -20,6 +20,7 @@ import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
 import { ClusterClassPanel } from "./details/cluster-class-details";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
+import { ClusterResourceSetPanel } from "./details/cluster-resource-set-details";
 import { ControlPlanePanel } from "./details/control-plane-details-drawer";
 import { ExtensionConfigPanel } from "./details/extension-config-details";
 import { IPAddressClaimPanel, IPAddressPanel } from "./details/ip-address-details";
@@ -151,6 +152,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(MachineDrainRule, {
       priority: 250,
       Details: (props) => <MachineDrainRulePanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(ClusterResourceSet, {
+      priority: 250,
+      Details: (props) => <ClusterResourceSetPanel {...props} {...viewDoors(this)} />,
     }),
     Renderer.K8sApi.detailsFor(IPAddressClaim, {
       priority: 250,
@@ -295,8 +300,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
     },
     // The page of the ClusterResourceSets, with two parameters: `cluster`, the address of the Cluster whose sets alone its
     // list shows (SPEC-0014, P3), and `details`, the address of the set whose details are open over its list (SPEC-0014,
-    // P1; SPEC-0004, P6). The door of the details of a Cluster and the panel in the details of the host come with the
-    // third pull request of the spec.
+    // P1; SPEC-0004, P6). The section Add-ons of the details of a Cluster opens it with the first.
     {
       id: CLUSTER_RESOURCE_SETS_PAGE,
       params: { cluster: "", details: "" },

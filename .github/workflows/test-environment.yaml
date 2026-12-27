@@ -28,6 +28,7 @@ on:
       - integration/fixtures/**
       - integration/__tests__/cluster-classes-page.ts
       - integration/__tests__/cluster-classes-real.tests.ts
+      - integration/__tests__/cluster-resource-sets-page.ts
       - integration/__tests__/cluster-topology-page.ts
       - integration/__tests__/cluster-tree-real.tests.ts
       - integration/__tests__/clusters-real.tests.ts

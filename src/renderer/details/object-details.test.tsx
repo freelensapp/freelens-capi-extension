@@ -21,6 +21,7 @@ import {
 import { treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, objectsOfStates } from "../../../test/view-sources";
 import { clusterClassDetailsOf } from "../../common/views/cluster-class-details";
+import { clusterResourceSetDetailsOf } from "../../common/views/cluster-resource-set-details";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
 import { madeFromOf } from "../../common/views/control-plane-details";
@@ -298,6 +299,13 @@ describe("the details of a node (P17)", () => {
                 duration: String,
               });
 
+        // And the node of a ClusterResourceSet those that every view of a set shares, its conditions among them
+        // (SPEC-0014, "The details of a ClusterResourceSet").
+        const resourceSet =
+          details.clusterResourceSet === undefined
+            ? undefined
+            : clusterResourceSetDetailsOf(details.clusterResourceSet, { clustersOfNamespace: [], inTree: true });
+
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
           "capi-node-section-place",
@@ -392,7 +400,16 @@ describe("the details of a node (P17)", () => {
                 "capi-machine-health-check-section-remediation",
                 "capi-machine-health-check-section-checks",
               ]),
+          ...(resourceSet === undefined
+            ? []
+            : [
+                "capi-details-section-status",
+                "capi-details-section-selection",
+                "capi-details-section-clusters",
+                ...(resourceSet.resources.length === 0 ? [] : ["capi-details-section-resources"]),
+              ]),
           ...(pool !== undefined ||
+          resourceSet !== undefined ||
           ofPlane !== undefined ||
           ofClass !== undefined ||
           deployment !== undefined ||
@@ -463,6 +480,10 @@ describe("the details of a node (P17)", () => {
           expect(details.status === undefined || check !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
           if (check !== undefined) checks++;
+        }
+        if (node.form === "object" && node.kind === "ClusterResourceSet") {
+          expect(details.status === undefined || resourceSet !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
         }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),

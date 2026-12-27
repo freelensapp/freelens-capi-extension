@@ -1129,3 +1129,44 @@ describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
     ).toBeLessThanOrEqual(gridMinimum - padding);
   });
 });
+
+describe("the table of the Clusters of a ClusterResourceSet in the details (SPEC-0014, P5)", () => {
+  const css = blockOf(
+    readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8"),
+    ".table.setClusters",
+  );
+  const view = readFileSync(join(RENDERER, "details", "cluster-resource-set-details.tsx"), "utf8");
+  // The classes of the cells of its head, one for each column, in the order in which the view draws them.
+  const head = /styles\.setClusters[\s\S]*?<TableHead[^>]*>([\s\S]*?)<\/TableHead>/.exec(view)?.[1] ?? "";
+  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+  const columnOf = (name: string) => {
+    const body = declarationsOf(css, `:global(.TableCell).${name}`);
+    const flex = /flex: [\d.]+ ([\d.]+) ([\d.]+em);/.exec(body);
+
+    if (flex === null) throw new Error(`No width of the column ${name}`);
+
+    const floor = /min-width: ([\d.]+em);/.exec(body)?.[1] ?? flex[2];
+
+    return { shrink: Number(flex[1]), basis: pixelsOf(flex[2]), floor: pixelsOf(floor) };
+  };
+
+  it("holds every column in the details as they open, whose sections leave a table 660 px", () => {
+    expect(drawn).toEqual(["partName", "reached", "applied", "lastTry"]);
+    expect(drawn.reduce((sum, name) => sum + columnOf(name).basis, 0)).toBeLessThanOrEqual(660);
+  });
+
+  it("has as its floor, under which its box scrolls, the smallest widths of its columns", () => {
+    const floor = pixelsOf(/^\s*min-width: ([\d.]+em);/.exec(css)?.[1]);
+
+    expect(drawn.reduce((sum, name) => sum + columnOf(name).floor, 0)).toBe(floor);
+    expect(columnOf("lastTry").shrink).toBe(0);
+  });
+
+  it("gives the resources of a Cluster the whole row", () => {
+    expect(declarationsOf(css, ":global(.TableCell).setResources")).toContain("flex: 1 1 100%;");
+  });
+
+  it("keeps the state and the age of a resource level with its name", () => {
+    expect(declarationsOf(css, ":global(.TableCell).setResources .whole > div")).toContain("vertical-align: middle;");
+  });
+});

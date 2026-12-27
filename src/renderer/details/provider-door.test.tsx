@@ -382,7 +382,7 @@ describe("the views that build the links of their messages (SPEC-0016, P14)", ()
       expect.arrayContaining([
         "details/cluster-class-details.tsx",
         "details/cluster-details-v1beta2.tsx",
-        "details/cluster-resource-set-details-drawer.tsx",
+        "details/cluster-resource-set-details.tsx",
         "details/control-plane-details-drawer.tsx",
         "details/extension-config-details.tsx",
         "details/ip-address-details.tsx",

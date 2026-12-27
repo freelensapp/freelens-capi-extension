@@ -4278,3 +4278,16 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     its upgrade plan is a link that leaves the tree for the details of its
     ExtensionConfig, which is no node of a tree, as the link to a provider does
     (SPEC-0015, P13).
+- Amended by SPEC-0014, in its third pull request, as its "Changes to the
+  approved specs" says, for P17: the details of the node of a ClusterResourceSet
+  show the sections Selection, Clusters, Resources and Conditions of its page
+  (SPEC-0014, "The details of a ClusterResourceSet") in the place of the facts
+  Selector and "Applied to this Cluster", after the Status, which counts the
+  resources missing or not applied in one line and has the row Last failure. The
+  table of the Clusters has the row of the Cluster of the tree alone, whose name
+  selects the root; the Resources have no count; and a line says that the page
+  shows every Cluster. The node of a ClusterResourceSetBinding keeps its facts,
+  and the nodes of the resources of a set keep their three words in the outline,
+  where the lines of the table tell the five states of SPEC-0014, P5. The reads
+  of the tree do not change. The sections of the bootstrap nodes come with the
+  fourth pull request of SPEC-0014.

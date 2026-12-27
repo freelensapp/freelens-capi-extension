@@ -856,3 +856,9 @@ the table: the fifth is the ClusterResourceSet of `healthy`, with no event, of a
 kind about which the project writes none, read over its list, in the tree and in
 the details of the host. The Events stay 42, and the limit of the step stays the
 same.
+
+Amended by SPEC-0014, in its third pull request: the view of one
+ClusterResourceSet takes `ObjectEvents` itself, last in its drawer, with the
+line of the newest Warning first, and its panel has neither (P7). No page takes
+the shell of `src/renderer/details/kind-details-drawer.tsx` any more; it stays
+for the kinds whose page comes before their whole details.

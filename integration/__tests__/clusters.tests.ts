@@ -574,7 +574,8 @@ function conditionOf(cluster: KubeObject, type: string): Fields | undefined {
 // something to show, from its fixture as written: the metadata, the row Tree, which opens the tree of the Cluster
 // before the status (SPEC-0005, P3), and the status always, the control plane and the infrastructure with their
 // reference or a status, the workers always, for their door to the IPAddressClaims (SPEC-0015, P13), the topology and
-// the network with their fields of the spec, and the conditions with one; and last the events, always, whatever the
+// the network with their fields of the spec, the add-ons always, whose zero is an answer (SPEC-0014, P3), and the
+// conditions with one; and last the events, always, whatever the
 // cluster keeps about the Cluster (SPEC-0017, P1, P6).
 const SECTIONS = [
   "metadata",
@@ -585,6 +586,7 @@ const SECTIONS = [
   "infrastructure",
   "topology",
   "network",
+  "add-ons",
   "conditions",
   "events",
 ];
@@ -601,6 +603,7 @@ function sectionsOf({ cluster }: FixtureCluster): string[] {
     infrastructure: spec?.infrastructureRef !== undefined || status !== undefined,
     topology: spec?.topology !== undefined,
     network: spec?.clusterNetwork !== undefined,
+    "add-ons": true,
     conditions: ((status?.conditions as unknown[] | undefined) ?? []).length > 0,
     events: true,
   };

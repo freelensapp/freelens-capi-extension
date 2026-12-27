@@ -70,6 +70,11 @@
 //    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
 //    its Activity Unknown, never Idle, and its details "Not read." where they count Machines; and the template that it was
 //    made from, which its row Made from still opens, on the words of the refusal and nothing else;
+// 48. to 50. the details of the ClusterResourceSet of `healthy` (SPEC-0014, "In Freelens", case 3; P3 to P5): with the
+//    bindings refused, its Cluster "not read", with the permission, and the section Add-ons of that Cluster with a door
+//    that has no number; with the Clusters refused, its Cluster "Not known", as text, with the permission and no line of
+//    those not selected; and, with nothing refused and the filter on the namespace of `paused`, its details in full, from
+//    reads of that one namespace;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10); and the page of the providers, each Recorded by Not known, never Not recorded (SPEC-0016, P11);
@@ -133,40 +138,42 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36 and 39 to 42 do, or after case 15, as 19, 24, 29 and 38 do; one that needs a
-// frame that may not list the definitions, among cases 9 to 11. One that needs the access that another case leaves goes
-// after it, with no load of the frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10. With
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42 and 48 to 50 do, or after case 15, as 19, 24, 29 and 38 do; one
+// that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
+// case leaves goes after it, with no load of the frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10. With
 // TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first check
 // fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its first check of
 // what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29 does, while case
 // 28, which refuses nothing that its page reads, takes its access without the DevClusterTemplates, with
 // TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its first check, that of the
 // notice of the section Events, fails with its words, with TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to
-// 33 does, so that its first notice never comes, with TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each of cases 34 to 38
-// does, so that its first check of what a refusal shows fails with its words, with TEST_PLANT_CONTROL_PLANES_GRANTED
-// each of cases 39 to 43 does, so that its first wait for what a refusal shows ends with its words, and with
-// TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the read of the providers over the whole cluster; with
-// TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
-// of the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
-// `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
-// Machines that the session walks beside the page and its details (SPEC-0008, "Changes to the approved specs",
-// SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no filter and case 19 the details of the host
-// of a Cluster, so that the check of the chip and that of the panel fail with their words. The filter by owner of case
-// 17, the filters by Cluster of cases 35 and 36 and the panels of case 38 are those of the MachineDeployments and of
-// the MachineSets (SPEC-0009, "Changes to the approved specs", SPEC-0007): with TEST_PLANT_MACHINE_DEPLOYMENTS_WALK the
-// pages open with no filter and case 38 opens the details of the host of a Cluster, so that the check of each chip and
-// that of the panel fail with their words. After a load of the frame the session opens the page itself, since the frame
-// may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the screenshots of Partial and
-// of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and Partial on the tree, for the
-// check of the themes, through the helper that the walk of the pass shares (SPEC-0005, "Manual verification";
-// SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006, "Manual
-// verification", and the notes of its fourth pull request), and cases 16 to 19 those of the page of the Machines and of
-// the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the MachinePools and of the details of a
-// pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012),
-// case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to 33 those of the page of the
-// ClusterResourceSets (SPEC-0014), cases 34 to 38 those of the pages of the MachineDeployments and of the MachineSets
-// and of the details of both (SPEC-0009), cases 39 to 43 those of the page of the control planes, of the details of one
-// and of its template (SPEC-0011), and cases 44 to 46 those of the page of the providers (SPEC-0016).
+// 33, 48 and 49 does, so that its first notice never comes, with TEST_PLANT_CLUSTER_RESOURCE_SETS_IN_FILTER case 50
+// leaves the namespace of `healthy` in the filter, so that the page lists the set that must be outside of it, with
+// TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each of cases 34 to 38 does, so that its first check of what a refusal shows
+// fails with its words, with TEST_PLANT_CONTROL_PLANES_GRANTED each of cases 39 to 43 does, so that its first wait for
+// what a refusal shows ends with its words, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the
+// read of the providers over the whole cluster; with TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of
+// `healthy` from the frame while it shows the page of the Machines, which its check of the requests sees. Case 17 opens
+// the page with the filter of P2 by the Cluster of `healthy` under its refusals, and case 19 the panel of a Machine in
+// the details of the host, the two places of the Machines that the session walks beside the page and its details
+// (SPEC-0008, "Changes to the approved specs", SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no
+// filter and case 19 the details of the host of a Cluster, so that the check of the chip and that of the panel fail
+// with their words. The filter by owner of case 17, the filters by Cluster of cases 35 and 36 and the panels of case 38
+// are those of the MachineDeployments and of the MachineSets (SPEC-0009, "Changes to the approved specs", SPEC-0007):
+// with TEST_PLANT_MACHINE_DEPLOYMENTS_WALK the pages open with no filter and case 38 opens the details of the host of a
+// Cluster, so that the check of each chip and that of the panel fail with their words. After a load of the frame the
+// session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
+// set, case 1 takes the screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those
+// of Restricted and Partial on the tree, for the check of the themes, through the helper that the walk of the pass
+// shares (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and
+// of the details (SPEC-0006, "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those
+// of the page of the Machines and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the
+// MachinePools and of the details of a pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of
+// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to
+// 33 and 48 to 50 those of the page of the ClusterResourceSets and of the details of a set (SPEC-0014), cases 34 to 38
+// those of the pages of the MachineDeployments and of the MachineSets and of the details of both (SPEC-0009), cases 39
+// to 43 those of the page of the control planes, of the details of one and of its template (SPEC-0011), and cases 44 to
+// 46 those of the page of the providers (SPEC-0016).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -199,12 +206,23 @@ import {
   openClusterClassesPage,
 } from "./cluster-classes-page";
 import {
+  CLUSTER_RESOURCE_SET_SECTIONS,
+  expectedClusterResourceSets,
+  setDetailsProblems,
+  setTablesProblems,
+} from "./cluster-resource-sets-checks";
+import {
+  ADD_ONS_DOOR,
+  ADD_ONS_SECTION,
   CLUSTER_RESOURCE_SETS_CHIP,
   CLUSTER_RESOURCE_SETS_PAGE,
   clusterResourceSetAddresses,
   clusterResourceSetCell,
+  clusterResourceSetDrawer,
   clusterResourceSetRows,
   openClusterResourceSetsPage,
+  readClusterResourceSetDetails,
+  readSetTables,
 } from "./cluster-resource-sets-page";
 import {
   CONTROL_PLANE_LIST,
@@ -350,6 +368,7 @@ import {
   MACHINES_PAGE_KINDS,
   NAMED_DEFINITIONS,
   NAMESPACES,
+  OVERVIEW_KINDS,
   PAGE_KINDS,
   PROVIDERS_PAGE_KINDS,
   permissionsOf,
@@ -878,6 +897,8 @@ const PAGE_NOUNS: Readonly<Record<string, string>> = {
   kubeadmcontrolplanes: "KubeadmControlPlanes",
   machinehealthchecks: "MachineHealthChecks",
   clusterclasses: "ClusterClasses",
+  clusterresourcesets: "ClusterResourceSets",
+  clusterresourcesetbindings: "ClusterResourceSetBindings",
   kamajicontrolplanes: "KamajiControlPlane objects",
   devclusters: "DevCluster objects",
 };
@@ -1457,14 +1478,15 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
-      const refusals = [
-        ...refusedLists(CLUSTERS_IN_PAUSED, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
-        ...refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS),
-        ...refusedLists(CLUSTERS_IN_BOTH, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
+      const refusals = (kinds: readonly Kind[]) => [
+        ...refusedLists(CLUSTERS_IN_PAUSED, [HEALTHY, PAUSED], kinds),
+        ...refusedLists(CLUSTERS_IN_PAUSED, "every", kinds),
+        ...refusedLists(CLUSTERS_IN_BOTH, [HEALTHY, PAUSED], kinds),
       ];
-      const stopPage = expectRefusals(refusals);
-      // The same refusals on the overview, which reads the kinds of the page of the Clusters (SPEC-0006, P3).
-      const stopOverview = expectRefusals(refusals, { page: OVERVIEW_PAGE });
+      const stopPage = expectRefusals(refusals(CLUSTERS_PAGE_KINDS));
+      // The same refusals on the overview, which reads the kinds of the page of the Clusters but those of the section
+      // Add-ons (SPEC-0006, P3; SPEC-0014, P3).
+      const stopOverview = expectRefusals(refusals(OVERVIEW_KINDS), { page: OVERVIEW_PAGE });
       const stop = () => {
         stopPage();
         stopOverview();
@@ -1729,12 +1751,12 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
-      const refusals = [
-        ...refusedLists(MACHINES_IN_PAUSED, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
-        ...refusedLists(MACHINES_IN_BOTH, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
+      const refusals = (kinds: readonly Kind[]) => [
+        ...refusedLists(MACHINES_IN_PAUSED, [HEALTHY, PAUSED], kinds),
+        ...refusedLists(MACHINES_IN_BOTH, [HEALTHY, PAUSED], kinds),
       ];
-      const stopPage = expectRefusals(refusals);
-      const stopOverview = expectRefusals(refusals, { page: OVERVIEW_PAGE });
+      const stopPage = expectRefusals(refusals(CLUSTERS_PAGE_KINDS));
+      const stopOverview = expectRefusals(refusals(OVERVIEW_KINDS), { page: OVERVIEW_PAGE });
       const stop = () => {
         stopPage();
         stopOverview();
@@ -3169,10 +3191,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
-  // The cases of the page of the ClusterResourceSets (SPEC-0014, "In Freelens", case 3 for the list), with the accesses of
-  // `CLUSTER_RESOURCE_SETS_ACCESSES`, as those of the page of the Machines: each leaves out the refusals of what that page
-  // reads alone, on that page alone, and ends with the page in `default`. With TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED
-  // each takes its access with nothing refused, so that its first notice never comes.
+  // The cases of the page of the ClusterResourceSets and of the details of a set (SPEC-0014, "In Freelens", case 3), with
+  // the accesses of `CLUSTER_RESOURCE_SETS_ACCESSES`, as those of the page of the Machines: each leaves out the refusals of
+  // what that page reads alone, on that page alone, and ends with the page in `default`. With
+  // TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each takes its access with nothing refused, so that its first notice never
+  // comes.
   function plantedForSets(access: Access): Access {
     return process.env.TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED
       ? grantedWhole(access, CLUSTER_RESOURCE_SET_NAMESPACES)
@@ -3233,6 +3256,20 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         `Remove the filter by Cluster ${HEALTHY_CLUSTER}`,
     );
     return page;
+  }
+
+  // The details of the set of healthy over the page, opened by their address, with the namespaces of the filter as they
+  // are: the sections once and in their order, and the tables of the view.
+  async function detailsOfHealthySet() {
+    const { frame } = opened();
+    const name = HEALTHY_SET.slice(HEALTHY_SET.indexOf("/") + 1);
+
+    await openClusterResourceSetsPage(frame, { details: HEALTHY_SET });
+
+    const read = await readClusterResourceSetDetails(frame, name);
+    const view = clusterResourceSetDrawer(frame).getByTestId("capi-cluster-resource-set-details-view");
+
+    return { read, view, tables: await readSetTables(view, `the details of the ClusterResourceSet ${name}`) };
   }
 
   // The rows while a kind that they join is refused in the namespace of healthy: both sets stay, as one load reads the two
@@ -3995,6 +4032,147 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       } finally {
         stop();
       }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 48: the ClusterResourceSetBindings refused in the namespace of healthy, the details of its ClusterResourceSet say that its Cluster was not read, with the permission, and the section Add-ons of that Cluster has a door with no number (SPEC-0014, P3, P5)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(kindOf("clusterresourcesetbindings"), HEALTHY);
+      // The page of the Clusters reads the two kinds of the section Add-ons too.
+      const stop = expectRefusals([refused], { page: PAGE });
+
+      try {
+        await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.bindingsRefused, [refused], async (page) => {
+          await noticeWords(page, "capi-notice-kind-ClusterResourceSetBinding");
+
+          const { read, tables } = await detailsOfHealthySet();
+
+          expect(read.sections).toEqual(CLUSTER_RESOURCE_SET_SECTIONS);
+          // The Cluster that the set selects now, whose name still opens it, with nothing of what was applied: no count,
+          // no line of a resource and no count beside one.
+          expect(
+            tables.clusters.map(({ name, reached, applied, lastTry, lines }) => [
+              name,
+              reached,
+              applied,
+              lastTry,
+              lines,
+            ]),
+          ).toEqual([[HEALTHY_CLUSTER, "Selected", "not read", "N/A", []]]);
+          expect(tables.unread).toMatch(/^ClusterResourceSetBindings: /);
+          expect(tables.unread).toContain(BINDINGS_READING);
+          expect(tables.resources.filter(({ text }) => text.includes("applied to"))).toEqual([]);
+          await shot("cluster-resource-set-details-bindings-refused");
+
+          // The section Add-ons of the Cluster: the door, whose number would be that of what could be read.
+          await navigateCluster(frame, `${PAGE}?${new URLSearchParams({ details: `${HEALTHY}/${HEALTHY_CLUSTER}` })}`);
+
+          const details = frame.getByTestId("capi-cluster-details");
+          const door = details.getByTestId(ADD_ONS_SECTION).getByTestId(ADD_ONS_DOOR);
+
+          await noticeWords(frame.getByTestId("capi-clusters-page"), "capi-notice-kind-ClusterResourceSetBinding");
+          await door.waitFor(viewTimeout);
+          expect((await door.textContent())?.trim()).toBe("ClusterResourceSets");
+          expect(await door.getAttribute("data-capi-opens")).toBe(
+            `cluster-resource-sets:${HEALTHY}/${HEALTHY_CLUSTER}`,
+          );
+          await closeDetails(details);
+        });
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 49: the Clusters refused in the namespace of healthy, the details of its ClusterResourceSet name the Cluster of its binding as text, Not known, with the permission, and no Cluster not selected (SPEC-0014, P5)",
+    async () => {
+      const refused = listPath(CLUSTERS, HEALTHY);
+
+      await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.clustersRefused, [refused], async (page) => {
+        await noticeWords(page, "capi-notice-kind-Cluster");
+
+        const { read, tables } = await detailsOfHealthySet();
+
+        expect(read.sections).toEqual(CLUSTER_RESOURCE_SET_SECTIONS);
+        // What the binding records stays, with its line and its time.
+        expect(
+          tables.clusters.map(({ name, reached, applied, opens, lines }) => [
+            name,
+            reached,
+            applied,
+            opens,
+            lines.length,
+          ]),
+        ).toEqual([[HEALTHY_CLUSTER, "Not known", "1 of 1", [], 1]]);
+        expect(tables.unread).toMatch(/^Clusters: /);
+        expect(tables.unread).toContain(CLUSTERS_READING);
+        expect(tables.notSelected).toBeNull();
+        expect(tables.none).toBeNull();
+        expect(tables.resources.filter(({ text }) => text.includes("applied to"))).toEqual([]);
+        await shot("cluster-resource-set-details-clusters-refused");
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 50: with the filter on the namespace of paused alone, the address of the ClusterResourceSet of healthy opens its details in full, over the row of paused, from reads of its one namespace (SPEC-0014, P4)",
+    async () => {
+      const { session, frame } = opened();
+      const expected = expectedClusterResourceSets(
+        readFixtureSet(path.join(repository, FIXTURES_FOLDER, "healthy")),
+      ).find((set) => `${set.namespace}/${set.name}` === HEALTHY_SET);
+
+      if (expected === undefined) throw new Error(`The fixtures of healthy hold no ClusterResourceSet ${HEALTHY_SET}`);
+      await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.nothingRefused, [], async (page) => {
+        await selectNamespaces(
+          frame,
+          process.env.TEST_PLANT_CLUSTER_RESOURCE_SETS_IN_FILTER ? [HEALTHY, PAUSED] : [PAUSED],
+        );
+        await expect.poll(() => clusterResourceSetAddresses(page), viewTimeout).toEqual([PAUSED_SET]);
+
+        const recorder = recordRequests(session.window);
+
+        try {
+          const from = Date.now();
+          const { read, tables } = await detailsOfHealthySet();
+
+          expect(setDetailsProblems(read, expected)).toEqual([]);
+          // The times of the fixtures are those of their apply, which this session does not know: less than a day ago.
+          expect(setTablesProblems(tables, expected, 24 * 3600)).toEqual([]);
+          expect(await clusterResourceSetAddresses(page), "the rows of the page under the details").toEqual([
+            PAUSED_SET,
+          ]);
+
+          // The lists of the kinds of Cluster API since the address, by their namespace, without the inventory of
+          // clusterctl and the kinds of the operator, which the read of the providers takes over the whole cluster: the
+          // three that the details need in the namespace of the set, and none over the whole cluster.
+          const lists = (await untilQuiet(recorder, from)).flatMap(({ url }) => {
+            const found =
+              /\/apis\/(?!(?:clusterctl|operator)\.)(?:[a-z]+\.)*cluster\.x-k8s\.io\/[^/]+\/(?:namespaces\/([^/]+)\/)?([a-z]+)$/.exec(
+                new URL(url).pathname,
+              );
+
+            return found === null ? [] : [{ namespace: found[1] ?? "every namespace", plural: found[2] }];
+          });
+          const readIn = (namespace: string) => [
+            ...new Set(lists.filter((each) => each.namespace === namespace).map((each) => each.plural)),
+          ];
+
+          expect(readIn(HEALTHY).sort(), `the kinds read in ${HEALTHY}`).toEqual(
+            CLUSTER_RESOURCE_SETS_PAGE_KINDS.map((kind) => kind.plural).sort(),
+          );
+          expect(lists.filter(({ namespace }) => ![HEALTHY, PAUSED].includes(namespace))).toEqual([]);
+        } finally {
+          recorder.stop();
+        }
+        await shot("cluster-resource-set-details-outside-the-filter");
+      });
     },
     stepTimeout,
   );

@@ -1125,6 +1125,70 @@ export const ADD_ON_WORDS = {
     `Neither the Clusters nor the ClusterResourceSetBindings could be read: the page cannot tell the ClusterResourceSets of ${cluster}.`,
 } as const;
 
+// The words of the details of a ClusterResourceSet, over its list, in the panel and at its node in the tree (SPEC-0014,
+// "The details of a ClusterResourceSet", P5, P6, P7).
+export const ADD_ON_DETAIL_WORDS = {
+  // Status: the issues counted, in the place of a line for each.
+  issues: (resources: number, clusters: number) =>
+    `${resources} ${resources === 1 ? "resource" : "resources"} missing or not applied in ${clusters} ${clusters === 1 ? "Cluster" : "Clusters"}`,
+  // The row Last failure, after its words of `LAST_FAILURE_WORDS` and before the age.
+  failureReported: "reported",
+  failureLogs: "The controller logs hold the error.",
+  // Selection.
+  selectorNotValid: "Selector not valid",
+  selectsNone: "None: it selects no Cluster",
+  strategies: {
+    ApplyOnce: "a resource already applied is not applied again when it changes",
+    Reconcile: "a resource is applied again when its content changes",
+  },
+  countsAsApplied: "An object that was already in the Cluster counts as applied.",
+  strategyFixed:
+    "The strategy and the selector of a ClusterResourceSet cannot be changed: another strategy takes another set.",
+  // The column Reached, and what follows from no longer.
+  selected: "Selected",
+  beingDeleted: "Being deleted",
+  noLongerSelected: "No longer selected",
+  bindingKeeps: "Its binding keeps what was applied. Nothing removes it from the Cluster.",
+  reachNotKnown: "Not known",
+  clusterNotFound: "Not found",
+  // The column Applied.
+  applied: (applied: number, resources: number) => `${applied} of ${resources}`,
+  nothingRecorded: "Nothing recorded",
+  notRead: "not read",
+  entryNotReadable: "Its entry in the binding could not be read.",
+  // Why a Cluster reached now has no entry, where the last failure does not say it.
+  whyDeleting: "The ClusterResourceSet is being deleted: it applies nothing more.",
+  whyPaused: "The ClusterResourceSet is paused: it applies nothing until it is resumed.",
+  whyUnknown: "The project has recorded nothing for this Cluster yet. If it stays so, the controller logs say why.",
+  // The line of a resource under the row of a Cluster, with its age where the state has one, and its tooltip.
+  resourceApplied: "applied",
+  resourceNotApplied: "not applied, last tried",
+  resourceNotAppliedNoTime: "not applied",
+  resourceMissing: "in no binding of this Cluster",
+  resourceNoLongerNamed: "no longer named by the set",
+  applyFailed: "The apply failed. A part of its objects may be in the Cluster.",
+  contentNotRead:
+    "Its content could not be read as Kubernetes objects. The project says so in the controller logs alone.",
+  missingWhy:
+    "The project skips a resource that it does not find, and applies nothing to a Cluster that it cannot reach.",
+  missingNotReached: "The ClusterResourceSet no longer reaches this Cluster, so nothing applies it.",
+  nothingRemoves: "Nothing removes it from the Cluster.",
+  // After the table.
+  completeFolded: (count: number) => `${count} Clusters with every resource applied`,
+  notSelected: (names: string) => `Not selected in this namespace: ${names}`,
+  // Resources.
+  appliedTo: (applied: number, reached: number) =>
+    `applied to ${applied} of ${reached} ${reached === 1 ? "Cluster" : "Clusters"}`,
+  // The tree, whose table has the Cluster of the tree alone.
+  countedInTree: "counted in this tree alone: the page Cluster Resource Sets shows every Cluster",
+} as const;
+
+// The words of the section Add-ons of the details of a Cluster at zero (SPEC-0014, P3); above zero it is a door.
+export const CLUSTER_ADD_ON_WORDS = {
+  none: "None: no ClusterResourceSet of its namespace selects it",
+  noneDeleting: "None",
+} as const;
+
 // The last failure of a ClusterResourceSet, by the reason of its deprecated `ResourcesApplied` (SPEC-0014, P6, fact 8).
 // The status model gives the reasons of other kinds too, which have no words here.
 export const LAST_FAILURE_WORDS: Readonly<Partial<Record<DeprecatedReason, string>>> = {

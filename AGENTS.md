@@ -321,8 +321,9 @@ src/
                                  #   machine-set-details.tsx; SPEC-0009, P7), with what the two share, the view of one
                                  #   object among it (replica-details.tsx), and one drawer (replica-details-drawer.tsx),
                                  #   both of which serve those of a MachineHealthCheck too
-                                 #   (machine-health-check-details.tsx; SPEC-0013, P6) and of a MachineDrainRule, which
-                                 #   no node of the tree shows (machine-drain-rule-details.tsx; P10),
+                                 #   (machine-health-check-details.tsx; SPEC-0013, P6), those of a ClusterResourceSet
+                                 #   (cluster-resource-set-details.tsx; SPEC-0014, P4 to P8) and of a MachineDrainRule,
+                                 #   which no node of the tree shows (machine-drain-rule-details.tsx; SPEC-0013, P10),
                                  #   those of an IPAddressClaim and of an IPAddress (ip-address-details.tsx; SPEC-0015,
                                  #   P7), on that view of one object too, with one drawer (ip-address-details-drawer.tsx),
                                  #   whose sections Pool and Address alone the tree shares,
@@ -343,7 +344,7 @@ src/
                                  #   of a Machine, which its own details and those of its control plane share
                                  #   (certificates.tsx; SPEC-0008, P5); the frame of the drawers of the kinds
                                  #   (details-drawer.tsx), and on it the shell for a kind whose whole details are not
-                                 #   there yet, the ClusterResourceSets (SPEC-0014),
+                                 #   there yet, which no page takes now (SPEC-0014),
                                  #   from the row of their list (kind-details-drawer.tsx), the drawer of a control plane
                                  #   of any provider (SPEC-0011), from the row of its list too, with those sections,
                                  #   with the view that has stores of its own and the panel of a KubeadmControlPlane
@@ -362,7 +363,7 @@ src/
                                  #   one MachineDeployment or of one MachineSet (SPEC-0009, P13), of one MachinePool
                                  #   (SPEC-0010, "The reads"), of one control plane (SPEC-0011, P15), of one
                                  #   ClusterClass (SPEC-0012, P14), of one MachineHealthCheck or of one
-                                 #   MachineDrainRule (SPEC-0013, P13)
+                                 #   MachineDrainRule (SPEC-0013, P13) or of one ClusterResourceSet (SPEC-0014, P4)
                                  #   reads outside the page, with the kinds of that view,
                                  #   the details or the tree, the reads that a mounted page publishes for such a view,
                                  #   what a view reads of the host before it reads a TenantControlPlane of Kamaji
@@ -398,7 +399,8 @@ src/
                                  #   and the Clusters of the ClusterClass of one (cluster-filter.ts; SPEC-0009, P5;
                                  #   SPEC-0012, P4), which Clusters a ClusterResourceSet reaches (add-on-reach.ts;
                                  #   SPEC-0014, P5) and which sets are of the Cluster of a filter (add-on-filter.ts;
-                                 #   SPEC-0014, P3), when a view evaluates the model again
+                                 #   SPEC-0014, P3), how many are of one Cluster, for its section Add-ons
+                                 #   (cluster-add-ons.ts; SPEC-0014, P3), when a view evaluates the model again
                                  #   (next-change.ts), the cells of a list, what the kinds with replicas share of who sets
                                  #   them, of their counters, of their versions and of their state (replica-cells.ts;
                                  #   SPEC-0009, P3, P6, P8; SPEC-0010, P4, P5, P7), the cells of a MachineDeployment
@@ -415,14 +417,14 @@ src/
                                  #   (health-check-topology.ts), which Machines a MachineDrainRule applies to
                                  #   (drain-rule-machines.ts; P10), its cells (drain-rule-cells.ts; P9) and its details
                                  #   (drain-rule-details.ts; P10), the cells of a ClusterResourceSet
-                                 #   (cluster-resource-set-cells.ts; SPEC-0014, P2), what a cell says of a kind that its
-                                 #   row joins and that was not read (joined-kinds.ts), how a claim, its IPAddress, its
-                                 #   owner and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with
-                                 #   the cells of a claim (ip-address-cells.ts; SPEC-0015, P2) and the data of the details
-                                 #   of a claim and of an address (ip-address-details.ts; SPEC-0015, P7), the cells of an
-                                 #   ExtensionConfig (extension-config-cells.ts; SPEC-0015, P10) and its details
-                                 #   (extension-config-details.ts; SPEC-0015, P11), the revisions
-                                 #   of the
+                                 #   (cluster-resource-set-cells.ts; SPEC-0014, P2) and the data of its details
+                                 #   (cluster-resource-set-details.ts; SPEC-0014, P5 to P8), what a cell says of a kind
+                                 #   that its row joins and that was not read (joined-kinds.ts), how a claim, its
+                                 #   IPAddress, its owner and its Machine find each other (ip-addresses.ts; SPEC-0015,
+                                 #   P5, P8, P9) with the cells of a claim (ip-address-cells.ts; SPEC-0015, P2) and the
+                                 #   data of the details of a claim and of an address (ip-address-details.ts; SPEC-0015,
+                                 #   P7), the cells of an ExtensionConfig (extension-config-cells.ts; SPEC-0015, P10)
+                                 #   and its details (extension-config-details.ts; SPEC-0015, P11), the revisions of the
                                  #   MachineSets of a
                                  #   MachineDeployment (revisions.ts; SPEC-0009, P4), the address, with the kind of its
                                  #   object for a page of several kinds (SPEC-0011, P7), the owner by which the list of
@@ -521,6 +523,8 @@ test/provider-objects.test.ts    # Unit tests of the objects that the session of
 test/provider-expectations.test.ts # Unit tests of what that session expects of each provider, against the rows and the
                                  #   sections that the views make of the same objects (SPEC-0016, P2, P7)
 test/providers-checks.test.ts    # Unit tests of what that session decides of what it reads (SPEC-0016, "Tests")
+test/cluster-resource-sets-page.test.ts # Unit tests of what its readers give of the details that the extension draws
+                                 #   (SPEC-0014)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
                                  #   first, in the real tier the sessions of the MachineDeployments, of the
                                  #   MachinePools and of the Machines last, in this order
@@ -585,13 +589,14 @@ SPEC-0013, its child with the order 90, with the panel of the
 MachineHealthChecks in the details of the host, the page of the drain rules of
 SPEC-0013, its child with the order 100, with the panel of the
 MachineDrainRules in the details of the host, the page of the
-ClusterResourceSets of SPEC-0014, its child with the order 110, with no panel
-yet, the page of the IP addresses of SPEC-0015, its child with the order 120,
-with the panels of the IPAddressClaims
-and of the IPAddresses in the details of the host, the page of the runtime
-extensions of SPEC-0015, its child with the order 130, with the panel of the
-ExtensionConfigs in the details of the host, and the page of the providers of
-SPEC-0016, its last child, with the order 140 and no panel; each feature adds its files with its spec.
+ClusterResourceSets of SPEC-0014, its child with the order 110, with the panel
+of the ClusterResourceSets in the details of the host, the page of the IP
+addresses of SPEC-0015, its child with the order 120, with the panels of the
+IPAddressClaims and of the IPAddresses in the details of the host, the page of
+the runtime extensions of SPEC-0015, its child with the order 130, with the
+panel of the ExtensionConfigs in the details of the host, and the page of the
+providers of SPEC-0016, its last child, with the order 140 and no panel; each
+feature adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -762,7 +767,15 @@ tree, which waits for them, never waits for it; it stops that store, and forgets
 it, when the Kamaji extension is disabled or uninstalled (SPEC-0028, P15, P16;
 `src/renderer/reads/tenant-reads.ts`). The page of the Clusters, and that of the
 control planes, read the same kind through the store of the host, as a dependent
-store of their list. The kinds of the view are a parameter of that read: the
+store of their list. The page of the Clusters reads last the ClusterResourceSets
+and the ClusterResourceSetBindings (`clustersPageKinds` of
+`src/renderer/reads/page-stores.ts`), for the section Add-ons of the details of
+a Cluster alone: no cell of the list waits for them, past the budget of the
+watches they are the first read once, and the overview, which shares the other
+kinds of that page, does not read them, so the details that take its reads have
+the button of that section with no number, while a view of one Cluster with
+stores of its own reads the two wherever it opens (SPEC-0014, P3, "Notes and
+deviations"). The kinds of the view are a parameter of that read: the
 details and the panel pass those of SPEC-0004, and the tree of a Cluster its
 own, with the kinds of a provider that the references of what it read name and
 its ClusterClass in the namespace that the class reference of its Cluster names
@@ -1135,11 +1148,18 @@ the context, since no rule of the model of a set reads one, and it holds the
 read of the providers. Which Clusters a set reaches one function says for every
 view, `reachOf` of `src/common/views/add-on-reach.ts`. A set names no Cluster in
 a field, so the filter by Cluster of this page is `listedSetsOf` of
-`src/common/views/add-on-filter.ts`, over the index of the context, and its rows
+`src/common/views/add-on-filter.ts`, which takes the sets of a Cluster from
+`setsOfCluster` of `add-on-reach.ts`, as the number of the section Add-ons does,
+over the index of the context, and its rows
 follow the Clusters and the bindings too: when one of the two was not read the
 page says what the list goes without, when neither was it lists none, and with
 no row the header then reads "not counted" (SPEC-0014, P3, "Notes and
-deviations").
+deviations"). The page publishes its reads, and a view of one ClusterResourceSet
+(`src/renderer/details/cluster-resource-set-details.tsx`) takes them by the rule
+of a view of one MachineSet, or passes `CLUSTER_RESOURCE_SET_VIEW_KINDS` to the
+read of one Cluster, which builds stores for the ClusterResourceSets, the
+Clusters and the ClusterResourceSetBindings of the namespace, and for nothing
+else (SPEC-0014, P4).
 `src/renderer/read-only.test.ts` checks the modules of the page for a read of a
 KubeadmConfig, of a Secret or of a ConfigMap and for the hash of a binding.
 
@@ -1283,10 +1303,11 @@ that it comes after the metadata of the host and before its custom resource
 section and its events (SPEC-0004, P16), and the panels of the Machines, of
 the MachineDeployments, of the MachineSets, of the MachinePools, of the
 KubeadmControlPlanes, of the ClusterClasses, of the MachineHealthChecks, of the
-MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the
-ExtensionConfigs at the same priority (SPEC-0008, "The
+MachineDrainRules, of the ClusterResourceSets, of the IPAddressClaims, of the
+IPAddresses and of the ExtensionConfigs at the same priority (SPEC-0008, "The
 details"; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P15; SPEC-0012, P7;
-SPEC-0013, P6, P10; SPEC-0015, P7, P11). The details of the extension are not a
+SPEC-0013, P6, P10; SPEC-0014, P4; SPEC-0015, P7, P11).
+The details of the extension are not a
 registration: the page renders them over its list while its parameter `details`,
 which its registration declares in `params`, names a Cluster (P6, P15), as the
 page of the tree renders the details of a node over the tree (SPEC-0005, P17),
@@ -1302,18 +1323,18 @@ rules those of a MachineDrainRule, each over its list
 over its list (SPEC-0014), the page of the IP addresses those of an
 IPAddressClaim and of an IPAddress over its list (SPEC-0015), the page of the
 runtime extensions those of an ExtensionConfig over its list (SPEC-0015), and
-the page of the providers those of a provider over its list (SPEC-0016); a
-ClusterResourceSet has no panel in the details of the host yet. The page of a
-kind of the template is made by `createAvailableVersionPage` from the list pages
-of its versions, newest first: it renders the first one whose store the host
-has, and a "not available" message when the cluster serves neither. The page of
-the Clusters departs from it (SPEC-0004, P20): it reads one version alone,
-`v1beta2`, and tells from the APIs that the host registers and from its store of
-definitions whether the host is still checking, Cluster API is not installed, or
-the cluster serves Clusters at an older version alone, which that page does not
-tell apart. The page of the control planes tells the same from the Clusters, and
-says in a notice over its list that the cluster serves the KubeadmControlPlanes
-at `v1beta1` alone, when it does (SPEC-0011, "The page and its sidebar entry").
+the page of the providers those of a provider over its list (SPEC-0016).
+The page of a kind of the template is made by `createAvailableVersionPage` from
+the list pages of its versions, newest first: it renders the first one whose
+store the host has, and a "not available" message when the cluster serves
+neither. The page of the Clusters departs from it (SPEC-0004, P20): it reads one
+version alone, `v1beta2`, and tells from the APIs that the host registers and
+from its store of definitions whether the host is still checking, Cluster API is
+not installed, or the cluster serves Clusters at an older version alone, which
+that page does not tell apart. The page of the control planes tells the same
+from the Clusters, and says in a notice over its list that the cluster serves
+the KubeadmControlPlanes at `v1beta1` alone, when it does (SPEC-0011, "The page
+and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
 of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of
@@ -1588,20 +1609,20 @@ address.
   `src/renderer/details/cluster-class-details-drawer.tsx`), in one frame, `DetailsDrawer` of
   `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as "MachineSet: <name>", the error
   boundary keyed by the address, the words of a value that names no object, and the focus given back. The drawers of the
-  MachineDeployments, of the MachineSets, of the MachineHealthChecks and of the MachineDrainRules are one,
-  `ReplicaDetailsDrawer` of
-  `src/renderer/details/replica-details-drawer.tsx`, which takes the kind, and hold the view of one object of theirs
-  (SPEC-0009, P7; SPEC-0013, P6, P10), that of the
+  MachineDeployments, of the MachineSets, of the MachineHealthChecks, of the MachineDrainRules and of the
+  ClusterResourceSets are one, `ReplicaDetailsDrawer` of `src/renderer/details/replica-details-drawer.tsx`, which takes
+  the kind, and hold the view of one object of theirs (SPEC-0009, P7; SPEC-0013, P6, P10; SPEC-0014, P4), that of the
   MachinePools holds the view of one MachinePool (SPEC-0010), and that of the
   ClusterClasses the view of one ClusterClass (SPEC-0012, P7), whose sections, `ClusterClassSections` of
   `src/renderer/details/cluster-class-details.tsx`, are one component for the drawer, for the panel in the details of
   the host, `ClusterClassPanel`, and for the node of the class in the tree, where they count the Cluster of the tree
   alone. A kind whose whole details are not there yet has a shell over the frame, `KindDetailsDrawer` of
   `src/renderer/details/kind-details-drawer.tsx`, which shows from the row of its page alone the metadata of the host,
-  the owners as text, the Status section, the events, and what it says when it has no object to show. One kind takes it
-  now, the ClusterResourceSets, in `src/renderer/details/cluster-resource-set-details-drawer.tsx`, titled
-  "ClusterResourceSet: <name>", with their Conditions after the Status section, until the third of SPEC-0014 gives a set
-  its other sections (SPEC-0014, "Pull requests", 2, 3). The IPAddressClaims and the IPAddresses have one drawer,
+  the owners as text, the Status section, the events, and what it says when it has no object to show. No kind takes it
+  now: it stays for the next kind whose page comes before its whole details (SPEC-0014, "Notes and deviations"). The
+  sections of a ClusterResourceSet, in `src/renderer/details/cluster-resource-set-details.tsx`, are one content for its
+  drawer, for the panel in the details of the host and for its node in the tree, whose table has the Cluster of the tree
+  alone (SPEC-0014, P4, P5). The IPAddressClaims and the IPAddresses have one drawer,
   `src/renderer/details/ip-address-details-drawer.tsx`, titled with the kind of the object, over the view of one object
   that the kinds with replicas share, `replicaViewsOf` of `src/renderer/details/replica-details.tsx` (SPEC-0015, P7);
   the tree draws their sections Pool and Address alone, `NodeIpamSections` of
@@ -2757,7 +2778,16 @@ logged by either process:
   under the sentence of SPEC-0014, P3; and the ClusterResourceSets refused,
   Partial, then Restricted, said once with the permission. With
   `TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED` the three take their access with
-  nothing refused, so that the first notice of each never comes.
+  nothing refused, so that the first notice of each never comes. Cases 48 to 50
+  run after case 42, before case 10, and read the details of the set of
+  `healthy` on the same page: with the bindings refused in its namespace, each
+  Cluster "not read" with the permission and the button of the section Add-ons
+  of its Cluster with no number; with the Clusters refused there, each "Not
+  known"; and with the filter on the namespace of `paused` alone, whole, read in
+  the namespace of the set and never over the whole cluster (SPEC-0014, P4). The
+  variable of the three before makes the first two fail, and
+  `TEST_PLANT_CLUSTER_RESOURCE_SETS_IN_FILTER`, which leaves the namespace in
+  the filter, the last.
   Cases 34 to 38 (SPEC-0009, "Tests", the restricted identity) open the pages of
   the MachineDeployments and of the MachineSets, with the readers of
   `machine-deployments-page.ts` and the objects of `healthy` and of `paused`.
@@ -2810,7 +2840,8 @@ logged by either process:
   with the row; it leaves the access that case 11 finds.
   With `TEST_PLANT_CONTROL_PLANES_GRANTED` each of the five takes its access
   with nothing refused, so that its first check of what a refusal shows fails
-  with its words. Cases 44 to 46
+  with its words.
+  Cases 44 to 46
   (SPEC-0016, "In Freelens") read the page of the providers, with the readers of
   `providers-page.ts`, and load no frame of their own: 44, right after case 1,
   with the Clusters refused in both namespaces and then in one, their cells N/A
@@ -3318,7 +3349,7 @@ logged by either process:
   case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes the screenshots of the
   list and of the details of three providers.
 - `cluster-resource-sets.tests.ts` is the session of the ClusterResourceSets
-  (SPEC-0014, "Tests", "In Freelens", 1, for the list), which
+  (SPEC-0014, "Tests", "In Freelens", 1, 2), which
   `pnpm test:integration` leaves out and
   `pnpm test:integration:cluster-resource-sets` runs, through
   `vitest.integration-cluster-resource-sets.config.ts`, in a step of its own of
@@ -3328,16 +3359,23 @@ logged by either process:
   the entry of the sidebar and every row in the default order, cell by cell,
   against what `cluster-resource-sets-checks.ts` works out from those objects
   with nothing of the views; the sort by Clusters, the search and the chip of a
-  Cluster; the drawer of two sets, with its metadata, Status, Conditions and
-  events, each once; and last "Safety": no write of the frame to any group, no
-  read of a Secret, of a ConfigMap or of a KubeadmConfig, nothing at `v1beta1`,
-  and neither the message of a deprecated condition nor the hash of a binding in
-  what its cases read. Its end, also when a step failed, takes the finalizers
-  off its objects, deletes the namespace and checks that it is gone. Its planted
-  runs: `TEST_PLANT_SETS_ROW` expects another strategy in a row, and
+  Cluster; the drawer of four sets, section by section, each once and in its
+  order, with the rows of its Clusters, the lines of their resources and their
+  tooltips; from a fifth, the details of a Cluster and the node of the set in
+  its tree, with the row of that Cluster alone; the button of the section
+  Add-ons of a Cluster, whose number is that of the rows of the page that it
+  opens; the panel in the details of the host, from stores of its own; and last
+  "Safety": no write of the frame to any group, no read of a Secret, of a
+  ConfigMap or of a KubeadmConfig, nothing at `v1beta1`, and neither the message
+  of a deprecated condition nor the hash of a binding in what its cases read.
+  Its end, also when a step failed, takes the finalizers off its objects,
+  deletes the namespace and checks that it is gone. Its planted runs:
+  `TEST_PLANT_SETS_ROW` expects another strategy in a row,
+  `TEST_PLANT_SETS_DETAILS`, `TEST_PLANT_SETS_TREE`, `TEST_PLANT_SETS_ADD_ONS`
+  and `TEST_PLANT_SETS_PANEL` something else in the case of each, and
   `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`, `TEST_PLANT_CONFIG_MAP_READ`,
   `TEST_PLANT_V1BETA1_READ` and `TEST_PLANT_CONFIG_READ` are branches of the
-  case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes three screenshots.
+  case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes seven screenshots.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -3388,13 +3426,13 @@ logged by either process:
   theme of both frames, which it checks
   when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
   place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
-  the places, twenty with the page and the details of the Machines of SPEC-0008,
-  of the MachineDeployments and of the MachineSets of SPEC-0009, of the
-  MachinePools of SPEC-0010, of the control planes of SPEC-0011, of the
-  ClusterClasses of SPEC-0012 and of the providers of SPEC-0016, sharing 1160
-  seconds of the step, one at a time, after a check of the window of the
-  fixtures, opens each entry, waits for its parts and runs on it the readers of
-  `pre-review-walk.ts` and the functions of
+  the places, twenty-two with the page and the details of the Machines of
+  SPEC-0008, of the MachineDeployments and of the MachineSets of SPEC-0009, of
+  the MachinePools of SPEC-0010, of the control planes of SPEC-0011, of the
+  ClusterClasses of SPEC-0012, of the ClusterResourceSets of SPEC-0014 and of
+  the providers of SPEC-0016, sharing 1165 seconds of the step, one at a time,
+  after a check of the window of the fixtures, opens each entry, waits for its
+  parts and runs on it the readers of `pre-review-walk.ts` and the functions of
   `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the entries
   that the catalog gives it: no error and no failed request, no error view of
   the host in the place of a part, the parts, no link in a link where a view
@@ -3616,10 +3654,14 @@ kubeconfig of the scripts for that cluster alone:
   with a jsonpath of `name` alone, never the object whole; the version asked of
   each Cluster with its row of `clusterctl describe cluster`; and each part of
   the section, its versions and, while an upgrade is on, its stage, with the
-  version that its object asks and with its `status.versions`; each side
-  read again until they agree, five minutes at most. What it compares are
-  functions of `real-project-checks.ts`. It writes nothing, and checks last that
-  the frames sent no request but a GET, which `TEST_PLANT_WRITE` shows failing.
+  version that its object asks and with its `status.versions`; and the page of
+  the ClusterResourceSets (SPEC-0014, "In Freelens"), the row of the set of the
+  network add-on and the row of its Cluster in its details, its Last try with
+  the time that the binding holds, read with a jsonpath of that field alone;
+  each side read again until they agree, five minutes at most. What it compares
+  are functions of `real-project-checks.ts`. It writes nothing, and checks last
+  that the frames sent no request but a GET, which `TEST_PLANT_WRITE` shows
+  failing.
 - `machine-deployments-real.tests.ts` compares the pages of the
   MachineDeployments and of the MachineSets and the details of the
   MachineDeployment of `freelens-capi-md` with what the tools of the project
@@ -3758,24 +3800,25 @@ another, `timeout 600`, an estimate until a run in CI measures it, the session
 of the ClusterClasses, in another, `timeout 600`, the restricted session, in
 another, `timeout 1380`, the session of the events, in another, `timeout 600`,
 that of the providers, in another, `timeout 420`, an estimate too, that of the
-ClusterResourceSets, in another, `timeout 300`, and the session of the large
-management cluster, in another, `timeout 2100`; the step of the tests leaves the
-walk and the restricted session out with `--exclude` and their files, since the
-25 minutes of the marks of one apply do not hold either of them beside the other
-sessions, with one and a half times what they take. In
-the short scope the apply of the fixtures has `timeout 180`, the step of the
-tests, without the walk, `timeout 840`, and the session of the Machines
-`timeout 420`, so that it ends inside the 25 minutes of the one apply. The job
-of the real project runs its sessions under `timeout 3300`. These limits are set
-from the durations of the runs (docs/development/TESTING.md, "Continuous
-integration"): a step that reaches its limit fails, as a case that reaches its
-own does, and loses the report of the sessions after it, which a run of one file
-gives again. A retry repeats the same failure, and every view of a session waits
-its full timeout before it fails. The one exception is the cluster frame, which
-`openKindCluster` and `reloadClusterFrame` load again when it did not render and
-the dev file route of Freelens failed a request meanwhile, once, or Chromium
-refused requests of its modules for lack of resources, three loads at most (see
-below); that failure is of Freelens dev, not of a test.
+ClusterResourceSets, in another, `timeout 300`, which took 17 seconds in CI with
+the cases of the list alone, and the session of the large management cluster, in
+another, `timeout 2100`; the step of the tests leaves the walk and the
+restricted session out with `--exclude` and their files, since the 25 minutes of
+the marks of one apply do not hold either of them beside the other sessions,
+with one and a half times what they take. In the short scope the apply of the
+fixtures has `timeout 180`, the step of the tests, without the walk,
+`timeout 840`, and the session of the Machines `timeout 420`, so that it ends
+inside the 25 minutes of the one apply. The job of the real project runs its
+sessions under `timeout 3300`. These limits are set from the durations of the
+runs (docs/development/TESTING.md, "Continuous integration"): a step that
+reaches its limit fails, as a case that reaches its own does, and loses the
+report of the sessions after it, which a run of one file gives again. A retry
+repeats the same failure, and every view of a session waits its full timeout
+before it fails. The one exception is the cluster frame, which `openKindCluster`
+and `reloadClusterFrame` load again when it did not render and the dev file
+route of Freelens failed a request meanwhile, once, or Chromium refused requests
+of its modules for lack of resources, three loads at most (see below); that
+failure is of Freelens dev, not of a test.
 
 The sessions reach the app through its renderer only; the main process, and
 with it the application menu, is out of reach of CDP. They navigate the root

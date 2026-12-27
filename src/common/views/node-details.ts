@@ -26,7 +26,8 @@
 //    MachineDeployment or a MachineSet, whose sections are those of `machine-deployment-details.ts` and of
 //    `machine-set-details.ts` (SPEC-0009, P7), nor a control plane of another provider, whose sections are those of
 //    `other-control-plane-details.ts` (SPEC-0011, P14), nor a MachineHealthCheck, whose sections are those of
-//    `health-check-details.ts` (SPEC-0013, P6).
+//    `health-check-details.ts` (SPEC-0013, P6), nor a ClusterResourceSet, whose sections are those of
+//    `cluster-resource-set-details.ts` (SPEC-0014, "The details of a ClusterResourceSet").
 // 5. Conditions: each with its weight, its type, its status and its reason as written, the instant of its last
 //    transition, a mark of an older generation, and its message, nested.
 //
@@ -37,9 +38,11 @@
 
 import { parseTime } from "../parsers/time";
 import { conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
+import { clustersOfSet } from "./add-on-reach";
 import { annotationsOf } from "./annotations";
 import { activityCell, conditionOf, healthCell } from "./cluster-cells";
 import { conditionViews, messageLines, noteWords, parsedTimeOf, subjectKindsOf, toneSourceOf } from "./cluster-details";
+import { lastFailureOf } from "./cluster-resource-set-cells";
 import { pausedByAnnotation, poolDefinitionOf, unreadWords } from "./cluster-tree";
 import { clusterLabelOf, inputStateOf } from "./context";
 import { summaryTypeOf } from "./control-plane-cells";
@@ -63,6 +66,7 @@ import { addressOf } from "./tree-address";
 import { nameText, objectText, placeReasonWords, poolInfrastructureOf, treeCellsOf } from "./tree-cells";
 import { VIRTUAL_NAMES } from "./tree-rows";
 import {
+  ADD_ON_DETAIL_WORDS,
   CONTROL_PLANE_DETAIL_WORDS,
   EXTENSION_CONFIG_WORDS,
   IP_ADDRESS_WORDS,
@@ -75,6 +79,7 @@ import type {
   Activity,
   ClusterClassObject,
   ClusterObject,
+  ClusterResourceSetObject,
   ConditionsResult,
   Issue,
   KubeObjectData,
@@ -111,6 +116,7 @@ import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
 
 const CORE = "cluster.x-k8s.io";
+const ADDONS = "addons.cluster.x-k8s.io";
 const IPAM = "ipam.cluster.x-k8s.io";
 const OPERATOR = "operator.cluster.x-k8s.io";
 const RUNTIME = "runtime.cluster.x-k8s.io";
@@ -194,6 +200,11 @@ export interface NodeStatusSection {
       }
     | undefined;
   readonly issues: readonly Issue[];
+  // The issues counted in one line, in the place of a line for each; set on a ClusterResourceSet alone, with issues
+  // (SPEC-0014, "The details of a ClusterResourceSet", 2).
+  readonly issuesCounted?: string;
+  // The row Last failure of a ClusterResourceSet, from the note of the status model (SPEC-0014, P6).
+  readonly lastFailure?: { readonly words: string; readonly since: Time | undefined };
   readonly notes: readonly string[];
   // The first note of a MachinePool with no Machine waits for the read of the field that gives its words: the spinner
   // of the host stands in its place, before the notes (SPEC-0010, P4).
@@ -273,6 +284,9 @@ export interface NodeDetails {
   readonly controlPlane?: ControlPlaneOfNode;
   // For the node of a MachineHealthCheck that the tree read and evaluated, in the same place (SPEC-0013, P6).
   readonly healthCheck?: MachineHealthCheckOfNode;
+  // For the node of a ClusterResourceSet that the tree read and evaluated, in the same place (SPEC-0014, "The details of
+  // a ClusterResourceSet"): its row, as its page builds one, whose one Cluster is that of the tree.
+  readonly clusterResourceSet?: ClusterResourceSetRow;
   // For the node of a ClusterClass that the tree read and evaluated: its row, whose Clusters are the one of the tree,
   // which the shared sections of its details take (SPEC-0012, P7).
   readonly clusterClass?: ClusterClassRow;
@@ -1240,6 +1254,35 @@ function machineHealthCheckOfNode(
 
 // Facts (P17)
 
+// A ClusterResourceSet as its page shows it (`clusterResourceSetRowOf`), with the Cluster of the tree alone: what it
+// reaches and what the binding of that Cluster records. Bindings that the tree could not read are held, and never
+// outside the filter, which says nothing of a tree (SPEC-0014, "The details of a ClusterResourceSet").
+function clusterResourceSetOfNode(
+  tree: ClusterTree,
+  node: ObjectNode,
+  { status, context, pending }: NodeStatus,
+  conditions: ConditionsResult,
+  inputs: NodeDetailsInputs,
+): ClusterResourceSetRow {
+  const root = tree.root.object as ClusterObject;
+  const set = node.object as ClusterResourceSetObject;
+  const { bindings } = context;
+
+  return {
+    set,
+    status,
+    conditions,
+    pending,
+    clusters: clustersOfSet(set, [root], bindings?.map(({ binding }) => binding) ?? [], true).filter(
+      ({ name }) => name === nameOf(root),
+    ),
+    clustersRead: "given",
+    bindingsRead: bindings !== undefined ? "given" : pending ? "pending" : "held",
+    inputs: { controllers: context.controllers === undefined ? "not-read" : "given" },
+    controllersReadOnce: readOnceAt(inputs.context?.providers),
+  };
+}
+
 function namersOf(tree: ClusterTree, node: ObjectNode | ReferenceNode): (NodeLink & { field: string })[] {
   return node.namedBy.flatMap((named) => {
     const namer = tree.nodes.get(named.id);
@@ -1280,22 +1323,6 @@ export function selfLinkOf(object: KubeObjectData): string | undefined {
   return link === undefined || link === "" ? undefined : link;
 }
 
-// The selector of a ClusterResourceSet as text: its labels and its expressions as written (P17).
-function selectorWords(selector: unknown): string[] {
-  const fields = fieldsOf(selector);
-  const labels = Object.entries(fieldsOf(fields?.matchLabels) ?? {}).map(
-    ([key, value]) => `${key}=${textOf(value) ?? ""}`,
-  );
-  const expressions = listOf(fields?.matchExpressions).map((entry) => {
-    const expression = fieldsOf(entry);
-    const values = listOf(expression?.values).map((value) => textOf(value) ?? "");
-
-    return `${textOf(expression?.key) ?? ""} ${textOf(expression?.operator) ?? ""}${values.length === 0 ? "" : ` (${values.join(", ")})`}`;
-  });
-
-  return [...labels, ...expressions];
-}
-
 function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | undefined): Fact[] {
   const { object } = node;
   const spec = fieldsOf(object.spec);
@@ -1306,7 +1333,8 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
   // MachinePool, whose counters, versions and references are in its own (SPEC-0010, P1), nor a KubeadmControlPlane, a
   // MachineDeployment or a MachineSet, by the same rule (SPEC-0011, P5; SPEC-0009, P7), nor the control plane of
   // another provider, whose role the reference of the Cluster gives (SPEC-0011, P14), nor an IPAddressClaim or an
-  // IPAddress, whose pool and address are in the two that they share with their details (SPEC-0015, P7).
+  // IPAddress, whose pool and address are in the two that they share with their details (SPEC-0015, P7), nor a
+  // ClusterResourceSet, whose selector and Clusters are in its own (SPEC-0014, "The details of a ClusterResourceSet").
   if (node.role !== undefined && node.role !== "control-plane") {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
@@ -1317,24 +1345,7 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
       facts.push({ name: "In Freelens", form: "host", text: `${node.kind} ${node.name}`, selfLink });
     }
   }
-  if (node.group === "addons.cluster.x-k8s.io" && node.kind === "ClusterResourceSet") {
-    const words = selectorWords(spec?.clusterSelector);
-
-    facts.push({ name: "Selector", form: "list", items: words.length === 0 ? ["None: it selects no Cluster"] : words });
-
-    const entries = (tree.nodes.get(node.id)?.children ?? []).flatMap((child) =>
-      child.form === "entry" ? [child] : [],
-    );
-
-    if (entries.length > 0) {
-      facts.push({
-        name: "Applied to this Cluster",
-        form: "list",
-        items: entries.map((entry) => `${entry.kind} ${entry.name}: ${entryWords(entry.state)}`),
-      });
-    }
-  }
-  if (node.group === "addons.cluster.x-k8s.io" && node.kind === "ClusterResourceSetBinding") {
+  if (node.group === ADDONS && node.kind === "ClusterResourceSetBinding") {
     const items = listOf(spec?.bindings).flatMap((binding) => {
       const set = textOf(fieldsOf(binding)?.clusterResourceSetName) ?? "";
 
@@ -1361,21 +1372,6 @@ function isTemplate(tree: ClusterTree, id: string): boolean {
   const node = tree.nodes.get(id);
 
   return (node?.form === "object" || node?.form === "reference") && node.kind.endsWith("Template");
-}
-
-function entryWords(state: "applied" | "not applied" | "missing" | "not-read" | "pending"): string {
-  switch (state) {
-    case "applied":
-      return "applied";
-    case "not applied":
-      return "not applied";
-    case "missing":
-      return "in no binding of this Cluster";
-    case "not-read":
-      return "not read";
-    case "pending":
-      return "still being read";
-  }
 }
 
 // The IPAddressClaim or the IPAddress of a node, for the sections Pool and Address (SPEC-0015, P7): its pool by the
@@ -1514,6 +1510,10 @@ export function nodeDetailsOf(
     ...((isKubeadmControlPlane(node.group, node.kind) || node.role === "control-plane") && given !== undefined
       ? { controlPlane: controlPlaneOfNode(tree, node, given.status, given.conditions, inputs) }
       : {}),
+    // Of the group of the add-ons, and of no Cluster of its own.
+    ...(node.group === ADDONS && node.kind === "ClusterResourceSet" && given !== undefined
+      ? { clusterResourceSet: clusterResourceSetOfNode(tree, node, given.status, given.conditions, inputs) }
+      : {}),
     ...(node.kind === "ClusterClass" && evaluated !== undefined
       ? {
           clusterClass: clusterClassOfNode(tree, node, evaluated.status, evaluated.conditions, inputs),
@@ -1540,13 +1540,28 @@ export function subjectNodes(tree: ClusterTree): ReadonlyMap<string, string> {
 }
 
 // The Status section of a ClusterResourceSet, from its row (SPEC-0014, "The details of a ClusterResourceSet", 2):
-// `ResourcesApplied` sums it up.
+// `ResourcesApplied` sums it up. Its issues are one for each resource and Cluster, so they are counted in one line, those
+// of the model, which leaves out a Cluster not reached now; and its last failure has a row of its own (P6).
 export function clusterResourceSetStatusSection(row: ClusterResourceSetRow): NodeStatusSection {
   const { set } = row;
-
-  return rowStatusSection(
-    { group: "addons.cluster.x-k8s.io", kind: "ClusterResourceSet", name: nameOf(set) ?? "", object: set },
+  const section = rowStatusSection(
+    { group: ADDONS, kind: "ClusterResourceSet", name: nameOf(set) ?? "", object: set },
     row,
     "ResourcesApplied",
   );
+  const resources = section.issues.flatMap((issue) => (issue.form === "resource" ? [issue] : []));
+  const failure = lastFailureOf(row.status);
+
+  return {
+    ...section,
+    ...(resources.length === 0
+      ? {}
+      : {
+          issuesCounted: ADD_ON_DETAIL_WORDS.issues(
+            resources.length,
+            new Set(resources.map(({ cluster }) => cluster)).size,
+          ),
+        }),
+    ...(failure === undefined ? {} : { lastFailure: { words: failure.words, since: failure.since } }),
+  };
 }

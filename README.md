@@ -49,7 +49,8 @@ the headline of the message of its `Available` condition, whole in the tooltip.
 A click on a row, or Enter on its name, opens the details of the Cluster: its
 health, the condition it rests on and what sets its tone, its activities, its
 control plane and its workers part by part, its infrastructure, its topology,
-with how far each part has gone while an upgrade is on, its network, its
+with how far each part has gone while an upgrade is on, its network, how many
+ClusterResourceSets are of it, a button that opens their list, its
 conditions, each with its weight, and the events about it. The same details, but
 for the events, which Freelens lists there itself, show in the details that
 Freelens opens for a Cluster, after its metadata. A read that the cluster
@@ -160,8 +161,22 @@ how many resources it names, its strategy, and its state in the three columns of
 the other lists; its Status says, among others, that it reaches no Cluster, its
 last failure or that a resource is missing. The search also matches the
 names of the Clusters and of the resources of a set. A click on a row, or Enter
-on its name, opens the details of the set: its state, its conditions and the
-events about it.
+on its name, opens the details of the set.
+
+They show its state, with the number of the resources that are missing or not
+applied and its last failure; the Clusters that it selects, and what its
+strategy means for one already served; a row for each Cluster that it reaches,
+or whose binding still records something of it, with how many of its resources
+are applied there, when the last was tried, and a line for each: applied, not
+applied, in no binding of that Cluster, or no longer named by the set; the
+Clusters of the namespace that it does not select; its resources, each with how
+many of the Clusters that it reaches have it applied; its conditions; and the
+events about it. A Cluster opens its own details, and "tree" the set in the tree
+of that Cluster. Where nothing is recorded for a Cluster, the row says why, when
+the project says it. The same details, but for the events, which Freelens lists
+there itself, show in the details that Freelens opens for a ClusterResourceSet,
+after its metadata. The node of the set in the tree of a Cluster has them too,
+with the row of that Cluster alone.
 
 "Providers" lists the providers installed in the management cluster, whatever
 the namespace filter selects, live. Each row shows the version and the namespace
@@ -212,10 +227,10 @@ takes, and what rests on it reads Not known or N/A.
 
 ### addons.cluster.x-k8s.io
 
-| API Version | Kind                        | Scope      | Description                                                                                          |
-| ----------- | --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| v1beta2     | `ClusterResourceSet`        | Namespaced | The sets of resources that are applied to the workload clusters: a page with their list and details  |
-| v1beta2     | `ClusterResourceSetBinding` | Namespaced | What each set applied to each Cluster, in the list of the sets and in the tree of a Cluster; no page |
+| API Version | Kind                        | Scope      | Description                                                                                                          |
+| ----------- | --------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| v1beta2     | `ClusterResourceSet`        | Namespaced | The sets of resources that are applied to the workload clusters: a page with their list and details                  |
+| v1beta2     | `ClusterResourceSetBinding` | Namespaced | What each set applied to each Cluster, in the list and the details of the sets and in the tree of a Cluster; no page |
 
 ### ipam.cluster.x-k8s.io
 
@@ -257,18 +272,30 @@ and `watch` on its resources in those namespaces, or over the whole cluster:
 | What the status of a Cluster rests on: its Machines, its parts, its health checks and its class | `cluster.x-k8s.io`              | `machines`, `machinesets`, `machinedeployments`, `machinepools`, `machinehealthchecks`, `clusterclasses` |
 | The kubeadm control plane                                                                       | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`                                                                                   |
 | The control plane and the infrastructure cluster that a Cluster names, of any provider          | the group of each provider      | the plural of each kind                                                                                  |
+| The ClusterResourceSets of a Cluster, for their number in its details (below)                   | `addons.cluster.x-k8s.io`       | `clusterresourcesets`, `clusterresourcesetbindings`                                                      |
+
+The page of the Clusters reads the ClusterResourceSets and their bindings, and
+the overview does not. The details of a Cluster that read its namespace by
+themselves read them too, wherever they open, also over the overview: those of a
+Cluster outside the namespace filter, those over a page that does not follow all
+that it reads (below), and those in the details of Freelens, when neither the
+page of the Clusters nor the overview is under them with the namespace of the
+Cluster read. Nothing waits for them but one button of the details: without them
+every row stays as it is, the button has no number, and the page of the Clusters
+says over its list which it could not read, with the message of the cluster and
+the permission.
 
 Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
 details of a MachineDeployment, of a MachineSet and of a MachinePool, the pages
 of the control planes, of the ClusterClasses, of the health checks, of the drain
-rules, of the ClusterResourceSets, of the IP addresses, of the runtime extensions and of the
-providers, and
-the details of a KubeadmControlPlane, of a ClusterClass, of a
-MachineHealthCheck, of a MachineDrainRule, of an
-IPAddressClaim, of an IPAddress and of an ExtensionConfig, also reads, over the
-whole cluster and whatever namespaces the filter
+rules, of the ClusterResourceSets, of the IP addresses, of the runtime extensions
+and of the providers, and the details of a KubeadmControlPlane, of a
+ClusterClass, of a MachineHealthCheck, of a MachineDrainRule, of a
+ClusterResourceSet, of an IPAddressClaim, of an IPAddress and of an
+ExtensionConfig, also reads, over the whole cluster and whatever namespaces the
+filter
 selects, what tells whether the controller of each provider runs: the
 Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
 the label and the availability alone, and the objects of the Cluster API
@@ -668,8 +695,10 @@ Neither reads a Node or a Pod.
 
 The page of the ClusterResourceSets reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
-namespace or more of them than a page watches one by one (below), each needing
-`get`, `list` and `watch` there:
+namespace or more of them than a page watches one by one (below), and the
+details of a ClusterResourceSet read them in the namespace of the set alone,
+whatever namespaces the filter selects, each needing `get`, `list` and `watch`
+there:
 
 | Read                                                       | Group                     | Resources                    |
 | ---------------------------------------------------------- | ------------------------- | ---------------------------- |
@@ -678,14 +707,18 @@ namespace or more of them than a page watches one by one (below), each needing
 | The Clusters, whose labels say which of them a set reaches | `cluster.x-k8s.io`        | `clusters`                   |
 
 A resource of a set is a Secret or a ConfigMap, which holds the manifests that
-the set applies and can hold credentials: the page shows its kind and its name,
-which the set itself names, and reads neither. Nor does it read the workload
-clusters, so it says what the management cluster recorded there. A binding holds
-a hash of each resource that was applied: the extension reads whether there is
-one, and never shows it. Without the bindings or without the Clusters, every row
-stays, its Clusters column reads N/A with the permission, and the page says so
-over its list, with the message of the cluster and the permission. Without the
-bindings, the health of a set rests on its condition alone.
+the set applies and can hold credentials: the page and the details show its kind
+and its name, which the set itself names, and read neither. Nor do they read the
+workload clusters, so they say what the management cluster recorded there. A
+binding holds a hash of each resource that was applied: the extension reads
+whether there is one, and never shows it. Without the bindings or without the
+Clusters, every row stays, its Clusters column reads N/A with the permission,
+and the page says so over its list, with the message of the cluster and the
+permission. Without the bindings, the health of a set rests on its condition
+alone. The details say it in the section of the Clusters, with the permission:
+without the bindings it has the Clusters that the set reaches now, each "not
+read"; without the Clusters, those that the bindings name, and whether the set
+reaches them reads "Not known". The resources then have no count.
 
 The page of the IP addresses reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
@@ -877,9 +910,10 @@ The page of the ClusterClasses and the details of a ClusterClass read no
 definition for the templates that a class names, since the class writes the
 version of each. The page of the health checks, the details of a
 MachineHealthCheck, the page of the drain rules, the details of a
-MachineDrainRule and the page of the ClusterResourceSets read none for a kind
-of a provider, since they follow no reference to an object of one. Nor do the
-page of the runtime extensions and the details of an ExtensionConfig.
+MachineDrainRule, the page of the ClusterResourceSets and the details of a
+ClusterResourceSet read none for a kind of a provider, since they follow no
+reference to an object of one. Nor do the page of the runtime extensions and the
+details of an ExtensionConfig.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

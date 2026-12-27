@@ -8,7 +8,7 @@
 // the kinds with no whole details takes too; the Cluster of the section Place; the object of a reference; the sections
 // Bootstrap and Infrastructure of a Machine and of a MachinePool, over the functions of
 // `src/common/views/reference-sections.ts`, with the object of each reference, what the cluster answered where the view
-// did not read it, and the flags of `status.initialization`; the copy control and the disclosure button of a row; the
+// did not read it, and the flags of `status.initialization`; the copy control and the disclosure button of a row; an age; the
 // box of a nested table, which the tables of a ClusterClass stand in too; and the clock of a view of one object, with
 // the instant at which it keeps what it showed of an object that is not there any more.
 //
@@ -23,6 +23,7 @@ import { annotationsOf } from "../../common/views/annotations";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
+import { Duration, Instant } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import { AnnotationsRow, HostMeta, ManagedFieldsRow, Pending, TextButton } from "./cluster-details-v1beta2";
 
@@ -158,6 +159,24 @@ export function MetadataView({
       )}
       <ManagedFieldsRow object={object} />
     </div>
+  );
+}
+
+// The place of an object that names no Cluster, for the view of one object, which opens nothing of a Cluster from it.
+export const NO_CLUSTER: ClusterPlace = {
+  namespace: "",
+  name: "",
+  read: "not-found",
+  messages: [],
+  permission: undefined,
+};
+
+// How long ago something was, with the instant in its tooltip (DESIGN.md, "Time and duration").
+export function Age({ since, testId }: { since: Time; testId?: string }): ReactElement {
+  return (
+    <WithTooltip tooltip={<Instant since={since} />} expandable={false} data-testid={testId}>
+      <Duration since={since} />
+    </WithTooltip>
   );
 }
 

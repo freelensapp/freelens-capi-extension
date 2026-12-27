@@ -227,11 +227,19 @@ export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, { readonly selector: st
   "events-not-followed": { selector: EVENTS_NOTICE, start: false },
 };
 
-// What the page of the Clusters reads, that of SPEC-0004 alone: its kinds, the infrastructure cluster and the
-// KamajiControlPlane of the fixtures, and the definitions of the control planes and of the infrastructure cluster by
-// their names. Its cases leave out the refusals of these alone, so that a read of a kind or of a definition of the tree
+// What the overview reads of the Clusters (SPEC-0006, P3): the kinds of the page of the Clusters, the infrastructure
+// cluster and the KamajiControlPlane of the fixtures. It never reads the two kinds of the section Add-ons (SPEC-0014, P3).
+export const OVERVIEW_KINDS: readonly Kind[] = [...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE];
+
+// What the page of the Clusters reads, that of SPEC-0004 with the ClusterResourceSets and their bindings of the section
+// Add-ons of its details (SPEC-0014, P3), the last that it reads, so that they are the first that it does not follow
+// past the budget of its watches; and the definitions of the control planes and of the infrastructure cluster by their
+// names. Its cases leave out the refusals of these alone, so that a read of another kind or of a definition of the tree
 // of a Cluster, which that page never makes, is never a refusal that one of them leaves out.
-export const CLUSTERS_PAGE_KINDS: readonly Kind[] = [...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE];
+export const CLUSTERS_PAGE_KINDS: readonly Kind[] = [
+  ...OVERVIEW_KINDS,
+  ...TREE_KINDS.filter((kind) => ["clusterresourcesets", "clusterresourcesetbindings"].includes(kind.plural)),
+];
 export const CLUSTERS_PAGE_DEFINITIONS: readonly string[] = [
   CONTROL_PLANE_DEFINITION,
   KAMAJI_CONTROL_PLANE_DEFINITION,
@@ -558,9 +566,10 @@ export const CLUSTER_RESOURCE_SET_NAMESPACES: readonly string[] = statesOf(["hea
 );
 
 // The accesses of the cases of the page of the ClusterResourceSets: case 31, the bindings refused in the namespace of
-// `healthy`; case 32, the Clusters; and case 33, the ClusterResourceSets there, then in both namespaces.
+// `healthy`; case 32, the Clusters; and case 33, the ClusterResourceSets there, then in both namespaces. Case 48 takes the
+// access of case 31 and case 49 that of case 32; case 50, a set outside the filter, takes one with nothing refused.
 export const CLUSTER_RESOURCE_SETS_ACCESSES: Readonly<
-  Record<"bindingsRefused" | "clustersRefused" | "setsRefused" | "setsRefusedInBoth", Access>
+  Record<"bindingsRefused" | "clustersRefused" | "setsRefused" | "setsRefusedInBoth" | "nothingRefused", Access>
 > = {
   bindingsRefused: {
     scope: "namespaces",
@@ -574,6 +583,7 @@ export const CLUSTER_RESOURCE_SETS_ACCESSES: Readonly<
     refused: CLUSTER_RESOURCE_SET_NAMESPACES.map((namespace) => ({ plural: "clusterresourcesets", namespace })),
     definitions: "list",
   },
+  nothingRefused: { scope: "namespaces", refused: [], definitions: "list" },
 };
 
 // The namespaces of the cases of the pages of the MachineDeployments and of the MachineSets: that of `healthy`, where

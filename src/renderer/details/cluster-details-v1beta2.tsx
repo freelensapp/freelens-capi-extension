@@ -74,6 +74,7 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { ClusterObject, KubeObjectData, ObjectStatus } from "../../common/status/index";
 import type { ShownAnnotations } from "../../common/views/annotations";
+import type { ClusterAddOns } from "../../common/views/cluster-add-ons";
 import type { ActivityCell, CountedUnit, HealthCell, Time, Tone } from "../../common/views/cluster-cells";
 import type {
   Answer,
@@ -1865,6 +1866,32 @@ function NetworkView({ section }: { section: NetworkSection }) {
   );
 }
 
+// Add-ons (SPEC-0014, P3): how many ClusterResourceSets are of the Cluster, a door to their page with the filter by it,
+// worded as the doors of the Workers, or, at zero, text, since the zero is the answer.
+function AddOnsView({ addOns, openList }: { addOns: ClusterAddOns; openList: ViewHost["openList"] }) {
+  const page = "cluster-resource-sets" satisfies ListPage;
+
+  return (
+    <div data-testid="capi-details-section-add-ons">
+      <DrawerTitle>Add-ons</DrawerTitle>
+      <DrawerItem name="ClusterResourceSets" data-testid="capi-details-add-ons-cluster-resource-sets">
+        {addOns.form === "none" ? (
+          <span data-testid="capi-details-add-ons-none">{addOns.text}</span>
+        ) : (
+          <TextButton
+            onOpen={() => openList(page, addOns.namespace, addOns.cluster)}
+            opens={`${page}:${detailsAddressOf(addOns.namespace, addOns.cluster)}`}
+            testId="capi-details-add-ons-cluster-resource-sets-link"
+            label={`Open the ${countedWords(addOns.count, "ClusterResourceSet", "ClusterResourceSets")} of Cluster ${addOns.cluster}`}
+          >
+            {countedWords(addOns.count, "ClusterResourceSet", "ClusterResourceSets")}
+          </TextButton>
+        )}
+      </DrawerItem>
+    </div>
+  );
+}
+
 // What a row says of a condition: its weight as a mark, its status, its reason, the instant of its last transition and
 // the lines of its message, for the table of the conditions and for the four of an object of the operator (SPEC-0016,
 // P7).
@@ -2203,6 +2230,12 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
           <NetworkView section={details.network} />
         </Section>
       )}
+      {/* The tree has its node Add-ons, and no way to a page (SPEC-0014, P3). */}
+      {machines === undefined || details.addOns === undefined ? null : (
+        <Section resetKey={resetKey}>
+          <AddOnsView addOns={details.addOns} openList={machines.openList} />
+        </Section>
+      )}
       {details.conditions === undefined ? null : (
         <Section resetKey={resetKey}>
           <ConditionsView conditions={details.conditions} links={links} />
@@ -2252,10 +2285,11 @@ const OwnClusterView = observer((props: Omit<ClusterViewProps, "source">) => {
 // too, for the panel of a Machine (SPEC-0008, P7), and so do the page of the MachinePools, for the panel of a pool
 // (SPEC-0010, "The reads"), that of the ClusterClasses, for the panel of a class (SPEC-0012, P14), those of the
 // MachineDeployments and of the MachineSets, for the panel of one of them (SPEC-0009, P13), that of the control planes,
-// for the panel of a KubeadmControlPlane (SPEC-0011, P15), and that of the IP addresses, for the panels of a claim and
-// of an address (SPEC-0015, P7). They hold the context of their rows, with no infrastructure cluster, and no Machine on
-// the page of the ClusterClasses: a view of one Cluster reads none of it, and tells such a source by the objects of its
-// kind, the member that it gives beside those of every source.
+// for the panel of a KubeadmControlPlane (SPEC-0011, P15), that of the IP addresses, for the panels of a claim and
+// of an address (SPEC-0015, P7), and that of the ClusterResourceSets, for the panel of a set (SPEC-0014, P4). They hold
+// the context of their rows, with no infrastructure cluster, and no Machine on
+// the pages of the ClusterClasses and of the ClusterResourceSets: a view of one Cluster reads none of it, and tells
+// such a source by the objects of its kind, the member that it gives beside those of every source.
 function isSourceOfClusters(source: ClusterSource): boolean {
   return ![
     "machines",
@@ -2265,6 +2299,7 @@ function isSourceOfClusters(source: ClusterSource): boolean {
     "machineSets",
     "controlPlanes",
     "ipAddressClaims",
+    "clusterResourceSets",
   ].some((kind) => kind in source);
 }
 

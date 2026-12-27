@@ -861,6 +861,73 @@ part shows is in [DESIGN.md](DESIGN.md).
    operator, and no events, since a provider is no one object. Escape, the close
    icon, or a click outside closes the details, with the focus back on the name.
 
+## Walk through the ClusterResourceSets
+
+The page of the ClusterResourceSets
+([SPEC-0014](../specs/SPEC-0014-bootstrap-and-add-ons.md)) and the section
+Add-ons of the details of a Cluster read and write nothing, and read no Secret
+and no ConfigMap; what each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: cluster-resource-sets demo -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then "Cluster
+   Resource Sets". Select `default` in the namespace filter: the page lists the
+   one ClusterResourceSet of the demo, `cni-kindnet`, which applies the network
+   add-on. Look at:
+   - the Clusters, `1 of 1`: it reaches `freelens-capi-md` alone, the Cluster
+     with the label `cni: kindnet`, and its one resource is applied there;
+   - the Resources, 1, whose tooltip names the ConfigMap, and the Strategy,
+     `ApplyOnce`;
+   - the Condition, Healthy, the Status and the activity;
+   - the search, which finds a set by its name, by the name of a Cluster that it
+     reaches, by that of a resource or by a word of its state.
+<!-- pre-review: cluster-resource-set-details demo -->
+2. **The details.** A click on the row, or Enter on the name that Tab reaches,
+   opens the details of the extension, "ClusterResourceSet: `<name>`". Look at
+   the status; the selector, `cni=kindnet`, and what the strategy means for a
+   Cluster already served; the table of the Clusters, `freelens-capi-md`
+   Selected, `1 of 1`, with the age of its last try and a line for the
+   ConfigMap, applied, and under the table `freelens-capi-mp`, not selected; the
+   resource, applied to 1 of 1 Cluster, a text and no link; the conditions; and
+   last the events. The name of the Cluster opens its details, and "tree" the
+   node of the set in its tree, with the same sections for that Cluster alone.
+   Escape, the close icon, or a click outside closes the details, with the focus
+   back on the name.
+<!-- pre-review: cluster-details demo-md -->
+<!-- pre-review: cluster-details demo-mp -->
+3. **The add-ons of a Cluster.** In the details of `freelens-capi-md`, on the
+   page of the Clusters, the section Add-ons, before the conditions: a button,
+   "1 ClusterResourceSet", which opens the page of step 1 under the chip
+   "Cluster freelens-capi-md"; a click, or Enter or Space on the chip, removes
+   it. In those of `freelens-capi-mp`, which has no network add-on, it is a
+   text: no ClusterResourceSet of its namespace selects it.
+<!-- pre-review: none, kubectl -->
+4. **The same from kubectl.** With the kubeconfig of the demo:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   kubectl get clusterresourcesets.addons.cluster.x-k8s.io --namespace default \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   kubectl get clusterresourcesetbindings.addons.cluster.x-k8s.io --namespace default \
+     --output custom-columns='CLUSTER:.spec.clusterName,SETS:.spec.bindings[*].clusterResourceSetName,APPLIED:.spec.bindings[*].resources[*].applied' \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   The age is that of the list; the one binding is that of `freelens-capi-md`,
+   with the set and `true` for its resource, as the table of the Clusters says.
+<!-- pre-review: cluster-resource-sets every-state -->
+<!-- pre-review: cluster-resource-set-details healthy -->
+<!-- pre-review: cluster-resource-set-details paused -->
+<!-- pre-review: cluster-resource-set-details provisioning -->
+<!-- pre-review: host-details healthy -->
+5. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the sets of the
+   fixtures, among them that of `freelens-capi-provisioning`, whose last failure
+   says that a workload cluster could not be reached. In the details of Freelens
+   of a set, from the definition `clusterresourcesets.addons.cluster.x-k8s.io`,
+   the panel of the extension follows the metadata of Freelens, without the
+   events, which Freelens lists there itself.
+
 ## Walk through the Clusters of another control plane
 
 The demo runs no Kamaji. The Clusters whose control plane is a

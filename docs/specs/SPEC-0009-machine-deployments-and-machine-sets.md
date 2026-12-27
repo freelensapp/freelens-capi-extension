@@ -3636,3 +3636,16 @@ the walk judges:
 
 In the tree the button of this word opens another page too, as "Open the
 provider" does, since an ExtensionConfig is no node of a tree.
+
+Amended by SPEC-0014, in its third pull request, as its "Changes to the approved
+specs" says, for P10: the grammar of `data-capi-opens` has one word more, whose
+row, in the form of the table of P10, is this, and which the walk judges:
+
+- `cluster-resource-sets`, with the `<namespace>/<name>` of a Cluster, on the
+  door "n ClusterResourceSets" of the section Add-ons of the details of a
+  Cluster: the page `cluster-resource-sets`, its parameter `cluster` at the
+  value, no details over its list.
+
+The door is not one of the row "List" of P5: at zero it is a text, and not left
+out (SPEC-0014, P3). In the details of a ClusterResourceSet the name of a
+Cluster says `cluster`, and "tree" says `node`, two words of P10.
