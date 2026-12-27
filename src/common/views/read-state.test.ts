@@ -2621,6 +2621,66 @@ describe("the notices of the page of the health checks (SPEC-0013, The states th
   });
 });
 
+describe("the notices of the MachineDrainRules (SPEC-0013, The states that are not the happy one)", () => {
+  const RULES = "/apis/cluster.x-k8s.io/v1beta2/machinedrainrules";
+  const rules: KindDescriptor & { key: string } = {
+    key: RULES,
+    kind: "MachineDrainRule",
+    noun: "MachineDrainRules",
+    resource: "machinedrainrules",
+    group: "cluster.x-k8s.io",
+    feeds: "rows",
+  };
+
+  it("say over the rules what the Clusters and the Machines held back leave out, with the permission of each", () => {
+    const context: (KindDescriptor & { key: string })[] = [
+      { ...clusters, feeds: "rule-clusters" },
+      { ...machines, feeds: "rule-machines" },
+    ];
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(RULES, 9, ["a", "b"]),
+    ]);
+    const { inPlaceOfRows, overList } = listNotices(state, rules, context, 2);
+    const left =
+      "Until they can be read, the Machines column of the MachineDrainRules of those namespaces shows no number, and their details do not say which Machines they apply to.";
+
+    expect(inPlaceOfRows).toBeUndefined();
+    expect(overList.map(({ title, lines }) => [title, ...lines])).toEqual([
+      [
+        "The Clusters could not all be read",
+        "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+        left,
+      ],
+      [
+        "The Machines could not all be read",
+        "Reading them takes get, list and watch on machines of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+        left,
+      ],
+    ]);
+  });
+
+  it("say over the Machines what the rules held back leave out, the row of their details (P12, P13)", () => {
+    const state = run([FILTER_AB, ...load(machines.key, 1, ["a", "b"]), ...load(RULES, 2, ["a", "b"], [REFUSED_A])]);
+    const { inPlaceOfRows, overList } = listNotices(
+      state,
+      { ...machines, feeds: "rows" },
+      [{ ...rules, feeds: "drain-rules" }],
+      2,
+    );
+
+    expect(inPlaceOfRows).toBeUndefined();
+    expect(overList.map(({ title, lines }) => [title, ...lines])).toEqual([
+      [
+        "The MachineDrainRules could not all be read",
+        "Reading them takes get, list and watch on machinedrainrules of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+        "Until they can be read, the details of the Machines of those namespaces show their drain rules as not read, in the section Place.",
+      ],
+    ]);
+  });
+});
+
 describe("the notices of the page of the IP addresses (SPEC-0015, The states that are not the happy one)", () => {
   const IPAM = "ipam.cluster.x-k8s.io";
   const CLAIMS = `/apis/${IPAM}/v1beta2/ipaddressclaims`;

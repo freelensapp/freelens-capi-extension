@@ -199,6 +199,13 @@ export type KindFeeds =
   // The Machines of that page: those that the targets of a check name, which its model takes for its health and for its
   // unhealthy targets (SPEC-0003, P11; SPEC-0013, P2).
   | "check-machines"
+  // The MachineDrainRules of the namespaces of the Machines of their page, and of the Machine of a view of one
+  // (SPEC-0013, P12, P13): the row Drain rules of the section Place and the filter by a rule. No model takes them.
+  | "drain-rules"
+  // The Clusters and the Machines of the page of the drain rules (SPEC-0013, P13): the Machines that each rule applies
+  // to, by their labels and by those of their Clusters. No model of a rule takes them.
+  | "rule-clusters"
+  | "rule-machines"
   // The Clusters of the namespaces of the ClusterResourceSets of their page (SPEC-0014, "What the views read", P5):
   // which of them a set reaches, for its Clusters column, its health and its chip.
   | "add-on-clusters"
@@ -770,6 +777,9 @@ const FEEDS_WORDS: Record<
     | "claim-machines"
     | "claim-addresses"
     | "claim-pools"
+    | "drain-rules"
+    | "rule-clusters"
+    | "rule-machines"
     | "add-on-clusters"
     | "add-on-bindings"
     | "provider-clusters"
@@ -874,6 +884,13 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the Address column of the ${noun} of those namespaces reads N/A, and the page cannot tell which addresses of those namespaces have no claim.`;
     case "claim-pools":
       return `Until they can be read, the pools of this kind that the ${noun} of those namespaces name are text, and the Status column does not say whether one is ready.`;
+    // SPEC-0013, P12: the row Drain rules of the section Place, which the filter by a rule reads too.
+    case "drain-rules":
+      return `Until they can be read, the details of the ${noun} of those namespaces show their drain rules as not read, in the section Place.`;
+    // SPEC-0013, "The states that are not the happy one", Refused in part.
+    case "rule-clusters":
+    case "rule-machines":
+      return `Until they can be read, the Machines column of the ${noun} of those namespaces shows no number, and their details do not say which Machines they apply to.`;
     // SPEC-0014, "The states that are not the happy one", Restricted: the Clusters column, and the health of P6.
     case "add-on-clusters":
       return `Until they can be read, the Clusters column of the ${noun} of those namespaces reads N/A, and a resource missing or not applied counts in every Cluster that a binding names.`;

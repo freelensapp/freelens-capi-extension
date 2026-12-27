@@ -46,6 +46,7 @@ import {
   kubeconfigOf,
   listPath,
   MACHINE_DEFINITION,
+  MACHINE_DRAIN_RULES,
   MACHINE_OWNER_KINDS,
   MACHINE_POOL_DEFINITION,
   MACHINE_POOL_NAMESPACES,
@@ -92,6 +93,7 @@ import {
   ProviderDeployment,
   TREE_MODELS,
 } from "../src/renderer/api/context/context-models";
+import { MachineDrainRule } from "../src/renderer/api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
 import { READ_NO_DEPLOYMENT } from "./provider-sources";
 
@@ -203,7 +205,19 @@ describe("the identity of the restricted session (P23)", () => {
         kindOfModel,
       ),
     );
-    expect(READ_KINDS).toEqual([...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, ...CLASS_TEMPLATE_KINDS, EVENTS]);
+    expect(READ_KINDS).toEqual([
+      ...PAGE_KINDS,
+      MACHINE_DRAIN_RULES,
+      ...TREE_KINDS,
+      ...PROVIDER_KINDS,
+      ...CLASS_TEMPLATE_KINDS,
+      EVENTS,
+    ]);
+    // The rules, which the page of the Clusters and the tree do not read (SPEC-0013, P13).
+    expect(MACHINE_DRAIN_RULES).toEqual(kindOfModel(MachineDrainRule));
+    for (const kinds of [PAGE_KINDS, TREE_KINDS, CLUSTERS_PAGE_KINDS]) {
+      expect(kinds).not.toContainEqual(MACHINE_DRAIN_RULES);
+    }
     expect(PROVIDER_KINDS[0]).toEqual(INFRASTRUCTURE);
     expect(NAMESPACES[0]).toBe("default");
     expect(NAMESPACES).toContain(HEALTHY);
@@ -514,7 +528,7 @@ describe("the identity of the restricted session (P23)", () => {
       `/apis/cluster.x-k8s.io/v1beta2/namespaces/${PAUSED}/machines`,
     ]);
     expect(refusedLists(CLUSTERS_IN_PAUSED, "every")).toEqual([
-      ...[...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, ...CLASS_TEMPLATE_KINDS].map(
+      ...[...PAGE_KINDS, MACHINE_DRAIN_RULES, ...TREE_KINDS, ...PROVIDER_KINDS, ...CLASS_TEMPLATE_KINDS].map(
         (each) => `/apis/${each.group}/${each.version}/${each.plural}`,
       ),
       "/api/v1/events",
@@ -911,6 +925,7 @@ describe("the page of the Machines for the restricted identity (SPEC-0008)", () 
           (model) => !(OPERATOR_MODELS as readonly unknown[]).includes(model) && model.kind !== "ClusterClass",
         ),
       ].map(kindOfModel),
+      MACHINE_DRAIN_RULES,
       KAMAJI_CONTROL_PLANE,
       INFRASTRUCTURE_MACHINE,
     ]);
@@ -960,6 +975,10 @@ describe("the page of the Machines for the restricted identity (SPEC-0008)", () 
       inHealthy("clusters"),
       ...owners,
     ]);
+    // Each case may read the rules in every namespace, so that none meets a refusal that its case does not name.
+    for (const access of Object.values(MACHINES_ACCESSES)) {
+      expect(allows(access, MACHINE_DRAIN_RULES, HEALTHY)).toBe(true);
+    }
     // Case 18: the definition of the DevMachines refused by its name, then given, and the KubeadmConfigs refused in
     // both, which the page never reads, so that no refusal of theirs is one that the case leaves out; the definitions of
     // the references of the Clusters given, which the page of the Clusters reads in the same frame.

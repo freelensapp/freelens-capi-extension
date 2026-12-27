@@ -205,6 +205,7 @@ import {
 } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine, MachineStore } from "../api/machine/machine-v1beta2";
 import { MachineDeployment, MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
+import { MachineDrainRule, MachineDrainRuleStore } from "../api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { MachineHealthCheck, MachineHealthCheckStore } from "../api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSet, MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
@@ -281,6 +282,9 @@ type TreeKind =
   | "clusterResourceSetBindings"
   | "ipAddressClaims"
   | "ipAddresses";
+// The kind that a view of one Machine and a view of one MachineDrainRule read, and no view of a Cluster (SPEC-0013, P12,
+// P13).
+type DrainRuleKind = "drainRules";
 
 // The kinds of a view of one Cluster (SPEC-0005, P6), of one Machine (SPEC-0008, P7), of one MachinePool (SPEC-0010,
 // "The reads"), of one MachineDeployment or of one MachineSet (SPEC-0009, P13), of one MachineHealthCheck (SPEC-0013,
@@ -291,16 +295,17 @@ type TreeKind =
 // or of its MachineSet alone, that of its control plane to the template of its infrastructure machines, with that of
 // the Cluster that names a control plane of another provider, those of the templates of its ClusterClass, or, for a
 // view of one IPAddressClaim or of one IPAddress (SPEC-0015, P7), those of the claims and of the addresses of the
-// namespace to their pools, and none for a MachineHealthCheck. A view of one Machine reads no ClusterClass, a view of
-// one MachinePool no MachineSet, no MachineDeployment and no KubeadmControlPlane either, a view of one
-// MachineDeployment or of one MachineSet no MachinePool, no KubeadmControlPlane and no ClusterClass, a view of one
-// KubeadmControlPlane no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, a view of one
-// MachineHealthCheck nothing but the checks, the Clusters and the Machines, a view of one IPAddressClaim or of one
-// IPAddress nothing but the two kinds, the Clusters and the Machines, and a view of one ClusterClass nothing but the
-// ClusterClasses and the Clusters, so the models of every other kind are ones that a view may leave out.
+// namespace to their pools, and none for a MachineHealthCheck or a MachineDrainRule. A view of one Machine reads no
+// ClusterClass, a view of one MachinePool no MachineSet, no MachineDeployment and no KubeadmControlPlane either, a view
+// of one MachineDeployment or of one MachineSet no MachinePool, no KubeadmControlPlane and no ClusterClass, a view of
+// one KubeadmControlPlane no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, a view of one
+// MachineHealthCheck nothing but the checks, the Clusters and the Machines, a view of one MachineDrainRule nothing but
+// the rules, the Clusters and the Machines, a view of one IPAddressClaim or of one IPAddress nothing but the two kinds,
+// the Clusters and the Machines, and a view of one ClusterClass nothing but the ClusterClasses and the Clusters, so the
+// models of every other kind are ones that a view may leave out.
 export interface ViewKinds {
   readonly models: Readonly<Record<EveryViewKind, ModelKind>> &
-    Readonly<Partial<Record<Exclude<ContextKind, EveryViewKind> | TreeKind, ModelKind>>>;
+    Readonly<Partial<Record<Exclude<ContextKind, EveryViewKind> | TreeKind | DrainRuleKind, ModelKind>>>;
   readonly references:
     | "cluster"
     | "tree"
@@ -309,6 +314,7 @@ export interface ViewKinds {
     | "machine-deployment"
     | "machine-set"
     | "machine-health-check"
+    | "machine-drain-rule"
     | "ip-address"
     | "kubeadm-control-plane"
     | "other-control-plane"
@@ -419,13 +425,23 @@ export const TREE_VIEW_KINDS: ViewKinds = {
   references: "tree",
 };
 
+// The MachineDrainRules, which no view of a Cluster and no tree reads (SPEC-0013, P13), for the two views that do, each
+// with what they feed there.
+const DRAIN_RULES_KIND: Omit<ModelKind, "feeds"> = {
+  model: MachineDrainRule,
+  Store: MachineDrainRuleStore,
+  noun: "MachineDrainRules",
+  where: "cluster",
+};
+
 // The kinds that the details of a Machine read outside the namespaces of the filter, and the panel of the Machines in
 // the details of the host (SPEC-0008, "What the view reads", P7): the Machines, the rows of such a view, of which it
 // shows one and reads the control plane Machines of its Cluster for the stages of a deletion (P6); the Clusters, as the
 // context of the model of a Machine; the owner kinds, of which the section Place names the owner of the Machine; the
 // KubeadmControlPlanes, the owner of a control plane Machine, with the threshold of its certificates (P5) and what the
-// section Deletion reads of a control plane; and the MachineHealthChecks, for the threshold of the tone of the Machine;
-// each with what the view of a Machine takes from it, as the page of the Machines names it (`machinePageKinds`). It
+// section Deletion reads of a control plane; the MachineHealthChecks, for the threshold of the tone of the Machine; and
+// the MachineDrainRules, for the row Drain rules of the section Place (SPEC-0013, P12, P13); each with what the view of a
+// Machine takes from it, as the page of the Machines names it (`machinePageKinds`). It
 // reads no ClusterClass, which no section of a Machine reads, and no KubeadmConfig, which the section Bootstrap opens
 // in the tree with no read of it (decided by the maintainer on 2026-12-08). The name of such a view is that of its
 // Machine.
@@ -438,6 +454,7 @@ export const MACHINE_VIEW_KINDS: ViewKinds = {
     machinePools: { ...CONTEXT_KINDS.machinePools, feeds: "machine-owners" },
     kubeadmControlPlanes: { ...CONTEXT_KINDS.kubeadmControlPlanes, feeds: "machine-control-planes" },
     healthChecks: CONTEXT_KINDS.healthChecks,
+    drainRules: { ...DRAIN_RULES_KIND, feeds: "drain-rules" },
   },
   references: "machine",
 };
@@ -506,6 +523,20 @@ export const MACHINE_HEALTH_CHECK_VIEW_KINDS: ViewKinds = {
     healthChecks: { ...CONTEXT_KINDS.healthChecks, feeds: "rows" },
   },
   references: "machine-health-check",
+};
+
+// The kinds that the details of a MachineDrainRule read outside the namespaces of the filter, and the panel of the
+// MachineDrainRules in the details of the host (SPEC-0013, P13): the MachineDrainRules, the rows of such a view, of which
+// it shows one and finds those tried before it, the Clusters and the Machines, each with what the page of the drain rules
+// takes from it (`machineDrainRulePageKinds`), and no other kind. The name of such a view is that of its
+// MachineDrainRule.
+export const MACHINE_DRAIN_RULE_VIEW_KINDS: ViewKinds = {
+  models: {
+    clusters: { ...CONTEXT_KINDS.clusters, feeds: "rule-clusters" },
+    machines: { ...CONTEXT_KINDS.machines, feeds: "rule-machines" },
+    drainRules: { ...DRAIN_RULES_KIND, feeds: "rows" },
+  },
+  references: "machine-drain-rule",
 };
 
 // The kinds that the details of a KubeadmControlPlane read outside the namespaces of the filter, and the panel of the
@@ -860,8 +891,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   }
 
   // Whether the name of the view is that of a Machine (SPEC-0008, P7), of a MachinePool (SPEC-0010, "The reads"), of a
-  // MachineDeployment or of a MachineSet (SPEC-0009, P13) or of a MachineHealthCheck (SPEC-0013, P13), and not that of
-  // a Cluster: its Cluster is then the one that the object names.
+  // MachineDeployment or of a MachineSet (SPEC-0009, P13), of a MachineHealthCheck or of a MachineDrainRule (SPEC-0013,
+  // P13), and not that of a Cluster: its Cluster is then the one that the object names, and a MachineDrainRule names none.
   #isOfObject(): boolean {
     const { references } = this.viewKinds;
 
@@ -870,19 +901,22 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       references === "machine-pool" ||
       references === "machine-deployment" ||
       references === "machine-set" ||
-      references === "machine-health-check"
+      references === "machine-health-check" ||
+      references === "machine-drain-rule"
     );
   }
 
   // The objects among which `clusterNameOf` finds the one that it is asked for: the MachinePools for a view of one
   // MachinePool, the MachineDeployments for a view of one MachineDeployment, the MachineSets for a view of one
-  // MachineSet, the MachineHealthChecks for a view of one MachineHealthCheck, and the Machines for the others.
+  // MachineSet, the MachineHealthChecks for a view of one MachineHealthCheck, the MachineDrainRules for a view of one
+  // MachineDrainRule, and the Machines for the others.
   #named(): KindObjects {
     const { references } = this.viewKinds;
 
     if (references === "machine-pool") return this.machinePools();
     if (references === "machine-set") return this.machineSets();
     if (references === "machine-health-check") return this.healthChecks();
+    if (references === "machine-drain-rule") return this.drainRules();
     return references === "machine-deployment" ? this.machineDeployments() : this.machines();
   }
 
@@ -893,6 +927,11 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
 
   ipAddresses(): KindObjects {
     return this.#modelObjects(this.viewKinds.models.ipAddresses);
+  }
+
+  // The MachineDrainRules of the namespace, for a view of one of them and for one of one Machine (SPEC-0013, P12, P13).
+  drainRules(): KindObjects {
+    return this.#modelObjects(this.viewKinds.models.drainRules);
   }
 
   // Whether the name of the view is that of an IPAddressClaim or of an IPAddress (SPEC-0015, P7), whose Cluster the row
@@ -979,7 +1018,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // names, once the objects of that kind of the namespace are read (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009,
   // P13); none for a view of one ClusterClass (SPEC-0012, P14), for a view of one control plane (SPEC-0011, P2, P15)
   // and for a view of one IPAddressClaim or of one IPAddress (SPEC-0015, P5), whose name a Cluster of the namespace may
-  // have too.
+  // have too, and for a view of one MachineDrainRule, which names no Cluster (SPEC-0013, P13).
   #own(): ClusterObject | undefined {
     if (this.#isOfClass() || this.#isOfControlPlane() || this.#isOfIPAddress()) return undefined;
 
@@ -1021,8 +1060,9 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // plane Machine, the threshold of its certificates and the stages of a deletion, and reads no infrastructure cluster
   // (SPEC-0008, P7). A view of one MachinePool, of one MachineDeployment or of one MachineSet reads neither: no section
   // of its details and no rule of its model takes one (SPEC-0010, "The reads"; SPEC-0009, P13). Nor does a view of one
-  // MachineHealthCheck, which follows no reference (SPEC-0013, P13), nor one of one control plane, which has no Cluster
-  // of its own (SPEC-0011, P15): that of another provider finds its own kind by `#controlPlaneReference`.
+  // MachineHealthCheck or of one MachineDrainRule, which follow no reference (SPEC-0013, P13), nor one of one control
+  // plane, which has no Cluster of its own (SPEC-0011, P15): that of another provider finds its own kind by
+  // `#controlPlaneReference`.
   #providers(field: "controlPlaneRef" | "infrastructureRef"): ProviderRead[] {
     const ofMachine = this.viewKinds.references === "machine";
 
@@ -1204,6 +1244,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       machineDeployments: this.#modelObjects(models.machineDeployments),
       machinePools: this.#modelObjects(models.machinePools),
       healthChecks: this.#modelObjects(models.healthChecks),
+      // Those of a view of one Machine and of a view of one MachineDrainRule alone (SPEC-0013, P12, P13).
+      ...(models.drainRules === undefined ? {} : { drainRules: this.drainRules() }),
       clusterClasses: this.#modelObjects(models.clusterClasses),
       // The read of the providers, which `start` holds, as every view of the frame does (SPEC-0006, P20).
       providers: providersObjects(),
@@ -1247,10 +1289,10 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
 
   // Whether the control plane reference of the Cluster of the view names a KamajiControlPlane (SPEC-0028, P16), or, for a
   // view of one control plane of another provider, whether that is one, once a Cluster names it (SPEC-0011, P15); never
-  // for a view of one Machine, of one MachinePool, of one MachineDeployment, of one MachineSet or of one
-  // MachineHealthCheck, which shows no row Tenant and reads no TenantControlPlane (SPEC-0008, P7; SPEC-0010, "The
-  // reads"; SPEC-0009, P13), nor for a view of one KubeadmControlPlane, which has no Cluster of its own (SPEC-0011,
-  // P15).
+  // for a view of one Machine, of one MachinePool, of one MachineDeployment, of one MachineSet, of one
+  // MachineHealthCheck or of one MachineDrainRule, which shows no row Tenant and reads no TenantControlPlane
+  // (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009, P13), nor for a view of one KubeadmControlPlane, which has no
+  // Cluster of its own (SPEC-0011, P15).
   #namesKamajiControlPlane(): boolean {
     if (this.#isOfObject()) return false;
 

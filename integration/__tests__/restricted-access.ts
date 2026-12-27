@@ -148,9 +148,14 @@ export const CLASS_TEMPLATE_KINDS: readonly Kind[] = [
 // (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161).
 export const EVENTS: Kind = { group: "", version: "v1", plural: "events" };
 
+// The MachineDrainRules, which the page of the Machines and that of the drain rules read, and neither the page of the
+// Clusters nor the tree (SPEC-0013, P13).
+export const MACHINE_DRAIN_RULES: Kind = { group: CORE, version: "v1beta2", plural: "machinedrainrules" };
+
 // Every kind that an access grants or refuses.
 export const READ_KINDS: readonly Kind[] = [
   ...PAGE_KINDS,
+  MACHINE_DRAIN_RULES,
   ...TREE_KINDS,
   ...PROVIDER_KINDS,
   ...CLASS_TEMPLATE_KINDS,
@@ -223,13 +228,15 @@ export const CLUSTERS_PAGE_DEFINITIONS: readonly string[] = [
 
 // What the page of the Machines reads (SPEC-0008, "What the view reads", P8): the Machines, the Clusters, the owners of a
 // Machine, the control planes that the Clusters of the fixtures name, KubeadmControlPlanes and KamajiControlPlanes, at
-// the versions of their contracts, the MachineHealthChecks, and the DevMachines that the Machines of the fixtures name;
-// and, by their names, the definitions of those control planes and of the DevMachines. Never the ClusterClasses, nor
-// the KubeadmConfigs or their definition: the page and the details of a Machine open a KubeadmConfig at its node in the
-// tree of its Cluster with no read of it (decided by the maintainer on 2026-12-08), so the identity needs no grant on
-// them for this page. Its cases leave out the refusals of these alone, as those of the page of the Clusters do.
+// the versions of their contracts, the MachineHealthChecks, the MachineDrainRules (SPEC-0013, P13), and the DevMachines
+// that the Machines of the fixtures name; and, by their names, the definitions of those control planes and of the
+// DevMachines. Never the ClusterClasses, nor the KubeadmConfigs or their definition: the page and the details of a
+// Machine open a KubeadmConfig at its node in the tree of its Cluster with no read of it (decided by the maintainer on
+// 2026-12-08), so the identity needs no grant on them for this page. Its cases leave out the refusals of these alone,
+// as those of the page of the Clusters do.
 export const MACHINES_PAGE_KINDS: readonly Kind[] = [
   ...PAGE_KINDS.filter((kind) => kind.plural !== "clusterclasses"),
+  MACHINE_DRAIN_RULES,
   KAMAJI_CONTROL_PLANE,
   INFRASTRUCTURE_MACHINE,
 ];

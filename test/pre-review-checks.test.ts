@@ -1196,6 +1196,120 @@ describe("what a reference opened (P10; F17)", () => {
     }
   });
 
+  // The three words of SPEC-0013, P12 for a drain rule, as those of a health check above.
+  it("hold on the MachineDrainRule that a button named, at its details on the page of the drain rules, and fail on another, on another page, on no details, on a filter beside them and on another title (SPEC-0013, P12)", () => {
+    const address = "freelens-capi-health-check-states/20-skip-monitoring";
+    const text = "20-skip-monitoring";
+    const button = { tag: "button" as const, text, opens: `machine-drain-rule:${address}` };
+    const rule: Opened = {
+      page: "machine-drain-rules",
+      params: { details: address, cluster: "", kubeDetails: "" },
+      title: `MachineDrainRule: ${text}`,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string, filter = "none") =>
+      `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter ${filter}, not the MachineDrainRule ${address}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine-drain-rule", target: address });
+    expect(openedProblems(WHERE, button, rule)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...rule, page: "machine-health-checks" })).toEqual([
+      problem("machine-health-checks", rule.title, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...rule, params: { details: `a/${text}` } })).toEqual([
+      problem("machine-drain-rules", rule.title, `a/${text}`),
+    ]);
+    expect(openedProblems(WHERE, button, { ...rule, params: { cluster: address }, title: "" })).toEqual([
+      problem("machine-drain-rules", "", "none", address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...rule, params: { details: address, cluster: "a/b" } })).toEqual([
+      problem("machine-drain-rules", rule.title, address, "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...rule, title: `MachineHealthCheck: ${text}` })).toEqual([
+      problem("machine-drain-rules", `MachineHealthCheck: ${text}`, address),
+    ]);
+  });
+
+  it("hold on the page of the drain rules with the filter by the Cluster that a door named, and fail on another Cluster, on another page and on details over the list (SPEC-0013, P12)", () => {
+    const cluster = "freelens-capi-healthy/freelens-capi-healthy";
+    const button = { tag: "button" as const, text: "MachineDrainRules", opens: `machine-drain-rules:${cluster}` };
+    const page: Opened = { page: "machine-drain-rules", params: { cluster }, title: "", states: [], notFound: 0 };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "MachineDrainRules" opened ${opened} with the filter ${filter} and the details ${details}, not the MachineDrainRules of the Cluster ${cluster}`;
+
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("machine-drain-rules", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, page: "machines" })).toEqual([
+      problem("machines", cluster, "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("machine-drain-rules", cluster, "a/b"),
+    ]);
+  });
+
+  it("hold on the page of the Machines with the filter by the drain rule that a button named, alone, and fail on another rule, on another page, on none and on any other parameter beside it (SPEC-0013, P8, P12)", () => {
+    const rule = "freelens-capi-health-check-states/20-skip-monitoring";
+    const button = { tag: "button" as const, text: "4 Machines", opens: `drain-rule:${rule}` };
+    const page: Opened = {
+      page: "machines",
+      params: { "drain-rule": rule, "health-check": "", owner: "", cluster: "", details: "", kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, of: string, others = "no other parameter") =>
+      `${WHERE}: the reference "4 Machines" opened ${opened} with the drain rule ${of} and ${others}, not the Machines of the MachineDrainRule ${rule}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "drain-rule", target: rule });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { "drain-rule": rule } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { "drain-rule": "a/b" } })).toEqual([
+      problem("machines", "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { "health-check": rule } })).toEqual([
+      problem("machines", "none", "the parameter health-check"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, page: "machine-drain-rules" })).toEqual([
+      problem("machine-drain-rules", rule),
+    ]);
+    for (const param of ["owner", "cluster", "health-check", "details"]) {
+      expect(openedProblems(WHERE, button, { ...page, params: { "drain-rule": rule, [param]: "a/b" } })).toEqual([
+        problem("machines", rule, `the parameter ${param}`),
+      ]);
+    }
+  });
+
+  it.each([
+    ["machines:a/b", { cluster: "a/b" }, "machines", ""],
+    ["owner:cluster.x-k8s.io/MachineSet/a/b", { owner: "cluster.x-k8s.io/MachineSet/a/b" }, "machines", ""],
+    ["machine:a/b", { details: "a/b" }, "machines", "Machine: b"],
+    ["health-check:a/b", { "health-check": "a/b" }, "machines", ""],
+    ["cluster-class:a/b", { details: "a/b" }, "cluster-classes", "ClusterClass: b"],
+  ])(
+    "fail on the filter by a drain rule left by %s, which names none (SPEC-0013, P8)",
+    (opens, params, page, title) => {
+      const button = { tag: "button" as const, text: "a button", opens };
+      const opened: Opened = {
+        page,
+        params: { ...params, "drain-rule": "" } as Record<string, string>,
+        title,
+        states: [],
+        notFound: 0,
+      };
+
+      expect(openedProblems(WHERE, button, opened)).toEqual([]);
+
+      const problems = openedProblems(WHERE, button, { ...opened, params: { ...opened.params, "drain-rule": "a/c" } });
+
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(
+        / and the drain rule a\/c, not the | with the parameter drain-rule, not the | and the parameter drain-rule, not the /,
+      );
+    },
+  );
+
   it.each([
     ["machines:a/b", { cluster: "a/b" }, ""],
     ["owner:cluster.x-k8s.io/MachineSet/a/b", { owner: "cluster.x-k8s.io/MachineSet/a/b" }, ""],

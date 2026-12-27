@@ -2218,8 +2218,9 @@ export function placeEnds(
 // request of SPEC-0009, which brings the sessions of its two pages and their entries of the pass (SPEC-0009, "Pull
 // requests", 7). The page of the control planes, its entry of the sidebar (SPEC-0011, P6) and the panel of the
 // KubeadmControlPlanes in the details of the host (SPEC-0011, P15) are pending until the ninth pull request of
-// SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 6, 9), the page of the health checks and its entry of
-// the sidebar (SPEC-0013, P1) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2, 5), the
+// SPEC-0011, which brings theirs (SPEC-0011, "Pull requests", 1, 6, 9), the page of the health checks, that of the
+// drain rules, the entry of the sidebar of each (SPEC-0013, P1) and the panel of each in the details of the host (P6,
+// P10) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the
 // page of the ClusterResourceSets and its entry of the sidebar until the third of SPEC-0014, which brings the rest of
 // theirs (SPEC-0014, "Pull requests", 2, 3), the page of the IP addresses, its entry of the sidebar and the panels of the IPAddressClaims and of the IPAddresses in
 // the details of the host (SPEC-0015, P7) until the fifth
@@ -2232,6 +2233,7 @@ export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
 const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the sessions of the page of the control planes";
 const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the health checks";
+const DRAIN_RULES_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the drain rules";
 const CLUSTER_RESOURCE_SETS_PENDING = "the third pull request of SPEC-0014, the details of the ClusterResourceSets";
 const IP_ADDRESSES_PENDING = "the fifth pull request of SPEC-0015, the sessions of the page of the IP addresses";
 const PROVIDERS_PENDING = "the fourth pull request of SPEC-0016, the sessions of the page of the providers";
@@ -2249,6 +2251,9 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-health-checks": HEALTH_CHECKS_PENDING,
   "clusterPageMenus machine-health-checks under cluster-api": HEALTH_CHECKS_PENDING,
   "kubeObjectDetailItems MachineHealthCheck cluster.x-k8s.io/v1beta2": HEALTH_CHECKS_PENDING,
+  "clusterPages machine-drain-rules": DRAIN_RULES_PENDING,
+  "clusterPageMenus machine-drain-rules under cluster-api": DRAIN_RULES_PENDING,
+  "kubeObjectDetailItems MachineDrainRule cluster.x-k8s.io/v1beta2": DRAIN_RULES_PENDING,
   "clusterPages cluster-resource-sets": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPageMenus cluster-resource-sets under cluster-api": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPages ip-addresses": IP_ADDRESSES_PENDING,

@@ -40,7 +40,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import { readFailuresOf, weightTone } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { machineRowOf, StatusMemo } from "../../common/views/context";
@@ -59,6 +59,7 @@ import { readOnceAt } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
 import {
   MACHINE_DETAIL_WORDS,
+  MACHINE_DRAIN_RULES_WORDS,
   MACHINE_HEALTH_CHECKS_WORDS,
   MACHINE_WORDS,
   STAGE_STATE_WORDS,
@@ -106,6 +107,7 @@ import type { ContextIndex, KindObjects, MachineRow, ProviderKindObjects } from 
 import type {
   CertificatesSection,
   DeletionSection,
+  DrainRulesRead,
   GateView,
   HealthChecksRead,
   MachineDetails,
@@ -118,6 +120,7 @@ import type {
   VersionsSection,
 } from "../../common/views/machine-details";
 import type { MachineOfNode } from "../../common/views/node-details";
+import type { Refused } from "../../common/views/reference-sections";
 import type { Machine } from "../api/machine/machine-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, Opens, ViewHost } from "./cluster-details-v1beta2";
@@ -222,6 +225,8 @@ export interface MachineLinks {
   // What a health check that watches the Machine opens, its details on the page of the health checks (SPEC-0013, P12);
   // none in the tree, which keeps the place of its node.
   readonly healthCheck?: (namespace: string, name: string) => OwnerDoor;
+  // What a drain rule that applies to the Machine opens, its details on the page of the drain rules, the same way.
+  readonly drainRule?: (namespace: string, name: string) => OwnerDoor;
   // What the names in a message open.
   readonly messages: MessageLinks;
   // What the button of the Cluster says that it opens, for the walk of the pass (SPEC-0007, P10).
@@ -286,26 +291,50 @@ function OwnerValue({ owner, links }: { owner: OwnerRead; links: MachineLinks })
   }
 }
 
+// Objects of the namespace of the Machine by their names, a button each that opens its details, or text where the view
+// opens none.
+function namesOf(
+  namespace: string,
+  names: readonly string[],
+  doorOf: ((namespace: string, name: string) => OwnerDoor) | undefined,
+): { readonly name: string; readonly shown: ReactNode }[] {
+  return names.map((name) => {
+    const door = doorOf?.(namespace, name);
+
+    return {
+      name,
+      shown:
+        door === undefined ? (
+          name
+        ) : (
+          <TextButton onOpen={door.open} opens={door.opens}>
+            {name}
+          </TextButton>
+        ),
+    };
+  });
+}
+
+// Why a row of the section Place does not know its objects, with what the cluster answered.
+function UnreadValue({ why, messages, permission }: { why: string } & Refused) {
+  return (
+    <>
+      {why}
+      <Refusal messages={messages} permission={permission} of={OF_MACHINE} />
+    </>
+  );
+}
+
 // The health checks that watch the Machine, a button each, on a line of its own; or that none does, with whether the
 // topology of its Cluster turns it off; or why the view does not know (SPEC-0013, P12).
 function HealthChecksValue({ checks, links }: { checks: HealthChecksRead; links: MachineLinks }) {
   switch (checks.state) {
     case "checks":
-      return checks.names.map((name) => {
-        const door = links.healthCheck?.(checks.namespace, name);
-
-        return (
-          <div key={name} data-testid="capi-machine-place-health-check">
-            {door === undefined ? (
-              name
-            ) : (
-              <TextButton onOpen={door.open} opens={door.opens}>
-                {name}
-              </TextButton>
-            )}
-          </div>
-        );
-      });
+      return namesOf(checks.namespace, checks.names, links.healthCheck).map(({ name, shown }) => (
+        <div key={name} data-testid="capi-machine-place-health-check">
+          {shown}
+        </div>
+      ));
     case "none":
       return checks.off
         ? `${MACHINE_HEALTH_CHECKS_WORDS.none}: ${MACHINE_HEALTH_CHECKS_WORDS.off}`
@@ -313,12 +342,45 @@ function HealthChecksValue({ checks, links }: { checks: HealthChecksRead; links:
     case "pending":
       return <Pending />;
     case "unread":
+      return <UnreadValue {...checks} />;
+  }
+}
+
+// The drain rules that apply to the Machine, a button each, on a line of its own, in the order in which its drain tries
+// them; or that none does; or that the Machine is not drained, with the annotation; or that its drain fails, with the
+// rules at fault, over those that apply; or why the view does not know (SPEC-0013, P12).
+function DrainRulesValue({ rules, links }: { rules: DrainRulesRead; links: MachineLinks }) {
+  switch (rules.state) {
+    case "rules":
+      return namesOf(rules.namespace, rules.names, links.drainRule).map(({ name, shown }) => (
+        <div key={name} data-testid="capi-machine-place-drain-rule">
+          {shown}
+        </div>
+      ));
+    case "none":
+      return MACHINE_DRAIN_RULES_WORDS.none;
+    case "not-drained":
+      return `${MACHINE_DRAIN_RULES_WORDS.notDrained}: ${rules.annotation}`;
+    case "fails":
       return (
         <>
-          {checks.why}
-          <Refusal messages={checks.messages} permission={checks.permission} of={OF_MACHINE} />
+          <div data-testid="capi-machine-place-drain-fails">
+            {`${MACHINE_DRAIN_RULES_WORDS.drainFails} `}
+            {namesOf(rules.namespace, rules.notValid, links.drainRule).map(({ name, shown }, place) => (
+              <Fragment key={name}>
+                {place === 0 ? null : ", "}
+                {shown}
+              </Fragment>
+            ))}
+          </div>
+          {/* With no rule that applies, what its drain does with its Pods is nothing: it fails. */}
+          {rules.applied.state === "none" ? null : <DrainRulesValue rules={rules.applied} links={links} />}
         </>
       );
+    case "pending":
+      return <Pending />;
+    case "unread":
+      return <UnreadValue {...rules} />;
   }
 }
 
@@ -354,6 +416,9 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
       )}
       <DrawerItem name={MACHINE_HEALTH_CHECKS_WORDS.title} data-testid="capi-machine-place-health-checks">
         <HealthChecksValue checks={place.healthChecks} links={links} />
+      </DrawerItem>
+      <DrawerItem name={MACHINE_DRAIN_RULES_WORDS.title} data-testid="capi-machine-place-drain-rules">
+        <DrainRulesValue rules={place.drainRules} links={links} />
       </DrawerItem>
     </div>
   );
@@ -940,6 +1005,10 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
       open: () => host.openMachineHealthCheck(checkNamespace, check),
       opens: `machine-health-check:${detailsAddressOf(checkNamespace, check)}`,
     }),
+    drainRule: (ruleNamespace, rule) => ({
+      open: () => host.openMachineDrainRule(ruleNamespace, rule),
+      opens: `machine-drain-rule:${detailsAddressOf(ruleNamespace, rule)}`,
+    }),
     // The MachineSet or the control plane that owns the Machine, when a message names it and the view read it, opens its
     // details; any other name is text: the view reads no object by the name that a message gives (SPEC-0009, P11;
     // SPEC-0011, P11; SPEC-0004, P18).
@@ -993,8 +1062,8 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
 
 // A view of one Machine that reads its namespace through stores of its own (P7; SPEC-0004, P31): the Machine, its
 // Cluster, the control plane of its Cluster, its owner, the control plane Machines of its Cluster, the health checks
-// of its namespace and the objects of the providers that it names, and nothing else. The reads are made once for the
-// view, and run while it is mounted, from the effect that it opens.
+// and the drain rules of its namespace and the objects of the providers that it names, and nothing else. The reads are
+// made once for the view, and run while it is mounted, from the effect that it opens.
 const OwnMachineView = observer((props: Omit<MachineViewProps, "source">) => {
   const [read] = useState(() => new ClusterNamespaceRead(props.namespace, props.name, MACHINE_VIEW_KINDS));
 

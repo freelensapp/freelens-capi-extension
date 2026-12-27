@@ -46,6 +46,7 @@ const CORE_KINDS = [
   "MachineDeployment",
   "MachinePool",
   "MachineHealthCheck",
+  "MachineDrainRule",
   "ClusterClass",
 ];
 
@@ -191,6 +192,7 @@ function detailsOf(states: readonly string[], name: string, setup: Setup = {}): 
     machineDeployments: { key: "MachineDeployment", items: items("MachineDeployment") },
     machinePools: { key: "MachinePool", items: items("MachinePool") },
     healthChecks: { key: "MachineHealthCheck", items: items("MachineHealthCheck") },
+    drainRules: { key: "MachineDrainRule", items: items("MachineDrainRule") },
     clusterClasses: { key: "ClusterClass", items: items("ClusterClass") },
     providers: READ_NO_DEPLOYMENT,
     controlPlanes: providerKinds(CONTROL_PLANE_KINDS, objects, setup),
@@ -733,6 +735,180 @@ describe("the health checks that watch a Machine (SPEC-0013, P12)", () => {
       why: expect.stringMatching(/^Not read\. .*namespace/),
       messages: [],
       permission: undefined,
+    });
+  });
+});
+
+// The row Drain rules of the section Place. Of the rules of the set, by their fixture: 10-logging-first and 40-drain-rest
+// name no Machine, so they apply to all, 20-skip-monitoring the Machines of one label, and 30-wait-jobs the Clusters of
+// two stages, that of the set among them.
+describe("the drain rules that apply to a Machine (SPEC-0013, F12, P12)", () => {
+  const STATES_SET = "health-check-states";
+  const NAMESPACE = `freelens-capi-${STATES_SET}`;
+  const LABELLED = `${NAMESPACE}-workers-bk4zt`;
+  const ALONE = `${NAMESPACE}-alone`;
+  const EVERY = ["10-logging-first", "20-skip-monitoring", "30-wait-jobs", "40-drain-rest"];
+  const rulesOf = (name: string, setup: Setup = {}, states: readonly string[] = [STATES_SET]) =>
+    detailsOf(states, name, setup).place.drainRules;
+  // The rules of the set that are these alone.
+  const only =
+    (...names: readonly string[]) =>
+    (object: KubeObject) =>
+      object.kind === "MachineDrainRule" && !names.includes(object.metadata.name);
+  const broken = { machines: [{ selector: { matchExpressions: [{ key: "a", operator: "Near" }] } }] };
+  const excluded = (value: string) =>
+    changing("Machine", LABELLED, (machine) =>
+      withMetadata(machine, { annotations: { "machine.cluster.x-k8s.io/exclude-node-draining": value } }),
+    );
+
+  it("are those whose selectors match the labels of the Machine and of its Cluster, three and more, one, by name whatever their order", () => {
+    expect(rulesOf(LABELLED)).toEqual({ state: "rules", namespace: NAMESPACE, names: EVERY });
+    expect(rulesOf(ALONE)).toEqual({
+      state: "rules",
+      namespace: NAMESPACE,
+      names: EVERY.filter((name) => name !== "20-skip-monitoring"),
+    });
+    expect(rulesOf(LABELLED, { without: only("20-skip-monitoring") })).toMatchObject({ names: ["20-skip-monitoring"] });
+    // The last by name is the first of the store, and a capital letter comes before a small one.
+    expect(
+      rulesOf(LABELLED, {
+        without: only("10-logging-first", "40-drain-rest"),
+        change: both(
+          changing("MachineDrainRule", "10-logging-first", (rule) => withMetadata(rule, { name: "a-rule" })),
+          changing("MachineDrainRule", "40-drain-rest", (rule) => withMetadata(rule, { name: "B-rule" })),
+        ),
+      }),
+    ).toMatchObject({ names: ["B-rule", "a-rule"] });
+  });
+
+  it("are none where no rule applies, and none of another namespace", () => {
+    expect(rulesOf(WORKER, {}, ["healthy"])).toEqual({ state: "none" });
+    expect(rulesOf(ALONE, { without: only("20-skip-monitoring") })).toEqual({ state: "none" });
+    expect(
+      rulesOf(LABELLED, {
+        change: (object) =>
+          object.kind === "MachineDrainRule" ? withMetadata(object, { namespace: "another" }) : object,
+      }),
+    ).toEqual({ state: "none" });
+  });
+
+  it("are not asked for a Machine that an annotation takes out of its drain, whatever its value, and whatever the rules and their read say", () => {
+    const notDrained = {
+      state: "not-drained",
+      annotation: "machine.cluster.x-k8s.io/exclude-node-draining",
+    };
+
+    for (const value of ["", "true", "false"])
+      expect(rulesOf(LABELLED, { change: excluded(value) })).toEqual(notDrained);
+    expect(rulesOf(LABELLED, { change: excluded(""), held: ["MachineDrainRule"] })).toEqual(notDrained);
+    expect(rulesOf(LABELLED, { change: excluded(""), pending: ["MachineDrainRule"] })).toEqual(notDrained);
+    expect(
+      rulesOf(LABELLED, {
+        change: both(
+          excluded(""),
+          changing("MachineDrainRule", "40-drain-rest", (rule) => withSpec(rule, broken)),
+        ),
+      }),
+    ).toEqual(notDrained);
+  });
+
+  it("say that the drain fails, with each rule of the namespace whose selector is not valid, by name, beside those that apply (F12)", () => {
+    const breaking = (...names: readonly string[]) =>
+      both(...names.map((name) => changing("MachineDrainRule", name, (rule) => withSpec(rule, broken))));
+
+    expect(rulesOf(ALONE, { change: breaking("20-skip-monitoring") })).toEqual({
+      state: "fails",
+      namespace: NAMESPACE,
+      notValid: ["20-skip-monitoring"],
+      applied: { state: "rules", namespace: NAMESPACE, names: ["10-logging-first", "30-wait-jobs", "40-drain-rest"] },
+    });
+    expect(rulesOf(ALONE, { change: breaking(...EVERY) })).toEqual({
+      state: "fails",
+      namespace: NAMESPACE,
+      notValid: EVERY,
+      applied: { state: "none" },
+    });
+    // The drain of a Machine of another namespace does not list the rule.
+    expect(rulesOf(WORKER, { change: breaking("20-skip-monitoring") }, ["healthy", STATES_SET])).toEqual({
+      state: "none",
+    });
+  });
+
+  it("are not told while the rules load, once they were refused, with the answer and the permission, and in a namespace that the view does not read", () => {
+    expect(rulesOf(LABELLED, { pending: ["MachineDrainRule"] })).toEqual({ state: "pending" });
+    expect(rulesOf(LABELLED, { held: ["MachineDrainRule"] })).toEqual({
+      state: "unread",
+      why: `Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+      messages: ["MachineDrainRule is forbidden"],
+      permission: "get, list and watch on machinedrainrules of cluster.x-k8s.io",
+    });
+    expect(rulesOf(LABELLED, { namespaces: ["another"] })).toEqual({
+      state: "unread",
+      why: expect.stringMatching(/^Not read\. .*namespace/),
+      messages: [],
+      permission: undefined,
+    });
+  });
+
+  it("are not told while the Cluster of the Machine is not read, when a rule that selects the Machine asks its labels, and are told by the rules that ask none", () => {
+    const refused = {
+      state: "unread",
+      why: expect.stringMatching(/^Not read\. The Clusters of this namespace could not be read/),
+      messages: ["Cluster is forbidden"],
+      permission: "get, list and watch on clusters of cluster.x-k8s.io",
+    };
+    const asking = only("20-skip-monitoring", "40-drain-rest");
+    // 30-wait-jobs, whose entries name the Machines of another label too.
+    const ofAnother = changing("MachineDrainRule", "30-wait-jobs", (rule) =>
+      withSpec(rule, {
+        machines: [
+          {
+            selector: { matchLabels: { "health-check": "none-of-them" } },
+            clusterSelector: { matchLabels: { stage: "production" } },
+          },
+        ],
+      }),
+    );
+
+    expect(rulesOf(LABELLED, { held: ["Cluster"] })).toEqual(refused);
+    expect(rulesOf(LABELLED, { pending: ["Cluster"] })).toEqual({ state: "pending" });
+    for (const setup of [{ held: ["Cluster"] }, { pending: ["Cluster"] }]) {
+      expect(rulesOf(LABELLED, { ...setup, without: asking })).toEqual({
+        state: "rules",
+        namespace: NAMESPACE,
+        names: ["20-skip-monitoring", "40-drain-rest"],
+      });
+      expect(rulesOf(LABELLED, { ...setup, change: ofAnother })).toMatchObject({
+        names: EVERY.filter((name) => name !== "30-wait-jobs"),
+      });
+    }
+    // One that is not valid fails the drain all the same, whatever the labels of the Cluster.
+    expect(
+      rulesOf(LABELLED, {
+        held: ["Cluster"],
+        change: changing("MachineDrainRule", "40-drain-rest", (rule) => withSpec(rule, broken)),
+      }),
+    ).toEqual({ state: "fails", namespace: NAMESPACE, notValid: ["40-drain-rest"], applied: refused });
+    // Such a rule applies to no Machine, so the others are told although it selects this one.
+    expect(
+      rulesOf(LABELLED, {
+        held: ["Cluster"],
+        without: asking,
+        change: changing("MachineDrainRule", "20-skip-monitoring", (rule) =>
+          withSpec(rule, { machines: [{ selector: {} }], pods: broken.machines }),
+        ),
+      }),
+    ).toMatchObject({
+      state: "fails",
+      notValid: ["20-skip-monitoring"],
+      applied: { state: "rules", names: ["40-drain-rest"] },
+    });
+  });
+
+  it("are told of a Machine whose Cluster is not there, by the rules that ask no label of it", () => {
+    expect(rulesOf(LABELLED, { without: (object) => object.kind === "Cluster" })).toMatchObject({
+      state: "rules",
+      names: EVERY.filter((name) => name !== "30-wait-jobs"),
     });
   });
 });

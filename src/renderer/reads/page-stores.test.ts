@@ -40,6 +40,8 @@ import {
   ipAddressPageKinds,
   machineDeploymentPageKinds,
   machineDeploymentsKind,
+  machineDrainRulePageKinds,
+  machineDrainRulesKind,
   machineHealthCheckPageKinds,
   machineHealthChecksKind,
   machinePageKinds,
@@ -163,7 +165,7 @@ describe("the kinds of the list of the Machines", () => {
     return states.flatMap((state) => ofKind<KubeObjectData>(fixtureSet(state), kind));
   }
 
-  it("are the Clusters, the MachineHealthChecks, the three owner kinds, the control planes that the Clusters read name and the kinds of P8 that the rows name, each store once, the referenceIds sorted, none for a kind the host did not register", () => {
+  it("are the Clusters, the MachineHealthChecks, the MachineDrainRules, the three owner kinds, the control planes that the Clusters read name and the kinds of P8 that the rows name, each store once, the referenceIds sorted, none for a kind the host did not register", () => {
     const provider = serveMachines();
     const states = ["healthy", "kamaji-healthy"];
     const kinds = machinePageKinds(
@@ -178,6 +180,7 @@ describe("the kinds of the list of the Machines", () => {
     expect(kinds.readKinds.map((kind) => kind.kind)).toEqual([
       "Cluster",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "MachineSet",
       "MachineDeployment",
       "MachinePool",
@@ -188,6 +191,15 @@ describe("the kinds of the list of the Machines", () => {
     expect(kinds.clusters.feeds).toBe("clusters");
     expect(kinds.clusters.store).toBe(stores.clusters);
     expect(kinds.healthChecks.store).toBe(stores.healthChecks);
+    // The drain rules, whatever the filters, for the row of the details and for the filter by one (SPEC-0013, P13).
+    expect(kinds.drainRules).toMatchObject({
+      kind: "MachineDrainRule",
+      noun: "MachineDrainRules",
+      feeds: "drain-rules",
+      group: "cluster.x-k8s.io",
+      resource: "machinedrainrules",
+    });
+    expect(kinds.drainRules.store).toBe(stores.drainRules);
     // The owner kinds, through their models, with what they feed on this page: the section Place, and no model.
     expect(kinds.owners.machineSets).toMatchObject({
       kind: "MachineSet",
@@ -226,6 +238,7 @@ describe("the kinds of the list of the Machines", () => {
       stores.machines,
       stores.clusters,
       stores.healthChecks,
+      stores.drainRules,
       stores.machineSets,
       stores.machineDeployments,
       stores.machinePools,
@@ -299,10 +312,12 @@ describe("the kinds of the list of the Machines", () => {
     expect(kinds.owners.machineDeployments.store).toBeUndefined();
     expect(kinds.owners.machinePools.store).toBeUndefined();
     expect(kinds.healthChecks.store).toBeUndefined();
+    expect(kinds.drainRules.store).toBeUndefined();
     // The kinds are still named, so that the context says them as not served, and the stores are those that exist.
     expect(kinds.readKinds.map((kind) => kind.kind)).toEqual([
       "Cluster",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "MachineSet",
       "MachineDeployment",
       "MachinePool",
@@ -1806,6 +1821,39 @@ describe("the kinds of a page of the health checks (SPEC-0013, P13)", () => {
     expect([kinds.clusters.store, kinds.machines.store]).toEqual([undefined, stores.machines]);
     expect(kinds.clusters).toMatchObject({ kind: "Cluster", noun: "Clusters", feeds: "check-clusters" });
     expect(kinds.stores).toEqual([stores.healthChecks, stores.machines]);
+  });
+});
+
+describe("the kinds of the page of the drain rules (SPEC-0013, P13)", () => {
+  const kindsFor = () => machineDrainRulePageKinds(stores.drainRules as unknown as PageStore);
+
+  it("are the Clusters and the Machines, with what each feeds, the store of the rules first and each store once, and no other kind that the cluster serves", () => {
+    const kinds = kindsFor();
+
+    expect(machineDrainRulesKind(stores.drainRules as unknown as PageStore)).toMatchObject({
+      kind: "MachineDrainRule",
+      noun: "MachineDrainRules",
+      feeds: "rows",
+      group: "cluster.x-k8s.io",
+      resource: "machinedrainrules",
+    });
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.noun, kind.feeds, kind.group, kind.resource])).toEqual([
+      ["Cluster", "Clusters", "rule-clusters", "cluster.x-k8s.io", "clusters"],
+      ["Machine", "Machines", "rule-machines", "cluster.x-k8s.io", "machines"],
+    ]);
+    expect(kinds.readKinds).toEqual([kinds.clusters, kinds.machines]);
+    expect(kinds.stores).toEqual([stores.drainRules, stores.clusters, stores.machines]);
+  });
+
+  it("keep a kind that the cluster does not serve, with no store, and name no store of it", () => {
+    host.reset();
+    stores = serve(["drainRules", "clusters"]);
+
+    const kinds = kindsFor();
+
+    expect([kinds.clusters.store, kinds.machines.store]).toEqual([stores.clusters, undefined]);
+    expect(kinds.machines).toMatchObject({ kind: "Machine", noun: "Machines", feeds: "rule-machines" });
+    expect(kinds.stores).toEqual([stores.drainRules, stores.clusters]);
   });
 });
 

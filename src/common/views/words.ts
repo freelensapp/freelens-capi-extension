@@ -912,6 +912,77 @@ export const MACHINE_HEALTH_CHECKS_WORDS = {
   off: "the topology of its Cluster turns it off",
 } as const;
 
+// The words of the list of the drain rules (SPEC-0013, P9; DESIGN.md, "Words").
+export const DRAIN_RULE_WORDS = {
+  behaviorNotSet: "not set",
+  behaviorNotKnown: "not one of Drain, Skip, WaitCompleted",
+  orderNotSet: "not set: 0",
+  orderFixed: "fixed by the project",
+  orderOfSkip: "its Pods are not waited for",
+  orderNotWhole: "not a whole number",
+  allOfNamespace: "All of the namespace",
+  machines: (count: number) => (count === 1 ? "1 Machine" : `${count} Machines`),
+  machinesNoNumber: "Machines",
+  // Why there is no number, once a read ended and did not give them.
+  machinesNotRead: "the Machines were not read",
+  clustersNotRead: "the Clusters were not read",
+  selectorNotValid: "Selector not valid",
+  allPods: "All",
+  selectors: (count: number) => (count === 1 ? "1 selector" : `${count} selectors`),
+  // Under the words of an empty list.
+  noRules: "Every Pod that a drain evicts has the order 0",
+  // Under the chip of a Cluster that is not there (P3).
+  clusterNotFound: (name: string, namespace: string) =>
+    `The page did not find the Cluster ${name} in the namespace ${namespace}, so it does not know which rules apply to its Machines.`,
+  // Under the same chip, when the Clusters of its namespace were not read.
+  clusterNotRead: (name: string, namespace: string) =>
+    `The Clusters of the namespace ${namespace} were not read, so the page does not know which rules apply to the Machines of the Cluster ${name}.`,
+} as const;
+
+// The words of the details of a MachineDrainRule (SPEC-0013, P10; DESIGN.md, "Words"), beside those of its list, above.
+// Those of WaitCompleted are true at v1.14 and at v1.15 of Cluster API (F14).
+export const DRAIN_RULE_DETAIL_WORDS = {
+  notValid: "A selector of this rule is not valid. While it stays, the drain of a Machine of this namespace fails",
+  behaviors: {
+    Drain: "The Pods are evicted, in the order below",
+    Skip: "The Pods are left on the Node and the drain does not wait for them",
+    WaitCompleted:
+      "The Pods are not evicted, and the drain waits until they complete or are gone from the Node; before Cluster API v1.15, until completed ones are gone too",
+  },
+  orderOfDrain: "Pods of a lower order go first, and the drain waits for them",
+  orderOfWait: "The Pods of an order above 0 wait for these",
+  enough: "One of these entries is enough",
+  everyMachine: "Every Machine of the namespace",
+  machinesOf: (machines: string, clusters: string) => `Machines ${machines} of Clusters ${clusters}`,
+  appliesTo: "Applies to",
+  clusters: "Clusters",
+  clustersCount: (count: number) => (count === 1 ? "1 Cluster" : `${count} Clusters`),
+  everyPod: "Every Pod",
+  podsIn: (pods: string, namespaces: string) => `Pods ${pods} in Namespaces ${namespaces}`,
+  validSelector: "a valid selector",
+  podsNotRead: "The Pods are in the workload clusters, which the extension does not read.",
+  orderAmong: "Order among the rules",
+  decidedBefore:
+    "A static Pod, a Pod that a DaemonSet still runs, and a Pod whose label cluster.x-k8s.io/drain is skip or wait-completed are decided before any rule",
+  firstByName: "Of the rules that apply to a Machine, the first by name that matches a Pod decides",
+  notDrained: "A Machine annotated machine.cluster.x-k8s.io/exclude-node-draining is not drained",
+  triedBefore: "Tried before this rule",
+  triedFirst: "None: this rule is tried first",
+  // For a rule that applies to no Machine, which no drain tries.
+  triedByNone: "None: this rule applies to no Machine",
+  // Why the row Applies to is not read, before the answers of the cluster and the permission.
+  heldBack: (noun: string) => `Not read. The ${noun} of this namespace could not be read.`,
+} as const;
+
+// The row Drain rules of the details of a Machine (SPEC-0013, P12).
+export const MACHINE_DRAIN_RULES_WORDS = {
+  title: "Drain rules",
+  none: "None: every Pod that its drain evicts has the order 0",
+  notDrained: "This Machine is not drained",
+  // Beside the names of the rules of the namespace whose selector is not valid (F12).
+  drainFails: "The drain of this Machine fails: a selector is not valid in",
+} as const;
+
 // What a cell says of a kind that a row joins and that was not read (SPEC-0004, P18, P25), the same in the lists of the
 // ClusterResourceSets and of the IP addresses (`joined-kinds.ts`); that of the health checks says of the Machines the
 // words that its spec gives (SPEC-0013, P2), above.

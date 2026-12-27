@@ -132,9 +132,9 @@ function detailsParam(initial = "") {
 
 type Param = ReturnType<typeof detailsParam>;
 
-// The page with its parameter `details` alone, as a case of the list gives it, or with `cluster`, `owner` and
-// `health-check` too.
-function pageOf(param = detailsParam(), cluster?: Param, owner?: Param, check?: Param) {
+// The page with its parameter `details` alone, as a case of the list gives it, or with `cluster`, `owner`,
+// `health-check` and `drain-rule` too.
+function pageOf(param = detailsParam(), cluster?: Param, owner?: Param, check?: Param, rule?: Param) {
   return (
     <MachinesPage
       params={{
@@ -142,6 +142,7 @@ function pageOf(param = detailsParam(), cluster?: Param, owner?: Param, check?: 
         ...(cluster === undefined ? {} : { cluster: cluster as unknown as Extensions.Navigation.PageParam<string> }),
         ...(owner === undefined ? {} : { owner: owner as unknown as Extensions.Navigation.PageParam<string> }),
         ...(check === undefined ? {} : { "health-check": check as unknown as Extensions.Navigation.PageParam<string> }),
+        ...(rule === undefined ? {} : { "drain-rule": rule as unknown as Extensions.Navigation.PageParam<string> }),
       }}
       extension={EXTENSION}
     />
@@ -187,6 +188,7 @@ function hold(stores: Partial<Record<ApiName, FakeStore>>, states: string[]) {
     Cluster: "clusters",
     Machine: "machines",
     MachineHealthCheck: "healthChecks",
+    MachineDrainRule: "drainRules",
     MachineSet: "machineSets",
     MachineDeployment: "machineDeployments",
     MachinePool: "machinePools",
@@ -203,7 +205,7 @@ function hold(stores: Partial<Record<ApiName, FakeStore>>, states: string[]) {
 // The kinds of owner that the page takes whatever it read, as the words of a value that names another kind list them.
 const TAKEN = OWNER_KINDS.map(({ group, kind }) => `${kind} of ${group}`).join(", ");
 
-// Namespaces that a filter selects beside that of healthy: with them the stores of the page, six and one more once the
+// Namespaces that a filter selects beside that of healthy: with them the stores of the page, seven and one more once the
 // Clusters are read, would take more watches than its budget (SPEC-0004, P19).
 const MORE = Array.from({ length: 39 }, (_, index) => `more-${index + 1}`);
 
@@ -327,7 +329,7 @@ describe("the list layout of the page (SPEC-0008, The list; SPEC-0004, P5, P19)"
     );
   });
 
-  it("gets as its stores the adapters of the Machines, of the Clusters, of the MachineHealthChecks, of the owner kinds, of the kinds of control plane that the Clusters read name and of the kinds of P8 that the rows name, no kind of the operator among them, and loads nothing itself (SPEC-0008, What the view reads)", async () => {
+  it("gets as its stores the adapters of the Machines, of the Clusters, of the MachineHealthChecks, of the MachineDrainRules, of the owner kinds, of the kinds of control plane that the Clusters read name and of the kinds of P8 that the rows name, no kind of the operator among them, and loads nothing itself (SPEC-0008, What the view reads)", async () => {
     const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
     const devMachines = new FakeStore(TREE_APIS.devMachines);
 
@@ -350,6 +352,7 @@ describe("the list layout of the page (SPEC-0008, The list; SPEC-0004, P5, P19)"
     expect(props.dependentStores.map((adapter) => adapter.api.kind)).toEqual([
       "Cluster",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "MachineSet",
       "MachineDeployment",
       "MachinePool",
@@ -364,6 +367,7 @@ describe("the list layout of the page (SPEC-0008, The list; SPEC-0004, P5, P19)"
     expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).toEqual([
       "Cluster",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "MachineSet",
       "MachineDeployment",
       "MachinePool",
@@ -822,6 +826,7 @@ describe("the details of a Machine outside the namespaces of the filter (SPEC-00
       "MachinePool",
       "KubeadmControlPlane",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "DevMachine",
     ];
     const read = own.filter((store) => kinds.includes(store.api.kind) && store.loadAll.mock.calls.length > 0);
@@ -2469,7 +2474,350 @@ describe("the filter by a health check (SPEC-0013, P8)", () => {
   });
 });
 
-describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks, to the Machines of an owner or of a check and to the IP addresses (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; SPEC-0015, P13; view-doors.ts)", () => {
+describe("the filter by a drain rule (SPEC-0013, P8, P10)", () => {
+  const STATES = "freelens-capi-health-check-states";
+  const CLUSTER = `${STATES}/${STATES}`;
+  const WORKERS = `${STATES}-workers`;
+  const OWNER = `cluster.x-k8s.io/MachineSet/${STATES}/${WORKERS}`;
+  const NAMESPACES = [HEALTHY, STATES];
+  const SET = ofKind<KubeObject>(fixtureSet("health-check-states"), "Machine");
+  const OF_SET = SET.map((machine) => machine.metadata.name).sort();
+  // The Machines of the set with the one label that 20-skip-monitoring selects.
+  const LABELLED = SET.filter((machine) => machine.metadata.labels?.["health-check"] === "at-the-bound")
+    .map((machine) => machine.metadata.name)
+    .sort();
+  const EVERY = ofKind(fixtureSet("healthy"), "Machine").length + OF_SET.length;
+  const SPINNER = "capi-machines-filter-pending";
+
+  const addressOf = (name: string, namespace = STATES) => `${namespace}/${name}`;
+
+  // A rule of the set with another spec, or another name, as the host gives a change of it.
+  const changed = (stores: Partial<Record<ApiName, FakeStore>>, name: string, spec: Record<string, unknown>) => {
+    const rules = stores.drainRules as FakeStore;
+    const rule = structuredClone(
+      ofKind<KubeObject>(fixtureSet("health-check-states"), "MachineDrainRule").find(
+        (item) => item.metadata.name === name,
+      ),
+    ) as KubeObject & { metadata: { resourceVersion?: string } };
+
+    rule.metadata.resourceVersion = `${rule.metadata.resourceVersion ?? ""}1`;
+    rules.set([
+      ...rules.items.filter((item) => item.getName() !== name),
+      hostObject({ ...rule, spec: { ...rule.spec, ...spec } } as unknown as Record<string, unknown>),
+    ]);
+  };
+
+  function mounted(
+    value: string,
+    {
+      filter = "",
+      by = "",
+      watched = "",
+      namespaces = NAMESPACES,
+      serving,
+    }: { filter?: string; by?: string; watched?: string; namespaces?: string[]; serving?: ApiName[] } = {},
+  ) {
+    const stores = serve(serving);
+    const cluster = detailsParam(filter);
+    const owner = detailsParam(by);
+    const check = detailsParam(watched);
+    const rule = detailsParam(value);
+
+    hold(stores, ["healthy", "health-check-states"]);
+    select(namespaces);
+    render(pageOf(detailsParam(), cluster, owner, check, rule));
+    return { stores, cluster, owner, check, rule, load: (kinds?: string[]) => loadEvery(namespaces, kinds) };
+  }
+
+  async function openedOf(value: string, options: Parameters<typeof mounted>[1] = {}) {
+    const page = mounted(value, options);
+
+    await page.load();
+    await page.load(["KubeadmControlPlane"]);
+    return page;
+  }
+
+  const ruleChip = () => screen.queryByTestId("capi-machines-drain-rule-chip") as HTMLButtonElement | null;
+  const headerText = () => screen.getByTestId("host-header").textContent;
+
+  // The words that stand in the place of the rows, by the id of their case, and no others of the page.
+  function wordsOf(testId: string): string | null {
+    const shown = screen.queryAllByTestId(
+      /^capi-machines-(empty|filter-|owner-(?!chip)|health-check-(?!chip)|drain-rule-(?!chip))/,
+    );
+
+    expect(shown.map((words) => words.dataset.testid)).toEqual([testId]);
+    expect(rowNames()).toEqual([]);
+    return shown[0].textContent;
+  }
+
+  it.each([
+    ["20-skip-monitoring", "the labels of the Machines", LABELLED],
+    ["30-wait-jobs", "the labels of their Cluster", OF_SET],
+    ["40-drain-rest", "none, every Machine of its namespace and no other", OF_SET],
+  ])(
+    "shows the Machines to which %s applies, by %s, counted in the header, under a chip that names it, and every Machine again once a click removes it",
+    async (name, _by, machines) => {
+      const { rule, cluster, owner, check } = await openedOf(addressOf(name));
+      const mounts = host.layoutMounts;
+
+      expect(machines.length).toBeGreaterThan(1);
+      expect(rowNames().sort()).toEqual(machines);
+      expect(headerText()).toContain(`${machines.length} items`);
+      expect(chip()).toBeNull();
+      expect(ruleChip()?.textContent).toBe(`MachineDrainRule ${name}`);
+      expect(ruleChip()?.getAttribute("aria-label")).toBe(`Remove the filter by MachineDrainRule ${name}`);
+      expect(rule.set).not.toHaveBeenCalled();
+      expect(rule.clear).not.toHaveBeenCalled();
+
+      fireEvent.click(ruleChip() as HTMLButtonElement);
+
+      expect(rule.clear).toHaveBeenCalledTimes(1);
+      for (const other of [cluster, owner, check]) expect(other.clear).not.toHaveBeenCalled();
+      expect(ruleChip()).toBeNull();
+      expect(rowNames()).toHaveLength(EVERY);
+      expect(host.layoutMounts).toBe(mounts);
+    },
+  );
+
+  it("holds with the filters by Cluster, by owner and by health check, under the four chips, and gives the focus to the search when its chip that had it is removed", async () => {
+    const { rule, cluster, owner, check } = await openedOf(addressOf("20-skip-monitoring"), {
+      filter: CLUSTER,
+      by: OWNER,
+      watched: addressOf("external"),
+    });
+    const targets = rowNames();
+
+    // Of the three targets of external, the one that has the label of the rule too.
+    expect(targets).toEqual([`${WORKERS}-c7fpx`]);
+    expect(LABELLED).toContain(targets[0]);
+    expect(screen.getByTestId("capi-machines-health-check-chip").nextElementSibling).toBe(ruleChip());
+    expect(chip()?.textContent).toBe(`Cluster ${STATES}`);
+
+    (ruleChip() as HTMLButtonElement).focus();
+    act(() => ruleChip()?.click());
+    expect(rule.clear).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByTestId("host-search"));
+    expect(rowNames().length).toBeGreaterThan(targets.length);
+
+    // The Machine alone has no owner and is the target of another check: no Machine is of all that the filters name.
+    act(() => rule.set(addressOf("20-skip-monitoring")));
+    act(() => check.set(addressOf("no-owner")));
+    act(() => owner.clear());
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of ${STATES} in ${STATES} and of MachineHealthCheck no-owner are of MachineDrainRule 20-skip-monitoring in ${STATES}`,
+    );
+    act(() => cluster.clear());
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of MachineHealthCheck no-owner are of MachineDrainRule 20-skip-monitoring in ${STATES}`,
+    );
+    act(() => check.clear());
+    expect(rowNames().sort()).toEqual(LABELLED);
+    act(() => cluster.set(`${HEALTHY}/${HEALTHY}`));
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of ${HEALTHY} in ${HEALTHY} are of MachineDrainRule 20-skip-monitoring in ${STATES}`,
+    );
+    // A check that names nothing comes before the rule, since no rule gives a row there.
+    act(() => check.set(addressOf("another")));
+    expect(wordsOf("capi-machines-health-check-missing")).toContain("no MachineHealthCheck another");
+    act(() => check.set("another"));
+    expect(wordsOf("capi-machines-health-check-invalid")).toContain('health-check is "another"');
+    act(() => check.clear());
+    act(() => cluster.clear());
+    act(() => owner.set(`cluster.x-k8s.io/MachineSet/${HEALTHY}/freelens-capi-healthy-md-0-m9x7h-m5gtb`));
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of MachineSet freelens-capi-healthy-md-0-m9x7h-m5gtb are of MachineDrainRule 20-skip-monitoring in ${STATES}`,
+    );
+  });
+
+  it("says that a value names no drain rule, as written in the chip, that names one that the page did not read, that its namespace is not selected, and of a rule that applies to no Machine that it has none", async () => {
+    const { stores, rule } = await openedOf("40-drain-rest");
+
+    expect(wordsOf("capi-machines-drain-rule-invalid")).toBe(
+      'The address names no drain rule: the value of drain-rule is "40-drain-rest", which is not <namespace>/<name>.',
+    );
+    expect(screen.getByTestId("capi-machines-drain-rule-invalid").getAttribute("role")).toBe("status");
+    expect(ruleChip()?.textContent).toBe("40-drain-rest");
+
+    // A rule of this name is in another namespace alone, which is not the one of the address.
+    act(() => rule.set(addressOf("40-drain-rest", HEALTHY)));
+    expect(wordsOf("capi-machines-drain-rule-missing")).toBe(
+      `The address names no drain rule that the page read: no MachineDrainRule 40-drain-rest in the namespace ${HEALTHY}, which it read.`,
+    );
+    act(() => rule.set(addressOf("40-drain-rest", "default")));
+    expect(wordsOf("capi-machines-drain-rule-outside")).toBe(
+      "The namespace default of the MachineDrainRule 40-drain-rest is not selected in the namespace filter, so the page has not read its Machines.",
+    );
+
+    act(() => rule.set(addressOf("40-drain-rest")));
+    expect(rowNames().sort()).toEqual(OF_SET);
+    act(() => changed(stores, "40-drain-rest", { machines: [{ selector: { matchLabels: { a: "b" } } }] }));
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachineDrainRule 40-drain-rest in ${STATES}`);
+    expect(headerText()).toContain("0 items");
+    // The rule changes again, with no change of the Machines.
+    act(() =>
+      changed(stores, "40-drain-rest", {
+        machines: [{ selector: { matchLabels: { "health-check": "at-the-bound" } } }],
+      }),
+    );
+    expect(rowNames().sort()).toEqual(LABELLED);
+  });
+
+  it("says of a rule with a selector that is not valid, of its Machines or of its Pods, that it selects no Machine and that the drain fails (P11)", async () => {
+    const { stores } = await openedOf(addressOf("40-drain-rest"));
+    const selector = { matchExpressions: [{ key: "a", operator: "Near" }] };
+
+    for (const spec of [{ machines: [{ selector }] }, { machines: [], pods: [{ namespaceSelector: selector }] }]) {
+      act(() => changed(stores, "40-drain-rest", spec));
+      expect(wordsOf("capi-machines-drain-rule-not-valid")).toBe(
+        `A selector of the MachineDrainRule 40-drain-rest in ${STATES} is not valid, so it selects no Machine, and the drain of a Machine of the namespace fails.`,
+      );
+    }
+  });
+
+  it.each([
+    ["the drain rules", "MachineDrainRule"],
+    ["the Clusters", "Cluster"],
+    ["the Machines", "Machine"],
+  ])(
+    "shows the spinner and no count while %s load, never that the rule has no Machine, and its Machines once they are read",
+    async (_kind, last) => {
+      const { load } = mounted(addressOf("30-wait-jobs"));
+      const kinds = ["Machine", "Cluster", "MachineDrainRule", "MachineHealthCheck", "MachineSet"];
+
+      await load(kinds.filter((kind) => kind !== last));
+      expect(rowNames()).toEqual([]);
+      if (last !== "Machine") {
+        wordsOf(SPINNER);
+        expect(within(screen.getByTestId(SPINNER)).getByTestId("host-cell-spinner")).toBeDefined();
+      }
+      expect(screen.queryByTestId("capi-machines-empty")).toBeNull();
+      expect(headerText()).not.toMatch(/item/);
+      expect(screen.queryByTestId("capi-machines-not-counted")).toBeNull();
+
+      await load([last]);
+      expect(rowNames().sort()).toEqual(OF_SET);
+      expect(headerText()).toContain(`${OF_SET.length} items`);
+    },
+  );
+
+  it.each([
+    [
+      "the drain rules",
+      "drainRules" as const,
+      "held",
+      `The MachineDrainRules of the namespace ${STATES}, which tell the Machines of the MachineDrainRule 30-wait-jobs, could not be read, and are held back until a load of them ends well.`,
+    ],
+    [
+      "the Clusters",
+      "clusters" as const,
+      "unread-clusters",
+      `The Clusters of the namespace ${STATES}, whose labels the MachineDrainRule 30-wait-jobs asks, could not be read.`,
+    ],
+  ])(
+    "says that %s could not be read, not counted, and never that the rule has no Machine",
+    async (_kind, name, state, words) => {
+      const { stores, load } = mounted(addressOf("30-wait-jobs"));
+      const store = stores[name] as FakeStore;
+
+      // A first load that the cluster refused: the store holds none of them.
+      store.set([]);
+      store.failures = [
+        new Error(`Failed to load ${store.api.apiBase}`, {
+          cause: { kind: "Status", code: 403, message: `${name} is forbidden` },
+        }),
+      ];
+      await load();
+
+      expect(wordsOf(`capi-machines-drain-rule-${state}`)).toBe(words);
+      expect(screen.getByTestId("capi-machines-not-counted").textContent).toBe("not counted");
+      expect(headerText()).not.toMatch(/item/);
+    },
+  );
+
+  it.each([
+    ["20-skip-monitoring", LABELLED],
+    ["40-drain-rest", OF_SET],
+  ])(
+    "shows and counts the Machines of %s, which asks no label of a Cluster, with the Clusters refused",
+    async (name, machines) => {
+      const { stores, load } = mounted(addressOf(name));
+      const store = stores.clusters as FakeStore;
+
+      store.set([]);
+      store.failures = [
+        new Error(`Failed to load ${store.api.apiBase}`, {
+          cause: { kind: "Status", code: 403, message: "clusters is forbidden" },
+        }),
+      ];
+      await load();
+
+      expect(rowNames().sort()).toEqual(machines);
+      expect(headerText()).toContain(`${machines.length} items`);
+      expect(screen.queryByTestId("capi-machines-not-counted")).toBeNull();
+      expect(screen.queryByTestId("capi-machines-drain-rule-unread-clusters")).toBeNull();
+    },
+  );
+
+  it("says that the rule has no Machine on a cluster that serves no drain rules, where there is none", async () => {
+    await openedOf(addressOf("30-wait-jobs"), { serving: ["clusters", "machines", "machineSets"] });
+
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachineDrainRule 30-wait-jobs in ${STATES}`);
+  });
+
+  it("follows the labels of the Cluster of the Machines, and mounts nothing again as the filter comes and goes: the page reads the rules with and without it (P13)", async () => {
+    const kindsOf = () => adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+    const { stores, rule } = await openedOf("");
+    const without = kindsOf();
+    const mounts = host.layoutMounts;
+    const clusters = stores.clusters as FakeStore;
+    const [plain] = ofKind<KubeObject>(fixtureSet("health-check-states"), "Cluster");
+
+    expect(rowNames()).toHaveLength(EVERY);
+    expect(ruleChip()).toBeNull();
+    expect(without).toContain("MachineDrainRule");
+    act(() => rule.set(addressOf("30-wait-jobs")));
+    expect(rowNames().sort()).toEqual(OF_SET);
+    act(() =>
+      clusters.set([
+        ...clusters.items.filter((item) => item.getName() !== STATES),
+        hostObject({
+          ...plain,
+          metadata: { ...plain.metadata, resourceVersion: "another", labels: { stage: "test" } },
+        } as unknown as Record<string, unknown>),
+      ]),
+    );
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachineDrainRule 30-wait-jobs in ${STATES}`);
+    expect(kindsOf()).toEqual(without);
+    expect(host.layoutMounts).toBe(mounts);
+  });
+
+  it("gives the rules to the details of a Machine, whose row Drain rules opens one on its page (P12)", async () => {
+    const stores = serve();
+    const [machine] = LABELLED;
+
+    hold(stores, ["health-check-states"]);
+    select([STATES]);
+    render(pageOf(detailsParam(`${STATES}/${machine}`)));
+    await loadEvery([STATES]);
+    await loadEvery([STATES], ["KubeadmControlPlane"]);
+
+    const lines = screen.getAllByTestId("capi-machine-place-drain-rule");
+
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "10-logging-first",
+      "20-skip-monitoring",
+      "30-wait-jobs",
+      "40-drain-rest",
+    ]);
+    fireEvent.click(within(lines[1]).getByRole("button"));
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["machine-drain-rules", { details: `${STATES}/20-skip-monitoring` }],
+    ]);
+  });
+});
+
+describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks, to the MachineDrainRules, to the Machines of an owner, of a check or of a rule and to the IP addresses (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; SPEC-0015, P13; view-doors.ts)", () => {
   it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
     const doors = viewDoors(EXTENSION);
 
@@ -2481,6 +2829,10 @@ describe("the doors to the MachinePools, to a control plane, to the MachineHealt
     doors.openMachineHealthCheck("team-a", "blue");
     doors.openHealthCheckMachines("team-a", "blue");
     doors.openList("machine-health-checks", "team-a", "prod");
+    // Those of a drain rule (SPEC-0013, P8, P12).
+    doors.openMachineDrainRule("team-a", "blue");
+    doors.openDrainRuleMachines("team-a", "blue");
+    doors.openList("machine-drain-rules", "team-a", "prod");
     doors.openIPAddressClaim("team-a", "blue");
     doors.openIPAddress("team-a", "blue");
 
@@ -2492,6 +2844,9 @@ describe("the doors to the MachinePools, to a control plane, to the MachineHealt
       ["machine-health-checks", { details: "team-a/blue" }],
       ["machines", { "health-check": "team-a/blue" }],
       ["machine-health-checks", { cluster: "team-a/prod" }],
+      ["machine-drain-rules", { details: "team-a/blue" }],
+      ["machines", { "drain-rule": "team-a/blue" }],
+      ["machine-drain-rules", { cluster: "team-a/prod" }],
       ["ip-addresses", { details: "team-a/blue" }],
       ["ip-addresses", { details: "address/team-a/blue" }],
     ]);
@@ -2532,6 +2887,7 @@ describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", ()
       "Machine",
       "Cluster",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "MachineSet",
       "MachineDeployment",
       "MachinePool",
@@ -2612,7 +2968,7 @@ describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", ()
       Object.values(stores)
         .filter((store) => store.loadAll.mock.calls.length > 0)
         .map((store) => store.loadAll.mock.calls.map(([options]) => options?.namespaces)),
-    ).toEqual(Array(7).fill([known]));
+    ).toEqual(Array(8).fill([known]));
     expect(stores.machines?.items).toHaveLength(6);
     expect(rowNames().sort()).toEqual(ORDER.slice(0, 3));
     expect(rows()).toEqual(alone);
@@ -2649,7 +3005,7 @@ describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", ()
 
     // The Machines and the Clusters are among the kinds that the page follows.
     expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toMatch(
-      /^The MachinePools and the KubeadmControlPlane objects were read once, at \S+, and are not followed/,
+      /^The MachineDeployments, the MachinePools and the KubeadmControlPlane objects were read once, at \S+, and are not followed/,
     );
 
     const built = host.builtStores.length;

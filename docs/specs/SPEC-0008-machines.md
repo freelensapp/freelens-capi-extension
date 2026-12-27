@@ -2401,3 +2401,21 @@ in a light theme; the others ran after it ("The planted runs", above).
   details open, the cause Controller not available has a link beside it, "Open
   the provider", which opens the details of that provider on the page of the
   providers.
+- Amended by SPEC-0013, in its fourth pull request, as its "Changes to the
+  approved specs" says:
+  - for P2, the page takes the parameter `drain-rule`, `<namespace>/<name>` of a
+    MachineDrainRule, and then lists the Machines that the rule applies to, with
+    a chip of its own, together with the filters by Cluster, by owner and by
+    health check (SPEC-0013, P8, P10);
+  - for "The details", 3, the section Place has the row Drain rules after Health
+    checks, on the page and in the panel: each rule that applies to the Machine,
+    by name, a button that opens its details, or "None: every Pod that its drain
+    evicts has the order 0", or "This Machine is not drained" with the annotation
+    that says so, or "Not read." with why; and that the drain fails, with the
+    rules whose selector is not valid (SPEC-0013, P12, "Notes and deviations");
+  - for "The reads", the page reads the MachineDrainRules, a dependent store
+    whatever its filters, and for P7 the details of a Machine outside the filter
+    read those of its namespace (SPEC-0013, P13). No rule of the model of a
+    Machine takes one, so a refusal of the kind changes no Condition;
+  - for P10, the page of the drain rules, "Machine Drain Rules", is a child more
+    of the root entry, with the order 100.

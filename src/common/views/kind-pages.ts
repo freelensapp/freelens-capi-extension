@@ -17,6 +17,7 @@ export type KindPage =
   | "control-planes"
   | "cluster-classes"
   | "machine-health-checks"
+  | "machine-drain-rules"
   | "cluster-resource-sets"
   | "ip-addresses";
 
@@ -28,6 +29,7 @@ export const KIND_PAGES: Readonly<Record<string, KindPage>> = {
   "cluster.x-k8s.io/MachinePool": "machine-pools",
   "cluster.x-k8s.io/ClusterClass": "cluster-classes",
   "cluster.x-k8s.io/MachineHealthCheck": "machine-health-checks",
+  "cluster.x-k8s.io/MachineDrainRule": "machine-drain-rules",
   "addons.cluster.x-k8s.io/ClusterResourceSet": "cluster-resource-sets",
   // The kinds of `customResources` alone: the page also lists the control planes of another provider that a Cluster
   // names (SPEC-0011, P1), and their kind is text here (SPEC-0016, "Notes and deviations").

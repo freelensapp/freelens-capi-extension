@@ -14,6 +14,7 @@ describe("the page that lists a kind (SPEC-0016, P8, P14)", () => {
     ["cluster.x-k8s.io", "MachinePool", "machine-pools"],
     ["cluster.x-k8s.io", "ClusterClass", "cluster-classes"],
     ["cluster.x-k8s.io", "MachineHealthCheck", "machine-health-checks"],
+    ["cluster.x-k8s.io", "MachineDrainRule", "machine-drain-rules"],
     ["addons.cluster.x-k8s.io", "ClusterResourceSet", "cluster-resource-sets"],
     ["controlplane.cluster.x-k8s.io", "KubeadmControlPlane", "control-planes"],
     ["controlplane.cluster.x-k8s.io", "KamajiControlPlane", "control-planes"],

@@ -420,6 +420,8 @@ interface ModulePart {
 const MACHINE_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "machines-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "details", "machine-details.tsx"), references: false },
+  // Which drain rules apply to a Machine, for its details and for the filter by a rule (SPEC-0013, P8, P12).
+  { module: join("common", "views", "drain-rule-machines.ts"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function machinePageKinds(",
@@ -785,6 +787,38 @@ const READS_BY_IMPORT = /\bfrom\s*["'][^"']*(?:\/renderer\/|@freelensapp\/)|\b(?
 const UNREAD_BY_HEALTH_CHECK_DATA = /\b(?:Secret|Pod)s?\b|["'`](?:secrets|nodes|pods)\b/;
 
 const UNREAD_BY_HEALTH_CHECKS = /\b(?:Secret|Node|Pod)s?\b|["'`](?:secrets|nodes|pods)\b|\btemplateRef\b/;
+
+// The same rule for the page of the drain rules and for the details of one (SPEC-0013, P13): the page, its drawer, the
+// view of one rule, the parts that name the kinds of the two reads, and the functions that give the rows and the details
+// their data, which import nothing that makes a read, name no KubeadmConfig kind for a list and follow no reference of a
+// Machine or of a pool of Machines; and they name no Secret, no template and the model of no Node and of no Pod, by the
+// singular of its kind or by its API. The Pods in the plural are a column and a section, since a rule is about them.
+const DRAIN_RULE_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machine-drain-rules-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "details", "machine-drain-rule-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "machine-drain-rule-details.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machineDrainRulePageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const MACHINE_DRAIN_RULE_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
+];
+
+const DRAIN_RULE_DATA: readonly ModulePart[] = [
+  "drain-rule-cells.ts",
+  "drain-rule-details.ts",
+  "drain-rule-machines.ts",
+].map((file) => ({ module: join("common", "views", file), references: false }));
+
+const UNREAD_BY_DRAIN_RULES =
+  /\bSecrets?\b|\bNodes?\b|\bPod\b|\b(?:secrets|nodes|pods)(?:Api|Store)\b|\bstore\(["'`]|\btemplateRef\b/;
 
 // The same rule for the page of the ClusterResourceSets (SPEC-0014, "Safety"): the page, what it takes of
 // `kind-list.tsx`, its drawer with the shell that it takes, its model, its cells, what tells the Clusters of a set and the
@@ -1380,6 +1414,37 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
   it.each(["Renderer.K8sApi.Secret", "podsApi, Pod", 'store("nodes")'])(
     "sees a kind that the functions of the details of a health check never name: %s",
     (line) => expect(UNREAD_BY_HEALTH_CHECK_DATA.test(line)).toBe(true),
+  );
+
+  it.each(
+    [...DRAIN_RULE_READS, ...DRAIN_RULE_DATA].map((part) => [
+      part.from === undefined ? part.module : `${part.module}, ${part.from.replace(/^export |\($/g, "")}`,
+      part,
+    ]),
+  )(
+    "are named for a list nowhere in the page of the drain rules and in the details of one, and neither are the Secrets, the Nodes, the Pods and a template (SPEC-0013, P13): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      expect(code).not.toMatch(UNREAD_BY_DRAIN_RULES);
+      // What gives the rows and the details their data reads nothing.
+      if (DRAIN_RULE_DATA.includes(part as ModulePart)) expect(code).not.toMatch(READS_BY_IMPORT);
+    },
+  );
+
+  it.each([
+    "Renderer.K8sApi.Secret",
+    "storeOfModel(Node)",
+    "Renderer.K8sApi.podsApi",
+    "storeOfModel(Pod)",
+    'store("pods")',
+    "spec.templateRef",
+  ])("sees a read that the views of the drain rules never make: %s", (line) =>
+    expect(UNREAD_BY_DRAIN_RULES.test(line)).toBe(true),
   );
 
   it.each(

@@ -48,6 +48,8 @@ else:
 - for the page of the Machines, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, the Clusters
   and the MachineHealthChecks that the status model reads of a Machine; the
+  MachineDrainRules, which no model takes, for the filter by one of them and for
+  the row Drain rules of the details (SPEC-0013, P8, P12, P13); the
   kinds that own a Machine, the MachineSets, the MachineDeployments and the
   MachinePools, and the control planes that the Clusters read name, a
   KubeadmControlPlane or the control plane of another provider at the version
@@ -77,7 +79,8 @@ else:
   with a kind that is read once and not followed, the same in that namespace
   alone, through stores of the extension's own, which the host never holds: the
   Machines, the Clusters, the three kinds that own a
-  Machine, the KubeadmControlPlanes and the MachineHealthChecks, the control
+  Machine, the KubeadmControlPlanes, the MachineHealthChecks and the
+  MachineDrainRules, the control
   plane of another provider that the Cluster of the Machine names, and the
   bootstrap object and the infrastructure machine that this Machine alone
   names; no KubeadmConfig, no ClusterClass, no infrastructure cluster and no
@@ -275,6 +278,24 @@ else:
   watch its targets, the Clusters and the Machines, and no other kind and no
   definition (SPEC-0013, P13; `MACHINE_HEALTH_CHECK_VIEW_KINDS` of
   `src/renderer/reads/cluster-namespace-read.ts`);
+- for the page of the drain rules, through the stores of the host, in the
+  namespaces of the filter, the MachineDrainRules as the store of its list, and,
+  as its dependent stores, the Clusters and the Machines, whose labels say which
+  Machines a rule applies to (SPEC-0013, P9, P10, P13;
+  `machineDrainRulePageKinds` of `src/renderer/reads/page-stores.ts`). It names
+  no kind of a provider, so it asks for no definition of one, and it lists no
+  Node and no Pod, which a rule selects in the workload cluster, and reads no
+  Secret. It holds the read of the providers as the page of the Clusters does
+  (SPEC-0006, P20);
+- for the details of a MachineDrainRule whose namespace the page does not read,
+  or reads with a kind that is read once and not followed, and for its panel in
+  the details of the host where no such page is mounted, the same three kinds in
+  the namespace of the rule alone, through stores of the extension's own: the
+  MachineDrainRules, of which it shows one and finds those tried before it, the
+  Clusters and the Machines, and no other kind and no definition (SPEC-0013,
+  P13; `MACHINE_DRAIN_RULE_VIEW_KINDS` of
+  `src/renderer/reads/cluster-namespace-read.ts`). No view of a Cluster and no
+  tree reads the kind;
 - for the page of the ClusterResourceSets, through the stores of the host, in
   the namespaces of the filter, the ClusterResourceSets as the store of its
   list, and, as its dependent stores, the Clusters, whose labels and deletion
@@ -426,7 +447,11 @@ kubeconfig actions, which hand it only to the user who asked.
   selector tells only which Machines the check skips or has not counted yet
   (SPEC-0013, P4). The filters of that page by such an object are the table
   `OBJECT_FILTERS` of `object-filter.ts`, that a kind joins with a row
-  (SPEC-0013, P8).
+  (SPEC-0013, P8). The Machines that a MachineDrainRule applies to are those of
+  its namespace whose labels, with those of their Cluster, one entry of its
+  `spec.machines` selects: `src/common/views/drain-rule-machines.ts` is the one
+  reading of that, for the list and the details of the rules, for the row Drain
+  rules of a Machine and for the parameter `drain-rule` (SPEC-0013, P10).
 - **The details of a MachineDeployment and of a MachineSet.** What the two share
   is written once, and takes the kind: the pure functions of
   `src/common/views/replica-details.ts`, the parts of the sections and the view
@@ -437,7 +462,9 @@ kubeconfig actions, which hand it only to the user who asked.
   kind has its own sections in a module of its own, which the shared ones never
   import (SPEC-0009, P7). The view of one object and the drawer serve the
   MachineHealthChecks too, a kind with no replicas and no template, whose
-  sections are in `machine-health-check-details.tsx` (SPEC-0013, P6).
+  sections are in `machine-health-check-details.tsx` (SPEC-0013, P6), and the
+  MachineDrainRules, a kind that names no Cluster and has no status, whose
+  sections are in `machine-drain-rule-details.tsx` (SPEC-0013, P10).
 - **The details of a control plane.** Those of a KubeadmControlPlane and those
   of a control plane of another provider are the sections of two modules,
   `control-plane-details` and `other-control-plane-details`, each a set of pure

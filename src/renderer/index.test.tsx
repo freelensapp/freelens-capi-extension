@@ -24,6 +24,7 @@ import { IPAddressClaim } from "./api/ip-address-claim/ip-address-claim-v1beta2"
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
+import { MachineDrainRule } from "./api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { MachineHealthCheck } from "./api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
@@ -34,6 +35,7 @@ import CapiRenderer, {
   CONTROL_PLANES_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_DRAIN_RULES_PAGE,
   MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
@@ -53,6 +55,7 @@ import type * as ClusterClassDetailsModule from "./details/cluster-class-details
 import type * as ControlPlaneDetailsModule from "./details/control-plane-details-drawer";
 import type * as IPAddressDetailsModule from "./details/ip-address-details";
 import type * as MachineDeploymentDetailsModule from "./details/machine-deployment-details";
+import type * as MachineDrainRuleDetailsModule from "./details/machine-drain-rule-details";
 import type * as MachineHealthCheckDetailsModule from "./details/machine-health-check-details";
 import type * as MachinePoolDetailsModule from "./details/machine-pool-details";
 import type * as MachineSetDetailsModule from "./details/machine-set-details";
@@ -63,6 +66,7 @@ import type * as PageModule from "./pages/clusters-page-v1beta2";
 import type * as ControlPlanesModule from "./pages/control-planes-page";
 import type * as IPAddressesModule from "./pages/ip-addresses-page-v1beta2";
 import type * as MachineDeploymentsModule from "./pages/machine-deployments-page-v1beta2";
+import type * as MachineDrainRulesModule from "./pages/machine-drain-rules-page-v1beta2";
 import type * as MachineHealthChecksModule from "./pages/machine-health-checks-page-v1beta2";
 import type * as MachinePoolsModule from "./pages/machine-pools-page-v1beta2";
 import type * as MachineSetsModule from "./pages/machine-sets-page-v1beta2";
@@ -84,6 +88,7 @@ const clusterClassesProps = vi.hoisted(() => [] as unknown[]);
 const machineDeploymentPanelProps = vi.hoisted(() => [] as unknown[]);
 const machineSetPanelProps = vi.hoisted(() => [] as unknown[]);
 const machineHealthCheckPanelProps = vi.hoisted(() => [] as unknown[]);
+const machineDrainRulePanelProps = vi.hoisted(() => [] as unknown[]);
 const machinePoolPanelProps = vi.hoisted(() => [] as unknown[]);
 const controlPlanePanelProps = vi.hoisted(() => [] as unknown[]);
 const clusterClassPanelProps = vi.hoisted(() => [] as unknown[]);
@@ -150,6 +155,18 @@ vi.mock("./details/machine-set-details", async (importOriginal) => {
     MachineSetPanel: (props: MachineSetDetailsModule.MachineSetPanelProps) => {
       machineSetPanelProps.push(props);
       return <actual.MachineSetPanel {...props} />;
+    },
+  };
+});
+
+vi.mock("./details/machine-drain-rule-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof MachineDrainRuleDetailsModule>();
+
+  return {
+    ...actual,
+    MachineDrainRulePanel: (props: MachineDrainRuleDetailsModule.MachineDrainRulePanelProps) => {
+      machineDrainRulePanelProps.push(props);
+      return <actual.MachineDrainRulePanel {...props} />;
     },
   };
 });
@@ -266,6 +283,20 @@ vi.mock("./pages/machine-health-checks-page-v1beta2", async (importOriginal) => 
     MachineHealthChecksPage: (props: MachineHealthChecksModule.MachineHealthChecksPageProps) => {
       machineHealthChecksProps.push(props);
       return <actual.MachineHealthChecksPage {...props} />;
+    },
+  };
+});
+
+const machineDrainRulesProps = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("./pages/machine-drain-rules-page-v1beta2", async (importOriginal) => {
+  const actual = await importOriginal<typeof MachineDrainRulesModule>();
+
+  return {
+    ...actual,
+    MachineDrainRulesPage: (props: MachineDrainRulesModule.MachineDrainRulesPageProps) => {
+      machineDrainRulesProps.push(props);
+      return <actual.MachineDrainRulesPage {...props} />;
     },
   };
 });
@@ -389,7 +420,10 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // Checks", at 90, after the ClusterClasses; the model of MachineHealthCheck in `customResources` (P13); and its two
 // registrations among those of `PENDING_VIEWS`. For its third one: the panel of the MachineHealthChecks, the last, at
 // priority 250, registered as it is too and given the ways to the other views (P6, P12), and pending in the catalog;
-// and the parameter `health-check` of the page of the Machines (P8). And those of SPEC-0014, "Tests", "Unit", for its
+// and the parameter `health-check` of the page of the Machines (P8). For its fourth
+// one, the same of the drain rules: their page, their child "Machine Drain Rules" at 100, their model, their panel after
+// that of the health checks (P1, P10, P13), the three pending, and the parameter `drain-rule` of the page of the
+// Machines (P8). And those of SPEC-0014, "Tests", "Unit", for its
 // second pull request: the page of the ClusterResourceSets with the parameters `cluster` and `details`; the child
 // "Cluster Resource Sets" of the root entry, between "Machine Health Checks" and "IP Addresses", at 110; the model of
 // ClusterResourceSet in `customResources`, and never that of its binding; no panel of it yet; and its two registrations
@@ -448,6 +482,7 @@ describe("the registrations of the renderer", () => {
       CONTROL_PLANES_PAGE,
       CLUSTER_CLASSES_PAGE,
       MACHINE_HEALTH_CHECKS_PAGE,
+      MACHINE_DRAIN_RULES_PAGE,
       CLUSTER_RESOURCE_SETS_PAGE,
       IP_ADDRESSES_PAGE,
       PROVIDERS_PAGE,
@@ -506,7 +541,7 @@ describe("the registrations of the renderer", () => {
     expect((overviewProps[0] as OverviewModule.OverviewPageProps).extension).toBe(renderer);
   });
 
-  it("register the page of the Machines, with the parameters cluster, owner, health-check and details, given the extension from the registration (SPEC-0008, P2, P10; SPEC-0004, P6; SPEC-0010, P3)", () => {
+  it("register the page of the Machines, with the parameters cluster, owner, health-check, drain-rule and details, given the extension from the registration (SPEC-0008, P2, P10; SPEC-0004, P6; SPEC-0010, P3)", () => {
     const renderer = extension();
     const [, , , machines] = renderer.clusterPages;
     const { Page } = machines.components;
@@ -518,10 +553,10 @@ describe("the registrations of the renderer", () => {
 
     expect(MACHINES_PAGE).toBe("machines");
     // The address of the Cluster whose Machines alone the list shows (P2), that of the owner whose Machines alone it
-    // shows, `<group>/<Kind>/<namespace>/<name>` (SPEC-0010, P3), that of the MachineHealthCheck whose targets alone it
-    // shows (SPEC-0013, P8), and that of the Machine whose details are open, each `<namespace>/<name>` as that of the
-    // Cluster, empty while none is.
-    expect(machines.params).toEqual({ cluster: "", owner: "", "health-check": "", details: "" });
+    // shows, `<group>/<Kind>/<namespace>/<name>` (SPEC-0010, P3), that of the MachineHealthCheck whose targets alone
+    // it shows and that of the MachineDrainRule to whose Machines alone it applies (SPEC-0013, P8), and that of the
+    // Machine whose details are open, each `<namespace>/<name>` as that of the Cluster, empty while none is.
+    expect(machines.params).toEqual({ cluster: "", owner: "", "health-check": "", "drain-rule": "", details: "" });
 
     machinesProps.length = 0;
     render(<Page params={params} />);
@@ -712,6 +747,30 @@ describe("the registrations of the renderer", () => {
     );
   });
 
+  it("register the page of the drain rules, with the parameters cluster and details, given the extension from the registration (SPEC-0013, P1, P3; SPEC-0004, P6)", () => {
+    const renderer = extension();
+    const page = renderer.clusterPages.find(({ id }) => id === MACHINE_DRAIN_RULES_PAGE);
+    const params = {
+      cluster: { get: () => "" },
+      details: { get: () => "" },
+    } as unknown as Sdk.Types.PageComponentProps["params"];
+
+    if (page === undefined) throw new Error("No page of the drain rules");
+
+    const { Page } = page.components;
+
+    expect(MACHINE_DRAIN_RULES_PAGE).toBe("machine-drain-rules");
+    // The address of the Cluster whose rules alone the list shows, and that of the rule whose details are open, each
+    // `<namespace>/<name>`, empty while none is.
+    expect(page.params).toEqual({ cluster: "", details: "" });
+
+    machineDrainRulesProps.length = 0;
+    render(<Page params={params} />);
+
+    expect(machineDrainRulesProps).toEqual([{ params, extension: renderer }]);
+    expect((machineDrainRulesProps[0] as MachineDrainRulesModule.MachineDrainRulesPageProps).extension).toBe(renderer);
+  });
+
   it("register the page of the providers, the last, with the parameter details alone, given the extension from the registration (SPEC-0016, P12)", () => {
     const renderer = extension();
     const providers = renderer.clusterPages[renderer.clusterPages.length - 1];
@@ -741,6 +800,7 @@ describe("the registrations of the renderer", () => {
     CONTROL_PLANES_PAGE,
     CLUSTER_CLASSES_PAGE,
     MACHINE_HEALTH_CHECKS_PAGE,
+    MACHINE_DRAIN_RULES_PAGE,
     CLUSTER_RESOURCE_SETS_PAGE,
     IP_ADDRESSES_PAGE,
     PROVIDERS_PAGE,
@@ -785,13 +845,14 @@ describe("the registrations of the renderer", () => {
       CONTROL_PLANES_PAGE,
       CLUSTER_CLASSES_PAGE,
       MACHINE_HEALTH_CHECKS_PAGE,
+      MACHINE_DRAIN_RULES_PAGE,
       CLUSTER_RESOURCE_SETS_PAGE,
       IP_ADDRESSES_PAGE,
       PROVIDERS_PAGE,
     ]);
   });
 
-  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and its children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachineSets fifth at 50, the MachinePools sixth at 60, the control planes seventh at 70, the ClusterClasses eighth at 80, the health checks after them at 90, the ClusterResourceSets at 110, the IP addresses at 120, the providers last at 140 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0013, P1; SPEC-0014, P1; SPEC-0015, Two pages; SPEC-0016, P12)", () => {
+  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and its children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachineSets fifth at 50, the MachinePools sixth at 60, the control planes seventh at 70, the ClusterClasses eighth at 80, the health checks after them at 90, the drain rules at 100, the ClusterResourceSets at 110, the IP addresses at 120, the providers last at 140 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0013, P1; SPEC-0014, P1; SPEC-0015, Two pages; SPEC-0016, P12)", () => {
     const [root, ...children] = extension().clusterPageMenus;
     const childOf = (page: string) => children.find(({ id }) => id === page);
 
@@ -869,6 +930,13 @@ describe("the registrations of the renderer", () => {
       target: { pageId: MACHINE_HEALTH_CHECKS_PAGE },
       orderNumber: 90,
     });
+    // That of the drain rules, text only, with the order 100 (SPEC-0013, P1).
+    expect(childOf(MACHINE_DRAIN_RULES_PAGE)).toMatchObject({
+      parentId: ROOT_MENU,
+      title: "Machine Drain Rules",
+      target: { pageId: MACHINE_DRAIN_RULES_PAGE },
+      orderNumber: 100,
+    });
     // That of the ClusterResourceSets, text only, with the order 110 (SPEC-0014, P1).
     expect(childOf(CLUSTER_RESOURCE_SETS_PAGE)).toMatchObject({
       parentId: ROOT_MENU,
@@ -892,7 +960,9 @@ describe("the registrations of the renderer", () => {
       target: { pageId: PROVIDERS_PAGE },
       orderNumber: 140,
     });
-    expect(children.map((child) => child.orderNumber)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 110, 120, 140]);
+    expect(children.map((child) => child.orderNumber)).toEqual([
+      10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 140,
+    ]);
     for (const child of children) expect(child.components.Icon).toBeUndefined();
   });
 
@@ -916,6 +986,7 @@ describe("the registrations of the renderer", () => {
       CONTROL_PLANES_PAGE,
       CLUSTER_CLASSES_PAGE,
       MACHINE_HEALTH_CHECKS_PAGE,
+      MACHINE_DRAIN_RULES_PAGE,
       CLUSTER_RESOURCE_SETS_PAGE,
       IP_ADDRESSES_PAGE,
       PROVIDERS_PAGE,
@@ -948,7 +1019,7 @@ describe("the registrations of the renderer", () => {
     expect(expected).toEqual(inOrder.map(({ id, title }) => [id, title]));
   });
 
-  it("list in customResources the models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of ClusterResourceSet and of IPAddressClaim, the kinds with a page, and no model of the context, nor of the KubeadmControlPlaneTemplates, of the ClusterResourceSetBindings and of the IPAddresses, which no page lists (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011, P13; SPEC-0012; SPEC-0013, P13; SPEC-0014, P1; SPEC-0015, P1)", () => {
+  it("list in customResources the models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet and of IPAddressClaim, the kinds with a page, and no model of the context, nor of the KubeadmControlPlaneTemplates, of the ClusterResourceSetBindings and of the IPAddresses, which no page lists (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011, P13; SPEC-0012; SPEC-0013, P13; SPEC-0014, P1; SPEC-0015, P1)", () => {
     expect(extension().customResources).toEqual([
       Cluster,
       Machine,
@@ -958,6 +1029,7 @@ describe("the registrations of the renderer", () => {
       KubeadmControlPlane,
       ClusterClass,
       MachineHealthCheck,
+      MachineDrainRule,
       ClusterResourceSet,
       IPAddressClaim,
     ]);
@@ -974,7 +1046,7 @@ describe("the registrations of the renderer", () => {
     expect(renderer.kubeObjectDetailItems.map((item) => item.kind).filter((kind) => kinds.includes(kind))).toEqual([]);
   });
 
-  it("register the details of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of IPAddressClaim and of IPAddress at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P13, P15; SPEC-0012, The details of a ClusterClass; SPEC-0013, P6; SPEC-0015, P7)", () => {
+  it("register the details of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of MachineDrainRule, of IPAddressClaim and of IPAddress at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P13, P15; SPEC-0012, The details of a ClusterClass; SPEC-0013, P6, P10; SPEC-0015, P7)", () => {
     const renderer = extension();
     const [
       details,
@@ -985,6 +1057,7 @@ describe("the registrations of the renderer", () => {
       controlPlane,
       clusterClass,
       healthCheck,
+      drainRule,
       claim,
       address,
       ...others
@@ -1032,6 +1105,13 @@ describe("the registrations of the renderer", () => {
       priority: 250,
     });
     expect(300 - (healthCheck.priority ?? 50)).toBe(50);
+    // And that of the MachineDrainRules (SPEC-0013, P10).
+    expect(drainRule).toMatchObject({
+      kind: "MachineDrainRule",
+      apiVersions: ["cluster.x-k8s.io/v1beta2"],
+      priority: 250,
+    });
+    expect(300 - (drainRule.priority ?? 50)).toBe(50);
     // And those of the IPAddressClaims and of the IPAddresses (SPEC-0015, P7).
     for (const [item, kind] of [
       [claim, "IPAddressClaim"],
@@ -1052,6 +1132,7 @@ describe("the registrations of the renderer", () => {
       "KubeadmControlPlane",
       "ClusterClass",
       "MachineHealthCheck",
+      "MachineDrainRule",
       "IPAddressClaim",
       "IPAddress",
     ]);
@@ -1067,6 +1148,7 @@ describe("the registrations of the renderer", () => {
     "KubeadmControlPlane",
     "ClusterClass",
     "MachineHealthCheck",
+    "MachineDrainRule",
     "IPAddressClaim",
     "IPAddress",
   ])(
@@ -1203,6 +1285,34 @@ describe("the registrations of the renderer", () => {
       [MACHINE_HEALTH_CHECKS_PAGE, { details: `${states}/external` }],
       [MACHINES_PAGE, { "health-check": `${states}/at-the-bound` }],
       [MACHINE_HEALTH_CHECKS_PAGE, { cluster: `${states}/${states}` }],
+    ]);
+  });
+
+  it("give the panel of the MachineDrainRules the object of the host and the ways to the other views, the page of the Machines under the filter by the rule, alone, and the details of another rule among them (SPEC-0013, P8, P10, P12)", () => {
+    const item = extension().kubeObjectDetailItems.find((each) => each.kind === "MachineDrainRule");
+    const states = "freelens-capi-health-check-states";
+    const object = { getNs: () => states, getName: () => "30-wait-jobs" } as unknown as Renderer.K8sApi.KubeObject;
+
+    if (item === undefined) throw new Error("No panel of MachineDrainRule");
+
+    const { Details } = item.components;
+
+    machineDrainRulePanelProps.length = 0;
+    render(<Details object={object} />);
+
+    const given = machineDrainRulePanelProps[0] as MachineDrainRuleDetailsModule.MachineDrainRulePanelProps;
+
+    expect(given.object).toBe(object);
+    host.navigateExtension.mockClear();
+    given.openCluster(states, states);
+    given.openMachineDrainRule(states, "10-logging-first");
+    given.openDrainRuleMachines(states, "30-wait-jobs");
+    given.openList(MACHINE_DRAIN_RULES_PAGE, states, states);
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [CLUSTERS_PAGE, { details: `${states}/${states}` }],
+      [MACHINE_DRAIN_RULES_PAGE, { details: `${states}/10-logging-first` }],
+      [MACHINES_PAGE, { "drain-rule": `${states}/30-wait-jobs` }],
+      [MACHINE_DRAIN_RULES_PAGE, { cluster: `${states}/${states}` }],
     ]);
   });
 
@@ -1517,19 +1627,19 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The five entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry of
-    // the demo, and the page of the overview on both clusters, its entries on the demo cluster with the walk of the
+    // The five entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry
+    // of the demo, and the page of the overview on both clusters, its entries on the demo cluster with the walk of the
     // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel
     // of the Machines on both clusters, with the pull request of their sessions (SPEC-0008), and so the pages of the
     // MachinePools and of the ClusterClasses, and their panels on the cluster of the definitions, each with that of
     // theirs (SPEC-0010 and SPEC-0012, "The pass of SPEC-0007"): of those no view is pending. The pages of the
     // MachineDeployments and of the MachineSets, the entry of the sidebar of each and the panel of each are pending
-    // until the seventh pull request of SPEC-0009 brings the sessions of its two pages, the page of the control planes,
-    // its entry and the panel of the KubeadmControlPlanes until the ninth of SPEC-0011 brings theirs, the page of the
-    // health checks, its entry and the panel of the MachineHealthChecks until the fifth of SPEC-0013 brings theirs, the
-    // page of the ClusterResourceSets and its entry until the third of SPEC-0014 brings the rest of theirs, the page of
-    // the IP addresses, its entry and the panels of its two kinds until the fifth of SPEC-0015 brings theirs, and the
-    // page of the providers and its entry until the fourth of SPEC-0016 brings theirs.
+    // until the seventh pull request of SPEC-0009 brings the sessions of its two pages, the page of the control
+    // planes, its entry and the panel of the KubeadmControlPlanes until the ninth of SPEC-0011 brings theirs, the page
+    // of the health checks and that of the drain rules, the entry and the panel of each until the fifth of SPEC-0013
+    // brings theirs, the page of the ClusterResourceSets and its entry until the third of SPEC-0014 brings the rest of
+    // theirs, the page of the IP addresses, its entry and the panels of its two kinds until the fifth of SPEC-0015
+    // brings theirs, and the page of the providers and its entry until the fourth of SPEC-0016 brings theirs.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
@@ -1543,6 +1653,9 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPages machine-health-checks",
       "clusterPageMenus machine-health-checks under cluster-api",
       "kubeObjectDetailItems MachineHealthCheck cluster.x-k8s.io/v1beta2",
+      "clusterPages machine-drain-rules",
+      "clusterPageMenus machine-drain-rules under cluster-api",
+      "kubeObjectDetailItems MachineDrainRule cluster.x-k8s.io/v1beta2",
       "clusterPages cluster-resource-sets",
       "clusterPageMenus cluster-resource-sets under cluster-api",
       "clusterPages ip-addresses",
@@ -1585,6 +1698,10 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(viewName({ field: "clusterPages", id: MACHINE_HEALTH_CHECKS_PAGE }) in PENDING_VIEWS).toBe(true);
     expect(
       viewName({ field: "clusterPageMenus", id: MACHINE_HEALTH_CHECKS_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS,
+    ).toBe(true);
+    expect(viewName({ field: "clusterPages", id: MACHINE_DRAIN_RULES_PAGE }) in PENDING_VIEWS).toBe(true);
+    expect(
+      viewName({ field: "clusterPageMenus", id: MACHINE_DRAIN_RULES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS,
     ).toBe(true);
     expect(viewName({ field: "clusterPages", id: CLUSTER_RESOURCE_SETS_PAGE }) in PENDING_VIEWS).toBe(true);
     expect(

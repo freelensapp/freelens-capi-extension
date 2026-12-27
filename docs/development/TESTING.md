@@ -1641,9 +1641,11 @@ outside the window. P12 lists those screenshots.
   in `default` and the details of `quick-start`. The page, its entry of the
   sidebar and its panel are no longer listed as pending. The pages of the
   MachineDeployments, of the MachineSets, of the control planes, of the health
-  checks, of the ClusterResourceSets, of the IP addresses and of the providers,
+  checks, of the drain rules,
+  of the ClusterResourceSets, of the IP addresses and of the providers,
   each with its entry of the sidebar, and the panels of the MachineDeployments,
   of the MachineSets, of the KubeadmControlPlanes, of the MachineHealthChecks,
+  of the MachineDrainRules,
   of the IPAddressClaims and of the IPAddresses in the details of the host still
   are, until the pull requests of their sessions (SPEC-0009, "Pull requests", 7;
   SPEC-0011, "Pull requests", 9; SPEC-0013, "Pull requests", 5; SPEC-0014, "Pull
@@ -3087,6 +3089,7 @@ it, and it follows these rules:
   file of the identity (SPEC-0006, "With a restricted identity"). Cases 16 to
   19 open the page of the Machines (SPEC-0008, "Tests"), whose kinds are those
   of the page of the Clusters but the ClusterClasses, with the
+  MachineDrainRules, which that page does not read, the
   KamajiControlPlanes that the Kamaji Clusters name and the DevMachines that
   the Machines of the fixtures name, and never the KubeadmConfigs or their
   definition (`MACHINES_PAGE_KINDS` and `MACHINES_PAGE_DEFINITIONS` of

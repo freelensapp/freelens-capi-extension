@@ -531,6 +531,10 @@ describe("the section Kinds (The details, 5; P8)", () => {
             { name: "v1beta2", served: false, storage: true },
           ]),
           kindOf("cluster-api", "cluster.x-k8s.io", "Cluster", [{ name: "v1beta2", served: true }]),
+          // A kind of the core that no page lists.
+          kindOf("cluster-api", "addons.cluster.x-k8s.io", "ClusterResourceSetBinding", [
+            { name: "v1beta2", served: true },
+          ]),
         ],
       },
     });
@@ -539,6 +543,14 @@ describe("the section Kinds (The details, 5; P8)", () => {
     expect(contractWords(row).tooltip).toEqual(contract.tooltip);
     expect(kindsSectionOf(row)).toEqual({
       kinds: [
+        {
+          kind: "ClusterResourceSetBinding",
+          group: "addons.cluster.x-k8s.io",
+          served: "v1beta2",
+          storage: "-",
+          contract,
+          page: undefined,
+        },
         { kind: "Cluster", group: "cluster.x-k8s.io", served: "v1beta2", storage: "-", contract, page: "clusters" },
         {
           kind: "MachineDrainRule",
@@ -546,7 +558,7 @@ describe("the section Kinds (The details, 5; P8)", () => {
           served: "-",
           storage: "v1beta2",
           contract,
-          page: undefined,
+          page: "machine-drain-rules",
         },
         {
           kind: "IPAddress",

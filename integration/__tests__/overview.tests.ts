@@ -164,7 +164,9 @@ const CONTROL_PLANES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}control-pl
 const CLUSTER_CLASSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-classes`;
 // The ninth child of the root entry, the page of the health checks, with the order 90 (SPEC-0013, P1).
 const MACHINE_HEALTH_CHECKS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-health-checks`;
-// The page of the ClusterResourceSets, between those of the health checks and of the IP addresses, with the order 110
+// The page of the drain rules, after that of the health checks, with the order 100 (SPEC-0013, P1).
+const MACHINE_DRAIN_RULES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-drain-rules`;
+// The page of the ClusterResourceSets, between those of the drain rules and of the IP addresses, with the order 110
 // (SPEC-0014, P1).
 const CLUSTER_RESOURCE_SETS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-resource-sets`;
 // The child of the root entry before the last, the page of the IP addresses, with the order 120 (SPEC-0015, "Two pages").
@@ -182,6 +184,7 @@ const CHILDREN: readonly (readonly [item: string, title: string])[] = [
   [CONTROL_PLANES_ITEM, "Control Planes"],
   [CLUSTER_CLASSES_ITEM, "Cluster Classes"],
   [MACHINE_HEALTH_CHECKS_ITEM, "Machine Health Checks"],
+  [MACHINE_DRAIN_RULES_ITEM, "Machine Drain Rules"],
   [CLUSTER_RESOURCE_SETS_ITEM, "Cluster Resource Sets"],
   [IP_ADDRESSES_ITEM, "IP Addresses"],
   [PROVIDERS_ITEM, "Providers"],

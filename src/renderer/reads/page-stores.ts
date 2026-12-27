@@ -39,6 +39,7 @@ import { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
 import { MachineDeployment } from "../api/machine-deployment/machine-deployment-v1beta2";
+import { MachineDrainRule } from "../api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { MachineHealthCheck } from "../api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "../api/machine-set/machine-set-v1beta2";
@@ -48,7 +49,7 @@ import type { KubeObjectData } from "../../common/status/index";
 import type { KindDescriptor, KindFeeds } from "../../common/views/read-state";
 import type { ContractReference, ResolvedPool, ResolvedReference } from "../../common/views/references";
 import type { TenantGate } from "../../common/views/tenant";
-import type { ContextModel, TreeModel } from "../api/context/context-models";
+import type { ContextModel } from "../api/context/context-models";
 import type { DefinitionReads } from "./definitions";
 import type { HostStore } from "./store-adapter";
 
@@ -177,6 +178,18 @@ export function machineHealthChecksKind(store: AnyStore): ReadKind & { readonly 
     feeds: "rows",
     group: "cluster.x-k8s.io",
     resource: MachineHealthCheck.crd.plural,
+  };
+}
+
+// The MachineDrainRules as the rows of their page (SPEC-0013, P1).
+export function machineDrainRulesKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: MachineDrainRule.kind,
+    noun: "MachineDrainRules",
+    feeds: "rows",
+    group: "cluster.x-k8s.io",
+    resource: MachineDrainRule.crd.plural,
   };
 }
 
@@ -412,6 +425,8 @@ export function referencesOf(
 //   plane that each names;
 // - the MachineHealthChecks, for the threshold of the tone of a Machine, for the row Health checks of its details, and
 //   for the filter by one, which takes them with no read of its own (SPEC-0013, P8, P12);
+// - the MachineDrainRules, for the row Drain rules of its details and for the filter by one, whatever the filters: a
+//   store that came with a chip would mount the list again (SPEC-0013, P8, P12, P13);
 // - the owner kinds, the MachineSets, the MachineDeployments and the MachinePools, of which the section Place of the
 //   details names and links the owner of a Machine, and which the filter by owner takes with no read of its own: each
 //   says whether an owner of its kind is there, and the MachineSets which Machines are of a MachineDeployment
@@ -433,6 +448,7 @@ export interface MachinePageKinds {
   readonly referenceIds: readonly string[];
   readonly clusters: ReadKind;
   readonly healthChecks: ReadKind;
+  readonly drainRules: ReadKind;
   readonly owners: {
     readonly machineSets: ReadKind;
     readonly machineDeployments: ReadKind;
@@ -444,8 +460,16 @@ export interface MachinePageKinds {
   readonly stores: readonly PageStore[];
 }
 
+// The model of a kind of Cluster API that a page reads, by its shape: a MachineDrainRule is of neither the models of the
+// context nor those of the tree, which no drain rule feeds (SPEC-0013, P13).
+interface PageModel {
+  readonly kind: string;
+  readonly crd: { readonly apiVersions: readonly string[]; readonly plural: string };
+  getStore(): unknown;
+}
+
 // A kind of Cluster API that a page reads through its model, with what it feeds there.
-function modelKind(model: ContextModel | TreeModel, noun: string, feeds: KindFeeds): ReadKind {
+function modelKind(model: PageModel, noun: string, feeds: KindFeeds): ReadKind {
   return descriptorOf(
     storeOfModel(model),
     model.kind,
@@ -488,6 +512,7 @@ export function machinePageKinds(
   const controlPlaneReferences = referencesOf(clusterItems, "controlPlaneRef");
   const clusters = contextClustersKind("clusters");
   const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
+  const drainRules = modelKind(MachineDrainRule, "MachineDrainRules", "drain-rules");
   const owners = {
     machineSets: modelKind(MachineSet, "MachineSets", "machine-owners"),
     // No Machine is owned by a MachineDeployment: the kind is in the table "What the view reads", and feeds no section.
@@ -499,6 +524,7 @@ export function machinePageKinds(
   const readKinds = [
     clusters,
     healthChecks,
+    drainRules,
     owners.machineSets,
     owners.machineDeployments,
     owners.machinePools,
@@ -510,6 +536,7 @@ export function machinePageKinds(
     referenceIds: [...new Set([...controlPlaneReferences.keys(), ...references.keys()])].sort(),
     clusters,
     healthChecks,
+    drainRules,
     owners,
     controlPlanes,
     objects,
@@ -954,6 +981,24 @@ export function machineHealthCheckPageKinds(checkStore: PageStore): MachineHealt
   const readKinds = [clusters, machines];
 
   return { clusters, machines, readKinds, stores: uniqueStores([machineHealthChecksKind(checkStore), ...readKinds]) };
+}
+
+// What the page of the drain rules reads (SPEC-0013, P13), the store of each once, in the order of the page (SPEC-0004,
+// P19): the Clusters and the Machines, whose labels tell which Machines a rule applies to (P10). It names no kind of a
+// provider, so it asks for no definition, and reads no Secret, no Node and no Pod ("The reads").
+export interface MachineDrainRulePageKinds {
+  readonly clusters: ReadKind;
+  readonly machines: ReadKind;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function machineDrainRulePageKinds(ruleStore: PageStore): MachineDrainRulePageKinds {
+  const clusters = contextClustersKind("rule-clusters");
+  const machines = modelKind(Machine, "Machines", "rule-machines");
+  const readKinds = [clusters, machines];
+
+  return { clusters, machines, readKinds, stores: uniqueStores([machineDrainRulesKind(ruleStore), ...readKinds]) };
 }
 
 // A kind of pool that the claims of their page name, resolved by the rule of a pool (SPEC-0015, P4). It has no store

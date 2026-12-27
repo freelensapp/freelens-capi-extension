@@ -489,15 +489,19 @@ const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
   ["machine-sets", "MachineSets"],
   ["machine-pools", "MachinePools"],
   ["machine-health-checks", "MachineHealthChecks"],
+  ["machine-drain-rules", "MachineDrainRules"],
   ["ip-addresses", "IPAddressClaims"],
 ]);
 
-// What the page of the Machines keeps of its filter by a health check (SPEC-0013, P8) under a reference that names
-// none: words for the problem, and none when the parameter is empty or not there.
-function leftHealthCheck({ params }: Opened): string {
-  const check = params["health-check"] ?? "";
-
-  return check === "" ? "" : ` and the health check ${check}`;
+// What the page of the Machines keeps of its filters by a health check and by a drain rule (SPEC-0013, P8) under a
+// reference that names none: words for the problem, and none when the parameters are empty or not there.
+function leftObjectFilter({ params }: Opened): string {
+  return [
+    ["health-check", "health check"],
+    ["drain-rule", "drain rule"],
+  ]
+    .map(([param, noun]) => ((params[param] ?? "") === "" ? "" : ` and the ${noun} ${params[param]}`))
+    .join("");
 }
 
 // The name of the object that a link of the details names: the last part of the address of its details in the host.
@@ -572,10 +576,10 @@ export function openedProblems(where: string, reference: Reference, opened: Open
       return opened.page === what &&
         opened.params.cluster === target &&
         (opened.params.details ?? "") === "" &&
-        leftHealthCheck(opened) === ""
+        leftObjectFilter(opened) === ""
         ? []
         : [
-            `${name} opened ${opened.page} with the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}${leftHealthCheck(opened)}, not the ${listed} of the Cluster ${target}`,
+            `${name} opened ${opened.page} with the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}${leftObjectFilter(opened)}, not the ${listed} of the Cluster ${target}`,
           ];
     }
     switch (what) {
@@ -650,10 +654,10 @@ export function openedProblems(where: string, reference: Reference, opened: Open
         return opened.page === "machines" &&
           opened.params.details === target &&
           opened.title === `Machine: ${target.split("/")[1]}` &&
-          leftHealthCheck(opened) === ""
+          leftObjectFilter(opened) === ""
           ? []
           : [
-              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}${leftHealthCheck(opened)}, not the Machine ${target}`,
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}${leftObjectFilter(opened)}, not the Machine ${target}`,
             ];
       // The words of SPEC-0009, P10 beside those of the lists, two of them brought by SPEC-0010, each a page of the
       // extension with the parameter of the word at its value, and no other parameter of that page: one with an empty
@@ -732,10 +736,10 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           opened.params.owner === target &&
           (opened.params.cluster ?? "") === "" &&
           (opened.params.details ?? "") === "" &&
-          leftHealthCheck(opened) === ""
+          leftObjectFilter(opened) === ""
           ? []
           : [
-              `${name} opened ${opened.page} with the owner ${opened.params.owner || "none"}, the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}${leftHealthCheck(opened)}, not the Machines of the owner ${target}`,
+              `${name} opened ${opened.page} with the owner ${opened.params.owner || "none"}, the filter ${opened.params.cluster || "none"} and the details ${opened.params.details || "none"}${leftObjectFilter(opened)}, not the Machines of the owner ${target}`,
             ];
       // The details of that MachineHealthCheck over the list of its page, by their title, with no filter by a Cluster:
       // a check that watches a Machine, from the details of that Machine or of another check (SPEC-0013, P12).
@@ -751,7 +755,9 @@ export function openedProblems(where: string, reference: Reference, opened: Open
       // The page of the Machines with the filter by that MachineHealthCheck, its targets, alone: no other filter and no
       // details over the list (SPEC-0013, P8, P12).
       case "health-check": {
-        const others = ["owner", "cluster", "details"].filter((param) => (opened.params[param] ?? "") !== "");
+        const others = ["owner", "cluster", "drain-rule", "details"].filter(
+          (param) => (opened.params[param] ?? "") !== "",
+        );
 
         return opened.page === "machines" && opened.params["health-check"] === target && others.length === 0
           ? []
@@ -759,10 +765,34 @@ export function openedProblems(where: string, reference: Reference, opened: Open
               `${name} opened ${opened.page} with the health check ${opened.params["health-check"] || "none"} and ${others.length === 0 ? "no other parameter" : `the parameter ${others.join(", ")}`}, not the targets of the MachineHealthCheck ${target}`,
             ];
       }
+      // The details of that MachineDrainRule over the list of its page, by their title, with no filter by a Cluster: a
+      // rule that applies to a Machine, from the details of that Machine, or one tried before another (SPEC-0013, P12).
+      case "machine-drain-rule":
+        return opened.page === "machine-drain-rules" &&
+          opened.params.details === target &&
+          opened.title === `MachineDrainRule: ${target.split("/")[1]}` &&
+          (opened.params.cluster ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachineDrainRule ${target}`,
+            ];
+      // The page of the Machines with the filter by that MachineDrainRule, the Machines that it applies to, alone: no
+      // other filter and no details over the list (SPEC-0013, P8, P12).
+      case "drain-rule": {
+        const others = ["owner", "cluster", "health-check", "details"].filter(
+          (param) => (opened.params[param] ?? "") !== "",
+        );
+
+        return opened.page === "machines" && opened.params["drain-rule"] === target && others.length === 0
+          ? []
+          : [
+              `${name} opened ${opened.page} with the drain rule ${opened.params["drain-rule"] || "none"} and ${others.length === 0 ? "no other parameter" : `the parameter ${others.join(", ")}`}, not the Machines of the MachineDrainRule ${target}`,
+            ];
+      }
       // The details of that ClusterClass over the list of its page, by their title, and no parameter of another page of
       // the extension left set (SPEC-0012, P9, "Keyboard and focus").
       case "cluster-class": {
-        const others = ["class", "cluster", "owner", "health-check"].filter(
+        const others = ["class", "cluster", "owner", "health-check", "drain-rule"].filter(
           (param) => (opened.params[param] ?? "") !== "",
         );
 

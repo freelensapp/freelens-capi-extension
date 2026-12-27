@@ -694,12 +694,18 @@ function machinesLinksOf(
 
 // The pages that the details of a Cluster open with the filter by it, by their ids (`src/renderer/pages/page-ids.ts`).
 export type ListPage =
-  "machines" | "machine-deployments" | "machine-sets" | "machine-pools" | "machine-health-checks" | "ip-addresses";
+  | "machines"
+  | "machine-deployments"
+  | "machine-sets"
+  | "machine-pools"
+  | "machine-health-checks"
+  | "machine-drain-rules"
+  | "ip-addresses";
 
 // The kinds whose objects have a door in the Workers, in the order of the doors after the link to the Machines
 // (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12): the page of each, the kind and its
-// plural, for the words, and its objects among those that the view read; none for the IPAddressClaims, last, which the view of a
-// Cluster never reads (SPEC-0015, P13).
+// plural, for the words, and its objects among those that the view read; none for the MachineDrainRules and for the
+// IPAddressClaims, last, which the view of a Cluster never reads (SPEC-0013, P12; SPEC-0015, P13).
 const DOOR_KINDS = [
   { page: "machine-deployments", kind: "MachineDeployment", noun: "MachineDeployments", objects: "machineDeployments" },
   { page: "machine-sets", kind: "MachineSet", noun: "MachineSets", objects: "machineSets" },
@@ -712,6 +718,8 @@ const DOOR_KINDS = [
     noun: "MachineHealthChecks",
     objects: "healthChecks",
   },
+  // Always there, with no count: no view of a Cluster reads the kind for one (SPEC-0013, P12).
+  { page: "machine-drain-rules", kind: "MachineDrainRule", noun: "MachineDrainRules", objects: undefined },
   { page: "ip-addresses", kind: "IPAddressClaim", noun: "IPAddressClaims", objects: undefined },
 ] as const;
 
@@ -730,8 +738,8 @@ export interface ListDoor {
 // The doors of the Workers. The one of a kind is left out at 0, once the kind was read, since it would open an empty
 // list (SPEC-0009, P5), and on a cluster that does not serve the kind, whose page has no list to open (decided while
 // implementing under the delegation for M2; SPEC-0010, "Notes and deviations"). That of a kind that the view does not
-// read is always there, with no count, also on a cluster that does not serve the kind, whose page says so (SPEC-0015,
-// P13).
+// read is always there, with no count, also on a cluster that does not serve the kind, whose page says so (SPEC-0013,
+// P12; SPEC-0015, P13).
 function listDoorsOf(index: ContextIndex, cluster: ClusterObject): ListDoor[] {
   const namespace = namespaceOf(cluster) ?? "";
   const name = nameOf(cluster) ?? "";

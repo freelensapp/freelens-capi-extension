@@ -5,7 +5,7 @@ import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { EXPECTED_MACHINES, MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { viewHostOfMocks } from "../../../test/view-host";
@@ -16,6 +16,7 @@ import { indexContext, StatusMemo } from "../../common/views/context";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { ownersOf } from "../../common/views/objects";
+import { reduceReads } from "../../common/views/read-state";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machinesKind } from "../reads/page-stores";
@@ -51,8 +52,9 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // SPEC-0010, P14, and of SPEC-0011, P11: the owner of a Machine that is a MachineSet, a MachinePool or a control plane,
 // and a MachineSet or a control plane that a message of its Machine names, open the details of that object on the page
 // of its kind, but in the tree. And those of SPEC-0017 for these details (P1, P6, P7): the section Events last, where
-// the details have it; its cases are in `events-section.test.tsx`. And that of SPEC-0013, P12: the row of the health
-// checks that watch a Machine, whose names open their details on the page of the health checks.
+// the details have it; its cases are in `events-section.test.tsx`. And those of SPEC-0013, P12: the row of the health
+// checks that watch a Machine, whose names open their details on the page of the health checks, and that of the drain
+// rules that apply to it, whose names open theirs on the page of the drain rules.
 
 // The function of the details of a Machine, as its view imports it, which a case makes give what throws.
 vi.mock("../../common/views/machine-details", async (importOriginal) => {
@@ -1439,7 +1441,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       ["at-the-bound", "external"],
     ],
   ])(
-    "open the details of %s that watch a Machine on the page of its kind, a button each at the end of the section Place, on the page and in the panel, and say none of them in the tree (SPEC-0013, P12)",
+    "open the details of %s that watch a Machine on the page of its kind, a button each in the section Place, on the page and in the panel, and say none of them in the tree (SPEC-0013, P12)",
     async (_case, state, machine, checks) => {
       const view = stateView(state);
       const source = sourceOf(view);
@@ -1449,7 +1451,8 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
         const row = within(place).getByTestId("capi-machine-place-health-checks");
         const lines = within(row).getAllByTestId("capi-machine-place-health-check");
 
-        expect(place.lastElementChild).toBe(row);
+        // Before that of the drain rules, the last.
+        expect(row.nextElementSibling).toBe(place.lastElementChild);
         expect(row.querySelector(".name")?.textContent).toBe("Health checks");
         expect(within(row).queryByRole("link")).toBeNull();
         expect(lines.map((line) => line.textContent)).toEqual(checks);
@@ -1539,6 +1542,140 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     expect(valueOf("capi-machine-place-health-checks")).toBe(
       "Not read. The reasonmachinehealthchecks.cluster.x-k8s.io is forbidden" +
         "Reading it takes get, list and watch on machinehealthchecks of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+  });
+
+  // The row "Drain rules" of the section Place (SPEC-0013, P12), the last: the rules that apply to the Machine.
+  it("open the details of the drain rules that apply to a Machine on their page, a button each at the end of the section Place, by name, on the page and in the panel, and say none of them in the tree (SPEC-0013, P12)", async () => {
+    const set = "health-check-states";
+    const namespace = `freelens-capi-${set}`;
+    const machine = `${namespace}-workers-bk4zt`;
+    const rules = ["10-logging-first", "20-skip-monitoring", "30-wait-jobs", "40-drain-rest"];
+    const plain = stateView(set);
+    // The view of the set with its rules, which the tree does not read: read as the page reads them.
+    const load = { kind: "drain-rules", id: 5000, namespaces: [...(plain.objects.reads.filter?.namespaces ?? [])] };
+    const reads = [
+      { type: "load-started" as const, ...load },
+      { type: "load-ended" as const, ...load, overWholeCluster: false, followed: true, at: CAPTURE },
+    ].reduce(reduceReads, plain.objects.reads);
+    const items = hostObjects(ofKind<KubeObject>(fixtureSet(set), "MachineDrainRule")) as unknown as KubeObjectData[];
+    const view: View = { ...plain, objects: { ...plain.objects, reads, drainRules: { key: load.kind, items } } };
+    const source = sourceOf(view);
+    const opens = rules.map((rule) => `machine-drain-rule:${namespace}/${rule}`);
+    const calls = rules.map((rule) => [namespace, rule]);
+    const pressEach = () => {
+      const row = screen.getByTestId("capi-machine-section-place").lastElementChild as HTMLElement;
+      const lines = within(row).getAllByTestId("capi-machine-place-drain-rule");
+
+      expect(row.dataset.testid).toBe("capi-machine-place-drain-rules");
+      expect(row.querySelector(".name")?.textContent).toBe("Drain rules");
+      expect(within(row).queryByRole("link")).toBeNull();
+      expect(lines.map((line) => line.textContent)).toEqual(rules);
+      return lines.map((line) => {
+        const button = within(line).getByRole("button");
+
+        fireEvent.click(button);
+        return button.getAttribute("data-capi-opens");
+      });
+    };
+
+    const pageHost = viewHostOfMocks();
+    const page = render(
+      <MachineView source={source} namespace={namespace} name={machine} host={pageHost} metadata={true} />,
+    );
+
+    expect(pressEach()).toEqual(opens);
+    expect(pageHost.openMachineDrainRule.mock.calls).toEqual(calls);
+    expect(pageHost.openTree).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    page.unmount();
+
+    const panelHost = viewHostOfMocks();
+    const withdraw = publishPageSource(source);
+    const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
+    const panel = render(<MachinePanel object={object} {...panelHost} />);
+
+    await settle();
+    expect(pressEach()).toEqual(opens);
+    expect(panelHost.openMachineDrainRule.mock.calls).toEqual(calls);
+    panel.unmount();
+    withdraw();
+
+    const openNode = vi.fn<(node: string) => void>();
+
+    render(
+      <ObjectDetails
+        details={nodeDetails(view, machine)}
+        links={{ ...NO_MESSAGE_LINKS, openNode }}
+        openNode={openNode}
+        machine={{ index: view.context, objects: view.objects.tree?.providers }}
+      />,
+    );
+    expect(screen.getByTestId("capi-node-place")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-place-drain-rules")).toBeNull();
+    expect(document.querySelector('[data-capi-opens^="machine-drain-rule:"]')).toBeNull();
+  });
+
+  it("say in the row of the drain rules that none applies, that the Machine is not drained with the annotation, that its drain fails with the rules at fault over those that apply, that they load, and why they were not read (SPEC-0013, F12, P12)", () => {
+    const { row, details } = machineOf(stateView("healthy"), WORKER);
+    const openMachineDrainRule = vi.fn<(namespace: string, name: string) => void>();
+    const reading = (drainRules: MachineDetails["place"]["drainRules"]) => {
+      cleanup();
+      sections(
+        row,
+        { ...details, place: { ...details.place, drainRules } },
+        {
+          ...linksOf(),
+          drainRule: (namespace, name) => ({
+            open: () => openMachineDrainRule(namespace, name),
+            opens: `machine-drain-rule:${namespace}/${name}`,
+          }),
+        },
+      );
+      return screen.getByTestId("capi-machine-place-drain-rules");
+    };
+    const words = () => valueOf("capi-machine-place-drain-rules");
+    const buttonsOf = (root: HTMLElement) =>
+      within(root)
+        .queryAllByRole("button")
+        .map((button) => button.textContent);
+
+    expect(buttonsOf(reading({ state: "none" }))).toEqual([]);
+    expect(words()).toBe("None: every Pod that its drain evicts has the order 0");
+    expect(
+      buttonsOf(reading({ state: "not-drained", annotation: "machine.cluster.x-k8s.io/exclude-node-draining" })),
+    ).toEqual([]);
+    expect(words()).toBe("This Machine is not drained: machine.cluster.x-k8s.io/exclude-node-draining");
+
+    const fails = { state: "fails", namespace: "team-a", notValid: ["bad", "worse"] } as const;
+    const refused = {
+      state: "unread",
+      why: "Not read. The reason",
+      messages: ["machinedrainrules.cluster.x-k8s.io is forbidden"],
+      permission: "get, list and watch on machinedrainrules of cluster.x-k8s.io",
+    } as const;
+
+    expect(buttonsOf(reading({ ...fails, applied: { state: "rules", namespace: "team-a", names: ["good"] } }))).toEqual(
+      ["bad", "worse", "good"],
+    );
+    expect(screen.getByTestId("capi-machine-place-drain-fails").textContent).toBe(
+      "The drain of this Machine fails: a selector is not valid in bad, worse",
+    );
+    expect(screen.getAllByTestId("capi-machine-place-drain-rule").map((line) => line.textContent)).toEqual(["good"]);
+    fireEvent.click(within(screen.getByTestId("capi-machine-place-drain-fails")).getAllByRole("button")[1]);
+    expect(openMachineDrainRule.mock.calls).toEqual([["team-a", "worse"]]);
+    // With no rule that applies, nothing says that its Pods are evicted.
+    reading({ ...fails, applied: { state: "none" } });
+    expect(words()).toBe("The drain of this Machine fails: a selector is not valid in bad, worse");
+    reading({ ...fails, applied: refused });
+    expect(words()).toMatch(/in bad, worseNot read\. The reasonmachinedrainrules/);
+
+    expect(within(reading({ state: "pending" })).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(words().trim()).toBe("");
+    reading(refused);
+    expect(words()).toBe(
+      "Not read. The reasonmachinedrainrules.cluster.x-k8s.io is forbidden" +
+        "Reading it takes get, list and watch on machinedrainrules of cluster.x-k8s.io, in that namespace or over the whole cluster.",
     );
   });
 

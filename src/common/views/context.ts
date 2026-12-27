@@ -191,6 +191,9 @@ export interface ContextObjects {
   readonly ipam?: IpamObjects;
   // The kinds of the page of the ClusterResourceSets (SPEC-0014).
   readonly addOns?: AddOnObjects;
+  // The MachineDrainRules, for the page of the Machines, a view of one Machine and the page of the drain rules
+  // (SPEC-0013, P13): no model takes them, and no index holds them.
+  readonly drainRules?: KindObjects<KubeObjectData>;
 }
 
 // How an input of the context of a Cluster was given.
@@ -651,6 +654,8 @@ export function contextVersions(objects: ContextObjects): string {
         ]),
     ...(ipam === undefined ? [] : [ipam.claims, ipam.addresses, ...pools.values()]),
     ...(addOns === undefined ? [] : [addOns.sets, addOns.bindings]),
+    // No index holds them, and the views read them from the objects of the index (SPEC-0013, P12, P13).
+    ...(objects.drainRules === undefined ? [] : [objects.drainRules]),
   ];
   const resolutions = [...objects.controlPlanes, ...infrastructures, ...providers, ...pools].map(
     ([id, kind]) => `${id}=${JSON.stringify(kind.resolution)}`,
@@ -2112,6 +2117,18 @@ export function ipAddressRowOf(
   });
 
   return { address, status, pending, claim, pool, inputs, controllersReadOnce };
+}
+
+// What a row of the drain rules shows (SPEC-0013, P9): the rule with what the model computes for it, a kind with no
+// status (SPEC-0003, P16), whose activity alone says something, Deleting.
+export interface DrainRuleRow {
+  readonly rule: KubeObjectData;
+  readonly status: ObjectStatus;
+}
+
+// The row of one MachineDrainRule, for its list and for its details. It is of no Cluster, so none is given to the model.
+export function drainRuleRowOf(index: ContextIndex, rule: KubeObjectData, now: number, memo: StatusMemo): DrainRuleRow {
+  return { rule, status: rowResultOf(index, rule, now, memo, undefined, { cluster: "not-found", of: {} }).status };
 }
 
 // The details of a Cluster (P17): its row, and each of its parts with what the model computes for it, or how it is not
