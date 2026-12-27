@@ -90,7 +90,7 @@ import {
 } from "./providers-page";
 import { requestsBetween } from "./request-checks";
 import { checkTheme, makeScreenshotsFolder, screenshotsFolder, settle, shoot } from "./theme-shots";
-import { titleOf, tooltipLines, until } from "./tree-page";
+import { TREE_PAGE, titleOf, tooltipLines, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -266,7 +266,11 @@ describe.skipIf(definitions === undefined)("the page of the providers (SPEC-0016
     await expectNoKamajiExtension(session);
     frame = await openKindCluster(session);
     // As a cluster opens, the host restores the last page that the frame showed, whose requests are its own: the frame
-    // leaves it before the filter changes.
+    // leaves it before the filter changes. An app that another session used holds the read of the providers through that
+    // page, and the read goes on from page to page (SPEC-0006, P20): the page of the tree with no Cluster, which holds
+    // it not, comes first, so that the page of the Clusters starts it anew and the recorder sees each of its kinds.
+    await navigateCluster(frame, TREE_PAGE);
+    await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
     await navigateCluster(frame, extensionPageAddress("clusters"));
     await frame.getByTestId("capi-clusters-page").waitFor(viewTimeout);
     await selectNamespaces(frame, NAMESPACES);
