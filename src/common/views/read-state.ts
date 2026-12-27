@@ -167,8 +167,9 @@ export type KindFeeds =
   // name the control planes of the other providers, which are rows for that alone, and are the `cluster` of the model
   // of every row and the target of the link of the Cluster column.
   | "control-plane-clusters"
-  // The templates of the infrastructure machines that the KubeadmControlPlanes of that page name (SPEC-0011, "The
-  // reads"): no model takes them, and no cell of the list shows one; the section Template of the details links one.
+  // The templates of the infrastructure machines that the control planes of that page name, of every provider (SPEC-0011,
+  // "The reads"): no model takes them, and no cell of the list shows one; the section Template of the details of a
+  // KubeadmControlPlane links one, and the section Machines of those of another provider (P14).
   | "control-plane-templates"
   // The KubeadmControlPlanes of that page, each of which is a row, whether a Cluster names it or not (SPEC-0011, P1).
   | "kubeadm-control-planes"
@@ -822,8 +823,9 @@ const FEEDS_WORDS: Record<
 // names one show, its text with why, as a reference to an object that was not read (SPEC-0010, P11; SPEC-0004, P18).
 // The three kinds of the page of the control planes give it its rows: the notice of one says which rows the list goes
 // without, and that of the Clusters what the Cluster column of the others is then (SPEC-0011, "The states that are not
-// the happy one", Restricted; P2). The templates that its KubeadmControlPlanes name leave nothing out of it, since no
-// cell of it shows one (SPEC-0011, "The reads").
+// the happy one", Restricted; P2). The templates that its control planes name leave nothing out of it, since no cell of it
+// shows one (SPEC-0011, "The reads"). The tenants are said of the KamajiControlPlanes themselves on that page, whose rows
+// they are, and of the Clusters that name one on the page of the Clusters.
 function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
@@ -840,6 +842,9 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "infrastructure":
       return `Until they can be read, the details of the ${noun} of those namespaces show their infrastructure cluster as text, with no health.`;
     case "tenant":
+      if (noun === "control planes") {
+        return "Until they can be read, the details of a KamajiControlPlane of those namespaces show its tenant as text, with the reason.";
+      }
       return `Until they can be read, the details of the ${noun} of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.`;
     case "machine-owners":
       return `Until they can be read, the details of the ${noun} of those namespaces show an owner of this kind as not read, in the section Place.`;

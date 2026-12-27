@@ -18,12 +18,15 @@ import { useState } from "react";
 import { StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
 import { nameOf, versionOf } from "../../common/views/objects";
+import { otherControlPlaneDetailsOf } from "../../common/views/other-control-plane-details";
+import { isKubeadmControlPlane } from "../../common/views/references";
 import { templateRows } from "../../common/views/replica-sections";
 import { addressOf } from "../../common/views/tree-address";
 import { CONTROL_PLANE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
 import { ConditionsView, Lines, Section } from "./cluster-details-v1beta2";
 import { MembersView } from "./control-plane-members";
+import { ControlPlanePlaceView } from "./control-plane-place";
 import {
   MemberCertificatesView,
   OF_CONTROL_PLANE,
@@ -32,7 +35,8 @@ import {
   TEST_IDS,
 } from "./control-plane-rollout";
 import { NodeStatusView } from "./node-status";
-import { ClusterValue, duration, ReferenceValue, useClock } from "./reference-sections";
+import { OtherControlPlaneSections } from "./other-control-plane-details";
+import { duration, ReferenceValue, useClock } from "./reference-sections";
 import { ReplicasSectionView, TemplateSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
 import { TemplateButton } from "./template-door";
 
@@ -54,7 +58,7 @@ import type { ProvidersOfNode } from "./node-status";
 import type { ReplicasTarget } from "./replica-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle },
+  Component: { DrawerItem },
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
@@ -135,27 +139,10 @@ function OwnPlaceRows({ place, links }: { place: ControlPlanePlace; links: Contr
 }
 
 function PlaceView({ place, links }: { place: ControlPlanePlace; links: ControlPlaneLinks }) {
-  const { cluster, cell, others } = place;
-
   return (
-    <div data-testid={`${TEST_IDS}-section-place`}>
-      <DrawerTitle>Place</DrawerTitle>
-      <DrawerItem name="Cluster" data-testid={`${TEST_IDS}-place-cluster`}>
-        <ClusterValue
-          cluster={cluster}
-          cell={cell}
-          door={links.cluster(cluster.namespace, cluster.name)}
-          of={OF_CONTROL_PLANE}
-        />
-        {/* That other Clusters name the control plane too (P2). */}
-        {others === undefined ? null : (
-          <p className={styles.remark} data-testid={`${TEST_IDS}-place-other-clusters`}>
-            {others}
-          </p>
-        )}
-      </DrawerItem>
+    <ControlPlanePlaceView place={place} cluster={links.cluster}>
       <OwnPlaceRows place={place} links={links} />
-    </div>
+    </ControlPlanePlaceView>
   );
 }
 
@@ -283,11 +270,12 @@ export interface NodeControlPlaneSectionsProps {
   readonly providers: ProvidersOfNode;
 }
 
-// The shared sections for the node of a KubeadmControlPlane in the tree of its Cluster (P5; SPEC-0005, P17): its Cluster
-// is the root of the tree, when the root names it (P2), and the template of its infrastructure machines its node, where
-// the tree holds it. An observer: the kinds that the template is looked up in are read as the sections render, and no
-// index holds them. The sections follow the clock of the model for the control plane and for its Machines, and that of
-// `spec.rollout.after`.
+// The shared sections for the node of a control plane in the tree of its Cluster, those of a KubeadmControlPlane or those
+// of a control plane of another provider (P5, P14; SPEC-0005, P17): its Cluster is the root of the tree, when the root
+// names it (P2), and the template of its infrastructure machines its node, where the tree holds it. An observer: the kinds
+// that the template is looked up in, and the TenantControlPlanes of the row Tenant of a KamajiControlPlane (SPEC-0028,
+// P13, P17), are read as the sections render, and no index holds them. The sections follow the clock of the model for
+// the control plane and for its Machines, and that of `spec.rollout.after`.
 export const NodeControlPlaneSections = observer(
   ({ controlPlane, context, links, openNode, providers }: NodeControlPlaneSectionsProps) => {
     const [memo] = useState(() => new StatusMemo());
@@ -295,16 +283,12 @@ export const NodeControlPlaneSections = observer(
 
     memo.sweep();
 
-    const details = controlPlaneDetailsOf({
-      index: context.index,
-      row,
-      kinds: context.objects,
-      now: Date.now(),
-      memo,
-      statusOf,
-    });
+    const input = { index: context.index, row, kinds: context.objects, now: Date.now(), memo, statusOf };
+    const shown = isKubeadmControlPlane(row.group, row.kind)
+      ? { of: "kubeadm" as const, details: controlPlaneDetailsOf(input) }
+      : { of: "other" as const, details: otherControlPlaneDetailsOf(input) };
 
-    useClock(details.nextChange);
+    useClock(shown.details.nextChange);
 
     const treeLinks: ControlPlaneLinks = {
       cluster: (_namespace, name) => {
@@ -325,6 +309,10 @@ export const NodeControlPlaneSections = observer(
       nodes: { ...references, open: openNode },
     };
 
-    return <KubeadmControlPlaneSections details={details} links={treeLinks} inTree providers={providers} />;
+    return shown.of === "kubeadm" ? (
+      <KubeadmControlPlaneSections details={shown.details} links={treeLinks} inTree providers={providers} />
+    ) : (
+      <OtherControlPlaneSections details={shown.details} links={treeLinks} inTree providers={providers} />
+    );
   },
 );

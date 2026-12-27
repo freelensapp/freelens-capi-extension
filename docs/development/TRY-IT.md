@@ -620,19 +620,20 @@ controller runs there, and the sets hold no Secret.
    leaf, with no Machine and no template under it, and none not found; its
    workers are those of any Cluster; its TenantControlPlane is no node.
 <!-- pre-review: none, the Kamaji extension, which the session of the two extensions installs -->
-5. **The tenant.** The row Tenant, after the object of the control plane, in
-   the details of the Cluster and in the details of the node of the
-   KamajiControlPlane in the tree. Without the Kamaji extension it is text:
-   the tenant shows in the Kamaji extension, `@freelensapp/kamaji-extension`,
-   which is not enabled here, and nothing of `kamaji.clastix.io` is read.
-   Install that extension from the Extensions page of Freelens, and go back to
-   the cluster: the row is now `TenantControlPlane <name>`, the name a link.
-   A click opens the details of Freelens for the tenant over those of the
-   extension, with the panel of the Kamaji extension after the section of the
-   resource; the close icon of those details shows the details of the Cluster
-   again, and one Escape closes both, with the focus back on the name of the
-   Cluster in the list. Disable the Kamaji extension on the Extensions page:
-   the row turns to its text again, with no reload.
+5. **The tenant.** The row Tenant, after the object of the control plane, in the
+   details of the Cluster, and, after its Kind, in the details of the
+   KamajiControlPlane, on the page Control Planes and at its node in the tree.
+   Without the Kamaji extension it is text: the tenant shows in the Kamaji
+   extension, `@freelensapp/kamaji-extension`, which is not enabled here, and
+   nothing of `kamaji.clastix.io` is read. Install that extension from the
+   Extensions page of Freelens, and go back to the cluster: the row is now
+   `TenantControlPlane <name>`, the name a link. A click opens the details of
+   Freelens for the tenant over those of the extension, with the panel of the
+   Kamaji extension after the section of the resource; the close icon of those
+   details shows the details under them again, and, from a list, one Escape
+   closes both, with the focus back on the name that opened them, that of the
+   Cluster or that of the control plane. Disable the Kamaji extension on the
+   Extensions page: the row turns to its text again, with no reload.
 
 ## The pass before a review
 

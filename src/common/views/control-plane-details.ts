@@ -165,7 +165,10 @@ function clusterReadOf({ cluster }: ControlPlaneRow): MachineClusterInput {
   return cluster.state === "unnamed" ? "not-found" : cluster.state;
 }
 
-function placeSection(index: ContextIndex, row: ControlPlaneRow): ControlPlanePlace {
+// What the section Place says of the Cluster of a control plane, by P2, and of its topology, for one of any provider.
+export type ControlPlaneClusterPlace = Pick<ControlPlanePlace, "cluster" | "cell" | "others" | "topology">;
+
+export function clusterPlaceSection(index: ContextIndex, row: ControlPlaneRow): ControlPlaneClusterPlace {
   const { object, cluster } = row;
   const namespace = namespaceOf(object) ?? "";
   const read = clusterReadOf(row);
@@ -184,26 +187,41 @@ function placeSection(index: ContextIndex, row: ControlPlaneRow): ControlPlanePl
         ? CONTROL_PLANE_WORDS.otherClusters(cluster.others)
         : undefined,
     topology: topologyRow(labelOf(object, TOPOLOGY_OWNED) !== undefined),
-    madeFrom: madeFromOf(object),
+  };
+}
+
+function placeSection(index: ContextIndex, row: ControlPlaneRow): ControlPlanePlace {
+  return {
+    ...clusterPlaceSection(index, row),
+    madeFrom: madeFromOf(row.object),
     madeFromTemplate: madeFromTemplateOf(row),
   };
 }
 
-// The label of each counter, that of every kind with replicas, and what the project counts in it (fact 3).
-const COUNTERS: Readonly<Record<ReplicaCounter["label"], readonly [string, string]>> = {
-  desired: ["Desired", CONTROL_PLANE_DETAIL_WORDS.countsDesired],
-  current: ["Current", CONTROL_PLANE_DETAIL_WORDS.countsCurrent],
-  ready: ["Ready", CONTROL_PLANE_DETAIL_WORDS.countsReady],
-  available: ["Available", CONTROL_PLANE_DETAIL_WORDS.countsAvailable],
-  "up to date": ["Up to date", CONTROL_PLANE_DETAIL_WORDS.countsUpToDate],
+// The label of each counter, that of every kind with replicas, for a control plane of any provider.
+export const REPLICA_COUNTER_LABELS: Readonly<Record<ReplicaCounter["label"], string>> = {
+  desired: "Desired",
+  current: "Current",
+  ready: "Ready",
+  available: "Available",
+  "up to date": "Up to date",
+};
+
+// What the project counts in each, for a KubeadmControlPlane (fact 3).
+const COUNTED: Readonly<Record<ReplicaCounter["label"], string>> = {
+  desired: CONTROL_PLANE_DETAIL_WORDS.countsDesired,
+  current: CONTROL_PLANE_DETAIL_WORDS.countsCurrent,
+  ready: CONTROL_PLANE_DETAIL_WORDS.countsReady,
+  available: CONTROL_PLANE_DETAIL_WORDS.countsAvailable,
+  "up to date": CONTROL_PLANE_DETAIL_WORDS.countsUpToDate,
 };
 
 function replicasSection(row: ControlPlaneRow): ControlPlaneReplicas {
-  const counters = replicaCounters(row.object, row.contract).map(({ label, count }) => {
-    const [shown, tooltip] = COUNTERS[label];
-
-    return { label: shown, count, tooltip: [tooltip] };
-  });
+  const counters = replicaCounters(row.object, row.contract).map(({ label, count }) => ({
+    label: REPLICA_COUNTER_LABELS[label],
+    count,
+    tooltip: [COUNTED[label]],
+  }));
 
   return { counters: counterRows(counters, controlPlaneNodeUnit(row)), setBy: replicasSetBy(row) };
 }

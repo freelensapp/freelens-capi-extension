@@ -560,7 +560,7 @@ describe("the registrations of the renderer", () => {
     expect((machinePoolsProps[0] as MachinePoolsModule.MachinePoolsPageProps).extension).toBe(renderer);
   });
 
-  it("register the page of the control planes, with the parameter details alone, given the extension from the registration (SPEC-0011, P6, P7)", () => {
+  it("register the page of the control planes, with its two parameters, given the extension from the registration (SPEC-0011, P2, P6, P7)", () => {
     const renderer = extension();
     const planes = renderer.clusterPages[7];
     const { Page } = planes.components;
@@ -568,9 +568,9 @@ describe("the registrations of the renderer", () => {
 
     expect(CONTROL_PLANES_PAGE).toBe("control-planes");
     expect(planes.id).toBe("control-planes");
-    // The address of the control plane whose details are open, `<group>/<Kind>/<namespace>/<name>`, empty while none
-    // is; the parameter `cluster` comes with the seventh pull request of the spec.
-    expect(planes.params).toEqual({ details: "" });
+    // The address of the Cluster whose control plane alone the list shows, `<namespace>/<name>`, and that of the control
+    // plane whose details are open, `<group>/<Kind>/<namespace>/<name>`, each empty while there is none.
+    expect(planes.params).toEqual({ cluster: "", details: "" });
 
     controlPlanesProps.length = 0;
     render(<Page params={params} />);

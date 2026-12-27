@@ -12,6 +12,7 @@ import {
   ActivityCellView,
   ClusterCellView,
   ClusterChip,
+  FilterEmptyWords,
   KindChip,
   KindListModel,
   kindAvailabilityWords,
@@ -201,6 +202,38 @@ describe("the chip of a filter by an object of one kind (SPEC-0008, P2; SPEC-001
     chip().focus();
     fireEvent.click(chip());
     expect(onRemove.mock.calls).toEqual([[false], [true]]);
+  });
+});
+
+describe("the words in the place of the rows (SPEC-0008, Empty; SPEC-0011, The states that are not the happy one)", () => {
+  const words = (props: Partial<Parameters<typeof FilterEmptyWords>[0]>) => {
+    render(
+      <FilterEmptyWords
+        filter={{ state: "cluster", namespace: "a", name: "one" }}
+        read="read"
+        noun="control planes"
+        testIdPrefix="list"
+        classes={{ state: "" }}
+        {...props}
+      />,
+    );
+    return screen.getByRole("status").textContent;
+  };
+
+  it("say the singular under the filter by Cluster for a kind of which a Cluster has one at most, and the plural for another", () => {
+    expect(words({ one: "control plane" })).toBe("No control plane of one in a");
+    cleanup();
+    expect(words({ noun: "Machines" })).toBe("No Machines of one in a");
+  });
+
+  it("say the plural with no filter, and of a namespace that is not selected or that is held back, whatever the singular", () => {
+    expect(words({ one: "control plane", filter: { state: "closed" } })).toBe(
+      "No control planes in the selected namespaces",
+    );
+    cleanup();
+    expect(words({ one: "control plane", read: "outside" })).toContain("has not read its control planes.");
+    cleanup();
+    expect(words({ one: "control plane", read: "held" })).toMatch(/^The control planes of the namespace a could not/);
   });
 });
 

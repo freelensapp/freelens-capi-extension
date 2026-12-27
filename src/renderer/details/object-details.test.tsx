@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet, fixtureSetWithClass } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
@@ -29,8 +29,8 @@ import { machineDetailsOf } from "../../common/views/machine-details";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { MANAGED_FIELDS_NOT_SHOWN } from "../../common/views/managed-fields";
 import { nodeDetailsOf } from "../../common/views/node-details";
+import { otherControlPlaneDetailsOf } from "../../common/views/other-control-plane-details";
 import { selectorOf } from "../../common/views/replica-details";
-import { tenantWords } from "../../common/views/tenant";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
 import { ObjectDetails } from "./object-details";
 
@@ -41,7 +41,7 @@ import type { IObservableArray } from "mobx";
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../../common/status/index";
-import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "../../common/views/cluster-tree";
+import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode, TreeNode } from "../../common/views/cluster-tree";
 import type { ContextIndex, ContextObjects } from "../../common/views/context";
 import type { Fact, NodeDetails } from "../../common/views/node-details";
 import type { MessageLinks } from "./cluster-details-v1beta2";
@@ -68,7 +68,7 @@ interface View {
   readonly tree: ClusterTree;
   readonly statuses: ReadonlyMap<string, NodeStatus>;
   readonly memo: StatusMemo;
-  // What the tree read, which the details of a node take for the row Tenant (SPEC-0028, P13, P16).
+  // What the tree read, of which the details of a node take the read of the providers (SPEC-0006, P20).
   readonly objects: ContextObjects;
   // The index of the context of the tree, which the shared sections of a Machine take (SPEC-0008, P1).
   readonly context: ContextIndex;
@@ -134,7 +134,7 @@ interface Rendered {
 
 // The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
 // for the sections that every view of a Machine, of a MachinePool, of a MachineDeployment, of a MachineSet or of a
-// KubeadmControlPlane shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5).
+// control plane shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5, P14).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
   const shared = view === undefined ? undefined : { index: view.context, objects: view.objects.tree?.providers };
@@ -170,8 +170,13 @@ function valueOf(testId: string): string {
   return screen.getByTestId(testId).querySelector(".value")?.textContent ?? "";
 }
 
+// Whether a node is that of a control plane that the tree read, of any provider.
+function isControlPlane(node: TreeNode): boolean {
+  return node.form === "object" && (node.kind === "KubeadmControlPlane" || node.role === "control-plane");
+}
+
 // The words that a fact shows, as its form gives them.
-function factWords(fact: Exclude<Fact, { form: "counters" }>): string[] {
+function factWords(fact: Fact): string[] {
   switch (fact.form) {
     case "text":
     case "host":
@@ -182,14 +187,6 @@ function factWords(fact: Exclude<Fact, { form: "counters" }>): string[] {
       return [fact.answer.answer, `(${fact.field})`];
     case "list":
       return [...fact.items];
-    // The row Tenant of a KamajiControlPlane, by what it shows: the kind and the name of a tenant found, the spinner
-    // with no word, or its words (SPEC-0028, P17).
-    case "tenant":
-      return fact.row.state === "found"
-        ? [`TenantControlPlane ${fact.row.name}`]
-        : fact.row.state === "pending"
-          ? []
-          : [tenantWords(fact.row)];
   }
 }
 
@@ -252,7 +249,19 @@ describe("the details of a node (P17)", () => {
               });
         // And the node of a KubeadmControlPlane the rows Topology and Made from, after the rows of its place, and the
         // sections that every view of one shares, with no section Place of the control plane (SPEC-0011, P5).
-        const plane = details.controlPlane === undefined ? undefined : details.controlPlane.row.object;
+        const ofPlane = details.controlPlane?.row;
+        const plane = ofPlane?.kind === "KubeadmControlPlane" ? ofPlane.object : undefined;
+        // And that of a control plane of another provider the rows of its own place and its sections (SPEC-0011, P14).
+        const other =
+          ofPlane === undefined || plane !== undefined
+            ? undefined
+            : otherControlPlaneDetailsOf({
+                index: view.context,
+                row: ofPlane,
+                now: CAPTURE,
+                memo: view.memo,
+                kinds: view.objects.tree?.providers,
+              });
 
         // And the node of a ClusterClass those that every view of a class shares (SPEC-0012, P7).
         const ofClass =
@@ -304,6 +313,19 @@ describe("the details of a node (P17)", () => {
                 "capi-control-plane-section-certificates",
                 "capi-control-plane-section-template",
               ]),
+          ...(other === undefined
+            ? []
+            : [
+                "capi-control-plane-place-topology",
+                "capi-control-plane-place-kind",
+                ...(other.place.tenant === undefined ? [] : ["capi-control-plane-place-tenant"]),
+                ...(other.place.host === undefined ? [] : ["capi-control-plane-place-host"]),
+                "capi-details-section-status",
+                "capi-control-plane-section-replicas",
+                "capi-control-plane-section-versions",
+                "capi-control-plane-section-contract",
+                ...(other.machines === undefined ? [] : ["capi-control-plane-section-machines"]),
+              ]),
           ...(ofClass === undefined
             ? []
             : [
@@ -344,7 +366,7 @@ describe("the details of a node (P17)", () => {
                 "capi-machine-set-section-remediation",
               ]),
           ...(pool !== undefined ||
-          plane !== undefined ||
+          ofPlane !== undefined ||
           ofClass !== undefined ||
           deployment !== undefined ||
           set !== undefined
@@ -379,10 +401,10 @@ describe("the details of a node (P17)", () => {
           expect(details.facts, where).toEqual([]);
           if (pool !== undefined) pools++;
         }
-        if (node.form === "object" && node.kind === "KubeadmControlPlane") {
-          expect(details.status === undefined || plane !== undefined, where).toBe(true);
+        if (isControlPlane(node)) {
+          expect(details.status === undefined || ofPlane !== undefined, where).toBe(true);
           expect(details.facts, where).toEqual([]);
-          if (plane !== undefined) controlPlanes++;
+          if (ofPlane !== undefined) controlPlanes++;
         }
         if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "ClusterClass") {
           expect(details.status === undefined || ofClass !== undefined, where).toBe(true);
@@ -424,11 +446,6 @@ describe("the details of a node (P17)", () => {
 
           expect(within(facts).getByRole("heading").textContent, where).toBe(node.kind);
           for (const fact of details.facts) {
-            if (fact.form === "counters") {
-              expect(within(facts).getByTestId("capi-details-counters"), where).toBeDefined();
-              continue;
-            }
-
             const text = rowNamed(fact.name).textContent ?? "";
 
             for (const words of factWords(fact)) expect(text, `${where} ${fact.name}`).toContain(words);
@@ -446,10 +463,7 @@ describe("the details of a node (P17)", () => {
       expect(pools, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachinePool").length,
       );
-      expect(controlPlanes, state).toBe(
-        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "KubeadmControlPlane")
-          .length,
-      );
+      expect(controlPlanes, state).toBe([...view.tree.nodes.values()].filter(isControlPlane).length);
       expect(classes, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "ClusterClass").length,
       );
@@ -465,22 +479,17 @@ describe("the details of a node (P17)", () => {
     30_000,
   );
 
-  it("of the KamajiControlPlane of kamaji-healthy: its counters headed Replicas, and the version that it reports with the label deprecated (SPEC-0028, P10, P11)", () => {
-    rendered(
-      detailsOf(
-        stateView("kamaji-healthy"),
-        "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
-      ),
-    );
+  it("of the KamajiControlPlane of kamaji-healthy: its counters in replicas, and the version that it reports with its field and the label deprecated (SPEC-0028, P10, P11)", () => {
+    const view = stateView("kamaji-healthy");
+    const [plane] = ofKind<KubeObject>(fixtureSet("kamaji-healthy"), "KamajiControlPlane") as unknown as Writable[];
 
-    const counters = screen.getByTestId("capi-details-counters");
+    rendered(detailsOf(view, "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy"), view);
 
-    expect(counters.querySelector("[data-drawer-item-name]")?.textContent).toBe("Replicas");
-    expect(counters.querySelector(".value")?.textContent).toBe(
-      "1 desired, 1 current, 1 ready, 1 available, 1 up to date",
-    );
-    expect(rowNamed("Version").querySelector(".value")?.textContent).toBe("v1.36.4");
-    expect(rowNamed("Versions").querySelector(".value")?.textContent).toBe("v1.36.4 (status.version)deprecated");
+    expect(valueOf("capi-control-plane-counter-desired")).toBe("1 replica");
+    expect(valueOf("capi-control-plane-counter-up-to-date")).toBe("1 replica");
+    expect(valueOf("capi-control-plane-version-wanted")).toBe(plane.spec.version);
+    expect(valueOf("capi-control-plane-version-reported")).toBe(`${plane.status.version} (status.version)deprecated`);
+    expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
   });
 
   it("cover in those cases more than 200 nodes of objects, read or not, in the trees of the fixtures", () => {
@@ -1000,7 +1009,9 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
   };
 
   it("the tenant found: a link to the details of the host at v1alpha1, whose click stops at the link", () => {
-    rendered(detailsOf(stateView("kamaji-healthy", withSelfLink, { gate: "served" }), NODE));
+    const view = stateView("kamaji-healthy", withSelfLink, { gate: "served" });
+
+    rendered(detailsOf(view, NODE), view);
 
     const row = rowNamed("Tenant");
     const link = within(row).getByRole("link");
@@ -1016,7 +1027,9 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
   });
 
   it("the Kamaji extension not enabled: text, the name of its package in the text", () => {
-    rendered(detailsOf(stateView("kamaji-healthy", withSelfLink, { gate: "not-enabled" }), NODE));
+    const view = stateView("kamaji-healthy", withSelfLink, { gate: "not-enabled" });
+
+    rendered(detailsOf(view, NODE), view);
 
     const row = rowNamed("Tenant");
 
@@ -1029,7 +1042,9 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
   it("the kind refused: Not read, with the permission and the answer of the cluster, and no link", () => {
     const refused = { refused: true, message: "tenantcontrolplanes.kamaji.clastix.io is forbidden" };
 
-    rendered(detailsOf(stateView("kamaji-healthy", withSelfLink, { gate: "served", failures: [refused] }), NODE));
+    const view = stateView("kamaji-healthy", withSelfLink, { gate: "served", failures: [refused] });
+
+    rendered(detailsOf(view, NODE), view);
 
     const row = rowNamed("Tenant");
 

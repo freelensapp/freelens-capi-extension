@@ -273,6 +273,7 @@ export function FilterEmptyWords({
   filter,
   read,
   noun,
+  one,
   testIdPrefix,
   classes,
   children,
@@ -280,6 +281,9 @@ export function FilterEmptyWords({
   filter: DetailsAddress;
   read: "pending" | "held" | "outside" | "read";
   noun: string;
+  // The singular of the noun, for a kind of which a Cluster has one at most (SPEC-0011, "The states that are not the
+  // happy one", Empty).
+  one?: string;
   testIdPrefix: string;
   classes: { readonly state: string };
   children?: ReactNode;
@@ -296,7 +300,7 @@ export function FilterEmptyWords({
       <div className={classes.state} role="status" data-testid={`${testIdPrefix}-empty`}>
         {filter.state === "closed"
           ? `No ${noun} in the selected namespaces`
-          : `No ${noun} of ${filter.name} in ${filter.namespace}`}
+          : `No ${one ?? noun} of ${filter.name} in ${filter.namespace}`}
         {filter.state === "closed" ? children : null}
       </div>
     );

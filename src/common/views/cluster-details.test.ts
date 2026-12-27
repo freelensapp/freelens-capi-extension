@@ -7,6 +7,7 @@ import { CONTEXT_MODELS, TREE_MODELS } from "../../renderer/api/context/context-
 import { parseConditionMessage } from "../parsers/condition-message";
 import {
   clusterDetailsOf,
+  endpointTextOf,
   isClusterApiObject,
   messageLines,
   noteWords,
@@ -826,6 +827,18 @@ describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P1
       initialized: { answer: "No", reason: "NotInitialized" },
       endpoint: "172.18.0.4:6443",
     });
+  });
+});
+
+describe("an endpoint as text, of a Cluster or of a control plane (SPEC-0011, P14)", () => {
+  it.each([
+    [{ host: "10.0.0.1", port: 6443 }, "10.0.0.1:6443"],
+    [{ host: "api.example.test" }, "api.example.test"],
+    [{ host: "", port: 6443 }, undefined],
+    [{ port: 6443 }, undefined],
+    [undefined, undefined],
+  ])("is, of %j, %s", (endpoint, text) => {
+    expect(endpointTextOf(endpoint)).toBe(text);
   });
 });
 

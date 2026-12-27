@@ -387,7 +387,15 @@ export function controlPlaneTemplateOf(
 // details outside the filter read (SPEC-0011, "The reads", P15), through its definition at the version of its contract. A
 // kind of Cluster API is never read for it, whatever the reference names (SPEC-0011, P13, "Safety").
 export function kubeadmTemplateReferencesOf(controlPlane: KubeObjectData): FollowedReference[] {
-  return controlPlaneTemplateOf(controlPlane, "v1beta2").filter(
+  return providerTemplateOfControlPlane(controlPlane, "v1beta2");
+}
+
+// The same of a control plane of any provider, by the field of its contract (SPEC-0011, P8, P14, "The reads").
+export function providerTemplateOfControlPlane(
+  controlPlane: KubeObjectData,
+  contract: ContractVersion | undefined,
+): FollowedReference[] {
+  return controlPlaneTemplateOf(controlPlane, contract).filter(
     ({ reference }) => !isClusterApiKind(reference.apiGroup, reference.kind),
   );
 }

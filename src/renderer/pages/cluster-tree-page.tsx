@@ -1147,7 +1147,7 @@ const TreeContent = observer((props: TreeContentProps) => {
         // What the tree computed for its other nodes: the counts of the Machines of a MachinePool, and the marks and the
         // issues of the objects that it names, are those of their rows (SPEC-0010, P1, P9, P15).
         statusOf: (id) => statuses.get(id),
-        // The reads and the TenantControlPlanes of the tree, for the row Tenant (SPEC-0028, P13, P16).
+        // What the tree read of the providers, for the time of a read that is not followed (SPEC-0006, P20).
         ...(index === undefined ? {} : { context: index.objects }),
       }),
     );

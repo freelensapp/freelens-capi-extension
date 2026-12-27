@@ -18,6 +18,8 @@ import {
   KAMAJI_EXTENSION_NAME,
   OTHER_BOOTSTRAP_API,
   OTHER_BOOTSTRAP_DEFINITION,
+  OTHER_CONTROL_PLANE_API,
+  OTHER_CONTROL_PLANE_DEFINITION,
   serve,
   TENANT_API,
   TENANT_CONTROL_PLANES,
@@ -68,6 +70,7 @@ import {
   MACHINE_POOL_VIEW_KINDS,
   MACHINE_SET_VIEW_KINDS,
   MACHINE_VIEW_KINDS,
+  otherControlPlaneViewKinds,
   TREE_VIEW_KINDS,
 } from "./cluster-namespace-read";
 import { publishPageSource } from "./cluster-source";
@@ -4470,10 +4473,460 @@ describe("the read of one KubeadmControlPlane outside the namespaces of the filt
     stop();
   });
 
-  it("is the read of a KubeadmControlPlane alone: no kind of a control plane of another provider, of a template and of another group has one", () => {
+  it("is the read of a KubeadmControlPlane alone: every other kind has the kinds of a control plane of another provider, its own among them, one of that name in another group too", () => {
     expect(controlPlaneViewKindsOf(CONTROL_PLANE_GROUP, "KubeadmControlPlane")).toBe(KUBEADM_CONTROL_PLANE_VIEW_KINDS);
-    expect(controlPlaneViewKindsOf(CONTROL_PLANE_GROUP, "KamajiControlPlane")).toBeUndefined();
-    expect(controlPlaneViewKindsOf(CONTROL_PLANE_GROUP, "KubeadmControlPlaneTemplate")).toBeUndefined();
-    expect(controlPlaneViewKindsOf("controlplane.dev.example", "KubeadmControlPlane")).toBeUndefined();
+    for (const [group, kind] of [
+      [CONTROL_PLANE_GROUP, "KamajiControlPlane"],
+      ["controlplane.dev.example", "KubeadmControlPlane"],
+    ]) {
+      const kinds = controlPlaneViewKindsOf(group, kind);
+
+      expect(kinds.controlPlane).toEqual({ group, kind });
+      expect(kinds.references).toBe("other-control-plane");
+      expect(Object.keys(kinds.models)).toEqual(["clusters", "machines", "healthChecks"]);
+    }
+  });
+});
+
+// The details of a control plane of another provider read the Clusters first, and nothing more until one names it.
+describe("the read of one control plane of another provider outside the namespaces of the filter (SPEC-0011, P14, P15)", () => {
+  const GROUP = "controlplane.cluster.x-k8s.io";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io";
+  const KAMAJI = "freelens-capi-kamaji-healthy";
+  const KAMAJI_ID = `${GROUP}/KamajiControlPlane`;
+  const DEV_TEMPLATE = `${INFRASTRUCTURE}/DevMachineTemplate`;
+  const SET = fixtureSet("kamaji-healthy");
+  const [CLUSTER] = ofKind<KubeObject>(SET, "Cluster");
+  const [CONTROL_PLANE] = ofKind<KubeObject>(SET, "KamajiControlPlane");
+  const NAME_OF_IT = CONTROL_PLANE.metadata.name;
+  const NAMED_KINDS = ["Cluster", "KamajiControlPlane", "Machine", "MachineHealthCheck"];
+  // Every API that the host of a case has, those that the read leaves alone among them.
+  const EVERY_API: readonly StubApi[] = [
+    ...Object.values(APIS),
+    ...Object.values(TREE_APIS),
+    OTHER_CONTROL_PLANE_API,
+    TENANT_API,
+  ];
+
+  type Items = { items: { replace(items: unknown[]): void } };
+
+  function serveOther(
+    objects: readonly KubeObject[],
+    failures: Partial<Record<string, unknown[]>> = {},
+    definitions: readonly HostObject[] = [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      OTHER_CONTROL_PLANE_DEFINITION,
+      TENANT_CONTROL_PLANES,
+    ],
+  ) {
+    const items = hostObjects(objects);
+    const stores = serve(undefined, [...definitions]);
+
+    for (const api of EVERY_API.slice(Object.values(APIS).length)) host.registerApi(api);
+    for (const api of EVERY_API) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: KAMAJI, error })),
+      });
+    }
+    return stores;
+  }
+
+  // The Cluster of the set, whose reference names this control plane.
+  function clusterNaming(apiGroup: string, kind: string, name = NAME_OF_IT, resourceVersion = "100"): KubeObject {
+    return {
+      ...CLUSTER,
+      metadata: { ...CLUSTER.metadata, resourceVersion },
+      spec: { ...CLUSTER.spec, controlPlaneRef: { apiGroup, kind, name } },
+    } as KubeObject;
+  }
+
+  const setNaming = (cluster: KubeObject) => SET.map((object) => (object.kind === "Cluster" ? cluster : object));
+  // The set whose control plane has this `spec.machineTemplate`, which no fixture holds.
+  const setWithTemplate = (machineTemplate: unknown) =>
+    SET.map((object) =>
+      object === CONTROL_PLANE
+        ? ({ ...object, spec: { ...(object.spec as object), machineTemplate } } as KubeObject)
+        : object,
+    );
+  const readOf = (kind = "KamajiControlPlane", group = GROUP, name = NAME_OF_IT) =>
+    new ClusterNamespaceRead(KAMAJI, name, otherControlPlaneViewKinds(group, kind));
+  const kindsBuilt = (read: ClusterNamespaceRead) => [...byKind(read).keys()];
+  const asked = (read: ClusterNamespaceRead) => {
+    const calls = vi.spyOn(read.definitions, "readOf");
+
+    return () => [...new Set(calls.mock.calls.map(([group, kind]) => `${group}/${kind}`))];
+  };
+  // The watch of the Clusters of the view gives it this one in the place of what it had.
+  const clustersBecome = (read: ClusterNamespaceRead, cluster: KubeObject) =>
+    act(() =>
+      runInAction(() => (byKind(read).get("Cluster") as unknown as Items).items.replace(hostObjects([cluster]))),
+    );
+
+  it("reads the Clusters, its kind through its definition, the Machines and the health checks of its namespace alone, each through a store of its own, never registered, and nothing else", async () => {
+    const stores = serveOther(SET);
+    const built = host.builtStores.length;
+    const read = readOf();
+    const definitionsAsked = asked(read);
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+
+    expect([...kinds.keys()].sort()).toEqual(NAMED_KINDS);
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .sort(),
+    ).toEqual(NAMED_KINDS);
+    expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
+    expect(kinds.get("Machine")).toBeInstanceOf(MachineStore);
+    expect(kinds.get("MachineHealthCheck")).toBeInstanceOf(MachineHealthCheckStore);
+    expect(kinds.get("KamajiControlPlane")).toBeInstanceOf(ProviderObjectStore);
+    expect(kinds.get("KamajiControlPlane")?.api).toBe(TREE_APIS.kamajiControlPlanes);
+    expect(definitionsAsked()).toEqual([KAMAJI_ID]);
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[KAMAJI]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+    }
+    expect(host.registerStore).not.toHaveBeenCalled();
+    for (const store of Object.values(stores)) expect(store?.loadAll).not.toHaveBeenCalled();
+    stop();
+    for (const [kind, store] of kinds) {
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(true);
+    }
+  });
+
+  it("gives its kind, its row with the Cluster that names it and the context of its model, each kind with what it feeds", async () => {
+    serveOther(SET);
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    expect([...read.controlPlanes().keys()]).toEqual([KAMAJI_ID]);
+    expect(read.controlPlanes().get(KAMAJI_ID)).toMatchObject({
+      key: storeKey(byKind(read).get("KamajiControlPlane") as never),
+      resolution: { state: "resolved", contract: "v1beta2", provider: "control-plane-kamaji" },
+    });
+    expect(read.objects().controlPlanes).toEqual(read.controlPlanes());
+    expect([...read.providerObjects().keys()]).toEqual([]);
+
+    const [listed] = listedControlPlanesOf(read.index());
+    const row = controlPlaneRowOf(read.index(), listed, CAPTURE, new StatusMemo());
+
+    expect(row.object.metadata?.name).toBe(NAME_OF_IT);
+    expect(row.cluster).toMatchObject({ state: "named", object: { metadata: { name: CLUSTER.metadata.name } } });
+    expect(row.inputs).toMatchObject({ cluster: "given", machines: "given", healthChecks: "given" });
+    expect(row.pending).toBe(false);
+    expect(read.kinds().map(({ kind, noun, feeds, group, resource }) => [kind, noun, feeds, group, resource])).toEqual([
+      ["Cluster", "Clusters", "control-plane-clusters", "cluster.x-k8s.io", "clusters"],
+      ["Machine", "Machines", "machines", "cluster.x-k8s.io", "machines"],
+      ["MachineHealthCheck", "MachineHealthChecks", "health-checks", "cluster.x-k8s.io", "machinehealthchecks"],
+      ["KamajiControlPlane", "KamajiControlPlane objects", "rows", GROUP, "kamajicontrolplanes"],
+    ]);
+    stop();
+  });
+
+  it.each([
+    ["another name", clusterNaming(GROUP, "KamajiControlPlane", "another")],
+    ["another kind", clusterNaming(GROUP, "KubeadmControlPlane")],
+    ["another group", clusterNaming("controlplane.dev.example", "KamajiControlPlane")],
+  ])("reads the Clusters alone, and asks for no definition, while they name %s", async (_, cluster) => {
+    serveOther(setNaming(cluster));
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const built = host.builtStores.length;
+    const read = readOf();
+    const definitionsAsked = asked(read);
+    const stop = read.start();
+
+    await settle();
+
+    expect(builtSince(built).map((store) => store.api.kind)).toEqual(["Cluster"]);
+    expect(definitionsAsked()).toEqual([]);
+    expect(host.crdGet).not.toHaveBeenCalled();
+    expect(read.controlPlanes().size).toBe(0);
+    expect(read.objects().tenants).toBeUndefined();
+    expect(listedControlPlanesOf(read.index())).toEqual([]);
+    expect(namespaceRead(read.reads, read.clusters().key ?? "", KAMAJI).state).toBe("read");
+    stop();
+  });
+
+  it.each([
+    [GROUP, "KubeadmControlPlaneTemplate"],
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfig"],
+    ["cluster.x-k8s.io", "MachinePool"],
+  ])(
+    "reads the Clusters alone for a kind of Cluster API that one of them names, %s %s (Safety)",
+    async (group, kind) => {
+      serveOther(setNaming(clusterNaming(group, kind)));
+
+      const read = readOf(kind, group);
+      const definitionsAsked = asked(read);
+      const stop = read.start();
+
+      await settle();
+
+      expect(kindsBuilt(read)).toEqual(["Cluster"]);
+      expect(definitionsAsked()).toEqual([]);
+      expect(read.controlPlanes().size).toBe(0);
+      stop();
+    },
+  );
+
+  it("reads the rest as soon as a Cluster names it, and stops and forgets all but the Clusters when it stops to", async () => {
+    serveOther(setNaming(clusterNaming(GROUP, "KamajiControlPlane", "another")));
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+    expect(kindsBuilt(read)).toEqual(["Cluster"]);
+    // Its first loads wait for the reference that brings the others, so that the tenants come after them.
+    expect(read.firstLoadsEnded()).toBe(false);
+
+    const releaseKind = host.deferLoadsOf(TREE_APIS.kamajiControlPlanes.apiBase);
+
+    clustersBecome(read, clusterNaming(GROUP, "KamajiControlPlane", NAME_OF_IT, "101"));
+    await settle();
+    // Every store that was built when the reference came was loaded, and those that it brings are not.
+    expect(read.firstLoadsEnded()).toBe(false);
+    expect(kindsBuilt(read).sort()).toEqual(NAMED_KINDS);
+    releaseKind();
+    await settle();
+    expect(kindsBuilt(read).slice(0, 4).sort()).toEqual(NAMED_KINDS);
+    expect(kindsBuilt(read).at(-1)).toBe("TenantControlPlane");
+    expect(listedControlPlanesOf(read.index())).toHaveLength(1);
+
+    const before = byKind(read);
+
+    clustersBecome(read, clusterNaming(GROUP, "KamajiControlPlane", "another", "102"));
+    await settle();
+    expect(kindsBuilt(read)).toEqual(["Cluster"]);
+    expect(listedControlPlanesOf(read.index())).toEqual([]);
+    for (const [kind, store] of before) {
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(kind !== "Cluster");
+    }
+    stop();
+  });
+
+  it("finds the reference of any Cluster of the namespace, whatever its own name (P2)", async () => {
+    const stranger = { ...clusterNaming(GROUP, "KamajiControlPlane", "another") };
+
+    stranger.metadata = { ...stranger.metadata, name: NAME_OF_IT };
+    serveOther([stranger, { ...CLUSTER, metadata: { ...CLUSTER.metadata, name: "names-it" } } as KubeObject, ...SET]);
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+    expect(kindsBuilt(read)).toContain("KamajiControlPlane");
+    stop();
+  });
+
+  // No fixture holds `spec.machineTemplate` on a control plane of another provider.
+  it("reads the kind of template that its control plane alone names, at the contract v1beta2, apart from the context of the model", async () => {
+    const machineTemplate = {
+      spec: { infrastructureRef: { apiGroup: INFRASTRUCTURE, kind: "DevMachineTemplate", name: "one" } },
+    };
+    const set = setWithTemplate(machineTemplate);
+
+    serveOther([
+      ...set,
+      {
+        ...CONTROL_PLANE,
+        metadata: { ...CONTROL_PLANE.metadata, name: "another", uid: "another" },
+        spec: {
+          machineTemplate: {
+            spec: { infrastructureRef: { apiGroup: INFRASTRUCTURE, kind: "DevMachine", name: "one" } },
+          },
+        },
+      } as KubeObject,
+    ]);
+
+    const read = readOf();
+    const definitionsAsked = asked(read);
+    const stop = read.start();
+
+    await settle();
+
+    expect(kindsBuilt(read).sort()).toEqual([...NAMED_KINDS, "DevMachineTemplate"].sort());
+    expect(definitionsAsked()).toEqual([KAMAJI_ID, DEV_TEMPLATE]);
+    expect([...read.providerObjects().keys()]).toEqual([DEV_TEMPLATE]);
+    expect(read.kinds().find(({ kind }) => kind === "DevMachineTemplate")?.feeds).toBe("control-plane-templates");
+    expect([...read.objects().controlPlanes.keys()]).toEqual([KAMAJI_ID]);
+    stop();
+  });
+
+  it("reads the template by the field of the contract v1beta1 for a control plane that follows it (P8)", async () => {
+    const { apiGroup, kind } = { apiGroup: "controlplane.dev.example", kind: "ExampleControlPlane" };
+    const example = {
+      apiVersion: `${apiGroup}/v1alpha3`,
+      kind,
+      metadata: { name: "example", namespace: KAMAJI, uid: "example" },
+      spec: {
+        machineTemplate: {
+          infrastructureRef: { apiVersion: `${INFRASTRUCTURE}/v1beta1`, kind: "DevMachineTemplate", name: "one" },
+        },
+      },
+    } as unknown as KubeObject;
+
+    serveOther([clusterNaming(apiGroup, kind, "example"), example]);
+
+    const read = readOf(kind, apiGroup, "example");
+    const stop = read.start();
+
+    await settle();
+    expect(read.controlPlanes().get(`${apiGroup}/${kind}`)?.resolution).toMatchObject({ contract: "v1beta1" });
+    expect(kindsBuilt(read).at(-1)).toBe("DevMachineTemplate");
+    stop();
+  });
+
+  it.each([
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate"],
+    [GROUP, "KubeadmControlPlaneTemplate"],
+  ])("reads no template of Cluster API that its control plane names, %s %s (Safety)", async (apiGroup, kind) => {
+    serveOther(setWithTemplate({ spec: { infrastructureRef: { apiGroup, kind, name: "one" } } }));
+
+    const read = readOf();
+    const definitionsAsked = asked(read);
+    const stop = read.start();
+
+    await settle();
+    expect(kindsBuilt(read).sort()).toEqual(NAMED_KINDS);
+    expect(definitionsAsked()).toEqual([KAMAJI_ID]);
+    stop();
+  });
+
+  // SPEC-0028, P15, P16.
+  it("builds the store of the TenantControlPlanes last, once every other store that it needs is built and loaded, and leaves it when the Kamaji extension is disabled", async () => {
+    serveOther(SET);
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const releaseKind = host.deferLoadsOf(TREE_APIS.kamajiControlPlanes.apiBase);
+    const built = host.builtStores.length;
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+    // The Clusters are read, and the kind that one names still loads: no store of the tenants yet.
+    expect(kindsBuilt(read).sort()).toEqual(NAMED_KINDS);
+    expect(read.firstLoadsEnded()).toBe(false);
+    expect(read.objects().tenants).toEqual({ gate: "served", key: undefined, items: [] });
+
+    releaseKind();
+    await settle();
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .at(-1),
+    ).toBe("TenantControlPlane");
+    expect(builtSince(built)).toHaveLength(NAMED_KINDS.length + 1);
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(read.objects().tenants).toMatchObject({ gate: "served" });
+    expect(read.objects().tenants?.items.map((item) => item.metadata.name)).toEqual([KAMAJI]);
+    expect(read.kinds().at(-1)?.feeds).toBe("tenant");
+    expect(host.crdGet).not.toHaveBeenCalled();
+
+    const tenants = byKind(read).get("TenantControlPlane");
+
+    act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(kindsBuilt(read).sort()).toEqual(NAMED_KINDS);
+    expect(tenants?.subscribe.mock.calls[0][0].abortController.signal.aborted).toBe(true);
+    expect(read.objects().tenants).toEqual({ gate: "not-enabled", key: undefined, items: [] });
+    stop();
+  });
+
+  it("builds no store of the TenantControlPlanes with the extension not enabled, in a cluster that does not serve them, and for a control plane that is no KamajiControlPlane", async () => {
+    serveOther(SET);
+
+    const disabled = readOf();
+    let stop = disabled.start();
+
+    await settle();
+    expect(disabled.firstLoadsEnded()).toBe(true);
+    expect(kindsBuilt(disabled)).not.toContain("TenantControlPlane");
+    expect(disabled.objects().tenants?.gate).toBe("not-enabled");
+    stop();
+
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+    serveOther(SET, {}, [...DEFINITIONS, KAMAJI_CONTROL_PLANES]);
+
+    const notServed = readOf();
+
+    stop = notServed.start();
+    await settle();
+    expect(kindsBuilt(notServed)).not.toContain("TenantControlPlane");
+    expect(notServed.objects().tenants?.gate).toBe("not-served");
+    stop();
+
+    serveOther(setNaming(clusterNaming("controlplane.dev.example", "ExampleControlPlane")));
+
+    const another = readOf("ExampleControlPlane", "controlplane.dev.example");
+
+    stop = another.start();
+    await settle();
+    expect(another.firstLoadsEnded()).toBe(true);
+    expect(kindsBuilt(another)).not.toContain("TenantControlPlane");
+    expect(another.objects().tenants).toBeUndefined();
+    stop();
+  });
+
+  it.each(["Cluster", "KamajiControlPlane", "Machine", "TenantControlPlane"])(
+    "folds a refusal of the objects of the kind %s into the reads of the view alone",
+    async (kind) => {
+      const message = `${kind} is forbidden`;
+      const refused = new Error("Failed", { cause: { kind: "Status", code: 403, message } });
+
+      serveOther(SET, { [kind]: [refused] });
+      host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+      const read = readOf();
+      const stop = read.start();
+
+      await settle();
+
+      const descriptor = read.kinds().find((each) => each.kind === kind);
+
+      expect(read.reads.kinds[descriptor?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+      for (const other of read.kinds().filter((each) => each.kind !== kind)) {
+        expect(read.reads.kinds[other.key]?.loadHold, other.kind).toBeUndefined();
+      }
+      // With the Clusters refused nothing says what the control plane is, and nothing more is read.
+      if (kind === "Cluster") expect(kindsBuilt(read)).toEqual(["Cluster"]);
+      stop();
+    },
+  );
+
+  it("leaves one read running when the effect runs twice", async () => {
+    serveOther(SET);
+
+    const read = readOf();
+
+    read.start()();
+
+    const stop = read.start();
+
+    await settle();
+    expect(kindsBuilt(read).sort()).toEqual(NAMED_KINDS);
+    for (const [kind, store] of byKind(read)) {
+      const open = store.subscribe.mock.calls.filter(
+        ([opts]) => !(opts.abortController as AbortController).signal.aborted,
+      );
+
+      expect(open, kind).toHaveLength(1);
+    }
+    stop();
   });
 });

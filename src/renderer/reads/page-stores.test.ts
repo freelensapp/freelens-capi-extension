@@ -16,12 +16,15 @@ import {
   FakeStore,
   hostObject,
   KAMAJI_CONTROL_PLANES,
+  KAMAJI_EXTENSION_NAME,
   OLDER_KUBEADM_CONTROL_PLANES_API,
   OTHER_BOOTSTRAP_API,
   OTHER_BOOTSTRAP_DEFINITION,
   OTHER_CONTROL_PLANE_API,
   OTHER_CONTROL_PLANE_DEFINITION,
   serve,
+  TENANT_API,
+  TENANT_CONTROL_PLANES,
   TREE_APIS,
 } from "../../../test/host-stores";
 import { POOL_DEFINITIONS, POOL_GROUP } from "../../../test/view-sources";
@@ -759,13 +762,21 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
     } as KubeObjectData;
   }
 
-  // The kinds of the page over these Clusters and over the KubeadmControlPlanes given, those of its store by default.
+  // The kinds of the page over these Clusters and over the KubeadmControlPlanes given, those of its store by default, with
+  // the objects of a kind of another provider that the page read, every one of its store by default.
   function kindsFor(
     clusterItems: readonly KubeObjectData[],
     definitions = new DefinitionReads(),
     kubeadmItems = (stores.kubeadmControlPlanes?.items ?? []) as unknown as readonly KubeObjectData[],
+    loadedOf = (store: PageStore) => store.items as unknown as readonly KubeObjectData[],
   ) {
-    return controlPlanePageKinds(clusterItems, kubeadmItems, stores.clusters as unknown as PageStore, definitions);
+    return controlPlanePageKinds(
+      clusterItems,
+      kubeadmItems,
+      stores.clusters as unknown as PageStore,
+      definitions,
+      loadedOf,
+    );
   }
 
   function clustersOf(...states: readonly string[]): KubeObjectData[] {
@@ -783,6 +794,7 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       ["KamajiControlPlane", "KamajiControlPlane objects", "provider-control-planes"],
       ["Machine", "Machines", "machines"],
       ["MachineHealthCheck", "MachineHealthChecks", "health-checks"],
+      ["TenantControlPlane", "TenantControlPlanes", "tenant"],
     ]);
     expect([kinds.clusters.store, kinds.machines.store, kinds.healthChecks.store]).toEqual([
       stores.clusters,
@@ -915,6 +927,7 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       "KamajiControlPlane",
       "Machine",
       "MachineHealthCheck",
+      "TenantControlPlane",
     ]);
     for (const store of [
       provider.kubeadmConfigs,
@@ -934,7 +947,7 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
 
   // The templates of the infrastructure machines (SPEC-0011, "The reads"), from the KubeadmControlPlanes that the page
   // read, those of its store but where a case gives others.
-  describe("the templates of the infrastructure machines that the KubeadmControlPlanes name", () => {
+  describe("the templates of the infrastructure machines that the control planes name", () => {
     const DEV_TEMPLATE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate";
     const EXAMPLE_TEMPLATE = "bootstrap.dev.example/ExampleMachineTemplate";
 
@@ -961,7 +974,7 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       return { spec: { machineTemplate: { spec: { infrastructureRef: { apiGroup, kind, name: "one" } } } } };
     }
 
-    it("are kinds of the page, each once and last, at the version of their contract, with their store and with their definition among those asked", () => {
+    it("are kinds of the page, each once and last but the tenants, at the version of their contract, with their store and with their definition among those asked", () => {
       const provider = serveTemplates(controlPlanesOf("healthy", "upgrading"));
       const kinds = kindsFor(clustersOf("healthy", "kamaji-healthy"));
 
@@ -973,6 +986,7 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
         ["Machine", "Machines", "machines"],
         ["MachineHealthCheck", "MachineHealthChecks", "health-checks"],
         ["DevMachineTemplate", "DevMachineTemplate objects", "control-plane-templates"],
+        ["TenantControlPlane", "TenantControlPlanes", "tenant"],
       ]);
       expect([...kinds.templates.keys()]).toEqual([DEV_TEMPLATE]);
       expect(kinds.templates.get(DEV_TEMPLATE)).toMatchObject({
@@ -1052,18 +1066,157 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       expect(none.stores).not.toContain(devMachineTemplates);
     });
 
-    it("are not those of the control planes of another provider, nor of a store of the KubeadmControlPlanes that the cluster does not serve", () => {
+    // A control plane of another provider with a template of its Machines, which no fixture holds (SPEC-0011, P14), by the
+    // field of its contract: a reference of the contract at `v1beta2`, an object reference at `v1beta1`.
+    function another(name: string, apiGroup: string, kind: string, namespace = "default") {
+      return hostObject({
+        ...template(apiGroup, kind),
+        metadata: { name, namespace },
+      } as unknown as Parameters<typeof hostObject>[0]);
+    }
+
+    function older(name: string, apiVersion: string, kind: string) {
+      return hostObject({
+        metadata: { name, namespace: "default" },
+        spec: { machineTemplate: { infrastructureRef: { apiVersion, kind, name: "one" } } },
+      } as unknown as Parameters<typeof hostObject>[0]);
+    }
+
+    it("are those of a control plane of another provider that a Cluster names, by its group, kind, namespace and name, after those of the KubeadmControlPlanes (P14)", () => {
+      const provider = serveTemplates([template("infrastructure.cluster.x-k8s.io", "DevMachineTemplate")]);
+      const kamaji = (name: string) => naming("controlplane.cluster.x-k8s.io", "KamajiControlPlane", name);
+
+      runInAction(() =>
+        provider.kamajiControlPlanes.items.replace([another("one", "bootstrap.dev.example", "ExampleMachineTemplate")]),
+      );
+
+      const kinds = kindsFor([kamaji("one")]);
+
+      expect([...kinds.templates.keys()]).toEqual([DEV_TEMPLATE, EXAMPLE_TEMPLATE]);
+      expect(kinds.referenceIds).toEqual([EXAMPLE_TEMPLATE, KAMAJI, DEV_TEMPLATE]);
+      // Another name, another namespace, and an object that the page has not loaded, are no rows of the page.
+      expect([...kindsFor([kamaji("two")]).templates.keys()]).toEqual([DEV_TEMPLATE]);
+      runInAction(() =>
+        provider.kamajiControlPlanes.items.replace([
+          another("one", "bootstrap.dev.example", "ExampleMachineTemplate", "elsewhere"),
+        ]),
+      );
+      expect([...kindsFor([kamaji("one")]).templates.keys()]).toEqual([DEV_TEMPLATE]);
+      runInAction(() =>
+        provider.kamajiControlPlanes.items.replace([another("one", "bootstrap.dev.example", "ExampleMachineTemplate")]),
+      );
+      expect([...kindsFor([kamaji("one")], undefined, undefined, () => []).templates.keys()]).toEqual([DEV_TEMPLATE]);
+    });
+
+    it("are read by the field of the contract v1beta1 of a control plane that follows it, and by no other (P8)", () => {
+      const provider = serveTemplates([], [...DEFINITIONS, ...DEV_DEFINITIONS, OTHER_CONTROL_PLANE_DEFINITION]);
+      const clusters = [naming("controlplane.dev.example", "ExampleControlPlane", "one")];
+
+      runInAction(() =>
+        provider.others.items.replace([older("one", "infrastructure.cluster.x-k8s.io/v1beta1", "DevMachineTemplate")]),
+      );
+      expect([...kindsFor(clusters).templates.keys()]).toEqual([DEV_TEMPLATE]);
+      expect(kindsFor(clusters).stores).toContain(provider.devMachineTemplates);
+
+      runInAction(() =>
+        provider.others.items.replace([another("one", "infrastructure.cluster.x-k8s.io", "DevMachineTemplate")]),
+      );
+      expect(kindsFor(clusters).templates.size).toBe(0);
+    });
+
+    it("are never a kind of Cluster API that a control plane of another provider names, with no read of its definition (Safety)", () => {
       const provider = serveTemplates([]);
+      const definitions = new DefinitionReads();
+      const asked = vi.spyOn(definitions, "readOf");
 
       runInAction(() =>
         provider.kamajiControlPlanes.items.replace([
-          template("infrastructure.cluster.x-k8s.io", "DevMachineTemplate") as unknown as HostObject,
+          another("one", "bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate"),
+          another("two", "controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"),
         ]),
       );
-      expect(kindsFor(clustersOf("kamaji-healthy")).templates.size).toBe(0);
 
+      const kinds = kindsFor(
+        ["one", "two"].map((name) => naming("controlplane.cluster.x-k8s.io", "KamajiControlPlane", name)),
+        definitions,
+      );
+
+      expect(kinds.templates.size).toBe(0);
+      expect(asked.mock.calls).toEqual([["controlplane.cluster.x-k8s.io", "KamajiControlPlane"]]);
+    });
+
+    it("are none of a store of the KubeadmControlPlanes that the cluster does not serve", () => {
       serveControlPlanes(NAMES.filter((name) => name !== "kubeadmControlPlanes"));
       expect(kindsFor(clustersOf("healthy")).templates.size).toBe(0);
+    });
+  });
+
+  // SPEC-0028, P15, P16, under whose conditions alone the page reads them.
+  describe("the TenantControlPlanes", () => {
+    // The host of a cluster that serves the kind too, with the store of the host for it.
+    function serveTenants(
+      definitions = [...DEFINITIONS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES],
+    ) {
+      const provider = serveControlPlanes();
+      const devMachineTemplates = new FakeStore(TREE_APIS.devMachineTemplates);
+      const tenants = new FakeStore(TENANT_API);
+
+      host.registerApi(TREE_APIS.devMachineTemplates, devMachineTemplates);
+      host.registerApi(TENANT_API, tenants);
+      runInAction(() => {
+        host.crdStore.items = definitions;
+        stores.kubeadmControlPlanes?.items.replace(
+          ofKind<KubeObjectData>(fixtureSet("healthy"), "KubeadmControlPlane") as unknown as HostObject[],
+        );
+      });
+      return { ...provider, devMachineTemplates, tenants };
+    }
+
+    it("join last, after the templates, once a Cluster names a KamajiControlPlane while the Kamaji extension is enabled, by no definition of theirs that the page asks for, and leave when it is disabled", () => {
+      const { devMachineTemplates, tenants } = serveTenants();
+
+      expect(kindsFor(clustersOf("kamaji-healthy")).tenants).toMatchObject({ gate: "not-enabled", store: undefined });
+      expect(kindsFor(clustersOf("kamaji-healthy")).stores).not.toContain(tenants);
+
+      host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+      const kinds = kindsFor(clustersOf("healthy", "kamaji-healthy"));
+
+      expect(kinds.tenants).toMatchObject({ gate: "served", store: tenants, feeds: "tenant" });
+      expect(kinds.stores.slice(-2)).toEqual([devMachineTemplates, tenants]);
+      expect(kinds.readKinds.at(-1)).toBe(kinds.tenants);
+      expect(kinds.referenceIds).toEqual([KAMAJI, "infrastructure.cluster.x-k8s.io/DevMachineTemplate"]);
+
+      host.disableExtension(KAMAJI_EXTENSION_NAME);
+      expect(kindsFor(clustersOf("kamaji-healthy")).stores).not.toContain(tenants);
+    });
+
+    it("are no kind of the page while no Cluster names a KamajiControlPlane, nor for a kind of that name in another group", () => {
+      const { tenants } = serveTenants();
+
+      host.enableExtension(KAMAJI_EXTENSION_NAME);
+      for (const clusters of [
+        [],
+        clustersOf("healthy"),
+        [naming("controlplane.dev.example", "KamajiControlPlane", "one")],
+      ]) {
+        const kinds = kindsFor(clusters);
+
+        expect(kinds.tenants).toBeUndefined();
+        expect(kinds.readKinds.map(({ kind }) => kind)).not.toContain("TenantControlPlane");
+        expect(kinds.stores).not.toContain(tenants);
+      }
+    });
+
+    it("have no store in a cluster that does not serve the kind, and their gate says so", () => {
+      const { tenants } = serveTenants([...DEFINITIONS, KAMAJI_CONTROL_PLANES]);
+
+      host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+      const kinds = kindsFor(clustersOf("kamaji-healthy"));
+
+      expect(kinds.tenants).toMatchObject({ gate: "not-served", store: undefined });
+      expect(kinds.stores).not.toContain(tenants);
     });
   });
 

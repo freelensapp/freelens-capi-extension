@@ -663,6 +663,25 @@ export const CONTROL_PLANE_DETAIL_WORDS = {
   noThreshold: "no threshold: this control plane rolls nothing for the certificates",
 } as const;
 
+// The words of the details of a control plane of another provider (SPEC-0011, P14; DESIGN.md, "Words"): the rows of its
+// place, and those of the fields of its contract. Those of its counters, of its versions and of its Machines are above
+// and below, with those of the other kinds.
+export const OTHER_CONTROL_PLANE_WORDS = {
+  kind: "Kind",
+  kindOf: (kind: string, group: string) => `${kind} of ${group}`,
+  tenant: "Tenant",
+  inFreelens: "In Freelens",
+  replicas: "Replicas",
+  unavailable: (count: number) => `The desired less ${count} unavailable.`,
+  fromField: (version: string, field: string) => `${version} (${field})`,
+  contract: "Contract",
+  initialized: "Initialized",
+  endpoint: "Endpoint",
+  externallyManaged: "Externally managed",
+  externallyManagedYes: "Yes, its instances are no Nodes of the workload cluster",
+  machines: "Machines",
+} as const;
+
 // The words of the details of a KubeadmControlPlaneTemplate (SPEC-0011, P7, P13, "Words"; DESIGN.md, "Words"): how it was
 // read, and that it is not there, two sentences, always both; that its kind has no status; and "not set" for a field
 // that it does not set, with what a control plane whose spec leaves that field unset does. The other words of its rows

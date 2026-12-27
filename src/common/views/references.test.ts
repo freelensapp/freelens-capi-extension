@@ -25,6 +25,7 @@ import {
   objectReferenceOf,
   opensInTree,
   poolReferenceOf,
+  providerTemplateOfControlPlane,
   providerTemplateReferencesOf,
   resolvePool,
   resolveReference,
@@ -400,6 +401,24 @@ describe("the template of a KubeadmControlPlane whose object its page and its de
     ["nothing", undefined],
   ])("is none for a reference to %s", (_what, reference) => {
     expect(kubeadmTemplateReferencesOf(naming(reference))).toEqual([]);
+    expect(providerTemplateOfControlPlane(naming(reference), "v1beta2")).toEqual([]);
+  });
+
+  it("is, for a control plane of any provider, that of the field of its contract, and none of Cluster API there either (P8, P14)", () => {
+    const at = (kind: string, apiVersion = "infrastructure.cluster.x-k8s.io/v1beta1"): KubeObjectData => ({
+      ...controlPlane,
+      spec: { machineTemplate: { infrastructureRef: { apiVersion, kind, name: "a" } } },
+    });
+    const fieldsOf = (...given: Parameters<typeof providerTemplateOfControlPlane>) =>
+      providerTemplateOfControlPlane(...given).map(({ field, reference }) => `${field} ${reference.name}`);
+
+    expect(fieldsOf(controlPlane, "v1beta2")).toEqual([
+      "spec.machineTemplate.spec.infrastructureRef freelens-capi-healthy-rclml",
+    ]);
+    expect(fieldsOf(controlPlane, "v1beta1")).toEqual([]);
+    expect(fieldsOf(at("DevMachineTemplate"), "v1beta1")).toEqual(["spec.machineTemplate.infrastructureRef a"]);
+    expect(fieldsOf(at("DevMachineTemplate"), "v1beta2")).toEqual([]);
+    expect(fieldsOf(at("MachineSet", "cluster.x-k8s.io/v1beta1"), "v1beta1")).toEqual([]);
   });
 });
 

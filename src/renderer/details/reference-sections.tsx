@@ -22,6 +22,7 @@ import { createContext, useEffect, useId, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
+import { Breakable } from "../components/breakable";
 import styles from "./cluster-details.module.scss";
 import { AnnotationsRow, HostMeta, ManagedFieldsRow, Pending, TextButton } from "./cluster-details-v1beta2";
 
@@ -474,6 +475,16 @@ function ObjectReferenceValue({
         <Refusal messages={read.failures.map((failure) => failure.message)} permission={reference.permission} of={of} />
       ) : null}
     </>
+  );
+}
+
+// The link to the details of the host of the object that the details show, for one of a provider, where its own spec shows
+// (SPEC-0001, A6): in the tree and on the page of the control planes. Its click stops at the link.
+export function HostDetailsLink({ text, selfLink }: { text: string; selfLink: string }): ReactElement {
+  return (
+    <MaybeLink to={Navigation.getDetailsUrl(selfLink)} onClick={(event) => event.stopPropagation()}>
+      <Breakable text={text} />
+    </MaybeLink>
   );
 }
 

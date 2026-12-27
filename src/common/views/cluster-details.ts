@@ -732,6 +732,17 @@ function listDoorsOf(index: ContextIndex, cluster: ClusterObject): ListDoor[] {
   });
 }
 
+// An endpoint of the API server as text, `spec.controlPlaneEndpoint` of a Cluster or of a control plane, its host and its
+// port as written; undefined while it has no host.
+export function endpointTextOf(value: unknown): string | undefined {
+  const endpoint = fieldsOf(value);
+  const host = textOf(endpoint?.host);
+  const port = countOf(endpoint?.port);
+
+  if (host === undefined || host === "") return undefined;
+  return port === undefined ? host : `${host}:${port}`;
+}
+
 export interface ControlPlaneSection {
   readonly reference: ReferenceView | undefined;
   // The row Tenant of a KamajiControlPlane that the view read, after its object (SPEC-0028, P17); undefined for any
@@ -824,9 +835,6 @@ function controlPlaneSection(
   const own = controlPlaneVersionsOf(cluster, parts.controlPlane);
   const versions = own.state === "written" ? own.versions : [];
   const initialized = initializedOf(conditions);
-  const endpoint = fieldsOf(fieldsOf(cluster.spec)?.controlPlaneEndpoint);
-  const host = textOf(endpoint?.host);
-  const port = countOf(endpoint?.port);
   const found = parts.controlPlane;
   const tenant =
     reference !== undefined &&
@@ -846,7 +854,7 @@ function controlPlaneSection(
     versionsPending: own.state === "pending",
     initialized: initialized.answer,
     initializedCondition: initialized.condition,
-    endpoint: host === undefined || host === "" ? undefined : port === undefined ? host : `${host}:${port}`,
+    endpoint: endpointTextOf(fieldsOf(cluster.spec)?.controlPlaneEndpoint),
     machinesLink,
   };
   // A Cluster with a status says whether its control plane is initialized, Unknown while it reports none yet.

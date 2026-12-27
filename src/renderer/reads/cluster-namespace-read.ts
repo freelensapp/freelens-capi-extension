@@ -107,13 +107,25 @@
 // another provider, no ClusterClass, no infrastructure cluster and no TenantControlPlane. The store of the template
 // starts a step after those of the models, and stops when the control plane is not there any more.
 //
-// For a Cluster whose control plane reference names a KamajiControlPlane, while the Kamaji extension is enabled and the
-// cluster serves the kind, it reads the TenantControlPlanes of Kamaji in the namespace of the Cluster, for the row
-// Tenant alone (SPEC-0028, P16): through one more store of its own, a `ProviderObjectStore` built with the API that the
-// host registered for the kind at `v1alpha1`, never registered, beside the models and the references of its kinds. It
-// builds that store once its first loads have ended, so that its load is never one of them: the tree, which waits for
-// the first load of every store that the read has built (SPEC-0005, P13), never waits for it. The store stops, and the
-// view forgets it, when the Kamaji extension is disabled or uninstalled.
+// The details of a control plane of another provider, outside the namespaces of the filter or in a namespace that the page
+// reads with a kind that it does not follow, read the same way too (SPEC-0011, P14, P15): the name of the view is then
+// that of the control plane, whose group and kind the kinds of the view hold, and the view has no Cluster of its own
+// either. The reference of a Cluster alone tells such a kind as that of a control plane (P1), so the view reads the
+// Clusters of the namespace first, and nothing more while none of them names that group, that kind and that name: no
+// definition, no Machine and no MachineHealthCheck; nor does it ever read a kind of Cluster API, whatever a Cluster
+// names. Once one names it, the view reads that kind, through its definition at the version of its contract, the
+// Machines, the MachineHealthChecks, and the kind of template of the infrastructure machines that this control plane
+// names; and, of a KamajiControlPlane, the TenantControlPlanes, as below. It reads nothing else, and every store but that
+// of the Clusters stops when no Cluster names the control plane any more.
+//
+// For a Cluster whose control plane reference names a KamajiControlPlane, and for a view of one KamajiControlPlane,
+// while the Kamaji extension is enabled and the cluster serves the kind, it reads the TenantControlPlanes of Kamaji in
+// the namespace of the Cluster, for the row Tenant alone (SPEC-0028, P16): through one more store of its own, a
+// `ProviderObjectStore` built with the API that the host registered for the kind at `v1alpha1`, never registered,
+// beside the models and the references of its kinds. It builds that store once its first loads have ended, so that its
+// load is never one of them: the tree, which waits for the first load of every store that the read has built
+// (SPEC-0005, P13), never waits for it. The store stops, and the view forgets it, when the Kamaji extension is disabled
+// or uninstalled.
 //
 // For the tree alone, it reads the Warning events of the namespace of the Cluster, for the column Events (SPEC-0017, P8
 // to P13), whatever the number of nodes through one list and one watch: those of a store that `events-read.ts` makes,
@@ -140,10 +152,12 @@ import {
   contractReferenceOf,
   followedObjectsOf,
   followedReferencesOf,
+  isClusterApiKind,
   isKubeadmControlPlane,
   kubeadmTemplateReferencesOf,
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
+  providerTemplateOfControlPlane,
   providerTemplateReferencesOf,
   resolveReference,
 } from "../../common/views/references";
@@ -238,15 +252,16 @@ type TreeKind =
   | "ipAddresses";
 
 // The kinds of a view of one Cluster (SPEC-0005, P6), of one Machine (SPEC-0008, P7), of one MachinePool (SPEC-0010,
-// "The reads"), of one MachineDeployment or of one MachineSet (SPEC-0009, P13), of one KubeadmControlPlane (SPEC-0011,
-// P15) or of one ClusterClass (SPEC-0012, P14): the models that it reads, and the references that it follows to the
-// kinds of a provider, those of its Cluster alone, every one that the tree places an object by, those of its Machine
-// with the control plane reference of the Cluster of that Machine, those of its MachinePool alone, those of the two
-// templates of its MachineDeployment or of its MachineSet alone, that of its KubeadmControlPlane to the template of its
-// infrastructure machines, or those of the templates of its ClusterClass. A view of one Machine reads no ClusterClass,
-// a view of one MachinePool no MachineSet, no MachineDeployment and no KubeadmControlPlane either, a view of one
-// MachineDeployment or of one MachineSet no MachinePool, no KubeadmControlPlane and no ClusterClass, a view of one
-// KubeadmControlPlane no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, and a view of one
+// "The reads"), of one MachineDeployment or of one MachineSet (SPEC-0009, P13), of one control plane, a
+// KubeadmControlPlane or one of another provider (SPEC-0011, P15), or of one ClusterClass (SPEC-0012, P14): the models
+// that it reads, and the references that it follows to the kinds of a provider, those of its Cluster alone, every one
+// that the tree places an object by, those of its Machine with the control plane reference of the Cluster of that
+// Machine, those of its MachinePool alone, those of the two templates of its MachineDeployment or of its MachineSet
+// alone, that of its control plane to the template of its infrastructure machines, with that of the Cluster that names
+// a control plane of another provider, or those of the templates of its ClusterClass. A view of one Machine reads no
+// ClusterClass, a view of one MachinePool no MachineSet, no MachineDeployment and no KubeadmControlPlane either, a view
+// of one MachineDeployment or of one MachineSet no MachinePool, no KubeadmControlPlane and no ClusterClass, a view of
+// one KubeadmControlPlane no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, and a view of one
 // ClusterClass nothing but the ClusterClasses and the Clusters, so the models of every other kind are ones that a view
 // may leave out.
 export interface ViewKinds {
@@ -260,7 +275,11 @@ export interface ViewKinds {
     | "machine-deployment"
     | "machine-set"
     | "kubeadm-control-plane"
+    | "other-control-plane"
     | "cluster-class";
+  // Of a view of one control plane of another provider alone, "other-control-plane": its kind, which no model reads
+  // (SPEC-0011, P14, P15).
+  readonly controlPlane?: { readonly group: string; readonly kind: string };
 }
 
 const CONTEXT_KINDS: Readonly<Record<ContextKind, ModelKind>> = {
@@ -452,10 +471,27 @@ export const KUBEADM_CONTROL_PLANE_VIEW_KINDS: ViewKinds = {
   references: "kubeadm-control-plane",
 };
 
+// The kinds that the details of a control plane of another provider read outside the namespaces of the filter
+// (SPEC-0011, P14, P15): the Clusters first, and the others only once one of them names it, with its own kind, which no
+// model reads.
+export function otherControlPlaneViewKinds(group: string, kind: string): ViewKinds {
+  return {
+    models: {
+      clusters: { ...CONTEXT_KINDS.clusters, feeds: "control-plane-clusters" },
+      machines: CONTEXT_KINDS.machines,
+      healthChecks: CONTEXT_KINDS.healthChecks,
+    },
+    references: "other-control-plane",
+    controlPlane: { group, kind },
+  };
+}
+
 // The kinds that the details of a control plane read through stores of their own, by its group and its kind (SPEC-0011,
-// P15); undefined for a kind of another provider, whose details have no such stores until the seventh pull request.
-export function controlPlaneViewKindsOf(group: string, kind: string): ViewKinds | undefined {
-  return isKubeadmControlPlane(group, kind) ? KUBEADM_CONTROL_PLANE_VIEW_KINDS : undefined;
+// P15): those of a KubeadmControlPlane, or those of a control plane of another provider.
+export function controlPlaneViewKindsOf(group: string, kind: string): ViewKinds {
+  return isKubeadmControlPlane(group, kind)
+    ? KUBEADM_CONTROL_PLANE_VIEW_KINDS
+    : otherControlPlaneViewKinds(group, kind);
 }
 
 // The kinds that the details of a ClusterClass read outside the namespaces of the filter, and the panel of the
@@ -598,8 +634,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // The Machines of the namespace, from the view's own store of Machines: for a view of one Machine, its Machine and
   // the control plane Machines of its Cluster (SPEC-0008, P7); for a view of one MachinePool, those that the pool
   // controls among them (SPEC-0010, "The reads"); for a view of one MachineDeployment, those of its MachineSets, and
-  // for a view of one MachineSet, those that it controls, among them (SPEC-0009, P13); for a view of one
-  // KubeadmControlPlane, its members among them (SPEC-0011, P15).
+  // for a view of one MachineSet, those that it controls, among them (SPEC-0009, P13); for a view of one control plane,
+  // its members among them (SPEC-0011, P15).
   machines(): KindObjects<MachineObject> {
     return this.#modelObjects(this.viewKinds.models.machines);
   }
@@ -624,9 +660,11 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
 
   // The kinds of control plane that the view reads, by `group/kind`, each with its resolution, as the page of the control
   // planes gives them: for a view of one KubeadmControlPlane, its kind, with no definition asked for it, also while its
-  // store is not built, and then with no key (SPEC-0011, P15); empty for another view.
+  // store is not built, and then with no key; for a view of one control plane of another provider, its kind once a Cluster
+  // names it, and none before (SPEC-0011, P15); empty for another view.
   controlPlanes(): ReadonlyMap<string, ProviderKindObjects> {
     if (!this.#isOfControlPlane()) return new Map();
+    if (this.#isOfOtherControlPlane()) return this.#providerObjects(this.#otherControlPlane());
 
     const objects = this.#modelObjects(this.viewKinds.models.kubeadmControlPlanes);
 
@@ -670,10 +708,39 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return this.viewKinds.references === "cluster-class";
   }
 
-  // Whether the name of the view is that of a KubeadmControlPlane (SPEC-0011, P15), which names no Cluster: the index of
-  // the view finds the one that names it (P2).
+  // Whether the name of the view is that of a control plane (SPEC-0011, P15), which names no Cluster: the index of the
+  // view finds the one that names it (P2).
   #isOfControlPlane(): boolean {
-    return this.viewKinds.references === "kubeadm-control-plane";
+    return this.viewKinds.references === "kubeadm-control-plane" || this.#isOfOtherControlPlane();
+  }
+
+  // Whether that control plane is of another provider (SPEC-0011, P14).
+  #isOfOtherControlPlane(): boolean {
+    return this.viewKinds.references === "other-control-plane";
+  }
+
+  // The reference by which a Cluster of the namespace names the control plane of another provider of the view, by its
+  // group, its kind and its name, which alone tells that kind as that of a control plane (SPEC-0011, P1, P15); undefined
+  // while none does, for a kind of Cluster API, which is none and is never read ("Safety"), and for another view.
+  #controlPlaneReference(): ContractReference | undefined {
+    const { controlPlane } = this.viewKinds;
+
+    if (controlPlane === undefined || isClusterApiKind(controlPlane.group, controlPlane.kind)) return undefined;
+    return this.clusters()
+      .items.map((cluster) => contractReferenceOf(cluster.spec?.controlPlaneRef))
+      .find(
+        (reference) =>
+          reference?.apiGroup === controlPlane.group &&
+          reference.kind === controlPlane.kind &&
+          reference.name === this.name,
+      );
+  }
+
+  // The kind of the control plane of another provider of the view, once a Cluster names it; none for another view.
+  #otherControlPlane(): ProviderRead[] {
+    const reference = this.#controlPlaneReference();
+
+    return reference === undefined ? [] : [this.#providerRead(reference, "rows")];
   }
 
   // The Machine of a view of one Machine, once its store holds it; none for another view.
@@ -700,11 +767,17 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       : undefined;
   }
 
-  // The KubeadmControlPlane of a view of one KubeadmControlPlane, once its store holds it; none for another view.
-  #kubeadmControlPlane(): KubeObjectData | undefined {
-    return this.controlPlanes()
-      .get(KUBEADM_CONTROL_PLANE_ID)
-      ?.items.find((controlPlane) => nameOf(controlPlane) === this.name);
+  // What the control plane of a view of one control plane names of a template of the infrastructure machines, by the field
+  // of its contract, once its store holds it (SPEC-0011, P8, P15); none for another view.
+  #controlPlaneTemplates(): readonly FollowedReference[] {
+    return [...this.controlPlanes().values()].flatMap(({ items, resolution }) => {
+      const controlPlane = items.find((item) => nameOf(item) === this.name);
+
+      if (controlPlane === undefined || resolution.state !== "resolved") return [];
+      return this.#isOfOtherControlPlane()
+        ? providerTemplateOfControlPlane(controlPlane, resolution.contract)
+        : kubeadmTemplateReferencesOf(controlPlane);
+    });
   }
 
   // Whether the name of the view is that of a Machine (SPEC-0008, P7), of a MachinePool (SPEC-0010, "The reads"), of a
@@ -749,8 +822,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // The Cluster of the view, once its store holds it: the one that the view names, or, for a view of one Machine, of
   // one MachinePool, of one MachineDeployment or of one MachineSet, the one that its object names, once the objects of
   // that kind of the namespace are read (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009, P13); none for a view of one
-  // ClusterClass (SPEC-0012, P14) and for a view of one KubeadmControlPlane (SPEC-0011, P2, P15), whose name a Cluster
-  // of the namespace may have too.
+  // ClusterClass (SPEC-0012, P14) and for a view of one control plane (SPEC-0011, P2, P15), whose name a Cluster of the
+  // namespace may have too.
   #own(): ClusterObject | undefined {
     if (this.#isOfClass() || this.#isOfControlPlane()) return undefined;
 
@@ -792,7 +865,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // plane Machine, the threshold of its certificates and the stages of a deletion, and reads no infrastructure cluster
   // (SPEC-0008, P7). A view of one MachinePool, of one MachineDeployment or of one MachineSet reads neither: no section
   // of its details and no rule of its model takes one (SPEC-0010, "The reads"; SPEC-0009, P13). Nor does a view of one
-  // KubeadmControlPlane, which has no Cluster of its own (SPEC-0011, P15).
+  // control plane, which has no Cluster of its own (SPEC-0011, P15): that of another provider finds its own kind by
+  // `#controlPlaneReference`.
   #providers(field: "controlPlaneRef" | "infrastructureRef"): ProviderRead[] {
     const ofMachine = this.viewKinds.references === "machine";
 
@@ -863,20 +937,19 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return this.#eachKindOnce(references.map(({ reference }) => ({ reference, feeds: "deployment-templates" })));
   }
 
-  // The kind of template of the infrastructure machines that the KubeadmControlPlane of the view names, by what
-  // `kubeadmTemplateReferencesOf` says that it names, the function by which the page of the control planes finds it
-  // (SPEC-0011, P15): never a kind of Cluster API, a template of its kubeadm providers among them, whatever the
-  // reference names (P13, "Safety"); none for another view, and none until the store of the KubeadmControlPlanes holds
-  // the object, or once it holds it no more.
+  // The kind of template of the infrastructure machines that the control plane of the view names, by what
+  // `kubeadmTemplateReferencesOf` or, at the contract of another provider, `providerTemplateOfControlPlane` says that it
+  // names, the functions by which the page of the control planes finds it (SPEC-0011, P15): never a kind of Cluster API,
+  // a template of its kubeadm providers among them, whatever the reference names (P13, "Safety"); none for another view,
+  // and none until the store of its kind holds the object, or once it holds it no more.
   #controlPlaneProviders(): ProviderRead[] {
-    const controlPlane = this.#kubeadmControlPlane();
-    const references = controlPlane === undefined ? [] : kubeadmTemplateReferencesOf(controlPlane);
-
-    return this.#eachKindOnce(references.map(({ reference }) => ({ reference, feeds: "control-plane-templates" })));
+    return this.#eachKindOnce(
+      this.#controlPlaneTemplates().map(({ reference }) => ({ reference, feeds: "control-plane-templates" })),
+    );
   }
 
   // The objects of the kinds of a provider that the Machine of the view names (SPEC-0008, P8), its MachinePool
-  // (SPEC-0010, "The reads"), its MachineDeployment or its MachineSet (SPEC-0009, P12), or its KubeadmControlPlane
+  // (SPEC-0010, "The reads"), its MachineDeployment or its MachineSet (SPEC-0009, P12), or its control plane
   // (SPEC-0011, P15), by `group/kind`, each with the resolution of its reference to the version of its contract: the
   // targets of the links of the sections Bootstrap and Infrastructure of its details, or of the section Template, so
   // that a link opens an object that is there and a reference to one that is not stays text with why (SPEC-0008, "The
@@ -963,7 +1036,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       reads: this.reads,
       // The Clusters, which the models of a Machine, of a MachinePool and of a MachineDeployment take as their
       // `cluster`, as that of a MachineSet does (SPEC-0003, "What it takes and returns"), among which the index finds
-      // the one that names a KubeadmControlPlane (SPEC-0011, P2), and which the row of a ClusterClass counts
+      // the one that names a control plane (SPEC-0011, P2), and which the row of a ClusterClass counts
       // (SPEC-0012, P4): a view of one object of these kinds gives them, as the pages of these kinds do; a view of one
       // Cluster, whose Cluster is its row, gives none.
       ...(this.#isOfObject() || ofControlPlane || this.#isOfClass() ? { clusters: this.clusters() } : {}),
@@ -975,8 +1048,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       clusterClasses: this.#modelObjects(models.clusterClasses),
       // The read of the providers, which `start` holds, as every view of the frame does (SPEC-0006, P20).
       providers: providersObjects(),
-      // The rows of a view of one KubeadmControlPlane (SPEC-0011, P15), and, for the others, the control plane that the
-      // Cluster of the view names.
+      // The rows of a view of one control plane (SPEC-0011, P15), and, for the others, the control plane that the Cluster
+      // of the view names.
       controlPlanes: ofControlPlane ? this.controlPlanes() : this.#providerObjects(this.#providers("controlPlaneRef")),
       infrastructures: this.#providerObjects(this.#providers("infrastructureRef")),
       ...(this.viewKinds.references === "tree"
@@ -997,21 +1070,23 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     };
   }
 
-  // Whether the control plane reference of the Cluster of the view names a KamajiControlPlane (SPEC-0028, P16); never
+  // Whether the control plane reference of the Cluster of the view names a KamajiControlPlane (SPEC-0028, P16), or, for a
+  // view of one control plane of another provider, whether that is one, once a Cluster names it (SPEC-0011, P15); never
   // for a view of one Machine, of one MachinePool, of one MachineDeployment or of one MachineSet, which shows no row
   // Tenant and reads no TenantControlPlane (SPEC-0008, P7; SPEC-0010, "The reads"; SPEC-0009, P13), nor for a view of
   // one KubeadmControlPlane, which has no Cluster of its own (SPEC-0011, P15).
   #namesKamajiControlPlane(): boolean {
     if (this.#isOfObject()) return false;
 
-    const cluster = this.#own();
-    const reference = cluster === undefined ? undefined : contractReferenceOf(cluster.spec?.controlPlaneRef);
+    const reference = this.#isOfOtherControlPlane()
+      ? this.#controlPlaneReference()
+      : contractReferenceOf(this.#own()?.spec?.controlPlaneRef);
 
     return reference !== undefined && isKamajiControlPlane(reference.apiGroup, reference.kind);
   }
 
   // The API of the TenantControlPlanes that the view reads (SPEC-0028, P16): the one that the host registered for the
-  // kind at `v1alpha1`, once the first loads of the view have ended, while its Cluster names a KamajiControlPlane, the
+  // kind at `v1alpha1`, once the first loads of the view have ended, while a Cluster names its KamajiControlPlane, the
   // Kamaji extension is enabled and the cluster serves the kind; undefined otherwise, and then no store is built.
   #tenantApi(): HostApi | undefined {
     if (!this.firstLoadsEnded() || !this.#namesKamajiControlPlane()) return undefined;
@@ -1111,6 +1186,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       ...this.#machineProviders(),
       ...this.#machinePoolProviders(),
       ...this.#templateOwnerProviders(),
+      ...this.#otherControlPlane(),
       ...this.#controlPlaneProviders(),
     ];
   }
@@ -1189,11 +1265,16 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // and the view has no store yet. Once they have all ended, they stay so for the life of the read: a load that starts
   // later, of a kind that a reference names later, of the namespace that the class reference names now, or of a
   // definition that a refresh asks again, is no first load of the tree, which stays shown, and its nodes show their own
-  // loading (P6, P19, P23).
+  // loading (P6, P19, P23). Those of a view of one control plane of another provider, which reads the Clusters first, have
+  // not ended while no Cluster names it, nor while a store that its reference needs is not built: the loads of what
+  // follows the Clusters are first loads too, and the store of the TenantControlPlanes comes after them (SPEC-0011, P15).
   firstLoadsEnded(): boolean {
     this.#firstLoadsEnded ||=
       this.clusters().key !== undefined &&
       this.#allProviders().every(({ resolution }) => resolution.state !== "pending") &&
+      (!this.#isOfOtherControlPlane() ||
+        (this.#controlPlaneReference() !== undefined &&
+          this.#neededFirst().every(({ api, namespace }) => this.#builtOf(api, namespace) !== undefined))) &&
       firstLoadsEnded(
         this.reads,
         this.#stores.map((built) => storeKey(built.store)),
@@ -1219,12 +1300,13 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     );
   }
 
-  // The stores that the view needs: those of its models, each on its namespace, then those of the kinds of a provider
-  // that the references that it follows name, once what names them is read and their definitions are, or, for the
-  // templates of a ClusterClass, whose references carry their version, with no definition (SPEC-0012, P13); and, once
-  // its first loads have ended, that of the tenants and that of the events of the tree, which comes made.
-  #neededStores(): (Needed | Built)[] {
-    const models = Object.values(this.viewKinds.models).flatMap((kind): Needed[] => {
+  // The stores of the models of the view, each on its namespace, then those of the kinds of a provider that the references
+  // that it follows name, once what names them is read and their definitions are. For a view of one control plane of
+  // another provider that no Cluster names, or not yet, the store of the Clusters alone (SPEC-0011, P15).
+  #neededFirst(): Needed[] {
+    const { models: kinds } = this.viewKinds;
+    const clustersAlone = this.#isOfOtherControlPlane() && this.#controlPlaneReference() === undefined;
+    const models = Object.values(clustersAlone ? { clusters: kinds.clusters } : kinds).flatMap((kind): Needed[] => {
       const api = kind === undefined ? undefined : apiOfModel(kind.model);
       const namespace = kind === undefined ? undefined : this.#namespaceOf(kind);
 
@@ -1239,12 +1321,19 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             {
               api,
               namespace: this.namespace,
-              Store: (Object.values(this.viewKinds.models).find(
-                (kind) => kind !== undefined && apiOfModel(kind.model) === api,
-              )?.Store ?? ProviderObjectStore) as unknown as Needed["Store"],
+              Store: (Object.values(kinds).find((kind) => kind !== undefined && apiOfModel(kind.model) === api)
+                ?.Store ?? ProviderObjectStore) as unknown as Needed["Store"],
             },
           ],
     );
+
+    return [...models, ...providers];
+  }
+
+  // The stores that the view needs: those above; those of the templates of a ClusterClass, whose references carry their
+  // version, with no definition (SPEC-0012, P13); and, once its first loads have ended, that of the tenants and that of
+  // the events of the tree, which comes made.
+  #neededStores(): (Needed | Built)[] {
     const templates = [...this.#classTemplateKinds().values()].flatMap(({ api }): Needed[] =>
       api === undefined
         ? []
@@ -1267,8 +1356,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     const unique: (Needed | Built)[] = [];
 
     for (const needed of [
-      ...models,
-      ...providers,
+      ...this.#neededFirst(),
       ...templates,
       ...tenants,
       ...(events === undefined ? [] : [events]),

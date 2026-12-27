@@ -20,7 +20,9 @@
 // those of `machine-deployment-details.tsx` and of `machine-set-details.tsx`, the rows Topology and Selector, and the
 // Revision of a MachineSet, after the rows of their place (SPEC-0009, P7). The node of a KubeadmControlPlane does the
 // same with those of `control-plane-details.tsx`, the rows Topology and Made from after the rows of its place
-// (SPEC-0011, P5); that of a control plane of another provider shows the facts of its kind. The node of a ClusterClass
+// (SPEC-0011, P5), and that of a control plane of another provider with those of `other-control-plane-details.tsx`, the
+// rows of its own place, the row Tenant of a KamajiControlPlane among them, in the same position (SPEC-0011, P14). The
+// node of a ClusterClass
 // shows those that every view of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the
 // tree alone (SPEC-0012, P7).
 
@@ -32,13 +34,11 @@ import {
   AnnotationsRow,
   AnswerView,
   ConditionsView,
-  CountersRow,
   Deprecated,
   HostMeta,
   ManagedFieldsRow,
   Pending,
   Section,
-  TenantValue,
   TextButton,
 } from "./cluster-details-v1beta2";
 import { NodeControlPlaneSections } from "./control-plane-details";
@@ -48,6 +48,7 @@ import { NodeMachineSections } from "./machine-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeMachineSetSections } from "./machine-set-details";
 import { NodeStatusView } from "./node-status";
+import { HostDetailsLink } from "./reference-sections";
 
 import type { Fact, NodeDetails } from "../../common/views/node-details";
 import type { MessageLinks } from "./cluster-details-v1beta2";
@@ -55,8 +56,7 @@ import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
 
 const {
-  Component: { DrawerItem, DrawerTitle, MaybeLink, NamespaceSelectBadge, WithTooltip },
-  Navigation,
+  Component: { DrawerItem, DrawerTitle, NamespaceSelectBadge, WithTooltip },
 } = Renderer;
 
 function capitalized(words: string): string {
@@ -160,13 +160,7 @@ function UnreadSection({ details }: { details: NodeDetails }) {
   );
 }
 
-function FactValue({
-  fact,
-  openNode,
-}: {
-  fact: Exclude<Fact, { form: "counters" }>;
-  openNode: (node: string) => void;
-}) {
+function FactValue({ fact, openNode }: { fact: Fact; openNode: (node: string) => void }) {
   switch (fact.form) {
     case "text":
       return fact.tooltip === undefined ? (
@@ -207,11 +201,7 @@ function FactValue({
         </>
       );
     case "host":
-      return (
-        <MaybeLink to={Navigation.getDetailsUrl(fact.selfLink)} onClick={(event) => event.stopPropagation()}>
-          {fact.text}
-        </MaybeLink>
-      );
+      return <HostDetailsLink text={fact.text} selfLink={fact.selfLink} />;
     case "list":
       return (
         <>
@@ -220,8 +210,6 @@ function FactValue({
           ))}
         </>
       );
-    case "tenant":
-      return <TenantValue row={fact.row} />;
   }
 }
 
@@ -230,15 +218,11 @@ function FactsSection({ details, openNode }: { details: NodeDetails; openNode: (
   return (
     <div data-testid="capi-node-section-facts">
       <DrawerTitle>{details.node.kind}</DrawerTitle>
-      {details.facts.map((fact) =>
-        fact.form === "counters" ? (
-          <CountersRow key={fact.name} counters={fact.counters} unit={fact.unit} />
-        ) : (
-          <DrawerItem key={fact.name} name={fact.name} data-testid="capi-node-fact">
-            <FactValue fact={fact} openNode={openNode} />
-          </DrawerItem>
-        ),
-      )}
+      {details.facts.map((fact) => (
+        <DrawerItem key={fact.name} name={fact.name} data-testid="capi-node-fact">
+          <FactValue fact={fact} openNode={openNode} />
+        </DrawerItem>
+      ))}
     </div>
   );
 }
@@ -255,7 +239,7 @@ export interface ObjectDetailsProps {
   readonly machineDeployment?: TreeMachineContext;
   // The same, for the shared sections of a MachineSet (SPEC-0009, P7).
   readonly machineSet?: TreeMachineContext;
-  // The same, for the shared sections of a KubeadmControlPlane (SPEC-0011, P5).
+  // The same, for the shared sections of a control plane of any provider (SPEC-0011, P5, P14).
   readonly controlPlane?: TreeMachineContext;
   // What the names in a message open.
   readonly links: MessageLinks;
@@ -292,7 +276,7 @@ export function ObjectDetails({
     details.machineDeployment !== undefined && machineDeployment !== undefined ? details.machineDeployment : undefined;
   // The node of a MachineSet, the same way.
   const ofSet = details.machineSet !== undefined && machineSet !== undefined ? details.machineSet : undefined;
-  // The node of a KubeadmControlPlane, the same way.
+  // The node of a control plane of any provider, the same way.
   const ofControlPlane =
     details.controlPlane !== undefined && controlPlane !== undefined ? details.controlPlane : undefined;
   // The node of a ClusterClass, whose sections take nothing of the read of the tree but its row.
@@ -353,8 +337,8 @@ export function ObjectDetails({
             providers={providers}
           />
         ) : ofControlPlane !== undefined && controlPlane !== undefined ? (
-          // Those that every view of a KubeadmControlPlane shares, in the place of the facts of the node, keyed the
-          // same way (SPEC-0011, P5).
+          // Those that every view of a control plane shares, of a KubeadmControlPlane or of another provider, in the place
+          // of the facts of the node, keyed the same way (SPEC-0011, P5, P14).
           <NodeControlPlaneSections
             key={details.node.id}
             controlPlane={ofControlPlane}

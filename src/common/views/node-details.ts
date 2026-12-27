@@ -24,7 +24,8 @@
 //    either: its sections are those of `machine-pool-details.ts`, by the same rule (SPEC-0010, P1). Nor has a
 //    KubeadmControlPlane, whose sections are those of `control-plane-details.ts` (SPEC-0011, P5), nor a
 //    MachineDeployment or a MachineSet, whose sections are those of `machine-deployment-details.ts` and of
-//    `machine-set-details.ts` (SPEC-0009, P7); a control plane of another provider keeps its facts.
+//    `machine-set-details.ts` (SPEC-0009, P7), nor a control plane of another provider, whose sections are those of
+//    `other-control-plane-details.ts` (SPEC-0011, P14).
 // 5. Conditions: each with its weight, its type, its status and its reason as written, the instant of its last
 //    transition, a mark of an older generation, and its message, nested.
 //
@@ -35,7 +36,7 @@
 import { parseTime } from "../parsers/time";
 import { claimAddress, conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
-import { activityCell, conditionOf, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
+import { activityCell, conditionOf, healthCell } from "./cluster-cells";
 import {
   conditionViews,
   messageLines,
@@ -62,17 +63,8 @@ import {
   objectReferenceOf,
 } from "./references";
 import { replicasStatusCell } from "./replica-cells";
-import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
-import {
-  controlPlaneNodeUnit,
-  nameText,
-  objectText,
-  placeReasonWords,
-  poolInfrastructureOf,
-  replicaCounters,
-  treeCellsOf,
-} from "./tree-cells";
+import { nameText, objectText, placeReasonWords, poolInfrastructureOf, treeCellsOf } from "./tree-cells";
 import { VIRTUAL_NAMES } from "./tree-rows";
 import {
   CONTROL_PLANE_DETAIL_WORDS,
@@ -96,8 +88,8 @@ import type {
   ObjectStatus,
 } from "../status/index";
 import type { ShownAnnotations } from "./annotations";
-import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
-import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
+import type { ActivityCell, HealthCell, Mark, Time } from "./cluster-cells";
+import type { Answer, ConditionView, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
 import type {
   ClusterClassRow,
@@ -114,7 +106,6 @@ import type {
 } from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer, PoolStatusCell } from "./machine-pool-cells";
 import type { ProviderOperatorObject } from "./provider-rows";
-import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
 
@@ -248,17 +239,8 @@ export type Fact =
   | { readonly name: string; readonly form: "answer"; readonly answer: Answer; readonly field: string }
   // The link to the details of the host of an object of a provider, at the version of its contract (SPEC-0001, A6).
   | { readonly name: string; readonly form: "host"; readonly text: string; readonly selfLink: string }
-  // The counters, in the unit of what they count (SPEC-0028, P10).
-  | {
-      readonly name: string;
-      readonly form: "counters";
-      readonly counters: readonly Counter[];
-      readonly unit: CountedUnit;
-    }
   // Words, each on its line.
-  | { readonly name: string; readonly form: "list"; readonly items: readonly string[] }
-  // The row Tenant of a KamajiControlPlane (SPEC-0028, P13, P17).
-  | { readonly name: string; readonly form: "tenant"; readonly row: TenantRow };
+  | { readonly name: string; readonly form: "list"; readonly items: readonly string[] };
 
 export interface NodeDetails {
   readonly node: ObjectNode | ReferenceNode;
@@ -282,7 +264,8 @@ export interface NodeDetails {
   readonly machineDeployment?: MachineDeploymentOfNode;
   // For the node of a MachineSet that the tree read and evaluated, in the same place (SPEC-0009, P7).
   readonly machineSet?: MachineSetOfNode;
-  // For the node of a KubeadmControlPlane that the tree read and evaluated, in the same place (SPEC-0011, P5).
+  // For the node of a control plane of any provider that the tree read and evaluated, in the same place (SPEC-0011, P5,
+  // P14).
   readonly controlPlane?: ControlPlaneOfNode;
   // For the node of a ClusterClass that the tree read and evaluated: its row, whose Clusters are the one of the tree,
   // which the shared sections of its details take (SPEC-0012, P7).
@@ -291,8 +274,8 @@ export interface NodeDetails {
   readonly classTemplateNode?: (apiVersion: string, kind: string, name: string) => string | undefined;
 }
 
-// The KubeadmControlPlane of a node of the tree, for the sections of its details that every view of one shares
-// (SPEC-0011, P5).
+// The control plane of a node of the tree, of any provider, for the sections of its details that every view of one shares
+// (SPEC-0011, P5, P14).
 export interface ControlPlaneOfNode {
   // The row of the control plane, as its page builds one, with what the tree computed for its node.
   readonly row: ControlPlaneRow;
@@ -968,7 +951,7 @@ function machinePoolOfNode(
   };
 }
 
-// The Cluster of the KubeadmControlPlane of a node, by the rule of its page (SPEC-0011, P2): the root of the tree when
+// The Cluster of the control plane of a node, by the rule of its page (SPEC-0011, P2): the root of the tree when
 // its reference names the control plane, and none, with the name in its label, for one that the tree holds by that label
 // alone, as under Other objects. The tree looks at its own Cluster alone, so it says no other that names it.
 function clusterOfNode(tree: ClusterTree, { object, namedBy }: ObjectNode): ControlPlaneClusterInput {
@@ -989,6 +972,8 @@ function controlPlaneOfNode(
 ): ControlPlaneOfNode {
   const { group, kind, object } = node;
   const { context } = status;
+  // The KubeadmControlPlane is read at `v1beta2` alone, another by the fields of the contract of its definition (P8).
+  const contract = isKubeadmControlPlane(group, kind) ? "v1beta2" : (node.resolution?.contract ?? "v1beta2");
 
   return {
     row: {
@@ -996,7 +981,7 @@ function controlPlaneOfNode(
       group,
       kind,
       object,
-      contract: "v1beta2",
+      contract,
       status: status.status,
       conditions,
       pending: status.pending,
@@ -1009,7 +994,7 @@ function controlPlaneOfNode(
       },
       controllersReadOnce: readOnceAt(inputs.context?.providers),
     },
-    references: { infrastructure: heldNode(tree, controlPlaneTemplateOf(object, "v1beta2")[0]?.reference) },
+    references: { infrastructure: heldNode(tree, controlPlaneTemplateOf(object, contract)[0]?.reference) },
     statusOf: inputs.statusOf ?? (() => undefined),
   };
 }
@@ -1138,54 +1123,6 @@ function machineSetOfNode(
 
 // Facts (P17)
 
-// The counters, as the cell Replicas counts them, by the contract of a control plane of a provider (P9): each label with
-// its unit for Machines, and the labels alone under the heading Replicas for a control plane that counts no Machines
-// (SPEC-0028, P10).
-function countersOf(node: ObjectNode, unit: CountedUnit): Counter[] {
-  return replicaCounters(node.object, node.resolution?.contract).map(({ label, count }) => ({
-    label: unit === "Machines" ? `${label} Machines` : label,
-    count,
-  }));
-}
-
-// The versions that a control plane of a provider reports (SPEC-0028, P11), read as the list and the details of a
-// Cluster read them (`reportedVersionsOf`): its `status.versions`, each with its count in the unit of what it counts,
-// else its `status.version` when it is not empty, a field that the contract deprecates, each followed by the name of its
-// field.
-function reportedVersions(node: ObjectNode, unit: CountedUnit): Fact[] {
-  const reported = reportedVersionsOf(node.object);
-
-  if (reported === undefined) return [];
-  if (reported.from === "status.versions") {
-    const listed = reported.versions
-      .map((entry) =>
-        entry.replicas === undefined ? entry.version : `${entry.version}: ${countIn(entry.replicas, unit)}`,
-      )
-      .join(", ");
-
-    return [{ name: "Versions", form: "text", text: `${listed} (status.versions)` }];
-  }
-
-  const [{ version }] = reported.versions;
-
-  return [{ name: "Versions", form: "text", text: `${version} (status.version)`, deprecated: true }];
-}
-
-// The nodes of the tree that a node names in its references, by the field of each, and those that name it.
-function namedLinks(tree: ClusterTree, node: TreeNode, fields?: readonly string[]): (NodeLink & { field: string })[] {
-  const links: (NodeLink & { field: string })[] = [];
-
-  for (const each of tree.nodes.values()) {
-    if (each.form !== "object" && each.form !== "reference") continue;
-    for (const named of each.namedBy) {
-      if (named.id === node.id && (fields === undefined || fields.includes(named.field))) {
-        links.push({ node: each.id, text: nameText(each), field: named.field });
-      }
-    }
-  }
-  return links;
-}
-
 function namersOf(tree: ClusterTree, node: ObjectNode | ReferenceNode): (NodeLink & { field: string })[] {
   return node.namedBy.flatMap((named) => {
     const namer = tree.nodes.get(named.id);
@@ -1219,7 +1156,8 @@ function readyFact(node: ObjectNode): Fact[] {
   return [{ name: "Ready by its contract", form: "answer", answer: words, field }];
 }
 
-function selfLinkOf(object: KubeObjectData): string | undefined {
+// The address of the details of the host of an object, as the host writes it in the object; undefined for none.
+export function selfLinkOf(object: KubeObjectData): string | undefined {
   const link = textOf(metadataOf(object)?.selfLink);
 
   return link === undefined || link === "" ? undefined : link;
@@ -1241,49 +1179,20 @@ function selectorWords(selector: unknown): string[] {
   return [...labels, ...expressions];
 }
 
-function factsOf(
-  tree: ClusterTree,
-  node: ObjectNode,
-  status: ObjectStatus | undefined,
-  context: NodeDetailsInputs["context"],
-): Fact[] {
+function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | undefined): Fact[] {
   const { object } = node;
   const spec = fieldsOf(object.spec);
   const facts: Fact[] = [];
   const isCore = node.group === CORE;
-  // The control plane of another provider: a KubeadmControlPlane, a kind of Cluster API, has no role.
-  const controlPlane = node.role === "control-plane";
 
-  if (controlPlane) {
-    const unit = controlPlaneNodeUnit(node);
-
-    facts.push({
-      name: unit === "Machines" ? "Machines" : "Replicas",
-      form: "counters",
-      counters: countersOf(node, unit),
-      unit,
-    });
-    facts.push(
-      ...text("Version", textOf(spec?.version)),
-      // The versions that a control plane of a provider reports, by its contract (SPEC-0028, P11).
-      ...reportedVersions(node, unit),
-    );
-
-    const templates = namedLinks(tree, node).filter((link) => isTemplate(tree, link.node));
-
-    if (templates.length > 0) facts.push({ name: "Templates", form: "links", links: templates });
-  }
   // A Machine has no fact of its kind here: its version, its provider ID, its Node and the objects that it names are
   // in the sections that every view of a Machine shares (SPEC-0008, P1), which take the place of its facts. Nor has a
   // MachinePool, whose counters, versions and references are in its own (SPEC-0010, P1), nor a KubeadmControlPlane, a
-  // MachineDeployment or a MachineSet, by the same rule (SPEC-0011, P5; SPEC-0009, P7).
-  if (node.role !== undefined) {
+  // MachineDeployment or a MachineSet, by the same rule (SPEC-0011, P5; SPEC-0009, P7), nor the control plane of another
+  // provider, whose role the reference of the Cluster gives (SPEC-0011, P14).
+  if (node.role !== undefined && node.role !== "control-plane") {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
-    // The row Tenant of a KamajiControlPlane, before the link to its own details of the host (SPEC-0028, P13, P17).
-    if (node.role === "control-plane" && isKamajiControlPlane(node.group, node.kind) && context !== undefined) {
-      facts.push({ name: "Tenant", form: "tenant", row: tenantRowOf(object, context.tenants, context.reads) });
-    }
 
     const selfLink = selfLinkOf(object);
 
@@ -1428,11 +1337,9 @@ function entryWords(state: "applied" | "not applied" | "missing" | "not-read" | 
 export interface NodeDetailsInputs {
   readonly status: NodeStatus | undefined;
   readonly conditions: ConditionsResult | undefined;
-  // What the tree read beside its nodes, for the row Tenant of the node of a KamajiControlPlane: the state of its reads
-  // and the TenantControlPlanes of Kamaji, none when it reads none (SPEC-0028, P13, P16).
-  // And what the read of the providers holds, for the time of a read of it that is not followed, which the
-  // row of a Machine carries (SPEC-0006, P20).
-  readonly context?: Pick<ContextObjects, "reads" | "tenants" | "providers">;
+  // What the read of the providers holds, for the time of a read of it that is not followed, which the row of a Machine
+  // and those of the kinds with shared sections carry (SPEC-0006, P20).
+  readonly context?: Pick<ContextObjects, "providers">;
   // What the tree computed for the object of another node, by its identity, which the sections of a MachinePool take of
   // its Machines and of the objects that it names (SPEC-0010, P9, P11, P15), those of a MachineDeployment of its
   // MachineSets and of their Machines, and those of a MachineSet of its Machines (SPEC-0009, P9, P10).
@@ -1485,7 +1392,7 @@ export function nodeDetailsOf(
         : statusSection(node, tree.root.object as ClusterObject, inputs.status, restsOn),
     unread: undefined,
     loading: inputs.status === undefined,
-    facts: factsOf(tree, node, inputs.status?.status, inputs.context),
+    facts: factsOf(tree, node, inputs.status?.status),
     conditions: inputs.conditions === undefined ? undefined : conditionViews(inputs.conditions),
     ...(node.kind === "Machine" && evaluated !== undefined
       ? {
@@ -1507,8 +1414,9 @@ export function nodeDetailsOf(
     ...(node.kind === "MachineSet" && evaluated !== undefined
       ? { machineSet: machineSetOfNode(tree, node, evaluated.status, evaluated.conditions, inputs) }
       : {}),
-    // Of another group than those above, so by its own test.
-    ...(isKubeadmControlPlane(node.group, node.kind) && given !== undefined
+    // Of another group than those above, so by its own test: a KubeadmControlPlane, which has no role, and the control
+    // plane of another provider, which the reference of the Cluster gives its own (SPEC-0011, P14).
+    ...((isKubeadmControlPlane(node.group, node.kind) || node.role === "control-plane") && given !== undefined
       ? { controlPlane: controlPlaneOfNode(tree, node, given.status, given.conditions, inputs) }
       : {}),
     ...(node.kind === "ClusterClass" && evaluated !== undefined

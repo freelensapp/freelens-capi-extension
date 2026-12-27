@@ -1,15 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
-import { classFilterSays, isOfClass, isOfCluster, listedOf, listedOfClass } from "./cluster-filter";
+import { resolved, treeSourceOf } from "../../../test/tree-sources";
+import {
+  classFilterSays,
+  controlPlaneFilterRead,
+  isOfClass,
+  isOfCluster,
+  listedControlPlanesOfCluster,
+  listedOf,
+  listedOfClass,
+} from "./cluster-filter";
+import { indexContext, listedControlPlanesOf } from "./context";
 import { parseDetailsAddress } from "./details-address";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../status/index";
+import type { ContextIndex, ListedControlPlane } from "./context";
+import type { ResolvedReference } from "./references";
 
 // The rule of the filter by Cluster of the lists and of the number of a door (SPEC-0009, P5): an object is of a Cluster
 // by its `spec.clusterName` and its namespace. The objects are those of the fixtures of SPEC-0002, and one that the
 // fixtures do not hold is a copy of theirs with one field changed. Beside it, the filter by ClusterClass of the page of
-// the Clusters (SPEC-0012, P4): the rule, its rows, and the words of the filter.
+// the Clusters (SPEC-0012, P4): the rule, its rows, and the words of the filter; and that by Cluster of the page of the
+// control planes, which finds the Cluster of a row by its reference (SPEC-0011, P2), and how the page read what tells it.
 
 type Fields = Record<string, any>;
 
@@ -82,6 +96,196 @@ describe("the objects that a list shows (SPEC-0009, P5; SPEC-0008, P2)", () => {
       expect(parseDetailsAddress(value).state, value).toBe("invalid");
       expect(listedOf(OBJECTS, parseDetailsAddress(value)), value).toEqual([]);
     }
+  });
+});
+
+// The filter by Cluster of the control planes (SPEC-0011, P2): the rows of the page of a set, and the parameter.
+describe("the control planes of a Cluster (SPEC-0011, P2)", () => {
+  const KAMAJI = "freelens-capi-kamaji-healthy";
+  const GROUP = "controlplane.cluster.x-k8s.io";
+  const CLUSTER = "cluster.x-k8s.io/Cluster";
+  const REFUSED = { refused: true, message: "forbidden" };
+
+  // The index of the page over the objects of a set, as the case changes them, and its rows.
+  function pageOf(
+    state: string,
+    change: (objects: Fields[]) => void = () => undefined,
+    options: TreeSourceOptions = {},
+  ): { index: ContextIndex; listed: readonly ListedControlPlane[] } {
+    const objects = structuredClone(fixtureSet(state)) as unknown as Fields[];
+    const { namespace, name } = (objects.find(({ kind }) => kind === "Cluster") as Fields).metadata;
+
+    change(objects);
+
+    const source = treeSourceOf(objects as unknown as KubeObjectData[], { cluster: { namespace, name }, ...options });
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+
+    return { index, listed: listedControlPlanesOf(index) };
+  }
+
+  const of = (objects: Fields[], kind: string) => objects.find((object) => object.kind === kind) as Fields;
+  const rowsOf = ({ index, listed }: ReturnType<typeof pageOf>, value: string | undefined) =>
+    listedControlPlanesOfCluster(index, listed, parseDetailsAddress(value)).map(
+      ({ kind, object }) => `${kind} ${object.metadata.name}`,
+    );
+
+  describe("the rows of the page", () => {
+    it("are the same list with no filter, and none for a value that names no Cluster", () => {
+      const { index, listed } = pageOf("healthy");
+
+      expect(listed.length).toBeGreaterThan(0);
+      expect(listedControlPlanesOfCluster(index, listed, parseDetailsAddress(undefined))).toBe(listed);
+      expect(listedControlPlanesOfCluster(index, listed, parseDetailsAddress(HEALTHY))).toEqual([]);
+    });
+
+    it.each([
+      ["healthy", HEALTHY, "KubeadmControlPlane freelens-capi-healthy-d2lgq"],
+      ["kamaji-healthy", KAMAJI, `KamajiControlPlane ${KAMAJI}`],
+    ])(
+      "are the one that the Cluster of %s names, and none for another name or another namespace",
+      (state, name, row) => {
+        const page = pageOf(state);
+
+        expect(rowsOf(page, `${name}/${name}`)).toEqual([row]);
+        expect(rowsOf(page, `${name}/another`)).toEqual([]);
+        expect(rowsOf(page, `another/${name}`)).toEqual([]);
+      },
+    );
+
+    it("leave out one that no Cluster names, whatever its label", () => {
+      const page = pageOf("healthy", (objects) => {
+        const unnamed = structuredClone(of(objects, "KubeadmControlPlane"));
+
+        unnamed.metadata.name = "unnamed";
+        objects.push(unnamed);
+      });
+
+      expect(page.listed).toHaveLength(2);
+      expect(page.listed.map(({ object }) => object.metadata.labels?.["cluster.x-k8s.io/cluster-name"])).toEqual([
+        HEALTHY,
+        HEALTHY,
+      ]);
+      expect(rowsOf(page, `${HEALTHY}/${HEALTHY}`)).toEqual(["KubeadmControlPlane freelens-capi-healthy-d2lgq"]);
+    });
+
+    it("are, for one that two Clusters name, under the first by name alone, as its row names it", () => {
+      const page = pageOf("healthy", (objects) => {
+        const second = structuredClone(of(objects, "Cluster"));
+
+        second.metadata.name = "a-first-cluster";
+        objects.push(second);
+      });
+
+      expect(rowsOf(page, `${HEALTHY}/a-first-cluster`)).toEqual(["KubeadmControlPlane freelens-capi-healthy-d2lgq"]);
+      expect(rowsOf(page, `${HEALTHY}/${HEALTHY}`)).toEqual([]);
+    });
+
+    it("leave out one of another namespace, whose name is that of the one that the Cluster names", () => {
+      const page = pageOf("healthy");
+      const [plane] = page.listed;
+      const { metadata } = plane.object;
+      const elsewhere = { ...plane, object: { ...plane.object, metadata: { ...metadata, namespace: "elsewhere" } } };
+
+      expect(rowsOf({ ...page, listed: [elsewhere] }, `${HEALTHY}/${HEALTHY}`)).toEqual([]);
+      expect(rowsOf({ ...page, listed: [plane] }, `${HEALTHY}/${HEALTHY}`)).toHaveLength(1);
+    });
+
+    it("tell two kinds with one name apart, by the kind that the Cluster names", () => {
+      const page = pageOf("kamaji-healthy");
+      const kubeadm = {
+        id: `${GROUP}/KubeadmControlPlane`,
+        group: GROUP,
+        kind: "KubeadmControlPlane",
+        object: { ...page.listed[0].object },
+      };
+
+      expect(rowsOf({ ...page, listed: [kubeadm, ...page.listed] }, `${KAMAJI}/${KAMAJI}`)).toEqual([
+        `KamajiControlPlane ${KAMAJI}`,
+      ]);
+    });
+  });
+
+  describe("how the page read what tells them", () => {
+    const readOf = (
+      { index }: ReturnType<typeof pageOf>,
+      value: string | undefined = `${HEALTHY}/${HEALTHY}`,
+    ): ReturnType<typeof controlPlaneFilterRead> => controlPlaneFilterRead(index, parseDetailsAddress(value));
+    const PLANES = `${GROUP}/KubeadmControlPlane`;
+    const none = () => undefined;
+
+    it("is read with no filter and for a value that names no Cluster, whatever the page read", () => {
+      const page = pageOf("healthy", none, { pending: [CLUSTER] });
+
+      expect(readOf(page, "")).toEqual({ read: "read", noun: "control planes" });
+      expect(readOf(page, HEALTHY)).toEqual({ read: "read", noun: "control planes" });
+    });
+
+    it.each<[string, TreeSourceOptions, string | undefined, ReturnType<typeof controlPlaneFilterRead>]>([
+      ["both read", {}, undefined, { read: "read", noun: "control planes" }],
+      ["the Clusters still loading", { pending: [CLUSTER] }, undefined, { read: "pending", noun: "control planes" }],
+      ["the Clusters held back", { failures: { [CLUSTER]: [REFUSED] } }, undefined, { read: "held", noun: "Clusters" }],
+      ["a namespace that is not selected", {}, "elsewhere/a", { read: "outside", noun: "control planes" }],
+      ["a Cluster that is not there", {}, `${HEALTHY}/gone`, { read: "read", noun: "control planes" }],
+      [
+        "a cluster that serves no Clusters",
+        { notServed: [CLUSTER] },
+        undefined,
+        { read: "read", noun: "control planes" },
+      ],
+      ["its kind still loading", { pending: [PLANES] }, undefined, { read: "pending", noun: "control planes" }],
+      [
+        "its kind held back",
+        { failures: { [PLANES]: [REFUSED] } },
+        undefined,
+        { read: "held", noun: "control planes" },
+      ],
+    ])("is, with %s, as that read", (_what, options, value, read) => {
+      expect(readOf(pageOf("healthy", none, options), value)).toEqual(read);
+    });
+
+    it("waits for the definitions of a kind, and is unread, never held back, for one that they do not resolve, with the control plane that the Cluster names", () => {
+      const kind = `${GROUP}/KamajiControlPlane`;
+      const reference = { apiGroup: GROUP, kind: "KamajiControlPlane", name: "" };
+      const unresolved: ResolvedReference = {
+        state: "unresolved",
+        reason: "no-known-version",
+        reference,
+        failure: undefined,
+      };
+      const at = (resolution: ResolvedReference) =>
+        readOf(pageOf("kamaji-healthy", none, { resolutions: { [kind]: resolution } }), `${KAMAJI}/${KAMAJI}`);
+
+      expect(at({ state: "pending", reference })).toEqual({ read: "pending", noun: "control planes" });
+      expect(at(unresolved)).toEqual({
+        read: "unread",
+        address: { state: "object", group: GROUP, kind: "KamajiControlPlane", namespace: KAMAJI, name: KAMAJI },
+        resolution: unresolved,
+      });
+      expect(at(resolved(kind))).toEqual({ read: "read", noun: "control planes" });
+    });
+
+    it("is unread for the KubeadmControlPlanes of a cluster that does not serve them", () => {
+      expect(readOf(pageOf("healthy", none, { notServed: [PLANES] }))).toMatchObject({
+        read: "unread",
+        address: { kind: "KubeadmControlPlane", namespace: HEALTHY, name: "freelens-capi-healthy-d2lgq" },
+        resolution: { state: "resolved" },
+      });
+    });
+
+    it("is read for a Cluster that names no control plane, or one of a kind that the page does not follow", () => {
+      const unnamed = pageOf("healthy", (objects) => {
+        delete of(objects, "Cluster").spec.controlPlaneRef;
+      });
+      const followed = pageOf("healthy");
+      const { objects } = followed.index;
+      const unfollowed = {
+        ...followed,
+        index: { ...followed.index, objects: { ...objects, controlPlanes: new Map() } },
+      };
+
+      expect(readOf(unnamed)).toEqual({ read: "read", noun: "control planes" });
+      expect(readOf(unfollowed)).toEqual({ read: "read", noun: "control planes" });
+    });
   });
 });
 

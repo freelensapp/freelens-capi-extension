@@ -3289,10 +3289,10 @@ milestone:
   no version in its name, unlike those of the Clusters, of the Machines, of the
   MachineDeployments and of the MachinePools: the control planes of the other
   providers are each read at the version of their contract.
-- **The parameter `cluster`** of the page waits for the seventh pull request
-  with its chip, as "Pull requests" says, where the page of the MachinePools
-  brought its own with its first (SPEC-0010, "Notes and deviations"): no view
-  opens the page with it.
+- **The parameter `cluster`** of the page came later, with its chip, in the pull
+  request of the details of a control plane of another provider, as "Pull
+  requests" says, where the page of the MachinePools brought its own with its
+  first (SPEC-0010, "Notes and deviations"): no view opens the page with it.
 - **The widths of the list**, measured on 2026-12-25 in Freelens 2.1.0 on the
   fixtures of every state, 29 control planes, at windows 1024, 1280 and 1600 px
   wide, as "The list" asks of this pull request. The numbers first computed
@@ -3468,7 +3468,7 @@ while implementing under the delegation for M2, on 2026-12-26:
 
 - **The templates that the page reads.** They are those that the
   KubeadmControlPlanes name; those of the control planes of the other providers
-  come with the seventh pull request, which shows them. The notice of a kind of
+  came with the pull request that shows them (P14). The notice of a kind of
   template that was refused says nothing more than the read, as that of the
   MachineDeployments, since no cell rests on it: the row Infrastructure says
   why it opens nothing.
@@ -3512,8 +3512,8 @@ while implementing under the delegation for M2, on 2026-12-26:
   its tooltip (P2), as the other reasons in the details are.
 - **The format of Reported.** Each version reads "v1.36.4: 2 Machines", as the
   module of SPEC-0010, P2 writes it for every kind. `status.version`, with the
-  label "deprecated", is a row of that module too, which the seventh pull
-  request needs for the other providers.
+  label "deprecated", is a row of that module too, which the details of the
+  other providers show.
 - **The readiness gates.** The module hides the row of a field that the template
   does not set (SPEC-0010, P2), so the words on the four or six gates that the
   control plane adds show only beside gates of the template.
@@ -3533,7 +3533,8 @@ while implementing under the delegation for M2, on 2026-12-26:
   of the drawer, whose key is the address: an error there shows the error view
   in the place of the whole content, until the details open on another address
   or open again. The metadata and the Status of a control plane of another
-  provider stay under that one alone, until the seventh pull request.
+  provider stayed under that one alone in this pull request; since that of P14
+  each section has its own there too.
 - **The pass.** The walk waits, on the node of a KubeadmControlPlane, for the
   section Template, which every one has, with the row of its kubeadm
   configuration. The entries of the page and of its details come with the ninth
@@ -3927,17 +3928,12 @@ implementing under the delegation for M2, on 2026-12-26:
   read once and does not follow, as those of a MachineDeployment do (SPEC-0009,
   P13; SPEC-0004, P19, P34). Past the budget of the watches, with every kind of
   the page followed, they stay with the reads of the page.
-- **An address of another provider, until the seventh pull request.** Outside
-  the namespaces of the filter it keeps the words of the first pull request, for
-  a namespace that is not selected, and nothing is read for it. So the state of
-  P7 in which the Clusters of the namespace are read and none names the object
-  is there only for a namespace that the page reads. Which kinds have stores of
-  their own is one function, `controlPlaneViewKindsOf` of
-  `src/renderer/reads/cluster-namespace-read.ts`, where the seventh adds its
-  kind; the state of the drawer carries what it gives. The words of a read that
-  was refused, and what is said when the read ended without the object, are in
-  the drawer for a KubeadmControlPlane alone, so the seventh adds its own there
-  too.
+- **An address of another provider.** Outside the namespaces of the filter it
+  kept, in this pull request, the words of the first, for a namespace that is
+  not selected, and nothing was read for it. The pull request of P14 gave it
+  stores of its own and took those words away. Which kinds each address reads is
+  one function, `controlPlaneViewKindsOf` of
+  `src/renderer/reads/cluster-namespace-read.ts`.
 - **The Cluster of such a view.** The stores hold every Cluster of the
   namespace, and the view finds among them the one whose reference names the
   control plane (P2). It takes none from a name: a Cluster that has the name of
@@ -3963,10 +3959,9 @@ implementing under the delegation for M2, on 2026-12-26:
   again through stores of their own: the spinner, then the control plane.
   Nothing passes from one read to the other, as for the other kinds, and the
   details never say in between that the control plane is gone.
-- **The first render of the page.** The page does not know its filter yet there,
-  so the drawer shows the spinner and builds no stores: otherwise each opening
-  by an address would build them and drop them at once, also for a namespace
-  that the page is about to read.
+- **The first render of the page.** The page knows its filter there already,
+  since its reads take the namespaces of the frame as they are made: the drawer
+  builds no stores of its own for a namespace that the page is about to read.
 - **The panel shows its own object.** It takes the namespace and the name from
   the object that the host hands it, and shows the control plane of its reads:
   those of the page of the control planes while that page is mounted, reads the
@@ -4013,3 +4008,93 @@ implementing under the delegation for M2, on 2026-12-26:
   pending registrations until the ninth pull request, which brings the sessions.
   The refusals that the stores of these details meet for a user with few
   permissions wait for the restricted session of the ninth.
+
+The seventh pull request, the details of a control plane of another provider,
+its reads outside the namespaces of the filter, the TenantControlPlanes of the
+page and the parameter `cluster`. It landed after the eighth. Decided while
+implementing under the delegation for M2, on 2026-12-26:
+
+- **Two modules beside the shared ones.** The sections are
+  `other-control-plane-details` of `src/common/views/` and of
+  `src/renderer/details/`, as those of a KubeadmControlPlaneTemplate have
+  theirs. What a KubeadmControlPlane says of the same fact, its Cluster, its
+  topology, its counters, its versions, its conditions, is one function, which
+  both call.
+- **Kind** reads the kind and its group in one text, "KamajiControlPlane of
+  controlplane.cluster.x-k8s.io".
+- **The tooltips of the counters.** A counter has none: the contract says no
+  more than its label, and the words of a KubeadmControlPlane speak of Machines,
+  which such a control plane may not have. Available at the contract `v1beta1`
+  alone says that it is computed, from the desired and the unavailable.
+- **The node in the tree.** The sections take the place of the facts of the
+  node, as for a KubeadmControlPlane, with the rows of the Place that are its
+  own first. The fact "Ready by its contract" goes: Initialized says the field
+  of the contract. The version of the contract is that of the kind read,
+  `v1beta2` when it is not known.
+- **The version that is deprecated.** It alone names its field,
+  "(status.version)", after it (SPEC-0028, P11).
+- **Outside the filter, the Clusters first.** P15 asks nothing more than the
+  Clusters when none names the object. The Machines and the health checks wait
+  too, and no definition is asked for, until one names it; a kind of Cluster API
+  that a Cluster names there is never read. When the last Cluster that names it
+  stops, every store but that of the Clusters ends, and the details keep what
+  they showed.
+- **The tenants of such a view** are read last, once the stores that follow the
+  Clusters are there and loaded, as in the details of a Cluster, so that no
+  section waits for them.
+- **A kind that the page reads once and does not follow.** A control plane of
+  another provider has stores of its own there too, as a KubeadmControlPlane
+  has. So the state of the first pull request, a namespace that is not selected,
+  has no way in, and its words are gone.
+- **Whether the cluster serves the kind** is, for a view with stores of its own
+  as for the page, whether its store is there. The read builds the store in the
+  same change that resolves the kind, when the host has its API, and nothing
+  renders between the two, so the details never say in between that the kind
+  could not be read.
+- **The Clusters that could not be read, outside the filter.** The details say
+  that these, which name the control planes of other providers, could not be
+  read, with the message and the permission: P7 has the words of the four
+  addresses that open nothing, and none for a read that failed.
+- **The Cluster of the filter.** The parameter `cluster` takes the Cluster of
+  the row, the first by name of those that name the control plane (P2). Under
+  the filter by a second Cluster that names it the list is empty, and a control
+  plane that no Cluster read names is under no filter, whatever its label says.
+- **The words under the filter.** While the Clusters of its namespace are held
+  back, the words in the place of the rows name the Clusters, since they alone
+  tell the control plane of one. With no row they are in the singular, "No
+  control plane of <cluster> in <namespace>". When the kind that the Cluster
+  names has no store, since the cluster does not serve it or its definition
+  could not be read, they are the sentences that the details of that control
+  plane have, and never that its objects are held back until a load ends well:
+  no load of them is made.
+- **The filter changes no store.** The page reads what it read without it, and
+  the details of a control plane that it hides stay open. The notices over the
+  list, whether the list is ready and the notice in the place of the rows follow
+  every control plane that the page read; the count of the header alone follows
+  the rows that the filter leaves.
+- **No door.** The details of a Cluster have no button that opens the page with
+  `cluster`, as "The page and its sidebar entry" says, so the parameter has no
+  line among the doors of the other kinds. That section says that the reference
+  of the control plane there opens its node in the tree: so it does for a
+  KubeadmControlPlane, while that of another provider keeps its link to the
+  details of the host (SPEC-0001, A6).
+- **A template of a kind of Cluster API.** One that `spec.machineTemplate` of
+  another provider names has no row Infrastructure and no read ("Safety").
+- **The order of the kinds of the page.** The TenantControlPlanes are the last
+  in the budget of the watches, after the templates, since no cell of the list
+  shows either. With them the page has one kind more to follow, and meets its
+  budget with fewer namespaces.
+- **The sessions and the walk.** The row Tenant that `cluster-tree.tests.ts` and
+  `clusters-kamaji.tests.ts` read at the node of the KamajiControlPlane is read
+  in the Place of its new sections, and the walk of the pass waits there for the
+  section Contract.
+- **What no fixture proves.** No fixture holds a control plane of another
+  provider with `spec.machineTemplate`, with `spec.replicas` and every counter
+  missing, or at the contract `v1beta1`: made-up objects alone prove what the
+  details show of those.
+- **What was not run.** No session and no walk of the pass was run in Freelens
+  before this pull request, and the new sections were not looked at there, in
+  the two themes. The refusals that the stores of these details meet for a user
+  with few permissions, those of the Clusters and of the tenants among them,
+  wait for the restricted session of the ninth, with the walk of the page with
+  `cluster`.

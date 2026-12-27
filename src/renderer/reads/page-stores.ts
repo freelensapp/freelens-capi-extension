@@ -15,6 +15,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { classTemplateKey, providerTemplatesOf } from "../../common/views/cluster-class-details";
+import { fieldsOf, nameOf, namespaceOf } from "../../common/views/objects";
 import {
   contractReferenceOf,
   isClusterApiKind,
@@ -22,6 +23,7 @@ import {
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
   poolReferenceOf,
+  providerTemplateOfControlPlane,
   providerTemplateReferencesOf,
   resolvePool,
   resolveReference,
@@ -716,10 +718,12 @@ export function machineSetPageKinds(
 //   through its definition (SPEC-0004, P3);
 // - the Machines, of which the model of a control plane takes those that it controls (SPEC-0003, D3, P21), and the
 //   MachineHealthChecks, for the threshold of the tone of those Machines (SPEC-0003, D2);
-// - the kinds of template of the infrastructure machines that the KubeadmControlPlanes read name, each at the version of
-//   its contract, as the page of the MachineDeployments reads those of its rows (SPEC-0009, P12): the section Template
-//   of the details links one. Those that the control planes of the other providers name join with their details ("Pull
-//   requests", 7).
+// - the kinds of template of the infrastructure machines that the control planes read name, the KubeadmControlPlanes and
+//   those of the other providers that a Cluster names, by the field of the contract of each (P8), each kind at the version
+//   of its contract, as the page of the MachineDeployments reads those of its rows (SPEC-0009, P12): the section Template
+//   of the details of the first links one, and the section Machines of those of the others (P14);
+// - the TenantControlPlanes of Kamaji, under the conditions of SPEC-0028, P15 and P16 alone, for the row Tenant of the
+//   details of a KamajiControlPlane, by no definition of its own.
 //
 // It names no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, which no rule of the model of a
 // control plane reads (SPEC-0003, "What it takes and returns"); no KubeadmConfig and no KubeadmConfigTemplate, which the
@@ -737,9 +741,11 @@ export interface ControlPlanePageKinds {
   readonly controlPlanes: ReadonlyMap<string, ProviderKind>;
   readonly machines: ReadKind;
   readonly healthChecks: ReadKind;
-  // The templates of the infrastructure machines that the KubeadmControlPlanes name, by `group/kind` (SPEC-0011, "The
-  // reads"); never a kind of Cluster API.
+  // The templates of the infrastructure machines that the control planes name, by `group/kind` (SPEC-0011, "The reads");
+  // never a kind of Cluster API.
   readonly templates: ReadonlyMap<string, ProviderKind>;
+  // The TenantControlPlanes of Kamaji, when a Cluster read names a KamajiControlPlane (SPEC-0028, P16; SPEC-0011, P14).
+  readonly tenants: TenantKind | undefined;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
@@ -757,16 +763,20 @@ export const KUBEADM_CONTROL_PLANE: ResolvedReference = {
   provider: "control-plane-kubeadm",
 };
 
-// The Clusters, and the KubeadmControlPlanes, which name the templates, are those that the page read, in the namespaces
+// The Clusters, and the control planes, which name the templates, are those that the page read, in the namespaces
 // that it has loaded, whatever a filter of the list shows, so that a filter changes no store: never every one that a
 // store holds, which past the budget of the watches of a page are those of the whole cluster. The order of the kinds is
 // the one in which they are followed past that budget (SPEC-0004, P19): the Clusters, which name some of the rows, and
-// the rows, before what the model of a row takes, and last the templates, which no cell of the list shows.
+// the rows, before what the model of a row takes, and last the templates, then the tenants, which no cell of the list
+// shows.
 export function controlPlanePageKinds(
   clusterItems: readonly KubeObjectData[],
   kubeadmItems: readonly KubeObjectData[],
   clusterStore: PageStore,
   definitions: DefinitionReads,
+  // The objects of a kind of another provider that the page read, in the namespaces that it has loaded, from its store:
+  // those that a Cluster names name templates too (SPEC-0011, P14).
+  loadedOf: (store: PageStore) => readonly KubeObjectData[] = () => [],
 ): ControlPlanePageKinds {
   const kubeadm = modelKind(KubeadmControlPlane, "KubeadmControlPlanes", "kubeadm-control-planes");
   const kubeadmId = `${kubeadm.group}/${kubeadm.kind}`;
@@ -786,8 +796,9 @@ export function controlPlanePageKinds(
   ]);
   const machines = modelKind(Machine, "Machines", "machines");
   const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
-  // The kinds of template that the KubeadmControlPlanes name, each once, by `group/kind`, by the field of the contract at
-  // which the extension reads them.
+  // The kinds of template that the control planes name, each once, by `group/kind`, by the field of the contract at which
+  // the extension reads them: every KubeadmControlPlane, and of the other kinds the objects that are rows, those that a
+  // Cluster names (P1).
   const templateReferences = new Map<string, ContractReference>();
 
   for (const controlPlane of kubeadmItems) {
@@ -796,8 +807,41 @@ export function controlPlanePageKinds(
     }
   }
 
+  const named = new Set(
+    clusterItems.flatMap((cluster) => {
+      const reference = contractReferenceOf(fieldsOf(cluster.spec)?.controlPlaneRef);
+
+      return reference === undefined
+        ? []
+        : [`${reference.apiGroup}/${reference.kind}/${namespaceOf(cluster) ?? ""}/${reference.name}`];
+    }),
+  );
+
+  for (const [id] of others) {
+    const { store, resolution } = controlPlanes.get(id) ?? {};
+
+    if (store === undefined || resolution?.state !== "resolved") continue;
+    for (const controlPlane of loadedOf(store)) {
+      if (!named.has(`${id}/${namespaceOf(controlPlane) ?? ""}/${nameOf(controlPlane) ?? ""}`)) continue;
+      for (const { reference } of providerTemplateOfControlPlane(controlPlane, resolution.contract)) {
+        templateReferences.set(`${reference.apiGroup}/${reference.kind}`, reference);
+      }
+    }
+  }
+
   const templates = providerKinds([...templateReferences.values()], definitions, "control-plane-templates");
-  const readKinds = [clusters, ...controlPlanes.values(), machines, healthChecks, ...templates.values()];
+  const tenants = tenantKind(
+    others.map(([, reference]) => reference),
+    definitions,
+  );
+  const readKinds = [
+    clusters,
+    ...controlPlanes.values(),
+    machines,
+    healthChecks,
+    ...templates.values(),
+    ...(tenants === undefined ? [] : [tenants]),
+  ];
 
   return {
     referenceIds: [...new Set([...others.map(([id]) => id), ...templateReferences.keys()])].sort(),
@@ -806,6 +850,7 @@ export function controlPlanePageKinds(
     machines,
     healthChecks,
     templates,
+    tenants,
     readKinds,
     stores: uniqueStores(readKinds),
   };
