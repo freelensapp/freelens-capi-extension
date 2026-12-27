@@ -212,16 +212,28 @@ export interface PinnedContentOptions {
   // compare the pins with what the projects publish.
   fresh?: boolean;
   log?: (line: string) => void;
-  // Milliseconds between two attempts of a download that failed.
-  retryDelay?: number;
+  // The wait before another attempt, in milliseconds.
+  pause?: (milliseconds: number) => Promise<unknown>;
+}
+
+// The waits between the attempts of a download, in milliseconds. A host can refuse for longer than a moment: with three
+// attempts five seconds apart, a raw.githubusercontent.com that answered 503 for more than ten seconds ended two runs of
+// December 2026.
+export const RETRY_WAITS: readonly number[] = [5_000, 15_000, 45_000, 90_000];
+
+// Whether the same request can have another answer later: the host fails, or asks to wait. Any other refusal, of a file
+// that is not there for example, stays as it is.
+function passes(status: number): boolean {
+  return status >= 500 || status === 429 || status === 408;
 }
 
 // The content of a pinned file: from the cache when it is there with its digest, otherwise downloaded and
 // checked before it is kept, in a file that replaces the one of the cache whole. A file of the cache whose
 // digest is not the pinned one, changed or cut short, is removed. A download whose digest is not the pinned
-// one is not kept. The content returned is the one that was checked.
+// one is not kept. The content returned is the one that was checked. A download that the network or the host
+// fails is tried again after each of `RETRY_WAITS`, and each new attempt is said in the log.
 export async function pinnedContent(pinned: PinnedFile, options: PinnedContentOptions = {}): Promise<Buffer> {
-  const { fetch = globalThis.fetch, log = console.log, retryDelay = 5_000 } = options;
+  const { fetch = globalThis.fetch, log = console.log, pause = delay } = options;
 
   if (existsSync(pinned.file)) {
     const cached = readFileSync(pinned.file);
@@ -234,17 +246,23 @@ export async function pinnedContent(pinned: PinnedFile, options: PinnedContentOp
 
   let content: Buffer | undefined;
 
-  for (let attempt = 1; !content; attempt++) {
+  for (let attempt = 0; !content; attempt++) {
+    let wait: number | undefined = RETRY_WAITS[attempt];
+
     try {
       const response = await fetch(pinned.url, { signal: AbortSignal.timeout(10 * 60_000) });
 
-      if (!response.ok) throw new Error(`${pinned.url} answered ${response.status}`);
+      if (!response.ok) {
+        if (!passes(response.status)) wait = undefined;
+        throw new Error(`${pinned.url} answered ${response.status}`);
+      }
       content = Buffer.from(await response.arrayBuffer());
     } catch (error) {
-      if (attempt === 3) {
-        throw new Error(`Downloading ${pinned.name} failed: ${error instanceof Error ? error.message : error}`);
-      }
-      await delay(retryDelay);
+      const failure = `Downloading ${pinned.name} failed: ${error instanceof Error ? error.message : error}`;
+
+      if (wait === undefined) throw new Error(failure);
+      log(`${failure}. Another attempt in ${wait / 1_000} seconds`);
+      await pause(wait);
     }
   }
   assertDigest(pinned.name, content, pinned.digest);
