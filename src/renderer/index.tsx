@@ -4,6 +4,7 @@
  */
 
 import { Renderer } from "@freelensapp/extensions";
+import { OBJECT_FILTERS } from "../common/views/object-filter";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
 import { ClusterResourceSet } from "./api/cluster-resource-set/cluster-resource-set-v1beta2";
@@ -19,6 +20,7 @@ import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { ControlPlanePanel } from "./details/control-plane-details-drawer";
 import { MachineDeploymentPanel } from "./details/machine-deployment-details";
 import { MachinePanel } from "./details/machine-details";
+import { MachineHealthCheckPanel } from "./details/machine-health-check-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
 import { MachineSetPanel } from "./details/machine-set-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
@@ -88,16 +90,16 @@ export const ROOT_MENU = "cluster-api";
 // "Renderer Components").
 export default class CapiRenderer extends Renderer.LensExtension {
   // The details of a Cluster at v1beta2 in the details of the host, after its metadata and before its custom resource
-  // section and its events: priority 250, so order 50 (SPEC-0004, P16). The panel opens the details of another
-  // Cluster through the parameter of the page (P6), the tree of its Cluster, at a node or at its root, through the
-  // parameters of the page of the tree (SPEC-0005, P3, P5), the page of the Machines, at the details of a Machine, and
-  // the page of each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its
-  // sidebar entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details
-  // of the extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16,
-  // S5). Those of a MachineDeployment and of a MachineSet (SPEC-0009, "The details", P7) and of a MachinePool
-  // (SPEC-0010, "The details", P1) at v1beta2 too, those of a KubeadmControlPlane (SPEC-0011, P15), and those of a
-  // ClusterClass (SPEC-0012, "The details of a ClusterClass"). The seven open the other views as the pages do
-  // (`view-doors.ts`).
+  // section and its events: priority 250, so order 50 (SPEC-0004, P16). The panel opens the details of another Cluster
+  // through the parameter of the page (P6), the tree of its Cluster, at a node or at its root, through the parameters
+  // of the page of the tree (SPEC-0005, P3, P5), the page of the Machines, at the details of a Machine, and the page of
+  // each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its sidebar
+  // entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details of the
+  // extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16, S5).
+  // Those of a MachineDeployment and of a MachineSet (SPEC-0009, "The details", P7) and of a MachinePool (SPEC-0010,
+  // "The details", P1) at v1beta2 too, those of a KubeadmControlPlane (SPEC-0011, P15), those of a ClusterClass
+  // (SPEC-0012, "The details of a ClusterClass") and those of a MachineHealthCheck (SPEC-0013, P6). The eight open the
+  // other views as the pages do (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -126,6 +128,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(ClusterClass, {
       priority: 250,
       Details: (props) => <ClusterClassPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(MachineHealthCheck, {
+      priority: 250,
+      Details: (props) => <MachineHealthCheckPanel {...props} {...viewDoors(this)} />,
     }),
   ];
 
@@ -159,13 +165,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <OverviewPage {...props} extension={this} />,
       },
     },
-    // The page of the Machines, with its parameters `cluster`, the address of the Cluster whose Machines alone its
-    // list shows (SPEC-0008, P2), `owner`, the address of the owner whose Machines alone it shows, a MachinePool
-    // or a control plane (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011, P11), and `details`, the address of the Machine whose
+    // The page of the Machines, with its parameters `cluster`, the address of the Cluster whose Machines alone its list
+    // shows (SPEC-0008, P2), `owner`, the address of the owner whose Machines alone it shows, a MachinePool or a
+    // control plane (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011, P11), `health-check`, the address of the
+    // MachineHealthCheck whose targets alone it shows (SPEC-0013, P8), and `details`, the address of the Machine whose
     // details are open over its list (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINES_PAGE,
-      params: { cluster: "", owner: "", details: "" },
+      params: { cluster: "", owner: "", [OBJECT_FILTERS.healthCheck.param]: "", details: "" },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
@@ -226,10 +233,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <ClusterClassesPage {...props} extension={this} />,
       },
     },
-    // The page of the health checks, with two parameters: `cluster`, the address of the Cluster whose MachineHealthChecks
-    // alone its list shows (SPEC-0013, P3), and `details`, the address of the check whose details are open over its list
-    // (SPEC-0013, P1; SPEC-0004, P6). The doors from the other views and the panel in the details of the host come with
-    // the third pull request of the spec.
+    // The page of the health checks, with two parameters: `cluster`, the address of the Cluster whose
+    // MachineHealthChecks alone its list shows (SPEC-0013, P3), and `details`, the address of the check whose details
+    // are open over its list (SPEC-0013, P1; SPEC-0004, P6). The details of a Machine open the details of a check, and
+    // those of a Cluster the list with the filter by it (SPEC-0013, P12).
     {
       id: MACHINE_HEALTH_CHECKS_PAGE,
       params: { cluster: "", details: "" },

@@ -46,7 +46,7 @@ import { bindingInputsOf, reachOf } from "./add-on-reach";
 import { PAUSED_ANNOTATION, UNREAD_WORDS } from "./cluster-details";
 import { clusterViewOf, holdsOf } from "./cluster-view";
 import { clusterContextOf, contextKeyOf, contextVersions, indexContext, inputStateOf } from "./context";
-import { fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
+import { compareText, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { namespaceRead } from "./read-state";
 import {
   CLUSTER_NAME_LABEL,
@@ -59,6 +59,8 @@ import {
   isTemplateKind,
 } from "./references";
 import { addressOf } from "./tree-address";
+
+export { compareText } from "./objects";
 
 import type { ContractVersion } from "../parsers/contract-label";
 import type {
@@ -1867,11 +1869,6 @@ class Placer {
 
 function nameOfDraft(draft: Draft): string {
   return "name" in draft.node ? draft.node.name : draft.node.id;
-}
-
-// Text in the order of its characters, the same in every locale.
-export function compareText(one: string, other: string): number {
-  return one < other ? -1 : one > other ? 1 : 0;
 }
 
 function compareDrafts(one: Draft, other: Draft): number {

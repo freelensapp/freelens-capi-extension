@@ -20,10 +20,11 @@
 // the caller gives: the targets of the links, `MachineLinks`, and the refresh of the Machines that failed, which the
 // page and the panel say in the Status and the tree in its notices. The page and the panel open the details of the
 // Cluster, those of an owner that is a MachineSet, a MachinePool or a control plane on the page of its kind (SPEC-0009,
-// P11; SPEC-0010, P14; SPEC-0011, P11), the tree of the Cluster at the node of an owner of a kind with no page here, as
-// the Cluster that owns a stand-alone Machine, and at the node of a KubeadmConfig, and the details of the host for the
-// other bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A KubeadmConfig
-// never opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
+// P11; SPEC-0010, P14; SPEC-0011, P11), those of a health check that watches the Machine on the page of the health
+// checks (SPEC-0013, P12), the tree of the Cluster at the node of an owner of a kind with no page here, as the Cluster
+// that owns a stand-alone Machine, and at the node of a KubeadmConfig, and the details of the host for the other
+// bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A KubeadmConfig never
+// opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
 //
 // A view of one Machine takes its Machine and its context from the reads of the page of the Machines when that page
 // reads the namespace of the Machine and follows it, and otherwise reads them through stores of its own (P7; SPEC-0004,
@@ -56,7 +57,12 @@ import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
-import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_STATE_WORDS } from "../../common/views/words";
+import {
+  MACHINE_DETAIL_WORDS,
+  MACHINE_HEALTH_CHECKS_WORDS,
+  MACHINE_WORDS,
+  STAGE_STATE_WORDS,
+} from "../../common/views/words";
 import { Duration, Instant, MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
@@ -100,6 +106,7 @@ import type {
   CertificatesSection,
   DeletionSection,
   GateView,
+  HealthChecksRead,
   MachineDetails,
   NodeSection,
   OwnerRead,
@@ -211,6 +218,9 @@ export interface MachineLinks {
   // 2026-12-08). Decided while implementing, under the delegation for M2: the page of the tree at the node, or that
   // node in the tree.
   readonly openNode: (node: string) => void;
+  // What a health check that watches the Machine opens, its details on the page of the health checks (SPEC-0013, P12);
+  // none in the tree, which keeps the place of its node.
+  readonly healthCheck?: (namespace: string, name: string) => OwnerDoor;
   // What the names in a message open.
   readonly messages: MessageLinks;
   // What the button of the Cluster says that it opens, for the walk of the pass (SPEC-0007, P10).
@@ -275,6 +285,42 @@ function OwnerValue({ owner, links }: { owner: OwnerRead; links: MachineLinks })
   }
 }
 
+// The health checks that watch the Machine, a button each, on a line of its own; or that none does, with whether the
+// topology of its Cluster turns it off; or why the view does not know (SPEC-0013, P12).
+function HealthChecksValue({ checks, links }: { checks: HealthChecksRead; links: MachineLinks }) {
+  switch (checks.state) {
+    case "checks":
+      return checks.names.map((name) => {
+        const door = links.healthCheck?.(checks.namespace, name);
+
+        return (
+          <div key={name} data-testid="capi-machine-place-health-check">
+            {door === undefined ? (
+              name
+            ) : (
+              <TextButton onOpen={door.open} opens={door.opens}>
+                {name}
+              </TextButton>
+            )}
+          </div>
+        );
+      });
+    case "none":
+      return checks.off
+        ? `${MACHINE_HEALTH_CHECKS_WORDS.none}: ${MACHINE_HEALTH_CHECKS_WORDS.off}`
+        : MACHINE_HEALTH_CHECKS_WORDS.none;
+    case "pending":
+      return <Pending />;
+    case "unread":
+      return (
+        <>
+          {checks.why}
+          <Refusal messages={checks.messages} permission={checks.permission} of={OF_MACHINE} />
+        </>
+      );
+  }
+}
+
 function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow; links: MachineLinks }) {
   const { cluster } = place;
 
@@ -305,6 +351,9 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
           <p className={styles.remark}>{MACHINE_DETAIL_WORDS.controlPlaneNameNote}</p>
         </DrawerItem>
       )}
+      <DrawerItem name={MACHINE_HEALTH_CHECKS_WORDS.title} data-testid="capi-machine-place-health-checks">
+        <HealthChecksValue checks={place.healthChecks} links={links} />
+      </DrawerItem>
     </div>
   );
 }
@@ -897,6 +946,10 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
     openCluster: host.openCluster,
     owner: (owner) => ownerDoorOf(owner, host, namespace, openNode),
     openNode,
+    healthCheck: (checkNamespace, check) => ({
+      open: () => host.openMachineHealthCheck(checkNamespace, check),
+      opens: `machine-health-check:${detailsAddressOf(checkNamespace, check)}`,
+    }),
     // The MachineSet or the control plane that owns the Machine, when a message names it and the view read it, opens its
     // details; any other name is text: the view reads no object by the name that a message gives (SPEC-0009, P11;
     // SPEC-0011, P11; SPEC-0004, P18).

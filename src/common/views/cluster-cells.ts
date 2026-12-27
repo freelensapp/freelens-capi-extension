@@ -322,7 +322,7 @@ export interface ActivityCell {
   readonly sort: number;
 }
 
-function activityMark(activity: Activity): Mark {
+export function activityMark(activity: Activity): Mark {
   return {
     word: activity.name,
     tone: activityTone(activity),

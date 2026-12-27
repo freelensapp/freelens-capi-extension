@@ -51,7 +51,8 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // SPEC-0010, P14, and of SPEC-0011, P11: the owner of a Machine that is a MachineSet, a MachinePool or a control plane,
 // and a MachineSet or a control plane that a message of its Machine names, open the details of that object on the page
 // of its kind, but in the tree. And those of SPEC-0017 for these details (P1, P6, P7): the section Events last, where
-// the details have it; its cases are in `events-section.test.tsx`.
+// the details have it; its cases are in `events-section.test.tsx`. And that of SPEC-0013, P12: the row of the health
+// checks that watch a Machine, whose names open their details on the page of the health checks.
 
 // The function of the details of a Machine, as its view imports it, which a case makes give what throws.
 vi.mock("../../common/views/machine-details", async (importOriginal) => {
@@ -1425,6 +1426,120 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     }
     expect(openNode.mock.calls).toEqual([[setNode], [setNode]]);
     expect(document.querySelector('[data-capi-opens^="machine-set:"]')).toBeNull();
+  });
+
+  // The row "Health checks" of the section Place (SPEC-0013, P12): the checks whose `status.targets` names the Machine.
+  it.each([
+    ["one health check", "healthy", WORKER, [`${HEALTHY}-md-0-m9x7h`]],
+    ["another on the control plane", "healthy", CONTROL_PLANE, [`${HEALTHY}-d2lgq`]],
+    [
+      "several health checks",
+      "health-check-states",
+      "freelens-capi-health-check-states-workers-c7fpx",
+      ["at-the-bound", "external"],
+    ],
+  ])(
+    "open the details of %s that watch a Machine on the page of its kind, a button each at the end of the section Place, on the page and in the panel, and say none of them in the tree (SPEC-0013, P12)",
+    async (_case, state, machine, checks) => {
+      const view = stateView(state);
+      const source = sourceOf(view);
+      const namespace = `freelens-capi-${state}`;
+      const pressEach = () => {
+        const place = screen.getByTestId("capi-machine-section-place");
+        const row = within(place).getByTestId("capi-machine-place-health-checks");
+        const lines = within(row).getAllByTestId("capi-machine-place-health-check");
+
+        expect(place.lastElementChild).toBe(row);
+        expect(row.querySelector(".name")?.textContent).toBe("Health checks");
+        expect(within(row).queryByRole("link")).toBeNull();
+        expect(lines.map((line) => line.textContent)).toEqual(checks);
+        return lines.map((line) => {
+          const button = within(line).getByRole("button");
+
+          fireEvent.click(button);
+          return button.getAttribute("data-capi-opens");
+        });
+      };
+      const opens = checks.map((check) => `machine-health-check:${namespace}/${check}`);
+      const calls = checks.map((check) => [namespace, check]);
+
+      const pageHost = viewHostOfMocks();
+      const page = render(
+        <MachineView source={source} namespace={namespace} name={machine} host={pageHost} metadata={true} />,
+      );
+
+      expect(pressEach()).toEqual(opens);
+      expect(pageHost.openMachineHealthCheck.mock.calls).toEqual(calls);
+      expect(pageHost.openTree).not.toHaveBeenCalled();
+      expect(host.navigate).not.toHaveBeenCalled();
+      page.unmount();
+
+      const panelHost = viewHostOfMocks();
+      const withdraw = publishPageSource(source);
+      const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
+      const panel = render(<MachinePanel object={object} {...panelHost} />);
+
+      await settle();
+      expect(pressEach()).toEqual(opens);
+      expect(panelHost.openMachineHealthCheck.mock.calls).toEqual(calls);
+      panel.unmount();
+      withdraw();
+
+      // The tree keeps the place of its node, which the details of the node say, with no door to a page of a health
+      // check.
+      const openNode = vi.fn<(node: string) => void>();
+
+      render(
+        <ObjectDetails
+          details={nodeDetails(view, machine)}
+          links={{ ...NO_MESSAGE_LINKS, openNode }}
+          openNode={openNode}
+          machine={{ index: view.context, objects: view.objects.tree?.providers }}
+        />,
+      );
+      expect(screen.getByTestId("capi-node-place")).toBeDefined();
+      expect(screen.queryByTestId("capi-machine-place-health-checks")).toBeNull();
+      expect(document.querySelector('[data-capi-opens^="machine-health-check:"]')).toBeNull();
+    },
+  );
+
+  it("say that no health check watches a Machine, and that the topology of its Cluster turns it off where it does, with no button (SPEC-0013, P12)", () => {
+    for (const [state, machine, words] of [
+      ["health-check-states", "freelens-capi-health-check-states-workers-h8wqj", "None watches this Machine"],
+      [P9, certificatesSoon, "None watches this Machine: the topology of its Cluster turns it off"],
+      [P9, draining, "None watches this Machine: the topology of its Cluster turns it off"],
+    ]) {
+      const { row, details } = machineOf(stateView(state), machine);
+
+      sections(row, details);
+      expect(valueOf("capi-machine-place-health-checks"), machine).toBe(words);
+      expect(within(screen.getByTestId("capi-machine-place-health-checks")).queryByRole("button")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("show the spinner in the row of the health checks while they load, and say of those that the cluster refused that they were not read, with its answer and the permission (SPEC-0013, P12)", () => {
+    const { row, details } = machineOf(stateView("healthy"), WORKER);
+    const reading = (healthChecks: MachineDetails["place"]["healthChecks"]) =>
+      sections(row, { ...details, place: { ...details.place, healthChecks } });
+
+    reading({ state: "pending" });
+    expect(
+      within(screen.getByTestId("capi-machine-place-health-checks")).getByTestId("capi-details-spinner"),
+    ).toBeDefined();
+    expect(valueOf("capi-machine-place-health-checks").trim()).toBe("");
+    cleanup();
+
+    reading({
+      state: "unread",
+      why: "Not read. The reason",
+      messages: ["machinehealthchecks.cluster.x-k8s.io is forbidden"],
+      permission: "get, list and watch on machinehealthchecks of cluster.x-k8s.io",
+    });
+    expect(valueOf("capi-machine-place-health-checks")).toBe(
+      "Not read. The reasonmachinehealthchecks.cluster.x-k8s.io is forbidden" +
+        "Reading it takes get, list and watch on machinehealthchecks of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
   });
 
   it("open the details of the MachinePool that owns a Machine on the page of its kind, from the metadata and from the section Place, on the page and in the panel, and its node in the tree (SPEC-0010, P14)", async () => {

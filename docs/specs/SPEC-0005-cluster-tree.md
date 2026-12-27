@@ -4218,3 +4218,12 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   in `customResources`, since the kind has a page now. The tree takes it from
   there and reads what it read, and `context-models.ts` keeps the
   ClusterResourceSetBinding, which has no page (SPEC-0014, P1, P2).
+- Amended by SPEC-0013, in its third pull request, as its "Changes to the
+  approved specs" says, for P17: the facts of a MachineHealthCheck in the
+  details of its node, its targets, its counts, its mark of remediation and its
+  template, are now the sections of SPEC-0013, P6, the same as on its page and
+  in its panel, after the metadata and the place, which stay those of the node,
+  and the rows Topology and Set by. Its targets are still links to their nodes,
+  in the row Watched, and one that the tree does not hold is text with why; its
+  template, and the request of a remediation, are still text. No button of these
+  sections opens a page. The reads of the tree do not change.

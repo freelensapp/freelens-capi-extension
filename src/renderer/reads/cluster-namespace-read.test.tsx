@@ -34,6 +34,7 @@ import { buildTree, indexTree } from "../../common/views/cluster-tree";
 import {
   clusterClassRowOf,
   controlPlaneRowOf,
+  healthCheckRowOf,
   listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
@@ -67,6 +68,7 @@ import {
   controlPlaneViewKindsOf,
   KUBEADM_CONTROL_PLANE_VIEW_KINDS,
   MACHINE_DEPLOYMENT_VIEW_KINDS,
+  MACHINE_HEALTH_CHECK_VIEW_KINDS,
   MACHINE_POOL_VIEW_KINDS,
   MACHINE_SET_VIEW_KINDS,
   MACHINE_VIEW_KINDS,
@@ -3991,6 +3993,227 @@ describe.each(TEMPLATE_OWNERS)(
     });
   },
 );
+
+// The cases of SPEC-0013, "Tests", "Unit" (P13): the details of a MachineHealthCheck outside the namespaces of the
+// filter, and its panel, read the MachineHealthChecks, the Clusters and the Machines of its namespace through stores of
+// their own, as a view of one Cluster does (SPEC-0004, P31), hold the read of the providers, and read nothing else:
+// they follow no reference, not even that of the template of the remediation requests, and ask for no definition.
+describe("the read of one MachineHealthCheck outside the namespaces of the filter (SPEC-0013, P13)", () => {
+  const STATE = "freelens-capi-health-check-states";
+  const SET = fixtureSet("health-check-states");
+  // A check that names a template of the remediation requests of another tool.
+  const CHECK = "external";
+  const KINDS = ["Cluster", "Machine", "MachineHealthCheck"];
+  const names = (items: readonly { readonly metadata: { readonly name: string } }[]) =>
+    items.map((item) => item.metadata.name).sort();
+
+  // The host of a cluster that serves every kind that a view of the extension reads, with the definitions, so that a
+  // store that the read of the view does not build is one that it chose not to build.
+  function serveChecks(objects: readonly KubeObject[], failures: Partial<Record<string, unknown[]>> = {}) {
+    const items = hostObjects(objects);
+    const stores = serve(undefined, [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      TENANT_CONTROL_PLANES,
+    ]);
+
+    for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: STATE, error })),
+      });
+    }
+    return stores;
+  }
+
+  it("reads the checks, the Clusters and the Machines in the namespace of the check alone, each through a store of its own, never registered, and nothing else, with no definition asked for", async () => {
+    const stores = serveChecks([...SET, ...fixtureSet("healthy")]);
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(STATE, CHECK, MACHINE_HEALTH_CHECK_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+    const [check] = read.healthChecks().items.filter((item) => item.metadata.name === CHECK);
+
+    expect(check.spec).toMatchObject({ remediation: { templateRef: { kind: "ExampleRemediationTemplate" } } });
+    expect([...kinds.keys()].sort()).toEqual(KINDS);
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .sort(),
+    ).toEqual(KINDS);
+    expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
+    expect(kinds.get("Machine")).toBeInstanceOf(MachineStore);
+    expect(kinds.get("MachineHealthCheck")).toBeInstanceOf(MachineHealthCheckStore);
+    expect(definitionsAsked).not.toHaveBeenCalled();
+    expect(host.crdGet).not.toHaveBeenCalled();
+    // Each loaded on the namespace of the check alone, then subscribed, under a controller of its own.
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[STATE]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+      expect(store.subscribe.mock.calls[0][0].abortController.signal, kind).toBe(
+        store.loadAll.mock.calls[0][0].reqInit.signal,
+      );
+    }
+    expect(read.reads.filter?.namespaces).toEqual([STATE]);
+    expect(host.registerStore).not.toHaveBeenCalled();
+    for (const [name, api] of Object.entries(APIS)) {
+      expect(Renderer.K8sApi.apiManager.getStore(api), name).toBe(stores[name as keyof typeof stores]);
+      expect(stores[name as keyof typeof stores]?.loadAll, name).not.toHaveBeenCalled();
+    }
+    stop();
+  });
+
+  it("gives its check with the Cluster that it names and the context of its model, each kind with what it feeds", async () => {
+    serveChecks(SET);
+
+    const read = new ClusterNamespaceRead(STATE, CHECK, MACHINE_HEALTH_CHECK_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    // The Cluster, found from `spec.clusterName` of the check, and of a check alone: a Machine has no part in it.
+    expect(read.clusterNameOf(STATE, CHECK)).toBe(STATE);
+    expect(read.clusterNameOf(STATE, ofKind(SET, "Machine")[0].metadata.name)).toBeUndefined();
+    expect(read.clusterNameOf(NAMESPACE, CHECK)).toBeUndefined();
+    expect(names(read.healthChecks().items)).toEqual(names(ofKind(SET, "MachineHealthCheck")));
+    expect(names(read.machines().items)).toEqual(names(ofKind(SET, "Machine")));
+    expect([...read.providerObjects().keys()]).toEqual([]);
+
+    const context = read.objects();
+    const NOT_SERVED = { key: undefined, items: [] };
+
+    expect(names(context.clusters?.items ?? [])).toEqual([STATE]);
+    expect(names(context.healthChecks.items)).toEqual(names(ofKind(SET, "MachineHealthCheck")));
+    for (const kind of ["machineSets", "machineDeployments", "machinePools", "clusterClasses"] as const) {
+      expect(context[kind], kind).toEqual(NOT_SERVED);
+    }
+    expect([...context.controlPlanes.keys()]).toEqual([]);
+    expect(context.tree).toBeUndefined();
+    // The read of the providers, which `start` holds as every view does (SPEC-0006, P20).
+    expect(context.providers?.sources.map((source) => source.kind)).toEqual(["Deployment", "CoreProvider"]);
+
+    // The model of the check takes its Cluster and its Machines from it, with nothing pending.
+    const [check] = read.healthChecks().items.filter((item) => item.metadata.name === CHECK);
+    const row = healthCheckRowOf(read.index(), check, CAPTURE, new StatusMemo());
+
+    expect(row.cluster).toMatchObject({ object: { metadata: { name: STATE, namespace: STATE } } });
+    expect(row.pending).toBe(false);
+    expect(Object.fromEntries(read.kinds().map((kind) => [kind.kind, kind.feeds]))).toEqual({
+      Cluster: "check-clusters",
+      Machine: "check-machines",
+      MachineHealthCheck: "rows",
+    });
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("reads neither the control plane, nor the tenant, nor the infrastructure cluster of the Cluster that the check names, with the Kamaji extension enabled", async () => {
+    // The check of the view has the name of that Cluster too, as a check of a control plane may: the view is still of
+    // the check alone.
+    serveChecks(
+      SET.map((object) =>
+        object.kind === "Cluster"
+          ? {
+              ...object,
+              spec: {
+                ...object.spec,
+                controlPlaneRef: { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KamajiControlPlane", name: STATE },
+              },
+            }
+          : object.metadata.name === CHECK
+            ? { ...object, metadata: { ...object.metadata, name: STATE } }
+            : object,
+      ),
+    );
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const read = new ClusterNamespaceRead(STATE, STATE, MACHINE_HEALTH_CHECK_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.clusterNameOf(STATE, STATE)).toBe(STATE);
+    expect([...byKind(read).keys()].sort()).toEqual(KINDS);
+    expect(read.objects().tenants).toBeUndefined();
+    expect(definitionsAsked).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("leaves one read running when the effect runs twice, and ends every subscription when the view closes", async () => {
+    serveChecks(SET);
+
+    const read = new ClusterNamespaceRead(STATE, CHECK, MACHINE_HEALTH_CHECK_VIEW_KINDS);
+
+    read.start()();
+
+    const stop = read.start();
+
+    await settle();
+
+    const open = (store: OwnStore) =>
+      store.subscribe.mock.calls.filter(([opts]) => !(opts.abortController as AbortController).signal.aborted);
+
+    expect([...byKind(read).keys()].sort()).toEqual(KINDS);
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toHaveLength(1);
+    stop();
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toEqual([]);
+  });
+
+  it("ends the row of a check that is deleted, in a namespace that stays read, and keeps reading its three kinds", async () => {
+    serveChecks(SET);
+
+    const read = new ClusterNamespaceRead(STATE, CHECK, MACHINE_HEALTH_CHECK_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const checks = byKind(read).get("MachineHealthCheck") as unknown as { items: { replace(items: unknown[]): void } };
+
+    act(() => checks.items.replace([]));
+    await settle();
+
+    expect(read.healthChecks().items).toEqual([]);
+    expect(namespaceRead(read.reads, read.healthChecks().key ?? "", STATE).state).toBe("read");
+    expect(read.clusterNameOf(STATE, CHECK)).toBeUndefined();
+    for (const [kind, store] of byKind(read)) {
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(false);
+    }
+    stop();
+  });
+
+  it("folds a refusal of the Machines into the reads of the view alone, with the kind that says what the view takes from it, and keeps the check", async () => {
+    const message = `machines.cluster.x-k8s.io is forbidden in "${STATE}"`;
+    const refused = new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/machines", {
+      cause: { kind: "Status", code: 403, message },
+    });
+
+    serveChecks(SET, { Machine: [refused] });
+
+    const read = new ClusterNamespaceRead(STATE, CHECK, MACHINE_HEALTH_CHECK_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const machines = read.kinds().find((kind) => kind.kind === "Machine");
+
+    expect(machines).toMatchObject({ feeds: "check-machines", resource: "machines" });
+    expect(read.reads.kinds[machines?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+    expect(read.clusterNameOf(STATE, CHECK)).toBe(STATE);
+    expect(names(read.healthChecks().items)).toContain(CHECK);
+    stop();
+  });
+});
 
 describe("the read of one KubeadmControlPlane outside the namespaces of the filter (SPEC-0011, P15)", () => {
   const CONTROL_PLANE_GROUP = "controlplane.cluster.x-k8s.io";

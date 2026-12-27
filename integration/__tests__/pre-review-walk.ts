@@ -1629,8 +1629,9 @@ export async function followReferences(
     // before it (SPEC-0011, P15); and, by the address, the page of the Clusters, that of the Machines, of the
     // MachineDeployments, of the MachineSets or of the MachinePools with its filter by a Cluster (SPEC-0008, P2;
     // SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"), that of the Machines with its filter by an owner
-    // (SPEC-0009, P10), and that of the Clusters with its filter by a ClusterClass (SPEC-0012, P4). A wait that ends
-    // with nothing is judged as it is.
+    // (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the Clusters with its filter by a
+    // ClusterClass (SPEC-0012, P4). The details of a MachineHealthCheck open by their title too, and its list with the
+    // filter by a Cluster by the address (SPEC-0013, P12). A wait that ends with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -1650,6 +1651,8 @@ export async function followReferences(
           return moved && shown.title.startsWith("MachineDeployment: ");
         case "machine-set":
           return moved && shown.title.startsWith("MachineSet: ");
+        case "machine-health-check":
+          return moved && shown.title.startsWith("MachineHealthCheck: ");
         case "control-plane":
           return (
             moved &&

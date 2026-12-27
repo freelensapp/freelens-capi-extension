@@ -264,6 +264,14 @@ else:
   lists no KubeadmConfig, no Node, no Pod, and neither the template nor the
   request of a remediation, and reads no Secret. It holds the read of the
   providers as the page of the Clusters does (SPEC-0006, P20);
+- for the details of a MachineHealthCheck whose namespace the page does not
+  read, or reads with a kind that is read once and not followed, and for its
+  panel in the details of the host where no such page is mounted, the same three
+  kinds in the namespace of the check alone, through stores of the extension's
+  own: the MachineHealthChecks, of which it shows one and finds the others that
+  watch its targets, the Clusters and the Machines, and no other kind and no
+  definition (SPEC-0013, P13; `MACHINE_HEALTH_CHECK_VIEW_KINDS` of
+  `src/renderer/reads/cluster-namespace-read.ts`);
 - for the page of the ClusterResourceSets, through the stores of the host, in
   the namespaces of the filter, the ClusterResourceSets as the store of its
   list, and, as its dependent stores, the Clusters, whose labels and deletion
@@ -384,6 +392,15 @@ kubeconfig actions, which hand it only to the user who asked.
   a MachineDeployment controls its MachineSets (SPEC-0009, P10). The control
   planes of the other providers join it at run time, from the references of the
   Clusters read (SPEC-0011, P11).
+- **The Machines of an object that does not own them.** The targets of a
+  MachineHealthCheck are the names of its `status.targets`, and never what its
+  selector selects: `src/common/views/health-check-targets.ts` is the one
+  reading of them, for the details of the check, for the checks that watch a
+  Machine and for the parameter `health-check` of the page of the Machines. The
+  selector tells only which Machines the check skips or has not counted yet
+  (SPEC-0013, P4). The filters of that page by such an object are the table
+  `OBJECT_FILTERS` of `object-filter.ts`, that a kind joins with a row
+  (SPEC-0013, P8).
 - **The details of a MachineDeployment and of a MachineSet.** What the two share
   is written once, and takes the kind: the pure functions of
   `src/common/views/replica-details.ts`, the parts of the sections and the view
@@ -392,7 +409,9 @@ kubeconfig actions, which hand it only to the user who asked.
   `replica-details-drawer.tsx` beside it, as
   `src/renderer/pages/replica-list.tsx` holds what their two lists share. Each
   kind has its own sections in a module of its own, which the shared ones never
-  import (SPEC-0009, P7).
+  import (SPEC-0009, P7). The view of one object and the drawer serve the
+  MachineHealthChecks too, a kind with no replicas and no template, whose
+  sections are in `machine-health-check-details.tsx` (SPEC-0013, P6).
 - **The details of a control plane.** Those of a KubeadmControlPlane and those
   of a control plane of another provider are the sections of two modules,
   `control-plane-details` and `other-control-plane-details`, each a set of pure

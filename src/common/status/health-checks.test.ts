@@ -351,17 +351,27 @@ describe("healthCheckOf (SPEC-0013, P5)", () => {
     });
 
     it.each([
-      ["a range that ends before it begins", { unhealthyInRange: "[5-2]" }, "range-reversed"],
-      ["a range of another form", { unhealthyInRange: "1-3" }, "limit-not-valid"],
-      ["a range whose end is above 32 bits", { unhealthyInRange: "[1-4294967296]" }, "limit-not-valid"],
-      ["the text of a number", { unhealthyLessThanOrEqualTo: "2" }, "limit-not-valid"],
-      ["another text", { unhealthyLessThanOrEqualTo: "a few" }, "limit-not-valid"],
-      ["a number that is not whole", { unhealthyLessThanOrEqualTo: 1.5 }, "limit-not-valid"],
-      ["a value that is neither", { unhealthyLessThanOrEqualTo: true }, "limit-not-valid"],
-    ])("finds not valid %s, which holds every remediation back", (_, triggerIf, because) => {
+      [
+        "a range that ends before it begins",
+        { unhealthyInRange: "[5-2]" },
+        "range-reversed",
+        { of: "range", range: { from: 5, to: 2 } },
+      ],
+      ["a range of another form", { unhealthyInRange: "1-3" }, "limit-not-valid", { of: "range" }],
+      [
+        "a range whose end is above 32 bits",
+        { unhealthyInRange: "[1-4294967296]" },
+        "limit-not-valid",
+        { of: "range", range: { from: 1, to: 4294967296 } },
+      ],
+      ["the text of a number", { unhealthyLessThanOrEqualTo: "2" }, "limit-not-valid", { of: "limit" }],
+      ["another text", { unhealthyLessThanOrEqualTo: "a few" }, "limit-not-valid", { of: "limit" }],
+      ["a number that is not whole", { unhealthyLessThanOrEqualTo: 1.5 }, "limit-not-valid", { of: "limit" }],
+      ["a value that is neither", { unhealthyLessThanOrEqualTo: true }, "limit-not-valid", { of: "limit" }],
+    ])("finds not valid %s, which holds every remediation back", (_, triggerIf, because, written) => {
       const status = read(triggered(triggerIf));
 
-      expect(status.trigger).toEqual({ form: "not-valid", because });
+      expect(status.trigger).toEqual({ form: "not-valid", because, ...written });
       expect(status.held).toEqual([{ cause: "trigger-not-valid", because }]);
     });
   });

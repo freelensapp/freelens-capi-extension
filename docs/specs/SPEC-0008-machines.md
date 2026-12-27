@@ -2382,3 +2382,17 @@ in a light theme; the others ran after it ("The planted runs", above).
   of a Machine or of a MachinePool, and also on a store or an API of a Secret or
   of a ConfigMap and on the hash of a binding (SPEC-0014, "Safety"); the parts
   of the details of a set come under it with the third pull request.
+- Amended by SPEC-0013, in its third pull request, as its "Changes to the
+  approved specs" says:
+  - for P2, the page takes the parameter `health-check`, `<namespace>/<name>` of
+    a MachineHealthCheck, and then lists the targets of that check, with a chip
+    of its own, together with the filters by Cluster and by owner (SPEC-0013,
+    P8). The page reads the health checks already, and reads nothing more for
+    it;
+  - for "The details", 3, the section Place has the row Health checks: each
+    check whose `status.targets` names the Machine, a button that opens its
+    details, or "None watches this Machine", or "Not read." with why. The row is
+    on the page and in the panel; in the tree the section Place is that of the
+    node, which has no such row (SPEC-0013, P12, "Notes and deviations");
+  - the parameter `drain-rule` and the row Drain rules come with the fourth pull
+    request of SPEC-0013.

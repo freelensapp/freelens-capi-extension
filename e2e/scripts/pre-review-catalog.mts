@@ -20,11 +20,11 @@
 // as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the
 // MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the health checks of SPEC-0013,
 // the page of the ClusterResourceSets of SPEC-0014, the page of the IP addresses of SPEC-0015, the page of the
-// providers of SPEC-0016, the entry of the sidebar of each and the panels of the MachineDeployments, of the MachineSets
-// and of the KubeadmControlPlanes in the details of the host, until the pull requests of their sessions. None of M1 is:
-// the page of the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions
-// with the pull request of its sessions, which landed after it, and its entries on the demo cluster, the page and its
-// entry of the sidebar, with the walk of the demo, joined with it (P17).
+// providers of SPEC-0016, the entry of the sidebar of each and the panels of the MachineDeployments, of the
+// MachineSets, of the KubeadmControlPlanes and of the MachineHealthChecks in the details of the host, until the pull
+// requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its
+// entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
+// entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -2246,6 +2246,7 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "kubeObjectDetailItems KubeadmControlPlane controlplane.cluster.x-k8s.io/v1beta2": CONTROL_PLANES_PENDING,
   "clusterPages machine-health-checks": HEALTH_CHECKS_PENDING,
   "clusterPageMenus machine-health-checks under cluster-api": HEALTH_CHECKS_PENDING,
+  "kubeObjectDetailItems MachineHealthCheck cluster.x-k8s.io/v1beta2": HEALTH_CHECKS_PENDING,
   "clusterPages cluster-resource-sets": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPageMenus cluster-resource-sets under cluster-api": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPages ip-addresses": IP_ADDRESSES_PENDING,

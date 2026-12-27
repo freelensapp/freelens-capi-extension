@@ -3382,3 +3382,25 @@ Amended by SPEC-0014, in its second pull request, for what proves a group in the
 Custom Resources tree (above): the ClusterResourceSets leave that tree with
 their page, and the group `addons.cluster.x-k8s.io` has a proof of its own, the
 entry of the ClusterResourceSetBindings, a kind with no page (SPEC-0014, P2).
+
+Amended by SPEC-0013, in its third pull request, as its "Changes to the approved
+specs" says, for P10: the grammar of `data-capi-opens` has three words more,
+whose buttons are in SPEC-0013, P12, and which the walk judges:
+
+- `machine-health-check`, with `<namespace>/<name>`, on a reference to a
+  MachineHealthCheck from a page of a kind: the page `machine-health-checks`,
+  its parameter `details` at the value, no `cluster`, the title
+  "MachineHealthCheck: <name>";
+- `machine-health-checks`, with the `<namespace>/<name>` of the Cluster, on the
+  door "n MachineHealthChecks" of the details of a Cluster: the page
+  `machine-health-checks`, its parameter `cluster` at the value, no details over
+  its list;
+- `health-check`, with the `<namespace>/<name>` of the check, on the number of
+  its targets and on "and <n> more" in its details: the page `machines`, its
+  parameter `health-check` at the value, no `cluster`, no `owner` and no details
+  over its list.
+
+The word `owner` asks for no `health-check` in the same way. The view of one
+object that the details of a MachineDeployment and of a MachineSet share, and
+their drawer, serve the MachineHealthChecks too, for which a page names no
+template (SPEC-0013, "Notes and deviations").

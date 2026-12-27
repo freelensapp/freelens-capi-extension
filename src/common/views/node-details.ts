@@ -25,27 +25,20 @@
 //    KubeadmControlPlane, whose sections are those of `control-plane-details.ts` (SPEC-0011, P5), nor a
 //    MachineDeployment or a MachineSet, whose sections are those of `machine-deployment-details.ts` and of
 //    `machine-set-details.ts` (SPEC-0009, P7), nor a control plane of another provider, whose sections are those of
-//    `other-control-plane-details.ts` (SPEC-0011, P14).
+//    `other-control-plane-details.ts` (SPEC-0011, P14), nor a MachineHealthCheck, whose sections are those of
+//    `health-check-details.ts` (SPEC-0013, P6).
 // 5. Conditions: each with its weight, its type, its status and its reason as written, the instant of its last
 //    transition, a mark of an older generation, and its message, nested.
 //
-// The pool of an IPAddressClaim and the remediation template of a MachineHealthCheck are text: the tree reads neither,
-// nor the definitions of their kinds (P8, P17). The node of a ClusterClass has no fact of its own: its variables and its
-// patches are in the sections that every view of a class shares, with nothing of them but what SPEC-0012, P1 lists.
+// The pool of an IPAddressClaim is text: the tree does not read it, nor the definition of its kind (P8, P17). The node
+// of a ClusterClass has no fact of its own: its variables and its patches are in the sections that every view of a
+// class shares, with nothing of them but what SPEC-0012, P1 lists.
 
 import { parseTime } from "../parsers/time";
 import { claimAddress, conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
 import { annotationsOf } from "./annotations";
 import { activityCell, conditionOf, healthCell } from "./cluster-cells";
-import {
-  conditionViews,
-  messageLines,
-  noteWords,
-  parsedTimeOf,
-  subjectKindsOf,
-  toneSourceOf,
-  UNREAD_WORDS,
-} from "./cluster-details";
+import { conditionViews, messageLines, noteWords, parsedTimeOf, subjectKindsOf, toneSourceOf } from "./cluster-details";
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
 import { clusterLabelOf } from "./context";
 import { summaryTypeOf } from "./control-plane-cells";
@@ -60,7 +53,6 @@ import {
   controlPlaneTemplateOf,
   isClusterApiKind,
   isKubeadmControlPlane,
-  objectReferenceOf,
 } from "./references";
 import { replicasStatusCell } from "./replica-cells";
 import { addressOf } from "./tree-address";
@@ -82,6 +74,7 @@ import type {
   Issue,
   KubeObjectData,
   MachineDeploymentObject,
+  MachineHealthCheckObject,
   MachineObject,
   MachinePoolObject,
   MachineSetObject,
@@ -227,13 +220,11 @@ export type Fact =
       readonly tooltip?: string;
       readonly deprecated?: boolean;
     }
-  // Nodes of the tree, as links, each with the field that names it, when one does; and the objects that the fact names
-  // and that the tree does not hold, as text, each with why.
+  // Nodes of the tree, as links, each with the field that names it, when one does.
   | {
       readonly name: string;
       readonly form: "links";
       readonly links: readonly (NodeLink & { readonly field?: string })[];
-      readonly texts?: readonly { readonly text: string; readonly why: string }[];
     }
   // A field that the project writes only as true, in the three words of SPEC-0004, P27.
   | { readonly name: string; readonly form: "answer"; readonly answer: Answer; readonly field: string }
@@ -267,6 +258,8 @@ export interface NodeDetails {
   // For the node of a control plane of any provider that the tree read and evaluated, in the same place (SPEC-0011, P5,
   // P14).
   readonly controlPlane?: ControlPlaneOfNode;
+  // For the node of a MachineHealthCheck that the tree read and evaluated, in the same place (SPEC-0013, P6).
+  readonly healthCheck?: MachineHealthCheckOfNode;
   // For the node of a ClusterClass that the tree read and evaluated: its row, whose Clusters are the one of the tree,
   // which the shared sections of its details take (SPEC-0012, P7).
   readonly clusterClass?: ClusterClassRow;
@@ -305,6 +298,18 @@ export interface MachineSetOfNode {
   readonly references: { readonly bootstrap: string | undefined; readonly infrastructure: string | undefined };
   // What the tree computed for the object of another node, its Machines, by its identity.
   readonly statusOf: (node: string) => NodeStatus | undefined;
+}
+
+// The MachineHealthCheck of a node of the tree, for the sections of its details that every view of one shares (SPEC-0013,
+// P6).
+export interface MachineHealthCheckOfNode {
+  // The row of the check, as its page builds one, with what the tree computed for its node, but its outputs of P5, which
+  // the sections compute for the time at which they render, from `context` (`healthCheckRowOfNode`).
+  readonly row: Omit<HealthCheckRow, "outputs">;
+  readonly context: NodeStatus["context"];
+  // The node of the tree of a Machine, and that of another check, by its name; undefined where it holds none.
+  readonly machineNode: (name: string) => string | undefined;
+  readonly checkNode: (name: string) => string | undefined;
 }
 
 // The MachinePool of a node of the tree, for the sections of its details that every view of a MachinePool shares
@@ -1121,6 +1126,43 @@ function machineSetOfNode(
   };
 }
 
+// The MachineHealthCheck of a node, by the same rule (SPEC-0013, P6): its row, whose Machines are those that the tree
+// gave the model for its node, with the nodes of the tree that its sections link to by name.
+function machineHealthCheckOfNode(
+  tree: ClusterTree,
+  node: ObjectNode,
+  status: NodeStatus,
+  conditions: ConditionsResult,
+  inputs: NodeDetailsInputs,
+): MachineHealthCheckOfNode {
+  const { context } = status;
+  const nodeOf = (kind: string) => (name: string) => {
+    const id = addressOf(CORE, kind, name);
+
+    return tree.nodes.has(id) ? id : undefined;
+  };
+
+  return {
+    row: {
+      check: node.object as MachineHealthCheckObject,
+      status: status.status,
+      conditions,
+      pending: status.pending,
+      cluster: { object: tree.root.object as ClusterObject },
+      inputs: {
+        cluster: "given",
+        machines: context.machines === undefined ? "not-read" : "given",
+        healthChecks: context.healthChecks === undefined ? "not-read" : "given",
+        controllers: context.controllers === undefined ? "not-read" : "given",
+      },
+      controllersReadOnce: readOnceAt(inputs.context?.providers),
+    },
+    context,
+    machineNode: nodeOf("Machine"),
+    checkNode: nodeOf("MachineHealthCheck"),
+  };
+}
+
 // Facts (P17)
 
 function namersOf(tree: ClusterTree, node: ObjectNode | ReferenceNode): (NodeLink & { field: string })[] {
@@ -1183,7 +1225,6 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
   const { object } = node;
   const spec = fieldsOf(object.spec);
   const facts: Fact[] = [];
-  const isCore = node.group === CORE;
 
   // A Machine has no fact of its kind here: its version, its provider ID, its Node and the objects that it names are
   // in the sections that every view of a Machine shares (SPEC-0008, P1), which take the place of its facts. Nor has a
@@ -1198,51 +1239,6 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
 
     if (selfLink !== undefined) {
       facts.push({ name: "In Freelens", form: "host", text: `${node.kind} ${node.name}`, selfLink });
-    }
-  }
-  if (isCore && node.kind === "MachineHealthCheck") {
-    const statusFields = fieldsOf(object.status);
-    const names = listOf(statusFields?.targets).flatMap((target) => textOf(target) ?? []);
-    const targets = names.flatMap((name) => {
-      const id = addressOf(CORE, "Machine", name);
-
-      return tree.nodes.has(id) ? [{ node: id, text: `Machine ${name}` }] : [];
-    });
-    // A target that the tree does not hold, a Machine gone since the MachineHealthCheck wrote its targets or one whose
-    // kind could not be read, is text, with why, as the node of a Machine not read would say it (P12).
-    const machines = tree.nodes.get(`kind:${CORE}/Machine`);
-    const why = machines?.form === "kind" ? unreadWords(machines.unread) : UNREAD_WORDS["not-found"];
-    const texts = names
-      .filter((name) => !tree.nodes.has(addressOf(CORE, "Machine", name)))
-      .map((name) => ({ text: `Machine ${name}`, why }));
-    const template = objectReferenceOf(fieldsOf(spec?.remediation)?.templateRef);
-    const remediation = status?.remediation;
-
-    if (names.length > 0) {
-      facts.push({ name: "Targets", form: "links", links: targets, ...(texts.length === 0 ? {} : { texts }) });
-    }
-    facts.push({
-      name: "Counts",
-      form: "list",
-      items: [
-        `Expected Machines: ${countOf(statusFields?.expectedMachines) ?? "N/A"}`,
-        `Healthy: ${countOf(statusFields?.currentHealthy) ?? "N/A"}`,
-        `Remediations allowed: ${countOf(statusFields?.remediationsAllowed) ?? "N/A"}`,
-      ],
-    });
-    facts.push({
-      name: "Remediation",
-      form: "text",
-      text: remediation?.allowed === true ? "Allowed" : remediation?.allowed === false ? "Not allowed" : "Unknown",
-      ...(remediation?.condition?.message === undefined ? {} : { tooltip: remediation.condition.message }),
-    });
-    if (template !== undefined) {
-      facts.push({
-        name: "Remediation template",
-        form: "text",
-        text: `${template.kind} ${template.name}`,
-        tooltip: template.apiGroup,
-      });
     }
   }
   if (node.group === "addons.cluster.x-k8s.io" && node.kind === "ClusterResourceSet") {
@@ -1413,6 +1409,9 @@ export function nodeDetailsOf(
       : {}),
     ...(node.kind === "MachineSet" && evaluated !== undefined
       ? { machineSet: machineSetOfNode(tree, node, evaluated.status, evaluated.conditions, inputs) }
+      : {}),
+    ...(node.kind === "MachineHealthCheck" && evaluated !== undefined
+      ? { healthCheck: machineHealthCheckOfNode(tree, node, evaluated.status, evaluated.conditions, inputs) }
       : {}),
     // Of another group than those above, so by its own test: a KubeadmControlPlane, which has no role, and the control
     // plane of another provider, which the reference of the Cluster gives its own (SPEC-0011, P14).

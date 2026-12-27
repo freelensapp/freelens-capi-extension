@@ -674,22 +674,49 @@ const IP_ADDRESS_READS: readonly ModulePart[] = [
 
 const UNREAD_BY_IP_ADDRESSES = /\bMachineHealthCheck(?:Store)?\b|\bSecrets?\b|["'`](?:secrets|machinehealthchecks)\b/;
 
-// The same rule for the page of the health checks (SPEC-0013, P13): the page, what it takes of `kind-list.tsx`, its drawer
-// with the shell that it takes, and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a
-// list and follow no reference of a Machine or of a pool of Machines; and they name no Secret, no Node, no Pod and no
-// `templateRef`, the reference of a check to the template of its remediation requests, which no view of the spec reads.
+// The same rule for the page of the health checks and for the details of one (SPEC-0013, P13): the page, what it takes
+// of `kind-list.tsx` and of `replica-list.tsx`, its drawer, the view of one check with the modules that it shares with
+// the views of a MachineSet, the part of `page-stores.ts` that names its kinds and that of `cluster-namespace-read.ts`
+// that names those of the read of one check name no KubeadmConfig kind for a list and follow no reference of a Machine
+// or of a pool of Machines; and they name no Secret, no Node, no Pod and no `templateRef`, the reference of a check to
+// the template of its remediation requests, which no view of the spec reads.
 const HEALTH_CHECK_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "machine-health-checks-page-v1beta2.tsx"), references: false },
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "pages", "replica-list.tsx"), references: false },
   { module: join("renderer", "details", "machine-health-check-details-drawer.tsx"), references: false },
-  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "machine-health-check-details.tsx"), references: false },
+  { module: join("renderer", "details", "replica-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "replica-details.tsx"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function machineHealthCheckPageKinds(",
     to: "\n}\n",
     references: false,
   },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const MACHINE_HEALTH_CHECK_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
 ];
+
+// The functions that give those details their data (SPEC-0013, P4, P6, P7) say the name of the template and the words
+// of the Nodes, from the check and from the Machines that they are given, so that they name `templateRef` and a Node.
+// What holds them to P13 is that they read nothing: they import no module of the renderer, whose API and stores are
+// there, and none of the host, so every object that they see was read by one of the parts above; and they name no
+// Secret and no Pod.
+const HEALTH_CHECK_DATA: readonly ModulePart[] = [
+  "health-check-cells.ts",
+  "health-check-details.ts",
+  "health-check-forms.ts",
+  "health-check-targets.ts",
+  "health-check-topology.ts",
+].map((file) => ({ module: join("common", "views", file), references: false }));
+
+const READS_BY_IMPORT = /\bfrom\s*["'][^"']*(?:\/renderer\/|@freelensapp\/)|\b(?:import|require)\s*\(|\bfetch\s*\(/;
+const UNREAD_BY_HEALTH_CHECK_DATA = /\b(?:Secret|Pod)s?\b|["'`](?:secrets|nodes|pods)\b/;
 
 const UNREAD_BY_HEALTH_CHECKS = /\b(?:Secret|Node|Pod)s?\b|["'`](?:secrets|nodes|pods)\b|\btemplateRef\b/;
 
@@ -1194,7 +1221,7 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
       part,
     ]),
   )(
-    "are named for a list nowhere in the page of the health checks, and neither are the Secrets, the Nodes, the Pods and the template of a remediation (SPEC-0013, P13): %s",
+    "are named for a list nowhere in the page of the health checks and in the details of one, and neither are the Secrets, the Nodes, the Pods and the template of a remediation (SPEC-0013, P13): %s",
     (_name, part) => {
       const code = partOf(modules, part as ModulePart);
 
@@ -1213,6 +1240,34 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     "check.spec.remediation?.templateRef",
   ])("sees a read that the page of the health checks never makes: %s", (line) =>
     expect(UNREAD_BY_HEALTH_CHECKS.test(line)).toBe(true),
+  );
+
+  it.each(HEALTH_CHECK_DATA.map((part) => [part.module, part]))(
+    "are read nowhere by the functions of the details of a health check, which import nothing that reads and name no Secret and no Pod (SPEC-0013, P13): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      expect(code).not.toMatch(READS_BY_IMPORT);
+      expect(code).not.toMatch(UNREAD_BY_HEALTH_CHECK_DATA);
+    },
+  );
+
+  it.each([
+    'import { Renderer } from "@freelensapp/extensions";',
+    'import { MachineStore } from "../../renderer/api/machine/machine-v1beta2";',
+    'const { Renderer } = await import("@freelensapp/extensions");',
+    'fetch("/api/v1/nodes")',
+  ])("sees an import and a request that the functions of the details of a health check never make: %s", (line) =>
+    expect(READS_BY_IMPORT.test(line)).toBe(true),
+  );
+
+  it.each(["Renderer.K8sApi.Secret", "podsApi, Pod", 'store("nodes")'])(
+    "sees a kind that the functions of the details of a health check never name: %s",
+    (line) => expect(UNREAD_BY_HEALTH_CHECK_DATA.test(line)).toBe(true),
   );
 
   it.each(

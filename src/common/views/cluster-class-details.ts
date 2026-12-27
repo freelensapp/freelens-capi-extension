@@ -10,10 +10,11 @@
 // the variables and of the patches, with the members beside them, from `variable-names.ts` alone (P1).
 
 import { parseKubernetesVersion } from "../parsers/kubernetes-version";
-import { checksOf, conditionsOf } from "../status/index";
+import { checksOf, conditionsOf, triggerOf } from "../status/index";
 import { classClustersCountOf, countedInEvery, countedWhere, countOfNoun, healthCounts, NAMED } from "./class-clusters";
 import { compareVersions, conditionOf } from "./cluster-cells";
 import { conditionViews, weightTone } from "./cluster-details";
+import { triggerText } from "./health-check-forms";
 import { fieldsOf, groupOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead, refusalLine } from "./read-state";
 import { failuresOf } from "./reference-sections";
@@ -22,7 +23,7 @@ import { gatesOf, templateFieldsOf } from "./replica-sections";
 import { classPatchNamesOf, classVariableNamesOf } from "./variable-names";
 import { CLUSTER_CLASS_DETAIL_WORDS, CLUSTER_CLASS_WORDS, REPLICA_WORDS } from "./words";
 
-import type { KubeObjectData, WeightedCondition } from "../status/index";
+import type { ConditionCheck, KubeObjectData, WeightedCondition } from "../status/index";
 import type { Tone } from "./cluster-cells";
 import type { ConditionView } from "./cluster-details";
 import type { ClusterClassRow, KindObjects } from "./context";
@@ -229,12 +230,14 @@ export interface NamedTemplate {
 
 export interface ClassHealthCheck {
   readonly nodeStartupTimeoutSeconds: number | undefined;
-  readonly nodeConditions: number;
-  readonly machineConditions: number;
+  // Each condition that it looks for, whose text takes the forms of a health check (SPEC-0013, P7).
+  readonly nodeConditions: readonly ConditionCheck[];
+  readonly machineConditions: readonly ConditionCheck[];
   // The expressions that v1.15 adds to a check, which can stand in the place of the two lists.
   readonly expressions: number;
-  // The trigger, each member as written with its name.
-  readonly trigger: readonly string[];
+  // The trigger in the forms of a health check (SPEC-0013, P7), a percentage of no count of targets, since a class has
+  // none; undefined while it is unset.
+  readonly trigger: string | undefined;
   readonly maxInFlight: string | undefined;
   readonly remediation: ClassTemplate | undefined;
 }
@@ -501,18 +504,14 @@ function classHealthCheckOf(part: Fields | undefined): ClassHealthCheck | undefi
 
   const checks = checksOf(healthCheck);
   const remediation = fieldsOf(healthCheck.remediation);
-  const triggerIf = fieldsOf(remediation?.triggerIf);
+  const trigger = triggerOf(fieldsOf(remediation?.triggerIf), undefined);
 
   return {
     nodeStartupTimeoutSeconds: checks.startupSeconds,
-    nodeConditions: checks.nodeConditions.length,
-    machineConditions: checks.machineConditions.length,
+    nodeConditions: checks.nodeConditions,
+    machineConditions: checks.machineConditions,
     expressions: checks.expressions,
-    trigger: ["unhealthyLessThanOrEqualTo", "unhealthyInRange"].flatMap((member) => {
-      const amount = amountOf(triggerIf?.[member]);
-
-      return amount === undefined ? [] : [`${member}: ${amount}`];
-    }),
+    trigger: trigger.form === "percentage" && !trigger.set ? undefined : triggerText(trigger, undefined),
     maxInFlight: amountOf(remediation?.maxInFlight),
     remediation: remediationOf(part),
   };

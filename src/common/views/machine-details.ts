@@ -11,7 +11,8 @@
 // object of a provider by its `selfLink`, a KubeadmConfig by the address of its node with no read of it, and never a
 // target, which the caller gives the component (P1).
 //
-// - Place: the Cluster, the owner from the owner references, the role, and the label of the name of the control plane.
+// - Place: the Cluster, the owner from the owner references, the role, the label of the name of the control plane, and
+//   the health checks that watch the Machine (SPEC-0013, P12).
 // - Node: the Node as the Machine knows it (fact 4), or why it has none, in the words of `NodeReady` (fact 5).
 // - Versions: wanted and reported, with the mark of `UpToDate` (P4).
 // - Certificates, on a control plane Machine alone: the expiry, and the tone from the threshold of its control plane
@@ -32,6 +33,8 @@ import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates
 import { conditionOf } from "./cluster-cells";
 import { conditionViews, messageLines, subjectKindsOf } from "./cluster-details";
 import { inputStateOf } from "./context";
+import { checksWatching } from "./health-check-targets";
+import { topologyHealthCheckOf, topologyPartOf } from "./health-check-topology";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import {
@@ -64,6 +67,7 @@ import type {
   ObjectReferenceView,
   ReferenceSection,
   ReferenceSubject,
+  Refused,
 } from "./reference-sections";
 import type { UnreadReason } from "./references";
 import type { GateName, TaintView } from "./replica-sections";
@@ -138,6 +142,15 @@ export function machineSubjectTarget(owner: OwnerRead, namespace: string, kind: 
     : { form: "text" };
 }
 
+// The health checks whose `status.targets` names a Machine (SPEC-0013, P12), by name, in its namespace, where a check
+// is; none, with whether the topology of its Cluster turns the check of its part off (F9); still loading; or not read,
+// with why.
+export type HealthChecksRead =
+  | { readonly state: "checks"; readonly namespace: string; readonly names: readonly string[] }
+  | { readonly state: "none"; readonly off: boolean }
+  | { readonly state: "pending" }
+  | ({ readonly state: "unread"; readonly why: string } & Refused);
+
 export interface PlaceSection {
   readonly cluster: ClusterPlace;
   readonly owner: OwnerRead;
@@ -145,7 +158,12 @@ export interface PlaceSection {
   // The label `cluster.x-k8s.io/control-plane-name` of a control plane Machine, as written, which may be a hash of
   // the name (fact 3); undefined on a worker and where the label is not set.
   readonly controlPlaneName: string | undefined;
+  readonly healthChecks: HealthChecksRead;
 }
+
+// Why the objects of a kind of the namespace of the Machine are not read, when the namespace filter does not select it.
+const NOT_SELECTED_WHY =
+  "Not read. Its kind is not read in this namespace: it is not selected in the namespace filter.";
 
 // Why the Cluster that owns a stand-alone Machine is not read, from how the row was given its Cluster.
 function clusterOwnerWhy(read: Exclude<MachineClusterInput, object | "pending">, name: string): string {
@@ -193,7 +211,7 @@ function coreOwner(
         state: "unread",
         kind,
         name,
-        why: "Not read. Its kind is not read in this namespace: it is not selected in the namespace filter.",
+        why: NOT_SELECTED_WHY,
         messages: [],
         permission: undefined,
       };
@@ -272,6 +290,49 @@ function ownerRead(index: ContextIndex, row: MachineRow): OwnerRead {
   };
 }
 
+// The health checks of a Machine (SPEC-0013, P12), from those that the view reads for the health of its Machines, with
+// no read of their own. With none, `healthCheck.enabled` of the part of the topology that the labels of the Machine
+// name says whether its Cluster turns the check off (F9), once the view read that Cluster.
+function healthChecksRead(index: ContextIndex, { machine, cluster }: MachineRow): HealthChecksRead {
+  const { reads, healthChecks } = index.objects;
+  const namespace = namespaceOf(machine) ?? "";
+  const unread = (why: string, failures: readonly ReadFailure[] = []): HealthChecksRead => ({
+    state: "unread",
+    why,
+    messages: failures.map((failure) => failure.message),
+    permission: permissionOf("machinehealthchecks", CORE, failures),
+  });
+
+  switch (inputStateOf(reads, healthChecks.key, namespace)) {
+    case "pending":
+      return { state: "pending" };
+    case "not-served":
+      return unread(unreadWhy("not-served"));
+    case "held":
+      return unread(unreadWhy("kind-not-read"), failuresOf(reads, healthChecks.key, namespace));
+    case "not-read":
+      return unread(NOT_SELECTED_WHY);
+    case "given": {
+      const names = checksWatching(
+        { namespace, name: nameOf(machine) ?? "" },
+        index.checksByNamespace.get(namespace) ?? [],
+      ).map((check) => nameOf(check) ?? "");
+
+      if (names.length > 0) return { state: "checks", namespace, names };
+
+      const part = topologyPartOf(metadataOf(machine)?.labels);
+
+      return {
+        state: "none",
+        off:
+          part !== undefined &&
+          typeof cluster === "object" &&
+          topologyHealthCheckOf(cluster.object, part)?.off === true,
+      };
+    }
+  }
+}
+
 function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
   const { machine } = row;
   const role = roleOf(machine);
@@ -282,6 +343,7 @@ function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
     role,
     controlPlaneName:
       role === MACHINE_WORDS.controlPlane ? written(labelOf(machine, CONTROL_PLANE_NAME_LABEL)) : undefined,
+    healthChecks: healthChecksRead(index, row),
   };
 }
 

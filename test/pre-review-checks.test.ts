@@ -958,6 +958,119 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  // The three words that SPEC-0013, P12 brings with the details of a health check.
+  it("hold on the MachineHealthCheck that a button named, at its details on the page of the health checks, and fail on another, on another page, on another parameter, on a filter beside the details and on another title (SPEC-0013, P12)", () => {
+    const address = "freelens-capi-healthy/freelens-capi-healthy-d2lgq";
+    const text = "freelens-capi-healthy-d2lgq";
+    const button = { tag: "button" as const, text, opens: `machine-health-check:${address}` };
+    const check: Opened = {
+      page: "machine-health-checks",
+      params: { details: address, cluster: "", kubeDetails: "" },
+      title: `MachineHealthCheck: ${text}`,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string, filter = "none") =>
+      `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter ${filter}, not the MachineHealthCheck ${address}`;
+
+    expect(openedProblems(WHERE, button, check)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...check, params: { details: address } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...check, page: "machines" })).toEqual([
+      problem("machines", check.title, address),
+    ]);
+    // The check of that name in another namespace: the title alone does not tell it.
+    expect(openedProblems(WHERE, button, { ...check, params: { details: `a/${text}` } })).toEqual([
+      problem("machine-health-checks", check.title, `a/${text}`),
+    ]);
+    expect(openedProblems(WHERE, button, { ...check, params: { cluster: address }, title: "" })).toEqual([
+      problem("machine-health-checks", "", "none", address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...check, params: { details: address, cluster: "a/b" } })).toEqual([
+      problem("machine-health-checks", check.title, address, "a/b"),
+    ]);
+    // The control plane of the Cluster has the name of its check.
+    expect(openedProblems(WHERE, button, { ...check, title: `KubeadmControlPlane: ${text}` })).toEqual([
+      problem("machine-health-checks", `KubeadmControlPlane: ${text}`, address),
+    ]);
+  });
+
+  it("hold on the page of the health checks with the filter by the Cluster that a door named, and fail on another Cluster, on no filter, on another page and on details over the list (SPEC-0013, P12)", () => {
+    const cluster = "freelens-capi-healthy/freelens-capi-healthy";
+    const button = { tag: "button" as const, text: "2 MachineHealthChecks", opens: `machine-health-checks:${cluster}` };
+    const page: Opened = { page: "machine-health-checks", params: { cluster }, title: "", states: [], notFound: 0 };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "2 MachineHealthChecks" opened ${opened} with the filter ${filter} and the details ${details}, not the MachineHealthChecks of the Cluster ${cluster}`;
+
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("machine-health-checks", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([
+      problem("machine-health-checks", "none", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, page: "machines" })).toEqual([
+      problem("machines", cluster, "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("machine-health-checks", cluster, "a/b"),
+    ]);
+  });
+
+  it("hold on the page of the Machines with the filter by the health check that a button named, alone, and fail on another check, on another page, on none and on any other parameter beside it (SPEC-0013, P8, P12)", () => {
+    const check = "freelens-capi-health-check-states/at-the-bound";
+    const button = { tag: "button" as const, text: "3 Machines", opens: `health-check:${check}` };
+    const page: Opened = {
+      page: "machines",
+      params: { "health-check": check, owner: "", cluster: "", details: "", kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, of: string, others = "no other parameter") =>
+      `${WHERE}: the reference "3 Machines" opened ${opened} with the health check ${of} and ${others}, not the targets of the MachineHealthCheck ${check}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "health-check", target: check });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { "health-check": check } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { "health-check": "a/b" } })).toEqual([
+      problem("machines", "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([problem("machines", "none")]);
+    expect(openedProblems(WHERE, button, { ...page, page: "machine-health-checks" })).toEqual([
+      problem("machine-health-checks", check),
+    ]);
+    for (const param of ["owner", "cluster", "details"]) {
+      expect(openedProblems(WHERE, button, { ...page, params: { "health-check": check, [param]: "a/b" } })).toEqual([
+        problem("machines", check, `the parameter ${param}`),
+      ]);
+    }
+  });
+
+  it.each([
+    ["machines:a/b", { cluster: "a/b" }, ""],
+    ["owner:cluster.x-k8s.io/MachineSet/a/b", { owner: "cluster.x-k8s.io/MachineSet/a/b" }, ""],
+    ["machine:a/b", { details: "a/b" }, "Machine: b"],
+  ])(
+    "fail on the filter by a health check left on the page of the Machines by %s, which names none (SPEC-0013, P8)",
+    (opens, params, title) => {
+      const button = { tag: "button" as const, text: "a button", opens };
+      const page: Opened = {
+        page: "machines",
+        params: { ...params, "health-check": "" } as Record<string, string>,
+        title,
+        states: [],
+        notFound: 0,
+      };
+
+      expect(openedProblems(WHERE, button, page)).toEqual([]);
+
+      const problems = openedProblems(WHERE, button, { ...page, params: { ...page.params, "health-check": "a/c" } });
+
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(" and the health check a/c, not the ");
+    },
+  );
+
   it("hold on the page of the Machines with the filter by a control plane as by any owner (SPEC-0011, P11)", () => {
     const owner = "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy/freelens-capi-healthy-d2lgq";
     const button = { tag: "button" as const, text: "1 Machine: 1 Healthy", opens: `owner:${owner}` };

@@ -693,15 +693,23 @@ function machinesLinksOf(
 }
 
 // The pages that the details of a Cluster open with the filter by it, by their ids (`src/renderer/pages/page-ids.ts`).
-export type ListPage = "machines" | "machine-deployments" | "machine-sets" | "machine-pools";
+export type ListPage = "machines" | "machine-deployments" | "machine-sets" | "machine-pools" | "machine-health-checks";
 
 // The kinds whose objects have a door in the Workers, in the order of the doors after the link to the Machines
-// (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the page of each, the kind and its plural, for the
-// words, and its objects among those that the view read.
+// (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"; SPEC-0013, P12): the page of each, the kind and its
+// plural, for the words, and its objects among those that the view read.
 const DOOR_KINDS = [
   { page: "machine-deployments", kind: "MachineDeployment", noun: "MachineDeployments", objects: "machineDeployments" },
   { page: "machine-sets", kind: "MachineSet", noun: "MachineSets", objects: "machineSets" },
   { page: "machine-pools", kind: "MachinePool", noun: "MachinePools", objects: "machinePools" },
+  // The check of the control plane too, which `spec.clusterName` tells and not a part (SPEC-0013, P12; decided while
+  // implementing under the delegation for M2).
+  {
+    page: "machine-health-checks",
+    kind: "MachineHealthCheck",
+    noun: "MachineHealthChecks",
+    objects: "healthChecks",
+  },
 ] as const;
 
 // A door of the Workers to the page of a kind with the filter by the Cluster: the page, the kind and its plural, the

@@ -46,6 +46,7 @@ import { readFailuresOf } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { clusterClassRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
+import { conditionCheckText } from "../../common/views/health-check-forms";
 import { nextChangeOf } from "../../common/views/next-change";
 import { clusterClassStatusSection } from "../../common/views/node-details";
 import { metadataOf, textOf, versionOf } from "../../common/views/objects";
@@ -385,7 +386,8 @@ function InfrastructureView({
   );
 }
 
-// What the class says of the health check of a part, its trigger and its limit as written.
+// What the class says of the health check of a part (SPEC-0012, "The details", 6): its conditions, counted and one line
+// for each, and its trigger, in the forms of a health check (SPEC-0013, P7), and its limit as written.
 function HealthCheckRow({
   id,
   healthCheck,
@@ -398,14 +400,18 @@ function HealthCheckRow({
   if (healthCheck === undefined) return null;
 
   const { nodeStartupTimeoutSeconds: startup, trigger, maxInFlight, remediation } = healthCheck;
+  const lines = (checks: ClassHealthCheck["nodeConditions"]) =>
+    checks.map((check, index) => <div key={index}>{conditionCheckText(check, duration)}</div>);
 
   return (
     <Row id={id} name={WORDS.healthCheck}>
       {startup === undefined ? null : <div>{`${WORDS.nodeStartupTimeout}: ${duration(startup * 1000)}`}</div>}
-      <div>{`${WORDS.nodeConditions}: ${healthCheck.nodeConditions}`}</div>
-      <div>{`${WORDS.machineConditions}: ${healthCheck.machineConditions}`}</div>
+      <div>{`${WORDS.nodeConditions}: ${healthCheck.nodeConditions.length}`}</div>
+      {lines(healthCheck.nodeConditions)}
+      <div>{`${WORDS.machineConditions}: ${healthCheck.machineConditions.length}`}</div>
+      {lines(healthCheck.machineConditions)}
       {healthCheck.expressions === 0 ? null : <div>{`${WORDS.expressions}: ${healthCheck.expressions}`}</div>}
-      {trigger.length === 0 ? null : <div>{`${WORDS.trigger}: ${trigger.join(", ")}`}</div>}
+      {trigger === undefined ? null : <div>{`${WORDS.trigger}: ${trigger}`}</div>}
       {maxInFlight === undefined ? null : <div>{`${WORDS.maxInFlight}: ${maxInFlight}`}</div>}
       {remediation === undefined ? null : (
         <div>

@@ -275,7 +275,7 @@ describe("the sections of the details of a ClusterClass (SPEC-0012, The details 
       ),
       "Labels: example.com/tier=control-plane",
       "Annotations: example.com/maintenance-window=weekend",
-      "Health check: Node startup timeout: 10mNode conditions: 2Machine conditions: 2Trigger: unhealthyLessThanOrEqualTo: 1",
+      "Health check: Node startup timeout: 10mNode conditions: 2Ready Unknown for more than 5mReady False for more than 5mMachine conditions: 2NodeReady Unknown for more than 5mNodeReady False for more than 5mTrigger: at most 1 not healthy",
     ]);
     expect(rows("gates")).toEqual([
       "Conditions: example.com/BackupsReady, polarity PositiveA Cluster with a list of its own does not take these.",
@@ -300,6 +300,19 @@ describe("the sections of the details of a ClusterClass (SPEC-0012, The details 
       expect(document.body.textContent).not.toContain(message);
       expect(document.body.textContent).not.toContain(expression);
     }
+  });
+
+  it("show no free text that a condition or a limit of a health check holds (SPEC-0013, P7)", () => {
+    page((clusterClass) => {
+      clusterClass.spec.controlPlane.healthCheck = {
+        checks: { unhealthyNodeConditions: [{ type: "never shown", status: "never shown", timeoutSeconds: 60 }] },
+        remediation: { triggerIf: { unhealthyLessThanOrEqualTo: "never shown" } },
+      };
+    });
+    expect(rows("controlPlane").at(-1)).toBe(
+      "Health check: Node conditions: 1not shown: not a condition type not shown: not a condition status for more than 60sMachine conditions: 0Trigger: not shown: not a number or a percentage",
+    );
+    expect(document.body.textContent).not.toContain("never shown");
   });
 
   it("show one group of rows for each class of workers, titled by its kind and its name, with the rows that the type of its kind can have", () => {
@@ -334,12 +347,12 @@ describe("the sections of the details of a ClusterClass (SPEC-0012, The details 
     expect(rowsOf(groups[0]).slice(-4)).toEqual([
       "Deletion order: Oldest",
       "Strategy: RollingUpdate, max surge 1, max unavailable 0",
-      "Health check: Node startup timeout: 10mNode conditions: 2Machine conditions: 2Trigger: unhealthyLessThanOrEqualTo: 50%maxInFlight: 1",
+      "Health check: Node startup timeout: 10mNode conditions: 2Ready Unknown for more than 5mReady False for more than 5mMachine conditions: 2NodeReady Unknown for more than 5mNodeReady False for more than 5mTrigger: at most 50% not healthymaxInFlight: 1",
       "Used by: 1 MachineDeployment of 1 Cluster",
     ]);
     expect(rowsOf(groups[1]).slice(-3, -1)).toEqual([
       "Strategy: OnDelete",
-      "Health check: Node startup timeout: 10mNode conditions: 2Machine conditions: 2Trigger: unhealthyInRange: [0-2]maxInFlight: 20%Remediation template: RebootRemediationTemplate topology-full-batch-worker-remediation",
+      "Health check: Node startup timeout: 10mNode conditions: 2Ready Unknown for more than 5mReady False for more than 5mMachine conditions: 2NodeReady Unknown for more than 5mNodeReady False for more than 5mTrigger: from 0 to 2 not healthymaxInFlight: 20%Remediation template: RebootRemediationTemplate topology-full-batch-worker-remediation",
     ]);
     // A MachinePool class has its failure domains, and neither gates, nor a strategy, nor a health check.
     expect(names[2]).toEqual([

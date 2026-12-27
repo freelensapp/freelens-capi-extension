@@ -519,10 +519,16 @@ describe("the parts of a class (SPEC-0012, The details of a ClusterClass, 5 to 8
     });
     expect(controlPlane?.healthCheck).toEqual({
       nodeStartupTimeoutSeconds: 600,
-      nodeConditions: 2,
-      machineConditions: 2,
+      nodeConditions: [
+        { type: "Ready", status: "Unknown", seconds: 300 },
+        { type: "Ready", status: "False", seconds: 300 },
+      ],
+      machineConditions: [
+        { type: "NodeReady", status: "Unknown", seconds: 300 },
+        { type: "NodeReady", status: "False", seconds: 300 },
+      ],
       expressions: 0,
-      trigger: ["unhealthyLessThanOrEqualTo: 1"],
+      trigger: "at most 1 not healthy",
       maxInFlight: undefined,
       remediation: undefined,
     });
@@ -533,9 +539,29 @@ describe("the parts of a class (SPEC-0012, The details of a ClusterClass, 5 to 8
       change: () => ofKind<KubeObjectData>(fixtureSet("machine-pools"), "ClusterClass")[0],
     });
 
-    expect(controlPlane?.healthCheck).toMatchObject({ nodeConditions: 0, machineConditions: 0, expressions: 2 });
+    expect(controlPlane?.healthCheck).toMatchObject({ nodeConditions: [], machineConditions: [], expressions: 2 });
     // Its class of MachineDeployments keeps the lists.
-    expect(workers[0].healthCheck).toMatchObject({ nodeConditions: 2, machineConditions: 2, expressions: 0 });
+    expect(workers[0].healthCheck).toMatchObject({
+      nodeConditions: [{ type: "Ready" }, { type: "Ready" }],
+      machineConditions: [{ type: "NodeReady" }, { type: "NodeReady" }],
+      expressions: 0,
+    });
+  });
+
+  it("say the trigger of a health check in the forms of a MachineHealthCheck, with no count of targets, and none while it is unset (SPEC-0013, P7)", () => {
+    const triggerOfPart = (remediation: object | undefined) =>
+      detailsOf({ change: (each) => withSpec(each, { controlPlane: { healthCheck: { remediation } } }) }).controlPlane
+        ?.healthCheck?.trigger;
+
+    expect(triggerOfPart({ triggerIf: { unhealthyLessThanOrEqualTo: "40%" } })).toBe("at most 40% not healthy");
+    // The range goes first, as the project reads the two (SPEC-0013, F6).
+    expect(triggerOfPart({ triggerIf: { unhealthyLessThanOrEqualTo: 2, unhealthyInRange: "[1-3]" } })).toBe(
+      "from 1 to 3 not healthy",
+    );
+    expect(triggerOfPart({ triggerIf: { unhealthyLessThanOrEqualTo: "never-shown" } })).toBe(
+      "not shown: not a number or a percentage",
+    );
+    for (const unset of [undefined, {}, { triggerIf: {} }]) expect(triggerOfPart(unset)).toBeUndefined();
   });
 
   it("count in a health check what the model reads of a MachineHealthCheck, with no entry that it cannot read (SPEC-0013, P5)", () => {
@@ -552,8 +578,8 @@ describe("the parts of a class (SPEC-0012, The details of a ClusterClass, 5 to 8
 
     expect(controlPlane?.healthCheck).toMatchObject({
       nodeStartupTimeoutSeconds: 600,
-      nodeConditions: 1,
-      machineConditions: 1,
+      nodeConditions: [{ type: "Ready", status: "False", seconds: 300 }],
+      machineConditions: [{ type: "NodeReady", status: "False", seconds: 300 }],
       expressions: 0,
     });
   });
@@ -584,14 +610,14 @@ describe("the parts of a class (SPEC-0012, The details of a ClusterClass, 5 to 8
       nameTemplate: "{{ .cluster.name }}-{{ .machineDeployment.topologyName }}-{{ .random }}",
       deletionOrder: "Oldest",
       strategy: said("RollingUpdate, max surge 1, max unavailable 0", ROLLING_UPDATE_NOTE),
-      healthCheck: { trigger: ["unhealthyLessThanOrEqualTo: 50%"], maxInFlight: "1" },
+      healthCheck: { trigger: "at most 50% not healthy", maxInFlight: "1" },
     });
     expect(batch).toMatchObject({
       name: "batch-worker",
       deletionOrder: "Newest",
       strategy: said("OnDelete", "A Machine is replaced only once it is deleted."),
       healthCheck: {
-        trigger: ["unhealthyInRange: [0-2]"],
+        trigger: "from 0 to 2 not healthy",
         maxInFlight: "20%",
         remediation: { kind: "RebootRemediationTemplate", apiVersion: "remediation.example.com/v1" },
       },

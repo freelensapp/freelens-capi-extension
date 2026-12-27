@@ -103,6 +103,8 @@ const MACHINE_KINDS: Readonly<Record<string, ProviderKind>> = {
 
 interface Setup {
   readonly now?: number;
+  // The namespaces that the view reads, instead of those of the objects.
+  readonly namespaces?: readonly string[];
   // The kinds whose load has not ended.
   readonly pending?: readonly string[];
   // The kinds refused in every namespace of their load, held back (SPEC-0004, P25).
@@ -166,7 +168,7 @@ function detailsOf(states: readonly string[], name: string, setup: Setup = {}): 
     .flatMap((state) => fixtureSet(state))
     .filter((object) => !(setup.without?.(object) ?? false))
     .map(setup.change ?? ((object) => object));
-  const namespaces = [...new Set(objects.map((object) => object.metadata.namespace ?? ""))];
+  const namespaces = [...(setup.namespaces ?? new Set(objects.map((object) => object.metadata.namespace ?? "")))];
   const events: ReadEvent[] = [{ type: "filter-changed", namespaces, selectedAll: false }];
 
   [...CORE_KINDS, ...Object.keys(CONTROL_PLANE_KINDS), ...Object.keys(MACHINE_KINDS)].forEach((kind, id) => {
@@ -663,6 +665,74 @@ describe("the Certificates section (SPEC-0008, The details 6; P5; fact 8)", () =
       expiresAt: { state: "unavailable" },
       tone: undefined,
       why: "The project wrote a time that is not valid.",
+    });
+  });
+});
+
+describe("the health checks that watch a Machine (SPEC-0013, P12)", () => {
+  const STATES_SET = "health-check-states";
+  const worker = (suffix: string) => `freelens-capi-${STATES_SET}-workers-${suffix}`;
+  const checksOf = (states: readonly string[], name: string, setup: Setup = {}) =>
+    detailsOf(states, name, setup).place.healthChecks;
+
+  it("are those whose status.targets names it, by name, one and several, and never by their selector", () => {
+    expect(checksOf(["healthy"], WORKER)).toEqual({
+      state: "checks",
+      namespace: HEALTHY,
+      names: ["freelens-capi-healthy-md-0-m9x7h"],
+    });
+    expect(checksOf(["healthy"], CONTROL_PLANE)).toMatchObject({ names: [KUBEADM_CONTROL_PLANE] });
+    expect(checksOf([STATES_SET], worker("c7fpx"))).toMatchObject({ names: ["at-the-bound", "external"] });
+    // The labels of a selector, and the annotation by which the controller leaves the Machine out of the targets.
+    expect(checksOf([STATES_SET], worker("h8wqj"))).toEqual({ state: "none", off: false });
+  });
+
+  it("are none of another namespace that names a Machine of that name", () => {
+    const elsewhere = (object: KubeObject): KubeObject =>
+      object.kind === "MachineHealthCheck" ? withMetadata(object, { namespace: "another" }) : object;
+
+    expect(checksOf(["healthy"], WORKER, { change: elsewhere })).toEqual({ state: "none", off: false });
+  });
+
+  it("are none that the topology turned off, on the control plane and on the workers of the set of SPEC-0008, P9, and just none when the part does not say so (F9)", () => {
+    for (const name of [certificatesSoon, outdated, nodeGone]) {
+      expect(checksOf([P9], name)).toEqual({ state: "none", off: true });
+    }
+
+    const on = changing("Cluster", MACHINE_STATES.cluster, (cluster) => {
+      const { topology } = cluster.spec as { topology: Record<string, object> };
+
+      return withSpec(cluster, {
+        topology: { ...topology, controlPlane: { ...topology.controlPlane, healthCheck: undefined } },
+      });
+    });
+
+    // Each part by itself: the control plane says nothing, the MachineDeployment is still off.
+    expect(checksOf([P9], certificatesSoon, { change: on })).toEqual({ state: "none", off: false });
+    expect(checksOf([P9], nodeGone, { change: on })).toEqual({ state: "none", off: true });
+  });
+
+  it("are none, with no cause, while the Cluster was not read", () => {
+    expect(checksOf([P9], nodeGone, { held: ["Cluster"] })).toEqual({ state: "none", off: false });
+    expect(checksOf([P9], nodeGone, { pending: ["Cluster"] })).toEqual({ state: "none", off: false });
+  });
+
+  it("are not told while the checks load, and once they were refused, with the answer and the permission", () => {
+    expect(checksOf(["healthy"], WORKER, { pending: ["MachineHealthCheck"] })).toEqual({ state: "pending" });
+    expect(checksOf(["healthy"], WORKER, { held: ["MachineHealthCheck"] })).toEqual({
+      state: "unread",
+      why: `Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+      messages: ["MachineHealthCheck is forbidden"],
+      permission: "get, list and watch on machinehealthchecks of cluster.x-k8s.io",
+    });
+  });
+
+  it("are not told in a namespace that the view does not read, and never said to be none", () => {
+    expect(checksOf(["healthy"], WORKER, { namespaces: ["another"] })).toEqual({
+      state: "unread",
+      why: expect.stringMatching(/^Not read\. .*namespace/),
+      messages: [],
+      permission: undefined,
     });
   });
 });

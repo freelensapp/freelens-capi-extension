@@ -67,7 +67,7 @@ import type { KubeObjectData, StatusContext } from "./types";
 
 export { appliedToClustersOf } from "./add-ons";
 export { readContractReady, readyFieldsOf } from "./contract";
-export { checksOf } from "./health-checks";
+export { checksOf, triggerOf } from "./health-checks";
 export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
 export { CONTROL_PLANE_LABEL } from "./machines";
 

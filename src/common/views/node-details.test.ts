@@ -82,12 +82,12 @@ import type { ResolvedReference } from "./references";
 // owners as links to their nodes, and an owner that the tree does not hold as text; the subjects of a message as links
 // to their nodes, whatever the number of their kind; the templates of an object as links to their rows; the phase with
 // its remark for a Machine and a MachinePool, and with none for a MachineDeployment; the pool of a claim as text with
-// its role, and the remediation template of a MachineHealthCheck as text; the reason of an object under the row of an
+// its role; the reason of an object under the row of an
 // owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
 // presence alone they say; and the names of the variables and of the patches of the class, with none of their values.
 // And those of a MachinePool, whose sections are those that every view of one shares (SPEC-0010, P1): what its node
 // gives them, and its Status section; and those of a KubeadmControlPlane, of a MachineDeployment and of a MachineSet, by
-// the same rule (SPEC-0011, P5; SPEC-0009, P7). Last, the activities of a KubeadmControlPlaneTemplate, which is no node
+// the same rule (SPEC-0011, P5; SPEC-0009, P7), as is that of a MachineHealthCheck (SPEC-0013, P6). Last, the activities of a KubeadmControlPlaneTemplate, which is no node
 // of the tree (SPEC-0011, P13). A value that the fixtures do not hold is written by the case into a copy of a fixture,
 // which the case says.
 
@@ -226,11 +226,13 @@ describe("the read of the providers in the details of a node (SPEC-0006, P20)", 
 describe("the sections of the details of a node (P17)", () => {
   const view = stateView("healthy");
 
-  it("of an object read: its metadata, its place, its status, its facts and its conditions", () => {
+  it("of a MachineHealthCheck read: its metadata, its place, its status and its conditions, no fact of its kind, and what the sections that every view of one shares take (SPEC-0013, P6)", () => {
     const details = detailsOf(view, "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-healthy-md-0-m9x7h");
 
     expect(details.title).toBe("MachineHealthCheck: freelens-capi-healthy-md-0-m9x7h");
-    expect(sections(details)).toEqual(["metadata", "place", "status", "facts", "conditions"]);
+    expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+    expect(details.facts).toEqual([]);
+    expect(details.healthCheck).toBeDefined();
     expect(details.metadata?.namespace).toBe(HEALTHY);
     // No node but that of a Machine carries what the shared sections of a Machine take (SPEC-0008, P1).
     expect(details.machine).toBeUndefined();
@@ -1526,74 +1528,54 @@ describe("the facts of each kind (P17)", () => {
     expect(detailsOf(linked, machine(WORKER)).facts.some((fact) => fact.form === "host")).toBe(false);
   });
 
-  it("of a MachineHealthCheck: its targets as links, its counts, its mark of remediation, and its remediation template as text", () => {
+  it("of a MachineHealthCheck: none, and the row of its sections with the nodes of the tree that they link to (SPEC-0013, P6)", () => {
     const objects = setOf("healthy");
+    const id = "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-healthy-md-0-m9x7h";
     const check = named(objects, "MachineHealthCheck", "freelens-capi-healthy-md-0-m9x7h");
+    const of = (options: TreeSourceOptions = {}) => {
+      const { facts, healthCheck } = detailsOf(viewOf(objects, HEALTHY, options), id);
 
-    check.spec.remediation = {
-      ...check.spec.remediation,
-      templateRef: { apiVersion: "remediation.example.test/v1alpha1", kind: "ExampleRemediationTemplate", name: "fix" },
+      if (healthCheck === undefined) throw new Error("The node has no MachineHealthCheck");
+      expect(facts).toEqual([]);
+      return healthCheck;
     };
+    const { row, context, machineNode, checkNode } = of();
 
-    const details = detailsOf(
-      viewOf(objects, HEALTHY),
-      "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-healthy-md-0-m9x7h",
-    );
+    expect(row).toMatchObject({
+      check: { metadata: { name: check.metadata.name } },
+      pending: false,
+      cluster: { object: { kind: "Cluster", metadata: { name: HEALTHY } } },
+      inputs: { cluster: "given", machines: "given", healthChecks: "given" },
+    });
+    expect(row.status.health).toMatchObject({ health: "Healthy" });
+    expect(row.conditions.state).toBe("read");
+    // The Machines that the tree gave the model for the node, for the outputs of its sections.
+    expect(context.machines?.map((each) => each.metadata.name).toSorted()).toEqual(check.status.targets);
+    expect(machineNode(WORKER)).toBe(machine(WORKER));
+    expect(checkNode(check.metadata.name)).toBe(id);
+    // A Machine gone since the check wrote its targets, and a name of the other kind.
+    expect(machineNode("freelens-capi-healthy-gone")).toBeUndefined();
+    expect(checkNode(WORKER)).toBeUndefined();
 
-    expect(factOf(details, "Targets")).toEqual({
-      name: "Targets",
-      form: "links",
-      links: [
-        { node: machine(WORKER), text: `Machine ${WORKER}` },
-        {
-          node: machine("freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9"),
-          text: "Machine freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9",
-        },
-      ],
-    });
-    expect(factOf(details, "Remediation")).toMatchObject({ form: "text", text: "Allowed" });
-    expect(factOf(details, "Remediation template")).toEqual({
-      name: "Remediation template",
-      form: "text",
-      text: "ExampleRemediationTemplate fix",
-      tooltip: "remediation.example.test",
-    });
+    // The Machines refused: the model was not given them, and the rows that own the KubeadmConfigs hold their nodes.
+    const refused = of({ failures: { "cluster.x-k8s.io/Machine": [REFUSED] } });
+
+    expect(refused.row.inputs.machines).toBe("not-read");
+    expect(refused.machineNode(WORKER)).toBe(machine(WORKER));
   });
 
-  it("of a MachineHealthCheck: a target that the tree does not hold as text, with why, a Machine gone or one whose kind could not be read", () => {
-    // healthy, its MachineHealthCheck of the workers naming a Machine gone since it wrote its targets, as the case writes it.
-    const objects = setOf("healthy");
-    const check = named(objects, "MachineHealthCheck", "freelens-capi-healthy-md-0-m9x7h");
+  it("of a MachineHealthCheck alone: no other node has what its sections take, nor one whose status still loads", () => {
+    const view = stateView("healthy");
     const id = "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-healthy-md-0-m9x7h";
 
-    check.status.targets = [...check.status.targets, "freelens-capi-healthy-gone"];
+    for (const each of view.tree.nodes.values()) {
+      if (each.form !== "object" || each.id === view.tree.root.id) continue;
+      expect(detailsOf(view, each.id).healthCheck !== undefined, each.id).toBe(each.kind === "MachineHealthCheck");
+    }
 
-    expect(factOf(detailsOf(viewOf(objects, HEALTHY), id), "Targets")).toEqual({
-      name: "Targets",
-      form: "links",
-      links: [
-        { node: machine(WORKER), text: `Machine ${WORKER}` },
-        {
-          node: machine("freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9"),
-          text: "Machine freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9",
-        },
-      ],
-      texts: [
-        { text: "Machine freelens-capi-healthy-gone", why: "No such object is in the namespace of the Cluster." },
-      ],
-    });
+    const node = view.tree.nodes.get(id) as ObjectNode;
 
-    // The Machines refused: the rows of the Machines that own the KubeadmConfigs hold the others.
-    const refused = viewOf(objects, HEALTHY, { failures: { "cluster.x-k8s.io/Machine": [REFUSED] } });
-
-    expect(factOf(detailsOf(refused, id), "Targets")).toMatchObject({
-      texts: [
-        {
-          text: "Machine freelens-capi-healthy-gone",
-          why: "Not read. Its kind could not be read in the namespace of the Cluster.",
-        },
-      ],
-    });
+    expect(nodeDetailsOf(view.tree, node, { status: undefined, conditions: undefined }).healthCheck).toBeUndefined();
   });
 
   it("of a ClusterResourceSet: its selector as text and what it applied to this Cluster", () => {

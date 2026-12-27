@@ -892,3 +892,119 @@ Decided while implementing the second pull request, under the delegation for M2:
   and the tooltip of its cell carries it. The bases add up to 63.15em, for the
   63.3em of a window 1280 px wide, and the minimums to 44.4em, for the 44.4em of
   one 1016 px wide.
+
+Decided while implementing the third pull request, under the delegation for M2:
+
+- **The three groups of P4** are written with this pull request, in
+  `src/common/views/health-check-targets.ts`: the first two needed none of them.
+  A target is found by its name and its namespace alone, so one that lost the
+  label of its Cluster, or that carries an annotation of F1, is still a target.
+  A selector that is not valid gives neither Skipped nor Not yet in, and leaves
+  the targets.
+- **A target with no Machine** is text with why under Watched. With the Machines
+  not read, the page and the panel name no target and say "Not read." with the
+  permission, while the tree keeps each name, since its row Watched is made of
+  the names.
+- **The row Health checks of a Machine** (P12) is on the page and in the panel.
+  In the tree the section Place is that of the node (SPEC-0008, P1), and does
+  not gain it.
+- **"also watched by" and the row Health checks** follow `status.targets`, as
+  P12 says, and never the selector. In the tree another check is a link to its
+  node, or text.
+- **The outputs of P5 in the tree** are computed when its section is drawn, with
+  the clock of the section: the tree computes its nodes again at the times of
+  the status alone, and a time of Next would stay ahead after it had passed.
+- **Waiting** has the words that the first pull request proposed, true on both
+  releases. Under Next, a note counts the `unhealthyExpressions`, which the
+  extension does not evaluate; section Checks counts them too, and shows none.
+- **A count of 1** has its words in the singular, in the list too, as "1 of 3
+  targets is not healthy" and "1 target already marked is not held back by
+  this".
+- **The health check of a class** has no count of targets, so its percentage
+  reads "at most 40% not healthy", and a trigger that is unset has no row, as
+  before. In a MachineHealthCheck it reads "no limit (100%)" (P7).
+- **The filter by a check** (P8) is `src/common/views/object-filter.ts`, a table
+  that the drain rules join with a row, with the words of the filter by owner.
+  The filters by Cluster, by owner and by check hold together.
+- **The door "n MachineHealthChecks"** (P12) is in the row "List" of the
+  Workers, after that of the MachinePools, and is left out at 0. It counts the
+  check of the control plane too, so a Cluster whose only check is that one has
+  the section for the door.
+- **The view of one object** that the MachineDeployments and the MachineSets
+  share (`replica-details.tsx`, `replica-details-drawer.tsx`; SPEC-0009, P7)
+  serves this kind, which names no template to read.
+- **The path of Set by** (P6, 3) names a MachineDeployment as
+  `spec.topology.workers.machineDeployments[name=<name>].healthCheck`, not by
+  its index, which changes when the list does.
+- **A range that ends before it begins** is of the form of P7, so the row
+  Trigger shows it as it is written, and Held back says that remediation never
+  starts. So is one with an end above 32 bits, which the project cannot read:
+  Held back then says that the limit is not valid. The output of P5 for a
+  trigger that is not valid says which of its two members it is, and holds the
+  two numbers of such a range.
+- **The line on the targets already marked** (P5) is left out also with the
+  Cluster not read, since a pause of it, which stops the owners too, is then not
+  known. While the Clusters load, Held back does not say that the Cluster was
+  not read.
+- **A check with no status** has no section Unhealthy targets, since no pass has
+  judged a Machine; Unhealthy reads N/A, as in the list. While the Machines are
+  not read, the section and the row say why, whatever the status holds.
+- **Set by** (P6, 3) reads "Not found." for a Cluster that is not in a namespace
+  that was read. A check with the label of F9 whose selector names no part,
+  which no topology writes, has the words of the other kinds, "managed by the
+  topology of its Cluster", in the row Topology, and no row Set by.
+- **A selector that is not valid** (P7) reads "not shown: not a valid selector",
+  for which the spec had no words.
+- **The Machines not read** are said once with the answer of the cluster, in the
+  row Unhealthy, and again in the section Unhealthy targets. The rows Waiting,
+  Next, Skipped and Not yet in read "Not read.", with why and the permission in
+  the tooltip. The note of Waiting on the limit is in its tooltip too.
+- **A target that the tree does not hold**, though its Machine was read, as one
+  that lost the label of its Cluster, reads "No such object is in the tree of the
+  Cluster." With the Machines refused, a target is still a link when another
+  object of the tree names that Machine, whose node says why it was not read.
+- **The words in the place of the rows** under several filters (P8) are those of
+  the Cluster first, then of the owner, then of the check, each once the one
+  before could give a row. With no row, while the checks load or are held back,
+  the header shows no count of 0. A cluster that serves no MachineHealthChecks
+  has none, so the page says that the check has no Machine, as the filter by a
+  MachineDeployment does where no MachineSet is served.
+- **The condition of a line of Next** takes the forms of P7 too, since its type
+  is what the user wrote in the check.
+- **The words of By and of a request** (P6, 5 and 6) take the lines that they
+  need. Each holds names of any length, and the host cuts a text with a tooltip
+  at the end of its line.
+- **A trigger that is not valid** ends each pass before a verdict is written
+  (F6), so a count of 0 would say of a target past its timeout that nothing is
+  unhealthy. While `currentHealthy` leaves a target that is not healthy and no
+  target has a verdict that is `False`, Unhealthy reads N/A in the list (P2) and
+  in the details (P6, 4), "the check fails before it writes a verdict", and the
+  section Unhealthy targets (P6, 5) "No verdict: the check fails before it writes
+  one." in the place of "No target is unhealthy." With every target healthy, 0
+  and that sentence stay.
+- **The line on the targets already marked** (P5) is left out also while the
+  workload cluster cannot be reached, which corrects the condition that P5 gives
+  it: that cause holds back more than the check. The pass of a
+  KubeadmControlPlane ends in an error before it remediates
+  (`cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:508`,
+  `:539`, `:1126`; at v1.14.4 `:486`, `:515`, `:1068`). A MachineSet still
+  deletes a marked Machine, but the drain of its Node needs a client of the
+  workload cluster
+  (`cluster-api-v1.15.1:core/reconcilers/machine/machine_controller.go:895-898`),
+  so the line would promise too much there too.
+- **The row Next without the Cluster** (P6, 4) reads "Not read.", or "Not
+  found.", with why in the tooltip, and the spinner while the Clusters load,
+  since the model then does not know what can be next, which is not that nothing
+  is. It is left out as before when every target is unhealthy already, or there
+  is none, and when the check judges no target whatever its Cluster says: its
+  trigger is not valid, or its own annotation pauses it. The states above did
+  not name this row for the Clusters refused.
+- **The check of "Safety"** keeps, for the modules that read the cluster for
+  these views, the rule that they name no remediation template and no Node. The
+  modules of the texts of the details must name both, to say what is not read,
+  so they have another: they name no Secret and no Pod, and import nothing that
+  makes a read.
+
+Not checked in this pull request: the details in Freelens, whose sessions are
+the fifth, so whether the panel repeats a column that the host prints from the
+definition of the kind.
