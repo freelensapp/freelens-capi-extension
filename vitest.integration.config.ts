@@ -83,6 +83,11 @@ export const CLUSTER_CLASSES_SESSIONS = ["integration/__tests__/cluster-classes.
 // vitest.integration-events.config.ts: it reads no state of the fixtures.
 export const EVENTS_SESSIONS = ["integration/__tests__/events.tests.ts"];
 
+// The session of the ClusterResourceSets (SPEC-0014, "Tests", "In Freelens"), which runs on the cluster of the definitions
+// in a step of its own of the full scope of the integration workflow, after that of the events, through
+// vitest.integration-cluster-resource-sets.config.ts: it reads no state of the fixtures either.
+export const CLUSTER_RESOURCE_SETS_SESSIONS = ["integration/__tests__/cluster-resource-sets.tests.ts"];
+
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
 // it runs first, in the order that Vitest gives the others (SPEC-0006, "Notes and deviations", the fourth pull request).
@@ -109,6 +114,7 @@ export default defineConfig({
       ...MACHINE_POOLS_SESSIONS,
       ...CLUSTER_CLASSES_SESSIONS,
       ...EVENTS_SESSIONS,
+      ...CLUSTER_RESOURCE_SETS_SESSIONS,
     ],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.

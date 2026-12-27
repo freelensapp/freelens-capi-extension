@@ -172,6 +172,11 @@ const CLUSTER_CLASSES: ListOf = {
   name: "capi-class-name",
   drawer: "capi-cluster-class-details",
 };
+const CLUSTER_RESOURCE_SETS: ListOf = {
+  page: "cluster-resource-sets",
+  name: "capi-cluster-resource-set-name",
+  drawer: "capi-cluster-resource-set-details",
+};
 const IP_ADDRESSES: ListOf = {
   page: "ip-addresses",
   name: "capi-ip-address-claim-name",
@@ -190,6 +195,7 @@ const LISTED: readonly (readonly [SubjectId, ListOf])[] = [
   ["machinePool", MACHINE_POOLS],
   ["controlPlane", CONTROL_PLANES],
   ["clusterClass", CLUSTER_CLASSES],
+  ["clusterResourceSet", CLUSTER_RESOURCE_SETS],
   ["ipAddressClaim", IP_ADDRESSES],
 ];
 
@@ -210,6 +216,7 @@ const IN_THE_TREE: readonly SubjectId[] = [
   "machineSet",
   "worker",
   "clusterClass",
+  "clusterResourceSet",
   "kubeadmConfig",
   "quietKubeadmConfig",
 ];
@@ -219,7 +226,13 @@ const IN_THE_TREE: readonly SubjectId[] = [
 const TREE_ONLY: readonly SubjectId[] = ["kubeadmConfig", "quietKubeadmConfig"];
 
 // Those of a kind about which the project writes no event (E9), whose section says so when it has none (P6).
-const OF_NO_WRITER: readonly SubjectId[] = [...TREE_ONLY, "clusterClass", "controlPlaneTemplate", "ipAddressClaim"];
+const OF_NO_WRITER: readonly SubjectId[] = [
+  ...TREE_ONLY,
+  "clusterClass",
+  "clusterResourceSet",
+  "controlPlaneTemplate",
+  "ipAddressClaim",
+];
 
 // The reason of the newest Warning of an object, which the first line of its drawer names (P4), written by hand; an
 // object with none has no line.
@@ -616,7 +629,7 @@ describe.skipIf(definitions === undefined)("the events of the objects (SPEC-0017
   });
 
   it(
-    "step 1: shows the events of each object in its details over the list of its kind, the Cluster, two Machines, the MachineDeployment, the MachineSet, the MachinePool, the control plane, the ClusterClass and the IPAddressClaim, the newest first, with their words (P1, P4, P6)",
+    "step 1: shows the events of each object in its details over the list of its kind, the Cluster, two Machines, the MachineDeployment, the MachineSet, the MachinePool, the control plane, the ClusterClass, the ClusterResourceSet and the IPAddressClaim, the newest first, with their words (P1, P4, P6)",
     async () => {
       const { session, frame } = opened();
 

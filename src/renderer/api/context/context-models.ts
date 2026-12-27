@@ -23,16 +23,18 @@
 // models", P3), and the ClusterClass, `../cluster-class/cluster-class-v1beta2.ts`, whole but for its variables and its
 // patches (SPEC-0012, "The model of a ClusterClass", P1), and the MachineHealthCheck,
 // `../machine-health-check/machine-health-check-v1beta2.ts` (SPEC-0013, P13), which stay among the models of the
-// context for the same reason, as parts of a Cluster. The IPAddressClaim,
+// context for the same reason, as parts of a Cluster. The ClusterResourceSet,
+// `../cluster-resource-set/cluster-resource-set-v1beta2.ts`, whole from the schema (SPEC-0014, P1), the IPAddressClaim,
 // `../ip-address-claim/ip-address-claim-v1beta2.ts`, which has a page, and the IPAddress,
-// `../ip-address/ip-address-v1beta2.ts`, whose objects that page joins in its rows (SPEC-0015, "Scope", P1), have models
-// of their own too, and stay among the models of the tree.
+// `../ip-address/ip-address-v1beta2.ts`, whose objects that page joins in its rows (SPEC-0015, "Scope", P1), have
+// models of their own too, and stay among the models of the tree.
 //
 // None of the models that this module declares is in `customResources`: they have no page, and there they would leave
 // the Custom Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
 
 import { Renderer } from "@freelensapp/extensions";
 import { ClusterClass } from "../cluster-class/cluster-class-v1beta2";
+import { ClusterResourceSet } from "../cluster-resource-set/cluster-resource-set-v1beta2";
 import { IPAddress } from "../ip-address/ip-address-v1beta2";
 import { IPAddressClaim } from "../ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
@@ -44,11 +46,9 @@ import { MachineSet } from "../machine-set/machine-set-v1beta2";
 
 import type {
   ClusterResourceSetBindingObject,
-  ClusterResourceSetObject,
   KubeadmConfigObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
-import type { LabelSelector } from "../types";
 
 type Metadata = Renderer.K8sApi.NamespaceScopedMetadata;
 type CRD = Renderer.K8sApi.LensExtensionKubeObjectCRD;
@@ -265,33 +265,6 @@ export class KubeadmConfigTemplateApi extends Renderer.K8sApi.KubeApi<KubeadmCon
 export class KubeadmConfigTemplateStore extends Renderer.K8sApi.KubeObjectStore<
   KubeadmConfigTemplate,
   KubeadmConfigTemplateApi
-> {}
-
-// The spec: the resources of the status model, and the selector of its Clusters, which the tree reads as its controller
-// does (SPEC-0005, P7; api/addons/v1beta2/clusterresourceset_types.go:61).
-export class ClusterResourceSet extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<ClusterResourceSetObject>,
-  ClusterResourceSetObject["spec"] & { clusterSelector: LabelSelector }
-> {
-  declare kind: "ClusterResourceSet";
-  declare apiVersion: "addons.cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "ClusterResourceSet";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/addons.cluster.x-k8s.io/v1beta2/clusterresourcesets";
-
-  static readonly crd: CRD = {
-    apiVersions: ["addons.cluster.x-k8s.io/v1beta2"],
-    plural: "clusterresourcesets",
-    singular: "clusterresourceset",
-  };
-}
-
-export class ClusterResourceSetApi extends Renderer.K8sApi.KubeApi<ClusterResourceSet> {}
-export class ClusterResourceSetStore extends Renderer.K8sApi.KubeObjectStore<
-  ClusterResourceSet,
-  ClusterResourceSetApi
 > {}
 
 // A binding has no status: what each ClusterResourceSet applied to its Cluster is in its spec (SPEC-0001, R2.85).

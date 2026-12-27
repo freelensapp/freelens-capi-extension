@@ -29,6 +29,8 @@ import {
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
+import { ClusterResourceSet } from "../api/cluster-resource-set/cluster-resource-set-v1beta2";
+import { ClusterResourceSetBinding } from "../api/context/context-models";
 import { IPAddress } from "../api/ip-address/ip-address-v1beta2";
 import { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
@@ -184,6 +186,18 @@ export function ipAddressClaimsKind(store: AnyStore): ReadKind & { readonly stor
     feeds: "rows",
     group: "ipam.cluster.x-k8s.io",
     resource: IPAddressClaim.crd.plural,
+  };
+}
+
+// The ClusterResourceSets as the rows of their page (SPEC-0014, P1).
+export function clusterResourceSetsKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: ClusterResourceSet.kind,
+    noun: "ClusterResourceSets",
+    feeds: "rows",
+    group: "addons.cluster.x-k8s.io",
+    resource: ClusterResourceSet.crd.plural,
   };
 }
 
@@ -970,4 +984,23 @@ function poolKind(reference: ContractReference, definitions: DefinitionReads): P
     ...descriptorOf(store, kind, `${kind} objects`, "claim-pools", apiGroup, resolved?.plural ?? kind.toLowerCase()),
     resolution,
   };
+}
+
+// What the page of the ClusterResourceSets reads beside its rows (SPEC-0014, "What the views read"), the store of each
+// once: the Clusters and the ClusterResourceSetBindings, which say what a set reaches and what it applied (P5). It names
+// no Secret and no ConfigMap, which a set does ("Safety"), and no other kind of the context, which no rule of the model
+// of a set reads (SPEC-0003, "What it takes and returns").
+export interface ClusterResourceSetPageKinds {
+  readonly clusters: ReadKind;
+  readonly bindings: ReadKind;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function clusterResourceSetPageKinds(setStore: PageStore): ClusterResourceSetPageKinds {
+  const clusters = contextClustersKind("add-on-clusters");
+  const bindings = modelKind(ClusterResourceSetBinding, "ClusterResourceSetBindings", "add-on-bindings");
+  const readKinds = [clusters, bindings];
+
+  return { clusters, bindings, readKinds, stores: uniqueStores([clusterResourceSetsKind(setStore), ...readKinds]) };
 }

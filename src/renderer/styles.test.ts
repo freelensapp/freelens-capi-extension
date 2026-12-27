@@ -707,6 +707,59 @@ describe("the columns of the list of the control planes (SPEC-0011, The list; SP
   });
 });
 
+// The list of the ClusterResourceSets has nine columns, which share the width of a row as those of the control planes do
+// (SPEC-0014, P2; SPEC-0004, P7). The pixels from which a word is whole are those of the list of the control planes, and
+// of a number or a strategy its characters, 7.2 px each, with the 16 px of padding of its cell; none of the widths was
+// measured in the app yet.
+describe("the columns of the list of the ClusterResourceSets (SPEC-0014, P2; SPEC-0004, P7)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "cluster-resource-sets-page.module.scss"), "utf8"));
+  const page = readFileSync(join(RENDERER, "pages", "cluster-resource-sets-page-v1beta2.tsx"), "utf8");
+  const besideThem = 16 + 16 + 55;
+  const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
+
+  it("have a rule each, for the class that the page gives them", () => {
+    const given = [...page.matchAll(/className: styles\.(\w+) \}/g)].map((match) => match[1]);
+
+    expect(given).toHaveLength(9);
+    expect([...columns.keys()].sort()).toEqual(given.sort());
+  });
+
+  it("all shrink but the Age, the namespace the most, and the Activity and the Condition less than the others", () => {
+    expect(columns.get("age")).toMatchObject({ grow: 0, shrink: 0 });
+    for (const name of [...columns.keys()].filter((column) => column !== "namespace")) {
+      expect(shrinkOf("namespace"), name).toBeGreaterThan(shrinkOf(name));
+    }
+    for (const name of ["name", "namespace", "clusters", "resources", "strategy", "status"]) {
+      for (const kept of ["activity", "condition"]) {
+        expect(shrinkOf(kept), `${kept} and ${name}`).toBeLessThan(shrinkOf(name));
+        expect(shrinkOf(kept), kept).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("fit at their bases in a row of a window 1280 px wide, and at their smallest in one 1016 px wide, so that the list does not scroll sideways", () => {
+    expect(sumOf([...columns.values()].map((column) => pixelsOf(column.basis))) + besideThem).toBeLessThanOrEqual(973);
+    expect(sumOf([...columns.values()].map(smallestOf)) + besideThem).toBeLessThanOrEqual(709);
+  });
+
+  it.each([
+    ["Unhealthy", "condition", 93],
+    ["Reconcile", "strategy", 9 * 7.2 + 16],
+    ["12 of 13", "clusters", 8 * 7.2 + 16],
+  ])('hold "%s" whole at the basis of the column %s, from %s px', (_word, name, pixels) => {
+    expect(pixelsOf(columns.get(name)?.basis)).toBeGreaterThanOrEqual(pixels);
+  });
+
+  // Two numbers of one digit stay whole in the narrowest window too.
+  it('hold "2 of 3" whole at the minimum of the column clusters', () => {
+    const clusters = columns.get("clusters");
+
+    if (clusters === undefined) throw new Error("No rule for the column clusters");
+    expect(smallestOf(clusters)).toBeGreaterThanOrEqual(6 * 7.2 + 16);
+  });
+});
+
 // The list of the IP addresses has ten columns, which share the width of a row as those of the control planes do
 // (SPEC-0015, P2; SPEC-0004, P7). The pixels from which a word is whole are those of the list of the control planes, for
 // the state of a claim that waits those of a measure of this list in the app (SPEC-0015, "Notes and deviations", the

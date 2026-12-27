@@ -14,29 +14,21 @@ import { activityCell, statusCell as conditionStatusCell, healthCell } from "./c
 import { UNREAD_WORDS } from "./cluster-details";
 import { inputStateOf } from "./context";
 import { addressOrderOf, claimNameOf, isClaimOfCluster, unclaimedAddressesOf } from "./ip-addresses";
+import { notReadWords } from "./joined-kinds";
 import { clusterLinkWords } from "./machine-cells";
 import { countOf, fieldsOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
-import { permissionOf } from "./read-state";
 import { IP_ADDRESS_WORDS } from "./words";
 
 import type { KubeObjectData } from "../status/index";
 import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
 import type { ClaimPool, ContextIndex, IPAddressClaimRow } from "./context";
 import type { DetailsAddress } from "./details-address";
+import type { JoinedKind } from "./joined-kinds";
 
 // After every text, in the ascending order of a column: a row with nothing to sort by comes last (P2).
 const LAST = "\uffff";
 
-// What the tooltip of a cell says of a kind that was not read in the namespace of the claim: the permission that reading
-// it takes for one that the page holds back, that the filter does not select its namespace, or that the cluster does not
-// serve it (SPEC-0004, P18, P25).
-interface JoinedKind {
-  readonly kind: string;
-  readonly noun: string;
-  readonly resource: string;
-  readonly group: string;
-}
-
+// The two kinds that a row joins to its claim.
 const MACHINES: JoinedKind = { kind: "Machine", noun: "Machines", resource: "machines", group: "cluster.x-k8s.io" };
 const ADDRESSES: JoinedKind = {
   kind: "IPAddress",
@@ -44,17 +36,6 @@ const ADDRESSES: JoinedKind = {
   resource: "ipaddresses",
   group: "ipam.cluster.x-k8s.io",
 };
-
-function notReadWords(joined: JoinedKind, state: "held" | "not-read" | "not-served", namespace: string): string[] {
-  switch (state) {
-    case "held":
-      return [IP_ADDRESS_WORDS.notRead, IP_ADDRESS_WORDS.readingTakes(permissionOf(joined))];
-    case "not-read":
-      return [IP_ADDRESS_WORDS.notSelected(joined.noun, namespace)];
-    case "not-served":
-      return [IP_ADDRESS_WORDS.notServed(joined.kind, `${joined.group}/v1beta2`)];
-  }
-}
 
 function claimNamespace(row: IPAddressClaimRow): string {
   return namespaceOf(row.claim) ?? "";

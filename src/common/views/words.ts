@@ -5,7 +5,7 @@
 
 // The words of the views that the closed sets of SPEC-0003 give (DESIGN.md, "Words").
 
-import type { ActivityName, Health, ProviderRole } from "../status/index";
+import type { ActivityName, DeprecatedReason, Health, ProviderRole } from "../status/index";
 import type { StageId, StageState } from "./machine-details";
 
 // The activities in the order of the closed set of SPEC-0003, "The closed sets", in which the views list them and
@@ -174,9 +174,9 @@ export const PROVIDERS_PAGE_WORDS = {
 // and N/A for the one that is missing, with their tooltip. Then why a value of such an object is missing, and why no
 // version is reported (SPEC-0009, "Notes and deviations"): at 0, in the word of what its counters count, or with none
 // while that word is pending; and past 0, the field that is not written. Last, the tooltip of the Condition of an object
-// that is deleting, alone while its `Deleting` has no message (SPEC-0009, "The lists", Condition) and for an
-// IPAddressClaim (SPEC-0015, P2), and over the reason and the message of that condition for a control plane (SPEC-0011,
-// "The list", Condition).
+// that is deleting, alone while its `Deleting` has no message (SPEC-0009, "The lists", Condition), for a
+// ClusterResourceSet (SPEC-0014, P2) and for an IPAddressClaim (SPEC-0015, P2), and over the reason and the message of
+// that condition for a control plane (SPEC-0011, "The list", Condition).
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
   notSetByTopology: "not set by the topology",
@@ -745,19 +745,26 @@ export const HEALTH_CHECK_WORDS = {
   remediationNotAllowed: "Remediation is not allowed",
 } as const;
 
-// The words of the view of the IP addresses (SPEC-0015, P2, P4, P9; DESIGN.md, "Words"): why a claim has no Cluster, no
-// Machine and no address, in the tooltip of each cell; the lines of its Status, with why it is N/A; why a pool is text,
-// or a link that rests on its definition alone, and what the details say when that definition names no provider; and the
-// notice of the addresses with no claim, with why of each.
-export const IP_ADDRESS_WORDS = {
-  noCluster: "This claim names no Cluster",
-  noOwner: "No controller owner",
-  noMachine: "No Machine names the owner of this claim",
+// What a cell says of a kind that a row joins and that was not read (SPEC-0004, P18, P25), the same in the lists of the
+// ClusterResourceSets and of the IP addresses (`joined-kinds.ts`); that of the health checks says of the Machines the
+// words that its spec gives (SPEC-0013, P2), above.
+export const JOINED_KIND_WORDS = {
   notRead: "Not read.",
   readingTakes: (permission: string) => `Reading them takes ${permission}.`,
   notSelected: (noun: string, namespace: string) =>
     `The ${noun} of the namespace ${namespace} are not read: it is not selected in the namespace filter.`,
   notServed: (kind: string, apiVersion: string) => `This cluster serves no ${kind} at ${apiVersion}.`,
+} as const;
+
+// The words of the view of the IP addresses (SPEC-0015, P2, P4, P9; DESIGN.md, "Words"): why a claim has no Cluster, no
+// Machine and no address, in the tooltip of each cell; the lines of its Status, with why it is N/A; why a pool is text,
+// or a link that rests on its definition alone, and what the details say when that definition names no provider; and the
+// notice of the addresses with no claim, with why of each.
+export const IP_ADDRESS_WORDS = {
+  ...JOINED_KIND_WORDS,
+  noCluster: "This claim names no Cluster",
+  noOwner: "No controller owner",
+  noMachine: "No Machine names the owner of this claim",
   noAddress: "No address yet",
   addressNotFound: (name: string) => `IPAddress ${name} not found`,
   noReady: "No Ready condition on this claim",
@@ -784,3 +791,31 @@ export const IP_ADDRESS_WORDS = {
 export function caNotInjectedSentence(secret: string): string {
   return `The controller runs no discovery until it can copy the CA from the Secret ${secret}`;
 }
+
+// The words of the ClusterResourceSets (SPEC-0014, "Words", P2, P3, P6).
+export const ADD_ON_WORDS = {
+  reachesNone: "It reaches no Cluster",
+  noResource: "It names no resource",
+  anotherValue: "another value",
+  // The tooltip of the Clusters column: the first of the Clusters that are not complete, and how many it no longer
+  // reaches.
+  notComplete: (names: string) => `Not every resource applied: ${names}`,
+  noLongerReached: (count: number) => `It no longer reaches ${count} ${count === 1 ? "Cluster" : "Clusters"}`,
+  // The chip of a Cluster (P3).
+  clustersNotRead: (cluster: string) =>
+    `The Clusters could not be read: a ClusterResourceSet that selects ${cluster} and recorded nothing for it is not shown.`,
+  bindingsNotRead: (cluster: string) =>
+    `The ClusterResourceSetBindings could not be read: a ClusterResourceSet that no longer selects ${cluster} is not shown.`,
+  neitherRead: (cluster: string) =>
+    `Neither the Clusters nor the ClusterResourceSetBindings could be read: the page cannot tell the ClusterResourceSets of ${cluster}.`,
+} as const;
+
+// The last failure of a ClusterResourceSet, by the reason of its deprecated `ResourcesApplied` (SPEC-0014, P6, fact 8).
+// The status model gives the reasons of other kinds too, which have no words here.
+export const LAST_FAILURE_WORDS: Readonly<Partial<Record<DeprecatedReason, string>>> = {
+  ClusterMatchFailed: "The Clusters that it selects could not be listed",
+  RetrievingResourceFailed: "A resource could not be read",
+  WrongSecretType: "A Secret is not of the type addons.cluster.x-k8s.io/resource-set",
+  RemoteClusterClientFailed: "A workload cluster could not be reached",
+  ApplyFailed: "A resource could not be applied to a workload cluster",
+};

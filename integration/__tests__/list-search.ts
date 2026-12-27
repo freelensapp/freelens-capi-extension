@@ -74,7 +74,11 @@ export interface ListedRow {
 
 /** The attribute with which the name of a row carries the address of its object, one for the list of each kind. */
 export type NameAttribute =
-  "data-capi-cluster" | "data-capi-machine" | "data-capi-machine-pool" | "data-capi-cluster-class";
+  | "data-capi-cluster"
+  | "data-capi-machine"
+  | "data-capi-machine-pool"
+  | "data-capi-cluster-class"
+  | "data-capi-cluster-resource-set";
 
 /**
  * The head of the list of a page, and of no other table. The drawer of the details of an object opens inside the element

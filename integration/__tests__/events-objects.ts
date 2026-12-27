@@ -51,6 +51,7 @@ export type SubjectId =
   | "controlPlaneTemplate"
   | "cluster"
   | "clusterClass"
+  | "clusterResourceSet"
   | "machineDeployment"
   | "machineSet"
   | "machinePool"
@@ -154,6 +155,7 @@ export function eventSubjects(objects: readonly KubeObject[]): EventSubjects {
     controlPlaneTemplate: only("KubeadmControlPlaneTemplate"),
     cluster: only("Cluster"),
     clusterClass: only("ClusterClass"),
+    clusterResourceSet: only("ClusterResourceSet"),
     machineDeployment: only("MachineDeployment"),
     machineSet: only("MachineSet"),
     machinePool: only("MachinePool"),
@@ -429,6 +431,7 @@ export function plannedEvents(subjects: EventSubjects, now: number): PlannedEven
         rowOf(written, "topology-cluster-controller made-up-host"),
       ),
       clusterClass: [],
+      clusterResourceSet: [],
       machineDeployment: [],
       machineSet: [...created].reverse().map((written) => rowOf(written, "machineset-controller")),
       machinePool: [rowOf(unlinked, "machinepool-controller")],

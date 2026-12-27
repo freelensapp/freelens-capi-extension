@@ -47,6 +47,11 @@
 //    they were read and are not followed, over the words of a section with none, since nothing writes an event there; and
 //    the column Events of the tree says Not read under its notice, then None under that of the list that is not followed,
 //    with every other part of both as with the full identity, and one watch refused for each view, never asked again;
+// 31. to 33. the page of the ClusterResourceSets (SPEC-0014, "In Freelens", case 3 for the list), each with no filter and
+//    under the chip of the Cluster of `healthy` (P3): its bindings refused in the namespace of `healthy`, then its
+//    Clusters, the rows staying with their Clusters N/A, which says the permission, and the chip with what it cannot tell;
+//    and the ClusterResourceSets refused there, said once over the set of `paused` and in the place of the rows, then in
+//    both namespaces;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10);
@@ -94,27 +99,29 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28 and 11 after it, in that frame, which case 18 loads again with the same
 // refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to 22,
-// 25 to 27 and 30 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the definitions,
-// among cases 9 to 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused,
-// so that its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so
-// that its first check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27
-// and 29 does, while case 28, which refuses nothing that its page reads, takes its access without the
-// DevClusterTemplates, and with TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its
-// first check, that of the notice of the section Events, fails with its words; with
-// TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page of
-// the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
+// 25 to 27 and 30 to 33 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the
+// definitions, among cases 9 to 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with
+// nothing refused, so that its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20
+// to 24 does, so that its first check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of
+// cases 25 to 27 and 29 does, while case 28, which refuses nothing that its page reads, takes its access without the
+// DevClusterTemplates, with TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its
+// first check, that of the notice of the section Events, fails with its words, and with
+// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to 33 does, so that its first notice never comes; with
+// TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
+// of the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
 // `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
-// Machines that the session walks beside the page and its details (SPEC-0008, "Changes to the approved specs", SPEC-0007);
-// with TEST_PLANT_MACHINES_WALK case 17 opens the page with no filter and case 19 the details of the host of a Cluster, so
-// that the check of the chip and that of the panel fail with their words. After a load of the frame the session opens the
-// page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the
-// screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and Partial
-// on the tree, for the check of the themes, through the helper that the walk of the pass shares (SPEC-0005, "Manual
-// verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006,
-// "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those of the page of the Machines
-// and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the MachinePools and of the details of a
-// pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012), and
-// case 30 those of the two notices of the section Events (SPEC-0017).
+// Machines that the session walks beside the page and its details (SPEC-0008, "Changes to the approved specs",
+// SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no filter and case 19 the details of the host
+// of a Cluster, so that the check of the chip and that of the panel fail with their words. After a load of the frame
+// the session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
+// set, case 1 takes the screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those
+// of Restricted and Partial on the tree, for the check of the themes, through the helper that the walk of the pass
+// shares (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and
+// of the details (SPEC-0006, "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those
+// of the page of the Machines and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the
+// MachinePools and of the details of a pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of
+// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), and cases 31
+// to 33 those of the page of the ClusterResourceSets (SPEC-0014).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -146,6 +153,14 @@ import {
   clusterClassRows,
   openClusterClassesPage,
 } from "./cluster-classes-page";
+import {
+  CLUSTER_RESOURCE_SETS_CHIP,
+  CLUSTER_RESOURCE_SETS_PAGE,
+  clusterResourceSetAddresses,
+  clusterResourceSetCell,
+  clusterResourceSetRows,
+  openClusterResourceSetsPage,
+} from "./cluster-resource-sets-page";
 import {
   CONTROLLERS_NAMESPACE,
   CORE_DEPLOYMENT,
@@ -212,6 +227,9 @@ import {
   CLUSTER_CLASS_NAMESPACES,
   CLUSTER_CLASSES_ACCESSES,
   CLUSTER_CLASSES_PAGE_KINDS,
+  CLUSTER_RESOURCE_SET_NAMESPACES,
+  CLUSTER_RESOURCE_SETS_ACCESSES,
+  CLUSTER_RESOURCE_SETS_PAGE_KINDS,
   CLUSTER_TEMPLATE,
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
@@ -413,6 +431,8 @@ const MACHINES_ADDRESS = extensionPageAddress(MACHINES_PAGE);
 const MACHINE_POOLS_ADDRESS = extensionPageAddress(MACHINE_POOLS_PAGE);
 // The page of the ClusterClasses (SPEC-0012), by whose address its cases do the same.
 const CLUSTER_CLASSES_ADDRESS = extensionPageAddress(CLUSTER_CLASSES_PAGE);
+// The page of the ClusterResourceSets (SPEC-0014), by whose address its cases do the same.
+const CLUSTER_RESOURCE_SETS_ADDRESS = extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE);
 
 // The names of the Machines of a state of the fixtures, from its files, sorted.
 function machineNamesOf(state: string): string[] {
@@ -491,6 +511,19 @@ function clusterClassOf(state: string): { readonly name: string; readonly templa
 const HEALTHY_CLASS = clusterClassOf("healthy");
 const PAUSED_CLASS = clusterClassOf("paused");
 
+// The one ClusterResourceSet of a state, `<namespace>/<name>`, from its files.
+function resourceSetOf(state: string): string {
+  const found = readFixtureSet(path.join(repository, FIXTURES_FOLDER, state)).filter(
+    (object) => object.kind === "ClusterResourceSet",
+  );
+
+  if (found.length !== 1) throw new Error(`The fixtures of ${state} hold ${found.length} ClusterResourceSets, not one`);
+  return `${found[0].metadata.namespace}/${found[0].metadata.name}`;
+}
+
+const HEALTHY_SET = resourceSetOf("healthy");
+const PAUSED_SET = resourceSetOf("paused");
+
 // The accesses of cases 10, 11 and 14 of the overview (SPEC-0006, "With a restricted identity"): the read of the
 // providers over the whole cluster but the `Provider` of `clusterctl` (case 10); the same read, whole, in the frame of
 // case 3, which may not list the definitions (case 11); and an identity that may not list the namespaces, whose
@@ -547,6 +580,14 @@ const CLUSTERS_PERMISSION =
 const TEMPLATES_PERMISSION = "get, list and watch on devclustertemplates of infrastructure.cluster.x-k8s.io";
 const MACHINES_NOTE =
   "Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: their activities read Unknown where their Machines count, never Idle.";
+// What the page of the ClusterResourceSets says of a refusal of its rows, and the permissions on the bindings and on the
+// Clusters in the words of a cell and of the notice of the chip (SPEC-0014, P2, P3, "The states that are not the happy
+// one").
+const CLUSTER_RESOURCE_SETS_LIST_PERMISSION =
+  "Listing them takes get, list and watch on clusterresourcesets of addons.cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+const BINDINGS_READING =
+  "Reading them takes get, list and watch on clusterresourcesetbindings of addons.cluster.x-k8s.io";
+const CLUSTERS_READING = "Reading them takes get, list and watch on clusters of cluster.x-k8s.io";
 // What the section Events and the tree say of a refusal of the events (SPEC-0017, P6, P12), and the words of a section
 // with none about a Machine, one of the kinds about which the project writes events (E8).
 const EVENTS_READ_PERMISSION =
@@ -2657,6 +2698,196 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         events.stop();
         for (const stop of stops) stop();
       }
+    },
+    stepTimeout,
+  );
+
+  // The cases of the page of the ClusterResourceSets (SPEC-0014, "In Freelens", case 3 for the list), with the accesses of
+  // `CLUSTER_RESOURCE_SETS_ACCESSES`, as those of the page of the Machines: each leaves out the refusals of what that page
+  // reads alone, on that page alone, and ends with the page in `default`. With TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED
+  // each takes its access with nothing refused, so that its first notice never comes.
+  function plantedForSets(access: Access): Access {
+    return process.env.TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED
+      ? grantedWhole(access, CLUSTER_RESOURCE_SET_NAMESPACES)
+      : access;
+  }
+
+  // Starts a step of these cases with an access, its refusals left out from before the frame reads anything until the step
+  // ends, and ends it with the page in `default` alone, which holds no set, with the words of the Empty state and no
+  // notice, and every refusal seen.
+  async function withSetsAccess(access: Access, refused: readonly string[], step: (page: Locator) => Promise<void>) {
+    const { session, frame } = opened();
+    const leftOutBefore = session.refusalsLeftOut().length;
+    const planted = plantedForSets(access);
+    const stop = expectRefusals(
+      refusedLists(planted, CLUSTER_RESOURCE_SET_NAMESPACES, CLUSTER_RESOURCE_SETS_PAGE_KINDS),
+      { page: CLUSTER_RESOURCE_SETS_ADDRESS },
+    );
+
+    try {
+      await startStep(planted, { reload: true });
+
+      const page = await openClusterResourceSetsPage(frame);
+
+      await selectNamespaces(frame, [HEALTHY, PAUSED]);
+      await step(page);
+      await openClusterResourceSetsPage(frame);
+      await selectNamespaces(frame, ["default"]);
+      await until(
+        "the page of the ClusterResourceSets in default to say that it holds none, with no notice",
+        async () =>
+          (await page.getByTestId("capi-cluster-resource-sets-empty").count()) === 1 &&
+          (await machineNotices(page)).length === 0,
+      );
+      expectRefusalsSeen(refused, leftOutBefore);
+      expect(await session.newErrors()).toEqual([]);
+    } finally {
+      stop();
+    }
+  }
+
+  // The words of a notice of the page, by its test id, once it shows.
+  async function noticeWords(page: Locator, id: string): Promise<string> {
+    const notice = page.getByTestId(id);
+
+    await until(`the notice ${id} of the page of the ClusterResourceSets`, async () => (await notice.count()) === 1);
+    return (await notice.textContent()) ?? "";
+  }
+
+  // The page under the chip of the Cluster of healthy, with the namespaces of the filter as they are.
+  async function setsOfHealthyCluster(): Promise<Locator> {
+    const { frame } = opened();
+    const page = await openClusterResourceSetsPage(frame, { cluster: `${HEALTHY}/${HEALTHY_CLUSTER}` });
+
+    await until(
+      "the chip of the Cluster of healthy",
+      async () =>
+        (await frame.getByTestId(CLUSTER_RESOURCE_SETS_CHIP).getAttribute("aria-label", viewTimeout)) ===
+        `Remove the filter by Cluster ${HEALTHY_CLUSTER}`,
+    );
+    return page;
+  }
+
+  // The rows while a kind that they join is refused in the namespace of healthy: both sets stay, as one load reads the two
+  // namespaces and holds both back when it fails (SPEC-0004, P25), each with its Clusters N/A and the health that its
+  // `ResourcesApplied` gives, and the tooltip of the cell says what the read takes; then, with the namespace of paused
+  // alone, the set of paused with its Cluster counted and no notice.
+  async function expectClustersNotRead(page: Locator, reading: string, name: string) {
+    const { session, frame } = opened();
+    const read = async () =>
+      (await clusterResourceSetRows(page))
+        .map((row) => `${row.namespace}/${row.name} ${row.clusters} ${row.health}`)
+        .sort();
+
+    await expect.poll(read, viewTimeout).toEqual([`${HEALTHY_SET} N/A Healthy`, `${PAUSED_SET} N/A Healthy`].sort());
+
+    const cell = clusterResourceSetCell(page, HEALTHY_SET, "clusters");
+
+    expect((await tooltipLines(frame, session.window, cell)).join("\n")).toContain(reading);
+    await shot(name);
+    await selectNamespaces(frame, [PAUSED]);
+    await expect.poll(read, viewTimeout).toEqual([`${PAUSED_SET} 1 of 1 Healthy`]);
+    await expect.poll(() => machineNotices(page), viewTimeout).toEqual([]);
+    await selectNamespaces(frame, [HEALTHY, PAUSED]);
+  }
+
+  it(
+    "case 31: the ClusterResourceSetBindings refused in the namespace of healthy, the page of the ClusterResourceSets keeps its rows with their Clusters N/A and the permission, and the chip of the Cluster of healthy keeps the set that selects it, under what it cannot tell (SPEC-0014, P2, P3, The states that are not the happy one)",
+    async () => {
+      const refused = listPath(kindOf("clusterresourcesetbindings"), HEALTHY);
+
+      await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.bindingsRefused, [refused], async (page) => {
+        const words = await noticeWords(page, "capi-notice-kind-ClusterResourceSetBinding");
+
+        expect(words).toContain("The ClusterResourceSetBindings could not all be read");
+        expect(words).toContain(refusalMessage(refused));
+        expect(words).toContain(BINDINGS_READING);
+        expect(words).toContain("their health rests on ResourcesApplied alone");
+        await expectClustersNotRead(page, BINDINGS_READING, "cluster-resource-sets-bindings-refused");
+
+        const filtered = await setsOfHealthyCluster();
+        const chip = await noticeWords(filtered, "capi-notice-capi-add-on-chip-bindings");
+
+        expect(chip).toContain(
+          `The ClusterResourceSetBindings could not be read: a ClusterResourceSet that no longer selects ${HEALTHY_CLUSTER} is not shown.`,
+        );
+        expect(chip).toContain(BINDINGS_READING);
+        await expect.poll(() => clusterResourceSetAddresses(filtered), viewTimeout).toEqual([HEALTHY_SET]);
+        await shot("cluster-resource-sets-chip-bindings-refused");
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 32: the Clusters refused in the namespace of healthy, the page of the ClusterResourceSets keeps its rows with their Clusters N/A and the permission, and the chip of the Cluster of healthy keeps the set that its binding names, under what it cannot tell (SPEC-0014, P2, P3, The states that are not the happy one)",
+    async () => {
+      const refused = listPath(CLUSTERS, HEALTHY);
+
+      await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.clustersRefused, [refused], async (page) => {
+        const words = await noticeWords(page, "capi-notice-kind-Cluster");
+
+        expect(words).toContain("The Clusters could not all be read");
+        expect(words).toContain(refusalMessage(refused));
+        expect(words).toContain(CLUSTERS_PERMISSION);
+        expect(words).toContain("counts in every Cluster that a binding names");
+        await expectClustersNotRead(page, CLUSTERS_READING, "cluster-resource-sets-clusters-refused");
+
+        const filtered = await setsOfHealthyCluster();
+        const chip = await noticeWords(filtered, "capi-notice-capi-add-on-chip-clusters");
+
+        expect(chip).toContain(
+          `The Clusters could not be read: a ClusterResourceSet that selects ${HEALTHY_CLUSTER} and recorded nothing for it is not shown.`,
+        );
+        expect(chip).toContain(CLUSTERS_READING);
+        await expect.poll(() => clusterResourceSetAddresses(filtered), viewTimeout).toEqual([HEALTHY_SET]);
+        await shot("cluster-resource-sets-chip-clusters-refused");
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 33: the ClusterResourceSets refused in the namespace of healthy, their page says it once, over the set of paused, in the place of the rows with healthy alone and under the chip of its Cluster, and in the place of the rows when both namespaces refuse them, with the message of the answer and the permission (SPEC-0014, P3, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const [inHealthy, inPaused] = [HEALTHY, PAUSED].map((each) => listPath(kindOf("clusterresourcesets"), each));
+      const said = async (page: Locator) =>
+        (await machineNotices(page))
+          .filter((notice) => notice.text.includes("clusterresourcesets of addons.cluster.x-k8s.io"))
+          .map((notice) => notice.id);
+      // Restricted in the place of the rows, said once, with no row, "not counted" in the header and the messages of the
+      // answers.
+      const expectRestricted = async (page: Locator, paths: readonly string[]) => {
+        const words = await noticeWords(page, "capi-notice-list-restricted");
+
+        expect(words).toContain("You may not list the ClusterResourceSets of the namespaces that the filter selects");
+        for (const each of paths) expect(words).toContain(refusalMessage(each));
+        expect(words).toContain(CLUSTER_RESOURCE_SETS_LIST_PERMISSION);
+        await page.locator(".header").getByTestId("capi-cluster-resource-sets-not-counted").waitFor(viewTimeout);
+        expect(await clusterResourceSetAddresses(page)).toEqual([]);
+        expect(await said(page)).toEqual(["capi-notice-list-restricted"]);
+      };
+
+      await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.setsRefused, [inHealthy], async (page) => {
+        const words = await noticeWords(page, "capi-notice-list-partial");
+
+        expect(words).toContain("The ClusterResourceSets could not all be read");
+        expect(words).toContain(refusalMessage(inHealthy));
+        expect(words).toContain(CLUSTER_RESOURCE_SETS_LIST_PERMISSION);
+        await expect.poll(() => clusterResourceSetAddresses(page), viewTimeout).toEqual([PAUSED_SET]);
+        expect(await said(page)).toEqual(["capi-notice-list-partial"]);
+        await shot("cluster-resource-sets-partial");
+
+        await selectNamespaces(frame, [HEALTHY]);
+        await expectRestricted(page, [inHealthy]);
+        await shot("cluster-resource-sets-restricted");
+        await expectRestricted(await setsOfHealthyCluster(), [inHealthy]);
+      });
+      await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.setsRefusedInBoth, [inHealthy, inPaused], async (page) => {
+        await expectRestricted(page, [inHealthy, inPaused]);
+        await expectRestricted(await setsOfHealthyCluster(), [inHealthy, inPaused]);
+      });
     },
     stepTimeout,
   );

@@ -158,6 +158,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   the same method, and a measure of its own in the app gave the Activity the
   room of "Provisioning", from the Cluster and from the Machine (SPEC-0015,
   "Notes and deviations", the widths of the list).
+  The list of the ClusterResourceSets, of nine columns, has widths worked out by
+  the same method from those of the control planes, and not yet measured in the
+  app (SPEC-0014, "Notes and deviations", the widths of the list).
   The list of the providers, of ten columns too, takes its widths from that of
   the control planes by the same method, the columns of state shrinking last,
   its rows having no cell of a menu, and a measure of its own in the app gave
@@ -228,8 +231,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     IPAddressClaim that writes no `Ready`, in the tree, the name of the
     IPAddress of `status.addressRef`, and, in the list of the IP addresses,
     whose column Address shows it, why the claim waits, or N/A ("Words"); for a
-    ClusterResourceSet, the headline of
-    `ResourcesApplied`; and N/A, with the tooltip that the kind has no status,
+    ClusterResourceSet, in the tree, the headline of
+    `ResourcesApplied`, and, in the list of its kind, the first that holds of
+    what "Words" says; and N/A, with the tooltip that the kind has no status,
     for a template, a binding and an IPAddress (SPEC-0005, P10).
   - Counts: a row that holds other objects, as a node of the tree, counts them
     after its own marks, in its cell Condition, worst first, in the order in
@@ -385,9 +389,10 @@ variable (SPEC-0006, P4, P16).
   the MachineDeployment is deleting", or the MachineSet (SPEC-0009, "The
   lists"); in the list of the ClusterClasses it says "No health: the
   ClusterClass is deleting", in that of the health checks "No health: the
-  MachineHealthCheck is deleting", and in that of the IP addresses "No health:
-  the IPAddressClaim is deleting". A MachinePool that is deleting is the
-  exception, since the project writes no stage for a pool: in its list, the
+  MachineHealthCheck is deleting", in that of the ClusterResourceSets "No
+  health: the ClusterResourceSet is deleting", and in that of the IP addresses
+  "No health: the IPAddressClaim is deleting". A MachinePool that is deleting is
+  the exception, since the project writes no stage for a pool: in its list, the
   cells Condition and Status read N/A with "No health: the MachinePool is
   deleting", and on its node in the tree with "No health: it is deleting.",
   neither with a word of a stage (SPEC-0010, P17).
@@ -1072,6 +1077,35 @@ variable (SPEC-0006, P4, P16).
   button, "Show all <n>", which says whether it is open. It follows the search
   and the filter by Cluster of the list, and says nothing of a namespace whose
   claims or whose addresses were not read (SPEC-0015, P9).
+- The column Clusters of the list of the ClusterResourceSets shows
+  `<complete> of <reached>`: of the Clusters that a set reaches now, those that
+  its selector selects and that are not deleting, how many have every resource
+  of the set applied. Its tooltip names the others after "Not every resource
+  applied:", the first three and how many more, then "It no longer reaches <n>
+  Clusters", those that a binding still names. A set that reaches none shows
+  "0", with "It reaches no Cluster". The spinner of the host stands there while
+  the Clusters or the bindings load, never "0", and N/A when either could not be
+  read, with why for each, "Not read." and the permission when the cluster
+  refused it. The column sorts by the number of Clusters that are not complete,
+  the highest first (SPEC-0014, "The list of the ClusterResourceSets", P5).
+- The column Resources of that list shows how many resources the set names, with
+  the first three as `<Kind> <name>` in its tooltip, N/A for the one of the two
+  that an entry does not have, "0" with "It names no resource"; and Strategy the
+  word of the project, `ApplyOnce` or `Reconcile`, else N/A, with "not set", or
+  with "another value" for a word outside the two, which is not repeated.
+- The Status of a ClusterResourceSet in that list is the first of these that
+  holds: "It reaches no Cluster", when both the Clusters and the bindings were
+  read; its last failure; the words of the first issue of its health, as an
+  overview says them; the headline of `ResourcesApplied`. Else N/A, with "This
+  ClusterResourceSet applied to no Cluster." when the model says so, or with
+  "not written yet", or with the status alone of a `ResourcesApplied` that has
+  neither a message nor a reason. The last failure is worded by the reason of
+  the deprecated `ResourcesApplied`, whose message, the text of an error, no
+  view shows: "The Clusters that it selects could not be listed", "A resource
+  could not be read", "A Secret is not of the type
+  addons.cluster.x-k8s.io/resource-set", "A workload cluster could not be
+  reached" and "A resource could not be applied to a workload cluster"
+  (SPEC-0014, P6).
 - The list of the providers shows of each its manifest label as the Name, its
   Version, its Namespace, what records it, under "Recorded by", the number of
   the Clusters that it serves, its Controller, then Activity, Condition and
@@ -1372,6 +1406,21 @@ variable (SPEC-0006, P4, P16).
   for a value that names no Cluster, it says what the list of the Machines says,
   with its own kind. Its filter shows as the chip of that list (SPEC-0013, P3,
   "The states that are not the happy one").
+- The list of the ClusterResourceSets with no row says "No ClusterResourceSets
+  in the selected namespaces", and under the filter by Cluster "No
+  ClusterResourceSets of <cluster> in <namespace>"; for a namespace that the
+  page did not read, and for a value that names no Cluster, it says what the
+  list of the Machines says, with its own kind. A set has no field that names a
+  Cluster, so what that filter lists rests on two reads, and a notice over the
+  list says, with the permission, what is not shown without one of them: "The
+  Clusters could not be read: a ClusterResourceSet that selects <cluster> and
+  recorded nothing for it is not shown." or "The ClusterResourceSetBindings
+  could not be read: a ClusterResourceSet that no longer selects <cluster> is
+  not shown.". Without both there is no row, and in their place "Neither the
+  Clusters nor the ClusterResourceSetBindings could be read: the page cannot
+  tell the ClusterResourceSets of <cluster>.", with the two permissions. With no
+  row while one of the two was not read, the header says "not counted"
+  (SPEC-0014, P3, "Notes and deviations").
 - The list of the IP addresses with no row says "No IPAddressClaims in the
   selected namespaces", and under the filter by Cluster "No IPAddressClaims of
   <cluster> in <namespace>"; for a namespace that the page did not read, and for
@@ -1538,6 +1587,8 @@ variable (SPEC-0006, P4, P16).
   The page of the MachineHealthChecks is titled "Machine Health Checks", its
   three words apart, and its details "MachineHealthCheck: <name>" (SPEC-0013,
   P1).
+  The page of the ClusterResourceSets is titled "Cluster Resource Sets", and its
+  details "ClusterResourceSet: <name>" (SPEC-0014, P1).
   The page of the IPAddressClaims is titled "IP Addresses", after what an
   operator looks for, and its details "IPAddressClaim: <name>" (SPEC-0015, "Two
   pages"). The page of the providers is "Providers", and its details have the
@@ -1563,15 +1614,17 @@ variable (SPEC-0006, P4, P16).
   their sidebar entries"), the page of the MachinePools, "Machine Pools", the
   sixth, with 60 (SPEC-0010, P10), the page of the control planes, "Control
   Planes", the seventh, with 70 (SPEC-0011, P6), the page of the
-  ClusterClasses, "Cluster Classes", the eighth, with 80 (SPEC-0012, P3), the
-  page of the health checks, "Machine Health Checks", the ninth, with 90
-  (SPEC-0013, P1), the page of the IP addresses, "IP Addresses", the tenth, with
-  120, the orders between the two left to the kinds whose rows of the roadmap
-  come before (SPEC-0015, "Two pages"), and the page of the providers,
-  "Providers", the eleventh and the last, with 140 (SPEC-0016, P12). The target
-  of the root entry stays the page of the Clusters, which no user sees: a click
-  on an entry with children only expands or collapses it, and it is active while
-  one of its children is, whatever its target (SPEC-0006, P1).
+  ClusterClasses, "Cluster Classes", the eighth, with 80 (SPEC-0012, P3). After
+  it come the page of the health checks, "Machine Health Checks", with 90
+  (SPEC-0013, P1), the page of the ClusterResourceSets, "Cluster Resource Sets",
+  with 110 (SPEC-0014, P1), the page of the IP addresses, "IP Addresses", with
+  120 (SPEC-0015, "Two pages"), and the page of the providers, "Providers", the
+  last, with 140 (SPEC-0016, P12); an order whose page is not there yet stays
+  free for it, 100 for that of the drain rules (SPEC-0013, P1) and 130 for that
+  of the runtime extensions (SPEC-0015, "Two pages"). The target of the root
+  entry stays the page of the Clusters, which no user sees: a click on an entry
+  with children only expands or collapses it, and it is active while one of its
+  children is, whatever its target (SPEC-0006, P1).
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
   (SPEC-0001, A7; SPEC-0004, P19). Its rows keep an empty cell of the menu,
@@ -1588,7 +1641,7 @@ variable (SPEC-0006, P4, P16).
   `clusterApiMachinesTable`, `clusterApiMachineDeploymentsTable`,
   `clusterApiMachineSetsTable`, `clusterApiMachinePoolsTable`,
   `clusterApiControlPlanesTable`, `clusterApiClusterClassesTable`,
-  `clusterApiMachineHealthChecksTable`,
+  `clusterApiMachineHealthChecksTable`, `clusterApiClusterResourceSetsTable`,
   `clusterApiIPAddressClaimsTable` and `clusterApiProvidersTable`, since the
   host keeps the sort of every list by its id in one place that every extension
   shares (SPEC-0004, P5). A list sorts at first by the column that its spec
@@ -1601,7 +1654,9 @@ variable (SPEC-0006, P4, P16).
   control planes and the health checks by their Cluster, then the name
   (SPEC-0009, P6; SPEC-0010, P13; SPEC-0011, P9; SPEC-0013, P2), and the
   ClusterClasses, which belong to no Cluster, by
-  their name, then the namespace (SPEC-0012, P5). The IPAddressClaims sort by
+  their name, then the namespace (SPEC-0012, P5). The ClusterResourceSets, which
+  are of no one Cluster, sort by their namespace, then the name (SPEC-0014, "The
+  list of the ClusterResourceSets"). The IPAddressClaims sort by
   their Activity instead, since the first question of their page is who waits:
   those that wait for an address first, the oldest first, then the others by
   their activity, their Cluster and their name (SPEC-0015, P2). A sort that the
@@ -1797,7 +1852,12 @@ variable (SPEC-0006, P4, P16).
   MachineHealthCheck, whose details are, until the third pull request of
   SPEC-0013 gives them their other sections, the metadata of the host, the
   owners as text, the Status section of the row and the events (SPEC-0013, P1,
-  P6, "Pull requests", 2, 3). The parameter `details` of the page of the IP
+  P6, "Pull requests", 2, 3). The parameter `details` of the page of the
+  ClusterResourceSets, `cluster-resource-sets`, is `<namespace>/<name>` of a
+  ClusterResourceSet, whose details are, until the third pull request of
+  SPEC-0014 gives them their other sections, the metadata of the host, the
+  Status section of the row, the conditions and the events (SPEC-0014, "Pull
+  requests", 2, 3). The parameter `details` of the page of the IP
   addresses, `ip-addresses`, is `<namespace>/<name>` of an IPAddressClaim, whose
   details are, until the third pull request of SPEC-0015 gives them their
   sections, the metadata of the host, the owners as text, the Status section of
@@ -1832,7 +1892,11 @@ variable (SPEC-0006, P4, P16).
   sidebar entry"). The page of the health checks takes it by the same rules, for
   the MachineHealthChecks of one Cluster, with the same chip; the details of a
   Cluster open it from the third pull request of SPEC-0013 on (SPEC-0013, P3,
-  P12). The page of the IP addresses takes it too, with the same
+  P12). The page of the ClusterResourceSets takes it too, with the same chip,
+  for the sets of that Cluster: those that reach it and those whose resources a
+  binding of the Cluster records, the sets of the node Add-ons of its tree; the
+  details of a Cluster open it from the third pull request of SPEC-0014 on
+  (SPEC-0014, P3). The page of the IP addresses takes it too, with the same
   chip, for the claims whose field `spec.clusterName`, or else whose label
   `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
   open it from the third pull request of SPEC-0015 on (SPEC-0015, P1, P5, P13).

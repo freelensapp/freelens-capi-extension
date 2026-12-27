@@ -772,3 +772,91 @@ Decided while implementing the first pull request, under the delegation for M2:
   and its row of the Events; the two rows of the messages of the bootstrap data
   come with the fourth: until then the views show the messages of the set
   `bootstrap-content` whole, marks included.
+
+Decided while implementing the second pull request, under the delegation for M2:
+
+- **The model of a set is a module of its own**,
+  `src/renderer/api/cluster-resource-set/cluster-resource-set-v1beta2.ts`, as
+  that of every kind with a page. It stays among the models that the tree reads,
+  which `context-models.ts` lists, and the binding keeps its model there.
+- **The five words of the last failure of a set come now.** The entry "Until the
+  later pull requests", above, left them to the third, with the row Last
+  failure; the Status column of the list says them, so they are in `words.ts`
+  from this pull request on. The row, with its age, stays of the third, and the
+  words of a KubeadmConfig of the fourth.
+- **The status model gives what a set applied apart from its health.** A set
+  that is deleting has no health, and its Clusters are still counted: the model
+  exports `appliedToClustersOf`, which its own rule calls too (SPEC-0003, "Notes
+  and deviations").
+- **When a Cluster is complete.** A Cluster that a set reaches is complete when
+  its binding has an entry for the set and every resource of `spec.resources` is
+  applied there. One with no entry is not, also for a set that names no
+  resource, since nothing says that the controller served it.
+- **What cannot be read of one object** leaves the others counted: a binding
+  whose entries are not what the definition says makes its own Cluster not
+  complete, and a set whose resources cannot be read has none complete.
+- **The columns of state wait for the Clusters and for the bindings**, as the
+  column Clusters does, with the spinner of the host: whether a set reaches a
+  Cluster now decides whether a resource missing there is an issue (P6), so a
+  health drawn before would change.
+- **A set that is deleting** has the Status of the others, in the order of P2,
+  since its conditions stay; its Condition alone reads N/A.
+- **The tooltip of the Status** has the words of the cell, then the line of
+  `ResourcesApplied` with its reason and its whole message, also when the words
+  come from elsewhere. A `ResourcesApplied` with neither a message nor a reason,
+  which the project does not write, gives N/A with its status in the tooltip,
+  since "not written yet" would be false.
+- **An entry of `spec.resources` with no kind or no name**, which the definition
+  refuses, reads N/A for that part, and the search does not match it.
+- **The section Conditions** is left out for a set that has no condition, or
+  whose conditions could not be read, as for the other kinds.
+- **Two notices, each with the permission.** Under the chip, the sentence of P3
+  is a notice of its own over the list. The notice of the kind that could not be
+  read, which has the message of the cluster, shows with it, as it does with no
+  chip.
+- **What counts as not read under the chip** is every read that did not give the
+  objects: refused, failed, held back, a kind that the cluster does not serve
+  and a namespace that is not selected. P3 speaks of a refusal and of a failure.
+  The page says so only when it read the sets of the namespace of the chip: when
+  it did not, the words for that say all.
+- **An empty list under the chip is not counted while a read is missing.** When
+  the Clusters, the bindings or both were not read and the list has no row, the
+  header reads "not counted" in the place of "0 items", as it does for a failed
+  read of the sets (SPEC-0004, P25): a set that the page cannot tell may be of
+  that Cluster. With a row, the header counts those that show, under the
+  sentence of P3.
+- **The chip finds a binding by its `spec.clusterName`**, never by its own name.
+  With the bindings not read and no Cluster of that name, no set can be told to
+  be of it, and the list has no row.
+- **The words of a kind that was not read are one module**,
+  `src/common/views/joined-kinds.ts`, which the list of the IP addresses uses
+  too, with the texts that it had (SPEC-0015, P2).
+- **The issues of the Status section have one line each**, as in the tree, until
+  the third pull request counts them (P5), and the details have no Selection, no
+  Clusters and no Resources before it.
+- **The group in the Custom Resources tree.** The ClusterResourceSets leave that
+  tree with their page; the entry of the ClusterResourceSetBindings, which have
+  none (P2), proves to the session of the Clusters that the group is there.
+- **Where the sessions read.** The session of the page applies the objects of
+  `add-on-states` itself and removes them at its end, one of them held by a
+  finalizer, since they are no set of the fixtures. The cases of the restricted
+  session read the sets of `healthy` and of `paused`, which are there already.
+  The case of a set outside the filter is of the third pull request, with P4.
+- **The events of a set** are read by two sessions: that of the page finds the
+  section Events last in the drawer, and that of the events reads it for the set
+  of `healthy`, which it makes with the other objects, over its list and over
+  the tree, with the words of a kind about which the project writes none
+  (SPEC-0017, "Notes and deviations").
+- **The refusals of the bindings and of the Clusters** (case 3) leave N/A in the
+  Clusters column of both sets, the one of the namespace that may be read too,
+  since one load of a kind reads both namespaces (SPEC-0004, P25).
+- **TRY-IT.md changes with the third pull request**, not with this one
+  ("Scope"): its steps on the page come with the whole details, and with the
+  page in the pass of SPEC-0007, which walks them.
+- **The limit of the step of the session is an estimate**, until a run in CI
+  measures it, and the restricted session has a longer one for its new cases
+  (TESTING.md, "The workflows").
+- **The widths of the list** are worked out by the method of the list of the
+  control planes, for its nine columns, and not measured yet: at a window 1280
+  px wide each column has its basis, and nothing should scroll sideways from
+  1016 px up.

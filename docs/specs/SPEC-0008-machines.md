@@ -2373,3 +2373,12 @@ in a light theme; the others ran after it ("The planted runs", above).
   Checks", is a child more of the root entry, with the order 90, between the
   ClusterClasses and the IP addresses. The drain rules take 100 with the fourth
   pull request of SPEC-0013.
+- Amended by SPEC-0014, P1, with its second pull request, for P10: the page of
+  the ClusterResourceSets, "Cluster Resource Sets", is a child more of the root
+  entry, with the order 110, after the two that the pages of SPEC-0013 take, 90
+  and 100, and before the page of the IP addresses. For "Safety", the check of
+  `src/renderer/read-only.test.ts` reads the modules of that page too, and fails
+  on one that names a KubeadmConfig kind for a list or follows every reference
+  of a Machine or of a MachinePool, and also on a store or an API of a Secret or
+  of a ConfigMap and on the hash of a binding (SPEC-0014, "Safety"); the parts
+  of the details of a set come under it with the third pull request.

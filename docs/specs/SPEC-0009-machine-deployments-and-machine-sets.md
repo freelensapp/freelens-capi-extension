@@ -3377,3 +3377,8 @@ table of P10, are in SPEC-0012, "Keyboard and focus", and which the walk judges:
 - `class`, with the `<namespace>/<name>` of the class, on the count of its
   Clusters, in the list of the classes and in their details: the page of the
   Clusters, its parameter `class` at the value, no details over its list.
+
+Amended by SPEC-0014, in its second pull request, for what proves a group in the
+Custom Resources tree (above): the ClusterResourceSets leave that tree with
+their page, and the group `addons.cluster.x-k8s.io` has a proof of its own, the
+entry of the ClusterResourceSetBindings, a kind with no page (SPEC-0014, P2).

@@ -66,7 +66,7 @@ function conditionRestsOn(
 // `False` `Pending` of a KamajiControlPlane whose version a webhook refused (SPEC-0028, P1); a Machine of a MachinePool,
 // or a target of a MachineHealthCheck, with its condition, its name left out, since it names one object; a MachinePool
 // of a Cluster by its health; a resource of a ClusterResourceSet by its state.
-function issueRestsOn(issue: Issue): RestsOn {
+export function issueRestsOn(issue: Issue): RestsOn {
   switch (issue.form) {
     case "condition":
       return conditionRestsOn(issue.type, issue.condition);

@@ -253,6 +253,16 @@ else:
   lists no KubeadmConfig, no Node, no Pod, and neither the template nor the
   request of a remediation, and reads no Secret. It holds the read of the
   providers as the page of the Clusters does (SPEC-0006, P20);
+- for the page of the ClusterResourceSets, through the stores of the host, in
+  the namespaces of the filter, the ClusterResourceSets as the store of its
+  list, and, as its dependent stores, the Clusters, whose labels and deletion
+  say which of them a set reaches now, and the ClusterResourceSetBindings, which
+  say what each set applied to each of them (SPEC-0014, "What the views read",
+  P5; `clusterResourceSetPageKinds` of `src/renderer/reads/page-stores.ts`). The
+  page reads no Secret and no ConfigMap, whose names a set holds, and no other
+  kind of the context, since no rule of the model of a set reads one: neither
+  the MachineHealthChecks nor the KubeadmConfigs. It holds the read of the
+  providers as the page of the Clusters does (SPEC-0006, P20);
 - for the page of the IP addresses, through the stores of the host, in the
   namespaces of the filter, the IPAddressClaims as the store of its list, and,
   as its dependent stores, the Clusters, for the pause of a claim, for the floor

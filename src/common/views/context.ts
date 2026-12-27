@@ -19,7 +19,9 @@
 // - `controllers`: the availability of the controller of each provider, from what the read of the providers holds,
 //   which every view of the frame shares (SPEC-0006, P3, P20): the Deployments that carry the label of a provider
 //   first, else the `Ready` of the objects of the Cluster API Operator (SPEC-0003, P24, as amended by SPEC-0006;
-//   SPEC-0006, P10).
+//   SPEC-0006, P10);
+// - `bindings`, for a ClusterResourceSet alone: the ClusterResourceSetBindings of its namespace, each with whether the
+//   set reaches its Cluster now (SPEC-0014, P5, P6).
 //
 // The Machines of a part are those it controls, found by the owner reference and never by a label whose value can
 // be a hash (SPEC-0001, R3.6): those of the MachineSets that a MachineDeployment controls, for a MachineDeployment.
@@ -47,6 +49,7 @@ import {
   healthCheckOf,
   statusOf,
 } from "../status/index";
+import { bindingInputsOf, clustersOfSet } from "./add-on-reach";
 import { holdsOf } from "./cluster-view";
 import {
   addressIndexOf,
@@ -91,6 +94,7 @@ import type {
   OperatorProviderObject,
   StatusContext,
 } from "../status/index";
+import type { AddOnCluster } from "./add-on-reach";
 import type { AddressIndex, AddressOfClaim } from "./ip-addresses";
 import type { Owner } from "./objects";
 import type { ProvidersObjects } from "./providers";
@@ -138,6 +142,13 @@ export interface IpamObjects {
   readonly pools: ReadonlyMap<string, PoolKindObjects>;
 }
 
+// The objects of the kinds that the page of the ClusterResourceSets adds (SPEC-0014, "What the views read"): the sets,
+// which are its rows, and their bindings. Its Clusters are those of `clusters`.
+export interface AddOnObjects {
+  readonly sets: KindObjects<ClusterResourceSetObject>;
+  readonly bindings: KindObjects<ClusterResourceSetBindingObject>;
+}
+
 export interface PoolKindObjects extends KindObjects {
   readonly resolution: ResolvedPool;
 }
@@ -170,6 +181,8 @@ export interface ContextObjects {
   readonly tenants?: TenantObjects;
   // The kinds of the page of the IP addresses (SPEC-0015).
   readonly ipam?: IpamObjects;
+  // The kinds of the page of the ClusterResourceSets (SPEC-0014).
+  readonly addOns?: AddOnObjects;
 }
 
 // How an input of the context of a Cluster was given.
@@ -241,6 +254,15 @@ export interface ContextIndex {
   // What the rows of the page of the IP addresses and its notice find, undefined for a view that gives no `ipam`
   // (SPEC-0015, P5, P8, P9).
   readonly ipam: IpamIndex | undefined;
+  // What the rows of the page of the ClusterResourceSets and its chip find, undefined for a view that gives no `addOns`
+  // (SPEC-0014, P3, P5).
+  readonly addOns: AddOnIndex | undefined;
+}
+
+// The Clusters and the ClusterResourceSetBindings of the namespaces whose read is done, by namespace.
+export interface AddOnIndex {
+  readonly clusters: ReadonlyMap<string, readonly ClusterObject[]>;
+  readonly bindings: ReadonlyMap<string, readonly ClusterResourceSetBindingObject[]>;
 }
 
 // The IPAddressClaims and the IPAddresses of the namespaces whose read is done, the addresses by name and by claim, the
@@ -258,6 +280,13 @@ function push<T>(map: Map<string, T[]>, key: string, value: T): void {
 
   if (list === undefined) map.set(key, [value]);
   else list.push(value);
+}
+
+function byNamespace<T extends KubeObjectData>(objects: readonly T[]): Map<string, T[]> {
+  const index = new Map<string, T[]>();
+
+  for (const object of objects) push(index, namespaceOf(object) ?? "", object);
+  return index;
 }
 
 function scoped(namespace: string | undefined, ...parts: string[]): string {
@@ -566,6 +595,13 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     infrastructures: byKindAndName(reads, objects.infrastructures ?? new Map()),
     controllers: controllersOf(objects),
     ipam: objects.ipam === undefined ? undefined : ipamIndexOf(reads, objects.ipam, machines),
+    addOns:
+      objects.addOns === undefined
+        ? undefined
+        : {
+            clusters: byNamespace(readItems(reads, givenClusters)),
+            bindings: byNamespace(readItems(reads, objects.addOns.bindings)),
+          },
   };
 }
 
@@ -575,7 +611,7 @@ export function indexContext(objects: ContextObjects): ContextIndex {
 // stores are no key, since the host changes them in place (AGENTS.md, "Rules That Fail Silently").
 export function contextVersions(objects: ContextObjects): string {
   const infrastructures = objects.infrastructures ?? new Map<string, ProviderKindObjects>();
-  const { tree, ipam } = objects;
+  const { tree, ipam, addOns } = objects;
   const providers = tree?.providers ?? new Map<string, ProviderKindObjects>();
   const pools = ipam?.pools ?? new Map<string, PoolKindObjects>();
   // The Clusters count only for a view that gives them: the text of a view that gives none does not change.
@@ -602,6 +638,7 @@ export function contextVersions(objects: ContextObjects): string {
           ...providers.values(),
         ]),
     ...(ipam === undefined ? [] : [ipam.claims, ipam.addresses, ...pools.values()]),
+    ...(addOns === undefined ? [] : [addOns.sets, addOns.bindings]),
   ];
   const resolutions = [...objects.controlPlanes, ...infrastructures, ...providers, ...pools].map(
     ([id, kind]) => `${id}=${JSON.stringify(kind.resolution)}`,
@@ -1158,13 +1195,14 @@ function givenStateOf(objects: readonly KubeObjectData[] | InputState): InputSta
   return typeof objects === "string" ? objects : "given";
 }
 
-// What a control plane of a list has in the place of what `rowResultOf` finds by itself: its Cluster, which its spec
+// What a control plane of a list has in the place of what `rowContextOf` finds by itself: its Cluster, which its spec
 // does not name, and what the reference of that Cluster and the definition of its kind say of it, its role, the
 // contract and the provider (SPEC-0003, P15; SPEC-0011, P1, P2). So has an IPAddressClaim, whose Cluster is that of its
-// field or of its label, and whose provider is that of the definition of its pool (SPEC-0015, P5; SPEC-0003, P24).
+// field or of its label, and whose provider is that of the definition of its pool (SPEC-0015, P5; SPEC-0003, P24);
+// and a ClusterResourceSet, which is of no single Cluster and takes its bindings (SPEC-0014, P6).
 interface GivenByReference {
   readonly cluster: MachineClusterInput;
-  readonly of: Pick<StatusContext, "role" | "contract" | "provider">;
+  readonly of: Pick<StatusContext, "role" | "contract" | "provider" | "bindings">;
 }
 
 // The context of the model for one object of a list and the key of its result, with what its row says of them.
@@ -1174,11 +1212,12 @@ interface RowContext extends Omit<RowResult, "status" | "conditions"> {
 }
 
 // The context of the status model for one object of a list, a Machine, a MachineSet, a MachineDeployment, a MachinePool,
-// a control plane or a MachineHealthCheck (SPEC-0003, "What it takes and returns"): `now`, its Cluster, the
-// MachineHealthChecks of its namespace and the controllers, and the Machines that a kind with replicas counts or that
-// the targets of a check name, each given when read, else marked and never given empty, so that the model notes what it
-// was not given. The key is that of `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How
-// a view uses it"). The row is pending while one of its inputs is still loading (SPEC-0004, P19).
+// a control plane, a MachineHealthCheck, a ClusterResourceSet or an IPAddressClaim (SPEC-0003, "What it takes and
+// returns"): `now`, its Cluster, or what `reference` gives in its place, the MachineHealthChecks of its namespace and
+// the controllers, and the Machines that a kind with replicas counts or that the targets of a check name, each given
+// when read, else marked and never given empty, so that the model notes what it was not given. The key is that of
+// `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How a view uses it"). The row is
+// pending while one of its inputs is still loading (SPEC-0004, P19).
 function rowContextOf(
   index: ContextIndex,
   object: KubeObjectData,
@@ -1912,6 +1951,62 @@ export function ipAddressClaimRowOf(
     pool,
     poolNamesNoProvider: resolution?.state === "resolved" && provider === undefined,
     address: addressInputOf(index, claim, namespace),
+  };
+}
+
+// How a kind that the page of the ClusterResourceSets joins was read in the namespace of a row.
+export type AddOnRead = InputState | "not-served";
+
+// A ClusterResourceSet as its page shows it (SPEC-0014, P2, P5): what the status model returns for it, and the Clusters
+// that it is of.
+export interface ClusterResourceSetRow {
+  readonly set: ClusterResourceSetObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // The controllers, the Clusters or the bindings are not loaded yet: the marks of state show the spinner, since a
+  // resource missing counts by whether its Cluster is reached (SPEC-0014, P6).
+  readonly pending: boolean;
+  // As `clustersOfSet` gives them, from the kinds that were read.
+  readonly clusters: readonly AddOnCluster[];
+  readonly clustersRead: AddOnRead;
+  readonly bindingsRead: AddOnRead;
+  readonly inputs: Readonly<Partial<Record<"cluster" | "controllers" | "healthChecks", InputState>>>;
+  // The time of a read of the providers that is not followed (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+// The row of one ClusterResourceSet of the list (SPEC-0014, P2): the context of the model is its bindings, each with
+// whether the set reaches its Cluster now, and the controllers; a set is of no single Cluster, so none is given.
+export function clusterResourceSetRowOf(
+  index: ContextIndex,
+  set: ClusterResourceSetObject,
+  now: number,
+  memo: StatusMemo,
+): ClusterResourceSetRow {
+  const { reads, clusters: givenClusters, addOns } = index.objects;
+  const namespace = namespaceOf(set) ?? "";
+  const clustersRead = inputStateOf(reads, givenClusters?.key, namespace);
+  const bindingsRead = inputStateOf(reads, addOns?.bindings.key, namespace);
+  // The index holds the namespaces whose read is done alone: none of a kind that is not given.
+  const clusters = index.addOns?.clusters.get(namespace) ?? [];
+  const bindings = index.addOns?.bindings.get(namespace) ?? [];
+  const result = rowResultOf(index, set, now, memo, undefined, {
+    // A ClusterResourceSet is of no single Cluster: the input is not read, with nothing that failed.
+    cluster: "not-found",
+    of:
+      bindingsRead === "given" ? { bindings: bindingInputsOf(set, bindings, clusters, clustersRead === "given") } : {},
+  });
+
+  return {
+    set,
+    status: result.status,
+    conditions: result.conditions,
+    pending: result.pending || clustersRead === "pending" || bindingsRead === "pending",
+    clusters: clustersOfSet(set, clusters, bindings, clustersRead === "given"),
+    clustersRead,
+    bindingsRead,
+    inputs: result.inputs,
+    controllersReadOnce: result.controllersReadOnce,
   };
 }
 

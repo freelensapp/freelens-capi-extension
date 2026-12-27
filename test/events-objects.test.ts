@@ -94,6 +94,7 @@ describe("the objects of the session of the events", () => {
       controlPlaneTemplate: "KubeadmControlPlaneTemplate quick-start-control-plane",
       cluster: "Cluster freelens-capi-healthy",
       clusterClass: "ClusterClass quick-start",
+      clusterResourceSet: "ClusterResourceSet cni-kindnet",
       machineDeployment: "MachineDeployment freelens-capi-healthy-md-0-m9x7h",
       machineSet: "MachineSet freelens-capi-healthy-md-0-m9x7h-m5gtb",
       machinePool: "MachinePool freelens-capi-pool-without-machines-mp-0-th24z",
@@ -124,6 +125,7 @@ describe("the objects of the session of the events", () => {
     ["one worker", without((each) => each.metadata.name === subjects.worker.name), /finds 1 worker Machines/],
     ["no MachineSet", without((each) => each.kind === "MachineSet"), /finds no MachineSet/],
     ["no MachinePool", without((each) => each.kind === "MachinePool"), /finds no MachinePool/],
+    ["no ClusterResourceSet", without((each) => each.kind === "ClusterResourceSet"), /finds no ClusterResourceSet/],
     ["no IPAddressClaim", without((each) => each.kind === "IPAddressClaim"), /finds no IPAddressClaim/],
     [
       "no KubeadmControlPlaneTemplate",
@@ -156,6 +158,7 @@ describe("the Events of the session", () => {
     expect(Object.fromEntries(IDS.map((id) => [id, ofUid(subjects[id].uid).length]))).toEqual({
       ...{ worker: 2, controlPlaneMachine: 2, controlPlane: 4, controlPlaneTemplate: 0, cluster: 3, clusterClass: 0 },
       ...{ machineDeployment: 0, machineSet: 25, machinePool: 1, ipAddressClaim: 1 },
+      ...{ clusterResourceSet: 0 },
       ...{ kubeadmConfig: 1, quietKubeadmConfig: 0 },
     });
     expect(events).toHaveLength(42);

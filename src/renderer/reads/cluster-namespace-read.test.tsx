@@ -43,9 +43,9 @@ import { countReadOf, namespaceRead, treeNotices } from "../../common/views/read
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
 import { ClusterClassStore } from "../api/cluster-class/cluster-class-v1beta2";
+import { ClusterResourceSetStore } from "../api/cluster-resource-set/cluster-resource-set-v1beta2";
 import {
   ClusterResourceSetBindingStore,
-  ClusterResourceSetStore,
   KubeadmConfigStore,
   KubeadmConfigTemplateStore,
 } from "../api/context/context-models";

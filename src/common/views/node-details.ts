@@ -101,6 +101,7 @@ import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
 import type {
   ClusterClassRow,
+  ClusterResourceSetRow,
   ContextObjects,
   ControlPlaneClusterInput,
   ControlPlaneRow,
@@ -448,7 +449,8 @@ function placeView(tree: ClusterTree, node: ObjectNode | ReferenceNode): PlaceVi
 // Status (P17)
 
 // The object whose status a section shows: a node of the tree, or the object of a row, a Machine, a MachineDeployment, a
-// MachineSet, a MachinePool, a control plane or a MachineHealthCheck.
+// MachineSet, a MachinePool, a control plane, a ClusterClass, a MachineHealthCheck, a ClusterResourceSet, an
+// IPAddressClaim or an object of the Cluster API Operator.
 interface Subject {
   readonly group: string;
   readonly kind: string;
@@ -549,14 +551,15 @@ function statusSection(
 // that the model names, with its status; N/A for a deleting object, to which the model gives no health.
 function conditionBasis(status: ObjectStatus): WordsCell {
   const { health } = status;
-  const basis = health.health !== "none" && health.restsOn.form === "condition" ? health.restsOn : undefined;
+  const basis = health.health === "none" ? undefined : health.restsOn;
 
-  if (basis === undefined) return { text: "N/A", tooltip: [] };
+  // The health of a ClusterResourceSet rests on `ResourcesApplied` with its bindings (SPEC-0003, P12).
+  if (basis?.form !== "condition" && basis?.form !== "bindings") return { text: "N/A", tooltip: [] };
+
+  const type = basis.form === "condition" ? basis.type : "ResourcesApplied";
+
   return {
-    text:
-      basis.condition === undefined
-        ? `${basis.type}, not written yet`
-        : `${basis.type}: ${basis.condition.status ?? "N/A"}`,
+    text: basis.condition === undefined ? `${type}, not written yet` : `${type}: ${basis.condition.status ?? "N/A"}`,
     tooltip: [],
   };
 }
@@ -567,9 +570,10 @@ function conditionBasis(status: ObjectStatus): WordsCell {
 // cell Status of its list, which is that of its node in the tree.
 function rowStatusSection(
   subject: Subject,
-  // The Cluster of the object, for the requests of its pause; none for a kind that is of no Cluster, a ClusterClass.
+  // The Cluster of the object, for the requests of its pause; none for a kind that is of no single Cluster, a
+  // ClusterClass or a ClusterResourceSet.
   row: Pick<MachineRow, "status" | "conditions" | "pending"> & Partial<Pick<MachineRow, "cluster">>,
-  standing: "Ready" | "Available" | "VariablesReady" | undefined,
+  standing: "Ready" | "Available" | "VariablesReady" | "ResourcesApplied" | undefined,
 ): NodeStatusSection {
   const { status, conditions } = row;
   const replicas = standing === undefined ? replicasStatusCell(status, conditions) : undefined;
@@ -1530,4 +1534,16 @@ export function subjectNodes(tree: ClusterTree): ReadonlyMap<string, string> {
     for (const written of subjectKindsOf(node.kind)) found.set(`${written}/${node.name}`, node.id);
   }
   return found;
+}
+
+// The Status section of a ClusterResourceSet, from its row (SPEC-0014, "The details of a ClusterResourceSet", 2):
+// `ResourcesApplied` sums it up.
+export function clusterResourceSetStatusSection(row: ClusterResourceSetRow): NodeStatusSection {
+  const { set } = row;
+
+  return rowStatusSection(
+    { group: "addons.cluster.x-k8s.io", kind: "ClusterResourceSet", name: nameOf(set) ?? "", object: set },
+    row,
+    "ResourcesApplied",
+  );
 }

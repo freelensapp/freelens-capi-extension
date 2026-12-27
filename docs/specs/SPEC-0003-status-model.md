@@ -3004,3 +3004,10 @@ second, and reads `src/common/parsers/` too.
   `provisioning`, `WaitingForControlPlaneAvailable`, and the ClusterResourceSets
   of `kamaji-not-ready` and `kamaji-sleeping`, `RemoteClusterClientFailed`. What
   P6 left open is in SPEC-0014, "Notes and deviations".
+- Amended by SPEC-0014, in its second pull request, for "Architecture":
+  `index.ts` exports one function more, `appliedToClustersOf` of `add-ons.ts`,
+  which gives the states of the resources of a ClusterResourceSet, Cluster by
+  Cluster, those that P12 puts in its health. A set that is deleting has no
+  health, and so carries none of them, while the list of the sets still counts
+  its Clusters. The rule of P12 calls the same function, and no health, note or
+  tone changes (SPEC-0014, "Notes and deviations").

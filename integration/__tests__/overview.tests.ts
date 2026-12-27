@@ -143,7 +143,7 @@ const LIST_ROWS = 20;
 const OVERVIEW = extensionPageAddress("overview");
 // The entries of the sidebar: the root entry of the extension and its children (P1; SPEC-0008, P10; SPEC-0009, "The pages
 // and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, "The page and its sidebar entry"; SPEC-0013, P1;
-// SPEC-0015, "Two pages"; SPEC-0016, P12).
+// SPEC-0014, P1; SPEC-0015, "Two pages"; SPEC-0016, P12).
 const ROOT_ITEM = entryBeforeOpening(OVERVIEW) as string;
 const OVERVIEW_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}overview`;
 const CLUSTERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}clusters`;
@@ -164,7 +164,10 @@ const CONTROL_PLANES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}control-pl
 const CLUSTER_CLASSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-classes`;
 // The ninth child of the root entry, the page of the health checks, with the order 90 (SPEC-0013, P1).
 const MACHINE_HEALTH_CHECKS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-health-checks`;
-// The tenth child of the root entry, the page of the IP addresses, with the order 120 (SPEC-0015, "Two pages").
+// The page of the ClusterResourceSets, between those of the health checks and of the IP addresses, with the order 110
+// (SPEC-0014, P1).
+const CLUSTER_RESOURCE_SETS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-resource-sets`;
+// The child of the root entry before the last, the page of the IP addresses, with the order 120 (SPEC-0015, "Two pages").
 const IP_ADDRESSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}ip-addresses`;
 // The last child of the root entry, the page of the providers, with the order 140 (SPEC-0016, P12).
 const PROVIDERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}providers`;
@@ -179,6 +182,7 @@ const CHILDREN: readonly (readonly [item: string, title: string])[] = [
   [CONTROL_PLANES_ITEM, "Control Planes"],
   [CLUSTER_CLASSES_ITEM, "Cluster Classes"],
   [MACHINE_HEALTH_CHECKS_ITEM, "Machine Health Checks"],
+  [CLUSTER_RESOURCE_SETS_ITEM, "Cluster Resource Sets"],
   [IP_ADDRESSES_ITEM, "IP Addresses"],
   [PROVIDERS_ITEM, "Providers"],
 ];

@@ -601,8 +601,9 @@ in the view of one ClusterClass and the fourth of SPEC-0009 in that of one
 MachineDeployment, whose panels have neither (P7): the shell is then of the
 MachineSets alone, until the fifth of SPEC-0009 does the same in the view of one
 MachineSet. From there none of these kinds takes the shell, which is that of the
-IPAddressClaims alone, from the second pull request of SPEC-0015 until its
-third. The drawer of the control planes, which the first pull request of
+MachineHealthChecks, of the ClusterResourceSets and of the IPAddressClaims, each
+from the second pull request of its spec until the third (SPEC-0013, SPEC-0014,
+SPEC-0015). The drawer of the control planes, which the first pull request of
 SPEC-0011 draws outside that shell, takes them itself, for a KubeadmControlPlane
 and for a control plane of another provider, and keeps them for one that is not
 there any more and for one that no Cluster names any more (SPEC-0011, "Notes and
@@ -843,3 +844,13 @@ the screenshots that the session and case 30 of the restricted session take
 under `TEST_SCREENSHOTS_DIR`: nothing is cut but by its ellipsis. No workflow
 sets that variable. The screenshots of the pass show the empty section and None
 in both themes.
+
+Amended by SPEC-0014, in its second pull request: the drawer of a
+ClusterResourceSet has the section, last, and the line of the newest Warning,
+through the shell of `src/renderer/details/kind-details-drawer.tsx`, which is
+then that of the MachineHealthChecks (SPEC-0013), of the ClusterResourceSets and
+of the IPAddressClaims. The objects of the session are five more than those of
+the table: the fifth is the ClusterResourceSet of `healthy`, with no event, of a
+kind about which the project writes none, read over its list, in the tree and in
+the details of the host. The Events stay 42, and the limit of the step stays the
+same.

@@ -30,6 +30,8 @@ import { DefinitionReads } from "./definitions";
 import {
   clusterClassesKind,
   clusterClassPageKinds,
+  clusterResourceSetPageKinds,
+  clusterResourceSetsKind,
   controlPlanePageKinds,
   ipAddressClaimsKind,
   ipAddressPageKinds,
@@ -1591,5 +1593,78 @@ describe("the kinds of a page of the health checks (SPEC-0013, P13)", () => {
     expect([kinds.clusters.store, kinds.machines.store]).toEqual([undefined, stores.machines]);
     expect(kinds.clusters).toMatchObject({ kind: "Cluster", noun: "Clusters", feeds: "check-clusters" });
     expect(kinds.stores).toEqual([stores.healthChecks, stores.machines]);
+  });
+});
+
+describe("the kinds of the page of the ClusterResourceSets (SPEC-0014, What the views read)", () => {
+  // The host of a cluster that serves the kinds of the page, with, to see that the page reads none of them, the
+  // KubeadmConfigs and what a set names, the Secrets and the ConfigMaps.
+  function serveAddOns() {
+    const core = (kind: string, plural: string) => ({
+      kind,
+      apiVersionWithGroup: "v1",
+      apiBase: `/api/v1/${plural}`,
+      isNamespaced: true,
+    });
+    const added = {
+      sets: new FakeStore(TREE_APIS.clusterResourceSets),
+      bindings: new FakeStore(TREE_APIS.clusterResourceSetBindings),
+      kubeadmConfigs: new FakeStore(TREE_APIS.kubeadmConfigs),
+      secrets: new FakeStore(core("Secret", "secrets")),
+      configMaps: new FakeStore(core("ConfigMap", "configmaps")),
+    };
+
+    host.reset();
+    stores = serve();
+    for (const store of Object.values(added)) host.registerApi(store.api, store);
+    return added;
+  }
+
+  it("are the Clusters and the ClusterResourceSetBindings, with what each feeds, the store of the sets first and each store once", () => {
+    const added = serveAddOns();
+    const kinds = clusterResourceSetPageKinds(added.sets as unknown as PageStore);
+
+    expect(clusterResourceSetsKind(added.sets as unknown as PageStore)).toEqual({
+      store: added.sets,
+      kind: "ClusterResourceSet",
+      noun: "ClusterResourceSets",
+      feeds: "rows",
+      group: "addons.cluster.x-k8s.io",
+      resource: "clusterresourcesets",
+    });
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.noun, kind.feeds, kind.group, kind.resource])).toEqual([
+      ["Cluster", "Clusters", "add-on-clusters", "cluster.x-k8s.io", "clusters"],
+      [
+        "ClusterResourceSetBinding",
+        "ClusterResourceSetBindings",
+        "add-on-bindings",
+        "addons.cluster.x-k8s.io",
+        "clusterresourcesetbindings",
+      ],
+    ]);
+    expect([kinds.clusters.store, kinds.bindings.store]).toEqual([stores.clusters, added.bindings]);
+    expect(kinds.stores).toEqual([added.sets, stores.clusters, added.bindings]);
+  });
+
+  it("never read a Secret, a ConfigMap, a KubeadmConfig or another kind that the cluster serves (Safety)", () => {
+    const added = serveAddOns();
+    const { stores: read } = clusterResourceSetPageKinds(added.sets as unknown as PageStore);
+
+    for (const store of [added.secrets, added.configMaps, added.kubeadmConfigs, stores.healthChecks, stores.machines]) {
+      expect(store).toBeDefined();
+      expect(read).not.toContain(store);
+    }
+  });
+
+  it("keep a kind that the cluster does not serve, with no store", () => {
+    const added = serveAddOns();
+
+    host.reset();
+    stores = serve(["clusters"]);
+
+    const kinds = clusterResourceSetPageKinds(added.sets as unknown as PageStore);
+
+    expect(kinds.bindings).toMatchObject({ kind: "ClusterResourceSetBinding", store: undefined });
+    expect(kinds.stores).toEqual([added.sets, stores.clusters]);
   });
 });
