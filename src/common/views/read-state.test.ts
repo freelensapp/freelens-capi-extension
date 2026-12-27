@@ -1037,6 +1037,22 @@ describe("the first loads of a view (SPEC-0005, P13)", () => {
 });
 
 describe("the TenantControlPlanes of Kamaji, which feed `tenant` (SPEC-0028, P13, P16)", () => {
+  // The page of the control planes, whose rows the KamajiControlPlanes are (SPEC-0011, P14).
+  it("the notice of the list of the control planes says it of the KamajiControlPlanes themselves", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"]), ...load(TENANTS, 2, ["a", "b"], [REFUSED_A])]);
+    const { overList } = listNoticesOfSources(
+      state,
+      { kind: "control plane", noun: "control planes" },
+      [{ ...clusters, key: CLUSTERS }],
+      [tenants],
+      1,
+    );
+
+    expect(overList.find(({ id }) => id === "kind:TenantControlPlane")?.lines.at(-1)).toBe(
+      "Until they can be read, the details of a KamajiControlPlane of those namespaces show its tenant as text, with the reason.",
+    );
+  });
+
   const TENANTS = "/apis/kamaji.clastix.io/v1alpha1/tenantcontrolplanes";
   const tenants: KindDescriptor & { key: string } = {
     key: TENANTS,

@@ -180,20 +180,21 @@ else:
   KubeadmControlPlane their rows for each member, whose conditions the control
   plane writes on the Machine, so that nothing is read in the workload cluster
   (SPEC-0011, P10, P12), the MachineHealthChecks, for the threshold of their
-  tone, and the templates of the infrastructure machines that the
-  KubeadmControlPlanes read name, each kind at the version of its contract, for
-  the link of the details (SPEC-0011, "What the view reads", "The reads";
-  SPEC-0003, D2, D3, P21). The rows are objects of those dependent stores. The
-  list of the KubeadmControlPlanes returns each object whole, and with it, in
-  clear, the kubeadm configuration of its spec, as it has since the page of the
-  Clusters read the kind: no model types a field of that configuration, and no
-  view reads or shows one (SPEC-0011, P3, P4). The page lists no KubeadmConfig,
-  which the tree alone lists, and no KubeadmControlPlaneTemplate, which no page
-  lists (SPEC-0011, P13), also when a Cluster names one of them as its control
-  plane. It holds the read of the providers as the page of the Clusters does
-  (SPEC-0006, P20). The templates that the control planes of the other providers
-  name and the TenantControlPlanes come with the seventh pull request of
-  SPEC-0011;
+  tone, the templates of the infrastructure machines that the
+  KubeadmControlPlanes read name, and those that `spec.machineTemplate` of a
+  control plane of another provider names, when a Cluster read names that
+  control plane, each kind at the version of its contract, for the link of the
+  details, and last, for a KamajiControlPlane that a Cluster read names, the
+  TenantControlPlanes, on the conditions below (SPEC-0011, P14, "What the view
+  reads", "The reads"; SPEC-0003, D2, D3, P21). The rows are objects of those
+  dependent stores. The list of the KubeadmControlPlanes returns each object
+  whole, and with it, in clear, the kubeadm configuration of its spec, as it has
+  since the page of the Clusters read the kind: no model types a field of that
+  configuration, and no view reads or shows one (SPEC-0011, P3, P4). The page
+  lists no KubeadmConfig, which the tree alone lists, and no
+  KubeadmControlPlaneTemplate, which no page lists (SPEC-0011, P13), also when a
+  Cluster names one of them as its control plane. It holds the read of the
+  providers as the page of the Clusters does (SPEC-0006, P20);
 - for the details of a KubeadmControlPlane whose namespace the page does not
   read, or reads with a kind that is read once and not followed (SPEC-0004, P19,
   P34), in that namespace alone, through stores of the extension's own, which
@@ -204,8 +205,18 @@ else:
   KubeadmControlPlaneTemplate, no MachineSet, no MachineDeployment, no
   MachinePool, no ClusterClass, no infrastructure cluster and no
   TenantControlPlane (SPEC-0011, P13, P15;
-  `src/renderer/reads/cluster-namespace-read.ts`). A control plane of another
-  provider has no such stores until the seventh pull request of SPEC-0011;
+  `src/renderer/reads/cluster-namespace-read.ts`);
+- for the details of a control plane of another provider, under the same
+  conditions, in that namespace alone and through stores of the extension's own:
+  the Clusters first, since only the reference of one tells that the object is a
+  control plane, and nothing more, no definition included, until one of them
+  names it; then its kind, at the version that the contract label of its
+  definition gives, the Machines, the MachineHealthChecks, the template of the
+  infrastructure machines that this control plane alone names in
+  `spec.machineTemplate`, and, for a KamajiControlPlane, the
+  TenantControlPlanes, on the conditions below. It reads no kind of Cluster API
+  as a control plane or as such a template, whatever names one (SPEC-0011, P14,
+  P15; `src/renderer/reads/cluster-namespace-read.ts`);
 - for the details of a KubeadmControlPlaneTemplate, which open on that page, the
   one template, with one `get` of its name in its namespace each time they open,
   through the API that the host registers for the kind, and nothing else: no
@@ -303,10 +314,12 @@ else:
   alone, never their Secrets: the one kind of another project that the
   extension reads, for the row Tenant of the details of such a control plane
   (SPEC-0001, "Notes and deviations"; SPEC-0028, P14 to P17). The page of the
-  Clusters reads them through the store of the host, as a dependent store of
-  its list, and a view of one Cluster and the tree through a store of their
-  own on the namespace of the Cluster, built once their first loads have
-  ended. Without the Kamaji extension nothing of that group is requested;
+  Clusters and that of the control planes read them through the store of the
+  host, as a dependent store of their list, and a view of one Cluster, the tree
+  and the details of a KamajiControlPlane that have stores of their own through
+  one more, on the namespace of the Cluster, built once their first loads have
+  ended (SPEC-0011, P15). Without the Kamaji extension nothing of that group is
+  requested;
 - for the details of one object, in each drawer of the extension that shows one,
   while they are open, the events about it: one list of the Events of the core
   group, at `v1`, which the host asks for in pages of 500, and one watch, both
@@ -356,13 +369,13 @@ kubeconfig actions, which hand it only to the user who asked.
 - **The Machines of an object.** A Machine belongs to the object that controls
   it, by its owner references, never by a label or a name. How many an object
   has, by their health, is one function, `src/common/views/machine-counts.ts`,
-  for the details of a MachinePool, of a KubeadmControlPlane, of a MachineSet
-  and of a MachineDeployment, whose Machines are those of its MachineSets, over
-  the results that the model gives each Machine (SPEC-0009, P10). The members of
-  a control plane are `control-plane-members.ts` beside it, with the cells of
-  the list of the Machines, and in the tree with the results that the tree
-  computed for its nodes, so that a member reads the same in every place; what
-  their table gives up as it narrows is a pure function too, `member-columns.ts`
+  for the details of a MachinePool, of a control plane, of a MachineSet and of a
+  MachineDeployment, whose Machines are those of its MachineSets, over the
+  results that the model gives each Machine (SPEC-0009, P10). The members of a
+  control plane are `control-plane-members.ts` beside it, with the cells of the
+  list of the Machines, and in the tree with the results that the tree computed
+  for its nodes, so that a member reads the same in every place; what their
+  table gives up as it narrows is a pure function too, `member-columns.ts`
   (SPEC-0011, P10).
   The kinds whose Machines the page of the Machines lists by the parameter
   `owner` are a table, `OWNER_KINDS` of `owner-address.ts`, that a kind joins
@@ -380,6 +393,15 @@ kubeconfig actions, which hand it only to the user who asked.
   `src/renderer/pages/replica-list.tsx` holds what their two lists share. Each
   kind has its own sections in a module of its own, which the shared ones never
   import (SPEC-0009, P7).
+- **The details of a control plane.** Those of a KubeadmControlPlane and those
+  of a control plane of another provider are the sections of two modules,
+  `control-plane-details` and `other-control-plane-details`, each a set of pure
+  functions in `src/common/views/` with its component in
+  `src/renderer/details/`. What the two say of the same fact, the Cluster and
+  the topology of the Place, the counters, the versions, the count of the
+  Machines and the conditions, is one function, which both call. The drawer of
+  the page and the details of the node in the tree choose between the two by the
+  kind (SPEC-0011, P5, P14).
 - **The host.** The pages of the extension take out the row selection and
   the row menu of the host and open their own details; the kinds that have a
   page are listed in `customResources`. The page of the tree of a Cluster has no

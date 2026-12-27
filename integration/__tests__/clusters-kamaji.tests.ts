@@ -496,9 +496,8 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
         async () => (await titleOf(drawer)) === `KamajiControlPlane: ${NAME}`,
       );
 
-      const tenant = drawer
-        .getByTestId("capi-node-fact")
-        .filter({ has: frame.locator(".name", { hasText: /^Tenant$/ }) });
+      // Among the rows of its own place, the first of its sections (SPEC-0011, P14).
+      const tenant = drawer.getByTestId("capi-control-plane-place-tenant");
       const link = tenant.locator("a");
 
       await link.waitFor(viewTimeout);

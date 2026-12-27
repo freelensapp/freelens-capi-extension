@@ -512,12 +512,13 @@ const MACHINE_SET_READS: readonly ModulePart[] = [
 ];
 
 // The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:
-// the page, its drawer, with the module of the shell that gives it the Status section of a row, the sections of its
-// details, with the modules of their data, the part of `page-stores.ts` that names its kinds, and the two parts of
-// `cluster-namespace-read.ts` that name those of the details outside the filter and of the panel (P15), name no
-// KubeadmConfig and no KubeadmConfigTemplate for a list, and follow no reference of a Machine, those that the sections
-// name among them, or of a pool: the one that they follow is that of a KubeadmControlPlane to the template of its
-// infrastructure machines (`kubeadmTemplateReferencesOf`). What the page reads of another provider is what a Cluster
+// the page, its drawer, with the module of the shell that gives it the links of a message, the sections of its details,
+// of a KubeadmControlPlane and of a control plane of another provider (P14), with the modules of their data, the part of
+// `page-stores.ts` that names its kinds, and the parts of `cluster-namespace-read.ts` that name those of the details
+// outside the filter and of the panel (P15), name no KubeadmConfig and no KubeadmConfigTemplate for a list, and follow no
+// reference of a Machine, those that the sections name among them, or of a pool: the one that they follow is that of a
+// control plane to the template of its infrastructure machines (`kubeadmTemplateReferencesOf`,
+// `providerTemplateOfControlPlane`). What the page reads of another provider is what a Cluster
 // names as its control plane, and those templates, never another kind of Cluster API, which the cases of
 // `reads/page-stores.test.ts`, of `reads/cluster-namespace-read.test.tsx` and of `pages/control-planes-page.test.tsx`
 // prove by behaviour. The details of a KubeadmControlPlaneTemplate, which open in the same drawer, and the button that
@@ -527,12 +528,15 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
   { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-details.tsx"), references: false },
+  { module: join("renderer", "details", "control-plane-place.tsx"), references: false },
+  { module: join("renderer", "details", "other-control-plane-details.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-members.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-rollout.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-template-details.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-template-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "template-door.tsx"), references: false },
   { module: join("common", "views", "control-plane-details.ts"), references: false },
+  { module: join("common", "views", "other-control-plane-details.ts"), references: false },
   { module: join("common", "views", "control-plane-template-details.ts"), references: false },
   { module: join("common", "views", "control-plane-members.ts"), references: false },
   { module: join("common", "views", "control-plane-rollout.ts"), references: false },
@@ -547,6 +551,12 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
     module: join("renderer", "reads", "cluster-namespace-read.ts"),
     from: "export const KUBEADM_CONTROL_PLANE_VIEW_KINDS",
     to: "\n};\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export function otherControlPlaneViewKinds(",
+    to: "\n}\n",
     references: false,
   },
   {

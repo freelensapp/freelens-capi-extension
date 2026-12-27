@@ -110,7 +110,7 @@ interface View {
   readonly tree: ClusterTree;
   readonly statuses: ReadonlyMap<string, NodeStatus>;
   readonly memo: StatusMemo;
-  // What the tree read, which the details of a node take for the row Tenant (SPEC-0028, P13, P16).
+  // What the tree read, of which the details of a node take the read of the providers (SPEC-0006, P20).
   readonly objects: ContextObjects;
 }
 
@@ -1245,20 +1245,97 @@ describe("the node of a KubeadmControlPlane (SPEC-0011, P5)", () => {
     expect(controlPlaneOf(detailsOf(view, ID)).statusOf(member)).toBeUndefined();
   });
 
-  it("is that of a KubeadmControlPlane that the tree evaluated alone: no other kind has it, nor one that is not evaluated yet", () => {
+  it("is that of a control plane that the tree evaluated alone: no other kind has it, nor one that is not evaluated yet", () => {
     const view = stateView("healthy");
-    const kamaji = detailsOf(
-      stateView("kamaji-healthy"),
-      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
-    );
     const waiting = nodeDetailsOf(view.tree, view.tree.nodes.get(ID) as ObjectNode, {
       status: undefined,
       conditions: undefined,
     });
 
-    expect(kamaji.controlPlane).toBeUndefined();
-    expect(kamaji.facts.length).toBeGreaterThan(0);
-    expect(detailsOf(view, machine(WORKER)).controlPlane).toBeUndefined();
+    for (const [id, node] of view.tree.nodes) {
+      if (node.form !== "object" || id === view.tree.root.id) continue;
+      expect(detailsOf(view, id).controlPlane !== undefined, id).toBe(id === ID);
+    }
+    expect([waiting.controlPlane, waiting.facts, waiting.loading]).toEqual([undefined, [], true]);
+  });
+});
+
+// The control plane of another provider takes the same place with sections of its own (SPEC-0011, P14), whose cases are
+// in `other-control-plane-details.test.ts`: here is what its node gives them.
+describe("the node of a control plane of another provider (SPEC-0011, P14)", () => {
+  const ID = "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy";
+  const EXAMPLE = "controlplane.example.test/ExampleControlPlane";
+  // healthy, with a control plane of another provider, as the case writes it, in the place of its KubeadmControlPlane.
+  const withExample = (spec: unknown, options: TreeSourceOptions = {}): NodeDetails => {
+    const objects = setOf("healthy");
+    const plane = named(objects, "KubeadmControlPlane");
+
+    named(objects, "Cluster").spec.controlPlaneRef = {
+      apiGroup: "controlplane.example.test",
+      kind: "ExampleControlPlane",
+      name: "example",
+    };
+    objects.splice(objects.indexOf(plane), 1, {
+      ...plane,
+      apiVersion: "controlplane.example.test/v1beta2",
+      kind: "ExampleControlPlane",
+      metadata: { ...plane.metadata, name: "example" },
+      ...(spec === undefined ? {} : { spec }),
+    });
+    return detailsOf(viewOf(objects, HEALTHY, options), `${EXAMPLE}/example`);
+  };
+
+  it("gives no facts, and the row that its page builds, from what the tree read and computed", () => {
+    const source = treeSourceOf(setOf("kamaji-healthy") as unknown as KubeObjectData[]);
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+    const [listed] = listedControlPlanesOf(index);
+    const view = stateView("kamaji-healthy");
+    const details = detailsOf(view, ID);
+    const page = controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo());
+
+    expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+    expect({ ...details.controlPlane?.row, inputs: undefined }).toEqual({ ...page, inputs: undefined });
+    expect(details.controlPlane?.row.status).toBe(view.statuses.get(ID)?.status);
+    expect(details.controlPlane?.row.cluster).toMatchObject({
+      state: "named",
+      object: { metadata: { name: TREE_CLUSTERS["kamaji-healthy"] } },
+    });
+    expect(details.controlPlane?.references).toEqual({ infrastructure: undefined });
+  });
+
+  it("is read by the contract of its definition, with the node of the template that the field of that contract names", () => {
+    const template = { kind: "DevMachineTemplate", name: "freelens-capi-healthy-rclml" };
+    const node = `infrastructure.cluster.x-k8s.io/DevMachineTemplate/${template.name}`;
+    const old: TreeSourceOptions = {
+      resolutions: {
+        [EXAMPLE]: { ...resolved(EXAMPLE, "control-plane-example"), contract: "v1beta1" } as ResolvedReference,
+      },
+    };
+    const beta1 = {
+      machineTemplate: { infrastructureRef: { ...template, apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2" } },
+    };
+    const beta2 = withExample(undefined);
+    const atBeta1 = withExample(beta1, old);
+
+    // The spec of the KubeadmControlPlane of the set, which names its template at v1beta2.
+    expect([beta2.controlPlane?.row.contract, beta2.controlPlane?.references]).toEqual([
+      "v1beta2",
+      { infrastructure: node },
+    ]);
+    expect([atBeta1.controlPlane?.row.contract, atBeta1.controlPlane?.references]).toEqual([
+      "v1beta1",
+      { infrastructure: node },
+    ]);
+    expect(withExample(beta1).controlPlane?.references).toEqual({ infrastructure: undefined });
+  });
+
+  it("is not given while the tree has not evaluated it", () => {
+    const view = stateView("kamaji-healthy");
+    const waiting = nodeDetailsOf(view.tree, view.tree.nodes.get(ID) as ObjectNode, {
+      status: undefined,
+      conditions: undefined,
+    });
+
     expect([waiting.controlPlane, waiting.facts, waiting.loading]).toEqual([undefined, [], true]);
   });
 });
@@ -1311,272 +1388,23 @@ describe("the status of a node (P17)", () => {
 describe("the facts of each kind (P17)", () => {
   const view = stateView("healthy");
 
-  it("of the control plane of a provider: its counters in Machines, its version, and the template that it names as a link to its row", () => {
-    const objects = setOf("healthy");
-    const plane = named(objects, "KubeadmControlPlane");
-    const reference = { apiGroup: "controlplane.example.test", kind: "ExampleControlPlane", name: "example" };
-
-    // No fixture holds one that names a template: the case writes it in the place of the KubeadmControlPlane.
-    named(objects, "Cluster").spec.controlPlaneRef = reference;
-    objects.splice(objects.indexOf(plane), 1, {
-      ...plane,
-      apiVersion: "controlplane.example.test/v1beta2",
-      kind: reference.kind,
-      metadata: { ...plane.metadata, name: reference.name },
-    });
-
-    const details = detailsOf(viewOf(objects, HEALTHY), "controlplane.example.test/ExampleControlPlane/example");
-
-    expect(factOf(details, "Machines")).toMatchObject({
-      form: "counters",
-      counters: expect.arrayContaining([{ label: "desired Machines", count: plane.spec.replicas }]),
-      unit: "Machines",
-    });
-    expect(factOf(details, "Version")).toMatchObject({ text: "v1.37.0" });
-    expect(factOf(details, "Templates")).toEqual({
-      name: "Templates",
-      form: "links",
-      links: [
-        {
-          node: "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-rclml",
-          text: "DevMachineTemplate freelens-capi-healthy-rclml",
-          field: "spec.machineTemplate.spec.infrastructureRef",
-        },
-      ],
-    });
-  });
-
-  it("of a control plane of a provider at the contract v1beta1: the counters of that contract, its available Machines the desired less the unavailable ones", () => {
-    // healthy, with a control plane of a provider at the contract v1beta1 in the place of its KubeadmControlPlane, with
-    // the counters of that contract alone, as the case writes them, and `spec.machineTemplate`, which a control plane of
-    // Machines has (SPEC-0028, P10).
-    const objects = setOf("healthy");
-    const controlPlane = named(objects, "KubeadmControlPlane");
-    const provider: Writable = {
-      apiVersion: "controlplane.example.test/v1beta1",
-      kind: "ExampleControlPlane",
-      metadata: { name: "example", namespace: HEALTHY, labels: { "cluster.x-k8s.io/cluster-name": HEALTHY } },
-      spec: { replicas: 3, version: "v1.37.0", machineTemplate: {} },
-      status: { replicas: 3, readyReplicas: 3, updatedReplicas: 1, unavailableReplicas: 1 },
-    };
-
-    named(objects, "Cluster").spec.controlPlaneRef = {
-      apiGroup: "controlplane.example.test",
-      kind: "ExampleControlPlane",
-      name: "example",
-    };
-
-    const example = viewOf([...objects.filter((object) => object !== controlPlane), provider], HEALTHY, {
-      resolutions: {
-        "controlplane.example.test/ExampleControlPlane": {
-          ...resolved("controlplane.example.test/ExampleControlPlane", "control-plane-example"),
-          contract: "v1beta1",
-        } as ResolvedReference,
-      },
-    });
-
-    expect(factOf(detailsOf(example, "controlplane.example.test/ExampleControlPlane/example"), "Machines")).toEqual({
-      name: "Machines",
-      form: "counters",
-      counters: [
-        { label: "desired Machines", count: 3 },
-        { label: "current Machines", count: 3 },
-        { label: "ready Machines", count: 3 },
-        { label: "available Machines", count: 2 },
-        { label: "up to date Machines", count: 1 },
-      ],
-      unit: "Machines",
-    });
-  });
-
-  it("of the KamajiControlPlane of kamaji-healthy: its counters in replicas, its version, the version that it reports with its field and the label, and no template (SPEC-0028, P10, P11, P13)", () => {
-    const details = detailsOf(
-      stateView("kamaji-healthy"),
-      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
-    );
-
-    expect(factOf(details, "Replicas")).toEqual({
-      name: "Replicas",
-      form: "counters",
-      counters: ["desired", "current", "ready", "available", "up to date"].map((label) => ({ label, count: 1 })),
-      unit: "replicas",
-    });
-    expect(factOf(details, "Machines")).toBeUndefined();
-    expect(factOf(details, "Version")).toMatchObject({ text: "v1.36.4" });
-    expect(factOf(details, "Versions")).toEqual({
-      name: "Versions",
-      form: "text",
-      text: "v1.36.4 (status.version)",
-      deprecated: true,
-    });
-    expect(factOf(details, "Version of its Machines")).toBeUndefined();
-    expect(factOf(details, "Templates")).toBeUndefined();
-    // Its notes say why its activity is Unknown, in the words of P9 (SPEC-0028).
-    expect(details.status?.notes).toContain(
-      "This control plane has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
-    );
-  });
-
-  it("of the KamajiControlPlane of kamaji-healthy: the row Tenant after its counters and its versions, before the link to its own details of the host (SPEC-0028, P13, P17)", () => {
-    const id = "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy";
-    // kamaji-healthy, its KamajiControlPlane given by the case the selfLink that the host writes, which the files of a
-    // set do not hold, so that its details hold the link to its own details of the host.
-    const objects = setOf("kamaji-healthy");
-
-    (named(objects, "KamajiControlPlane").metadata as { selfLink?: string }).selfLink =
-      "/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/freelens-capi-kamaji-healthy/kamajicontrolplanes/freelens-capi-kamaji-healthy";
-
-    const found = detailsOf(viewOf(objects, TREE_CLUSTERS["kamaji-healthy"], { tenants: { gate: "served" } }), id);
-
-    expect(found.facts.map((fact) => fact.name)).toEqual([
-      "Replicas",
-      "Version",
-      "Versions",
-      "Ready by its contract",
-      "Tenant",
-      "In Freelens",
-    ]);
-    expect(factOf(found, "Tenant")).toEqual({
-      name: "Tenant",
-      form: "tenant",
-      row: {
-        state: "found",
-        name: "freelens-capi-kamaji-healthy",
-        selfLink:
-          "/apis/kamaji.clastix.io/v1alpha1/namespaces/freelens-capi-kamaji-healthy/tenantcontrolplanes/freelens-capi-kamaji-healthy",
-      },
-    });
-  });
-
-  it.each<[string, TreeSourceOptions["tenants"], unknown]>([
-    ["the Kamaji extension not enabled", { gate: "not-enabled" }, { state: "not-enabled" }],
-    ["a tree that reads no tenant at all", undefined, { state: "not-enabled" }],
-    ["the definitions of the cluster still loading", { gate: "pending" }, { state: "pending" }],
-    [
-      "no TenantControlPlane served, as the definitions say",
-      { gate: "not-served" },
-      { state: "not-served", from: "definitions" },
-    ],
-    [
-      "no TenantControlPlane served, as the discovery says",
-      { gate: "not-in-discovery" },
-      { state: "not-served", from: "discovery" },
-    ],
-    ["served, the kind still loading", { gate: "served", pending: true }, { state: "pending" }],
-    [
-      "served, the kind refused at its first load",
-      { gate: "served", failures: [REFUSED] },
-      { state: "not-read", failures: [REFUSED] },
-    ],
-    [
-      "served, the kind held back after a refresh that failed",
-      { gate: "served", refresh: REFUSED },
-      { state: "not-read", failures: [REFUSED] },
-    ],
-  ])("of the KamajiControlPlane of kamaji-healthy, the row Tenant with %s", (_, tenants, row) => {
-    const details = detailsOf(
-      stateView("kamaji-healthy", tenants === undefined ? {} : { tenants }),
-      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
-    );
-
-    expect(factOf(details, "Tenant")).toEqual({ name: "Tenant", form: "tenant", row });
-  });
-
-  it("of a KamajiControlPlane that names a cluster of its own for its tenant: said, with no tenant looked for (SPEC-0028, P14)", () => {
-    // kamaji-healthy, spec.deployment.externalClusterReference written by the case: no captured set holds one.
-    const objects = setOf("kamaji-healthy");
-
-    named(objects, "KamajiControlPlane").spec.deployment = { externalClusterReference: {} };
-    expect(
-      factOf(
-        detailsOf(
-          viewOf(objects, TREE_CLUSTERS["kamaji-healthy"], { tenants: { gate: "served" } }),
-          "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
-        ),
-        "Tenant",
-      ),
-    ).toEqual({ name: "Tenant", form: "tenant", row: { state: "elsewhere" } });
-  });
-
-  it("no row Tenant in the details of a KubeadmControlPlane, of a worker or of the infrastructure cluster of a Kamaji Cluster", () => {
+  it("no fact of the control plane of another provider, whose sections are its own (SPEC-0011, P14), and no row Tenant in the facts of any node of a Kamaji Cluster", () => {
     const kamaji = stateView("kamaji-healthy", { tenants: { gate: "served" } });
-    const healthy = stateView("healthy", { tenants: { gate: "served" } });
+    let checked = 0;
 
-    expect(
-      factOf(
-        detailsOf(healthy, "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq"),
-        "Tenant",
-      ),
-    ).toBeUndefined();
     for (const [id, node] of kamaji.tree.nodes) {
-      if (node.form !== "object" || node.kind === "KamajiControlPlane" || id === kamaji.tree.root.id) continue;
-      expect(factOf(detailsOf(kamaji, id), "Tenant"), id).toBeUndefined();
+      if (node.form !== "object" || id === kamaji.tree.root.id) continue;
+
+      const details = detailsOf(kamaji, id);
+
+      if (node.kind === "KamajiControlPlane") {
+        expect(node.role).toBe("control-plane");
+        expect(details.facts).toEqual([]);
+        checked++;
+      }
+      expect(factOf(details, "Tenant"), id).toBeUndefined();
     }
-  });
-
-  it("no row Tenant in the details of the control plane of another provider, whose node has the role of a control plane, as that of a KamajiControlPlane has", () => {
-    // kamaji-healthy, its KamajiControlPlane written by the case under another kind of its group, the control plane of
-    // another provider, and its Cluster naming it: no set holds one. The node of a KubeadmControlPlane, a kind of
-    // Cluster API, has no role, so the case above never reaches the kind that the row looks for.
-    const objects = setOf("kamaji-healthy");
-    const id = "controlplane.cluster.x-k8s.io/OtherControlPlane/freelens-capi-kamaji-healthy";
-
-    named(objects, "KamajiControlPlane").kind = "OtherControlPlane";
-    named(objects, "Cluster").spec.controlPlaneRef.kind = "OtherControlPlane";
-
-    const view = viewOf(objects, TREE_CLUSTERS["kamaji-healthy"], { tenants: { gate: "served" } });
-    const node = view.tree.nodes.get(id);
-
-    expect(node?.form === "object" ? node.role : undefined).toBe("control-plane");
-    expect(factOf(detailsOf(view, id), "Tenant")).toBeUndefined();
-  });
-
-  it("of a control plane of a provider that writes status.versions: each version with its count in replicas, oldest first, under the name of that field and with no label (SPEC-0028, P11)", () => {
-    // kamaji-healthy, its KamajiControlPlane given by the case the status.versions that the contract names, which no
-    // captured KamajiControlPlane writes, beside its status.version.
-    const objects = setOf("kamaji-healthy");
-
-    named(objects, "KamajiControlPlane").status.versions = [
-      { version: "v1.37.0", replicas: 2 },
-      { version: "v1.36.4", replicas: 1 },
-    ];
-
-    const details = detailsOf(
-      viewOf(objects, TREE_CLUSTERS["kamaji-healthy"]),
-      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
-    );
-
-    expect(factOf(details, "Versions")).toEqual({
-      name: "Versions",
-      form: "text",
-      text: "v1.36.4: 1 replica, v1.37.0: 2 replicas (status.versions)",
-    });
-  });
-
-  it("of the KamajiControlPlane of kamaji-upgrading and of kamaji-provisioning: the version that it asks for and the one that it reports, none while it reports an empty one", () => {
-    const upgrading = detailsOf(
-      stateView("kamaji-upgrading"),
-      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-upgrading",
-    );
-    const provisioning = detailsOf(
-      stateView("kamaji-provisioning"),
-      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-provisioning",
-    );
-
-    expect([factOf(upgrading, "Version"), factOf(upgrading, "Versions")]).toMatchObject([
-      { text: "v1.37.0" },
-      { text: "v1.36.4 (status.version)" },
-    ]);
-    expect(factOf(provisioning, "Versions")).toBeUndefined();
-    expect(factOf(provisioning, "Replicas")).toMatchObject({
-      counters: [
-        { label: "desired", count: 1 },
-        { count: undefined },
-        { count: undefined },
-        { count: undefined },
-        { count: undefined },
-      ],
-    });
+    expect(checked).toBe(1);
   });
 
   it("of a Machine: none of its kind, and for the shared sections its row, with what the tree computed for its node and its Cluster the root, and the nodes of the tree of its infrastructure machine and of its bootstrap config (SPEC-0008, P1)", () => {
@@ -2183,28 +2011,18 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
   });
 
   it.each(STATES.filter((state) => fixtureSet(state).some(isControlPlane)))(
-    "is, for the control plane of %s, the section of its node in the tree but for what its health rests on, and for the summary of a deleting one",
+    "is, for the control plane of %s, that of its node in the tree, from the row that the node gives",
     (state) => {
       const row = rowOf(setOf(state));
       // The read of the providers of both sources: read, with no Deployment.
       const view = stateView(state, { providers: READ_NO_DEPLOYMENT });
-      const { status: node, controlPlane } = detailsOf(view, `${row.group}/${row.kind}/${row.object.metadata.name}`);
-      const section = controlPlaneStatusSection(row);
+      const { controlPlane } = detailsOf(view, `${row.group}/${row.kind}/${row.object.metadata.name}`);
 
-      expect(node).toBeDefined();
-      // The details of the node of a KubeadmControlPlane show the section of its row, the same one (P5).
-      if (controlPlane !== undefined) {
-        expect(row.kind).toBe("KubeadmControlPlane");
-        expect(controlPlaneStatusSection(controlPlane.row)).toEqual(section);
-        return;
-      }
-      expect(row.kind).toBe("KamajiControlPlane");
-      expect({ ...section, restsOn: undefined, summary: undefined }).toEqual({
-        ...node,
-        restsOn: undefined,
-        summary: undefined,
-      });
-      if (section.health.none !== "deleting") expect(section.summary).toEqual(node?.summary);
+      expect(controlPlane).toBeDefined();
+      // The details of the node show the section of its row, the same one (P5, P14).
+      expect(controlPlaneStatusSection((controlPlane as ControlPlaneOfNode).row)).toEqual(
+        controlPlaneStatusSection(row),
+      );
     },
   );
 });

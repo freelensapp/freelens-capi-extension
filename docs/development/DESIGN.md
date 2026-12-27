@@ -295,12 +295,14 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   P17). A Machine, a MachineDeployment, a MachineSet and a MachinePool show the
   sections of the details of their own page in the place of those facts, one
   content in every place (SPEC-0008, P1; SPEC-0009, P7; SPEC-0010, P1), and so
-  does a KubeadmControlPlane, whose rows Topology and Made from follow those of
-  its place (SPEC-0011, P5). Every drawer of the extension that shows one object
-  ends, after its conditions, with the section Events, the events about that
-  object, and, when they hold a Warning, starts with a line that names the
-  newest one. A node of the tree that is no object, or whose object was not
-  read, was not found or still loads, has neither (SPEC-0017, P1, P4).
+  does a control plane: a KubeadmControlPlane, whose rows Topology and Made from
+  follow those of its place, and one of another provider, whose rows Topology,
+  Kind, Tenant, for a KamajiControlPlane, and In Freelens do (SPEC-0011, P5,
+  P14). Every drawer of the extension that shows one object ends, after its
+  conditions, with the section Events, the events about that object, and, when
+  they hold a Warning, starts with a line that names the newest one. A node of
+  the tree that is no object, or whose object was not read, was not found or
+  still loads, has neither (SPEC-0017, P1, P4).
 - The phase is never a column. The details show it as the project writes it,
   with the remark that the project tells no software to decide on it where
   the type of the phase says so, as for a Cluster, a Machine and a
@@ -894,8 +896,8 @@ variable (SPEC-0006, P4, P16).
   Cluster has none; "Not read." with why when the view did not read its
   Cluster; and the spinner of the host in that place while the Clusters still
   load. It says nothing for one that no topology owns, and no bounds of an
-  autoscaler. In the details of a KubeadmControlPlane the same words stand after
-  the number of the row Desired, where "set by the topology of its Cluster" is a
+  autoscaler. In the details of a control plane the same words stand after the
+  number of the row Desired, where "set by the topology of its Cluster" is a
   button that opens that Cluster (SPEC-0011, P8).
 - The search of the list of the control planes matches, beside the fields of
   the host and the words that its columns show, the group of the kind,
@@ -939,6 +941,29 @@ variable (SPEC-0006, P4, P16).
   the kubeadm configuration rolls the Machines out, and that of the labels, of
   the annotations or of the three limits of the deletion reaches them in place
   (SPEC-0011, P4, "The details of a KubeadmControlPlane").
+- The details of a control plane of another provider show what its contract
+  gives, and no field of its own spec (SPEC-0011, P14). Its section Place has,
+  after its Cluster and its topology, "Kind", the kind and the group as written,
+  as "KamajiControlPlane of controlplane.cluster.x-k8s.io"; "Tenant", for a
+  KamajiControlPlane alone ("The tenant of a KamajiControlPlane"); and "In
+  Freelens", "<Kind> <name>", the link to the details of the host, where its own
+  spec shows. Its section Replicas has the counters of its contract in the word
+  of the counters of a control plane, above, with no tooltip, since the contract
+  says no more than their labels, but for Available at the contract `v1beta1`,
+  which the view computes: "The desired less <n> unavailable.". For one that
+  keeps neither the desired nor a counter the section has one row, "Replicas",
+  N/A, with "a kind that keeps no replicas". Its section Versions names the
+  field of a version that is deprecated after it, as "<version>
+  (status.version)", with the label "deprecated". Its section Contract has
+  "Initialized", Yes, No or Unknown as in the list; "Endpoint", the host and the
+  port of `spec.controlPlaneEndpoint`, hidden when it has none; and "Externally
+  managed", shown only when `status.externalManagedControlPlane` is true, "Yes,
+  its instances are no Nodes of the workload cluster". Its section Machines is
+  there only when the object has `spec.machineTemplate`: "Machines", the count
+  and the button of those of a KubeadmControlPlane, below, with no table of the
+  members, and "Infrastructure", the template of its infrastructure machines, a
+  link, or text with why, and no row for a template of a kind of Cluster API,
+  which the view does not read.
 - The section Members of a KubeadmControlPlane, after its Replicas, has three
   rows and a table (SPEC-0011, P10). "etcd" and "Components" show the condition
   by which the control plane sums up each, `EtcdClusterHealthy` and
@@ -1399,7 +1424,16 @@ variable (SPEC-0006, P4, P16).
   by Cluster <name>" (SPEC-0010, "The page and its sidebar entry", "The states
   that are not the happy one"; SPEC-0009, P15).
 - The list of the control planes with no row says "No control planes in the
-  selected namespaces" (SPEC-0011, "The states that are not the happy one").
+  selected namespaces", and under the filter by Cluster "No control plane of
+  <cluster> in <namespace>", in the singular, since a Cluster names one; for a
+  namespace that the page did not read, and for a value that names no Cluster,
+  it says what the list of the Machines says, with its own kind, or with the
+  Clusters when it is these that are held back, since they alone tell the
+  control plane of a Cluster; for a Cluster whose control plane is of a kind
+  that the cluster does not serve, or whose definition could not be read, it
+  says why in the sentences of the details of that control plane. Its filter
+  shows as the chip of that list (SPEC-0011, P2, "The page and its sidebar
+  entry", "The states that are not the happy one", "Notes and deviations").
 - The list of the health checks with no row says "No MachineHealthChecks in the
   selected namespaces", and under the filter by Cluster "No MachineHealthChecks
   of <cluster> in <namespace>"; for a namespace that the page did not read, and
@@ -1449,17 +1483,23 @@ variable (SPEC-0006, P4, P16).
   is none, so the page does not read it.", for a kind of Cluster API other than
   the KubeadmControlPlane and its template; and "The address names no control
   plane that the view read: no <Kind> <name> in the namespace <namespace>, which
-  it read.", for an object that is not there. The panel of a KubeadmControlPlane
-  has no address of a page: it says an object that is not there as a view of one
-  Machine does, with its own kind. A KubeadmControlPlaneTemplate opens its own
-  details, also when a Cluster names it as its control plane, and has its own
-  words. One that is not there says two sentences, always both, whatever opened
-  the address: "No KubeadmControlPlaneTemplate <name> in the namespace
-  <namespace>." and "What named it, as the annotations of a control plane made
-  from it, may name a template that is gone since.". One that could not be read
-  says "The KubeadmControlPlaneTemplate <name> of the namespace <namespace>
-  could not be read.", with the message of the cluster and, when the read was
-  refused, the permission, "get on kubeadmcontrolplanetemplates of
+  it read.", for an object that is not there. Outside the namespaces of the
+  page, where the details of a control plane of another provider read the
+  Clusters first, a read of these that failed says "The Clusters of the
+  namespace, which name the control planes of other providers, could not be
+  read.", with the message of the cluster and, when the read was refused, the
+  permission, "get, list and watch on clusters of cluster.x-k8s.io". The panel
+  of a KubeadmControlPlane has no address of a page: it says an object that is
+  not there as a view of one Machine does, with its own kind. A
+  KubeadmControlPlaneTemplate opens its own details, also when a Cluster names
+  it as its control plane, and has its own words. One that is not there says two
+  sentences, always both, whatever opened the address: "No
+  KubeadmControlPlaneTemplate <name> in the namespace <namespace>." and "What
+  named it, as the annotations of a control plane made from it, may name a
+  template that is gone since.". One that could not be read says "The
+  KubeadmControlPlaneTemplate <name> of the namespace <namespace> could not be
+  read.", with the message of the cluster and, when the read was refused, the
+  permission, "get on kubeadmcontrolplanetemplates of
   controlplane.cluster.x-k8s.io"; an answer that holds no object is a read that
   failed, "The answer of the cluster holds no object." (SPEC-0011, P7, P15,
   "Notes and deviations").
@@ -1808,15 +1848,15 @@ variable (SPEC-0006, P4, P16).
   of the page of the control planes, `control-planes`, names the kind too,
   `<group>/<Kind>/<namespace>/<name>`, since the rows of the page are of several
   kinds, and two of them in one namespace can share a name (SPEC-0011, P7). Its
-  details are, for a KubeadmControlPlane, the metadata of the host, its sections
-  and the events, and, for a control plane of another provider, until the
-  seventh pull request of SPEC-0011 gives it its own, the metadata, the owners
-  as text, the Status section of the row and the events. Those of a
-  KubeadmControlPlane are one content in three places, over the list, in the
-  panel in the details of the host and in the details of its node in the tree,
-  and are read outside the namespaces of the page as those of a Machine are
-  (SPEC-0011, P15); those of a control plane of another provider there say that
-  its namespace is not selected, until the seventh reads it. The kind of the
+  details are, for a control plane of any provider, the metadata of the host,
+  its sections and the events. Those of a KubeadmControlPlane are one content in
+  three places, over the list, in the panel in the details of the host and in
+  the details of its node in the tree, and are read outside the namespaces of
+  the page as those of a Machine are (SPEC-0011, P15). Those of a control plane
+  of another provider are one content in two places, over the list and in the
+  details of its node in the tree, since the extension registers no panel for a
+  kind that it knows only at run time, and are read outside the namespaces of
+  the page too, the Clusters first (SPEC-0011, P14, P15). The kind of the
   address can also be KubeadmControlPlaneTemplate, which has no list and no
   entry of the sidebar: its details are read by its name each time they open,
   whatever namespaces the filter selects, and are not followed; they have the
@@ -1846,30 +1886,31 @@ variable (SPEC-0006, P4, P16).
   the details of a Cluster its control plane keeps opening where it does
   (SPEC-0011, P11). A value that names no object has a state of its own, and
   reads nothing; whether a value of the right form names a control plane of
-  another provider, the page says once the Clusters of its namespace are read,
-  since they alone tell it. The parameter `details` of the page of the health
-  checks, `machine-health-checks`, is `<namespace>/<name>` of a
-  MachineHealthCheck, whose details are, until the third pull request of
-  SPEC-0013 gives them their other sections, the metadata of the host, the
-  owners as text, the Status section of the row and the events (SPEC-0013, P1,
-  P6, "Pull requests", 2, 3). The parameter `details` of the page of the
+  another provider, the details say once the Clusters of its namespace are read,
+  by the page or by their own stores, since they alone tell it. The parameter
+  `details` of the page of the health checks, `machine-health-checks`, is
+  `<namespace>/<name>` of a MachineHealthCheck, whose details are, until the
+  third pull request of SPEC-0013 gives them their other sections, the metadata
+  of the host, the owners as text, the Status section of the row and the events
+  (SPEC-0013, P1, P6, "Pull requests", 2, 3). The parameter `details` of the
+  page of the
   ClusterResourceSets, `cluster-resource-sets`, is `<namespace>/<name>` of a
   ClusterResourceSet, whose details are, until the third pull request of
   SPEC-0014 gives them their other sections, the metadata of the host, the
   Status section of the row, the conditions and the events (SPEC-0014, "Pull
-  requests", 2, 3). The parameter `details` of the page of the IP
-  addresses, `ip-addresses`, is `<namespace>/<name>` of an IPAddressClaim, whose
-  details are, until the third pull request of SPEC-0015 gives them their
-  sections, the metadata of the host, the owners as text, the Status section of
-  the row and the events; and an IPAddress has details of its own, under a value
-  of three parts, which names no object until then (SPEC-0015, "Two pages", P7).
-  The parameter `details` of the page of the providers, `providers`, is the
-  manifest label of a provider, as `infrastructure-docker`, its only parameter:
-  any text is a label, so none is refused, and one that no row holds is not
-  found. Its details are, until the third pull request of SPEC-0016 gives them
-  their other sections, the Summary and the Status section of each object of the
-  operator, with no metadata of the host and no events, since a provider is no
-  one object (SPEC-0016, "Scope"; SPEC-0017, "Scope").
+  requests", 2, 3). The parameter `details` of the page of the IP addresses, `ip-addresses`, is `<namespace>/<name>` of an
+  IPAddressClaim, whose details are, until the third pull request of SPEC-0015
+  gives them their sections, the metadata of the host, the owners as text, the
+  Status section of the row and the events; and an IPAddress has details of its
+  own, under a value of three parts, which names no object until then
+  (SPEC-0015, "Two pages", P7). The parameter `details` of the page of the
+  providers, `providers`, is the manifest label of a provider, as
+  `infrastructure-docker`, its only parameter: any text is a label, so none is
+  refused, and one that no row holds is not found. Its details are, until the
+  third pull request of SPEC-0016 gives them their other sections, the Summary
+  and the Status section of each object of the operator, with no metadata of the
+  host and no events, since a provider is no one object (SPEC-0016, "Scope";
+  SPEC-0017, "Scope").
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -1900,6 +1941,15 @@ variable (SPEC-0006, P4, P16).
   chip, for the claims whose field `spec.clusterName`, or else whose label
   `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
   open it from the third pull request of SPEC-0015 on (SPEC-0015, P1, P5, P13).
+  The page of the control planes takes it by the same rules, with the same chip,
+  for the control plane of one Cluster. The Cluster of a control plane is that
+  of its row, the first by name of those that name it in `spec.controlPlaneRef`,
+  whatever its label says: under the filter by another Cluster that names it
+  too, the list is empty. No view opens the page with it, since a Cluster names
+  one control plane, and a door would open a list of one row: its reference in
+  the details of the Cluster opens the node of a KubeadmControlPlane in the
+  tree, and, for a control plane of another provider, the details of the host
+  (SPEC-0011, P2, "The page and its sidebar entry"; SPEC-0001, A6).
 - **The Clusters of a ClusterClass.** The page of the Clusters takes a second
   parameter, `class`, `<namespace>/<name>` of a ClusterClass, and then lists the
   Clusters that name that class alone, counted in its header, by the rules of
@@ -2081,6 +2131,14 @@ another project, which would need a decision of its own.
 - The tenant of a KamajiControlPlane is found as the provider makes it: by its
   name, its namespace and its owner reference with the flag of controller, the
   name alone never enough (SPEC-0028, P14).
+- Its row Tenant is one, in every place that shows it: in the section Control
+  plane of the details of a Cluster, and in the Place of the details of the
+  KamajiControlPlane, over the list of the control planes and in the tree. No
+  cell of a list shows it, so on the page of the control planes its kind is the
+  last that the budget of the watches follows, and a read of it that failed says
+  over the list "Until they can be read, the details of a KamajiControlPlane of
+  those namespaces show its tenant as text, with the reason." (SPEC-0011, P14,
+  P15; SPEC-0028, P17).
 - It is read, and linked, only while the Kamaji extension is enabled, as
   `Common.App.getEnabledExtensions()` of the extension API says, read in an
   observer so that the view follows the extension enabled, disabled or

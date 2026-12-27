@@ -140,6 +140,14 @@ export function versionsOf(row: ControlPlaneRow): ObjectVersions {
   };
 }
 
+// Whether a control plane is of a kind that keeps no replicas: of another provider, with neither `spec.replicas` nor a
+// counter of its contract (P14, 4; fact 15).
+export function keepsNoReplicas({ group, kind, object, contract }: ControlPlaneRow): boolean {
+  return (
+    !isKubeadmControlPlane(group, kind) && replicaCounters(object, contract).every(({ count }) => count === undefined)
+  );
+}
+
 // The Replicas of a control plane ("The list", Replicas; P8): the available of the desired, as `2/3`, and every counter
 // in the tooltip in the word of what it counts, Machines or replicas (SPEC-0028, P10), by the fields of its contract,
 // as the tree shows them; who sets the desired stands after it, on the first line, with why on the next. N/A alone,
@@ -162,7 +170,7 @@ export function replicasCell(row: ControlPlaneRow): ControlPlaneReplicasCell {
   const counters = replicaCounters(object, contract);
   const sort = [counters[3].count ?? Number.POSITIVE_INFINITY, counters[0].count ?? Number.POSITIVE_INFINITY] as const;
 
-  if (!isKubeadmControlPlane(row.group, row.kind) && counters.every(({ count }) => count === undefined)) {
+  if (keepsNoReplicas(row)) {
     return { text: "N/A", tooltip: [CONTROL_PLANE_WORDS.noReplicas], setBy: undefined, setByPending: false, sort };
   }
 

@@ -201,14 +201,15 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <MachinePoolsPage {...props} extension={this} />,
       },
     },
-    // The page of the control planes of every provider, with its parameter `details`, which holds the kind of the
-    // control plane next to its address, since two rows of a namespace can share a name (SPEC-0011, P7). Its panel in
+    // The page of the control planes of every provider, with its two parameters: `cluster`, the Cluster whose control
+    // plane alone the list shows, as on the pages of the other kinds of a Cluster, which no view opens it with (SPEC-0011,
+    // P2, "The page and its sidebar entry"); and `details`, which holds the kind of the control plane next to its
+    // address, since two rows of a namespace can share a name (P7). Its panel in
     // the details of the host is that of a KubeadmControlPlane, above. The details of a control plane Machine, on their
-    // page and in their panel, open it at the control plane that owns the Machine (P11). The parameter `cluster` comes
-    // with the seventh pull request of the spec.
+    // page and in their panel, open it at the control plane that owns the Machine (P11).
     {
       id: CONTROL_PLANES_PAGE,
-      params: { details: "" },
+      params: { cluster: "", details: "" },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <ControlPlanesPage {...props} extension={this} />,
       },

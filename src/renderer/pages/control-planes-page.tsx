@@ -28,16 +28,19 @@
 // with the time of each render, and again at the earliest time that a result names. It is an `observer`, and follows
 // when the host registers the API of a kind that it reads (AGENTS.md, "Rules That Fail Silently").
 //
-// The page has one parameter, `details`, which holds `<group>/<Kind>/<namespace>/<name>` of the control plane whose
-// details are open, since two rows of a namespace can share a name (P7), or of a KubeadmControlPlaneTemplate, which is
-// no row, whose details read that one template by its name, with one `get` and no store of the page (P13, P15): the
-// list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (SPEC-0004, P13), a
-// button that names a template sets it too, and closing the details clears it; the details are a drawer over the list
-// (SPEC-0004, P15), which reads the templates of the infrastructure machines that the KubeadmControlPlanes name,
-// through the same subscription; no cell of the list shows one. The parameter `cluster` comes with the seventh, with
-// its chip. The details of a KubeadmControlPlane whose namespace the page does not read, or reads with a kind that it
-// does not follow, read it through stores of their own (P15); and the page publishes its reads while it is mounted, for
-// the panel of a KubeadmControlPlane in the details of the host.
+// The page has two parameters. `cluster` is the address of the Cluster whose control plane alone the list shows, by the
+// rule of P2, as a chip in the header that removes it, as on the pages of the other kinds of a Cluster (SPEC-0009, P5);
+// it changes no store, and the details of a control plane that it hides stay open. `details`, which holds
+// `<group>/<Kind>/<namespace>/<name>` of the control plane whose details are open, since two rows of a namespace can
+// share a name (P7), or of a KubeadmControlPlaneTemplate, which is no row, whose details read that one template by its
+// name, with one `get` and no store of the page (P13, P15): the list sets it, from a click on a row or on its name,
+// which is a button that the keyboard reaches (SPEC-0004, P13), a button that names a template sets it too, and closing
+// the details clears it; the details are a drawer over the list (SPEC-0004, P15), which reads the templates of the
+// infrastructure machines that the control planes name, and the TenantControlPlanes for the row Tenant of a
+// KamajiControlPlane (P14; SPEC-0028, P16), through the same subscription; no cell of the list shows one. The details
+// of a control plane whose namespace the page does not read, or reads with a kind that it does not follow, read it
+// through stores of their own (P15); and the page publishes its reads while it is mounted, for the panel of a
+// KubeadmControlPlane in the details of the host.
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`: the head of a column, the four cases before the
 // list, the words of the Empty state, the customizer of the header, the model of the list and the effects of its reads,
@@ -49,15 +52,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CLUSTER_DEFINITION } from "../../common/views/availability";
 import { versionRanks } from "../../common/views/cluster-cells";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
+import { controlPlaneFilterRead, listedControlPlanesOfCluster } from "../../common/views/cluster-filter";
 import { controlPlaneRowOf, listedControlPlanesOf } from "../../common/views/context";
 import { rowCells } from "../../common/views/control-plane-cells";
-import { objectAddressOf, parseObjectAddress } from "../../common/views/details-address";
+import { objectAddressOf, parseDetailsAddress, parseObjectAddress } from "../../common/views/details-address";
 import { nextChangeOf } from "../../common/views/next-change";
 import { isListOfSourcesReady, listNoticesOfSources } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { NoticeView } from "../components/notice";
-import { ControlPlaneDetailsDrawer, controlPlaneDrawerStateOf } from "../details/control-plane-details-drawer";
+import {
+  ControlPlaneDetailsDrawer,
+  controlPlaneDrawerStateOf,
+  unreadControlPlaneLines,
+} from "../details/control-plane-details-drawer";
 import { publishPageSource, readsNamespace } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { controlPlanePageKinds, storeOfModel } from "../reads/page-stores";
@@ -67,6 +75,7 @@ import styles from "./control-planes-page.module.scss";
 import {
   ActivityCellView,
   ClusterCellView,
+  ClusterChip,
   head as columnHead,
   FilterEmptyWords,
   HeadlineCellView,
@@ -78,6 +87,7 @@ import {
   LinesCellView,
   olderVersionWords,
   PageState,
+  SEARCH,
   TooltipLines,
   useKindListReads,
 } from "./kind-list";
@@ -89,6 +99,7 @@ import type { ReactElement } from "react";
 
 import type { ClusterObject, KubeObjectData } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
+import type { ControlPlaneFilterRead } from "../../common/views/cluster-filter";
 import type {
   ContextIndex,
   ContextObjects,
@@ -97,6 +108,7 @@ import type {
   ProviderKindObjects,
 } from "../../common/views/context";
 import type { ControlPlaneRowCells } from "../../common/views/control-plane-cells";
+import type { DetailsAddress } from "../../common/views/details-address";
 import type { KindDescriptor, Notice, ReadsState, RowSource } from "../../common/views/read-state";
 import type { ControlPlaneSource } from "../details/control-plane-details-drawer";
 import type { DefinitionReads } from "../reads/definitions";
@@ -208,13 +220,15 @@ function contextObjectsOf(reads: ReadsState, kinds: ControlPlanePageKinds): Cont
     // The read of the providers, which every view of the frame shares (SPEC-0006, P20).
     providers: providersObjects(),
     controlPlanes: providerObjectsOf(kinds.controlPlanes),
+    // For the row Tenant of the details of a KamajiControlPlane alone: no model takes them (SPEC-0028, P16).
+    ...(kinds.tenants === undefined ? {} : { tenants: { gate: kinds.tenants.gate, ...objectsOf(kinds.tenants) } }),
   };
 }
 
 // What the page keeps for its mount, over the store of the Clusters, that of its layout (`kind-list.tsx`).
 type ControlPlaneListModel = KindListModel<Cluster>;
 
-// The kinds that the page reads, from the Clusters and the KubeadmControlPlanes of the namespaces that it has loaded. In
+// The kinds that the page reads, from the Clusters and the control planes of the namespaces that it has loaded. In
 // the render: the host makes the store of a kind of a definition when it is first asked for it, which a derivation of
 // mobx may not do.
 function kindsOf(model: ControlPlaneListModel): ControlPlanePageKinds {
@@ -223,6 +237,7 @@ function kindsOf(model: ControlPlaneListModel): ControlPlanePageKinds {
     model.loadedOf(storeOfModel(KubeadmControlPlane)) as unknown as readonly KubeObjectData[],
     model.store,
     model.definitions,
+    (store) => model.loadedOf(store) as unknown as readonly KubeObjectData[],
   );
 }
 
@@ -358,7 +373,43 @@ function noHealthWords({ tooltip }: ControlPlaneRowCells["condition"]): ReactEle
   );
 }
 
-// The parameter of the page that holds the address of the details (SPEC-0011, P7), as the host gives it.
+// What the list says in the place of its rows when it is ready with none, in the words of the lists of the other kinds;
+// and, for a Cluster of the filter whose control plane is of a kind that the page could not read, why, in the words of
+// the details of that control plane (SPEC-0011, "Notes and deviations").
+function EmptyWords({
+  filter,
+  read,
+  kubeadm,
+}: {
+  filter: DetailsAddress;
+  read: ControlPlaneFilterRead;
+  kubeadm: Availability;
+}) {
+  const lines = read.read === "unread" ? unreadControlPlaneLines(read.address, read.resolution, kubeadm) : undefined;
+
+  if (lines !== undefined) {
+    return (
+      <div className={styles.state} role="status" data-testid={`${PAGE_TEST_ID}-filter-unread`}>
+        {lines.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <FilterEmptyWords
+      filter={filter}
+      {...(read.read === "unread" ? { read: "pending", noun: "control planes" } : read)}
+      one="control plane"
+      testIdPrefix={PAGE_TEST_ID}
+      classes={CLASSES}
+    />
+  );
+}
+
+// The two parameters of the page, as the host gives them: the address of the Cluster whose control plane alone the list
+// shows (SPEC-0011, P2, "The page and its sidebar entry"), and that of the details (P7).
+type ClusterParam = Renderer.Navigation.PageParam<string>;
 type DetailsParam = Renderer.Navigation.PageParam<string>;
 
 // A control plane of the list: the object of the host, its row with its cells, and the address of its details.
@@ -372,11 +423,12 @@ interface ListRow {
 interface ControlPlanesListProps {
   readonly clusterStore: PageStore;
   readonly details: DetailsParam | undefined;
+  readonly cluster: ClusterParam | undefined;
   readonly extension: Renderer.LensExtension;
 }
 
 // The list of the control planes, from the store of the host for Clusters at v1beta2, that of the layout (P1).
-const ControlPlanesList = observer(({ clusterStore, details, extension }: ControlPlanesListProps) => {
+const ControlPlanesList = observer(({ clusterStore, details, cluster, extension }: ControlPlanesListProps) => {
   // What the page keeps for its mount (`kind-list.tsx`), over the store of the layout: its items are here the Clusters
   // that name the control planes, and not the rows, whose number the page gives it for the header of the layout.
   const [model] = useState(() => new KindListModel<Cluster>(clusterStore));
@@ -392,22 +444,27 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
     .filter((store) => store !== clusterStore)
     .map((store) => model.reads.adapterOf(store));
   const index = model.indexOf(contextObjectsOf(state, kinds));
-  // The control planes of the namespaces that the page has loaded (P1), and their objects, which the layout takes as
-  // its rows, keyed on the index, which the model builds anew for each change of what the page read, never on an array
-  // of a store, which the host changes in place (AGENTS.md, "Rules That Fail Silently").
-  const [listed, items] = useMemo(() => {
+  const filterValue = cluster?.get();
+  // Every control plane of the namespaces that the page has loaded (P1), and the objects of those that the list shows,
+  // which the filter by Cluster keeps (P2) and the layout takes as its rows, keyed on the index, which the model builds
+  // anew for each change of what the page read, never on an array of a store, which the host changes in place (AGENTS.md,
+  // "Rules That Fail Silently").
+  const [listed, filter, items] = useMemo(() => {
     const found = listedControlPlanesOf(index);
+    const address = parseDetailsAddress(filterValue);
+    const kept = listedControlPlanesOfCluster(index, found, address);
 
-    return [found, found.map(({ object }) => object as unknown as HostObject)] as const;
-  }, [index]);
+    return [found, address, kept.map(({ object }) => object as unknown as HostObject)] as const;
+  }, [index, filterValue]);
   const now = Date.now();
 
   model.shows(items.length);
   model.memo.sweep();
 
+  // The rows of every one of them, for the details of one that the filter hides too.
   const rows = new Map(
-    listed.map((plane, position): [string, ListRow] => {
-      const object = items[position];
+    listed.map((plane): [string, ListRow] => {
+      const object = plane.object as unknown as HostObject;
       const row = controlPlaneRowOf(index, plane, now, model.memo);
       const { group, kind } = plane;
       const address = objectAddressOf({ group, kind, namespace: object.getNs() ?? "", name: object.getName() });
@@ -425,8 +482,19 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
     state,
     { kind: "control plane", noun: "control planes" },
     [...first, ...joining],
-    noticeKindsOf({ readKinds: [kinds.machines, kinds.healthChecks, ...kinds.templates.values()] }, clusterStore),
-    items.length,
+    noticeKindsOf(
+      {
+        readKinds: [
+          kinds.machines,
+          kinds.healthChecks,
+          ...kinds.templates.values(),
+          ...(kinds.tenants === undefined ? [] : [kinds.tenants]),
+        ],
+      },
+      clusterStore,
+    ),
+    // What the page read, whatever the filter hides.
+    listed.length,
     providersObjects(),
   );
   const overList = older === undefined ? notices.overList : [older, ...notices.overList];
@@ -436,7 +504,8 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
   const definitionsPending =
     kubeadm.state === "checking" ||
     [...kinds.controlPlanes.values()].some(({ resolution }) => resolution.state === "pending");
-  const ready = isListOfSourcesReady(state, keysOf(first), keysOf(joining), definitionsPending, items.length);
+  // Whatever the filter hides: with a filter that keeps none, the words of the filter say what is still loading.
+  const ready = isListOfSourcesReady(state, keysOf(first), keysOf(joining), definitionsPending, listed.length);
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
   const address = parseObjectAddress(details?.get());
   const openDetails = (value: string | undefined) => {
@@ -456,8 +525,8 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
     (value) => [...rows.values()].find((row) => row.address === value),
   );
 
-  // The model is evaluated again at the earliest time that a result of a row names; the control plane of the details is
-  // one of the rows.
+  // The model is evaluated again at the earliest time that a result of a control plane that the page read names, that of
+  // the details among them, whatever the filter hides.
   useKindListReads(model, {
     layoutKey,
     referenceIds,
@@ -499,7 +568,23 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
 
   // A notice of the reads stands in the place of the rows only when the page read no control plane at all (SPEC-0004,
   // P25).
-  const inPlaceOfRows = ready && items.length === 0 ? notices.inPlaceOfRows : undefined;
+  const inPlaceOfRows = ready && listed.length === 0 ? notices.inPlaceOfRows : undefined;
+
+  // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
+  // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
+  // keyboard stays where it was.
+  const removeFilter = (focused: boolean) => {
+    cluster?.clear();
+    if (focused) root.current?.querySelector<HTMLElement>(SEARCH)?.focus();
+  };
+  const chip =
+    filter.state === "closed" ? undefined : (
+      <ClusterChip
+        cluster={filter.state === "cluster" ? filter.name : filter.value}
+        onRemove={removeFilter}
+        testId={`${PAGE_TEST_ID}-cluster-chip`}
+      />
+    );
 
   return (
     <div className={styles.page} data-testid={`${PAGE_TEST_ID}-page`} ref={root}>
@@ -532,7 +617,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
         onDetails={(plane: HostObject) => openDetails(rows.get(plane.getId())?.address)}
         renderHeaderTitle={PAGE_TITLE}
         // The count of the header, which counts the rows that the list shows (SPEC-0004, P25).
-        customizeHeader={headerWith({ header, chip: undefined, testIdPrefix: PAGE_TEST_ID })}
+        customizeHeader={headerWith({ header, chip, testIdPrefix: PAGE_TEST_ID })}
         // The default sort is the Cluster column, which orders by the Cluster and then the name (SPEC-0011, P9). With
         // no row once the list is ready, a notice stands in the place of the rows (SPEC-0004, P25), else the words of
         // the Empty state (SPEC-0011, "The states that are not the happy one"), given to the host only then, so that
@@ -544,13 +629,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
             : ready && items.length === 0
               ? {
                   noItems: (
-                    <FilterEmptyWords
-                      filter={{ state: "closed" }}
-                      read="read"
-                      noun="control planes"
-                      testIdPrefix={PAGE_TEST_ID}
-                      classes={CLASSES}
-                    />
+                    <EmptyWords filter={filter} read={controlPlaneFilterRead(index, filter)} kubeadm={kubeadm} />
                   ),
                 }
               : {}),
@@ -649,6 +728,7 @@ export const ControlPlanesPage = observer(({ params, extension }: ControlPlanesP
   const state = availability();
   const clusterStore = state.state === "list" ? storeOfModel(Cluster) : undefined;
   const details = params.details as DetailsParam | undefined;
+  const cluster = params.cluster as ClusterParam | undefined;
 
   if (state.state !== "list") return <NotListedState availability={state} />;
   // The host registers the store of an API with the API: until then, it is still checking.
@@ -658,6 +738,7 @@ export const ControlPlanesPage = observer(({ params, extension }: ControlPlanesP
       key={storeKey(clusterStore)}
       clusterStore={clusterStore}
       details={details}
+      cluster={cluster}
       extension={extension}
     />
   );

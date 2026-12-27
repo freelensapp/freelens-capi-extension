@@ -10,12 +10,15 @@
 // of the Clusters, its parameter `class` (SPEC-0012, P4): the rule that tells whether a Cluster is of a class, for the
 // rows under the chip and for whoever counts the Clusters of a class, and what the page says of that filter.
 
-import { fieldsOf, namespaceOf, textOf } from "./objects";
-import { classReferenceOf } from "./references";
+import { fieldsOf, nameOf, namespaceOf, textOf } from "./objects";
+import { namespaceRead } from "./read-state";
+import { classReferenceOf, contractReferenceOf } from "./references";
 
 import type { KubeObjectData } from "../status/index";
-import type { DetailsAddress } from "./details-address";
+import type { ContextIndex, ListedControlPlane } from "./context";
+import type { DetailsAddress, ObjectAddress } from "./details-address";
 import type { NamespaceRead } from "./read-state";
+import type { ResolvedReference } from "./references";
 
 // Whether an object is of a Cluster (SPEC-0009, P5 and fact 2): its `spec.clusterName` is the name of the Cluster, and
 // its namespace is that of the Cluster. The label `cluster.x-k8s.io/cluster-name`, by which `context.ts` finds the
@@ -31,6 +34,74 @@ export function listedOf<Listed>(items: readonly Listed[], filter: DetailsAddres
   if (filter.state === "closed") return [...items];
   if (filter.state === "invalid") return [];
   return items.filter((item) => isOfCluster(item as unknown as KubeObjectData, filter.namespace, filter.name));
+}
+
+// The control planes that their list shows under the filter by Cluster, of those that the page read (SPEC-0011, P2, "The
+// page and its sidebar entry"): every one with no filter, the one whose Cluster is that of the filter, and none for a
+// value that names no Cluster. A control plane has no field that names its Cluster, so its Cluster is the first by name
+// of those that name it, as in its row.
+export function listedControlPlanesOfCluster(
+  index: ContextIndex,
+  listed: readonly ListedControlPlane[],
+  filter: DetailsAddress,
+): readonly ListedControlPlane[] {
+  if (filter.state === "closed") return listed;
+  if (filter.state === "invalid") return [];
+  return listed.filter(({ id, object }) => {
+    if ((namespaceOf(object) ?? "") !== filter.namespace) return false;
+
+    const [cluster] = index.clustersByControlPlane.get(id)?.get(`${filter.namespace}/${nameOf(object) ?? ""}`) ?? [];
+
+    return cluster !== undefined && nameOf(cluster) === filter.name;
+  });
+}
+
+// How the page read what tells the control plane of the Cluster of the filter, for the words in the place of the rows:
+// the Clusters of its namespace, then the kind that the Cluster names, with the noun of the kind that is held back; or
+// that this kind has no store, since the cluster does not serve it or its definition could not be read, with the control
+// plane that the Cluster names and the resolution of its kind, from which the page says why, as its details do. No load
+// of such a kind is held back, and none may end well.
+export type ControlPlaneFilterRead =
+  | { readonly read: NamespaceRead["state"]; readonly noun: "control planes" | "Clusters" }
+  | {
+      readonly read: "unread";
+      readonly address: Extract<ObjectAddress, { state: "object" }>;
+      readonly resolution: ResolvedReference;
+    };
+
+export function controlPlaneFilterRead(index: ContextIndex, filter: DetailsAddress): ControlPlaneFilterRead {
+  const read = (state: NamespaceRead["state"]): ControlPlaneFilterRead => ({ read: state, noun: "control planes" });
+
+  if (filter.state !== "cluster") return read("read");
+
+  const { reads, clusters, controlPlanes } = index.objects;
+  const { namespace, name } = filter;
+
+  // A view of a cluster that serves no Clusters has none to name a control plane.
+  if (clusters?.key === undefined) return read("read");
+
+  const { state } = namespaceRead(reads, clusters.key, namespace);
+
+  if (state === "held") return { read: "held", noun: "Clusters" };
+  if (state !== "read") return read(state);
+
+  const cluster = clusters.items.find((item) => namespaceOf(item) === namespace && nameOf(item) === name);
+  const reference = contractReferenceOf(fieldsOf(cluster?.spec)?.controlPlaneRef);
+  const kind = reference === undefined ? undefined : controlPlanes.get(`${reference.apiGroup}/${reference.kind}`);
+
+  if (reference === undefined || kind === undefined) return read("read");
+  if (kind.key === undefined) {
+    const { resolution } = kind;
+    const { apiGroup: group, name: plane } = reference;
+
+    if (resolution.state === "pending") return read("pending");
+    return {
+      read: "unread",
+      address: { state: "object", group, kind: reference.kind, namespace, name: plane },
+      resolution,
+    };
+  }
+  return read(namespaceRead(reads, kind.key, namespace).state);
 }
 
 // Whether a Cluster is of a ClusterClass (SPEC-0012, P4): `spec.topology.classRef.name` is the name of the class, and the

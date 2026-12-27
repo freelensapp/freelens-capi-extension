@@ -539,11 +539,16 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
           await rowInView(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
           await clickName(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
 
-          const tenant = (await detailsShow(`KamajiControlPlane: ${name}`))
-            .getByTestId("capi-node-fact")
-            .filter({ has: frame.locator(".name", { hasText: /^Tenant$/ }) });
+          // The row is among those of its own place, over the sections of a control plane of another provider, which take
+          // the place of the facts of a node (SPEC-0011, P14).
+          const details = await detailsShow(`KamajiControlPlane: ${name}`);
+          const tenant = details.getByTestId("capi-control-plane-place-tenant");
 
           await tenant.waitFor(viewTimeout);
+          await details.getByTestId("capi-control-plane-section-contract").waitFor(viewTimeout);
+          if ((await details.getByTestId("capi-node-section-facts").count()) !== 0) {
+            problems.push("kamaji-healthy: the details of its control plane hold the facts of a node");
+          }
           if ((await tenant.textContent())?.trim() !== `Tenant${TENANT_NOT_ENABLED}`) {
             problems.push(`kamaji-healthy: the row Tenant of its control plane is ${await tenant.textContent()}`);
           }

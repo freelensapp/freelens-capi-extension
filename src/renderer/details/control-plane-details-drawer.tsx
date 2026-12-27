@@ -4,24 +4,23 @@
  */
 
 // The details of a control plane, in the page of the control planes and in the details of the host (SPEC-0011, "The
-// details of a KubeadmControlPlane"). `ControlPlaneDetailsDrawer` is the drawer of the page, in the frame that the
+// details of a KubeadmControlPlane", P14). `ControlPlaneDetailsDrawer` is the drawer of the page, in the frame that the
 // drawers of the kinds share (`details-drawer.tsx`), which the page renders over its list, open while the parameter
-// `details` of the page names a control plane, `<group>/<Kind>/<namespace>/<name>` (P7). A KubeadmControlPlane shows
-// the metadata of the host, with the Cluster among its owners a link to its details (SPEC-0004, P6, P32), and the
-// sections that every place shares (`control-plane-details.tsx`, P5), from its row and from what the page read. A
-// control plane of another provider shows, from its row alone, the metadata, with the owners as text, and the Status
-// section (`node-status.tsx`), until the pull request that brings its own sections (P14). The events of the control
-// plane, of whichever provider, are around them all: the line of the newest Warning first and the section Events last,
-// read while the details show it (SPEC-0017, P1, P2, P4).
+// `details` of the page names a control plane, `<group>/<Kind>/<namespace>/<name>` (P7). It shows the metadata of the
+// host, with the Cluster among its owners a link to its details (SPEC-0004, P6, P32), and, from its row and from what the
+// page read, the sections of its kind, which the tree shares: those of a KubeadmControlPlane (`control-plane-details.tsx`,
+// P5), or those of a control plane of another provider, the fields of its contract (`other-control-plane-details.tsx`,
+// P14). The events of the control plane, of whichever provider, are around them all: the line of the newest Warning first
+// and the section Events last, read while the details show it (SPEC-0017, P1, P2, P4).
 //
-// A KubeadmControlPlane whose namespace the page does not read, or reads with a kind that it does not follow (SPEC-0004,
-// P19, P34), is read through stores of the view's own, in its namespace alone, while its details are open (P15;
-// `cluster-namespace-read.ts`): `controlPlaneViewKindsOf` says which kinds of control plane have such stores, and one of
-// another provider has none until the seventh pull request. `ControlPlanePanel` is the panel of a KubeadmControlPlane in
-// the details of the host (SPEC-0004, P16): the same sections, from the reads of the page of the control planes when it
-// is mounted and reads the namespace, otherwise from stores of its own, without the metadata and the events, which the
-// host shows there (SPEC-0017, P7). The drawer mounts the view over stores of its own, and that view the body of the
-// drawer, so the three stand in one module: two would import each other.
+// A control plane whose namespace the page does not read, or reads with a kind that it does not follow (SPEC-0004, P19,
+// P34), is read through stores of the view's own, in its namespace alone, while its details are open (P15;
+// `cluster-namespace-read.ts`): `controlPlaneViewKindsOf` gives the kinds that they read, and those of a control plane of
+// another provider read the Clusters first, and nothing more until one names it. `ControlPlanePanel` is the panel of a
+// KubeadmControlPlane in the details of the host (SPEC-0004, P16): the same sections, from the reads of the page of the
+// control planes when it is mounted and reads the namespace, otherwise from stores of its own, without the metadata and
+// the events, which the host shows there (SPEC-0017, P7). The drawer mounts the view over stores of its own, and that
+// view the body of the drawer, so the three stand in one module: two would import each other.
 //
 // The address of a KubeadmControlPlaneTemplate opens the details of that template, which are of another module
 // (`control-plane-template-details-drawer.tsx`; P13): a template is no row of the page, and its details read it
@@ -31,16 +30,15 @@
 // is read; a kind of another provider that no Cluster of its namespace, which was read, names as its control plane,
 // since the reference of a Cluster alone tells that kind (P1), or a kind of Cluster API that a Cluster names and that is
 // no control plane, which the page does not read ("Notes and deviations"); an object that is not there; and a template
-// that is not there, which its own details say. What was not read is none of these: a namespace that
-// the filter does not select, for a control plane of another provider, whose details read nothing there; a read that is
-// held back; a kind that the cluster does not serve; and a definition that could not be read. A control plane that is
+// that is not there, which its own details say. What was not read is none of these: a read that is held back, or that
+// was refused, of the kind or of the Clusters that tell it; a kind that the cluster does not serve; and a definition that
+// could not be read. A control plane that is
 // not there any more, or that no Cluster names any more, keeps what it showed, with a line that says so, until the
 // details close (SPEC-0011, "The states that are not the happy one", "Notes and deviations"); its events stay with it,
 // still live, since they outlive their object (SPEC-0017, P6).
 //
 // The words of a value that names none, the kind in the address and the two cases of a control plane that is gone are of
-// this page alone, so the shell of `kind-details-drawer.tsx`, whose address is `<namespace>/<name>`, does not serve it;
-// its Status section from a row does.
+// this page alone, so the shell of `kind-details-drawer.tsx`, whose address is `<namespace>/<name>`, does not serve it.
 // The title is "<Kind>: <name>" (P6).
 
 import { Renderer } from "@freelensapp/extensions";
@@ -53,11 +51,11 @@ import { controlPlaneDetailsOf } from "../../common/views/control-plane-details"
 import { memberSubjectTarget } from "../../common/views/control-plane-members";
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { nextChangeOf } from "../../common/views/next-change";
-import { controlPlaneStatusSection } from "../../common/views/node-details";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
+import { otherControlPlaneDetailsOf } from "../../common/views/other-control-plane-details";
 import { providersLines } from "../../common/views/providers";
 import { isLoaded, namespaceRead, readOnceAt } from "../../common/views/read-state";
-import { isKubeadmControlPlane, isKubeadmControlPlaneTemplate } from "../../common/views/references";
+import { isClusterApiKind, isKubeadmControlPlane, isKubeadmControlPlaneTemplate } from "../../common/views/references";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import {
   ClusterNamespaceRead,
@@ -74,7 +72,8 @@ import { KubeadmControlPlaneSections } from "./control-plane-details";
 import { ControlPlaneTemplateDrawerBody } from "./control-plane-template-details-drawer";
 import { DetailsDrawer } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
-import { NO_LINKS, RowStatusView } from "./kind-details-drawer";
+import { NO_LINKS } from "./kind-details-drawer";
+import { OtherControlPlaneSections } from "./other-control-plane-details";
 import { clusterOwnerNameOf, KeptAt, MetadataView, useClock } from "./reference-sections";
 import { ownedMachinesDoorOf } from "./replica-sections";
 import { templateDoorOf } from "./template-door";
@@ -88,6 +87,8 @@ import type { ClusterViewState } from "../../common/views/cluster-view";
 import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../common/views/context";
 import type { ControlPlaneDetails } from "../../common/views/control-plane-details";
 import type { ObjectAddress } from "../../common/views/details-address";
+import type { OtherControlPlaneDetails } from "../../common/views/other-control-plane-details";
+import type { ResolvedReference } from "../../common/views/references";
 import type { ViewKinds } from "../reads/cluster-namespace-read";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { ControlPlanePageKinds, ReadKind } from "../reads/page-stores";
@@ -108,6 +109,19 @@ const KUBEADM_VIEW: ViewKindWords = {
   plural: "KubeadmControlPlanes",
   permission: "get, list and watch on kubeadmcontrolplanes of controlplane.cluster.x-k8s.io",
 };
+
+// The same of a view of one control plane of another provider: of the Clusters, which it reads first, since their
+// references alone tell its kind (P1, P15), and of that kind, whose plural its definition gives.
+const NAMING_CLUSTERS: ViewKindWords = {
+  kind: "Cluster",
+  plural: "Clusters",
+  permission: "get, list and watch on clusters of cluster.x-k8s.io",
+  notRead: "The Clusters of the namespace, which name the control planes of other providers, could not be read.",
+};
+
+function otherViewWords(group: string, kind: string, plural: string): ViewKindWords {
+  return { kind, plural: `${kind} objects`, permission: `get, list and watch on ${plural} of ${group}` };
+}
 
 // A control plane as the page read it: the object of the host and its row.
 export interface ShownControlPlane {
@@ -130,9 +144,9 @@ export interface ControlPlaneSource extends ClusterSource {
 
 // What the drawer shows for the address of the page (P7): nothing; a value of another form, as written; a view over
 // stores of its own, of the kinds that it reads (P15), which gives its body one of the others; the spinner while what
-// tells the rest loads; a namespace that the filter does not select; the Clusters, or the objects of the kind, held back
-// after a read that failed (SPEC-0004, P25), under the notice of the page; the same of a view that has no such notice
-// above it, with the answer and the permission; a KubeadmControlPlane, or its template, in a cluster that
+// tells the rest loads; the Clusters, or the objects of the kind, held back after a read that failed (SPEC-0004, P25),
+// under the notice of the page; the same of a view that has no such notice above it, with the answer and the permission,
+// in the words of the kind that was not read; a KubeadmControlPlane, or its template, in a cluster that
 // serves none at `v1beta2`; an object of another kind that no Cluster names as its control plane; one that a Cluster
 // names and that is of a kind of Cluster API which is none; one whose kind could not be read, with why and the message
 // of the answer; an object that is not there; or the control plane with its row.
@@ -143,9 +157,13 @@ export type ControlPlaneDrawerState =
   | { readonly state: "template"; readonly address: AddressOfObject }
   | { readonly state: "own"; readonly address: AddressOfObject; readonly kinds: ViewKinds }
   | { readonly state: "pending" }
-  | { readonly state: "outside"; readonly namespace: string }
   | { readonly state: "held"; readonly of: ReadKind; readonly namespace: string }
-  | { readonly state: "not-read"; readonly address: AddressOfObject; readonly view: NotRead }
+  | {
+      readonly state: "not-read";
+      readonly address: AddressOfObject;
+      readonly view: NotRead;
+      readonly of: ViewKindWords;
+    }
   | { readonly state: "not-served"; readonly address: AddressOfObject }
   | { readonly state: "unnamed"; readonly address: AddressOfObject }
   | { readonly state: "no-control-plane"; readonly address: AddressOfObject }
@@ -168,13 +186,13 @@ export interface ControlPlanePageReads {
   readonly readsNamespace: (namespace: string) => boolean;
 }
 
-// Why the page shows no object of a kind that it reads in a namespace: still loading, not selected in the filter, or
-// held back; undefined for a namespace that it read. A load that fails in one namespace holds the kind back in every
-// namespace of the load, and empties those whose list failed alone, and the reload of a watch that fails empties none,
-// so an object of the kind in the store proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"),
-// while the page counts that namespace as loaded, as it does for the rows: the store keeps the objects of a namespace
-// that the filter drops too, over which the hold lasts until the next load of the kind ends. A kind with no store has
-// nothing to read.
+// Why the page shows no object of a kind that it reads in a namespace: still loading, or held back; undefined for a
+// namespace that it read. A load that fails in one namespace holds the kind back in every namespace of the load, and
+// empties those whose list failed alone, and the reload of a watch that fails empties none, so an object of the kind in
+// the store proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"), while the page counts that
+// namespace as loaded, as it does for the rows: the store keeps the objects of a namespace that the filter drops too,
+// over which the hold lasts until the next load of the kind ends. A kind with no store has nothing to read. A namespace
+// that the filter does not select never comes here: its details have stores of their own.
 function notReadYet(index: ContextIndex, kind: ReadKind, namespace: string): ControlPlaneDrawerState | undefined {
   if (kind.store === undefined) return undefined;
 
@@ -182,7 +200,6 @@ function notReadYet(index: ContextIndex, kind: ReadKind, namespace: string): Con
   const key = storeKey(kind.store);
   const read = namespaceRead(reads, key, namespace).state;
 
-  if (read === "outside") return { state: "outside", namespace };
   if (read === "held") {
     const proven = isLoaded(reads, key, namespace) && kind.store.items.some((item) => item.getNs() === namespace);
 
@@ -194,10 +211,29 @@ function notReadYet(index: ContextIndex, kind: ReadKind, namespace: string): Con
 // What the details of a KubeadmControlPlane, or of its template, show while the page has no store of the
 // KubeadmControlPlanes: that the cluster serves none at `v1beta2`, or the spinner while the host has not registered their
 // API yet (SPEC-0004, P20). One provider serves the two kinds, at the same versions.
-function unservedState(kubeadm: Availability, address: AddressOfObject): ControlPlaneDrawerState {
+function unservedState(
+  kubeadm: Availability,
+  address: AddressOfObject,
+): Extract<ControlPlaneDrawerState, { state: "pending" | "not-served" }> {
   return kubeadm.state === "not-installed" || kubeadm.state === "older"
     ? { state: "not-served", address }
     : { state: "pending" };
+}
+
+// Why the kind of a control plane of another provider, which a Cluster names, gives no object, from its resolution (P7;
+// SPEC-0004, P3, P18): its definition is still being read, could not be read, or gives a version that the cluster does
+// not serve; undefined for a kind that is read, whose store answers then. One rule for the reads of the page, for those
+// of a view of its own and for the words of the filter of the page.
+function unreadKindState(
+  resolution: ResolvedReference,
+  served: boolean,
+  address: AddressOfObject,
+): Extract<ControlPlaneDrawerState, { state: "pending" | "unread" }> | undefined {
+  if (resolution.state === "pending") return { state: "pending" };
+  if (resolution.state === "unresolved") {
+    return { state: "unread", address, reason: resolution.reason, message: resolution.failure?.message };
+  }
+  return served ? undefined : { state: "unread", address, reason: "version-not-served", message: undefined };
 }
 
 export function controlPlaneDrawerStateOf(
@@ -222,16 +258,10 @@ export function controlPlaneDrawerStateOf(
   // The host registers the store of an API with the API.
   if (ofKubeadm && ofKind?.store === undefined) return unservedState(kubeadm, address);
 
-  const viewKinds = controlPlaneViewKindsOf(group, kind);
-
   // Before the rows: past the budget of its watches the page holds the row, and does not follow every kind that its
-  // details read (P15; SPEC-0004, P19, P34). In its first render the page does not know its filter yet, and builds no
-  // stores for a namespace that it may be about to read.
-  if (viewKinds !== undefined && !readsNamespace(namespace)) {
-    return index.objects.reads.filter === undefined
-      ? { state: "pending" }
-      : { state: "own", address, kinds: viewKinds };
-  }
+  // details read (P15; SPEC-0004, P19, P34). The page knows its filter from its first render (`PageReads`), so it builds
+  // no such stores for a namespace that it is about to read.
+  if (!readsNamespace(namespace)) return { state: "own", address, kinds: controlPlaneViewKindsOf(group, kind) };
 
   const shown = lookup(objectAddressOf(address));
 
@@ -249,21 +279,17 @@ export function controlPlaneDrawerStateOf(
   // The page reads every kind that a Cluster names but those of Cluster API that are no control plane.
   if (ofKind === undefined) return { state: "no-control-plane", address };
 
-  const { resolution, store } = ofKind;
-
-  if (resolution.state === "pending") return { state: "pending" };
-  if (resolution.state === "unresolved") {
-    return { state: "unread", address, reason: resolution.reason, message: resolution.failure?.message };
-  }
-  if (store === undefined) return { state: "unread", address, reason: "version-not-served", message: undefined };
-  return notReadYet(index, ofKind, namespace) ?? { state: "not-found", address };
+  return (
+    unreadKindState(ofKind.resolution, ofKind.store !== undefined, address) ??
+    notReadYet(index, ofKind, namespace) ?? { state: "not-found", address }
+  );
 }
 
 export interface ControlPlaneDetailsDrawerProps {
   readonly address: ObjectAddress;
   readonly state: ControlPlaneDrawerState;
   // The indexes of the context of the page, and the kinds of the templates of the infrastructure machines that it read,
-  // by `group/kind`, which the sections of a KubeadmControlPlane take.
+  // by `group/kind`, which the sections of a control plane take.
   readonly index: ContextIndex;
   readonly templates: ReadonlyMap<string, ProviderKindObjects>;
   // The ways to the other views: the details of the Cluster (SPEC-0004, P6), those of a Machine, and the page of the
@@ -302,13 +328,6 @@ function wordsOf(state: Exclude<StateOfWords, { state: "pending" | "not-read" }>
         testId: "capi-details-invalid",
         lines: [
           `The address names no control plane: the value of details is "${state.value}", which is not <group>/<Kind>/<namespace>/<name>.`,
-        ],
-      };
-    case "outside":
-      return {
-        testId: "capi-details-outside",
-        lines: [
-          `The namespace ${state.namespace} is not selected in the namespace filter, so the page has not read it.`,
         ],
       };
     case "held": {
@@ -372,15 +391,29 @@ function wordsOf(state: Exclude<StateOfWords, { state: "pending" | "not-read" }>
   }
 }
 
-// The words of P7 are of the address of the page: the panel, which takes its object from the host and has none, says one
-// that is not there as the panels of the other kinds do ("Notes and deviations").
+// Why the page has no store of the kind of a control plane that a Cluster names, in the words that its details have, for
+// the filter by that Cluster; undefined while the host may still register it.
+export function unreadControlPlaneLines(
+  address: AddressOfObject,
+  resolution: ResolvedReference,
+  kubeadm: Availability,
+): readonly string[] | undefined {
+  const state = isKubeadmControlPlane(address.group, address.kind)
+    ? unservedState(kubeadm, address)
+    : unreadKindState(resolution, false, address);
+
+  return state === undefined || state.state === "pending" ? undefined : wordsOf(state).lines;
+}
+
+// The words of P7 are of the address of the page: the panel, of a KubeadmControlPlane alone, which takes its object from
+// the host and has none, says one that is not there as the panels of the other kinds do ("Notes and deviations").
 function StateWords({ state, inPanel }: { state: StateOfWords; inPanel: boolean }) {
   if (state.state === "pending") return <Pending />;
   if (state.state === "not-read" || (state.state === "not-found" && inPanel)) {
     const { namespace, name } = state.address;
-    const view = state.state === "not-read" ? state.view : { state: state.state };
+    const [view, of] = state.state === "not-read" ? [state.view, state.of] : [{ state: state.state }, KUBEADM_VIEW];
 
-    return <ViewState namespace={namespace} name={name} view={view} of={KUBEADM_VIEW} />;
+    return <ViewState namespace={namespace} name={name} view={view} of={of} />;
   }
 
   const { testId, lines } = wordsOf(state);
@@ -394,13 +427,17 @@ function StateWords({ state, inPanel }: { state: StateOfWords; inPanel: boolean 
   );
 }
 
-// What the body kept of the last control plane that it showed: the object, its row, and, for a KubeadmControlPlane, its
-// details.
-interface Kept extends ShownControlPlane {
-  readonly details: ControlPlaneDetails | undefined;
-  // The instant of that computation, at which a control plane that is gone says the words that follow the clock.
-  readonly at: number;
-}
+// The details of a control plane, by its kind: of a KubeadmControlPlane, or of a control plane of another provider (P14).
+type DetailsOfKind =
+  | { readonly of: "kubeadm"; readonly details: ControlPlaneDetails }
+  | { readonly of: "other"; readonly details: OtherControlPlaneDetails };
+
+// What the body kept of the last control plane that it showed: the object, its row and its details.
+type Kept = ShownControlPlane &
+  DetailsOfKind & {
+    // The instant of that computation, at which a control plane that is gone says the words that follow the clock.
+    readonly at: number;
+  };
 
 type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "host"> & {
   readonly state: BodyState;
@@ -414,10 +451,10 @@ type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "h
 // drawer or in the panel. The details are computed here, inside the error boundary of the drawer, so that an error in
 // them leaves the list, and the last ones are kept here, since the body stays mounted while the details are open on one
 // address, its key: for a control plane that is not there any more, or that no Cluster names any more ("The states that
-// are not the happy one"). An observer: the templates of the infrastructure machines are read as the details are
-// computed, and no index of the page holds them. They are computed again at the earliest time that they name, as that
-// at which the model says something else of a member, whose Machine is no row of the page (SPEC-0003, "How a view uses
-// it").
+// are not the happy one"). An observer: the templates of the infrastructure machines and the TenantControlPlanes are read
+// as the details are computed, and no index of the page follows them. They are computed again at the earliest time that
+// they name, as that at which the model says something else of a member, whose Machine is no row of the page
+// (SPEC-0003, "How a view uses it").
 const DrawerBody = observer(({ state, index, templates, host, metadata, reads }: BodyProps) => {
   const kept = useRef<Kept | undefined>(undefined);
   const [memo] = useState(() => new StatusMemo());
@@ -430,11 +467,12 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
 
     memo.sweep();
 
-    const details = isKubeadmControlPlane(row.group, row.kind)
-      ? controlPlaneDetailsOf({ index, row, kinds: templates, now, memo })
-      : undefined;
+    const input = { index, row, kinds: templates, now, memo };
+    const ofKind: DetailsOfKind = isKubeadmControlPlane(row.group, row.kind)
+      ? { of: "kubeadm", details: controlPlaneDetailsOf(input) }
+      : { of: "other", details: otherControlPlaneDetailsOf(input) };
 
-    kept.current = { object, row, details, at: now };
+    kept.current = { object, row, ...ofKind, at: now };
   }
 
   const gone =
@@ -447,7 +485,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
   const shown = there || gone !== undefined ? kept.current : undefined;
 
   // A control plane that is gone changes no more: what it showed is kept as it was, with no clock.
-  useClock(there ? shown?.details?.nextChange : undefined, there);
+  useClock(there ? shown?.details.nextChange : undefined, there);
 
   if (shown === undefined) {
     return state.state === "control-plane" ? null : <StateWords state={state} inPanel={!metadata} />;
@@ -485,33 +523,33 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
           {gone}
         </div>
       )}
-      {details === undefined ? (
-        // A control plane of another provider, whose sections come with the seventh pull request (P14).
-        <>
-          {metadata ? <MetadataView object={object} /> : null}
-          <RowStatusView section={controlPlaneStatusSection(row)} />
-        </>
-      ) : (
-        <>
-          {metadata ? (
-            <Section resetKey={versionOf(details.object)}>
-              <MetadataView
-                object={object}
-                ownerName={clusterOwnerNameOf(
-                  details.place.cluster,
-                  clusterDoor(details.place.cluster.namespace, details.place.cluster.name),
-                )}
-              />
-            </Section>
-          ) : null}
-          <KubeadmControlPlaneSections
-            details={details}
-            links={links}
-            inTree={false}
-            providers={ofProviders}
-            reads={reads}
+      {metadata ? (
+        <Section resetKey={versionOf(details.object)}>
+          <MetadataView
+            object={object}
+            ownerName={clusterOwnerNameOf(
+              details.place.cluster,
+              clusterDoor(details.place.cluster.namespace, details.place.cluster.name),
+            )}
           />
-        </>
+        </Section>
+      ) : null}
+      {shown.of === "kubeadm" ? (
+        <KubeadmControlPlaneSections
+          details={shown.details}
+          links={links}
+          inTree={false}
+          providers={ofProviders}
+          reads={reads}
+        />
+      ) : (
+        <OtherControlPlaneSections
+          details={shown.details}
+          links={links}
+          inTree={false}
+          providers={ofProviders}
+          reads={reads}
+        />
       )}
     </>
   );
@@ -566,7 +604,7 @@ const SourcedControlPlaneView = observer(({ source, address, host, metadata }: C
     <DrawerBody
       state={
         row === undefined
-          ? stateOfRead(source, planes, address)
+          ? stateOfRead(source, index, planes, address)
           : { state: "control-plane", object: row.object as unknown as ShownControlPlane["object"], row }
       }
       index={index}
@@ -578,16 +616,41 @@ const SourcedControlPlaneView = observer(({ source, address, host, metadata }: C
   );
 });
 
-// The state of a view of one control plane that its source does not list.
+// The state of a view of one control plane that its source does not list. The reference of a Cluster alone tells the kind
+// of another provider as that of a control plane (P1, P15), so the Clusters answer first for one of these: not read yet,
+// or not read, with why, else, once they were read, that none names it (P7); then its kind.
 function stateOfRead(
-  { reads }: ControlPlaneSource,
+  source: ControlPlaneSource,
+  index: ContextIndex,
   planes: ProviderKindObjects | undefined,
   address: AddressOfObject,
 ): BodyState {
-  const { namespace, name } = address;
+  const { reads } = source;
+  const { group, kind, namespace, name } = address;
+  let of = KUBEADM_VIEW;
+
+  if (!isKubeadmControlPlane(group, kind)) {
+    if (index.clustersByControlPlane.get(`${group}/${kind}`)?.has(`${namespace}/${name}`) !== true) {
+      // The state of the read of the Clusters alone: no Cluster of the namespace is the one that is looked for.
+      const clusters = clusterViewOf(reads, { key: source.clusters().key, items: [] }, namespace, name);
+
+      if (clusters.state === "not-read") return { state: "not-read", address, view: clusters, of: NAMING_CLUSTERS };
+      return clusters.state === "not-found" ? { state: "unnamed", address } : { state: "pending" };
+    }
+    if (isClusterApiKind(group, kind)) return { state: "no-control-plane", address };
+    if (planes === undefined) return { state: "pending" };
+
+    // The read builds the store in the change that resolves the kind, before anything renders ("Notes and deviations").
+    const { resolution } = planes;
+    const unread = unreadKindState(resolution, planes.key !== undefined, address);
+
+    if (unread !== undefined) return unread;
+    if (resolution.state === "resolved") of = otherViewWords(group, kind, resolution.plural);
+  }
+
   const view = clusterViewOf(reads, { key: planes?.key, items: planes?.items ?? [] }, namespace, name);
 
-  if (view.state === "not-read") return { state: "not-read", address, view };
+  if (view.state === "not-read") return { state: "not-read", address, view, of };
   if (view.state === "not-found") return { state: "not-found", address };
   // Read, and not listed yet: the index of the source follows.
   return { state: "pending" };
