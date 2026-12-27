@@ -752,16 +752,106 @@ export const HEALTH_CHECK_WORDS = {
   noTargets: "No targets",
   noTargetsNote: "no Machine matches its selector, or each is skipped",
   machinesNotRead: "the Machines were not read",
+  noVerdict: "the check fails before it writes a verdict",
   moreNames: (count: number) => `and ${count} more`,
   allowed: "Allowed",
   notAllowed: "Not allowed",
   moreAllowed: (count: number) => `${count} more`,
   rangeReversed: "The range ends before it begins: remediation never starts",
   limitNotValid: "The limit is not valid: remediation never starts",
-  notHealthy: (count: number, expected: number) => `${count} of ${expected} targets are not healthy`,
+  notHealthy: (count: number, expected: number) =>
+    `${count} of ${expected} targets ${count === 1 ? "is" : "are"} not healthy`,
   aboveLimit: ", above the limit",
   belowRange: ", below the range",
   remediationNotAllowed: "Remediation is not allowed",
+} as const;
+
+// The words of the details of a MachineHealthCheck (SPEC-0013, P5 to P7; DESIGN.md, "Words"), beside those of its list,
+// above. What a target waits for, and why nothing holds a mark back, are true at v1.14 and at v1.15 of Cluster API (F14).
+export const HEALTH_CHECK_DETAIL_WORDS = {
+  topologyOfControlPlane: (name: string) => `Created by the topology of its Cluster, for its control plane ${name}`,
+  topologyOfMachineDeployment: (name: string) =>
+    `Created by the topology of its Cluster, for its MachineDeployment ${name}`,
+  setBy: "Set by",
+  setByCluster: (path: string) => `The Cluster, ${path}`,
+  setByClass: (name: string) => `The ClusterClass ${name}`,
+  notRead: "Not read.",
+  notFound: "Not found.",
+  watched: "Watched",
+  healthy: "Healthy",
+  unhealthy: "Unhealthy",
+  waiting: "Waiting",
+  waitingNote:
+    "Starting, deleting, or with no verdict yet; before Cluster API v1.15, inside a timeout too: the limit counts them as not healthy",
+  next: "Next",
+  notBefore: (duration: string, cause: string) => `not before ${duration}: ${cause}`,
+  due: (cause: string) => `due: ${cause}`,
+  noNode: "no Node",
+  nodeConditionsNotShown:
+    "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which the extension does not read.",
+  expressionsNotShown: (count: number) =>
+    count === 1
+      ? "What its 1 expression can turn unhealthy is not shown: the extension does not evaluate it."
+      : `What its ${count} expressions can turn unhealthy is not shown: the extension does not evaluate them.`,
+  skipped: "Skipped",
+  notYetIn: "Not yet in",
+  notYetInNote: "the check has not counted it yet",
+  selector: "Selector",
+  noneUnhealthy: "No target is unhealthy.",
+  noVerdict: "No verdict: the check fails before it writes one.",
+  alsoWatchedBy: "also watched by",
+  request: "Request",
+  noOwner: "Marked, and no owner remediates it",
+  byItsOwner: "By its owner",
+  external: "External",
+  deleting: "Not marked: the Machine is deleting",
+  notMarked: "Not marked for remediation",
+  trigger: "Trigger",
+  now: (count: number, expected: number) => `now ${count} of ${expected} not healthy`,
+  allowedNow: "Allowed now",
+  noneAllowed: "0 more: one more target that stops being healthy stops remediation",
+  by: "By",
+  byOwners: "The owner of each Machine",
+  byExternal: (kind: string, name: string) => `An external controller, by a request made from ${kind} ${name}`,
+  heldBack: "Held back",
+  checkPaused: "The check is paused",
+  clusterPaused: "Its Cluster is paused",
+  unreachable: "The workload cluster cannot be reached: no target is judged",
+  infrastructureNotReady:
+    "The infrastructure of the Cluster is not ready: no target is judged, but one annotated to be remediated",
+  controlPlaneNotInitialized:
+    "The control plane is not initialized: no worker is judged, but one annotated to be remediated",
+  notAsked: (count: number) =>
+    count === 1
+      ? "1 target is not healthy and shows no request: it waits, or the check stopped before it, at a request already open or at one that it could not create"
+      : `${count} targets are not healthy and show no request: they wait, or the check stopped before them, at a request already open or at one that it could not create`,
+  clusterNotRead: "The Cluster was not read: what holds a remediation back is not all known",
+  alreadyMarked: (count: number) =>
+    count === 1
+      ? "1 target already marked is not held back by this"
+      : `${count} targets already marked are not held back by this`,
+  startupTimeout: "Node startup timeout",
+  off: "off",
+  machineConditions: "Machine conditions",
+  nodeConditions: "Node conditions",
+  expressions: "Expressions",
+  forMoreThan: (type: string, status: string, duration: string) => `${type} ${status} for more than ${duration}`,
+  always:
+    "A Machine annotated cluster.x-k8s.io/remediate-machine, or whose Node was deleted, is unhealthy whatever the checks.",
+  notShown: (what: string) => `not shown: not ${what}`,
+  range: (from: number, to: number) => `from ${from} to ${to} not healthy`,
+  atMost: (count: number) => `at most ${count} not healthy`,
+  atMostPercent: (percent: number) => `at most ${percent}% not healthy`,
+  atMostPercentOf: (percent: number, bound: number, expected: number) =>
+    `at most ${percent}%, ${bound} of ${expected}, not healthy`,
+  noLimit: "no limit (100%)",
+} as const;
+
+// The row Health checks of the details of a Machine (SPEC-0013, P12).
+export const MACHINE_HEALTH_CHECKS_WORDS = {
+  title: "Health checks",
+  none: "None watches this Machine",
+  off: "the topology of its Cluster turns it off",
 } as const;
 
 // What a cell says of a kind that a row joins and that was not read (SPEC-0004, P18, P25), the same in the lists of the

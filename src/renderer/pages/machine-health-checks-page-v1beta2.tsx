@@ -20,7 +20,7 @@
 //
 // The page has two parameters: `cluster`, the address of the Cluster whose checks alone the list shows, with its chip in
 // the header of the list (SPEC-0013, P3; SPEC-0009, P5), and `details`, the address of the check whose details are open
-// over the list (SPEC-0004, P6). The details are minimal until the third pull request of the spec.
+// over the list (SPEC-0004, P6; SPEC-0013, P6).
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`.
 
@@ -36,10 +36,7 @@ import { isListReady, listNotices, namespaceRead } from "../../common/views/read
 import { MachineHealthCheck } from "../api/machine-health-check/machine-health-check-v1beta2";
 import { MarkNote, MarksCell, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
-import {
-  MachineHealthCheckDetailsDrawer,
-  machineHealthCheckDrawerStateOf,
-} from "../details/machine-health-check-details-drawer";
+import { MachineHealthCheckDetailsDrawer } from "../details/machine-health-check-details-drawer";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { machineHealthCheckPageKinds, machineHealthChecksKind, storeOfModel } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
@@ -62,6 +59,7 @@ import {
   useKindListReads,
 } from "./kind-list";
 import styles from "./machine-health-checks-page.module.scss";
+import { ReplicaPageSource, replicaDetailsOf } from "./replica-list";
 import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
@@ -76,7 +74,7 @@ import type {
 } from "../../common/views/health-check-cells";
 import type { ReadsState } from "../../common/views/read-state";
 import type { MachineHealthCheckApi } from "../api/machine-health-check/machine-health-check-v1beta2";
-import type { ShownMachineHealthCheck } from "../details/machine-health-check-details-drawer";
+import type { MachineHealthCheckSource } from "../details/machine-health-check-details";
 import type { MachineHealthCheckPageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 import type { NotListed } from "./kind-list";
@@ -173,6 +171,31 @@ function contextObjectsOf(
   };
 }
 
+// The reads of the page (`ReplicaPageSource`), with the MachineHealthChecks as its `healthChecks`, by which a view of one
+// check knows them.
+class HealthCheckPageSource
+  extends ReplicaPageSource<MachineHealthCheck, MachineHealthCheckPageKinds>
+  implements MachineHealthCheckSource
+{
+  constructor(model: KindListModel<MachineHealthCheck>) {
+    super(model, {
+      rowsKind: machineHealthChecksKind,
+      kindsOf: (_items, store) => machineHealthCheckPageKinds(store),
+      contextOf: contextObjectsOf,
+    });
+  }
+
+  healthChecks(): KindObjects<MachineHealthCheckObject> {
+    return this.rows();
+  }
+}
+
+// The details over the list, over the reads of the page, which it publishes while it is mounted (P13; SPEC-0004, P31).
+const HealthCheckDetails = replicaDetailsOf(
+  (model: KindListModel<MachineHealthCheck>) => new HealthCheckPageSource(model),
+  MachineHealthCheckDetailsDrawer,
+);
+
 // The test id of a cell of a row, by its column.
 function cellId(cell: string): string {
   return `${CELL_TEST_ID}-${cell}`;
@@ -250,10 +273,10 @@ const HealthChecksList = observer(({ checkStore, details, cluster, extension }: 
 
   model.memo.sweep();
 
-  const shownOf = (check: MachineHealthCheck): ShownMachineHealthCheck & { readonly cells: HealthCheckRowCells } => {
+  const shownOf = (check: MachineHealthCheck) => {
     const row = healthCheckRowOf(index, check, now, model.memo);
 
-    return { object: check, row, cells: rowCells(row) };
+    return { row, cells: rowCells(row) };
   };
   // A row for every check that the list shows: under the filter by Cluster the others are not evaluated.
   const rows = new Map(items.map((check) => [check.getId(), shownOf(check)] as const));
@@ -272,7 +295,8 @@ const HealthChecksList = observer(({ checkStore, details, cluster, extension }: 
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
   // The details of a Cluster, on the page of the Clusters, from the Cluster column (P2; SPEC-0004, P6).
-  const { openCluster } = viewDoors(extension);
+  const doors = viewDoors(extension);
+  const { openCluster } = doors;
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -294,12 +318,6 @@ const HealthChecksList = observer(({ checkStore, details, cluster, extension }: 
 
     [...names].find((name) => name.dataset.capiMachineHealthCheck === value)?.focus();
   };
-  // The check of the details, among those that the page read, whatever the filter by Cluster shows of them.
-  const drawerState = machineHealthCheckDrawerStateOf(address, state, key, (namespace, name) => {
-    const check = read.find((item) => (item.getNs() ?? "") === namespace && item.getName() === name);
-
-    return check === undefined ? undefined : (rows.get(check.getId()) ?? shownOf(check));
-  });
   // What a row says changes with its status and with the outputs of P5, which name a time of their own.
   const resultsOf = ({ status, outputs }: HealthCheckRow) => [status, outputs];
 
@@ -307,12 +325,9 @@ const HealthChecksList = observer(({ checkStore, details, cluster, extension }: 
     layoutKey,
     // No reference of a check is followed (P13).
     referenceIds: [],
-    // The rows, and the check of the details, which may not be one of them.
+    // The rows alone: the details have a clock of their own.
     next: nextChangeOf(
-      [
-        ...[...rows.values()].flatMap(({ row }) => resultsOf(row)),
-        ...(drawerState.state === "shown" ? resultsOf(drawerState.shown.row) : []),
-      ],
+      [...rows.values()].flatMap(({ row }) => resultsOf(row)),
       now,
     ),
   });
@@ -447,11 +462,10 @@ const HealthChecksList = observer(({ checkStore, details, cluster, extension }: 
           ];
         }}
       />
-      {/* The details of this pull request show the check from the row of the page alone (SPEC-0013, "Pull requests",
-          2). */}
-      <MachineHealthCheckDetailsDrawer
+      <HealthCheckDetails
+        model={model}
         address={address}
-        state={drawerState}
+        host={{ ...doors, openMachineHealthCheck: openDetails }}
         close={() => details?.clear()}
         focusName={focusName}
       />

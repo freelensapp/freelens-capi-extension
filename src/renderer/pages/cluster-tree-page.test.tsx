@@ -1672,6 +1672,45 @@ describe("the details of a node (P15, P17)", () => {
     expect(host.navigate).not.toHaveBeenCalled();
   });
 
+  it("of a MachineHealthCheck show the sections of its own page after those of its node, each target its node, and no button that opens a page, nor a fact of its own (SPEC-0013, P6)", async () => {
+    const check = `cluster.x-k8s.io/MachineHealthCheck/${HEALTHY}-md-0-m9x7h`;
+    const { params } = await opened(check);
+    const details = screen.getByTestId("capi-node-details");
+    const parts = [
+      ...details.querySelectorAll(
+        '[data-testid*="-section-"], [data-testid$="-place-topology"], [data-testid$="-place-set-by"]',
+      ),
+    ];
+
+    expect(parts.map((part) => part.getAttribute("data-testid"))).toEqual([
+      "capi-node-section-metadata",
+      "capi-node-section-place",
+      "capi-machine-health-check-place-topology",
+      "capi-machine-health-check-place-set-by",
+      "capi-details-section-status",
+      "capi-machine-health-check-section-targets",
+      "capi-machine-health-check-section-unhealthy",
+      "capi-machine-health-check-section-remediation",
+      "capi-machine-health-check-section-checks",
+      "capi-details-section-conditions",
+      // The events of the node come last, as in every drawer (SPEC-0017, P1).
+      "capi-details-section-events",
+    ]);
+    expect(within(details).queryByTestId("capi-node-fact")).toBeNull();
+    expect(within(details).getByTestId("capi-machine-health-check-watched-count").textContent).toBe("2 Machines");
+    for (const button of details.querySelectorAll("[data-capi-opens]")) {
+      expect(button.getAttribute("data-capi-opens")).toMatch(/^node:/);
+    }
+
+    // A target selects its node, with no navigation of the host.
+    const targets = within(within(details).getByTestId("capi-machine-health-check-watched")).getAllByRole("button");
+
+    expect(targets).toHaveLength(2);
+    fireEvent.click(targets[0]);
+    expect(params.details.get()).toBe(targets[0].getAttribute("data-capi-opens")?.slice("node:".length));
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
   it("close on the icon of the drawer, and give the focus back to the tree once the row of the node is in view", async () => {
     const { params } = await opened();
 

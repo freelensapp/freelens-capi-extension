@@ -15,16 +15,15 @@ import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
 
 // The cases of SPEC-0013, "Tests", "Unit", of the page of the health checks, the part of the second pull request: the
-// four cases of SPEC-0004, P20 (P1); the columns of P2, each with its sort, on every check of `health-check-states`, and
-// the rows of every set that holds the kind; the search (P2); the filter by Cluster with its chip and a Cluster not found
-// (P3); the stores that the page asks for and those that it never does (P13); each state of the table of the states; the
-// budget of the watches of the page (SPEC-0004, P19); the clock of the page, with the time that the outputs of a check
-// name themselves (P5); and the minimal details with their focus (SPEC-0004, P6, P13, P15) and the events that they end
-// with (SPEC-0017, P1). The words of each cell in each state are cases of `health-check-cells.test.ts`: the cases here
-// say that the page shows what the cells give.
-// The layout of the stub records its props and renders the parts where the host calls back into the page; the
-// subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
-// would.
+// four cases of SPEC-0004, P20 (P1); the columns of P2, each with its sort, on every check of `health-check-states`,
+// and the rows of every set that holds the kind; the search (P2); the filter by Cluster with its chip and a Cluster not
+// found (P3); the stores that the page asks for and those that it never does (P13); each state of the table of the
+// states; the budget of the watches of the page (SPEC-0004, P19); the clock of the page, with the time that the outputs
+// of a check name themselves (P5); and the details with their focus (SPEC-0004, P6, P13, P15), their sections and the
+// events that they end with (SPEC-0017, P1). The words of each cell in each state are cases of
+// `health-check-cells.test.ts`: the cases here say that the page shows what the cells give. The layout of the stub
+// records its props and renders the parts where the host calls back into the page; the subscription is the host's,
+// which the stub does not run: the test drives the loads through the adapters, as the host would.
 
 type Fields = Record<string, unknown>;
 
@@ -259,6 +258,11 @@ function found(search: string): string[] {
     .sort();
 }
 
+// The turns that the reads of a view of its own take.
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn++) await act(async () => undefined);
+};
+
 const chip = () => screen.queryByTestId("capi-machine-health-checks-cluster-chip") as HTMLButtonElement | null;
 const header = () => screen.getByTestId("host-header").textContent ?? "";
 
@@ -412,7 +416,7 @@ describe("the rows (SPEC-0013, P2)", () => {
     ["no-targets", "No targets", "0", "Allowed", "Idle", "Healthy"],
     ["not-shown", "1 of 1 healthy", "0", "N/A", "Idle", "Unknown"],
     ["own-pause", "1 of 1 healthy", "0", "Allowed", "Paused 2025-12-31T23:55:00Z", "Healthystale"],
-    ["range-reversed", "0 of 1 healthy", "0", "N/A", "Idle", "Unknown"],
+    ["range-reversed", "0 of 1 healthy", "N/A", "N/A", "Idle", "Unknown"],
   ])(
     "show the check %s: %s, %s unhealthy, %s, %s and %s",
     async (name, targets, unhealthy, remediation, activity, condition) => {
@@ -445,6 +449,7 @@ describe("the rows (SPEC-0013, P2)", () => {
     );
     expect(linesOf("below-the-range", "remediation")[1]).toBe("0 of 1 targets are not healthy, below the range");
     expect(linesOf("at-the-bound", "remediation")).toEqual(["Allowed, 0 more"]);
+    expect(linesOf("range-reversed", "unhealthy")).toEqual(["the check fails before it writes a verdict"]);
     expect(linesOf("range-reversed", "remediation")).toEqual([
       "The range ends before it begins: remediation never starts",
     ]);
@@ -526,6 +531,7 @@ describe("the rows (SPEC-0013, P2)", () => {
       "own-pause",
     ]);
     expect(orderBy("unhealthy").slice(0, 4)).toEqual(["above-the-limit", "at-the-bound", "external", "no-owner"]);
+    expect(orderBy("unhealthy").at(-1)).toBe("range-reversed");
     expect(orderBy("remediation")).toEqual([
       "above-the-limit",
       "at-the-bound",
@@ -958,7 +964,8 @@ describe("the states that are not the happy one (SPEC-0013; SPEC-0004, P25, P26,
       expect(orderBy(column).slice(-late.length).sort(), column).toEqual(late);
     }
     expect(cellOf("external", "unhealthy")).toBe("N/A");
-    expect(orderBy("unhealthy").at(-late.length - 1)).toBe("external");
+    // The check that writes no verdict reads N/A too.
+    expect(orderBy("unhealthy").slice(-late.length - 2, -late.length)).toEqual(["external", "range-reversed"]);
   });
 
   it("say a refusal of the checks in the place of the rows, once, with its permission, and not counted in the header", async () => {
@@ -1072,9 +1079,6 @@ describe("the states that are not the happy one (SPEC-0013; SPEC-0004, P25, P26,
 
 describe("the read of the providers on the page (SPEC-0006, P20)", () => {
   const DEPLOYMENTS = "/apis/apps/v1/deployments";
-  const settle = async () => {
-    for (let turn = 0; turn < 5; turn++) await act(async () => undefined);
-  };
 
   it("is held while the page is mounted, once with its details open, and let go as it unmounts", async () => {
     await opened({ details: CHECK("external") });
@@ -1162,8 +1166,16 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34)", () => {
     expect(rowNames().sort()).toEqual(ORDER);
     expect(document.querySelectorAll('[data-testid^="capi-notice-"]')).toHaveLength(0);
 
+    // Not even in the details, which then read that namespace through stores of their own (SPEC-0004, P31).
+    const built = host.builtStores.length;
+
     act(() => details.set(`${HEALTHY}/any`));
-    expect(screen.getByTestId("capi-details-outside")).toBeDefined();
+    expect(screen.getByTestId("capi-details-loading")).toBeDefined();
+    await settle();
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No MachineHealthCheck ${HEALTHY}/any is in the namespace ${HEALTHY}, which was read.`,
+    );
+    expect(host.builtStores.length).toBeGreaterThan(built);
   });
 
   it("follows, for a user who may not watch the whole cluster, the kinds that fit, the checks first, and names the Machines over the list, whose rows stay", async () => {
@@ -1188,8 +1200,8 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34)", () => {
   });
 });
 
-describe("the minimal details (SPEC-0013, Pull requests, 2; SPEC-0004, P6, P13, P15)", () => {
-  it("open from the name of a row, a button, by the address of the check, with the metadata of the host, the Status section and the events, and close on their icon", async () => {
+describe("the details over the list (SPEC-0013, P6, P7; SPEC-0004, P6, P13, P15, P31)", () => {
+  it("open from the name of a row, a button, by the address of the check, with the metadata of the host, the sections of a check in their order and the events, and close on their icon", async () => {
     const { details } = await opened();
     const name = nameOf(CHECK("external"));
 
@@ -1205,7 +1217,17 @@ describe("the minimal details (SPEC-0013, Pull requests, 2; SPEC-0004, P6, P13, 
           .getByTestId("capi-machine-health-check-details-view")
           .querySelectorAll("[data-testid*='-section-']"),
       ].map((section) => section.getAttribute("data-testid")),
-    ).toEqual(["capi-details-section-metadata", "capi-details-section-status", "capi-details-section-events"]);
+    ).toEqual([
+      "capi-details-section-metadata",
+      "capi-details-section-status",
+      "capi-machine-health-check-section-place",
+      "capi-machine-health-check-section-targets",
+      "capi-machine-health-check-section-unhealthy",
+      "capi-machine-health-check-section-remediation",
+      "capi-machine-health-check-section-checks",
+      "capi-details-section-conditions",
+      "capi-details-section-events",
+    ]);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Degraded");
     expect(screen.getByTestId("capi-details-section-status").textContent).toContain("1 of 3 targets healthy");
 
@@ -1239,30 +1261,88 @@ describe("the minimal details (SPEC-0013, Pull requests, 2; SPEC-0004, P6, P13, 
       CHECK("another"),
       `No MachineHealthCheck ${NAMESPACE}/another is in the namespace ${NAMESPACE}, which was read.`,
     ],
-    [
-      "capi-details-outside",
-      "elsewhere/another",
-      "The namespace elsewhere is not selected in the namespace filter, so the page has not read it.",
-    ],
   ])("say %s of an address that opens no check", async (id, address, words) => {
     await opened({ details: address });
 
     expect(screen.getByTestId(id).textContent).toBe(words);
   });
 
-  it("show the spinner while the checks of the namespace load, and say that they are held back after a load that failed there", async () => {
+  it("say that the checks of the namespace cannot be read after a load that the cluster refused there, with its answer, and show the check once a load of them ends well", async () => {
     const stores = serving();
 
+    hold(stores, [STATE]);
+
+    const held = [...stores.healthChecks.items];
+
+    stores.healthChecks.set([]);
+    stores.healthChecks.failures = [refusal("machinehealthchecks", NAMESPACE)];
     select([NAMESPACE]);
     render(pageOf(paramOf(CHECK("external"))));
-    expect(drawer().getByTestId("capi-details-spinner")).toBeDefined();
-
-    stores.healthChecks.failures = [refusal("machinehealthchecks", NAMESPACE)];
+    expect(title()).toBe("MachineHealthCheck: external");
+    expect(drawer().getByTestId("capi-details-loading")).toBeDefined();
     await loadEvery([NAMESPACE]);
+    await settle();
 
-    expect(screen.queryByTestId("capi-details-spinner")).toBeNull();
+    expect(screen.queryByTestId("capi-details-loading")).toBeNull();
     expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
-      `The MachineHealthChecks of the namespace ${NAMESPACE} could not be read, and are held back until a load of them ends well.`,
+      `The namespace ${NAMESPACE} cannot be read: you may not list its MachineHealthChecks.` +
+        `machinehealthchecks.cluster.x-k8s.io is forbidden: cannot list resource "machinehealthchecks" in the namespace "${NAMESPACE}"` +
+        "Reading them takes get, list and watch on machinehealthchecks of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+    expect(screen.queryByTestId("capi-machine-health-check-section-targets")).toBeNull();
+
+    stores.healthChecks.failures = [];
+    stores.healthChecks.set(held);
+    await loadEvery([NAMESPACE]);
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+    expect(screen.getByTestId("capi-machine-health-check-section-targets")).toBeDefined();
+  });
+
+  it("read a check outside the namespaces of the filter through stores of their own, in its namespace alone, with every section, and its Cluster by the door of its Place, and load nothing more in the page", async () => {
+    const stores = serving();
+    const built = host.builtStores.length;
+    const objects = fixtureSet(STATE).map((object) => hostObject(object as unknown as Fields));
+    const details = paramOf(CHECK("external"));
+
+    for (const api of Object.values(APIS)) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    hold(stores, ["healthy"]);
+    select([HEALTHY]);
+    render(pageOf(details));
+    await loadEvery([HEALTHY]);
+    await settle();
+
+    expect(title()).toBe("MachineHealthCheck: external");
+    expect(screen.queryByTestId("capi-details-outside")).toBeNull();
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Degraded");
+    expect(
+      ["place", "targets", "unhealthy", "remediation", "checks"].filter(
+        (id) => screen.queryByTestId(`capi-machine-health-check-section-${id}`) === null,
+      ),
+    ).toEqual([]);
+
+    const own = (
+      host.builtStores.slice(built) as { api: { kind: string }; loadAll: { mock: { calls: unknown[][] } } }[]
+    ).filter((store) => ["MachineHealthCheck", "Cluster", "Machine"].includes(store.api.kind));
+
+    expect(own.map((store) => store.api.kind).sort()).toEqual(["Cluster", "Machine", "MachineHealthCheck"]);
+    for (const store of own) {
+      expect(
+        store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces),
+        store.api.kind,
+      ).toEqual([[NAMESPACE]]);
+    }
+    for (const store of [stores.healthChecks, stores.clusters, stores.machines]) {
+      expect(store.loadAll.mock.calls.map(([options]) => options?.namespaces)).toEqual([[HEALTHY]]);
+    }
+    expect(rowNames()).not.toContain("external");
+    expect(rowNames().length).toBeGreaterThan(0);
+
+    act(() => details.set(CHECK("another")));
+    await settle();
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No MachineHealthCheck ${NAMESPACE}/another is in the namespace ${NAMESPACE}, which was read.`,
     );
   });
 

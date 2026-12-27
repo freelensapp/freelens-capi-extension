@@ -73,7 +73,14 @@ export type RemediationTrigger =
   | { readonly form: "number"; readonly bound: number }
   // `bound` is undefined while `status.expectedMachines` is not known; `set` is false for the 100% of an unset limit.
   | { readonly form: "percentage"; readonly percent: number; readonly bound: number | undefined; readonly set: boolean }
-  | { readonly form: "not-valid"; readonly because: "range-reversed" | "limit-not-valid" };
+  // `of` says which of the two members it is, and `range` holds the ends of one that is written as a range, reversed or
+  // with an end above 32 bits: numbers alone, never the text of a user (SPEC-0013, P7).
+  | {
+      readonly form: "not-valid";
+      readonly because: "range-reversed" | "limit-not-valid";
+      readonly of: "range" | "limit";
+      readonly range?: { readonly from: number; readonly to: number };
+    };
 
 // What makes a target unhealthy first (SPEC-0013, P5): no Node at the end of the startup timeout, or a condition of the
 // Machine that the check names.
@@ -214,7 +221,7 @@ function byName(one: ObjectIdentity, other: ObjectIdentity): number {
 const RANGE = /^\[(\d+)-(\d+)\]$/;
 const PERCENTAGE = /^(\d+)%$/;
 const GREATEST_END = 2 ** 32 - 1;
-const LIMIT_NOT_VALID = { form: "not-valid", because: "limit-not-valid" } as const;
+const LIMIT_NOT_VALID = { form: "not-valid", because: "limit-not-valid", of: "limit" } as const;
 
 function percentageOf(percent: number, expected: number | undefined, set: boolean): RemediationTrigger {
   const bound = expected === undefined ? undefined : Math.floor((percent * expected) / 100);
@@ -223,19 +230,21 @@ function percentageOf(percent: number, expected: number | undefined, set: boolea
 }
 
 // The trigger (SPEC-0013, F6): the range first, when it is set and not empty, then the limit, then 100%.
-function triggerOf(triggerIf: Fields | undefined, expected: number | undefined): RemediationTrigger {
+export function triggerOf(triggerIf: Fields | undefined, expected: number | undefined): RemediationTrigger {
   const range = triggerIf?.unhealthyInRange ?? "";
   const limit = triggerIf?.unhealthyLessThanOrEqualTo ?? undefined;
 
   if (range !== "") {
     const ends = typeof range === "string" ? RANGE.exec(range) : null;
 
-    if (ends === null) return LIMIT_NOT_VALID;
+    if (ends === null) return { ...LIMIT_NOT_VALID, of: "range" };
 
     const [from, bound] = [Number(ends[1]), Number(ends[2])];
 
-    if (Math.max(from, bound) > GREATEST_END) return LIMIT_NOT_VALID;
-    return bound < from ? { form: "not-valid", because: "range-reversed" } : { form: "range", from, bound };
+    const written = { of: "range", range: { from, to: bound } } as const;
+
+    if (Math.max(from, bound) > GREATEST_END) return { ...LIMIT_NOT_VALID, ...written };
+    return bound < from ? { form: "not-valid", because: "range-reversed", ...written } : { form: "range", from, bound };
   }
   if (limit === undefined) return percentageOf(100, expected, false);
   if (typeof limit === "number" && Number.isSafeInteger(limit)) return { form: "number", bound: limit };

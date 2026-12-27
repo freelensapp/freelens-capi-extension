@@ -329,6 +329,11 @@ export function TableBox({
 
 // Bootstrap and Infrastructure (SPEC-0008, "The details", 8; P8; SPEC-0010, "The details", 8 and 9; P11, P15)
 
+// The permission that a read takes, for `Refusal` and for a row that says it in its tooltip.
+export function permissionSentence(permission: string): string {
+  return `Reading it takes ${permission}, in that namespace or over the whole cluster.`;
+}
+
 // What the cluster answered to the read that a row of the details rests on, the Cluster or the owner of the section
 // Place, the bootstrap object or the object of the infrastructure: the message of each answer as written, and the
 // permission that the read takes when an answer was a refusal (SPEC-0008, "The states that are not the happy one";
@@ -350,9 +355,7 @@ export function Refusal({
         </p>
       ))}
       {permission === undefined ? null : (
-        <p
-          data-testid={`${of.testIds}-permission`}
-        >{`Reading it takes ${permission}, in that namespace or over the whole cluster.`}</p>
+        <p data-testid={`${of.testIds}-permission`}>{permissionSentence(permission)}</p>
       )}
     </>
   );

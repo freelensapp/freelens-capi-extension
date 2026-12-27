@@ -104,9 +104,29 @@ limit allows a remediation, with how many more when a limit can stop it, what
 the check is doing and its health.
 Where remediation is not allowed, the tooltip says why: too many targets are not
 healthy, or fewer than its range asks. The search also matches the names of the
-targets, so that the name of a Machine finds the checks that watch it. A click
-on a row, or Enter on its name, opens the details of the check: its metadata,
-its state and the events about it.
+targets, so that the name of a Machine finds the checks that watch it.
+
+A click on a row, or Enter on its name, opens the details of the check: its
+state; its Cluster, with the part of its topology that the check is for, when
+the topology created it, and whether its values are set in the Cluster or in the
+ClusterClass; how many Machines it watches, how many of them are healthy, how
+many are not and how many wait, which can be the next to turn unhealthy and
+when, and the Machines that it skips or has not counted yet; each unhealthy
+target, with the reason, the message, its remediation and the other checks that
+watch it; whether a remediation is allowed, by which limit, who carries it out
+and what holds it back; the timeout and the conditions that it looks for; its
+own conditions; and the events about it. The number of the Machines that it
+watches opens "Machines" with those alone, under a chip in the header that takes
+the filter away. A condition or a limit that is not of the form that Cluster API
+gives it reads "not shown", with what it should be. While its limit is not
+valid, no pass of the check writes a verdict, and the list and the details say
+so, instead of a count of 0, when a target is not healthy. The same details, but
+for the events, which Freelens lists there itself, show in the details that
+Freelens opens for a MachineHealthCheck, after its metadata. The node of the
+check in the tree of a Cluster has them too, with the metadata and the place of
+that node, and its links select the nodes of the tree. The details of a Machine
+name the health checks that watch it, and those of a Cluster open the list of
+its own.
 
 "Cluster Resource Sets" lists the ClusterResourceSets of the namespaces that the
 namespace filter selects, live: the sets of resources, such as a network add-on,
@@ -300,13 +320,16 @@ provider only when it has `spec.machineTemplate`, and so does that of each
 MachineSet in the details of a MachineDeployment; it reads nothing more for
 that. The Machines of a MachineDeployment are those of its MachineSets: when
 these could not be read, and the page holds none from an earlier read, it says
-so in the place of its rows. From the page, the MachineSet, the MachinePool or
-the control plane that owns a Machine opens its details on the page of its kind,
-when it was read. Neither lists the KubeadmConfigs: the KubeadmConfig of a
-Machine is a button that opens its node in the tree of its Cluster, and the tree
-alone lists `kubeadmconfigs`, in the namespace of its Cluster, but for a Cluster
-whose own reference names a KubeadmConfig, which Cluster API never writes, whose
-kind is then read as the control plane that the Cluster names.
+so in the place of its rows. The page can list the targets of one
+MachineHealthCheck alone too, from the health checks that it reads already, with
+the same words when these could not be read. From the page, the MachineSet, the
+MachinePool or the control plane that owns a Machine opens its details on the
+page of its kind, when it was read. Neither lists the KubeadmConfigs: the
+KubeadmConfig of a Machine is a button that opens its node in the tree of its
+Cluster, and the tree alone lists `kubeadmconfigs`, in the namespace of its
+Cluster, but for a Cluster whose own reference names a KubeadmConfig, which
+Cluster API never writes, whose kind is then read as the control plane that the
+Cluster names.
 
 The page of the MachineDeployments reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
@@ -558,8 +581,9 @@ and its patches included: the views read none of those.
 
 The page of the health checks reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
-more of them than a page watches one by one (below), each needing `get`, `list`
-and `watch` there:
+more of them than a page watches one by one (below), and the details of a
+MachineHealthCheck read them in the namespace of the check alone, whatever
+namespaces the filter selects, each needing `get`, `list` and `watch` there:
 
 | Read                                                                           | Group              | Resources              |
 | ------------------------------------------------------------------------------ | ------------------ | ---------------------- |
@@ -572,8 +596,14 @@ health of a check whose targets are not all healthy reads Unknown, since the
 count alone does not tell a target that starts from one that failed; without the
 Clusters, the Cluster of a row is text, and its pause, its first provisioning
 and its probe of the workload cluster are not read. The page says each such read
-over its list, with the message of the cluster and the permission. It reads no
-Node, no Pod, and neither the template nor the request of a remediation.
+over its list, with the message of the cluster and the permission. The details
+say it in the sections that it leaves without an answer: without the Machines
+they name no unhealthy target, none that waits and none that the check skips,
+and say "Not read." with why; without the Clusters they do not say where the
+values of a check of a topology are set nor which target can be the next
+unhealthy one, and say that what holds a remediation back is not all known. Neither reads a Node, a Pod, or the template or the
+request of a remediation: the details show the kind and the name of these two as
+text.
 
 The page of the ClusterResourceSets reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
@@ -738,8 +768,9 @@ providers does not ask for: the version is then the one that the definition
 stores, when the cluster serves it, else the served one of the highest priority.
 The page of the ClusterClasses and the details of a ClusterClass read no
 definition for the templates that a class names, since the class writes the
-version of each. The pages of the health checks and of the ClusterResourceSets
-read none for a kind of a provider, since they show no object of one.
+version of each. The page of the health checks, the details of a
+MachineHealthCheck and the page of the ClusterResourceSets read none for a kind
+of a provider, since they follow no reference to an object of one.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

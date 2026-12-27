@@ -3944,3 +3944,14 @@ The DevMachinePool of `topology-states` (P15) has the status that the
 development provider of `v1.15.1` writes, since the definition of that release
 refuses `status.ready`; the rest of the set stays as `v1.14.4` writes it
 (SPEC-0002, "Notes and deviations").
+
+Amended by SPEC-0013, in its third pull request, as its "Changes to the approved
+specs" says, for "The details of a ClusterClass", 6 and 7: the trigger and the
+conditions of the health check of a part take the forms of SPEC-0013, P7, in the
+place of the trigger as written and of the number of the conditions alone. Each
+condition is a line, "<type> <status> for more than <duration>", with the number
+of them kept, and a value of another form is "not shown: not <what it should
+be>". The trigger reads as in the details of a MachineHealthCheck, without the
+count that a percentage gives there, since a class has no targets, and an unset
+one still has no row. `maxInFlight` stays as written, and the expressions stay a
+count.

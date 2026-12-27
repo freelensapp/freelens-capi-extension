@@ -750,16 +750,19 @@ variable (SPEC-0006, P4, P16).
 - The parts of a class label their references "Template", "Machines" and
   "Bootstrap"; "Name template" shows the template of a name as written, with
   whose name it is in the tooltip; "Health check" holds the rows of the health
-  check that the part sets. The rows of the template of a part are those of a
-  kind with replicas (SPEC-0010, P2), each left out while its field is unset,
-  since for a class an unset field decides nothing: the topology of a Cluster,
-  and then the webhook of the object, set what holds (SPEC-0012, P10). "Used by"
-  says how many MachineDeployments or MachinePools of the topologies name a
-  class of workers, as "3 MachineDeployments of 2 Clusters", or "no Cluster
-  read"; while a namespace of the Clusters is held back it begins with "at
-  least", and is "Not read." in the place of "no Cluster read". The availability
-  gates of a class say "A Cluster with a list of its own does not take these."
-  (SPEC-0012, "The details of a ClusterClass", 5 to 8).
+  check that the part sets, its trigger and its conditions in the forms of the
+  details of a MachineHealthCheck, below; a percentage has no count beside it,
+  as "at most 40% not healthy", since a class has no targets, and a trigger that
+  is unset has no row (SPEC-0013, P7). The rows of the template of a part are
+  those of a kind with replicas (SPEC-0010, P2), each left out while its field
+  is unset, since for a class an unset field decides nothing: the topology of a
+  Cluster, and then the webhook of the object, set what holds (SPEC-0012, P10).
+  "Used by" says how many MachineDeployments or MachinePools of the topologies
+  name a class of workers, as "3 MachineDeployments of 2 Clusters", or "no
+  Cluster read"; while a namespace of the Clusters is held back it begins with
+  "at least", and is "Not read." in the place of "no Cluster read". The
+  availability gates of a class say "A Cluster with a list of its own does not
+  take these." (SPEC-0012, "The details of a ClusterClass", 5 to 8).
 - The Variables of a class are a table: Name; Required, Yes or No; Type, one of
   `object`, `array`, `string`, `integer`, `number` and `boolean`; Defined by,
   `inline` or "patch <name>" for each definition; and Conflict, "Conflict" or
@@ -1053,6 +1056,7 @@ variable (SPEC-0006, P4, P16).
   token of the weight of its condition, and after Allowed, where the limit is
   under the number of the targets, "<n> more", 0 included. The tooltip of Not
   allowed says "<n> of <expected> targets are not healthy, above the limit", or
+  "1 of <expected> targets is not healthy, above the limit", or either with
   ", below the range", or "Remediation is not allowed" when the counts tell
   neither, and the tooltip of either mark ends with the condition and its message.
   The tooltip of a cell that has such lines begins with the text of the cell,
@@ -1069,6 +1073,77 @@ variable (SPEC-0006, P4, P16).
   order, before only the rows that show the spinner. The search matches the
   names of the targets of a check, "No targets" and "Not allowed", and not
   "Allowed", which is a part of the other (SPEC-0013, P2).
+- The section Place of a MachineHealthCheck says, in its row Topology, "Created
+  by the topology of its Cluster, for its control plane <name>" or "for its
+  MachineDeployment <name>", the name of the check, and in its row "Set by"
+  where its values are changed: "The Cluster, <path>", the path in
+  `spec.topology` of the `healthCheck` of the part, which names a
+  MachineDeployment as `machineDeployments[name=<name>]` and not by its place in
+  the list; else "The ClusterClass <name>"; and, for a Cluster that the view
+  does not have, "Not read." or "Not found." with why in the tooltip. A check
+  that no topology created reads "Not managed by a topology" and has no row "Set
+  by" (SPEC-0013, P6).
+- The section Targets of a MachineHealthCheck has the rows "Watched", "Healthy",
+  "Unhealthy", "Waiting", "Next", "Skipped", "Not yet in" and "Selector".
+  Unhealthy reads N/A, here and in the list, with "the check fails before it
+  writes a verdict" in the tooltip, while the trigger is not valid, no target has
+  a verdict that fails and not every target is healthy.
+  Watched is the number of its targets, as "3 Machines", a button that opens the
+  Machines that it watches, or "No targets" with no button. Waiting is a number,
+  whose tooltip says "Starting, deleting, or with no verdict yet; before Cluster
+  API v1.15, inside a timeout too: the limit counts them as not healthy". Next
+  has five lines at most, "<Machine>, not before <duration>: no Node", with
+  "<type> <status>" in the place of "no Node" for a condition, and "<Machine>,
+  due: no Node" once that time has passed; without the Cluster it is "Not read."
+  or "Not found.", with why in the tooltip; under them it says what it does not
+  know, the Node conditions, "A Node condition inside its timeout is not shown:
+  the Nodes are in the workload cluster, which the extension does not read.",
+  and the expressions, by their number, "What its 1 expression can turn
+  unhealthy is not shown: the extension does not evaluate it." Skipped names
+  each Machine with the annotation that skips it, and "Not yet in" each with
+  "the check has not counted it yet"; both are left out when empty. A target
+  with no Machine of its name is text under Watched, "Not found." or "Not
+  read.", and, in the tree, one whose Machine the tree does not hold, "No such
+  object is in the tree of the Cluster." While the Machines are not read, the
+  row Unhealthy says why, with the permission, and each row after it that rests
+  on them "Not read." with the same in its tooltip. A selector that is not valid
+  reads "not shown: not a valid selector" (SPEC-0013, P4, P6, "Notes and
+  deviations").
+- The section "Unhealthy targets" of a MachineHealthCheck has a line for each,
+  by name: the Machine, the reason and the message of its
+  `HealthCheckSucceeded`, its remediation, "By its owner" or "External" with the
+  mark and the start of the activity Remediating, "Marked, and no owner
+  remediates it", "Not marked: the Machine is deleting" or "Not marked for
+  remediation", the request that the check made for it, the kind and the name as
+  text, and "also watched by" with each other check whose targets name it. 20
+  lines are drawn, then "and <n> more"; with none, "No target is unhealthy.",
+  or, where Unhealthy reads N/A for a trigger that is not valid, "No verdict: the
+  check fails before it writes one."; a check with no status has no such section. While the Machines are not
+  read, the section says why, with the permission (SPEC-0013, P5, P6).
+- The section Remediation of a MachineHealthCheck has the mark of its list, and
+  the rows "Trigger", "Allowed now", "By" and "Held back". The trigger reads "at
+  most <n> not healthy", "at most <p>%, <bound> of <expected>, not healthy",
+  "from <a> to <b> not healthy" or "no limit (100%)", then "now <n> of
+  <expected> not healthy". Allowed now stands only where the limit is under the
+  number of the targets, "<n> more", and at 0 "0 more: one more target that
+  stops being healthy stops remediation". By is "The owner of each Machine" or
+  "An external controller, by a request made from <Kind> <name>", with the group
+  in the tooltip. Held back has one line for each cause, as "The check is
+  paused", "Its Cluster is paused" or "The workload cluster cannot be reached:
+  no target is judged", and is left out with none (SPEC-0013, P5, P6).
+- The section Checks of a MachineHealthCheck gives the "Node startup timeout", a
+  duration, "off" at 0 and 10 minutes when unset, and each condition as "<type>
+  <status> for more than <duration>", and ends with "A Machine annotated
+  cluster.x-k8s.io/remediate-machine, or whose Node was deleted, is unhealthy
+  whatever the checks." A selector reads `key=value`, `key in (a, b)`, `key
+  notin (a)`, `key` and `!key`, joined by commas, and "all" when empty
+  (SPEC-0013, P6, P7).
+- The section Place of the details of a Machine has the row "Health checks", on
+  its page and in its panel: each check whose targets name the Machine, a
+  button, or "None watches this Machine", with "the topology of its Cluster
+  turns it off" where it does, or "Not read." with why and the permission. The
+  tree has no such row, since the section Place there is that of the node
+  (SPEC-0013, P12, "Notes and deviations").
 - The list of the IP addresses says, for a value that a claim does not have,
   which one is missing (SPEC-0015, P2): N/A with "This claim names no Cluster",
   with "No controller owner" and with "No address yet", or "IPAddress <name> not
@@ -1366,19 +1441,22 @@ variable (SPEC-0006, P4, P16).
   "The node of <name> in the tree", keeps its node. On the page, the filter
   shows as a chip, "Cluster <name>", a button labelled "Remove the filter by
   Cluster <name>" (SPEC-0008, P2).
-- The MachineDeployments, the MachineSets and the MachinePools of a Cluster, in
-  its details: the row "List" of its workers holds, after the button of the
-  Machines, a button for each of the three kinds, in that order,
+- The MachineDeployments, the MachineSets, the MachinePools and the
+  MachineHealthChecks of a Cluster, in its details: the row "List" of its
+  workers holds, after the button of the Machines, a button for each of the four
+  kinds, in that order,
   "1 MachineDeployment", "<n> MachineDeployments", or "MachineDeployments" while
-  the view cannot count them, and the same for the MachineSets and for the
-  MachinePools, which opens the page of the kind with the filter by that
-  Cluster, its label those words with the Cluster, as "Open the 2
-  MachineDeployments of Cluster <name>". It is left out where the view read that
-  the Cluster has none, since it would open an empty list, and on a cluster that
-  does not serve the kind, whose page has no list to open; the details of the
-  root of the tree have no such row (SPEC-0009, P5, "Keyboard and focus", "Notes
-  and deviations"; SPEC-0010, "The page and its sidebar entry", "Notes and
-  deviations").
+  the view cannot count them, and the same for the MachineSets, for the
+  MachinePools and for the MachineHealthChecks, which opens the page of the kind
+  with the filter by that Cluster, its label those words with the Cluster, as
+  "Open the 2 MachineDeployments of Cluster <name>". It is left out where the
+  view read that the Cluster has none, since it would open an empty list, and on
+  a cluster that does not serve the kind, whose page has no list to open; the
+  details of the root of the tree have no such row (SPEC-0009, P5, "Keyboard and
+  focus", "Notes and deviations"; SPEC-0010, "The page and its sidebar entry",
+  "Notes and deviations"). The button of the MachineHealthChecks counts those of
+  the control plane too, so a Cluster with one and with no worker has the
+  section for it (SPEC-0013, P12, "Notes and deviations").
 - The list of the Machines with no row says "No Machines in the selected
   namespaces", and under the filter by Cluster "No Machines of <cluster> in
   <namespace>" when the page read that namespace; when it did not, that the
@@ -1403,7 +1481,12 @@ variable (SPEC-0006, P4, P16).
   owner, with the value as written, which is then the text of the chip, and, for
   such a kind, the kinds that the page takes, "and the control planes that the
   Clusters read name" (SPEC-0009, P10, P15, "Notes and deviations"; SPEC-0010,
-  P3, "Notes and deviations"; SPEC-0011, P11).
+  P3, "Notes and deviations"; SPEC-0011, P11). The filter by a health check has
+  the chip "MachineHealthCheck <name>" and the words of the filter by owner,
+  with that kind, and with "health check" in the place of "owner": the namespace
+  of the check is not selected, no such check is in the namespace, the health
+  checks of the namespace could not be read and are held back, or the address
+  names no health check (SPEC-0013, P8).
 - The list of the MachineDeployments with no row says "No MachineDeployments
   in the selected namespaces", and under the filter by Cluster "No
   MachineDeployments of <cluster> in <namespace>"; for a namespace that the
@@ -1889,22 +1972,31 @@ variable (SPEC-0006, P4, P16).
   another provider, the details say once the Clusters of its namespace are read,
   by the page or by their own stores, since they alone tell it. The parameter
   `details` of the page of the health checks, `machine-health-checks`, is
-  `<namespace>/<name>` of a MachineHealthCheck, whose details are, until the
-  third pull request of SPEC-0013 gives them their other sections, the metadata
-  of the host, the owners as text, the Status section of the row and the events
-  (SPEC-0013, P1, P6, "Pull requests", 2, 3). The parameter `details` of the
-  page of the
-  ClusterResourceSets, `cluster-resource-sets`, is `<namespace>/<name>` of a
-  ClusterResourceSet, whose details are, until the third pull request of
-  SPEC-0014 gives them their other sections, the metadata of the host, the
-  Status section of the row, the conditions and the events (SPEC-0014, "Pull
-  requests", 2, 3). The parameter `details` of the page of the IP addresses, `ip-addresses`, is `<namespace>/<name>` of an
-  IPAddressClaim, whose details are, until the third pull request of SPEC-0015
-  gives them their sections, the metadata of the host, the owners as text, the
-  Status section of the row and the events; and an IPAddress has details of its
-  own, under a value of three parts, which names no object until then
-  (SPEC-0015, "Two pages", P7). The parameter `details` of the page of the
-  providers, `providers`, is the manifest label of a provider, as
+  `<namespace>/<name>` of a MachineHealthCheck, whose details are one content in
+  the same three places as those of a Machine, read outside the namespaces of
+  the page the same way (SPEC-0013, P1, P6, P13). From the page and from the
+  panel, the Cluster opens its details, each Machine that they name and the view
+  read, one in a message among them, its own on their page, the number of the
+  targets and "and <n> more" the page of the Machines with the filter by the
+  check, and another check that watches a target its own details; the template
+  and the request of an external remediation are text in every place, as is any
+  other name in a message. In the tree the row Watched holds the links to the
+  nodes of the targets, a Machine, another check and a name in a message each
+  select their node, where the tree holds it, and are text with why otherwise,
+  and no button opens a page. From the details of a Machine, each check that
+  watches it opens its details on this page (SPEC-0013, P6, P7, P12). The
+  parameter `details` of the page of the ClusterResourceSets,
+  `cluster-resource-sets`, is `<namespace>/<name>` of a ClusterResourceSet,
+  whose details are, until the third pull request of SPEC-0014 gives them their
+  other sections, the metadata of the host, the Status section of the row, the
+  conditions and the events (SPEC-0014, "Pull requests", 2, 3). The parameter
+  `details` of the page of the IP addresses, `ip-addresses`, is
+  `<namespace>/<name>` of an IPAddressClaim, whose details are, until the third
+  pull request of SPEC-0015 gives them their sections, the metadata of the host,
+  the owners as text, the Status section of the row and the events; and an
+  IPAddress has details of its own, under a value of three parts, which names no
+  object until then (SPEC-0015, "Two pages", P7). The parameter `details` of the
+  page of the providers, `providers`, is the manifest label of a provider, as
   `infrastructure-docker`, its only parameter: any text is a label, so none is
   refused, and one that no row holds is not found. Its details are, until the
   third pull request of SPEC-0016 gives them their other sections, the Summary
@@ -1931,14 +2023,14 @@ variable (SPEC-0006, P4, P16).
   MachinePools of one Cluster, with the same chip, and the details of a Cluster
   open it from the row "List" of the workers (SPEC-0010, "The page and its
   sidebar entry"). The page of the health checks takes it by the same rules, for
-  the MachineHealthChecks of one Cluster, with the same chip; the details of a
-  Cluster open it from the third pull request of SPEC-0013 on (SPEC-0013, P3,
-  P12). The page of the ClusterResourceSets takes it too, with the same chip,
+  the MachineHealthChecks of one Cluster, with the same chip, and the details of
+  a Cluster open it from the row "List" of the workers (SPEC-0013, P3, P12). The
+  page of the ClusterResourceSets takes it too, with the same chip,
   for the sets of that Cluster: those that reach it and those whose resources a
   binding of the Cluster records, the sets of the node Add-ons of its tree; the
   details of a Cluster open it from the third pull request of SPEC-0014 on
-  (SPEC-0014, P3). The page of the IP addresses takes it too, with the same
-  chip, for the claims whose field `spec.clusterName`, or else whose label
+  (SPEC-0014, P3). The page of the IP addresses takes it too, with the same chip, for the claims
+  whose field `spec.clusterName`, or else whose label
   `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
   open it from the third pull request of SPEC-0015 on (SPEC-0015, P1, P5, P13).
   The page of the control planes takes it by the same rules, with the same chip,
@@ -1979,6 +2071,14 @@ variable (SPEC-0006, P4, P16).
   and with no other parameter, so that the filter by Cluster and the details
   that were open there go (SPEC-0009, P10; SPEC-0010, P3, P9; SPEC-0011, P10,
   P11).
+- **The Machines of one health check.** The page of the Machines takes a fourth
+  parameter, `health-check`, `<namespace>/<name>` of a MachineHealthCheck, and
+  then lists the targets of that check, the Machines that its `status.targets`
+  names, whatever its selector selects, by the rules of the filter by owner: a
+  chip of its own clears it alone, and a Machine shows when every filter that is
+  set holds. The number of the targets in the details of a check, on its page
+  and in its panel, opens the page with it and with no other parameter
+  (SPEC-0013, P4, P8, P12).
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a
@@ -2650,6 +2750,19 @@ asserts both, the second by the words, and the first by a closed list of the
 members that the code of that module may name, so that any other member fails it
 without being listed (SPEC-0012, P1).
 
+The details of a MachineHealthCheck, and those of a ClusterClass for the health
+check of a part, show what a user wrote there only when its form says that it is
+a number, a word of a closed set or a name: the type of a condition to check
+when it matches the pattern that the schema gives a condition of a Machine, its
+status when it is `True`, `False` or `Unknown`, a range when it is `[a-b]`, a
+limit when it is a whole number or a percentage. For a condition of a Node the
+schema leaves the type and the status free, so any text can stand there. Any
+other value reads "not shown: not <what it should be>", as "not shown: not a
+condition type", in no tooltip either, and its line stays, so that the count
+holds. An expression of `unhealthyExpressions` and its message are free text:
+the details say how many there are, and show none (SPEC-0013, P7, F10, "Notes
+and deviations").
+
 The section Events never shows the message of an event whose reason is
 `FailedInitialization` or `FailedScaleUp`, whoever wrote it: with these reasons
 the controller of the KubeadmControlPlanes can repeat the refusal of a
@@ -2700,6 +2813,10 @@ quotes after it, as a port, reads "(not shown)".
   valid, keeps its row, reads N/A and sorts last (SPEC-0017, P3, P4).
 - A threshold reads as a duration in the same form, as "a warning after
   10m".
+- A time that is still ahead and that the view works out, as that at which a
+  target of a MachineHealthCheck can turn unhealthy, reads "not before
+  <duration>", counted from now, and "due" once it has passed, since only the
+  next pass of the controller changes the state (SPEC-0013, P6).
 
 ## Departures from the kit
 
@@ -2714,7 +2831,7 @@ quotes after it, as a port, reads "(not shown)".
 | Stale keeps the last data, with their time ("States that are not the happy one")                                                                                                                 | The page of the tree has no mark of a cluster that cannot be reached                                                                                                                                                                                                                             | The host draws that mark in the header of its list layout alone, from a dependency that the extension API does not give, and the tree has no list layout                                                                                                                                                                                                             | SPEC-0005, P19                |
 | A list inside an ad hoc view is still the list of the host ("Ad hoc views"); a list stays live through the subscription of the layout of the host, not a reader of the extension's own ("Lists") | The tree is the `Table` of the host, not its list layout, and stays live through the reads of a view of one Cluster, stores of its own that it loads and watches                                                                                                                                 | A tree of many kinds is no list of one kind: the store, the sort and the search of the layout would reorder and cut the hierarchy; the reads of SPEC-0004, P31 say every refusal and failure of their loads, and the refresh of the tree reads again what a watch can lose                                                                                           | SPEC-0005, P6, P9, P23        |
 | Live data are polled at an interval that the panel shows, with a manual refresh ("Interaction and performance")                                                                                  | The tree follows the watches of its stores, with no interval, and has a manual refresh in its header                                                                                                                                                                                             | The stores of the tree, its own, bring each change through their watches, as the stores of every view of the extension do; the refresh reads again what a watch can lose, as the reload after a 410 does                                                                                                                                                             | SPEC-0005, P23                |
-| A reference to another object is a link when its target exists ("Details")                                                                                                                       | In the tree, the IPAM pool of an IPAddressClaim and the remediation template of a MachineHealthCheck are text: their kind, their name and their group, and the role of the pool                                                                                                                  | The tree reads neither, nor the definitions of their kinds, so it can tell neither whether they exist nor the version of a link, until the third pull request of SPEC-0015, which links the pool there as the page of the IP addresses does, and the view of the remediations, SPEC-0013                                                                             | SPEC-0005, P17                |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | In the tree, the IPAM pool of an IPAddressClaim and the remediation template of a MachineHealthCheck are text: their kind, their name and their group, and the role of the pool                                                                                                                  | The view reads neither, nor the definitions of their kinds, so it can tell neither whether they exist nor the version of a link: the pool until the third pull request of SPEC-0015, which links it there as the page of the IP addresses does; the template stays text, in the tree and in the details of the check (SPEC-0013, P7)                                 | SPEC-0005, P17                |
 | Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a node of the tree are words of its cell Condition, and no control: the row is the door, which opens its details or expands it                                                                                                                                                     | A count that opened something else would be a second target inside a row; the search of the tree keeps the nodes whose health is the word searched                                                                                                                                                                                                                   | SPEC-0005, P11                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The tenant of a KamajiControlPlane, which the Kamaji extension of the organization shows, is text while that extension is not enabled                                                                                                                                                            | Its view is the panel of the Kamaji extension in the details of the host; without it, nothing of this extension needs the tenant, and no permission on a kind of Kamaji is asked                                                                                                                                                                                     | SPEC-0028, P17                |
 | A form the project has deprecated is shown with a label that says so ("Status")                                                                                                                  | The version that a control plane reports in `status.version` has the label "deprecated" in the details and in the tooltip of the cell of a list, not in the cell                                                                                                                                 | In a cell of one line the label would read as a word on the version, which is the version that the control plane runs                                                                                                                                                                                                                                                | SPEC-0028, P11                |

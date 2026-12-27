@@ -409,7 +409,8 @@ export function referencesOf(
 //
 // - the Clusters, as the context of the model of a Machine, for the link of the Cluster column, and for the control
 //   plane that each names;
-// - the MachineHealthChecks, for the threshold of the tone of a Machine;
+// - the MachineHealthChecks, for the threshold of the tone of a Machine, for the row Health checks of its details, and
+//   for the filter by one, which takes them with no read of its own (SPEC-0013, P8, P12);
 // - the owner kinds, the MachineSets, the MachineDeployments and the MachinePools, of which the section Place of the
 //   details names and links the owner of a Machine, and which the filter by owner takes with no read of its own: each
 //   says whether an owner of its kind is there, and the MachineSets which Machines are of a MachineDeployment

@@ -14,6 +14,7 @@
 // `treeParams`).
 
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
+import { OBJECT_FILTERS } from "../../common/views/object-filter";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { treeParams } from "../../common/views/tree-address";
 import {
@@ -21,6 +22,7 @@ import {
   CLUSTERS_PAGE,
   CONTROL_PLANES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
   MACHINES_PAGE,
@@ -50,6 +52,9 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // Those of a MachineSet on the page of the MachineSets (SPEC-0009, P11).
     openMachineSet: (namespace, name) =>
       void extension.navigate(MACHINE_SETS_PAGE, { details: detailsAddressOf(namespace, name) }),
+    // Those of a MachineHealthCheck on the page of the health checks (SPEC-0013, P12).
+    openMachineHealthCheck: (namespace, name) =>
+      void extension.navigate(MACHINE_HEALTH_CHECKS_PAGE, { details: detailsAddressOf(namespace, name) }),
     // The details of a control plane, or of a KubeadmControlPlaneTemplate, on the page of the control planes, whose
     // parameter names the kind too (SPEC-0011, P7, P11, P13; SPEC-0012, P8).
     openControlPlane: (controlPlane) =>
@@ -60,6 +65,9 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
       void extension.navigate(page, { cluster: detailsAddressOf(namespace, cluster) }),
     // The page of the Machines with the filter by their owner (SPEC-0009, P10; SPEC-0010, P3, P9).
     openOwnedMachines: (owner) => void extension.navigate(MACHINES_PAGE, { owner: ownerAddressOf(owner) }),
+    // The same with the filter by a MachineHealthCheck (SPEC-0013, P8, P12).
+    openHealthCheckMachines: (namespace, name) =>
+      void extension.navigate(MACHINES_PAGE, { [OBJECT_FILTERS.healthCheck.param]: detailsAddressOf(namespace, name) }),
     // The page of the Clusters with the filter by a ClusterClass (SPEC-0012, P4).
     openClustersOfClass: (namespace, name) =>
       void extension.navigate(CLUSTERS_PAGE, { class: detailsAddressOf(namespace, name) }),

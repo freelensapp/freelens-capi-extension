@@ -103,7 +103,8 @@ const triggeredBy =
 describe("the cells of each check of health-check-states (P2)", () => {
   interface Expected {
     readonly targets: string;
-    readonly unhealthy: readonly string[];
+    // The names, or why it is not known.
+    readonly unhealthy: readonly string[] | string;
     readonly remediation: string;
     readonly tone?: string;
     // The first line of the tooltip of Remediation, which has none when it is not given.
@@ -182,7 +183,7 @@ describe("the cells of each check of health-check-states (P2)", () => {
     },
     "range-reversed": {
       targets: "0 of 1 healthy",
-      unhealthy: [],
+      unhealthy: "the check fails before it writes a verdict",
       remediation: "N/A",
       why: "The range ends before it begins: remediation never starts",
       activity: "Idle",
@@ -199,8 +200,11 @@ describe("the cells of each check of health-check-states (P2)", () => {
     const { mark, more, tooltip } = cells.remediation;
 
     expect(cells.targets.text).toBe(expected.targets);
-    expect(cells.unhealthy.text).toBe(String(expected.unhealthy.length));
-    expect(cells.unhealthy.tooltip).toEqual(expected.unhealthy.map(machineOf));
+    expect(cells.unhealthy).toMatchObject(
+      typeof expected.unhealthy === "string"
+        ? { text: "N/A", tooltip: [expected.unhealthy] }
+        : { text: String(expected.unhealthy.length), tooltip: expected.unhealthy.map(machineOf) },
+    );
     expect([mark?.word ?? "N/A", ...(more === undefined ? [] : [more])].join(", ")).toBe(expected.remediation);
     expect(mark?.tone).toBe(expected.tone);
     expect(tooltip[0]).toBe(expected.why);
@@ -335,6 +339,30 @@ describe("Unhealthy (P2, P5)", () => {
     ).toMatchObject({ text: "1" });
   });
 
+  it("reads N/A, last, while the trigger is not valid and a target may be unhealthy, and counts the verdicts that are there (F6)", () => {
+    const missing = {
+      text: "N/A",
+      tooltip: ["the check fails before it writes a verdict"],
+      sort: Number.POSITIVE_INFINITY,
+    };
+    const reversed = (check: KubeObjectData) =>
+      withSpec(check, { remediation: { triggerIf: { unhealthyInRange: "[5-2]" } } });
+    const status = (name: string, change: Record<string, unknown>) =>
+      unhealthyCell(rowOf(name, { change: (check) => withStatus(reversed(check), change) }));
+
+    expect(unhealthyCell(rowOf("range-reversed"))).toEqual(missing);
+    expect(status("range-reversed", { currentHealthy: undefined })).toEqual(missing);
+    // Every target is healthy, and there is none.
+    expect(status("below-the-range", {}).text).toBe("0");
+    expect(status("no-targets", {}).text).toBe("0");
+    // A pass that ends judged the target that waits.
+    expect(
+      unhealthyCell(rowOf("range-reversed", { change: (check) => withSpec(check, { remediation: undefined }) })).text,
+    ).toBe("0");
+    // One of the three has a verdict of an earlier pass.
+    expect(status("at-the-bound", {}).text).toBe("1");
+  });
+
   it("reads N/A, last, when the Machines were not read, and waits for them with Activity and Condition", () => {
     const missing = { text: "N/A", tooltip: ["the Machines were not read"], sort: Number.POSITIVE_INFINITY };
     const refused = cellsOf("at-the-bound", { held: ["Machine"] });
@@ -393,6 +421,14 @@ describe("Remediation (P2, P5; SPEC-0003, P11, P31; F6)", () => {
     ]);
     // Allowed, with no message: there is nothing to say.
     expect(of("at-the-bound").tooltip).toEqual([]);
+  });
+
+  it("says of one target in the singular that it is not healthy", () => {
+    const { tooltip } = remediationCell(
+      rowOf("above-the-limit", { change: (check) => withStatus(check, { currentHealthy: 1, expectedMachines: 2 }) }),
+    );
+
+    expect(tooltip[0]).toBe("1 of 2 targets is not healthy, above the limit");
   });
 
   it("says that it is not allowed, with no side, when the count is on neither, or is not written", () => {

@@ -51,6 +51,7 @@ import {
 } from "../status/index";
 import { bindingInputsOf, clustersOfSet } from "./add-on-reach";
 import { holdsOf } from "./cluster-view";
+import { targetNamesOf } from "./health-check-targets";
 import {
   addressIndexOf,
   addressOfClaim,
@@ -1742,12 +1743,11 @@ function targetMachinesOf(
   if (state === "not-served") return [];
   if (state !== "given") return state;
 
-  const targets = new Set(listOf(fieldsOf(check.status)?.targets).filter((target) => typeof target === "string"));
   const labelled =
     index.machinesByCluster.get(scoped(namespace, textOf(fieldsOf(check.spec)?.clusterName) ?? "")) ?? [];
   const byName = new Map(labelled.map((machine) => [nameOf(machine) ?? "", machine]));
 
-  return [...targets].flatMap((target) => byName.get(target) ?? []);
+  return targetNamesOf(check).flatMap((target) => byName.get(target) ?? []);
 }
 
 // The row of one MachineHealthCheck of the list: beside what every row takes, the Machines of its Cluster that its

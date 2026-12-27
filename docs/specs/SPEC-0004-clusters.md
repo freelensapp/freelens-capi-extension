@@ -3475,3 +3475,12 @@ No question is open.
   - for P23, an access can give a kind in a namespace with `get` and `list` and
     without `watch`, through a role of its own there. Until now an identity that
     lists a kind and may not watch it was tried over the whole cluster alone.
+- Amended by SPEC-0013, in its third pull request, as its "Changes to the
+  approved specs" says, for "The details": the row "List" of the workers has one
+  door more, "n MachineHealthChecks", after that of the MachinePools, by the
+  rule of the doors of SPEC-0009, P5: the page of the health checks with the
+  filter by the Cluster, left out where the view read that the Cluster has none.
+  It counts every check of the Cluster, that of its control plane too, so a
+  Cluster with a check and with no worker has the section Workers for that door
+  (SPEC-0013, P12, "Notes and deviations"). The door of the drain rules comes
+  with the fourth pull request of SPEC-0013.

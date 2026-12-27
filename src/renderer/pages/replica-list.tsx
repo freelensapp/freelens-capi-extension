@@ -194,6 +194,16 @@ interface ReplicaKinds {
   readonly stores: readonly PageStore[];
 }
 
+// What the reads of a page take of its kinds: none names a template for the health checks, which follow no reference
+// (SPEC-0013, P13).
+type SourceKinds = Pick<ReplicaKinds, "clusters" | "readKinds"> & Partial<Pick<ReplicaKinds, "templates">>;
+
+interface SourceSpec<Kinds> {
+  rowsKind(store: PageStore): ReadKind;
+  kindsOf(items: readonly KubeObjectData[], store: PageStore, definitions: DefinitionReads): Kinds;
+  contextOf(reads: ReadsState, kinds: Kinds, rows: KindObjects<never>): ContextObjects;
+}
+
 interface ReplicaRow {
   readonly status: ObjectStatus;
 }
@@ -203,14 +213,11 @@ interface ReplicaRow {
 // Cluster shows of them. A view tells whose reads a mounted page publishes by its members, so each page gives its rows
 // under the name of its kind, `machineDeployments` or `machineSets`, in a class of its own, and none of the members of
 // the other pages: nothing here has the name of a kind.
-export abstract class ReplicaPageSource<Kind extends HostObject, Kinds extends ReplicaKinds> implements ReplicaSource {
+export abstract class ReplicaPageSource<Kind extends HostObject, Kinds extends SourceKinds> implements ReplicaSource {
   readonly #model: KindListModel<Kind>;
-  readonly #spec: Pick<ReplicaListSpec<Kind, Kinds, never, never>, "rowsKind" | "kindsOf" | "contextOf">;
+  readonly #spec: SourceSpec<Kinds>;
 
-  constructor(
-    model: KindListModel<Kind>,
-    spec: Pick<ReplicaListSpec<Kind, Kinds, never, never>, "rowsKind" | "kindsOf" | "contextOf">,
-  ) {
+  constructor(model: KindListModel<Kind>, spec: SourceSpec<Kinds>) {
     this.#model = model;
     this.#spec = spec;
   }
@@ -242,7 +249,7 @@ export abstract class ReplicaPageSource<Kind extends HostObject, Kinds extends R
   }
 
   providerObjects(): ReadonlyMap<string, ProviderKindObjects> {
-    return providerObjectsOf(this.#kinds().templates);
+    return providerObjectsOf(this.#kinds().templates ?? new Map());
   }
 
   objects(): ContextObjects {

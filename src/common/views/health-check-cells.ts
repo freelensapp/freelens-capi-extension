@@ -10,7 +10,8 @@
 
 import { activityCell, conditionLines } from "./cluster-cells";
 import { weightTone } from "./cluster-details";
-import { countOf, fieldsOf, listOf } from "./objects";
+import { targetNamesOf } from "./health-check-targets";
+import { countOf, fieldsOf } from "./objects";
 import { clusterCell, replicaHealthCell, stateSearchWords } from "./replica-cells";
 import { HEALTH_CHECK_WORDS, REPLICA_WORDS } from "./words";
 
@@ -53,10 +54,18 @@ export function targetsCell({ check, outputs }: HealthCheckRow): HealthCheckText
   };
 }
 
+// Whether a check that shows no unhealthy target may have one: a trigger that is not valid ends each pass after it wrote
+// the targets and how many are healthy, and before it writes a verdict (SPEC-0013, F6). When every target is healthy none
+// is unhealthy, and a verdict that is there, of an earlier pass or of another check, is still counted.
+export function writesNoVerdict({ outputs: { trigger, unhealthy, counts } }: HealthCheckRow): boolean {
+  return trigger.form === "not-valid" && unhealthy?.length === 0 && counts.waiting !== 0;
+}
+
 // How many targets are unhealthy (P2, P5), with the names of ten of them at most in the tooltip; N/A when the Machines
-// were not read, and while the status holds neither the targets nor their number, which is no count of 0 (SPEC-0003,
-// "States that are not the happy one"). It sorts by that number, the highest first.
-export function unhealthyCell({ check, outputs }: HealthCheckRow): HealthCheckTextCell {
+// were not read, while the status holds neither the targets nor their number, and while the check writes no verdict, none
+// of which is a count of 0 (SPEC-0003, "States that are not the happy one"). It sorts by that number, the highest first.
+export function unhealthyCell(row: HealthCheckRow): HealthCheckTextCell {
+  const { check, outputs } = row;
   const { unhealthy } = outputs;
 
   if (unhealthy === undefined) {
@@ -68,6 +77,7 @@ export function unhealthyCell({ check, outputs }: HealthCheckRow): HealthCheckTe
   if (!Array.isArray(written?.targets) && countOf(written?.expectedMachines) === undefined) {
     return { text: "N/A", tooltip: [REPLICA_WORDS.notWritten], sort: MISSING };
   }
+  if (writesNoVerdict(row)) return { text: "N/A", tooltip: [HEALTH_CHECK_WORDS.noVerdict], sort: MISSING };
 
   const names = unhealthy.map(({ machine }) => machine.name ?? "N/A");
   const more = names.length - NAMES_SHOWN;
@@ -92,8 +102,9 @@ export interface HealthCheckRemediationCell {
 }
 
 // The words of a remediation that is not allowed (P5): how many targets are not healthy and on which side of the trigger
-// that is; with no side, as with a status older than the spec, or with a count that is not written, that it is not.
-function notAllowedWords({
+// that is; with no side, as with a status older than the spec, or with a count that is not written, that it is not. The
+// row Held back of the details says it too (P6, 6).
+export function notAllowedWords({
   count,
   expectedMachines,
   side,
@@ -188,7 +199,6 @@ export function rowCells(row: HealthCheckRow): HealthCheckRowCells {
   const remediation = remediationCell(row);
   const activity = activityCell(row.status);
   const condition = replicaHealthCell("MachineHealthCheck", row);
-  const names = listOf(fieldsOf(check.status)?.targets).filter((target) => typeof target === "string");
 
   return {
     cluster,
@@ -201,7 +211,7 @@ export function rowCells(row: HealthCheckRow): HealthCheckRowCells {
     // allowed too.
     search: [
       ...(cluster.text === "N/A" ? [] : [cluster.text]),
-      ...names,
+      ...targetNamesOf(check),
       ...(pending ? [] : stateSearchWords({ health: condition, activity })),
       ...(targets.text === HEALTH_CHECK_WORDS.noTargets ? [targets.text] : []),
       ...(remediation.mark?.word === HEALTH_CHECK_WORDS.notAllowed ? [remediation.mark.word] : []),

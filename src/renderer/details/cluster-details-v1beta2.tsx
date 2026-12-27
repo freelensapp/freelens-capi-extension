@@ -179,6 +179,8 @@ export interface ViewHost {
   readonly openMachineDeployment: (namespace: string, name: string) => void;
   // Those of a MachineSet on the page of the MachineSets, the same way (SPEC-0009, P11).
   readonly openMachineSet: (namespace: string, name: string) => void;
+  // Those of a MachineHealthCheck on the page of the health checks, the same way (SPEC-0013, P12).
+  readonly openMachineHealthCheck: (namespace: string, name: string) => void;
   // Opens the details of a control plane, of any provider, or of a KubeadmControlPlaneTemplate, on the page of the
   // control planes, through its parameter `details`, which holds the kind too (SPEC-0011, P7, P11, P13).
   readonly openControlPlane: (controlPlane: OwnerAddress) => void;
@@ -188,6 +190,9 @@ export interface ViewHost {
   // Opens the page of the Machines with the filter by their owner, through its parameter `owner`, alone (SPEC-0009,
   // P10; SPEC-0010, P3, P9).
   readonly openOwnedMachines: (owner: OwnerAddress) => void;
+  // The same with the filter by a MachineHealthCheck, its targets, through its parameter `health-check`, alone
+  // (SPEC-0013, P8, P12).
+  readonly openHealthCheckMachines: (namespace: string, name: string) => void;
   // Opens the page of the Clusters with the filter by a ClusterClass, through its parameter `class`, alone (SPEC-0012,
   // P4).
   readonly openClustersOfClass: (namespace: string, name: string) => void;
@@ -204,9 +209,11 @@ export function viewHostOf({
   openMachinePool,
   openMachineDeployment,
   openMachineSet,
+  openMachineHealthCheck,
   openControlPlane,
   openList,
   openOwnedMachines,
+  openHealthCheckMachines,
   openClustersOfClass,
   openClusterClass,
 }: ViewHost): ViewHost {
@@ -217,9 +224,11 @@ export function viewHostOf({
     openMachinePool,
     openMachineDeployment,
     openMachineSet,
+    openMachineHealthCheck,
     openControlPlane,
     openList,
     openOwnedMachines,
+    openHealthCheckMachines,
     openClustersOfClass,
     openClusterClass,
   };
@@ -247,6 +256,9 @@ export type Opens =
   | `control-plane:${string}`
   | `${ListPage}:${string}`
   | `owner:${string}`
+  // The details of a MachineHealthCheck, and the page of the Machines with the filter by one (SPEC-0013, P12).
+  | `machine-health-check:${string}`
+  | `health-check:${string}`
   // The details of a ClusterClass, and the page of the Clusters with the filter by a class, each with the address of
   // the class (SPEC-0012, P4, P9).
   | `cluster-class:${string}`
@@ -1054,8 +1066,9 @@ export function AnswerView({ answer, tone }: { answer: Answer; tone?: Tone }) {
 
 // What the references to the Machines of a Cluster open where the view is not the tree, the details of one Machine on
 // the page of the Machines, and what its doors open, that page and those of the other kinds with the filter by the
-// Cluster (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
-// The tree gives none: it shows the objects of its Cluster itself, and keeps its nodes (SPEC-0005, P5).
+// Cluster (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry";
+// SPEC-0013, P12). The tree gives none: it shows the objects of its Cluster itself, and keeps its nodes (SPEC-0005,
+// P5).
 type PageDoors = Pick<ViewHost, "openMachine" | "openList">;
 
 // How many objects a door opens, in words: "<n> <objects>", "1 <object>", or the objects alone while the view does not

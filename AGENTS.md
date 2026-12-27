@@ -314,6 +314,8 @@ src/
                                  #   a MachineDeployment and of a MachineSet (machine-deployment-details.tsx,
                                  #   machine-set-details.tsx; SPEC-0009, P7), with what the two share, the view of one
                                  #   object among it (replica-details.tsx), and one drawer (replica-details-drawer.tsx),
+                                 #   both of which serve those of a MachineHealthCheck too
+                                 #   (machine-health-check-details.tsx; SPEC-0013, P6),
                                  #   and of a ClusterClass (cluster-class-details.tsx; SPEC-0012, P7) the same way, over
                                  #   what they share with those of a Machine, the metadata of the host, the Cluster of
                                  #   an object, a reference, a copy control and a disclosure (reference-sections.tsx),
@@ -329,11 +331,10 @@ src/
                                  #   of a Machine, which its own details and those of its control plane share
                                  #   (certificates.tsx; SPEC-0008, P5); the frame of the drawers of the kinds
                                  #   (details-drawer.tsx), and on it the shell for a kind whose whole details are not
-                                 #   there yet, the MachineHealthChecks (SPEC-0013), the ClusterResourceSets (SPEC-0014)
-                                 #   and the IPAddressClaims (SPEC-0015), from the row of their list
-                                 #   (kind-details-drawer.tsx), the drawer of a control plane of any provider
-                                 #   (SPEC-0011), from the row of its list too, with those sections, with the view that
-                                 #   has stores of its own and the panel of a KubeadmControlPlane
+                                 #   there yet, the ClusterResourceSets (SPEC-0014) and the IPAddressClaims (SPEC-0015),
+                                 #   from the row of their list (kind-details-drawer.tsx), the drawer of a control plane
+                                 #   of any provider (SPEC-0011), from the row of its list too, with those sections,
+                                 #   with the view that has stores of its own and the panel of a KubeadmControlPlane
                                  #   (control-plane-details-drawer.tsx), and in the same drawer the details of a
                                  #   KubeadmControlPlaneTemplate, from their own read
                                  #   (control-plane-template-details-drawer.tsx, control-plane-template-details.tsx),
@@ -347,8 +348,9 @@ src/
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
                                  #   one MachineDeployment or of one MachineSet (SPEC-0009, P13), of one MachinePool
-                                 #   (SPEC-0010, "The reads"), of one control plane (SPEC-0011, P15) or of one
-                                 #   ClusterClass (SPEC-0012, P14) reads outside the page, with the kinds of that view,
+                                 #   (SPEC-0010, "The reads"), of one control plane (SPEC-0011, P15), of one
+                                 #   ClusterClass (SPEC-0012, P14) or of one MachineHealthCheck (SPEC-0013, P13)
+                                 #   reads outside the page, with the kinds of that view,
                                  #   the details or the tree, the reads that a mounted page publishes for such a view,
                                  #   what a view reads of the host before it reads a TenantControlPlane of Kamaji
                                  #   (SPEC-0028, P15, P16), the budget of the watches that a page holds open
@@ -392,7 +394,10 @@ src/
                                  #   provider (control-plane-cells.ts; SPEC-0011, P2, P8) and those of a ClusterClass
                                  #   (cluster-class-cells.ts; SPEC-0012, P4 to P6), what they share with its details of
                                  #   the Clusters that use it (class-clusters.ts), those of a MachineHealthCheck
-                                 #   (health-check-cells.ts; SPEC-0013, P2), those of a ClusterResourceSet
+                                 #   (health-check-cells.ts; SPEC-0013, P2), its details (health-check-details.ts; P6)
+                                 #   with its targets (health-check-targets.ts; P4), the forms of what a user wrote
+                                 #   (health-check-forms.ts; P7) and what the topology of its Cluster says of it
+                                 #   (health-check-topology.ts), the cells of a ClusterResourceSet
                                  #   (cluster-resource-set-cells.ts; SPEC-0014, P2), what a cell says of a kind that its
                                  #   row joins and that was not read (joined-kinds.ts), how a claim, its IPAddress, its
                                  #   owner and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with
@@ -400,7 +405,8 @@ src/
                                  #   MachineSets of a
                                  #   MachineDeployment (revisions.ts; SPEC-0009, P4), the address, with the kind of its
                                  #   object for a page of several kinds (SPEC-0011, P7), the owner by which the list of
-                                 #   the Machines is filtered (owner-address.ts; SPEC-0010, P3), the state and the
+                                 #   the Machines is filtered (owner-address.ts; SPEC-0010, P3), the other objects by
+                                 #   which it is (object-filter.ts; SPEC-0013, P8), the state and the
                                  #   sections of the details, those of a Machine in machine-details.ts (SPEC-0008, P1,
                                  #   P5, P6), those of a MachinePool in machine-pool-details.ts (SPEC-0010, P1), those
                                  #   of a MachineDeployment in machine-deployment-details.ts and of a MachineSet in
@@ -1033,7 +1039,15 @@ are healthy, which are unhealthy, the trigger and what holds a remediation back
 come from `healthCheckOf`, through the memo of the page too, with a time of its
 own at which it changes (SPEC-0013, P5). Of the status itself its cells read
 `expectedMachines`, `remediationsAllowed` and the names of `targets`, and derive
-no state from them.
+no state from them. The page publishes its reads, and a view of one
+MachineHealthCheck (`src/renderer/details/machine-health-check-details.tsx`)
+takes them by the rule of a view of one MachineSet, or passes
+`MACHINE_HEALTH_CHECK_VIEW_KINDS` to the read of one Cluster, which builds
+stores for the MachineHealthChecks, the Clusters and the Machines of the
+namespace, and for nothing else (SPEC-0013, P13).
+`src/renderer/read-only.test.ts` checks it in the modules that read, and holds
+those of `src/common/views` that give the details their data, whose words name
+the template and the Nodes, to importing nothing that reads.
 
 The page of the ClusterResourceSets reads through the stores of the host too
 (`clusterResourceSetPageKinds` of `src/renderer/reads/page-stores.ts`): the
@@ -1106,7 +1120,9 @@ lists, `owner`, the object whose Machines alone it lists, a MachineDeployment,
 a MachineSet or a MachinePool of `cluster.x-k8s.io`, a KubeadmControlPlane, or a
 control plane of another provider that a Cluster read names (SPEC-0009, P10;
 SPEC-0010, P3; SPEC-0011, P11), where a kind joins with a row of `OWNER_KINDS` of
-`src/common/views/owner-address.ts` and never with a branch, and
+`src/common/views/owner-address.ts` and never with a branch, `health-check`, the
+MachineHealthCheck whose targets alone it lists, a row of `OBJECT_FILTERS` of
+`src/common/views/object-filter.ts` (SPEC-0013, P8), and
 `details` (SPEC-0008, P2), whose entry is the third child,
 "Machines", text only, with the order 30; each kind that M2 gives a page takes
 the next child, by tens (SPEC-0008, P10). The pages of the MachineDeployments,
@@ -1147,35 +1163,35 @@ model class: the panel of the Clusters, `ClusterPanel`, at priority 250, so
 that it comes after the metadata of the host and before its custom resource
 section and its events (SPEC-0004, P16), and the panels of the Machines, of
 the MachineDeployments, of the MachineSets, of the MachinePools, of the
-KubeadmControlPlanes and of the ClusterClasses at the same priority (SPEC-0008,
-"The details"; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P15; SPEC-0012, P7). The
-details of the extension are not a registration: the page renders them over its
-list while its parameter `details`, which its registration declares in `params`,
-names a Cluster (P6, P15), as the page of the tree renders the details of a node
-over the tree (SPEC-0005, P17), the page of the Machines those of a Machine over
-its list (SPEC-0008), the page of the MachineDeployments those of a
-MachineDeployment and the page of the MachineSets those of a MachineSet, each
-over its list (SPEC-0009), the page of the MachinePools those of a MachinePool
-over its list (SPEC-0010), the page of the control planes those of a control
-plane over its list (SPEC-0011), the page of the ClusterClasses those of a
-ClusterClass over its list (SPEC-0012), the page of the health checks those of a
+KubeadmControlPlanes, of the ClusterClasses and of the MachineHealthChecks at
+the same priority (SPEC-0008, "The details"; SPEC-0009, P7; SPEC-0010, P1;
+SPEC-0011, P15; SPEC-0012, P7; SPEC-0013, P6). The details of the extension are
+not a registration: the page renders them over its list while its parameter
+`details`, which its registration declares in `params`, names a Cluster (P6,
+P15), as the page of the tree renders the details of a node over the tree
+(SPEC-0005, P17), the page of the Machines those of a Machine over its list
+(SPEC-0008), the page of the MachineDeployments those of a MachineDeployment and
+the page of the MachineSets those of a MachineSet, each over its list
+(SPEC-0009), the page of the MachinePools those of a MachinePool over its list
+(SPEC-0010), the page of the control planes those of a control plane over its
+list (SPEC-0011), the page of the ClusterClasses those of a ClusterClass over
+its list (SPEC-0012), the page of the health checks those of a
 MachineHealthCheck over its list (SPEC-0013), the page of the
 ClusterResourceSets those of a ClusterResourceSet over its list (SPEC-0014), the
 page of the IP addresses those of an IPAddressClaim over its list (SPEC-0015),
 and the page of the providers those of a provider over its list (SPEC-0016); a
-MachineHealthCheck, a ClusterResourceSet and an IPAddressClaim have no panel in
-the details of the host yet.
-The page of a kind of the template is made by `createAvailableVersionPage` from
-the list pages of its versions, newest first: it renders the first one whose
-store the host has, and a "not available" message when the cluster serves
-neither. The page of the Clusters departs from it (SPEC-0004, P20): it reads one
-version alone, `v1beta2`, and tells from the APIs that the host registers and
-from its store of definitions whether the host is still checking, Cluster API is
-not installed, or the cluster serves Clusters at an older version alone, which
-that page does not tell apart. The page of the control planes tells the same
-from the Clusters, and says in a notice over its list that the cluster serves
-the KubeadmControlPlanes at `v1beta1` alone, when it does (SPEC-0011, "The page
-and its sidebar entry").
+ClusterResourceSet and an IPAddressClaim have no panel in the details of the
+host yet. The page of a kind of the template is made by
+`createAvailableVersionPage` from the list pages of its versions, newest first:
+it renders the first one whose store the host has, and a "not available" message
+when the cluster serves neither. The page of the Clusters departs from it
+(SPEC-0004, P20): it reads one version alone, `v1beta2`, and tells from the APIs
+that the host registers and from its store of definitions whether the host is
+still checking, Cluster API is not installed, or the cluster serves Clusters at
+an older version alone, which that page does not tell apart. The page of the
+control planes tells the same from the Clusters, and says in a notice over its
+list that the cluster serves the KubeadmControlPlanes at `v1beta1` alone, when
+it does (SPEC-0011, "The page and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
 of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of
@@ -1441,20 +1457,18 @@ address.
   `src/renderer/details/cluster-class-details-drawer.tsx`), in one frame, `DetailsDrawer` of
   `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as "MachineSet: <name>", the error
   boundary keyed by the address, the words of a value that names no object, and the focus given back. The drawers of the
-  MachineDeployments and of the MachineSets are one, `ReplicaDetailsDrawer` of
+  MachineDeployments, of the MachineSets and of the MachineHealthChecks are one, `ReplicaDetailsDrawer` of
   `src/renderer/details/replica-details-drawer.tsx`, which takes the kind, and hold the view of one object of theirs
-  (SPEC-0009, P7), that of the MachinePools holds the view of one MachinePool (SPEC-0010), and that of the
+  (SPEC-0009, P7; SPEC-0013, P6), that of the MachinePools holds the view of one MachinePool (SPEC-0010), and that of the
   ClusterClasses the view of one ClusterClass (SPEC-0012, P7), whose sections, `ClusterClassSections` of
   `src/renderer/details/cluster-class-details.tsx`, are one component for the drawer, for the panel in the details of
   the host, `ClusterClassPanel`, and for the node of the class in the tree, where they count the Cluster of the tree
   alone. A kind whose whole details are not there yet has a shell over the frame, `KindDetailsDrawer` of
   `src/renderer/details/kind-details-drawer.tsx`, which shows from the row of its page alone the metadata of the host,
-  the owners as text, the Status section, the events, and what it says when it has no object to show. Three kinds take
-  it now: the MachineHealthChecks, in `src/renderer/details/machine-health-check-details-drawer.tsx`, titled
-  "MachineHealthCheck: <name>", until the third pull request of SPEC-0013 gives a check its other sections (SPEC-0013,
-  "Pull requests", 2, 3); the ClusterResourceSets, in `src/renderer/details/cluster-resource-set-details-drawer.tsx`,
-  titled "ClusterResourceSet: <name>", with their Conditions after the Status section, until the third of SPEC-0014
-  gives a set its other sections (SPEC-0014, "Pull requests", 2, 3); and the IPAddressClaims, in
+  the owners as text, the Status section, the events, and what it says when it has no object to show. Two kinds take it
+  now: the ClusterResourceSets, in `src/renderer/details/cluster-resource-set-details-drawer.tsx`, titled
+  "ClusterResourceSet: <name>", with their Conditions after the Status section, until the third of SPEC-0014 gives a set
+  its other sections (SPEC-0014, "Pull requests", 2, 3); and the IPAddressClaims, in
   `src/renderer/details/ip-address-claim-details-drawer.tsx`, titled "IPAddressClaim: <name>", until the third of
   SPEC-0015 gives a claim and an address their sections (SPEC-0015, "Pull requests", 2, 3). The page of the control
   planes has its drawer in the same frame
@@ -1491,9 +1505,13 @@ address.
   `MachineDeploymentPanel` and `NodeMachineDeploymentSections` of `src/renderer/details/machine-deployment-details.tsx`,
   over `src/common/views/machine-deployment-details.ts`; and those of a MachineSet: `MachineSetSections`,
   `MachineSetPanel` and `NodeMachineSetSections` of `src/renderer/details/machine-set-details.tsx`, over
-  `src/common/views/machine-set-details.ts`. What these two alone share, the selector, the Machines counted, the
-  template with its two references and the view of one object, `replicaViewsOf`, is in `replica-details.tsx`, over
-  `src/common/views/replica-details.ts`, neither of which imports the module of a kind. What the sections of the four
+  `src/common/views/machine-set-details.ts`; and those of a MachineHealthCheck (SPEC-0013, P6):
+  `MachineHealthCheckSections`, `MachineHealthCheckPanel` and `NodeMachineHealthCheckSections` of
+  `src/renderer/details/machine-health-check-details.tsx`, over `src/common/views/health-check-details.ts`. What the
+  MachineDeployments and the MachineSets share, the selector, the Machines counted, the
+  template with its two references and the view of one object, `replicaViewsOf`, which the MachineHealthChecks take
+  too, is in `replica-details.tsx`, over
+  `src/common/views/replica-details.ts`, neither of which imports the module of a kind. What the sections of these
   kinds share stands in modules that none of them owns: the Cluster of the object and its name among the owners, a
   reference with its link, its flag and why it opens nothing, a refusal, a copy control, a disclosure, the box in which
   a nested table scrolls sideways alone and the clock of a view, in `reference-sections.tsx`, over

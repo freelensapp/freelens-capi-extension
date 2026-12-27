@@ -24,6 +24,7 @@ import { clusterClassDetailsOf } from "../../common/views/cluster-class-details"
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
 import { madeFromOf } from "../../common/views/control-plane-details";
+import { healthCheckRowOfNode, machineHealthCheckDetailsOf } from "../../common/views/health-check-details";
 import { machineDeploymentDetailsOf } from "../../common/views/machine-deployment-details";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
@@ -133,8 +134,9 @@ interface Rendered {
 }
 
 // The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
-// for the sections that every view of a Machine, of a MachinePool, of a MachineDeployment, of a MachineSet or of a
-// control plane shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5, P14).
+// for the sections that every view of a Machine, of a MachinePool, of a MachineDeployment, of a MachineSet, of a
+// control plane or of a MachineHealthCheck shares (SPEC-0008, P1; SPEC-0010, P1; SPEC-0009, P7; SPEC-0011, P5, P14;
+// SPEC-0013, P6).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
   const shared = view === undefined ? undefined : { index: view.context, objects: view.objects.tree?.providers };
@@ -149,6 +151,7 @@ function rendered(details: NodeDetails, view?: View): Rendered {
       machineDeployment={shared}
       machineSet={shared}
       controlPlane={shared}
+      healthCheck={shared}
     />,
   );
 
@@ -182,7 +185,7 @@ function factWords(fact: Fact): string[] {
     case "host":
       return [fact.text];
     case "links":
-      return [...fact.links.map((link) => link.text), ...(fact.texts ?? []).map((entry) => entry.text)];
+      return fact.links.map((link) => link.text);
     case "answer":
       return [fact.answer.answer, `(${fact.field})`];
     case "list":
@@ -217,6 +220,7 @@ describe("the details of a node (P17)", () => {
       let classes = 0;
       let deployments = 0;
       let sets = 0;
+      let checks = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
@@ -281,6 +285,17 @@ describe("the details of a node (P17)", () => {
               });
         // And the node of a MachineSet the rows Topology, Selector and Revision, the same way (SPEC-0009, P7).
         const set = details.machineSet?.row.set;
+        // And the node of a MachineHealthCheck the rows Topology and Set by, after the rows of its place, and the
+        // sections that every view of one shares, with no section Place of its own (SPEC-0013, P6).
+        const check =
+          details.healthCheck === undefined
+            ? undefined
+            : machineHealthCheckDetailsOf({
+                index: view.context,
+                row: healthCheckRowOfNode(details.healthCheck, CAPTURE),
+                now: CAPTURE,
+                duration: String,
+              });
 
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
@@ -365,11 +380,23 @@ describe("the details of a node (P17)", () => {
                 "capi-machine-set-section-template",
                 "capi-machine-set-section-remediation",
               ]),
+          ...(check === undefined
+            ? []
+            : [
+                "capi-machine-health-check-place-topology",
+                ...(check.place.setBy === undefined ? [] : ["capi-machine-health-check-place-set-by"]),
+                "capi-details-section-status",
+                "capi-machine-health-check-section-targets",
+                ...(check.unhealthy === undefined ? [] : ["capi-machine-health-check-section-unhealthy"]),
+                "capi-machine-health-check-section-remediation",
+                "capi-machine-health-check-section-checks",
+              ]),
           ...(pool !== undefined ||
           ofPlane !== undefined ||
           ofClass !== undefined ||
           deployment !== undefined ||
-          set !== undefined
+          set !== undefined ||
+          check !== undefined
             ? []
             : shared === undefined
               ? [
@@ -428,6 +455,11 @@ describe("the details of a node (P17)", () => {
           expect(details.facts, where).toEqual([]);
           if (set !== undefined) sets++;
         }
+        if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "MachineHealthCheck") {
+          expect(details.status === undefined || check !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (check !== undefined) checks++;
+        }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
         );
@@ -473,6 +505,10 @@ describe("the details of a node (P17)", () => {
       );
       expect(sets, state).toBe(
         [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachineSet").length,
+      );
+      expect(checks, state).toBe(
+        [...view.tree.nodes.values()].filter((node) => node.form === "object" && node.kind === "MachineHealthCheck")
+          .length,
       );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },
@@ -584,7 +620,7 @@ describe("the details of a node (P17)", () => {
     expect(host.navigate).not.toHaveBeenCalled();
   });
 
-  it("show the node of a Machine and that of a MachineSet with no context of the tree as any node, their status and their conditions, and a node of another kind as before, whatever the context", () => {
+  it("show the node of a Machine, that of a MachineSet and that of a MachineHealthCheck with no context of the tree as any node, their status and their conditions, and a node of another kind as before, whatever the context", () => {
     const view = stateView("healthy");
 
     // Without the read of the tree, which the drawer of the tree gives, the node of a Machine keeps the sections of a
@@ -600,7 +636,13 @@ describe("the details of a node (P17)", () => {
     expect(screen.queryByTestId("capi-machine-set-place-revision")).toBeNull();
     cleanup();
 
-    rendered(detailsOf(view, `cluster.x-k8s.io/MachineHealthCheck/${HEALTHY}-md-0-m9x7h`), view);
+    // And the node of a MachineHealthCheck (SPEC-0013, P6).
+    rendered(detailsOf(view, `cluster.x-k8s.io/MachineHealthCheck/${HEALTHY}-md-0-m9x7h`));
+    expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-health-check-section-targets")).toBeNull();
+    cleanup();
+
+    rendered(detailsOf(view, `infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`), view);
     expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
     expect(screen.getByTestId("capi-node-section-facts")).toBeDefined();
     expect(screen.queryByTestId("capi-machine-section-node")).toBeNull();
@@ -612,6 +654,7 @@ describe("the details of a node (P17)", () => {
   it.each([
     ["MachineDeployment", "capi-machine-deployment-section-replicas", "md-0-j8xwd", "md-1-q2lpv"],
     ["MachineSet", "capi-machine-set-section-replicas", "md-0-j8xwd-r5vcl", "md-1-q2lpv-n7dbj"],
+    ["MachineHealthCheck", "capi-machine-health-check-section-targets", "md-0-j8xwd", "md-1-q2lpv"],
   ])(
     "make new sections for each %s that the same details show, one after the other",
     (kind, section, first, second) => {
@@ -625,6 +668,7 @@ describe("the details of a node (P17)", () => {
           openNode={vi.fn()}
           machineDeployment={shared}
           machineSet={shared}
+          healthCheck={shared}
         />
       );
       const { rerender } = render(shown(first));
@@ -636,29 +680,6 @@ describe("the details of a node (P17)", () => {
       expect(screen.getByTestId(section)).not.toBe(drawn);
     },
   );
-
-  it("show a target that the tree does not hold as text, with why in its tooltip, and no button", () => {
-    // The MachineHealthCheck of the workers names a Machine gone since it wrote its targets, as the case writes it.
-    const name = `${HEALTHY}-md-0-m9x7h`;
-    const view = stateView("healthy", (objects) => {
-      for (const object of objects) {
-        if (object.kind === "MachineHealthCheck" && object.metadata.name === name) {
-          object.status.targets = [...object.status.targets, `${HEALTHY}-gone`];
-        }
-      }
-    });
-
-    rendered(detailsOf(view, `cluster.x-k8s.io/MachineHealthCheck/${name}`));
-
-    const row = rowNamed("Targets");
-    const unheld = within(row).getByTestId("capi-node-unheld");
-
-    expect(within(row).getAllByRole("button")).toHaveLength(2);
-    expect(unheld.textContent).toBe(`Machine ${HEALTHY}-gone`);
-    expect(within(row).getByTestId("capi-node-unheld-tooltip").textContent).toBe(
-      "No such object is in the namespace of the Cluster.",
-    );
-  });
 
   it("link an object of a provider to the details of the host, whose click stops at the link", () => {
     const view = stateView("healthy");

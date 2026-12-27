@@ -8,9 +8,8 @@
 // kind and its conditions, each section hidden when it has nothing to show and inside an error boundary of its own, so
 // that an error in one leaves the others and the tree. A node of the tree that they name, the object above it, an
 // owner that the tree holds, a template, a target, a name in a message, opens its own details in the same drawer, with
-// no navigation away (P5), and a target that the tree does not hold is text, with why in its tooltip, as the details
-// of a Cluster show a reference that opens nothing (SPEC-0004, P18); an object of a provider links to the details of
-// the host, at the version of its contract, which open over these (SPEC-0001, A6).
+// no navigation away (P5); an object of a provider links to the details of the host, at the version of its contract,
+// which open over these (SPEC-0001, A6).
 //
 // The node of a Machine shows, in the place of its status, of the facts of its kind and of its conditions, the sections
 // that every view of a Machine shares, those of `machine-details.tsx`, with the links of the tree; its metadata and its
@@ -22,7 +21,10 @@
 // same with those of `control-plane-details.tsx`, the rows Topology and Made from after the rows of its place
 // (SPEC-0011, P5), and that of a control plane of another provider with those of `other-control-plane-details.tsx`, the
 // rows of its own place, the row Tenant of a KamajiControlPlane among them, in the same position (SPEC-0011, P14). The
-// node of a ClusterClass
+// node of a
+// MachineHealthCheck does the same with those of `machine-health-check-details.tsx`, the rows Topology and Set by after
+// the rows of its place, and its targets are links to their nodes, or text with why for one that the tree does not hold
+// (SPEC-0013, P6). The node of a ClusterClass
 // shows those that every view of a class shares, those of `cluster-class-details.tsx`, which count the Cluster of the
 // tree alone (SPEC-0012, P7).
 
@@ -45,6 +47,7 @@ import { NodeControlPlaneSections } from "./control-plane-details";
 import { ObjectEvents } from "./events-section";
 import { NodeMachineDeploymentSections } from "./machine-deployment-details";
 import { NodeMachineSections } from "./machine-details";
+import { NodeMachineHealthCheckSections } from "./machine-health-check-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeMachineSetSections } from "./machine-set-details";
 import { NodeStatusView } from "./node-status";
@@ -184,13 +187,6 @@ function FactValue({ fact, openNode }: { fact: Fact; openNode: (node: string) =>
               {link.field === undefined ? null : `, by ${link.field}`}
             </div>
           ))}
-          {(fact.texts ?? []).map((entry) => (
-            <div key={entry.text}>
-              <WithTooltip tooltip={entry.why} expandable={false} data-testid="capi-node-unheld">
-                {entry.text}
-              </WithTooltip>
-            </div>
-          ))}
         </>
       );
     case "answer":
@@ -241,6 +237,8 @@ export interface ObjectDetailsProps {
   readonly machineSet?: TreeMachineContext;
   // The same, for the shared sections of a control plane of any provider (SPEC-0011, P5, P14).
   readonly controlPlane?: TreeMachineContext;
+  // The same, for the shared sections of a MachineHealthCheck (SPEC-0013, P6).
+  readonly healthCheck?: TreeMachineContext;
   // What the names in a message open.
   readonly links: MessageLinks;
   // Selects a node of the tree and opens its details, in the same page (P5).
@@ -264,6 +262,7 @@ export function ObjectDetails({
   machineDeployment,
   machineSet,
   controlPlane,
+  healthCheck,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
   const resetKey = keyOf(details);
@@ -279,6 +278,8 @@ export function ObjectDetails({
   // The node of a control plane of any provider, the same way.
   const ofControlPlane =
     details.controlPlane !== undefined && controlPlane !== undefined ? details.controlPlane : undefined;
+  // The node of a MachineHealthCheck, the same way.
+  const ofCheck = details.healthCheck !== undefined && healthCheck !== undefined ? details.healthCheck : undefined;
   // The node of a ClusterClass, whose sections take nothing of the read of the tree but its row.
   const ofClass = details.clusterClass;
 
@@ -343,6 +344,17 @@ export function ObjectDetails({
             key={details.node.id}
             controlPlane={ofControlPlane}
             context={controlPlane}
+            links={links}
+            openNode={openNode}
+            providers={providers}
+          />
+        ) : ofCheck !== undefined && healthCheck !== undefined ? (
+          // Those that every view of a MachineHealthCheck shares, in the place of the facts of the node, keyed the same
+          // way (SPEC-0013, P6).
+          <NodeMachineHealthCheckSections
+            key={details.node.id}
+            healthCheck={ofCheck}
+            context={healthCheck}
             links={links}
             openNode={openNode}
             providers={providers}

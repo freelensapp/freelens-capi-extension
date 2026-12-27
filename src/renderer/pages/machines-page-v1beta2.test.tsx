@@ -132,14 +132,16 @@ function detailsParam(initial = "") {
 
 type Param = ReturnType<typeof detailsParam>;
 
-// The page with its parameter `details` alone, as a case of the list gives it, or with `cluster` and `owner` too.
-function pageOf(param = detailsParam(), cluster?: Param, owner?: Param) {
+// The page with its parameter `details` alone, as a case of the list gives it, or with `cluster`, `owner` and
+// `health-check` too.
+function pageOf(param = detailsParam(), cluster?: Param, owner?: Param, check?: Param) {
   return (
     <MachinesPage
       params={{
         details: param as unknown as Extensions.Navigation.PageParam<string>,
         ...(cluster === undefined ? {} : { cluster: cluster as unknown as Extensions.Navigation.PageParam<string> }),
         ...(owner === undefined ? {} : { owner: owner as unknown as Extensions.Navigation.PageParam<string> }),
+        ...(check === undefined ? {} : { "health-check": check as unknown as Extensions.Navigation.PageParam<string> }),
       }}
       extension={EXTENSION}
     />
@@ -2187,7 +2189,287 @@ describe("the filter by a MachineDeployment and by a MachineSet (SPEC-0009, P10,
   });
 });
 
-describe("the doors to the MachinePools, to a control plane and to the Machines of an owner (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; view-doors.ts)", () => {
+describe("the filter by a health check (SPEC-0013, P8)", () => {
+  const STATES = "freelens-capi-health-check-states";
+  const CLUSTER = `${STATES}/${STATES}`;
+  const WORKERS = `${STATES}-workers`;
+  const OWNER = `cluster.x-k8s.io/MachineSet/${STATES}/${WORKERS}`;
+  const NAMESPACES = [HEALTHY, STATES];
+  // The targets of three checks of the set, as the controller wrote them in `status.targets`, in the order of the list.
+  const AT_THE_BOUND = [`${WORKERS}-bk4zt`, `${WORKERS}-c7fpx`, `${WORKERS}-g5rnd`];
+  const EXTERNAL = [`${WORKERS}-c7fpx`, `${WORKERS}-q3cyr`, `${WORKERS}-r5snk`];
+  const ALONE = [`${STATES}-alone`];
+  const EVERY =
+    ofKind(fixtureSet("healthy"), "Machine").length + ofKind(fixtureSet("health-check-states"), "Machine").length;
+
+  const addressOf = (name: string, namespace = STATES) => `${namespace}/${name}`;
+
+  // The page over the Machines of healthy and of health-check-states, with nothing loaded yet.
+  function mounted(
+    value: string,
+    {
+      filter = "",
+      by = "",
+      namespaces = NAMESPACES,
+      serving,
+    }: { filter?: string; by?: string; namespaces?: string[]; serving?: ApiName[] } = {},
+  ) {
+    const stores = serve(serving);
+    const cluster = detailsParam(filter);
+    const owner = detailsParam(by);
+    const check = detailsParam(value);
+
+    hold(stores, ["healthy", "health-check-states"]);
+    select(namespaces);
+    render(pageOf(detailsParam(), cluster, owner, check));
+    return { stores, cluster, owner, check, load: (kinds?: string[]) => loadEvery(namespaces, kinds) };
+  }
+
+  // The same page with every store loaded, the kinds of control plane once the Clusters are read.
+  async function openedOf(value: string, options: Parameters<typeof mounted>[1] = {}) {
+    const page = mounted(value, options);
+
+    await page.load();
+    await page.load(["KubeadmControlPlane"]);
+    return page;
+  }
+
+  const checkChip = () => screen.queryByTestId("capi-machines-health-check-chip") as HTMLButtonElement | null;
+  const ownerChip = () => screen.queryByTestId("capi-machines-owner-chip") as HTMLButtonElement | null;
+  const headerText = () => screen.getByTestId("host-header").textContent;
+
+  // The words that stand in the place of the rows, by the id of their case, and no others of the page.
+  function wordsOf(testId: string): string | null {
+    const shown = screen.queryAllByTestId(/^capi-machines-(empty|filter-|owner-(?!chip)|health-check-(?!chip))/);
+
+    expect(shown.map((words) => words.dataset.testid)).toEqual([testId]);
+    expect(rowNames()).toEqual([]);
+    return shown[0].textContent;
+  }
+
+  it.each([
+    ["at-the-bound", AT_THE_BOUND],
+    ["external", EXTERNAL],
+    ["no-owner", ALONE],
+  ])(
+    "shows the targets of the health check %s alone, counted in the header, under a chip that names it, and every Machine again once a click removes it",
+    async (name, rows) => {
+      const { check, cluster, owner } = await openedOf(addressOf(name));
+      const mounts = host.layoutMounts;
+
+      expect(rowNames().sort()).toEqual(rows);
+      expect(headerText()).toContain(rows.length === 1 ? "1 item" : `${rows.length} items`);
+      expect(chip()).toBeNull();
+      expect(ownerChip()).toBeNull();
+      expect(checkChip()?.textContent).toBe(`MachineHealthCheck ${name}`);
+      expect(checkChip()?.getAttribute("aria-label")).toBe(`Remove the filter by MachineHealthCheck ${name}`);
+      expect(check.set).not.toHaveBeenCalled();
+      expect(check.clear).not.toHaveBeenCalled();
+
+      fireEvent.click(checkChip() as HTMLButtonElement);
+
+      expect(check.clear).toHaveBeenCalledTimes(1);
+      expect(cluster.clear).not.toHaveBeenCalled();
+      expect(owner.clear).not.toHaveBeenCalled();
+      expect(checkChip()).toBeNull();
+      expect(rowNames()).toHaveLength(EVERY);
+      expect(host.layoutMounts).toBe(mounts);
+    },
+  );
+
+  it("shows the targets that the controller wrote, and never a Machine that the selector alone names", async () => {
+    // The check selects this worker by its labels too, which an annotation takes out of its targets.
+    await openedOf(addressOf("at-the-bound"));
+
+    expect(rowNames()).not.toContain(`${WORKERS}-h8wqj`);
+    expect(rowNames()).toHaveLength(AT_THE_BOUND.length);
+  });
+
+  it("holds with the filters by Cluster and by owner, under the three chips, and leaves them on when the press that Enter and Space make of a button removes its chip", async () => {
+    const { check, cluster, owner } = await openedOf(addressOf("at-the-bound"), { filter: CLUSTER, by: OWNER });
+    const ofBoth = rowNames().length;
+
+    expect(rowNames().sort()).toEqual(AT_THE_BOUND);
+    expect(chip()?.nextElementSibling).toBe(ownerChip());
+    expect(ownerChip()?.nextElementSibling).toBe(checkChip());
+    for (const key of ["Enter", " "]) {
+      const button = checkChip() as HTMLButtonElement;
+
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      // Nothing stops the key, of which the browser then makes the press.
+      expect(fireEvent.keyDown(button, { key })).toBe(true);
+      expect(fireEvent.keyUp(button, { key })).toBe(true);
+      check.clear.mockClear();
+      act(() => button.click());
+      expect(check.clear).toHaveBeenCalledTimes(1);
+      expect(checkChip()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId("host-search"));
+      expect(chip()?.textContent).toBe(`Cluster ${STATES}`);
+      expect(ownerChip()?.textContent).toBe(`MachineSet ${WORKERS}`);
+      expect(rowNames().length).toBeGreaterThan(ofBoth);
+      act(() => check.set(addressOf("at-the-bound")));
+      expect(rowNames().sort()).toEqual(AT_THE_BOUND);
+    }
+
+    // A check whose only target has no owner: no Machine is of the check and of the owner, with the Cluster and
+    // without.
+    act(() => check.set(addressOf("no-owner")));
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of ${STATES} in ${STATES} and of MachineSet ${WORKERS} are of MachineHealthCheck no-owner in ${STATES}`,
+    );
+    act(() => cluster.clear());
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of MachineSet ${WORKERS} are of MachineHealthCheck no-owner in ${STATES}`,
+    );
+    act(() => owner.clear());
+    expect(rowNames()).toEqual(ALONE);
+    act(() => cluster.set(`${HEALTHY}/${HEALTHY}`));
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of ${HEALTHY} in ${HEALTHY} are of MachineHealthCheck no-owner in ${STATES}`,
+    );
+  });
+
+  it("shows every Machine and no chip for an empty value, and says of a check with no target that it has none", async () => {
+    const { check } = await openedOf("");
+
+    expect(rowNames()).toHaveLength(EVERY);
+    expect(checkChip()).toBeNull();
+
+    act(() => check.set(addressOf("no-targets")));
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachineHealthCheck no-targets in ${STATES}`);
+    expect(headerText()).toContain("0 items");
+  });
+
+  it("says that a value names no health check, as written in the chip, that names one that the page did not read, one deleted while its targets are still there among them, and that its namespace is not selected", async () => {
+    const { stores, check } = await openedOf("external");
+    const missing = (name: string) =>
+      `The address names no health check that the page read: no MachineHealthCheck ${name} in the namespace ${STATES}, which it read.`;
+    const checks = stores.healthChecks as FakeStore;
+
+    expect(wordsOf("capi-machines-health-check-invalid")).toBe(
+      'The address names no health check: the value of health-check is "external", which is not <namespace>/<name>.',
+    );
+    expect(screen.getByTestId("capi-machines-health-check-invalid").getAttribute("role")).toBe("status");
+    expect(checkChip()?.textContent).toBe("external");
+
+    act(() => check.set(addressOf("another")));
+    expect(wordsOf("capi-machines-health-check-missing")).toBe(missing("another"));
+    expect(checkChip()?.textContent).toBe("MachineHealthCheck another");
+    // A check of this name is in another namespace alone, which is not the one of the address.
+    act(() => check.set(addressOf("external", HEALTHY)));
+    expect(wordsOf("capi-machines-health-check-missing")).toContain(`in the namespace ${HEALTHY}`);
+
+    act(() => check.set(addressOf("external")));
+    expect(rowNames().sort()).toEqual(EXTERNAL);
+    act(() => checks.set(checks.items.filter((item) => item.getName() !== "external")));
+    expect(wordsOf("capi-machines-health-check-missing")).toBe(missing("external"));
+
+    act(() => check.set(addressOf("external", "default")));
+    expect(wordsOf("capi-machines-health-check-outside")).toBe(
+      "The namespace default of the MachineHealthCheck external is not selected in the namespace filter, so the page has not read its Machines.",
+    );
+  });
+
+  it("shows the spinner and no count while the health checks load, and the targets once they are read, with no other change", async () => {
+    const { load } = mounted(addressOf("external"));
+
+    await load(["Machine", "Cluster", "MachineSet", "MachineDeployment", "MachinePool"]);
+    await load(["KubeadmControlPlane"]);
+    expect(within(screen.getByTestId("capi-machines-filter-pending")).getByTestId("host-cell-spinner")).toBeDefined();
+    wordsOf("capi-machines-filter-pending");
+    expect(headerText()).not.toMatch(/item/);
+    expect(screen.queryByTestId("capi-machines-not-counted")).toBeNull();
+    expect(checkChip()?.textContent).toBe("MachineHealthCheck external");
+
+    await load(["MachineHealthCheck"]);
+    expect(rowNames().sort()).toEqual(EXTERNAL);
+    expect(headerText()).toContain("3 items");
+  });
+
+  it("says that the health checks are held back after a read that failed, not counted, and never that the check has no Machine", async () => {
+    const { stores, load } = mounted(addressOf("external"));
+    const checks = stores.healthChecks as FakeStore;
+
+    // A first load that the cluster refused: the store holds none of them.
+    checks.set([]);
+    checks.failures = [
+      new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/machinehealthchecks", {
+        cause: { kind: "Status", code: 403, message: "machinehealthchecks.cluster.x-k8s.io is forbidden" },
+      }),
+    ];
+    await load();
+    await load(["KubeadmControlPlane"]);
+
+    expect(wordsOf("capi-machines-health-check-held")).toBe(
+      `The MachineHealthChecks of the namespace ${STATES}, which tell the Machines of the MachineHealthCheck external, could not be read, and are held back until a load of them ends well.`,
+    );
+    expect(screen.getByTestId("capi-machines-not-counted").textContent).toBe("not counted");
+    expect(headerText()).not.toMatch(/item/);
+  });
+
+  it("says that the check has no Machine on a cluster that serves no health checks, where there is none, and that its namespace is not selected", async () => {
+    const { check } = await openedOf(addressOf("external"), { serving: ["clusters", "machines", "machineSets"] });
+
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachineHealthCheck external in ${STATES}`);
+    act(() => check.set(addressOf("external", "default")));
+    expect(wordsOf("capi-machines-health-check-outside")).toContain("The namespace default of the MachineHealthCheck");
+  });
+
+  it("keeps the targets as last read after a refresh of the health checks that failed", async () => {
+    const { stores } = await openedOf(addressOf("external"));
+    const checks = adaptersOf(lastLayout()).find((adapter) => adapter.api.kind === "MachineHealthCheck");
+
+    checks?.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.healthChecks?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    // The refresh did fail for the page, which says so over the list.
+    expect(screen.getByTestId("capi-machines-page").textContent).toMatch(/could not be read again/);
+    expect(rowNames().sort()).toEqual(EXTERNAL);
+    expect(headerText()).toContain("3 items");
+  });
+
+  it("follows the targets of the check as its status changes, with no change of the Machines", async () => {
+    const { stores } = await openedOf(addressOf("external"));
+    const checks = stores.healthChecks as FakeStore;
+    const every = [...checks.items];
+    const changed = structuredClone(
+      ofKind<KubeObject>(fixtureSet("health-check-states"), "MachineHealthCheck").find(
+        (item) => item.metadata.name === "external",
+      ),
+    ) as KubeObject & { metadata: { resourceVersion?: string }; status: { targets: string[] } };
+
+    changed.status.targets = [`${WORKERS}-c7fpx`];
+    changed.metadata.resourceVersion = `${changed.metadata.resourceVersion}1`;
+    act(() =>
+      checks.set([
+        ...every.filter((item) => item.getName() !== "external"),
+        hostObject(changed as unknown as Record<string, unknown>),
+      ]),
+    );
+    expect(rowNames()).toEqual([`${WORKERS}-c7fpx`]);
+    expect(headerText()).toContain("1 item");
+
+    act(() => checks.set(every));
+    expect(rowNames().sort()).toEqual(EXTERNAL);
+  });
+
+  it("reads no store more with the filter than without it", async () => {
+    const kindsOf = () => adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+    const { check } = await openedOf("");
+    const without = kindsOf();
+    const mounts = host.layoutMounts;
+
+    expect(without).toContain("MachineHealthCheck");
+    act(() => check.set(addressOf("external")));
+
+    expect(rowNames().sort()).toEqual(EXTERNAL);
+    expect(kindsOf()).toEqual(without);
+    expect(host.layoutMounts).toBe(mounts);
+  });
+});
+
+describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks and to the Machines of an owner or of a check (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; view-doors.ts)", () => {
   it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
     const doors = viewDoors(EXTENSION);
 
@@ -2195,12 +2477,19 @@ describe("the doors to the MachinePools, to a control plane and to the Machines 
     doors.openList("machine-pools", "team-a", "prod");
     doors.openOwnedMachines({ group: "cluster.x-k8s.io", kind: "MachinePool", namespace: "team-a", name: "blue" });
     doors.openControlPlane({ group: "a.example", kind: "ExampleControlPlane", namespace: "team-a", name: "blue" });
+    // The doors of a health check (SPEC-0013, P8, P12).
+    doors.openMachineHealthCheck("team-a", "blue");
+    doors.openHealthCheckMachines("team-a", "blue");
+    doors.openList("machine-health-checks", "team-a", "prod");
 
     expect(host.navigateExtension.mock.calls).toEqual([
       ["machine-pools", { details: "team-a/blue" }],
       ["machine-pools", { cluster: "team-a/prod" }],
       ["machines", { owner: "cluster.x-k8s.io/MachinePool/team-a/blue" }],
       ["control-planes", { details: "a.example/ExampleControlPlane/team-a/blue" }],
+      ["machine-health-checks", { details: "team-a/blue" }],
+      ["machines", { "health-check": "team-a/blue" }],
+      ["machine-health-checks", { cluster: "team-a/prod" }],
     ]);
   });
 });
