@@ -17,7 +17,7 @@ import {
   withCondition,
   withSpec,
 } from "../../../test/status-objects";
-import { statusOf } from "./index";
+import { appliedToClustersOf, statusOf } from "./index";
 
 import type { BindingInput, ClusterObject, ClusterResourceSetBindingObject, KubeObjectData } from "./index";
 
@@ -353,6 +353,52 @@ describe("a Cluster that the ClusterResourceSet does not reach now (SPEC-0014, P
     const bound = withSpec(noStatus.binding, { bindings: [{ clusterResourceSetName: name, resources: [] }] });
 
     expect(statusWith(noStatus.clusterResourceSet, [{ binding: bound, reached: false }]).notes).toEqual([]);
+  });
+});
+
+describe("what each binding records for a ClusterResourceSet, whatever its health (SPEC-0014, P2, P5)", () => {
+  const { clusterResourceSet: set, binding } = healthy;
+  const recorded = [
+    {
+      cluster: "freelens-capi-healthy",
+      reached: true,
+      resources: [
+        {
+          kind: "ConfigMap",
+          name: "cni-kindnet",
+          state: "applied",
+          time: expect.objectContaining({ state: "accepted" }),
+        },
+      ],
+    },
+  ];
+
+  it("is what the health rests on", () => {
+    const bindings = [{ binding, reached: true }];
+    const { health } = statusWith(set, bindings);
+
+    expect(appliedToClustersOf(set, bindings)).toEqual(recorded);
+    expect(health).toMatchObject({ health: "Healthy", restsOn: { clusters: appliedToClustersOf(set, bindings) } });
+  });
+
+  it("is given for a ClusterResourceSet that is deleting, which has no health", () => {
+    const deleting = { ...set, metadata: { ...set.metadata, deletionTimestamp: "2025-12-31T23:59:00Z" } };
+
+    expect(statusWith(deleting, [{ binding, reached: true }]).health).toEqual({ health: "none", because: "deleting" });
+    expect(appliedToClustersOf(deleting, [{ binding, reached: true }])).toEqual(recorded);
+  });
+
+  it("leaves out a binding with no entry for it, and is none for a ClusterResourceSet with no name", () => {
+    expect(appliedToClustersOf(set, [{ binding: withSpec(binding, { bindings: [] }) }])).toEqual([]);
+    expect(appliedToClustersOf({ ...set, metadata: {} } as KubeObjectData, [{ binding }])).toEqual([]);
+  });
+
+  it.each<[string, KubeObjectData, ClusterResourceSetBindingObject]>([
+    ["a spec that is no object", { ...set, spec: "none" } as unknown as KubeObjectData, binding],
+    ["resources that are no list", withSpec(set, { resources: "cni-kindnet" }), binding],
+    ["a binding whose entries are no list", set, withSpec(binding, { bindings: "cni-kindnet" })],
+  ])("is not known with %s", (_, of, bound) => {
+    expect(appliedToClustersOf(of, [{ binding: bound }])).toBeUndefined();
   });
 });
 

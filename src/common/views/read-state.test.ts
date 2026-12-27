@@ -2690,6 +2690,58 @@ describe("the notices of the page of the IP addresses (SPEC-0015, The states tha
   });
 });
 
+describe("the notices of the page of the ClusterResourceSets (SPEC-0014, The states that are not the happy one)", () => {
+  const ADD_ONS = "addons.cluster.x-k8s.io";
+  const SETS = `/apis/${ADD_ONS}/v1beta2/clusterresourcesets`;
+  const setRows: KindDescriptor & { key: string } = {
+    key: SETS,
+    kind: "ClusterResourceSet",
+    noun: "ClusterResourceSets",
+    resource: "clusterresourcesets",
+    group: ADD_ONS,
+    feeds: "rows",
+  };
+
+  it("say of the Clusters and of the bindings held back what the rows leave out, each with its permission", () => {
+    const context: (KindDescriptor & { key: string })[] = [
+      { ...clusters, feeds: "add-on-clusters" },
+      {
+        key: `/apis/${ADD_ONS}/v1beta2/clusterresourcesetbindings`,
+        kind: "ClusterResourceSetBinding",
+        noun: "ClusterResourceSetBindings",
+        resource: "clusterresourcesetbindings",
+        group: ADD_ONS,
+        feeds: "add-on-bindings",
+      },
+    ];
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(SETS, 9, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, setRows, context, 2);
+
+    expect(notices.overList.map(({ title, lines }) => [title, lines])).toEqual([
+      [
+        "The Clusters could not all be read",
+        [
+          "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+          "Until they can be read, the Clusters column of the ClusterResourceSets of those namespaces reads N/A, and a resource missing or not applied counts in every Cluster that a binding names.",
+        ],
+      ],
+      [
+        "The ClusterResourceSetBindings could not all be read",
+        [
+          "Reading them takes get, list and watch on clusterresourcesetbindings of addons.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+          "Until they can be read, the Clusters column of the ClusterResourceSets of those namespaces reads N/A, and their health rests on ResourcesApplied alone.",
+        ],
+      ],
+    ]);
+    // The rows stay.
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
 describe("the notices of the Clusters and of the Machines of the page of the providers (SPEC-0016, P11, The states that are not the happy one)", () => {
   const served = [
     { ...clusters, feeds: "provider-clusters" },

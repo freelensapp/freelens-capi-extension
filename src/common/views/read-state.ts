@@ -198,6 +198,12 @@ export type KindFeeds =
   // The Machines of that page: those that the targets of a check name, which its model takes for its health and for its
   // unhealthy targets (SPEC-0003, P11; SPEC-0013, P2).
   | "check-machines"
+  // The Clusters of the namespaces of the ClusterResourceSets of their page (SPEC-0014, "What the views read", P5):
+  // which of them a set reaches, for its Clusters column, its health and its chip.
+  | "add-on-clusters"
+  // The ClusterResourceSetBindings as the context of the ClusterResourceSets of their page (SPEC-0014, P5, P6): what
+  // each set applied, for its Clusters column, its health and its chip.
+  | "add-on-bindings"
   // The Clusters and the Machines of the page of the providers (SPEC-0016, P13): the Clusters that each provider serves,
   // the Machines for those of the bootstrap providers alone.
   | "provider-clusters"
@@ -763,6 +769,8 @@ const FEEDS_WORDS: Record<
     | "claim-machines"
     | "claim-addresses"
     | "claim-pools"
+    | "add-on-clusters"
+    | "add-on-bindings"
     | "provider-clusters"
     | "provider-machines"
     | "events"
@@ -861,6 +869,11 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the Address column of the ${noun} of those namespaces reads N/A, and the page cannot tell which addresses of those namespaces have no claim.`;
     case "claim-pools":
       return `Until they can be read, the pools of this kind that the ${noun} of those namespaces name are text, and the Status column does not say whether one is ready.`;
+    // SPEC-0014, "The states that are not the happy one", Restricted: the Clusters column, and the health of P6.
+    case "add-on-clusters":
+      return `Until they can be read, the Clusters column of the ${noun} of those namespaces reads N/A, and a resource missing or not applied counts in every Cluster that a binding names.`;
+    case "add-on-bindings":
+      return `Until they can be read, the Clusters column of the ${noun} of those namespaces reads N/A, and their health rests on ResourcesApplied alone.`;
     case "provider-clusters":
       return "Until they can be read, the Clusters that each provider serves are not counted.";
     case "provider-machines":

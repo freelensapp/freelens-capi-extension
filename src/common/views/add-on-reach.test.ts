@@ -1,7 +1,8 @@
 // Which Clusters a ClusterResourceSet reaches (SPEC-0014, P5; "Tests", "Unit"): `reachOf` for every ClusterResourceSet
 // of `add-on-states` on each of its three Clusters, by a table written by hand; a Cluster that is deleting, one of
 // another namespace, and one known by its name alone; and the bindings as the status model takes them, with a Cluster
-// that is gone when the Clusters were read and when they were not (P6).
+// that is gone when the Clusters were read and when they were not (P6). And the Clusters that a set is of (P5), from
+// what was read of the Clusters and of the bindings.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -10,7 +11,7 @@ import {
   ADD_ON_SETS,
   addOnObjects,
 } from "../../../integration/__tests__/add-on-objects";
-import { bindingInputsOf, reachOf } from "./add-on-reach";
+import { bindingInputsOf, boundClusterOf, clustersOfSet, reachOf } from "./add-on-reach";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ClusterObject, ClusterResourceSetBindingObject, KubeObjectData } from "../status/index";
@@ -139,5 +140,131 @@ describe("the bindings of a ClusterResourceSet, as the status model takes them (
 
     expect(bindings[0].metadata.namespace).toBe(ADD_ON_NAMESPACE);
     expect(inputs).toEqual([{ binding: bindings[0], reached: false }]);
+  });
+});
+
+describe("the Clusters that a ClusterResourceSet is of (SPEC-0014, P5)", () => {
+  const { a, b, c } = ADD_ON_CLUSTERS;
+  const names = [a, b, c];
+  const bindings = names.map(bindingOf);
+  const clusters = names.map(clusterOf);
+
+  // Each Cluster by its name, whether it is there, whether it is reached, and the states that its binding records.
+  function wordsIn(
+    set: KubeObjectData,
+    {
+      given = clusters,
+      bound = bindings,
+      read = true,
+    }: Partial<Record<"given", ClusterObject[]>> & {
+      bound?: ClusterResourceSetBindingObject[];
+      read?: boolean;
+    } = {},
+  ) {
+    return clustersOfSet(set, given, bound, read).map(({ name, object, reached, recorded }) => {
+      if (object !== undefined) expect(object.metadata.name).toBe(name);
+      return [
+        name,
+        object === undefined ? "no object" : "object",
+        reached,
+        recorded?.resources.map((resource) => resource.state),
+      ];
+    });
+  }
+
+  it("are those that it reaches with what their binding records, one with no entry too", () => {
+    expect(wordsIn(setOf("missing"))).toEqual([
+      [a, "object", true, ["applied", "missing"]],
+      [b, "object", true, ["applied", "missing"]],
+    ]);
+    expect(wordsIn(setOf("paused"))).toEqual([[a, "object", true, undefined]]);
+    expect(wordsIn(setOf("complete"), { bound: [] })).toEqual([
+      [a, "object", true, undefined],
+      [b, "object", true, undefined],
+    ]);
+  });
+
+  it("are, after them, one that it no longer selects and whose binding holds an entry", () => {
+    expect(wordsIn(setOf("stale"))).toEqual([
+      [a, "object", true, ["applied"]],
+      [c, "object", false, ["missing", "no longer named"]],
+    ]);
+  });
+
+  it("are, not reached, one that is deleting and one that is gone, while their bindings hold an entry", () => {
+    const deleting = withMetadata(clusters[0], { deletionTimestamp: "2025-12-31T23:59:50Z" });
+
+    expect(wordsIn(setOf("complete"), { given: [deleting, clusters[1]] })).toEqual([
+      [b, "object", true, ["applied", "applied"]],
+      [a, "object", false, ["applied", "applied"]],
+    ]);
+    expect(wordsIn(setOf("complete"), { given: [clusters[1]] })).toEqual([
+      [b, "object", true, ["applied", "applied"]],
+      [a, "no object", false, ["applied", "applied"]],
+    ]);
+    // With no entry, a Cluster that is deleting is none of its Clusters.
+    expect(wordsIn(setOf("paused"), { given: [deleting] })).toEqual([]);
+  });
+
+  it("are none of another namespace, neither by a Cluster nor by a binding", () => {
+    const elsewhere = { namespace: "another-namespace" };
+
+    expect(
+      wordsIn(setOf("complete"), {
+        given: [withMetadata(clusters[0], elsewhere)],
+        bound: [withMetadata(bindings[1], elsewhere)],
+      }),
+    ).toEqual([]);
+  });
+
+  it("are, with the Clusters not read, those that a binding names, of which it is not said whether it reaches them", () => {
+    expect(wordsIn(setOf("stale"), { given: [], read: false })).toEqual([
+      [a, "no object", undefined, ["applied"]],
+      [c, "no object", undefined, ["missing", "no longer named"]],
+    ]);
+    expect(wordsIn(setOf("paused"), { given: [], read: false })).toEqual([]);
+  });
+
+  it("are none for an empty selector and no entry", () => {
+    expect(wordsIn(setOf("no-selector"))).toEqual([]);
+  });
+
+  it("come by name in each of the two groups, whatever the order of the objects", () => {
+    // A copy of the Cluster and of the binding of a, by the names given: reached with its labels, not reached with none.
+    const copies = (["y", "x", "w", "v"] as const).map((name) => ({
+      cluster: withMetadata(clusters[0], { name, ...(name === "x" || name === "v" ? { labels: {} } : {}) }),
+      binding: { ...bindings[0], spec: { ...bindings[0].spec, clusterName: name } },
+    }));
+
+    expect(
+      wordsIn(setOf("complete"), {
+        given: copies.map(({ cluster }) => cluster),
+        bound: copies.map(({ binding }) => binding),
+      }).map(([name, , reached]) => [name, reached]),
+    ).toEqual([
+      ["w", true],
+      ["y", true],
+      ["v", false],
+      ["x", false],
+    ]);
+  });
+
+  it("are found by spec.clusterName of the binding, not by its own name", () => {
+    const renamed = withMetadata(bindings[0], { name: "a-binding" });
+
+    expect(boundClusterOf(renamed)).toBe(a);
+    expect(wordsIn(setOf("deleting"), { bound: [renamed] })).toEqual([[a, "object", true, ["applied"]]]);
+  });
+
+  it("keep what the others record when one binding cannot be read", () => {
+    const entry = { clusterResourceSetName: "complete", resources: "none" };
+    const broken = { ...bindings[0], spec: { clusterName: a, bindings: [entry] } };
+
+    expect(
+      wordsIn(setOf("complete"), { bound: [broken as unknown as ClusterResourceSetBindingObject, bindings[1]] }),
+    ).toEqual([
+      [a, "object", true, undefined],
+      [b, "object", true, ["applied", "applied"]],
+    ]);
   });
 });

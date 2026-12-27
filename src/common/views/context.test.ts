@@ -1,5 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it, vi } from "vitest";
+import {
+  ADD_ON_CLUSTERS,
+  ADD_ON_NAMESPACE,
+  ADD_ON_SETS,
+  addOnObjects,
+} from "../../../integration/__tests__/add-on-objects";
 import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
 import {
   operatorObject,
@@ -19,6 +25,7 @@ import {
   clusterContextOf,
   clusterObjectsOf,
   clusterPartsOf,
+  clusterResourceSetRowOf,
   clusterRowOf,
   contextKeyOf,
   contextVersions,
@@ -41,6 +48,7 @@ import { NO_READS, reduceReads } from "./read-state";
 import { classReferenceOf, definitionOf } from "./references";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { IpamKind, IpamOptions } from "../../../test/view-sources";
 import type {
   ClusterClassObject,
@@ -3205,4 +3213,188 @@ describe("the row of a MachineHealthCheck of its own list (SPEC-0013, P2, P13; S
 
     expect(new StatusMemo().healthCheck(cluster, { now: CAPTURE }, "key")).toBeUndefined();
   });
+});
+
+describe("the row of a ClusterResourceSet of its own list (SPEC-0014, P2, P5, P6, What the views read)", () => {
+  const CLUSTER = "cluster.x-k8s.io/Cluster";
+  const BINDING = "addons.cluster.x-k8s.io/ClusterResourceSetBinding";
+  const REFUSED = [{ refused: true, message: "forbidden" }];
+  const { a, b, c } = ADD_ON_CLUSTERS;
+
+  const everyObject = () => hostObjects(addOnObjects()) as unknown as KubeObjectData[];
+
+  // What the page of the ClusterResourceSets gives the context for these objects.
+  function pageObjects(objects: readonly KubeObjectData[], options: TreeSourceOptions = {}): ContextObjects {
+    const { clusters, objects: read } = treeSourceOf(objects, {
+      cluster: { namespace: ADD_ON_NAMESPACE, name: a },
+      providers: READ_NO_DEPLOYMENT,
+      ...options,
+    });
+    const { tree, ...others } = read;
+
+    if (tree === undefined) throw new Error("no kinds of the add-ons");
+    return {
+      ...others,
+      clusters,
+      addOns: { sets: tree.clusterResourceSets, bindings: tree.clusterResourceSetBindings },
+    };
+  }
+
+  function rowOf(
+    name: string,
+    options: TreeSourceOptions = {},
+    objects: readonly KubeObjectData[] = everyObject(),
+    memo = new StatusMemo(),
+  ) {
+    const index = indexContext(pageObjects(objects, options));
+    const set = index.objects.addOns?.sets.items.find((each) => each.metadata.name === name);
+
+    if (set === undefined) throw new Error(`no ClusterResourceSet ${name}`);
+    return clusterResourceSetRowOf(index, set, CAPTURE, memo);
+  }
+
+  // The health of each set, and the Clusters that it is of, those that it no longer reaches with a mark.
+  const EXPECTED: Readonly<Record<(typeof ADD_ON_SETS)[number], readonly [string, readonly string[]]>> = {
+    complete: ["Healthy", [a, b]],
+    missing: ["Degraded", [a, b]],
+    "apply-failed": ["Unhealthy", [a, b]],
+    unreadable: ["Unknown", [a, b]],
+    "wrong-type": ["Unhealthy", [a]],
+    "read-failed": ["Unhealthy", [a]],
+    unreachable: ["Unhealthy", [b]],
+    "left-behind": ["Unhealthy", []],
+    stale: ["Healthy", [a, `${c}, not reached`]],
+    "no-selector": ["Unknown", []],
+    paused: ["Unknown", [a]],
+    reconcile: ["Healthy", [a, b]],
+    deleting: ["none", [a]],
+  };
+
+  it.each(ADD_ON_SETS)("gives %s its health and its Clusters", (name) => {
+    const row = rowOf(name);
+
+    expect(row.set.metadata.name).toBe(name);
+    expect([
+      row.status.health.health,
+      row.clusters.map((cluster) => (cluster.reached ? cluster.name : `${cluster.name}, not reached`)),
+    ]).toEqual(EXPECTED[name]);
+    expect(row).toMatchObject({ pending: false, clustersRead: "given", bindingsRead: "given" });
+    expect(row.controllersReadOnce).toBeUndefined();
+  });
+
+  it("gives the model the bindings, each with its Cluster and with whether the set reaches it, and no Cluster of its own", () => {
+    const objects = everyObject();
+    const row = rowOf("stale", {}, objects);
+    const of = (kind: string, name: string) =>
+      objects.find((object) => object.kind === kind && object.metadata.name === name) as never;
+    const bound = (name: string, reached: boolean) => ({
+      binding: of("ClusterResourceSetBinding", name),
+      cluster: of("Cluster", name),
+      reached,
+    });
+
+    expect(row.status).toEqual(
+      statusOf(row.set, {
+        now: CAPTURE,
+        healthChecks: [],
+        controllers: {},
+        bindings: [bound(a, true), bound(b, false), bound(c, false)],
+      }),
+    );
+    expect(row.inputs.cluster).toBe("not-read");
+    // The model notes no input as not given: neither the bindings nor a Cluster.
+    expect(row.status.notes.filter((note) => note.code === "input-not-given")).toEqual([]);
+  });
+
+  it("is pending while the Clusters, the bindings or the read of the providers loads", () => {
+    const loading = providersOf(source("deployments", [], { state: "pending" }));
+
+    expect(rowOf("complete", { pending: [CLUSTER] })).toMatchObject({ pending: true, clustersRead: "pending" });
+    expect(rowOf("complete", { pending: [BINDING] })).toMatchObject({
+      pending: true,
+      bindingsRead: "pending",
+      clusters: [
+        { name: a, reached: true, recorded: undefined },
+        { name: b, reached: true, recorded: undefined },
+      ],
+    });
+    expect(rowOf("complete", { providers: loading })).toMatchObject({
+      pending: true,
+      clustersRead: "given",
+      bindingsRead: "given",
+    });
+  });
+
+  it("rests on ResourcesApplied alone with the bindings refused, which the model notes, never as if there were none", () => {
+    const row = rowOf("missing", { failures: { [BINDING]: REFUSED } });
+
+    expect(row).toMatchObject({ pending: false, bindingsRead: "held", status: { health: { health: "Healthy" } } });
+    expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "bindings" });
+    expect(rowOf("no-selector", { failures: { [BINDING]: REFUSED } }).status.notes).not.toContainEqual({
+      code: "applied-to-no-cluster",
+    });
+    expect(rowOf("missing", { notServed: [BINDING] }).bindingsRead).toBe("not-served");
+  });
+
+  it("counts a resource missing in every Cluster that a binding names with the Clusters refused", () => {
+    // The set that is Healthy because the Cluster with a resource missing is not reached.
+    const row = rowOf("stale", { failures: { [CLUSTER]: REFUSED } });
+
+    expect(row).toMatchObject({
+      pending: false,
+      clustersRead: "held",
+      status: { health: { health: "Degraded", issues: [{ cluster: c, state: "missing" }] } },
+      clusters: [
+        { name: a, object: undefined, reached: undefined },
+        { name: c, object: undefined, reached: undefined },
+      ],
+    });
+  });
+
+  it("is of no Cluster when neither kind was read", () => {
+    expect(rowOf("complete", { failures: { [CLUSTER]: REFUSED, [BINDING]: REFUSED } }).clusters).toEqual([]);
+  });
+
+  it("keeps its result while nothing changes, and computes it again when a Cluster changes its labels", () => {
+    const memo = new StatusMemo();
+    const objects = everyObject();
+
+    expect(rowOf("missing", {}, objects, memo).status.health.health).toBe("Degraded");
+    expect(rowOf("missing", {}, objects, memo).status.health.health).toBe("Degraded");
+    expect(memo.computed).toBe(1);
+
+    const unlabelled = objects.map((object) =>
+      object.kind === "Cluster" ? withMetadata(object, { labels: {}, resourceVersion: "2" }) : object,
+    );
+
+    expect(rowOf("missing", {}, unlabelled, memo).status.health.health).toBe("Healthy");
+    expect(memo.computed).toBe(2);
+  });
+
+  it("holds an index of the Clusters and of the bindings by namespace only for a view that gives them", () => {
+    const { addOns: _, ...objects } = pageObjects(everyObject());
+    const index = indexContext(pageObjects(everyObject())).addOns;
+
+    expect(indexContext(objects).addOns).toBeUndefined();
+    expect([...(index?.clusters ?? [])].map(([namespace, items]) => [namespace, names(items)])).toEqual([
+      [ADD_ON_NAMESPACE, [a, b, c]],
+    ]);
+    expect([...(index?.bindings ?? [])].map(([namespace, items]) => [namespace, names(items)])).toEqual([
+      [ADD_ON_NAMESPACE, [a, b, c]],
+    ]);
+  });
+
+  it.each(["Cluster", "ClusterResourceSet", "ClusterResourceSetBinding"])(
+    "changes the version of the indexes with a %s",
+    (kind) => {
+      const objects = everyObject();
+      const version = (given: readonly KubeObjectData[]) => contextVersions(pageObjects(given));
+      const change = objects.map((object) =>
+        object.kind === kind ? withMetadata(object, { resourceVersion: "2" }) : object,
+      );
+
+      expect(version([...objects])).toBe(version(objects));
+      expect(version(change)).not.toBe(version(objects));
+    },
+  );
 });

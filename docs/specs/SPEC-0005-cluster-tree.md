@@ -4212,3 +4212,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   health of a check rests on, in its row, comes from the function that gives it
   to the Status section of its details, `targetsBasisText` of
   `src/common/views/health-check-cells.ts`, with the same words as before.
+- Amended by SPEC-0014, in its second pull request, for P6, "The models": the
+  model of a ClusterResourceSet is in a module of its own,
+  `src/renderer/api/cluster-resource-set/cluster-resource-set-v1beta2.ts`, and
+  in `customResources`, since the kind has a page now. The tree takes it from
+  there and reads what it read, and `context-models.ts` keeps the
+  ClusterResourceSetBinding, which has no page (SPEC-0014, P1, P2).

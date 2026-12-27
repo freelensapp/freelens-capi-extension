@@ -8,10 +8,17 @@
 // the binding of the Cluster holds for it, which nothing removes when it no longer selects the Cluster (fact 10). A
 // ClusterResourceSet is of a Cluster when either is so (SPEC-0005, P7).
 
+import { appliedToClustersOf } from "../status/index";
 import { selectorSelects } from "./label-selector";
 import { fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 
-import type { BindingInput, ClusterObject, ClusterResourceSetBindingObject, KubeObjectData } from "../status/index";
+import type {
+  AppliedToCluster,
+  BindingInput,
+  ClusterObject,
+  ClusterResourceSetBindingObject,
+  KubeObjectData,
+} from "../status/index";
 import type { Fields } from "./objects";
 
 export interface AddOnReach {
@@ -47,6 +54,28 @@ export function reachOf(
   };
 }
 
+// The name of the Cluster of a binding, which its `spec.clusterName` gives and its own name need not (fact 4).
+export function boundClusterOf(binding: ClusterResourceSetBindingObject): string | undefined {
+  return textOf(fieldsOf(binding.spec)?.clusterName);
+}
+
+// The objects of a namespace by a name that each gives, the first of each name, so that no caller looks through the
+// list once for each other object.
+function byNameIn<T extends KubeObjectData>(
+  namespace: string | undefined,
+  objects: readonly T[],
+  name: (object: T) => string | undefined,
+): Map<string, T> {
+  const found = new Map<string, T>();
+
+  for (const object of objects) {
+    const of = namespaceOf(object) === namespace ? name(object) : undefined;
+
+    if (of !== undefined && !found.has(of)) found.set(of, object);
+  }
+  return found;
+}
+
 // The bindings of the namespace of a ClusterResourceSet as the status model takes them, each with its Cluster and with
 // whether the ClusterResourceSet reaches it now: `false` when no Cluster has the name and the Clusters were read, and
 // not said when they were not (SPEC-0014, P6).
@@ -57,14 +86,64 @@ export function bindingInputsOf(
   clustersRead: boolean,
 ): readonly BindingInput[] {
   const namespace = namespaceOf(set);
+  const byName = byNameIn(namespace, clusters, nameOf);
 
   return bindings
     .filter((binding) => namespaceOf(binding) === namespace)
     .map((binding) => {
-      const name = textOf(fieldsOf(binding.spec)?.clusterName);
-      const cluster = clusters.find((item) => namespaceOf(item) === namespace && nameOf(item) === name);
+      const cluster = byName.get(boundClusterOf(binding) ?? "");
 
       if (cluster !== undefined) return { binding, cluster, reached: reachOf(set, cluster, binding).reached };
       return clustersRead ? { binding, reached: false } : { binding };
     });
+}
+
+// A Cluster that a ClusterResourceSet is of (SPEC-0014, P5).
+export interface AddOnCluster {
+  readonly name: string;
+  // The Cluster itself; undefined when no Cluster has the name, or when the Clusters were not read.
+  readonly object: ClusterObject | undefined;
+  // Whether the ClusterResourceSet reaches it now; undefined when the Clusters were not read.
+  readonly reached: boolean | undefined;
+  // What its binding records for the ClusterResourceSet; undefined with no entry, or with the bindings not read.
+  readonly recorded: AppliedToCluster | undefined;
+}
+
+// Every Cluster that a ClusterResourceSet is of, by name: those that it reaches now, then those that a binding still
+// names and that it no longer reaches. The Clusters and the bindings are those of its namespace.
+export function clustersOfSet(
+  set: KubeObjectData,
+  clusters: readonly ClusterObject[],
+  bindings: readonly ClusterResourceSetBindingObject[],
+  clustersRead: boolean,
+): readonly AddOnCluster[] {
+  const namespace = namespaceOf(set);
+  const clusterByName = byNameIn(namespace, clustersRead ? clusters : [], nameOf);
+  const bindingByName = byNameIn(namespace, bindings, boundClusterOf);
+
+  return [...new Set([...clusterByName.keys(), ...bindingByName.keys()])]
+    .flatMap((name): AddOnCluster[] => {
+      const object = clusterByName.get(name);
+      const binding = bindingByName.get(name);
+      const { reached, entry } = reachOf(set, object ?? name, binding);
+
+      if (reached !== true && entry === undefined) return [];
+      return [
+        {
+          name,
+          object,
+          // No Cluster has the name: the set reaches none, when the Clusters were read.
+          reached: object === undefined && clustersRead ? false : reached,
+          // One binding at a time, so that one that cannot be read says nothing of the other Clusters.
+          recorded:
+            binding === undefined || entry === undefined
+              ? undefined
+              : appliedToClustersOf(set, [{ binding, reached }])?.[0],
+        },
+      ];
+    })
+    .sort(
+      (one, other) =>
+        Number(other.reached === true) - Number(one.reached === true) || one.name.localeCompare(other.name),
+    );
 }

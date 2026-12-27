@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import {
+  ADD_ON_CLUSTERS,
+  ADD_ON_NAMESPACE,
+  ADD_ON_SETS,
+  addOnObjects,
+} from "../../../integration/__tests__/add-on-objects";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import {
@@ -19,6 +25,7 @@ import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
   clusterClassRowOf,
+  clusterResourceSetRowOf,
   controlPlaneRowOf,
   healthCheckRowOf,
   indexContext,
@@ -33,6 +40,7 @@ import { replicasSetBy } from "./control-plane-cells";
 import { machineKindOf } from "./machine-pool-cells";
 import {
   clusterClassStatusSection,
+  clusterResourceSetStatusSection,
   controlPlaneStatusSection,
   controlPlaneTemplateActivities,
   healthCheckStatusSection,
@@ -2331,6 +2339,97 @@ describe("the Status section of an IPAddressClaim, from its row (SPEC-0015, P7, 
     expect(deleting.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
     expect(deleting.summary).toMatchObject({ type: "Ready", status: "True" });
     expect(paused.activities.map((activity) => [activity.name, activity.pause])).toContainEqual(["Paused", "cluster"]);
+  });
+});
+
+describe("the Status section of a ClusterResourceSet, from its row (SPEC-0014, The details of a ClusterResourceSet, 2)", () => {
+  // The note of the model on the controllers, of which the read of the providers holds no Deployment here.
+  const CONTROLLER = "The availability of the controller of cluster-api is not known.";
+
+  function sectionOf(name: string, options: TreeSourceOptions = {}) {
+    const { clusters, objects: read } = treeSourceOf(addOnObjects() as unknown as KubeObjectData[], {
+      cluster: { namespace: ADD_ON_NAMESPACE, name: ADD_ON_CLUSTERS.a },
+      providers: READ_NO_DEPLOYMENT,
+      ...options,
+    });
+    const { tree, ...others } = read;
+
+    if (tree === undefined) throw new Error("no kinds of the add-ons");
+
+    const sets = tree.clusterResourceSets;
+    const index = indexContext({ ...others, clusters, addOns: { sets, bindings: tree.clusterResourceSetBindings } });
+    const set = sets.items.find((each) => each.metadata.name === name);
+
+    if (set === undefined) throw new Error(`no ClusterResourceSet ${name}`);
+    return clusterResourceSetStatusSection(clusterResourceSetRowOf(index, set, CAPTURE, new StatusMemo()));
+  }
+
+  it("says that the health rests on ResourcesApplied, with the condition as the summary, and gives no phase", () => {
+    const section = sectionOf("apply-failed");
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark?.word).toBe("Unhealthy");
+    expect(section.restsOn).toEqual({ text: "ResourcesApplied: False", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "ResourcesApplied", status: "False", reason: "NotApplied" });
+    expect(section.summary?.lines.map((line) => line.text)).toEqual([
+      "Failed to apply ClusterResourceSet resources to Cluster",
+    ]);
+    expect(section.phase).toBeUndefined();
+    expect(sectionOf("complete")).toMatchObject({
+      health: { mark: { word: "Healthy" } },
+      restsOn: { text: "ResourcesApplied: True" },
+      issues: [],
+      notes: [CONTROLLER],
+    });
+  });
+
+  it("gives a Degraded set each resource that is missing, Cluster by Cluster", () => {
+    const section = sectionOf("missing");
+    const missing = { form: "resource", kind: "ConfigMap", name: "storage-manifests", state: "missing" };
+
+    expect(section.health.mark?.word).toBe("Degraded");
+    expect(section.restsOn.text).toBe("ResourcesApplied: True");
+    expect(section.issues).toEqual([
+      { ...missing, cluster: ADD_ON_CLUSTERS.a },
+      { ...missing, cluster: ADD_ON_CLUSTERS.b },
+    ]);
+  });
+
+  it("gives a deleting set no health, and keeps its ResourcesApplied as the summary", () => {
+    const section = sectionOf("deleting");
+
+    expect([section.health.none, section.restsOn.text]).toEqual(["deleting", "N/A"]);
+    expect(section.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
+    expect(section.summary).toMatchObject({ type: "ResourcesApplied", status: "True" });
+  });
+
+  it("says that ResourcesApplied is not written yet, that a set applied to no Cluster, and that a pause is its own", () => {
+    const section = sectionOf("paused");
+
+    expect([section.health.mark?.word, section.restsOn.text, section.summary]).toEqual([
+      "Unknown",
+      "ResourcesApplied, not written yet",
+      undefined,
+    ]);
+    expect(section.notes).toEqual(["This ClusterResourceSet applied to no Cluster.", CONTROLLER]);
+    expect(section.activities.map((activity) => [activity.name, activity.pause])).toEqual([["Paused", "own"]]);
+  });
+
+  it("is pending while the Clusters load, and notes the bindings that were refused", () => {
+    const binding = "addons.cluster.x-k8s.io/ClusterResourceSetBinding";
+
+    expect(sectionOf("missing", { pending: ["cluster.x-k8s.io/Cluster"] }).pending).toBe(true);
+    expect(sectionOf("missing", { failures: { [binding]: [REFUSED] } }).notes).toEqual([
+      "Not read, so not given to the status model: its ClusterResourceSetBindings.",
+      CONTROLLER,
+    ]);
+  });
+
+  it.each(ADD_ON_SETS)("of %s holds neither a hash nor the message of its deprecated condition", (name) => {
+    const text = JSON.stringify(sectionOf(name));
+
+    expect(text).not.toContain("never-shown");
+    expect(text).not.toContain("sha256");
   });
 });
 

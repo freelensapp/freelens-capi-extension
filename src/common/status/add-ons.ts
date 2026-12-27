@@ -41,7 +41,7 @@ import type {
   RecordedResource,
   RecordedState,
 } from "./health";
-import type { BindingInput } from "./types";
+import type { BindingInput, KubeObjectData } from "./types";
 
 interface Resource {
   readonly kind: string;
@@ -71,8 +71,8 @@ function resourceOf(fields: Fields): Resource | Unreadable {
   return typeof kind === "string" && typeof name === "string" ? { kind, name } : UNREADABLE;
 }
 
-function resourcesOf(input: HealthInput): readonly Resource[] | Unreadable {
-  const entries = readEntries(fieldOf(input.spec, "resources"));
+function resourcesOf(spec: Fields | undefined): readonly Resource[] | Unreadable {
+  const entries = readEntries(fieldOf(spec, "resources"));
   const resources = entries === UNREADABLE ? [] : entries.map(resourceOf);
 
   return entries === UNREADABLE || resources.includes(UNREADABLE) ? UNREADABLE : (resources as Resource[]);
@@ -157,11 +157,40 @@ const ISSUE_STATES: Readonly<Record<RecordedState, "not applied" | "missing" | u
   "no longer named": undefined,
 };
 
+// What each binding records for the ClusterResourceSet of a name, those that hold no entry for it left out.
+function recordedIn(
+  bindings: readonly BindingInput[],
+  owner: string | undefined,
+  resources: readonly Resource[],
+): readonly AppliedToCluster[] | Unreadable {
+  const clusters: AppliedToCluster[] = [];
+
+  for (const binding of bindings) {
+    const applied = owner === undefined ? undefined : appliedTo(binding, owner, resources);
+
+    if (applied === UNREADABLE) return UNREADABLE;
+    if (applied !== undefined) clusters.push(applied);
+  }
+  return clusters;
+}
+
+// What each binding records for a ClusterResourceSet, whatever its health is: a deleting one has none, and its Clusters
+// are still counted (SPEC-0014, P2, P5). Undefined when a field that says it cannot be read.
+export function appliedToClustersOf(
+  set: KubeObjectData,
+  bindings: readonly BindingInput[],
+): readonly AppliedToCluster[] | undefined {
+  const spec = readFields(set.spec);
+  const resources = spec === UNREADABLE ? UNREADABLE : resourcesOf(spec);
+  const clusters = resources === UNREADABLE ? UNREADABLE : recordedIn(bindings, identityOf(set).name, resources);
+
+  return clusters === UNREADABLE ? undefined : clusters;
+}
+
 function clusterResourceSetHealth(input: HealthInput): HealthOutcome {
   const condition = conditionOf(input.conditions, "ResourcesApplied");
-  const resources = resourcesOf(input);
+  const resources = resourcesOf(input.spec);
   const bindings = input.context.bindings;
-  const owner = identityOf(input.object).name;
 
   if (resources === UNREADABLE) {
     return { health: unknownHealth(), notes: [{ code: "field-unreadable", field: "spec.resources" }] };
@@ -175,15 +204,10 @@ function clusterResourceSetHealth(input: HealthInput): HealthOutcome {
     };
   }
 
-  const clusters: AppliedToCluster[] = [];
+  const clusters = recordedIn(bindings, identityOf(input.object).name, resources);
 
-  for (const binding of bindings) {
-    const applied = owner === undefined ? undefined : appliedTo(binding, owner, resources);
-
-    if (applied === UNREADABLE) {
-      return { health: unknownHealth(), notes: [{ code: "field-unreadable", field: "bindings.spec.bindings" }] };
-    }
-    if (applied !== undefined) clusters.push(applied);
+  if (clusters === UNREADABLE) {
+    return { health: unknownHealth(), notes: [{ code: "field-unreadable", field: "bindings.spec.bindings" }] };
   }
 
   const restsOn: HealthBasis = { form: "bindings", condition, clusters };

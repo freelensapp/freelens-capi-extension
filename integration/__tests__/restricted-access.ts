@@ -259,6 +259,14 @@ export const CLUSTER_CLASSES_PAGE_KINDS: readonly Kind[] = [
   ...CLASS_TEMPLATE_KINDS,
 ];
 
+// What the page of the ClusterResourceSets reads (SPEC-0014, "What the views read"): the ClusterResourceSets, their
+// bindings and the Clusters. Never a Secret or a ConfigMap that a set names, nor a definition by its name. Its cases leave
+// out the refusals of these alone, as those of the page of the Machines do.
+export const CLUSTER_RESOURCE_SETS_PAGE_KINDS: readonly Kind[] = [
+  ...TREE_KINDS.filter((kind) => ["clusterresourcesets", "clusterresourcesetbindings"].includes(kind.plural)),
+  ...PAGE_KINDS.filter((kind) => kind.plural === "clusters"),
+];
+
 // The path of the list of the definitions, which the host makes as the frame of a cluster starts.
 export const DEFINITIONS_PATH = "/apis/apiextensions.k8s.io/v1/customresourcedefinitions";
 
@@ -484,14 +492,41 @@ export const EVENTS_ACCESSES: Readonly<Record<"refused" | "unwatched", Access>> 
   },
 };
 
-// An access of a case of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses or of the
-// events with nothing that the case counts on refused: no kind, the definitions listed when it lists them and every one
-// that a view reads by its name otherwise, so that a frame that may not list them stays so, and the read of the
-// providers granted in the namespaces that the case reads, that of `healthy` unless they are given. With
-// TEST_PLANT_MACHINES_GRANTED each case of the first page takes it in the place of its own, with
+// The namespaces of the cases of the page of the ClusterResourceSets: that of `healthy`, where each case refuses what it
+// names, and that of `paused`, which hold one ClusterResourceSet each, applied to its Cluster (SPEC-0014, "In Freelens",
+// case 3).
+export const CLUSTER_RESOURCE_SET_NAMESPACES: readonly string[] = statesOf(["healthy", "paused"]).map(
+  (state) => state.namespace,
+);
+
+// The accesses of the cases of the page of the ClusterResourceSets: case 31, the bindings refused in the namespace of
+// `healthy`; case 32, the Clusters; and case 33, the ClusterResourceSets there, then in both namespaces.
+export const CLUSTER_RESOURCE_SETS_ACCESSES: Readonly<
+  Record<"bindingsRefused" | "clustersRefused" | "setsRefused" | "setsRefusedInBoth", Access>
+> = {
+  bindingsRefused: {
+    scope: "namespaces",
+    refused: refusedInHealthy(["clusterresourcesetbindings"]),
+    definitions: "list",
+  },
+  clustersRefused: { scope: "namespaces", refused: refusedInHealthy(["clusters"]), definitions: "list" },
+  setsRefused: { scope: "namespaces", refused: refusedInHealthy(["clusterresourcesets"]), definitions: "list" },
+  setsRefusedInBoth: {
+    scope: "namespaces",
+    refused: CLUSTER_RESOURCE_SET_NAMESPACES.map((namespace) => ({ plural: "clusterresourcesets", namespace })),
+    definitions: "list",
+  },
+};
+
+// An access of a case of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses, of that of
+// the ClusterResourceSets or of the events with nothing that the case counts on refused: no kind, the definitions listed
+// when it lists them and every one that a view reads by its name otherwise, so that a frame that may not list them stays
+// so, and the read of the providers granted in the namespaces that the case reads, that of `healthy` unless they are
+// given. With TEST_PLANT_MACHINES_GRANTED each case of the first page takes it in the place of its own, with
 // TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the
-// third that refuses something, and with TEST_PLANT_EVENTS_GRANTED that of the events, so that its first check of what
-// a refusal shows fails with its words: the planted run of the checks of those cases.
+// third that refuses something, with TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each case of the fourth, and with
+// TEST_PLANT_EVENTS_GRANTED that of the events, so that its first check of what a refusal shows fails with its words: the
+// planted run of the checks of those cases.
 export function grantedWhole(access: Access, namespaces: readonly string[] = [HEALTHY_NAMESPACE]): Access {
   return {
     scope: "namespaces",

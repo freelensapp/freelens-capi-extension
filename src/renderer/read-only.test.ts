@@ -683,6 +683,48 @@ const HEALTH_CHECK_READS: readonly ModulePart[] = [
 
 const UNREAD_BY_HEALTH_CHECKS = /\b(?:Secret|Node|Pod)s?\b|["'`](?:secrets|nodes|pods)\b|\btemplateRef\b/;
 
+// The same rule for the page of the ClusterResourceSets (SPEC-0014, "Safety"): the page, what it takes of
+// `kind-list.tsx`, its drawer with the shell that it takes, its model, its cells, what tells the Clusters of a set and the
+// sets of a Cluster, and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a list and
+// follow no reference of a Machine or of a pool of Machines; and they read no Secret and no ConfigMap, whose kinds are
+// words of the spec of a set and never a store or an API, and no MachineHealthCheck. None of them reads the hash of a
+// binding, which no view shows (SPEC-0014, "Safety"). The stores themselves are proved by behaviour, in
+// `reads/page-stores.test.ts` and `pages/cluster-resource-sets-page-v1beta2.test.tsx`.
+const CLUSTER_RESOURCE_SET_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "cluster-resource-sets-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "details", "cluster-resource-set-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "api", "cluster-resource-set", "cluster-resource-set-v1beta2.ts"),
+    references: false,
+  },
+  { module: join("common", "views", "cluster-resource-set-cells.ts"), references: false },
+  { module: join("common", "views", "add-on-reach.ts"), references: false },
+  { module: join("common", "views", "add-on-filter.ts"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function clusterResourceSetPageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
+const UNREAD_BY_CLUSTER_RESOURCE_SETS = new RegExp(
+  [
+    "\\bMachineHealthCheck(?:Store)?\\b",
+    // A store or an API of the content, by the class of the host, by a store of it, or by its plural.
+    "\\bK8sApi\\s*\\??\\.\\s*(?:[Ss]ecret|[Cc]onfigMap)\\w*",
+    "\\b(?:secrets?|configMaps?)(?:Store|Api)\\b",
+    "\\b(?:Secret|ConfigMap)(?:Store|Api)\\b",
+    "\\b(?:storeOfModel|modelKind|getApi|getApiByKind|getStore)\\s*\\(\\s*[\"'`]?(?:Secret|ConfigMap)s?\\b",
+    "[\"'`](?:/api/v1/\\S*)?(?:secrets|configmaps)\\b",
+    // The hash of what was applied.
+    "(?:\\.|\\[\\s*[\"'`])hash\\b",
+    "\\{[^{}]*\\bhash\\b[^{}]*\\}\\s*=(?!=)",
+  ].join("|"),
+);
+
 // The same rule for the page of the providers (SPEC-0016, "The reads"), which reads the Clusters and the Machines for
 // the Clusters that each provider serves: the page, what it takes of `kind-list.tsx`, the parts that it shares with the
 // overview, its drawer with what it takes of the shell of the other kinds, its read and its cells name no KubeadmConfig
@@ -1161,6 +1203,46 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     "check.spec.remediation?.templateRef",
   ])("sees a read that the page of the health checks never makes: %s", (line) =>
     expect(UNREAD_BY_HEALTH_CHECKS.test(line)).toBe(true),
+  );
+
+  it.each(
+    CLUSTER_RESOURCE_SET_READS.map((part) => [
+      part.from === undefined ? part.module : `${part.module}, ${part.from.replace(/^export |\($/g, "")}`,
+      part,
+    ]),
+  )(
+    "are named for a list nowhere in the page of the ClusterResourceSets, and neither are the Secrets, the ConfigMaps and the hash of a binding (SPEC-0014, Safety): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      expect(code).not.toMatch(UNREAD_BY_CLUSTER_RESOURCE_SETS);
+    },
+  );
+
+  it.each([
+    "storeOfModel(MachineHealthCheck)",
+    'store("secrets")',
+    'store("configmaps")',
+    "Renderer.K8sApi.Secret",
+    "Renderer.K8sApi.configMapApi",
+    "Renderer.K8sApi.secretsStore",
+    'getApiByKind("Secret", "v1")',
+    "new ConfigMapStore(api)",
+    'getApi("/api/v1/configmaps")',
+    "resource.hash",
+    'resource["hash"]',
+    "const { hash, name } = resource",
+  ])("sees a read that the page of the ClusterResourceSets never makes: %s", (line) =>
+    expect(UNREAD_BY_CLUSTER_RESOURCE_SETS.test(line)).toBe(true),
+  );
+
+  it.each(["kind: ResourceKind;", 'fields.kind === "ConfigMap"', "`${kind} ${name}`"])(
+    "takes the kind of a resource, a word of the spec of a ClusterResourceSet, for no read: %s",
+    (line) => expect(UNREAD_BY_CLUSTER_RESOURCE_SETS.test(line)).toBe(false),
   );
 
   it.each(PROVIDERS_READS.map((part) => [part.module, part]))(

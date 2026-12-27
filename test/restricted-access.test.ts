@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { expectedClusterResourceSets } from "../integration/__tests__/cluster-resource-sets-checks";
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
 import { EXPECTED_MACHINES } from "../integration/__tests__/machine-expectations";
 import {
@@ -18,6 +19,9 @@ import {
   CLUSTER_CLASS_NAMESPACES,
   CLUSTER_CLASSES_ACCESSES,
   CLUSTER_CLASSES_PAGE_KINDS,
+  CLUSTER_RESOURCE_SET_NAMESPACES,
+  CLUSTER_RESOURCE_SETS_ACCESSES,
+  CLUSTER_RESOURCE_SETS_PAGE_KINDS,
   CLUSTER_TEMPLATE,
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
@@ -237,11 +241,13 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools and of the ClusterClasses among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses and of the ClusterResourceSets among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
     for (const access of [
       ...ACCESSES,
-      ...[MACHINES_ACCESSES, MACHINE_POOLS_ACCESSES, CLUSTER_CLASSES_ACCESSES].flatMap((each) => Object.values(each)),
+      ...[MACHINES_ACCESSES, MACHINE_POOLS_ACCESSES, CLUSTER_CLASSES_ACCESSES, CLUSTER_RESOURCE_SETS_ACCESSES].flatMap(
+        (each) => Object.values(each),
+      ),
     ]) {
       const objects = accessObjects(access);
       const roles = new Map(objectsOfKind(objects, "ClusterRole").map((role) => [role.metadata.name, role.rules]));
@@ -1234,5 +1240,64 @@ describe("the page of the ClusterClasses for the restricted identity (SPEC-0012,
     // With no namespaces given, that of healthy alone, as for the page of the Machines.
     expect(allowsProviders(grantedWhole(providersRefused), DEPLOYMENTS, HEALTHY)).toBe(true);
     expect(allowsProviders(grantedWhole(providersRefused), DEPLOYMENTS, PAUSED)).toBe(false);
+  });
+});
+
+describe("the page of the ClusterResourceSets for the restricted identity (SPEC-0014, What the views read)", () => {
+  const { bindingsRefused, clustersRefused, setsRefused, setsRefusedInBoth } = CLUSTER_RESOURCE_SETS_ACCESSES;
+  const [HEALTHY, PAUSED] = CLUSTER_RESOURCE_SET_NAMESPACES;
+  const ADDONS = "/apis/addons.cluster.x-k8s.io/v1beta2/namespaces";
+  const refusedBy = (access: Access) => refusedLists(access, NAMESPACES, CLUSTER_RESOURCE_SETS_PAGE_KINDS);
+
+  it("reads the ClusterResourceSets, their bindings and the Clusters, each a kind that an access decides, and no Secret, no ConfigMap and no KubeadmConfig", () => {
+    expect(CLUSTER_RESOURCE_SETS_PAGE_KINDS.map((each) => `${each.group}/${each.version}/${each.plural}`)).toEqual([
+      "addons.cluster.x-k8s.io/v1beta2/clusterresourcesets",
+      "addons.cluster.x-k8s.io/v1beta2/clusterresourcesetbindings",
+      "cluster.x-k8s.io/v1beta2/clusters",
+    ]);
+    for (const each of CLUSTER_RESOURCE_SETS_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
+  });
+
+  it("refuses with the accesses of cases 31 to 33 what each case says, in the namespace of healthy, the ClusterResourceSets then in that of paused too, and lists the definitions", () => {
+    expect([HEALTHY, PAUSED]).toEqual(["freelens-capi-healthy", "freelens-capi-paused"]);
+    expect(refusedBy(bindingsRefused)).toEqual([`${ADDONS}/${HEALTHY}/clusterresourcesetbindings`]);
+    expect(refusedBy(clustersRefused)).toEqual([`/apis/cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/clusters`]);
+    expect(refusedBy(setsRefused)).toEqual([`${ADDONS}/${HEALTHY}/clusterresourcesets`]);
+    expect(refusedBy(setsRefusedInBoth).sort()).toEqual([
+      `${ADDONS}/${HEALTHY}/clusterresourcesets`,
+      `${ADDONS}/${PAUSED}/clusterresourcesets`,
+    ]);
+    for (const [name, access] of Object.entries(CLUSTER_RESOURCE_SETS_ACCESSES)) {
+      // Nothing else is refused, so that a refusal of another kind is an error of its case.
+      expect(refusedLists(access, NAMESPACES, READ_KINDS), name).toEqual(refusedBy(access));
+      expect(allowsDefinitions(access), name).toBe(true);
+    }
+  });
+
+  it("reads in both namespaces one ClusterResourceSet, applied to the one Cluster there, which the cases expect", () => {
+    for (const state of ["healthy", "paused"]) {
+      const objects = fixtureSet(state);
+      const names = (kind: string) =>
+        objects.filter((object) => object.kind === kind).map((object) => object.metadata.name);
+
+      expect(names("ClusterResourceSet"), state).toHaveLength(1);
+      expect(names("ClusterResourceSetBinding"), state).toEqual(names("Cluster"));
+      expect(
+        expectedClusterResourceSets(objects).map((set) => [set.clusters, set.health, set.stale]),
+        state,
+      ).toEqual([["1 of 1", "Healthy", false]]);
+    }
+  });
+
+  it("grants under the planted run each access with nothing refused, and the read of the providers in both namespaces", () => {
+    for (const [name, access] of Object.entries(CLUSTER_RESOURCE_SETS_ACCESSES)) {
+      const whole = grantedWhole(access, CLUSTER_RESOURCE_SET_NAMESPACES);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual([]);
+      for (const namespace of [HEALTHY, PAUSED]) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+    }
   });
 });

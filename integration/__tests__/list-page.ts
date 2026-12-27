@@ -3,12 +3,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The readers that the pages of the lists of the extension share, whatever their kind (SPEC-0008; SPEC-0010; SPEC-0012):
-// they open a page by its address and wait for the head of its list, read every row that the virtual list of the host
-// draws by scrolling it, find a row by a search of its name, wait for the details that a drawer shows, and read the
-// sections of the details by their test ids. `machines-page.ts`, `machine-pools-page.ts` and `cluster-classes-page.ts`
-// give them what is of their kind. They wait on content, never on a time, and change nothing. Its name does not match
-// `*.tests.ts`, so Vitest does not collect it as a session.
+// The readers that the pages of the lists of the extension share, whatever their kind (SPEC-0008; SPEC-0010; SPEC-0012;
+// SPEC-0014): they open a page by its address and wait for the head of its list, read every row that the virtual list
+// of the host draws by scrolling it, find a row by a search of its name, wait for the details that a drawer shows, and
+// read the sections of the details by their test ids. `machines-page.ts`, `machine-pools-page.ts`,
+// `cluster-classes-page.ts` and `cluster-resource-sets-page.ts` give them what is of their kind. They wait on content,
+// never on a time, and change nothing. Its name does not match `*.tests.ts`, so Vitest does not collect it as a
+// session.
 
 import { navigateCluster } from "./extension-helpers";
 import { LIST_HEAD, listedRows, waitForRow, writeSearch } from "./list-search";

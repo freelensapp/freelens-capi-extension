@@ -231,6 +231,7 @@ pnpm test:integration:machines # vitest, the session of the Machines, against Fr
 pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
 pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
+pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (its step of CI alone)
 
 # Test environment (docs/development/TESTING.md)
 pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
@@ -275,7 +276,8 @@ src/
                                  #   (machine-set/), MachinePool at v1beta2 (machine-pool/), KubeadmControlPlane at
                                  #   v1beta2 (kubeadm-control-plane/), with its KubeadmControlPlaneTemplate beside it,
                                  #   ClusterClass at v1beta2 (cluster-class/), MachineHealthCheck at v1beta2
-                                 #   (machine-health-check/), IPAddressClaim and IPAddress at v1beta2
+                                 #   (machine-health-check/), ClusterResourceSet at v1beta2 (cluster-resource-set/),
+                                 #   IPAddressClaim and IPAddress at v1beta2
                                  #   (ip-address-claim/, ip-address/), the kinds that the view of Clusters reads as the
                                  #   context of the status model and those
                                  #   that the tree of a Cluster adds, and the Deployments of the providers and the
@@ -289,7 +291,8 @@ src/
                                  #   lists (SPEC-0009), on one body (replica-list.tsx), the page of the MachinePools and
                                  #   its list (SPEC-0010), the page of the control planes of every provider and its list
                                  #   (SPEC-0011), the page of the ClusterClasses and its list (SPEC-0012), the page of the
-                                 #   health checks and its list (SPEC-0013), the page of the
+                                 #   health checks and its list (SPEC-0013), the page of the ClusterResourceSets and its
+                                 #   list (SPEC-0014), the page of the
                                  #   IP addresses, its list and the notice of the addresses with no claim
                                  #   (unclaimed-addresses.tsx; SPEC-0015, P1, P9), and the page of the providers installed
                                  #   (SPEC-0016), with the parts that it shares with the overview (provider-parts.tsx),
@@ -303,8 +306,8 @@ src/
                                  #   (machine-details.tsx) for the drawer that its page opens over its list, for the
                                  #   panel in the details of the host and for the details of its node in the tree (P1),
                                  #   with the Status section that a node of the tree, a Machine, a MachineDeployment, a
-                                 #   MachineSet, a MachinePool, a control plane, a ClusterClass, a MachineHealthCheck,
-                                 #   an IPAddressClaim and an
+                                 #   MachineSet, a MachinePool, a control plane, a ClusterClass, a MachineHealthCheck, a
+                                 #   ClusterResourceSet, an IPAddressClaim and an
                                  #   object of the Cluster API Operator, in the details of its provider, share
                                  #   (node-status.tsx); the details of a MachinePool (SPEC-0010), its sections one
                                  #   content too (machine-pool-details.tsx) for the same three places (P1), and those of
@@ -323,9 +326,9 @@ src/
                                  #   of a Machine, which its own details and those of its control plane share
                                  #   (certificates.tsx; SPEC-0008, P5); the frame of the drawers of the kinds
                                  #   (details-drawer.tsx), and on it the shell for a kind whose whole details are not
-                                 #   there yet, the MachineHealthChecks (SPEC-0013) and the IPAddressClaims (SPEC-0015),
-                                 #   from the row of their list (kind-details-drawer.tsx), the drawer of a control plane
-                                 #   of any provider
+                                 #   there yet, the MachineHealthChecks (SPEC-0013), the ClusterResourceSets (SPEC-0014)
+                                 #   and the IPAddressClaims (SPEC-0015), from the row of their list
+                                 #   (kind-details-drawer.tsx), the drawer of a control plane of any provider
                                  #   (SPEC-0011), from the row of its list too, with those sections for a
                                  #   KubeadmControlPlane, with the view that has stores of its own and the panel
                                  #   (control-plane-details-drawer.tsx), and in the same drawer the details of a
@@ -353,7 +356,8 @@ src/
                                  #   SPEC-0016, P13); the kinds of both lists of the Clusters, the page of the Clusters
                                  #   and the overview, and of the lists of the Machines, of the MachineDeployments, of
                                  #   the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses,
-                                 #   of the health checks and of the IP addresses, in page-stores.ts; the read of one
+                                 #   of the health checks, of the ClusterResourceSets and of the IP addresses, in
+                                 #   page-stores.ts; the read of one
                                  #   KubeadmControlPlaneTemplate by its name, one `get` with no store
                                  #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of the events of one
                                  #   object, with the store of the Warning events of a tree
@@ -373,7 +377,8 @@ src/
                                  #   the references, the availability of a kind, the objects of the Cluster of a filter
                                  #   and the Clusters of the ClusterClass of one (cluster-filter.ts; SPEC-0009, P5;
                                  #   SPEC-0012, P4), which Clusters a ClusterResourceSet reaches (add-on-reach.ts;
-                                 #   SPEC-0014, P5), when a view evaluates the model again
+                                 #   SPEC-0014, P5) and which sets are of the Cluster of a filter (add-on-filter.ts;
+                                 #   SPEC-0014, P3), when a view evaluates the model again
                                  #   (next-change.ts), the cells of a list, what the kinds with replicas share of who sets
                                  #   them, of their counters, of their versions and of their state (replica-cells.ts;
                                  #   SPEC-0009, P3, P6, P8; SPEC-0010, P4, P5, P7), the cells of a MachineDeployment
@@ -384,9 +389,11 @@ src/
                                  #   provider (control-plane-cells.ts; SPEC-0011, P2, P8) and those of a ClusterClass
                                  #   (cluster-class-cells.ts; SPEC-0012, P4 to P6), what they share with its details of
                                  #   the Clusters that use it (class-clusters.ts), those of a MachineHealthCheck
-                                 #   (health-check-cells.ts; SPEC-0013, P2), how a claim, its IPAddress, its owner
-                                 #   and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with the
-                                 #   cells of a claim (ip-address-cells.ts; SPEC-0015, P2), the revisions of the
+                                 #   (health-check-cells.ts; SPEC-0013, P2), those of a ClusterResourceSet
+                                 #   (cluster-resource-set-cells.ts; SPEC-0014, P2), what a cell says of a kind that its
+                                 #   row joins and that was not read (joined-kinds.ts), how a claim, its IPAddress, its
+                                 #   owner and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with
+                                 #   the cells of a claim (ip-address-cells.ts; SPEC-0015, P2), the revisions of the
                                  #   MachineSets of a
                                  #   MachineDeployment (revisions.ts; SPEC-0009, P4), the address, with the kind of its
                                  #   object for a page of several kinds (SPEC-0011, P7), the owner by which the list of
@@ -470,6 +477,8 @@ test/cluster-classes-checks.test.ts # Unit tests of what the session of the Clus
 test/events-objects.test.ts      # Unit tests of the Events that the session of the events writes and of the rows that it
                                  #   expects, against the rows of `events.ts` (SPEC-0017, "Tests")
 test/events-checks.test.ts       # Unit tests of what the session of the events decides of what it reads (SPEC-0017)
+test/cluster-resource-sets-checks.test.ts # Unit tests of what the session of the ClusterResourceSets expects of its
+                                 #   objects and decides of what it reads (SPEC-0014)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
                                  #   first, in the real tier the session of the MachinePools last but one and that of
                                  #   the Machines last
@@ -487,7 +496,8 @@ test/large-management-cluster.test.ts # Unit tests of the large management clust
 test/overview-expectations.test.ts # Unit tests of what the session of the overview expects of several states at once
 test/controllers-deployments.test.ts # Unit tests of the Deployments of the session of the controllers (SPEC-0006, P21)
 test/add-on-objects.test.ts      # Unit tests of the ClusterResourceSets, their Clusters and their bindings, each in a
-                                 #   state of its own, that a session will apply (SPEC-0014, "The fixtures")
+                                 #   state of its own, that the session of the ClusterResourceSets applies (SPEC-0014,
+                                 #   "The fixtures")
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety"), those at
                                  #   `v1beta1`, those for the KubeadmConfigs (SPEC-0008, "Safety") and those for the
@@ -522,11 +532,12 @@ the order 60, with the panel of the MachinePools in the details of the host, the
 page of the control planes of SPEC-0011, its child with the order 70, with the
 panel of the KubeadmControlPlanes in the details of the host, the page of the
 ClusterClasses of SPEC-0012, its child with the order 80, with the panel of the
-ClusterClasses in the details of the host, the page of the health
-checks of SPEC-0013, its child with the order 90, with no panel yet, the page of the IP addresses of
-SPEC-0015, its child with the order 120, with no panel yet, and the page of the
-providers of SPEC-0016, its last child, with the order 140 and no panel; each
-feature adds its files with its spec.
+ClusterClasses in the details of the host, the page of the health checks of
+SPEC-0013, its child with the order 90, with no panel yet, the page of the
+ClusterResourceSets of SPEC-0014, its child with the order 110, with no panel
+yet, the page of the IP addresses of SPEC-0015, its child with the order 120,
+with no panel yet, and the page of the providers of SPEC-0016, its last child,
+with the order 140 and no panel; each feature adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -539,11 +550,11 @@ model of Machine at `v1beta2`, which SPEC-0008 gives the kind in the place of
 the model of the context that SPEC-0004 gave it (SPEC-0004, P1), the models of
 MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane and of
 ClusterClass at `v1beta2`, which SPEC-0009, SPEC-0010, SPEC-0011 and SPEC-0012
-give their kinds the same way, that of MachineHealthCheck at `v1beta2`, which
-SPEC-0013 gives the kind in the place of the model that the tree had, those of
-IPAddressClaim and of IPAddress at
-`v1beta2`, which SPEC-0015 gives the two kinds in the place of the models that
-the tree had, and the models that SPEC-0004 gives the other
+give their kinds the same way, that of MachineHealthCheck and that of
+ClusterResourceSet at `v1beta2`, which SPEC-0013 and SPEC-0014 give the two
+kinds in the place of the models that the tree had, those of IPAddressClaim and
+of IPAddress at `v1beta2`, which SPEC-0015 gives the two kinds in the place of
+the models that the tree had, and the models that SPEC-0004 gives the other
 kinds that the view of Clusters reads only as the context of the status model,
 with those that SPEC-0005 adds for the tree of a Cluster (SPEC-0005, P6).
 
@@ -584,7 +595,10 @@ ClusterClass");
 `src/renderer/api/machine-health-check/machine-health-check-v1beta2.ts`,
 exporting a class named `MachineHealthCheck`, with the whole types of the kind,
 of which those that a ClusterClass and the topology of a Cluster carry too are in
-`src/renderer/api/types.ts` (SPEC-0013, P13); and
+`src/renderer/api/types.ts` (SPEC-0013, P13);
+`src/renderer/api/cluster-resource-set/cluster-resource-set-v1beta2.ts`,
+exporting a class named `ClusterResourceSet`, with the whole types of its spec
+and of its status (SPEC-0014, P1); and
 `src/renderer/api/ip-address-claim/ip-address-claim-v1beta2.ts` and
 `src/renderer/api/ip-address/ip-address-v1beta2.ts`, exporting a class named
 `IPAddressClaim` and one named `IPAddress`, with the whole types of both, whose
@@ -597,8 +611,9 @@ imports the models of Machine, of MachineDeployment, of MachineSet, of
 MachinePool, of KubeadmControlPlane, of ClusterClass and of MachineHealthCheck
 from their own modules, since the status model still reads the objects of the
 seven kinds as the context of a Cluster (SPEC-0003). The tree takes the models
-of IPAddressClaim and of IPAddress from their own modules too, and that module
-holds neither.
+of ClusterResourceSet, of IPAddressClaim and of IPAddress from their own modules
+too, and that module declares none of the three; it keeps the
+ClusterResourceSetBinding, which has no page (SPEC-0014, P2).
 
 The host reads the model's metadata from the class, through `static readonly`
 properties. The objects it hands to the extension, in a list, a details panel
@@ -1007,6 +1022,24 @@ own at which it changes (SPEC-0013, P5). Of the status itself its cells read
 `expectedMachines`, `remediationsAllowed` and the names of `targets`, and derive
 no state from them.
 
+The page of the ClusterResourceSets reads through the stores of the host too
+(`clusterResourceSetPageKinds` of `src/renderer/reads/page-stores.ts`): the
+ClusterResourceSets, its rows, then the Clusters, whose labels and deletion say
+which of them a set reaches now, and the ClusterResourceSetBindings, which say
+what each set applied (SPEC-0014, "What the views read", P5). It holds no store
+of a Secret or of a ConfigMap, whose names a set holds, nor of any other kind of
+the context, since no rule of the model of a set reads one, and it holds the
+read of the providers. Which Clusters a set reaches one function says for every
+view, `reachOf` of `src/common/views/add-on-reach.ts`. A set names no Cluster in
+a field, so the filter by Cluster of this page is `listedSetsOf` of
+`src/common/views/add-on-filter.ts`, over the index of the context, and its rows
+follow the Clusters and the bindings too: when one of the two was not read the
+page says what the list goes without, when neither was it lists none, and with
+no row the header then reads "not counted" (SPEC-0014, P3, "Notes and
+deviations").
+`src/renderer/read-only.test.ts` checks the modules of the page for a read of a
+KubeadmConfig, of a Secret or of a ConfigMap and for the hash of a binding.
+
 The page of the IP addresses reads through the stores of the host too
 (`ipAddressPageKinds` of `src/renderer/reads/page-stores.ts`): the
 IPAddressClaims, its rows, then the Clusters, the IPAddresses, the Machines, one
@@ -1082,12 +1115,15 @@ Clusters alone it lists (SPEC-0012, P4).
 The page of the health checks, `machine-health-checks`, takes `cluster` and
 `details`, the second `<namespace>/<name>` of a MachineHealthCheck, and its
 entry, "Machine Health Checks", text only, has the order 90 (SPEC-0013, P1, P3).
-The page of the IP addresses, `ip-addresses`, takes `cluster` and `details`, the
-second `<namespace>/<name>` of an IPAddressClaim, and its entry, "IP Addresses",
-text only, has the order 120 (SPEC-0015, "Two pages"). The page of the
-providers, `providers`, takes the parameter `details` alone, the manifest label
-of a provider, and its entry, "Providers", text only, has the order 140, the
-last (SPEC-0016, P12).
+The page of the ClusterResourceSets, `cluster-resource-sets`, takes `cluster`
+and `details`, the second `<namespace>/<name>` of a ClusterResourceSet, and its
+entry, "Cluster Resource Sets", text only, has the order 110 (SPEC-0014, P1,
+P3). The page of the IP addresses, `ip-addresses`, takes `cluster` and
+`details`, the second `<namespace>/<name>` of an IPAddressClaim, and its entry,
+"IP Addresses", text only, has the order 120 (SPEC-0015, "Two pages"). The page
+of the providers, `providers`, takes the parameter `details` alone, the manifest
+label of a provider, and its entry, "Providers", text only, has the order 140,
+the last (SPEC-0016, P12).
 The details panel and the menu
 items of a kind are registered (`kubeObjectDetailItems`,
 `kubeObjectMenuItems`) with `Renderer.K8sApi.detailsFor` and
@@ -1108,10 +1144,12 @@ over its list (SPEC-0009), the page of the MachinePools those of a MachinePool
 over its list (SPEC-0010), the page of the control planes those of a control
 plane over its list (SPEC-0011), the page of the ClusterClasses those of a
 ClusterClass over its list (SPEC-0012), the page of the health checks those of a
-MachineHealthCheck over its list (SPEC-0013), the page of the IP addresses those of an
-IPAddressClaim over its list (SPEC-0015), and the page of the providers those of
-a provider over its list (SPEC-0016); a MachineHealthCheck and an IPAddressClaim
-have no panel in the details of the host yet.
+MachineHealthCheck over its list (SPEC-0013), the page of the
+ClusterResourceSets those of a ClusterResourceSet over its list (SPEC-0014), the
+page of the IP addresses those of an IPAddressClaim over its list (SPEC-0015),
+and the page of the providers those of a provider over its list (SPEC-0016); a
+MachineHealthCheck, a ClusterResourceSet and an IPAddressClaim have no panel in
+the details of the host yet.
 The page of a kind of the template is made by `createAvailableVersionPage` from
 the list pages of its versions, newest first: it renders the first one whose
 store the host has, and a "not available" message when the cluster serves
@@ -1126,26 +1164,28 @@ and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
 of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of
-MachineHealthCheck and of IPAddressClaim at `v1beta2`, the kinds that have a
-page (SPEC-0001, A7). The host reads the group and plural from the class's
-`crd`, and while the extension is enabled it leaves each resource out of the
-Custom Resources tree of the cluster sidebar, where it would otherwise be listed
-a second time next to the "Workload Clusters", "Machines", "Machine
-Deployments", "Machine Sets", "Machine Pools", "Control Planes", "Cluster
-Classes", "Machine Health Checks" and "IP Addresses" pages. The definition stays
-in the Definitions list, and the host's own list and details stay reachable by
-URL and from the command palette. A model the extension only reads or decorates,
-with no page of its own, such as the models of the context, stays out of the
-field: registered, it would leave the tree with nothing in its place. The kinds
-of the control planes of the other providers, which are known only at run time,
-stay in the tree too, and so does the KubeadmControlPlaneTemplate, which has a
-model and details but no page and no list (SPEC-0011, P6, P13), and the
-IPAddress, whose objects show in the list of the claims and in its notice
-(SPEC-0015, "Scope"). So do the `Provider` of `clusterctl` and the seven kinds
-of the operator: the page of the providers lists providers, not the objects of a
-kind, and registers none of them (SPEC-0016, P12). The host rejects an entry it
-cannot read (no `kind`, no `crd` or `apiBase`, a core-group resource) with an
-error in the log, and the resource stays in the tree (contract C6 of `api.md`).
+MachineHealthCheck, of ClusterResourceSet and of IPAddressClaim at `v1beta2`,
+the kinds that have a page (SPEC-0001, A7). The host reads the group and plural
+from the class's `crd`, and while the extension is enabled it leaves each
+resource out of the Custom Resources tree of the cluster sidebar, where it would
+otherwise be listed a second time next to the "Workload Clusters", "Machines",
+"Machine Deployments", "Machine Sets", "Machine Pools", "Control Planes",
+"Cluster Classes", "Machine Health Checks", "Cluster Resource Sets" and "IP
+Addresses" pages. The definition stays in the Definitions list, and the host's
+own list and details stay reachable by URL and from the command palette. A model
+the extension only reads or decorates, with no page of its own, such as the
+models of the context, stays out of the field: registered, it would leave the
+tree with nothing in its place. The kinds of the control planes of the other
+providers, which are known only at run time, stay in the tree too, and so does
+the KubeadmControlPlaneTemplate, which has a model and details but no page and
+no list (SPEC-0011, P6, P13), the ClusterResourceSetBinding, whose entries show
+in the list of the ClusterResourceSets (SPEC-0014, P2), and the IPAddress, whose
+objects show in the list of the claims and in its notice (SPEC-0015, "Scope").
+So do the `Provider` of `clusterctl` and the seven kinds of the operator: the
+page of the providers lists providers, not the objects of a kind, and registers
+none of them (SPEC-0016, P12). The host rejects an entry it cannot read (no
+`kind`, no `crd` or `apiBase`, a core-group resource) with an error in the log,
+and the resource stays in the tree (contract C6 of `api.md`).
 
 The page is an `observer`. `getStore()` reads the host's API registry, which
 is observable, and the host registers a CRD's APIs only after the cluster
@@ -1253,8 +1293,8 @@ A new kind, or a new version of a kind, takes the same set of files as
    one version alone tells itself whether the cluster serves it, as the pages
    of the Clusters, of the Machines, of the MachineDeployments, of the
    MachineSets, of the MachinePools, of the control planes, of the
-   ClusterClasses, of the health checks and of the IP addresses do (SPEC-0004, P20; "CRD KubeObject
-   Pattern").
+   ClusterClasses, of the health checks, of the ClusterResourceSets and of the IP
+   addresses do (SPEC-0004, P20; "CRD KubeObject Pattern").
 4. **The details panel** per version in `src/renderer/details/`, registered in
    `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor` and the version's
    model class.
@@ -1289,7 +1329,8 @@ details the `Drawer` of the host over its list. So are the pages of the
 MachineDeployments and of the MachineSets of SPEC-0009, the page of the
 MachinePools of SPEC-0010, the page of the control planes of SPEC-0011, the
 page of the ClusterClasses of SPEC-0012, the page of the health checks of
-SPEC-0013 and the page of the IP addresses of SPEC-0015. The eight share one module,
+SPEC-0013, the page of the ClusterResourceSets of SPEC-0014 and the page of the
+IP addresses of SPEC-0015. They all share one module,
 `src/renderer/pages/kind-list.tsx`, so that a change of what it holds is made
 once: the cases before the list, the head of a column, the header of the list
 with the chip of a filter, that by Cluster among them, on the pages that have
@@ -1297,11 +1338,13 @@ that filter, whose one component and one stylesheet (`filter-chip.module.scss`)
 are those of the chip by class of the page of the Clusters too, and the words of
 an empty filter; the model that a page keeps of its reads for its mount, and
 what the page does with them from its effects; and the cells that the lists draw
-alike, the Cluster, but for a ClusterClass, which is of none, the activities and
+alike, the Cluster, but for a ClusterClass and a ClusterResourceSet, which name
+none, the activities and
 the health, for all but the MachinePools, whose Status is a cell of its own, and
 the health checks, which have no Status, the headline of the status, and a text
 with the lines of its tooltip, as the Revision of a MachineSet, the Kind of a
-control plane and the Workers of a ClusterClass. The page of the providers of
+control plane, the Workers of a ClusterClass and the Clusters of a
+ClusterResourceSet. The page of the providers of
 SPEC-0016, whose rows are no objects of a kind, takes from it the cases before
 the list, the head of a column and the cells of the activities, of the health
 and of the headline. The two pages of SPEC-0009
@@ -1391,12 +1434,15 @@ address.
   the host, `ClusterClassPanel`, and for the node of the class in the tree, where they count the Cluster of the tree
   alone. A kind whose whole details are not there yet has a shell over the frame, `KindDetailsDrawer` of
   `src/renderer/details/kind-details-drawer.tsx`, which shows from the row of its page alone the metadata of the host,
-  the owners as text, the Status section, the events, and what it says when it has no object to show. Two kinds take it
-  now: the MachineHealthChecks, in `src/renderer/details/machine-health-check-details-drawer.tsx`, titled
+  the owners as text, the Status section, the events, and what it says when it has no object to show. Three kinds take
+  it now: the MachineHealthChecks, in `src/renderer/details/machine-health-check-details-drawer.tsx`, titled
   "MachineHealthCheck: <name>", until the third pull request of SPEC-0013 gives a check its other sections (SPEC-0013,
-  "Pull requests", 2, 3), and the IPAddressClaims, in `src/renderer/details/ip-address-claim-details-drawer.tsx`, titled
-  "IPAddressClaim: <name>", until the third of SPEC-0015 gives a claim and an address their sections (SPEC-0015, "Pull
-  requests", 2, 3). The page of the control planes has its drawer in the same frame
+  "Pull requests", 2, 3); the ClusterResourceSets, in `src/renderer/details/cluster-resource-set-details-drawer.tsx`,
+  titled "ClusterResourceSet: <name>", with their Conditions after the Status section, until the third of SPEC-0014
+  gives a set its other sections (SPEC-0014, "Pull requests", 2, 3); and the IPAddressClaims, in
+  `src/renderer/details/ip-address-claim-details-drawer.tsx`, titled "IPAddressClaim: <name>", until the third of
+  SPEC-0015 gives a claim and an address their sections (SPEC-0015, "Pull requests", 2, 3). The page of the control
+  planes has its drawer in the same frame
   (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the object, as
   "KubeadmControlPlane: <name>", with words of its own for an object that it does not show, since a control plane of
   another provider is found through its Cluster. For the address of a KubeadmControlPlaneTemplate it mounts
@@ -2256,9 +2302,10 @@ logged by either process:
   no reload, also in a namespace that the filter adds; and that the Custom
   Resources tree of the host has no entry for the Clusters, the Machines, the
   MachineDeployments, the MachineSets, the MachinePools, the
-  KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks and the
-  IPAddressClaims, while the entries of the MachineDrainRules, of the
-  KubeadmControlPlaneTemplates and of the IPAddresses, which have no page, show
+  KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks, the
+  ClusterResourceSets and the IPAddressClaims, while the entries of the
+  MachineDrainRules, of the KubeadmControlPlaneTemplates, of the
+  ClusterResourceSetBindings and of the IPAddresses, which have no page, show
   that the group of each is there. It records the requests of the renderer, and
   fails when one to the groups that the view reads is not a GET, or when an
   object of the fixtures has another version after the session than before, or
@@ -2510,7 +2557,19 @@ logged by either process:
   which the host would ask again. It is the one case that expects the refusal of
   a watch, by its field selector. With `TEST_PLANT_EVENTS_GRANTED` it takes its
   accesses with nothing refused, so that its first check fails with its words,
-  and under `TEST_SCREENSHOTS_DIR` it takes two screenshots.
+  and under `TEST_SCREENSHOTS_DIR` it takes two screenshots. Cases 31 to 33
+  (SPEC-0014, "In Freelens", 3, for the list) run after case 30, before case 10,
+  and open the page of the ClusterResourceSets, with the readers of
+  `cluster-resource-sets-page.ts` and the sets of `healthy` and of `paused`,
+  each case without the chip and under that of the Cluster of `healthy`: the
+  ClusterResourceSetBindings refused in the namespace of `healthy`, then the
+  Clusters, both rows staying with their Clusters N/A and the permission, that
+  of `paused` too, which the same load read, until the filter selects its
+  namespace alone (SPEC-0004, P25), and the chip keeping the set of `healthy`
+  under the sentence of SPEC-0014, P3; and the ClusterResourceSets refused,
+  Partial, then Restricted, said once with the permission. With
+  `TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED` the three take their access with
+  nothing refused, so that the first notice of each never comes.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -2603,7 +2662,7 @@ logged by either process:
   Freelens, on the definitions and the fixtures"), at 1280 by 900 CSS pixels,
   on the cluster of the definitions with the namespaces of every state
   selected, against `overview-expectations.ts`, whose expectations of each
-  state it adds up: the root entry and its eleven children, the overview active,
+  state it adds up: the root entry and its children, the overview active,
   its title and the namespace filter of the host, whose choice the requests of
   the frame show, with no watch that waits with no answer and one watch over the
   whole cluster for each kind of the list, which it checks again before the
@@ -2881,6 +2940,27 @@ logged by either process:
   `TEST_PLANT_EVENTS_ROW` expects a row with another count and
   `TEST_PLANT_EVENTS_CELL` a Warning less in the tree, with no case of their
   own. With `TEST_SCREENSHOTS_DIR` it takes four screenshots.
+- `cluster-resource-sets.tests.ts` is the session of the ClusterResourceSets
+  (SPEC-0014, "Tests", "In Freelens", 1, for the list), which
+  `pnpm test:integration` leaves out and
+  `pnpm test:integration:cluster-resource-sets` runs, through
+  `vitest.integration-cluster-resource-sets.config.ts`, in a step of its own of
+  the workflow after that of the events, in the full scope alone. It uses no
+  state of the fixtures: it applies through the scripts, with `applyObjects`, in
+  `freelens-capi-add-on-states`, the objects of `add-on-objects.ts`. It checks
+  the entry of the sidebar and every row in the default order, cell by cell,
+  against what `cluster-resource-sets-checks.ts` works out from those objects
+  with nothing of the views; the sort by Clusters, the search and the chip of a
+  Cluster; the drawer of two sets, with its metadata, Status, Conditions and
+  events, each once; and last "Safety": no write of the frame to any group, no
+  read of a Secret, of a ConfigMap or of a KubeadmConfig, nothing at `v1beta1`,
+  and neither the message of a deprecated condition nor the hash of a binding in
+  what its cases read. Its end, also when a step failed, takes the finalizers
+  off its objects, deletes the namespace and checks that it is gone. Its planted
+  runs: `TEST_PLANT_SETS_ROW` expects another strategy in a row, and
+  `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`, `TEST_PLANT_CONFIG_MAP_READ`,
+  `TEST_PLANT_V1BETA1_READ` and `TEST_PLANT_CONFIG_READ` are branches of the
+  case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes three screenshots.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -3225,8 +3305,9 @@ tests has `timeout 1500`, the walk of the pass, in a step of its own after an
 apply of its own, `timeout 1500`, the session of the Machines, in another,
 `timeout 900`, the session of the MachinePools, in another, `timeout 600`, the
 session of the ClusterClasses, in another, `timeout 900`, the restricted
-session, in another, `timeout 1260`, the session of the events, in another,
-`timeout 600`, an estimate until a run in CI measures it, and the
+session, in another, `timeout 1380`, the session of the events, in another,
+`timeout 600`, and that of the ClusterResourceSets, in another, `timeout 300`,
+two estimates until a run in CI measures them, and the
 session of the large management cluster, in another, `timeout 2100`; the step of
 the tests leaves the walk and the restricted session out with `--exclude` and
 their files, since the 25 minutes of the marks of one apply do not hold either
@@ -3417,8 +3498,12 @@ they decide as pure functions, and `tree-expectations.ts`, what they expect,
 written by hand; the session of the tree makes its large Cluster with
 `large-cluster.ts`. `add-on-objects.ts` makes the ClusterResourceSets of
 `add-on-states`, each in a state of its own, with their three Clusters and their
-bindings, which only the unit tests read until the session of their page
-applies them (SPEC-0014, "Pull requests"). The session of the tree and the walk
+bindings, which the session of the ClusterResourceSets applies and removes and
+the unit tests read too (SPEC-0014, "The fixtures"); that session works out what
+it expects of them, and decides of what it reads, with
+`cluster-resource-sets-checks.ts`, and shares with the restricted session
+`cluster-resource-sets-page.ts`, the readers of the page and of its drawer. The
+session of the tree and the walk
 of the pass share the case of the theme and the screenshot of the window,
 `theme-shots.ts`, and the sessions of the walk share `pre-review-walk.ts`, its
 readers and its loop over the entries of the catalog. The sessions of the
@@ -3441,13 +3526,14 @@ each section of the details by its test id, each control that opens something
 told by what it opens. What those readers do on the list of any kind, opening
 the page, the search of a row, the scroll of the virtual list and the wait for
 the details, is in `list-page.ts`, which takes the kind of the list, and which
-the readers of two pages more call: `machine-pools-page.ts`, of the page of the
-MachinePools and of the details of a MachinePool, and `cluster-classes-page.ts`,
-of the page of the ClusterClasses and of the details of a ClusterClass. The
-session of each page, the cases of the restricted session on it, its session on
-the real project and the walk share them. `cluster-topology-page.ts` reads the
-section Topology of the details of a Cluster. The session of the MachinePools
-decides with `machine-pools-checks.ts` and expects what
+`cluster-resource-sets-page.ts` calls too, with the readers of two pages more:
+`machine-pools-page.ts`, of the page of the MachinePools and of the details of a
+MachinePool, and `cluster-classes-page.ts`, of the page of the ClusterClasses
+and of the details of a ClusterClass, which the session of each of the two, the
+cases of the restricted session on it, its session on the real project and the
+walk share. `cluster-topology-page.ts` reads the section Topology of the details
+of a Cluster. The session of the MachinePools decides with
+`machine-pools-checks.ts` and expects what
 `machine-pool-expectations.ts` writes by hand (SPEC-0010, P12), and that of the
 ClusterClasses with `cluster-classes-checks.ts` and what
 `cluster-class-expectations.ts` writes by hand (SPEC-0012, P15). The session of
@@ -3510,11 +3596,13 @@ reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
 names a folder where the walk of the pass under its command, the session of the
 overview, the session of the controllers, the restricted session, the session of
-the events and the session of the two extensions together take the screenshots
+the events, that of the ClusterResourceSets and the session of the two
+extensions together take the screenshots
 of the check of the themes, the session of the tree taking none since the walk
 takes its nine (SPEC-0007, P8), `TEST_THEME` and `TEST_THEME_VARIANT` the theme
 and the variant that the profile of the run names, which the sessions of the
-tree, of the overview and of the events check, and the variables of the planted
+tree, of the overview, of the events and of the ClusterResourceSets check, and
+the variables of the planted
 runs of a session plant them; a variable counts only when it holds a value.
 
 Run locally, the tests act on the profile of Freelens dev, `FreelensDev`, which
@@ -3544,7 +3632,10 @@ of the workflow does; so do the sessions of the MachinePools,
 `pnpm test:integration:cluster-classes`, which the full scope runs after it on
 the same apply, in this order. The session of the events,
 `pnpm test:integration:events`, needs the cluster of the definitions and no
-fixtures, and makes and deletes `freelens-capi-events`, through the scripts. The
+fixtures, and makes and deletes `freelens-capi-events`, through the scripts; so
+does that of the ClusterResourceSets,
+`pnpm test:integration:cluster-resource-sets`, with
+`freelens-capi-add-on-states`. The
 session of the tree writes to `healthy` and undoes it, and makes and deletes the
 large Cluster in `freelens-capi-tree-large`, through the scripts; the session of
 the Machines deletes the worker Machine of `deleting` and applies that set
@@ -3566,7 +3657,8 @@ Clusters needs, and the network at its first run, for the package of the Kamaji
 extension, which the scripts keep in their cache; it uninstalls any installation
 of the Kamaji extension that the profile has, and leaves none. The sessions of
 the Clusters, of the tree, of the Machines, of the MachinePools, of the
-ClusterClasses and of the events and the restricted session fail at their start,
+ClusterClasses, of the events and of the ClusterResourceSets and the restricted
+session fail at their start,
 saying so, when the profile holds the Kamaji extension.
 
 ## Checking the Extension in Freelens Dev
