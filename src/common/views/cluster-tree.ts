@@ -1965,12 +1965,16 @@ export function evaluateTree(
         return given(sets.flatMap((set) => controlled(set, CORE)));
       }
       case "MachineHealthCheck": {
-        // The Machines that its targets name, each found by its address in the index, with no walk of the Machines.
+        // The Machines of its Cluster, by their label, that its targets name, as its row in the list of the health checks
+        // has them (SPEC-0013, P13), each found by its address in the index, with no walk of the Machines.
+        const clusterName = textOf(fieldsOf(node.object.spec)?.clusterName);
         const targets = listOf(fieldsOf(node.object.status)?.targets).filter((target) => typeof target === "string");
         const machines = [...new Set(targets)].flatMap((target) => {
           const machine = index.byAddress.get(scopedAddress(CORE, "Machine", namespace, target));
 
-          return machine === undefined ? [] : [machine.object as MachineObject];
+          return machine === undefined || labelOf(machine.object, CLUSTER_NAME_LABEL) !== clusterName
+            ? []
+            : [machine.object as MachineObject];
         });
 
         return given(machines);

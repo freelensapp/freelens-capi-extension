@@ -2534,6 +2534,77 @@ describe("the notices of the page of the ClusterClasses (SPEC-0012, The states t
   });
 });
 
+describe("the notices of the page of the health checks (SPEC-0013, The states that are not the happy one)", () => {
+  const CHECKS = "/apis/cluster.x-k8s.io/v1beta2/machinehealthchecks";
+  const checkRows: KindDescriptor & { key: string } = {
+    key: CHECKS,
+    kind: "MachineHealthCheck",
+    noun: "MachineHealthChecks",
+    resource: "machinehealthchecks",
+    group: "cluster.x-k8s.io",
+    feeds: "rows",
+  };
+  const PERMISSION =
+    "Listing them takes get, list and watch on machinehealthchecks of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+
+  it("say Restricted with the noun MachineHealthChecks and the permission on machinehealthchecks of cluster.x-k8s.io", () => {
+    const { inPlaceOfRows, overList, notCounted } = listNotices(
+      run([FILTER_AB, ...load(CHECKS, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      checkRows,
+      [],
+      0,
+    );
+
+    expect(inPlaceOfRows?.title).toBe(
+      "You may not list the MachineHealthChecks of the namespaces that the filter selects",
+    );
+    expect(inPlaceOfRows?.lines[0]).toBe(PERMISSION);
+    expect(overList).toEqual([]);
+    expect(notCounted).toBe(true);
+  });
+
+  it("say over the rows that some namespaces were refused, with the same permission", () => {
+    const { inPlaceOfRows, overList } = listNotices(
+      run([FILTER_AB, ...load(CHECKS, 1, ["a", "b"], [REFUSED_A])]),
+      checkRows,
+      [],
+      2,
+    );
+
+    expect(inPlaceOfRows).toBeUndefined();
+    expect(overList).toHaveLength(1);
+    expect(overList[0].title).toContain("MachineHealthChecks");
+    expect(overList[0].lines).toContain(PERMISSION);
+  });
+
+  it("say of the Clusters and of the Machines held back what the rows leave out", () => {
+    const context: (KindDescriptor & { key: string })[] = [
+      { ...clusters, feeds: "check-clusters" },
+      { ...machines, feeds: "check-machines" },
+    ];
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(CHECKS, 9, ["a", "b"]),
+    ]);
+    const { inPlaceOfRows, overList } = listNotices(state, checkRows, context, 2);
+
+    expect(inPlaceOfRows).toBeUndefined();
+    expect(overList.map(({ title, lines }) => [title, ...lines])).toEqual([
+      [
+        "The Clusters could not all be read",
+        "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+        "Until they can be read, the MachineHealthChecks of those namespaces are evaluated without them, which the status model notes: their pause, the first provisioning of their Cluster and its probe of the workload cluster are not read, and the Cluster column is text.",
+      ],
+      [
+        "The Machines could not all be read",
+        "Reading them takes get, list and watch on machines of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+        "Until they can be read, the MachineHealthChecks of those namespaces are evaluated without them, which the status model notes: their Condition reads Unknown where their targets are not all healthy, and the Unhealthy column reads N/A.",
+      ],
+    ]);
+  });
+});
+
 describe("the notices of the page of the IP addresses (SPEC-0015, The states that are not the happy one)", () => {
   const IPAM = "ipam.cluster.x-k8s.io";
   const CLAIMS = `/apis/${IPAM}/v1beta2/ipaddressclaims`;

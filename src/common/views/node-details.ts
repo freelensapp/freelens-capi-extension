@@ -48,6 +48,7 @@ import {
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
 import { clusterLabelOf } from "./context";
 import { summaryTypeOf } from "./control-plane-cells";
+import { targetsBasisText } from "./health-check-cells";
 import { poolActivityCell, statusCell as poolStatusCell } from "./machine-pool-cells";
 import { countOf, fieldsOf, groupOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { readOnceAt } from "./read-state";
@@ -103,6 +104,7 @@ import type {
   ContextObjects,
   ControlPlaneClusterInput,
   ControlPlaneRow,
+  HealthCheckRow,
   IPAddressClaimRow,
   MachineDeploymentRow,
   MachinePoolRow,
@@ -446,7 +448,7 @@ function placeView(tree: ClusterTree, node: ObjectNode | ReferenceNode): PlaceVi
 // Status (P17)
 
 // The object whose status a section shows: a node of the tree, or the object of a row, a Machine, a MachineDeployment, a
-// MachineSet, a MachinePool or a control plane.
+// MachineSet, a MachinePool, a control plane or a MachineHealthCheck.
 interface Subject {
   readonly group: string;
   readonly kind: string;
@@ -820,6 +822,22 @@ export function controlPlaneStatusSection(row: ControlPlaneRow): NodeStatusSecti
       ? { unreachable: CONTROL_PLANE_DETAIL_WORDS.checksKeepLast }
       : {}),
   };
+}
+
+// The Status section of a MachineHealthCheck, from its row (SPEC-0013, P6, 2): no condition sums it up and it has no
+// phase, and its health rests on how many of its targets are healthy.
+export function healthCheckStatusSection(row: HealthCheckRow): NodeStatusSection {
+  const { check } = row;
+  const { health } = row.status;
+  const section = rowStatusSection(
+    { group: CORE, kind: "MachineHealthCheck", name: nameOf(check) ?? "", object: check },
+    row,
+    undefined,
+  );
+
+  // N/A for a check that is deleting, to which the model gives no health.
+  if (health.health === "none" || health.restsOn.form !== "targets") return section;
+  return { ...section, restsOn: { text: targetsBasisText(health.restsOn), tooltip: [] } };
 }
 
 // The Status section of an IPAddressClaim, from its row (SPEC-0015, P7, Status), for the minimal details of its page:

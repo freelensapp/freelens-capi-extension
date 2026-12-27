@@ -4,10 +4,9 @@
  */
 
 // The models of the kinds that the views read only as the context of the status model (SPEC-0004, P1), and of the kinds
-// that the tree of a Cluster adds (SPEC-0005, P6): the MachineHealthChecks of a Cluster, the one of its parts with no
-// page, the seven kinds of the Cluster API Operator, and, for the tree, the KubeadmConfigs and their templates, the
-// ClusterResourceSets and their bindings, the IPAddressClaims and the IPAddresses; and, for the read of the providers,
-// the Deployments that carry the label of a provider and the `Provider` of `clusterctl`, which the overview reads
+// that the tree of a Cluster adds (SPEC-0005, P6): the seven kinds of the Cluster API Operator, and, for the tree, the
+// KubeadmConfigs and their templates, the ClusterResourceSets and their bindings, the IPAddressClaims and the
+// IPAddresses; and, for the read of the providers, the Deployments that carry the label of a provider and the `Provider` of `clusterctl`, which the overview reads
 // (SPEC-0006, P3). Each has the `static` metadata of the pattern (AGENTS.md, "CRD KubeObject Pattern"), through which
 // the store that the host keeps for it is reached, and, as its spec and its status, the plain-data types of the status
 // model for the fields that its rules read (SPEC-0003, "Where it lives"), and the fields that the tree follows, written
@@ -22,10 +21,12 @@
 // (SPEC-0009, "The models of the two kinds"), the KubeadmControlPlane,
 // `../kubeadm-control-plane/kubeadm-control-plane-v1beta2.ts`, whole but for its kubeadm configuration (SPEC-0011, "The
 // models", P3), and the ClusterClass, `../cluster-class/cluster-class-v1beta2.ts`, whole but for its variables and its
-// patches (SPEC-0012, "The model of a ClusterClass", P1), which stay among the models of the context for the same
-// reason, as parts of a Cluster. The IPAddressClaim, `../ip-address-claim/ip-address-claim-v1beta2.ts`, which has
-// a page, and the IPAddress, `../ip-address/ip-address-v1beta2.ts`, whose objects that page joins in its rows
-// (SPEC-0015, "Scope", P1), have models of their own too, and stay among the models of the tree.
+// patches (SPEC-0012, "The model of a ClusterClass", P1), and the MachineHealthCheck,
+// `../machine-health-check/machine-health-check-v1beta2.ts` (SPEC-0013, P13), which stay among the models of the
+// context for the same reason, as parts of a Cluster. The IPAddressClaim,
+// `../ip-address-claim/ip-address-claim-v1beta2.ts`, which has a page, and the IPAddress,
+// `../ip-address/ip-address-v1beta2.ts`, whose objects that page joins in its rows (SPEC-0015, "Scope", P1), have models
+// of their own too, and stay among the models of the tree.
 //
 // None of the models that this module declares is in `customResources`: they have no page, and there they would leave
 // the Custom Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
@@ -37,6 +38,7 @@ import { IPAddressClaim } from "../ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
+import { MachineHealthCheck } from "../machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "../machine-set/machine-set-v1beta2";
 
@@ -44,10 +46,9 @@ import type {
   ClusterResourceSetBindingObject,
   ClusterResourceSetObject,
   KubeadmConfigObject,
-  MachineHealthCheckObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
-import type { LabelSelector, MachineHealthCheckRemediationTemplateReference } from "../types";
+import type { LabelSelector } from "../types";
 
 type Metadata = Renderer.K8sApi.NamespaceScopedMetadata;
 type CRD = Renderer.K8sApi.LensExtensionKubeObjectCRD;
@@ -58,38 +59,6 @@ type StatusOf<T extends { readonly status?: unknown }> = NonNullable<T["status"]
 // The spec of a kind of which the models type no field: those of a KubeadmConfig and of its template hold the fields
 // that SPEC-0001, A3 never reads (R3.35, R3.36).
 type NoFields = Readonly<Record<never, never>>;
-
-// The remediation of a MachineHealthCheck, of which the details name the template of its remediation requests
-// (SPEC-0005, P6, P8; api/core/v1beta2/machinehealthcheck_types.go:83, 128-142, 169-194).
-export interface MachineHealthCheckRemediation {
-  templateRef?: MachineHealthCheckRemediationTemplateReference;
-}
-
-export class MachineHealthCheck extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<MachineHealthCheckObject>,
-  MachineHealthCheckObject["spec"] & { remediation?: MachineHealthCheckRemediation }
-> {
-  declare kind: "MachineHealthCheck";
-  declare apiVersion: "cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "MachineHealthCheck";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/cluster.x-k8s.io/v1beta2/machinehealthchecks";
-
-  static readonly crd: CRD = {
-    apiVersions: ["cluster.x-k8s.io/v1beta2"],
-    plural: "machinehealthchecks",
-    singular: "machinehealthcheck",
-    shortNames: ["mhc", "mhcs"],
-  };
-}
-
-export class MachineHealthCheckApi extends Renderer.K8sApi.KubeApi<MachineHealthCheck> {}
-export class MachineHealthCheckStore extends Renderer.K8sApi.KubeObjectStore<
-  MachineHealthCheck,
-  MachineHealthCheckApi
-> {}
 
 // The seven kinds of the Cluster API Operator, at v1alpha2 (cluster-api-operator:config/crd/bases), all of one shape:
 // the `Ready` of each gives the availability of the controller of its provider (SPEC-0003, P24).

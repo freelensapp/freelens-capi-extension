@@ -13,7 +13,7 @@ import {
   TreeBuilds,
   unreadWords,
 } from "./cluster-tree";
-import { clusterContextOf, StatusMemo } from "./context";
+import { clusterContextOf, healthCheckRowOf, StatusMemo } from "./context";
 import * as objectFields from "./objects";
 import * as references from "./references";
 
@@ -2094,6 +2094,28 @@ describe("the status of each node (P16; SPEC-0003, What it takes and returns)", 
     // The context that the tree gives, input by input, and the result of the model with it.
     expect(statuses.get(id)?.context).toEqual({ now: CAPTURE, ...context() });
     expect(statusAt(id)).toEqual(expected(named(objects, id.split("/")[1], id.split("/")[2]), context() as never));
+  });
+
+  it("is that of the list of the health checks for a check, also when a target lost the label of its Cluster since the last pass (SPEC-0013, P13)", () => {
+    const id = "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-healthy-md-0-m9x7h";
+    const lost = "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg";
+    const changed = structuredClone(objects);
+
+    delete (named(changed, "Machine", lost).metadata.labels as Record<string, string>)["cluster.x-k8s.io/cluster-name"];
+
+    const after = treeSourceOf(changed);
+    const afterIndex = indexTree(after.clusters, after.objects);
+    const afterTree = (buildTree(afterIndex, HEALTHY, HEALTHY) as { tree: ClusterTree }).tree;
+    const node = evaluateTree(afterTree, afterIndex, CAPTURE, new StatusMemo()).get(id);
+    const check = named(changed, "MachineHealthCheck", "freelens-capi-healthy-md-0-m9x7h");
+    const row = healthCheckRowOf(afterIndex.context, check as never, CAPTURE, new StatusMemo());
+
+    expect(check.status).toMatchObject({ targets: expect.arrayContaining([lost]) });
+    expect(node?.context.machines?.map((machine) => machine.metadata?.name)).not.toContain(lost);
+    expect(node?.context.machines?.length).toBe((check.status as { targets: string[] }).targets.length - 1);
+    // The index of the tree holds the Clusters beside the one of the lists, so the notes of the row alone miss them.
+    expect(node?.status.health).toEqual(row.status.health);
+    expect(node?.status.activities).toEqual(row.status.activities);
   });
 
   it("is that of the model for the Cluster, with the context that its row and its details give it", () => {

@@ -192,6 +192,12 @@ export type KindFeeds =
   // The pools that the claims of that page name (SPEC-0015, P4): the link of the Pool column, and the `Ready` that says
   // why a claim waits (P2).
   | "claim-pools"
+  // The Clusters among the kinds of the page of the health checks (SPEC-0013, P13): the `cluster` of the model of a
+  // check, its pause, and the target of the link of the Cluster column.
+  | "check-clusters"
+  // The Machines of that page: those that the targets of a check name, which its model takes for its health and for its
+  // unhealthy targets (SPEC-0003, P11; SPEC-0013, P2).
+  | "check-machines"
   // The Clusters and the Machines of the page of the providers (SPEC-0016, P13): the Clusters that each provider serves,
   // the Machines for those of the bootstrap providers alone.
   | "provider-clusters"
@@ -781,6 +787,11 @@ const FEEDS_WORDS: Record<
     "their activities read Unknown where their Machines count, never Idle, since their Machines are found through their MachineSets",
   // The same, of the page of the MachineSets, with the Clusters refused.
   "set-clusters": "their pause is not read, and the Cluster column is text",
+  // SPEC-0013, "The states that are not the happy one", Refused in part: with the Clusters refused, and the Machines.
+  "check-clusters":
+    "their pause, the first provisioning of their Cluster and its probe of the workload cluster are not read, and the Cluster column is text",
+  "check-machines":
+    "their Condition reads Unknown where their targets are not all healthy, and the Unhealthy column reads N/A",
   // SPEC-0015, "The states that are not the happy one", Partial: with the Clusters refused.
   "claim-clusters":
     "their pause and the first provisioning of their Cluster are not read, and the Cluster column is text",

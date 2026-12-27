@@ -20,6 +20,7 @@ import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
   clusterClassRowOf,
   controlPlaneRowOf,
+  healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
   listedControlPlanesOf,
@@ -34,6 +35,7 @@ import {
   clusterClassStatusSection,
   controlPlaneStatusSection,
   controlPlaneTemplateActivities,
+  healthCheckStatusSection,
   ipAddressClaimStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
@@ -2197,6 +2199,60 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
       if (section.health.none !== "deleting") expect(section.summary).toEqual(node?.summary);
     },
   );
+});
+
+describe("the Status section of a MachineHealthCheck, from its row (SPEC-0013, P6, 2)", () => {
+  function sectionOf(name: string, change: (check: Writable) => void = () => {}) {
+    const objects = setOf("health-check-states");
+
+    change(named(objects, "MachineHealthCheck", name));
+
+    const index = sourceOf(hostObjects(objects as unknown as KubeObject[])).index();
+    const check = index.objects.healthChecks.items.find((each) => each.metadata.name === name);
+
+    if (check === undefined) throw new Error(`no MachineHealthCheck ${name}`);
+    return healthCheckStatusSection(healthCheckRowOf(index, check, CAPTURE, new StatusMemo()));
+  }
+
+  it("says that the health rests on its healthy targets, with no condition that sums it up and no phase", () => {
+    const section = sectionOf("at-the-bound");
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark?.word).toBe("Degraded");
+    expect(section.health.stale).toEqual([]);
+    expect(section.restsOn).toEqual({ text: "1 of 3 targets healthy", tooltip: [] });
+    expect([section.summary, section.phase, section.failure]).toEqual([undefined, undefined, undefined]);
+    expect(section.activities).toEqual([]);
+  });
+
+  it("says of a check that is paused itself the pause, by its own annotation, and that its health is stale", () => {
+    const section = sectionOf("own-pause");
+
+    expect(section.health.mark?.word).toBe("Healthy");
+    expect(section.health.stale.length).toBeGreaterThan(0);
+    expect(section.restsOn.text).toBe("1 of 1 targets healthy");
+    expect(section.activities).toMatchObject([{ name: "Paused", mark: { word: "Paused" }, pause: "own" }]);
+  });
+
+  it("is Unknown for a check with no status, whose targets are not written yet", () => {
+    const section = sectionOf("at-the-bound", (check) => {
+      check.status = undefined;
+    });
+
+    expect(section.health.mark?.word).toBe("Unknown");
+    expect(section.restsOn).toEqual({ text: "N/A of N/A targets healthy", tooltip: [] });
+    expect(section.summary).toBeUndefined();
+  });
+
+  it("gives a check that is deleting no health, and nothing that it rests on", () => {
+    const section = sectionOf("at-the-bound", (check) => {
+      check.metadata.deletionTimestamp = at(-30);
+    });
+
+    expect(section.health).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(section.restsOn.text).toBe("N/A");
+    expect(section.activities).toMatchObject([{ name: "Deleting", since: { state: "written", text: at(-30) } }]);
+  });
 });
 
 describe("the Status section of an IPAddressClaim, from its row (SPEC-0015, P7, Status)", () => {

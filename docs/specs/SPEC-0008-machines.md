@@ -2368,3 +2368,8 @@ in a light theme; the others ran after it ("The planted runs", above).
     the replacement, the event `SuccessfulCreate` that names it, from
     `machineset-controller`. That case writes nothing, and the check of "Safety"
     stays the last (SPEC-0017, "With the real project").
+- Amended by SPEC-0013, in its second pull request, as its "Changes to the
+  approved specs" says, for P10: the page of the health checks, "Machine Health
+  Checks", is a child more of the root entry, with the order 90, between the
+  ClusterClasses and the IP addresses. The drain rules take 100 with the fourth
+  pull request of SPEC-0013.

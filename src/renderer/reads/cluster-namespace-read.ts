@@ -159,8 +159,6 @@ import {
   KubeadmConfigStore,
   KubeadmConfigTemplate,
   KubeadmConfigTemplateStore,
-  MachineHealthCheck,
-  MachineHealthCheckStore,
 } from "../api/context/context-models";
 import { IPAddress, IPAddressStore } from "../api/ip-address/ip-address-v1beta2";
 import { IPAddressClaim, IPAddressClaimStore } from "../api/ip-address-claim/ip-address-claim-v1beta2";
@@ -170,6 +168,7 @@ import {
 } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine, MachineStore } from "../api/machine/machine-v1beta2";
 import { MachineDeployment, MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
+import { MachineHealthCheck, MachineHealthCheckStore } from "../api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSet, MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
 import { DefinitionReads } from "./definitions";

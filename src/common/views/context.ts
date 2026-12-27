@@ -44,6 +44,7 @@ import {
   claimAddress,
   claimClusterName,
   conditionsOf,
+  healthCheckOf,
   statusOf,
 } from "../status/index";
 import { holdsOf } from "./cluster-view";
@@ -76,6 +77,7 @@ import type {
   ConditionsResult,
   ContextInput,
   ControllerAvailability,
+  HealthCheckStatus,
   IPAddressClaimObject,
   KubeadmConfigObject,
   KubeadmControlPlaneObject,
@@ -627,7 +629,15 @@ export function contextVersions(objects: ContextObjects): string {
 // changes, when the version of `controllers` changes, or once the time that the result names has come (SPEC-0003,
 // "How a view uses it"), and for nothing else.
 export class StatusMemo {
-  #entries = new Map<string, { key: string; status: ObjectStatus; conditions?: ConditionsResult }>();
+  #entries = new Map<
+    string,
+    {
+      key: string;
+      status: ObjectStatus;
+      conditions?: ConditionsResult;
+      healthCheck?: { readonly outputs: HealthCheckStatus | undefined };
+    }
+  >();
   #used = new Set<string>();
 
   // The number of results computed, which the tests count.
@@ -671,6 +681,22 @@ export class StatusMemo {
 
     this.#entries.set(id, { ...entry, conditions });
     return conditions;
+  }
+
+  // What a MachineHealthCheck says beside its health (SPEC-0013, P5), with the status of the same key, computed again
+  // once the time that it names itself has come too; undefined for any other object.
+  healthCheck(object: KubeObjectData, context: StatusContext, key: string): HealthCheckStatus | undefined {
+    const id = this.#idOf(object);
+    const entry = this.#valid(id, key, context.now) ?? { key, status: this.status(object, context, key) };
+    const kept = entry.healthCheck;
+    const changesAt = kept?.outputs?.changesAt;
+
+    if (kept !== undefined && (changesAt === undefined || context.now < changesAt)) return kept.outputs;
+
+    const outputs = healthCheckOf(object, context);
+
+    this.#entries.set(id, { ...entry, healthCheck: { outputs } });
+    return outputs;
   }
 
   // Leaves out the results of the objects that no evaluation used since the last sweep: those that the list no longer
@@ -1121,8 +1147,8 @@ interface RowResult extends Pick<MachineRow, "status" | "conditions" | "pending"
   >;
 }
 
-// The Machines that the model of an object with replicas takes, or how they are not given, and, for a MachineDeployment,
-// the MachineSets through which they are found.
+// The Machines that the model of an object with replicas or of a MachineHealthCheck takes, or how they are not given, and,
+// for a MachineDeployment, the MachineSets through which they are found.
 interface CountedMachines {
   readonly machineSets?: readonly MachineSetObject[] | InputState;
   readonly machines: readonly MachineObject[] | InputState;
@@ -1141,20 +1167,25 @@ interface GivenByReference {
   readonly of: Pick<StatusContext, "role" | "contract" | "provider">;
 }
 
-// The context of the status model for one object of a list, a Machine, a MachineSet, a MachineDeployment, a MachinePool
-// or a control plane (SPEC-0003, "What it takes and returns"): `now`, its Cluster, the MachineHealthChecks of its
-// namespace and the controllers, and, for a kind with replicas, the Machines that it counts, each given when read, else
-// marked and never given empty, so that the model notes what it was not given. The result and the conditions come
-// through the memo under the key of `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How
+// The context of the model for one object of a list and the key of its result, with what its row says of them.
+interface RowContext extends Omit<RowResult, "status" | "conditions"> {
+  readonly context: StatusContext;
+  readonly key: string;
+}
+
+// The context of the status model for one object of a list, a Machine, a MachineSet, a MachineDeployment, a MachinePool,
+// a control plane or a MachineHealthCheck (SPEC-0003, "What it takes and returns"): `now`, its Cluster, the
+// MachineHealthChecks of its namespace and the controllers, and the Machines that a kind with replicas counts or that
+// the targets of a check name, each given when read, else marked and never given empty, so that the model notes what it
+// was not given. The key is that of `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How
 // a view uses it"). The row is pending while one of its inputs is still loading (SPEC-0004, P19).
-function rowResultOf(
+function rowContextOf(
   index: ContextIndex,
   object: KubeObjectData,
   now: number,
-  memo: StatusMemo,
   counted?: CountedMachines,
   reference?: GivenByReference,
-): RowResult {
+): RowContext {
   const { reads } = index.objects;
   const namespace = namespaceOf(object) ?? "";
   const context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] } = { now, ...reference?.of };
@@ -1192,13 +1223,27 @@ function rowResultOf(
   ].join("|");
 
   return {
-    status: memo.status(object, context, key),
-    conditions: memo.conditions(object, context, key),
+    context,
+    key,
     pending: Object.values(inputs).some((state) => state === "pending"),
     cluster,
     inputs,
     controllersReadOnce: controllers.readOnceAt,
   };
+}
+
+// The result and the conditions of an object of a list in the context of its row, through the memo.
+function rowResultOf(
+  index: ContextIndex,
+  object: KubeObjectData,
+  now: number,
+  memo: StatusMemo,
+  counted?: CountedMachines,
+  reference?: GivenByReference,
+): RowResult {
+  const { context, key, ...row } = rowContextOf(index, object, now, counted, reference);
+
+  return { status: memo.status(object, context, key), conditions: memo.conditions(object, context, key), ...row };
 }
 
 // The row of one Machine of the list (SPEC-0008, "The list"): a Machine takes its Cluster, the MachineHealthChecks of
@@ -1626,6 +1671,64 @@ export function controlPlaneRowOf(
   );
 
   return { ...listed, contract, ...result, cluster };
+}
+
+// A MachineHealthCheck of the list with what the model computes for it (SPEC-0013, P2, P13; SPEC-0003, "What it takes and
+// returns": a check takes its Cluster and the Machines that its targets name).
+export interface HealthCheckRow {
+  readonly check: MachineHealthCheckObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // What the check says beside its health (SPEC-0013, P5).
+  readonly outputs: HealthCheckStatus;
+  // An input of the model is not loaded yet: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  readonly cluster: MachineClusterInput;
+  readonly inputs: Readonly<Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>>>;
+  // The time of a read of the providers that is not followed (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+// The Machines that the targets of a MachineHealthCheck name among those of its Cluster, each once, in the order of its
+// targets, or how they are not given; none for a cluster that serves no Machines. The overview (`clusterObjectsOf`) and
+// the row of the list find them here, so that one check has the same Machines in both (SPEC-0013, P13).
+function targetMachinesOf(
+  index: ContextIndex,
+  check: MachineHealthCheckObject,
+  namespace: string,
+): readonly MachineObject[] | InputState {
+  const { reads, machines } = index.objects;
+  const state = inputStateOf(reads, machines.key, namespace);
+
+  if (state === "not-served") return [];
+  if (state !== "given") return state;
+
+  const targets = new Set(listOf(fieldsOf(check.status)?.targets).filter((target) => typeof target === "string"));
+  const labelled =
+    index.machinesByCluster.get(scoped(namespace, textOf(fieldsOf(check.spec)?.clusterName) ?? "")) ?? [];
+  const byName = new Map(labelled.map((machine) => [nameOf(machine) ?? "", machine]));
+
+  return [...targets].flatMap((target) => byName.get(target) ?? []);
+}
+
+// The row of one MachineHealthCheck of the list: beside what every row takes, the Machines of its Cluster that its
+// targets name, in the order of its targets, not given while they are not read. It is the context that the overview
+// (`clusterObjectsOf`) and the tree give the check, so that it reads on its page as it reads there.
+export function healthCheckRowOf(
+  index: ContextIndex,
+  check: MachineHealthCheckObject,
+  now: number,
+  memo: StatusMemo,
+): HealthCheckRow {
+  const machines = targetMachinesOf(index, check, namespaceOf(check) ?? "");
+  const { context, key, ...row } = rowContextOf(index, check, now, { machines });
+  const status = memo.status(check, context, key);
+  const conditions = memo.conditions(check, context, key);
+  const outputs = memo.healthCheck(check, context, key);
+
+  // The model gives them to every MachineHealthCheck, and the store of the page holds no other kind.
+  if (outputs === undefined) throw new Error("The status model does not know this object as a MachineHealthCheck.");
+  return { check, status, conditions, outputs, ...row };
 }
 
 // A worker Machine, with its conditions, whose `Available` the Cluster counts (P17).
@@ -2101,9 +2204,6 @@ export function clusterObjectsOf(
             return builder.part(set, builder.partContext(owned, base), owned);
           });
   const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
-  // The Machines of the Cluster by their name, from which a MachineHealthCheck takes those that its targets name, in
-  // the order of its targets, as the tree gives them, so that one object evaluated with one context has one key.
-  const byName = new Map(labelled.map((machine) => [nameOf(machine) ?? "", machine]));
   const healthChecks: readonly Part[] | InputState =
     checksState === "not-served"
       ? []
@@ -2112,19 +2212,8 @@ export function clusterObjectsOf(
         : (index.checksByNamespace.get(namespace) ?? [])
             .filter((check) => textOf(fieldsOf(check.spec)?.clusterName) === name)
             .map((check) => {
-              const targets = new Set(
-                listOf(fieldsOf(check.status)?.targets).filter((target) => typeof target === "string"),
-              );
-              const named: readonly MachineObject[] | InputState =
-                machinesState === "not-served"
-                  ? []
-                  : machinesState !== "given"
-                    ? machinesState
-                    : [...targets].flatMap((target) => {
-                        const machine = byName.get(target);
-
-                        return machine === undefined ? [] : [machine];
-                      });
+              // As the tree gives them, so that one object evaluated with one context has one key.
+              const named = targetMachinesOf(index, check, namespace);
 
               return builder.part(check, builder.partContext(named, base), named);
             });

@@ -652,8 +652,10 @@ needs too, comes before the move.
 2. The health checks: the model, the page and its entry (P1), the list (P2, P3)
    with a drawer of the metadata and the Status section, the reads (P13), the
    states; the README, AGENTS.md, ARCHITECTURE.md, DESIGN.md.
-3. The details of a health check (P4, P6, P7) in the three places, the parameter
-   `health-check` (P8), the doors of P12 that open or leave a check.
+3. The details of a health check (P4, P6, P7) in the three places, with the read
+   of one opened outside the filter (P13; "Notes and deviations", second pull
+   request), the parameter `health-check` (P8), the doors of P12 that open or
+   leave a check.
 4. The drain rules: the model, the page and its entry, the list (P9), the
    details (P10), the parameter `drain-rule` and its read (P8, P13), their doors
    of P12, and the documents as in 2.
@@ -810,3 +812,83 @@ Decided while implementing the first pull request, under the delegation for M2:
   both, `atCapture` on the rows of those Machines and `AFTER_APPLY` for the
   overview, and a unit case holds what the overview reads after an apply for
   every state.
+
+Decided while implementing the second pull request, under the delegation for M2:
+
+- **The types of the model** (P13) are those of `v1.15.1`, the release that the
+  repository has moved to since the draft: they are those of `v1.14.4` with
+  `unhealthyExpressions`, which an object of `v1.14` does not have.
+- **The Machines of a row** (P2, P13) are those of the Cluster of the check, by
+  their label, that `status.targets` names, by the one function that gives them
+  to the overview too, so that a check reads the same in both. The tree keeps
+  its own lookup, by the address of each target, and now asks for the label too:
+  a target that lost the label of its Cluster since the last pass (F1) counted
+  in the tree alone. A target whose Machine is not there counts in Targets, as
+  the status says, and never in Unhealthy.
+- **The outputs of P5** go through the memo of the page with the status, under
+  the same key, and are computed again at the time that they name themselves,
+  which can come before that of the status.
+- **Targets with one count missing** reads N/A, as with no status: the cell
+  gives no half of the pair. "No targets" is of an `expectedMachines` that is
+  written, and 0. The two counts are read from the status, and not from what the
+  health rests on, so a check that is deleting, which has no health, keeps them.
+- **Unhealthy of a check with no status** reads N/A, "not written yet", as
+  Targets and Remediation do, though the table of the states names those two
+  alone: with neither the targets nor their number in the status, as with a
+  check created paused, a 0 would say that nothing is unhealthy, and a missing
+  input never turns into a zero (SPEC-0003, "States that are not the happy
+  one").
+- **The Clusters refused** leave out of a check, beside its pause and its link,
+  the first provisioning of its Cluster, which sets the tone of the Condition,
+  and its probe of the workload cluster, which marks the check as stale (F3):
+  the notice names them with the words of the Machines. The notices of the lists
+  of the MachineDeployments, the MachineSets and the MachinePools, whose kinds
+  follow the workload cluster too, name the pause without them: that is of their
+  specs.
+- **An N/A in Unhealthy** sorts after every number and before a row that shows
+  the spinner.
+- **While an input of the model loads**, the Machines, the Clusters or the read of
+  the providers, Unhealthy, Activity and Condition show the spinner. Targets and
+  Remediation do not wait, since they rest on the check alone.
+- **"<n> more"** (P2, F6) needs the three: Allowed, a bound under
+  `expectedMachines`, and a `remediationsAllowed` that is written. 0 is shown:
+  one target more that is not healthy stops remediation.
+- **A trigger that is not valid beside a condition of an earlier pass** keeps
+  the mark, which is what the project last wrote, with the words of
+  `trigger-not-valid` before the other lines of its tooltip; without that
+  condition they are the tooltip of the N/A.
+- **The tooltip of Targets, of Unhealthy and of Remediation** begins with the
+  text of the cell, whole, when it has lines to say, since the column can cut it;
+  that of an N/A holds the reason alone.
+- **Rows that tie** on Targets, Unhealthy or Remediation keep the order that the
+  host gives them: P2 names no second key.
+- **A `RemediationAllowed` that is neither `True` nor `False`** reads N/A, with
+  the lines of the condition in the tooltip, and not "not written yet", since it
+  is written.
+- **What proves the group in the Custom Resources tree of the host** is the
+  entry of the MachineDrainRules, since that of the MachineHealthChecks leaves
+  the tree with this page (SPEC-0009, "Notes and deviations"). Once the fourth
+  pull request gives the rules their page, no kind of `cluster.x-k8s.io` is left
+  without one: the session then expects no entry of that group, and the other
+  groups, such as `controlplane.cluster.x-k8s.io` with the
+  KubeadmControlPlaneTemplates, prove that the tree is drawn.
+- **The text of what the health rests on** (P6, 2), "<n> of <m> targets
+  healthy", is one function, for the Status section and for the tree. A count
+  that is not written is N/A in it, as the tree said before.
+- **The details are short** until the third pull request: the metadata of the
+  host, the Status section and the events (SPEC-0017), in the shell that the
+  kinds with no whole details share. The read of a check outside the filter
+  (P13) comes with the whole details, in the third pull request: until then the
+  drawer of one says that its namespace is not selected. The kind has no panel
+  in the details of the host yet, and its node in the tree does not change.
+- **The widths of the list**: nine columns, by the method of the list of the
+  Machines (SPEC-0008, "Notes and deviations", the widths of the list), then
+  measured in Freelens 2.2.0, in windows 1024 and 1280 px wide: nothing scrolled
+  sideways, but the number beside "Allowed" was cut at 1280 px, and at 1024 px
+  "1 of 4 healthy" and "Degraded" were. At 1280 px the Remediation took the room
+  of its number from the Targets and from the Unhealthy, and at 1024 px the
+  Targets and the Condition took theirs from the Unhealthy. A second measure
+  shows the three whole there; at 1024 px the number beside "Allowed" stays cut,
+  and the tooltip of its cell carries it. The bases add up to 63.15em, for the
+  63.3em of a window 1280 px wide, and the minimums to 44.4em, for the 44.4em of
+  one 1016 px wide.

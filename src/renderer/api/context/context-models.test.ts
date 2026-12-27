@@ -6,6 +6,7 @@ import { IPAddressClaim } from "../ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
+import { MachineHealthCheck } from "../machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "../machine-set/machine-set-v1beta2";
 import * as contextModels from "./context-models";
@@ -22,7 +23,6 @@ import {
   IPAMProvider,
   KubeadmConfig,
   KubeadmConfigTemplate,
-  MachineHealthCheck,
   OPERATOR_MODELS,
   ProviderDeployment,
   RuntimeExtensionProvider,

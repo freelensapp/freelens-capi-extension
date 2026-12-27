@@ -10,6 +10,7 @@ import { IPAddressClaim } from "./api/ip-address-claim/ip-address-claim-v1beta2"
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
+import { MachineHealthCheck } from "./api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
 import { ClusterClassPanel } from "./details/cluster-class-details";
@@ -26,6 +27,7 @@ import { ClustersPage } from "./pages/clusters-page-v1beta2";
 import { ControlPlanesPage } from "./pages/control-planes-page";
 import { IPAddressesPage } from "./pages/ip-addresses-page-v1beta2";
 import { MachineDeploymentsPage } from "./pages/machine-deployments-page-v1beta2";
+import { MachineHealthChecksPage } from "./pages/machine-health-checks-page-v1beta2";
 import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachineSetsPage } from "./pages/machine-sets-page-v1beta2";
 import { MachinesPage } from "./pages/machines-page-v1beta2";
@@ -36,6 +38,7 @@ import {
   CONTROL_PLANES_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
   MACHINES_PAGE,
@@ -53,14 +56,15 @@ import type { Common } from "@freelensapp/extensions";
 // (SPEC-0008, "The page and its sidebar entry"); the pages of the MachineDeployments and of the MachineSets (SPEC-0009,
 // "The pages and their sidebar entries"); the page of the MachinePools (SPEC-0010, "The page and its sidebar entry");
 // the page of the control planes (SPEC-0011, "The page and its sidebar entry"); the page of the ClusterClasses
-// (SPEC-0012, P2); the page of the IP addresses (SPEC-0015, "Two pages"); and the page of the providers (SPEC-0016,
-// P12).
+// (SPEC-0012, P2); the page of the health checks (SPEC-0013, P1); the page of the IP addresses (SPEC-0015, "Two
+// pages"); and the page of the providers (SPEC-0016, P12).
 export {
   CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
   CONTROL_PLANES_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
   MACHINES_PAGE,
@@ -217,6 +221,17 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <ClusterClassesPage {...props} extension={this} />,
       },
     },
+    // The page of the health checks, with two parameters: `cluster`, the address of the Cluster whose MachineHealthChecks
+    // alone its list shows (SPEC-0013, P3), and `details`, the address of the check whose details are open over its list
+    // (SPEC-0013, P1; SPEC-0004, P6). The doors from the other views and the panel in the details of the host come with
+    // the third pull request of the spec.
+    {
+      id: MACHINE_HEALTH_CHECKS_PAGE,
+      params: { cluster: "", details: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <MachineHealthChecksPage {...props} extension={this} />,
+      },
+    },
     // The page of the IP addresses, with two parameters: `cluster`, the address of the Cluster whose IPAddressClaims
     // alone its list shows (SPEC-0008, P2), and `details`, the address of the claim whose details are open over its list
     // (SPEC-0015, "Two pages"; SPEC-0004, P6). The address of an IPAddress in `details`, the openers from the other views
@@ -241,16 +256,17 @@ export default class CapiRenderer extends Renderer.LensExtension {
   ];
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none (SPEC-0004, P4); and its ten children, text only: the overview,
+  // that the page says why a cluster has none (SPEC-0004, P4); and its eleven children, text only: the overview,
   // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, the
   // page of the Machines, "Machines", with the order 30, the page of the MachineDeployments, "Machine Deployments",
   // with the order 40, the page of the MachineSets, "Machine Sets", with the order 50 (SPEC-0009, "The pages and their
   // sidebar entries"), the page of the MachinePools, "Machine Pools", with the order 60 (SPEC-0010, P10), the page of
   // the control planes, "Control Planes", with the order 70 (SPEC-0011, P6), the page of the ClusterClasses, "Cluster
-  // Classes", with the order 80 (SPEC-0012, P3), the page of the IP addresses, "IP Addresses", with the order 120
-  // (SPEC-0015, "Two pages"), and the page of the providers, "Providers", with the order 140, the last (SPEC-0016, P12),
-  // the numbers saying the order whatever the order of the registrations, by tens, so that a page that M2 adds between
-  // two renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
+  // Classes", with the order 80 (SPEC-0012, P3), the page of the health checks, "Machine Health Checks", with the order
+  // 90 (SPEC-0013, P1), the page of the IP addresses, "IP Addresses", with the order 120 (SPEC-0015, "Two pages"), and
+  // the page of the providers, "Providers", with the order 140, the last (SPEC-0016, P12), the numbers saying the order
+  // whatever the order of the registrations, by tens, so that a page that M2 adds between two renumbers none (SPEC-0006,
+  // P1; SPEC-0008, P10; H8).
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
     {
       id: ROOT_MENU,
@@ -325,6 +341,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
       components: {},
     },
     {
+      id: MACHINE_HEALTH_CHECKS_PAGE,
+      parentId: ROOT_MENU,
+      title: MachineHealthCheck.crd.title,
+      target: { pageId: MACHINE_HEALTH_CHECKS_PAGE },
+      orderNumber: 90,
+      components: {},
+    },
+    {
       id: IP_ADDRESSES_PAGE,
       parentId: ROOT_MENU,
       title: IPAddressClaim.crd.title,
@@ -343,13 +367,13 @@ export default class CapiRenderer extends Renderer.LensExtension {
   ];
 
   // The models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of
-  // ClusterClass and of IPAddressClaim at v1beta2, the kinds that have a page, so that the Custom Resources tree of the
-  // host does not list them a second time next to their pages; their lists and details of the host stay reachable by
-  // their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a Machine"; SPEC-0009, "The models of the two kinds";
-  // SPEC-0010, "The model of a MachinePool"; SPEC-0011, "The models"; SPEC-0012, "The model of a ClusterClass";
-  // SPEC-0015, "Scope"). The models of the context of SPEC-0004, P1 have no page and stay out of it, and so does a kind
-  // of control plane of another provider, which the extension has no class of (SPEC-0011, P6), and the IPAddress, whose
-  // objects the page of the IP addresses joins to the claims (SPEC-0015, P1).
+  // ClusterClass, of MachineHealthCheck and of IPAddressClaim at v1beta2, the kinds that have a page, so that the Custom
+  // Resources tree of the host does not list them a second time next to their pages; their lists and details of the host
+  // stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a Machine"; SPEC-0009, "The models of
+  // the two kinds"; SPEC-0010, "The model of a MachinePool"; SPEC-0011, "The models"; SPEC-0012, "The model of a
+  // ClusterClass"; SPEC-0013, P13; SPEC-0015, "Scope"). The models of the context of SPEC-0004, P1 have no page and
+  // stay out of it, and so does a kind of control plane of another provider, which the extension has no class of
+  // (SPEC-0011, P6), and the IPAddress, whose objects the page of the IP addresses joins to the claims (SPEC-0015, P1).
   customResources = [
     Cluster,
     Machine,
@@ -358,6 +382,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
     MachinePool,
     KubeadmControlPlane,
     ClusterClass,
+    MachineHealthCheck,
     IPAddressClaim,
   ];
 

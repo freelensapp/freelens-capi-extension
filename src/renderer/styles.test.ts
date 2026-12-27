@@ -755,6 +755,60 @@ describe("the columns of the list of the IP addresses (SPEC-0015, P2; SPEC-0004,
   });
 });
 
+// The list of the health checks has nine columns, which share the width of a row as those of the control planes do
+// (SPEC-0013, P2; SPEC-0004, P7). The pixels from which a word is whole are those of a measure of this list in the app
+// (SPEC-0013, "Notes and deviations", the widths of the list), with the 16 px of padding of its cell. A health check is
+// never Unhealthy (SPEC-0003, P11), so "Degraded" is the longest health here.
+describe("the columns of the list of the health checks (SPEC-0013, P2; SPEC-0004, P7)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "machine-health-checks-page.module.scss"), "utf8"));
+  const page = readFileSync(join(RENDERER, "pages", "machine-health-checks-page-v1beta2.tsx"), "utf8");
+  const besideThem = 16 + 16 + 55;
+  const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
+
+  it("have a rule each, for the class that the page gives them", () => {
+    const given = [...page.matchAll(/className: styles\.(\w+) \}/g)].map((match) => match[1]);
+
+    expect(given).toHaveLength(9);
+    expect([...columns.keys()].sort()).toEqual(given.sort());
+  });
+
+  it("all shrink but the Age, the namespace the most, and the Remediation, the Activity and the Condition less than the others", () => {
+    expect(columns.get("age")).toMatchObject({ grow: 0, shrink: 0 });
+    for (const name of [...columns.keys()].filter((column) => column !== "namespace")) {
+      expect(shrinkOf("namespace"), name).toBeGreaterThan(shrinkOf(name));
+    }
+    for (const name of ["name", "namespace", "cluster", "targets", "unhealthy"]) {
+      for (const kept of ["remediation", "activity", "condition"]) {
+        expect(shrinkOf(kept), `${kept} and ${name}`).toBeLessThan(shrinkOf(name));
+        expect(shrinkOf(kept), kept).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("fit at their bases in a row of a window 1280 px wide, and at their smallest in one 1016 px wide, so that the list does not scroll sideways", () => {
+    expect(sumOf([...columns.values()].map((column) => pixelsOf(column.basis))) + besideThem).toBeLessThanOrEqual(973);
+    expect(sumOf([...columns.values()].map(smallestOf)) + besideThem).toBeLessThanOrEqual(709);
+  });
+
+  it.each([
+    ["12 of 12 healthy", "targets", 115.8],
+    ["Allowed 10 more", "remediation", 137],
+  ])('hold "%s" whole at the basis of the column %s, from %s px', (_word, name, pixels) => {
+    expect(pixelsOf(columns.get(name)?.basis)).toBeGreaterThanOrEqual(pixels);
+  });
+
+  it.each([
+    ["1 of 4 healthy", "targets", 100],
+    ["Not allowed", "remediation", 104.9],
+    ["Degraded", "condition", 91.9],
+  ])('hold "%s" whole at the smallest of the column %s too, from %s px', (_word, name, pixels) => {
+    const column = columns.get(name);
+
+    expect(column === undefined ? 0 : smallestOf(column)).toBeGreaterThanOrEqual(pixels);
+  });
+});
+
 // The list of the providers has ten columns, three of them of state (SPEC-0016, "The page and its list"). Its rows have
 // no cell of a menu, so the room of a row here is its own: what its columns took in Freelens 2.2.0, 958 px in a window
 // 1280 px wide and 701 px in one 1024 px wide (SPEC-0016, "Notes and deviations").
