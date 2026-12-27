@@ -4139,6 +4139,8 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   the tree calls does not change; the module, which had the words of the
   ClusterResourceSets alone, serves every selector of labels. For P8, the
   MachineDrainRules, which this spec left to SPEC-0013, are no node of the tree.
+  Their page and their details came with its fourth pull request, and neither the
+  tree nor its details read them.
 - Amended by SPEC-0014, P5 and P6: the rule of P7 that places a
   ClusterResourceSet is `reachOf` of `src/common/views/add-on-reach.ts`, which
   the tree calls in place of a reading of its own, so the same sets stand under

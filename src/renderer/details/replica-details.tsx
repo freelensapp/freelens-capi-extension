@@ -293,9 +293,12 @@ export interface ReplicaViewSpec<Data extends KubeObjectData, Source extends Rep
       readonly kinds: ReadonlyMap<string, ProviderKindObjects>;
     },
   ) => ReplicaShown<Row, Details>;
-  // The object and its Cluster, of what the view shows.
+  // The object and its Cluster, of what the view shows; a kind whose objects are of no Cluster gives none, and has no
+  // node of a tree to open (SPEC-0013, P10).
   readonly objectOf: (shown: ReplicaShown<Row, Details>) => Data;
-  readonly clusterOf: (shown: ReplicaShown<Row, Details>) => ClusterPlace;
+  readonly clusterOf?: (shown: ReplicaShown<Row, Details>) => ClusterPlace;
+  // What stands first in the details, before the metadata, for a kind that has it (SPEC-0013, P10, 6).
+  readonly firstOf?: (shown: ReplicaShown<Row, Details>) => ReactElement | null;
   // The results of the model that the view shows, for the time at which one of them says something else.
   readonly resultsOf: (
     index: ContextIndex,
@@ -378,7 +381,7 @@ export function replicaViewsOf<Data extends KubeObjectData, Source extends Repli
       }
 
       const data = spec.objectOf(shown);
-      const cluster = spec.clusterOf(shown);
+      const cluster = spec.clusterOf?.(shown);
       const resetKey = versionOf(data);
       // The objects of the kind alone: the kinds of the context are said in the sections that need them.
       const kinds = source.kinds().filter((kind) => kind.key === objects.key);
@@ -390,7 +393,9 @@ export function replicaViewsOf<Data extends KubeObjectData, Source extends Repli
             opens: `cluster:${detailsAddressOf(clusterNamespace, clusterName)}`,
           }),
           // A KubeadmConfigTemplate opens the tree of the Cluster of the object at its node (P11, P12).
-          openNode: (node) => host.openTree(cluster.namespace, cluster.name, node),
+          openNode: (node) => {
+            if (cluster !== undefined) host.openTree(cluster.namespace, cluster.name, node);
+          },
           // The Machines of the object, or of a MachineSet that it controls, are in its namespace (P10).
           machines: (kind, owner) =>
             ownedMachinesDoorOf(host.openOwnedMachines, { group: "cluster.x-k8s.io", kind, namespace, name: owner }),
@@ -407,6 +412,7 @@ export function replicaViewsOf<Data extends KubeObjectData, Source extends Repli
               {`This ${spec.view.kind} is not there any more: what it showed is kept until the details close.`}
             </div>
           ) : null}
+          {spec.firstOf === undefined ? null : <Section resetKey={resetKey}>{spec.firstOf(shown)}</Section>}
           {metadata ? (
             <Section resetKey={resetKey}>
               <MetadataView

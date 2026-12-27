@@ -38,6 +38,8 @@ export const KINDS = {
     "cluster.x-k8s.io",
     "health-checks",
   ],
+  // The drain rules, which a view of one Machine and one of one rule read, and no view of a Cluster (SPEC-0013, P13).
+  drainRules: ["MachineDrainRule", "MachineDrainRules", "machinedrainrules", "cluster.x-k8s.io", "drain-rules"],
   clusterClasses: ["ClusterClass", "ClusterClasses", "clusterclasses", "cluster.x-k8s.io", "cluster-class"],
   kubeadmControlPlanes: [
     "KubeadmControlPlane",
@@ -198,6 +200,7 @@ export function sourceOf(objects: readonly HostObject[], options: SourceOptions 
     machineDeployments: kindObjects(objects, "machineDeployments"),
     machinePools: kindObjects(objects, "machinePools"),
     healthChecks: kindObjects(objects, "healthChecks"),
+    drainRules: kindObjects(objects, "drainRules"),
     clusterClasses: kindObjects(objects, "clusterClasses"),
     providers: options.providers ?? READ_NO_DEPLOYMENT,
     controlPlanes: new Map([provider("kubeadmControlPlanes"), provider("kamajiControlPlanes")]),

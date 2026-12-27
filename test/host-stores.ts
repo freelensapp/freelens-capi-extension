@@ -49,6 +49,7 @@ export const APIS = {
   machinePools: api("MachinePool", "cluster.x-k8s.io", "v1beta2", "machinepools"),
   kubeadmControlPlanes: api("KubeadmControlPlane", "controlplane.cluster.x-k8s.io", "v1beta2", "kubeadmcontrolplanes"),
   healthChecks: api("MachineHealthCheck", "cluster.x-k8s.io", "v1beta2", "machinehealthchecks"),
+  drainRules: api("MachineDrainRule", "cluster.x-k8s.io", "v1beta2", "machinedrainrules"),
   clusterClasses: api("ClusterClass", "cluster.x-k8s.io", "v1beta2", "clusterclasses"),
   coreProviders: api("CoreProvider", "operator.cluster.x-k8s.io", "v1alpha2", "coreproviders"),
   devClusters: api("DevCluster", "infrastructure.cluster.x-k8s.io", "v1beta2", "devclusters"),

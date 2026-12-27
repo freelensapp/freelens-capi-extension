@@ -12,7 +12,7 @@
 // target, which the caller gives the component (P1).
 //
 // - Place: the Cluster, the owner from the owner references, the role, the label of the name of the control plane, and
-//   the health checks that watch the Machine (SPEC-0013, P12).
+//   the health checks that watch the Machine, and the drain rules that apply to it (SPEC-0013, P12).
 // - Node: the Node as the Machine knows it (fact 4), or why it has none, in the words of `NodeReady` (fact 5).
 // - Versions: wanted and reported, with the mark of `UpToDate` (P4).
 // - Certificates, on a control plane Machine alone: the expiry, and the tone from the threshold of its control plane
@@ -33,10 +33,22 @@ import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates
 import { conditionOf } from "./cluster-cells";
 import { conditionViews, messageLines, subjectKindsOf } from "./cluster-details";
 import { inputStateOf } from "./context";
+import { asksClusterOf, drainRuleIsValid, drainRulesOfMachine } from "./drain-rule-machines";
 import { checksWatching } from "./health-check-targets";
 import { topologyHealthCheckOf, topologyPartOf } from "./health-check-topology";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
-import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
+import {
+  compareText,
+  countOf,
+  fieldsOf,
+  labelOf,
+  listOf,
+  metadataOf,
+  nameOf,
+  namespaceOf,
+  ownersOf,
+  textOf,
+} from "./objects";
 import {
   clusterPlaceOf,
   clusterRefusal,
@@ -53,7 +65,7 @@ import { gatesOf as readinessGatesOf, taintsOf } from "./replica-sections";
 import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
 
-import type { MachineObject, WeightedCondition } from "../status/index";
+import type { KubeObjectData, MachineObject, WeightedCondition } from "../status/index";
 import type { CertificatesSection, CertificatesThreshold, Start } from "./certificates";
 import type { Mark, Time } from "./cluster-cells";
 import type { ConditionView, MessageLineView, SubjectTarget } from "./cluster-details";
@@ -75,6 +87,10 @@ import type { GateName, TaintView } from "./replica-sections";
 export type { CertificatesSection } from "./certificates";
 
 const CORE = "cluster.x-k8s.io";
+
+// The annotation that excludes the drain of a Machine, by its presence (api/core/v1beta2/machine_types.go:34;
+// machine_controller.go:688-691): for the row Drain rules of its section Place, and for the stage of its deletion.
+const EXCLUDE_DRAIN = "machine.cluster.x-k8s.io/exclude-node-draining";
 
 // The KubeadmControlPlane, the one control plane whose threshold of the certificates the view reads (P5), and whose
 // readiness gates it names as its (SPEC-0001, R2.55).
@@ -151,6 +167,26 @@ export type HealthChecksRead =
   | { readonly state: "pending" }
   | ({ readonly state: "unread"; readonly why: string } & Refused);
 
+// The MachineDrainRules that apply to a Machine (SPEC-0013, F12, P12), by name, in its namespace, where a rule is; none;
+// still loading; or not known, with why, since the rules or the Clusters whose labels they ask were not read.
+export type AppliedRules =
+  | { readonly state: "rules"; readonly namespace: string; readonly names: readonly string[] }
+  | { readonly state: "none" }
+  | { readonly state: "pending" }
+  | ({ readonly state: "unread"; readonly why: string } & Refused);
+
+// The row Drain rules: the rules that apply; that the Machine is not drained, with the annotation that says it; or that
+// its drain fails, with the rules of its namespace whose selector is not valid, by name, and the rules that apply.
+export type DrainRulesRead =
+  | AppliedRules
+  | { readonly state: "not-drained"; readonly annotation: string }
+  | {
+      readonly state: "fails";
+      readonly namespace: string;
+      readonly notValid: readonly string[];
+      readonly applied: AppliedRules;
+    };
+
 export interface PlaceSection {
   readonly cluster: ClusterPlace;
   readonly owner: OwnerRead;
@@ -159,13 +195,15 @@ export interface PlaceSection {
   // the name (fact 3); undefined on a worker and where the label is not set.
   readonly controlPlaneName: string | undefined;
   readonly healthChecks: HealthChecksRead;
+  readonly drainRules: DrainRulesRead;
 }
 
 // Why the objects of a kind of the namespace of the Machine are not read, when the namespace filter does not select it.
 const NOT_SELECTED_WHY =
   "Not read. Its kind is not read in this namespace: it is not selected in the namespace filter.";
 
-// Why the Cluster that owns a stand-alone Machine is not read, from how the row was given its Cluster.
+// Why the Cluster of a Machine is not read, from how the row was given it: that which owns a stand-alone Machine, and that
+// whose labels a drain rule asks.
 function clusterOwnerWhy(read: Exclude<MachineClusterInput, object | "pending">, name: string): string {
   switch (read) {
     case "held":
@@ -333,6 +371,69 @@ function healthChecksRead(index: ContextIndex, { machine, cluster }: MachineRow)
   }
 }
 
+// The drain rules of a Machine (SPEC-0013, P12), as its drain finds them (F12): one with the annotation that excludes it
+// asks no rule; a rule of the namespace with a selector that is not valid fails it, whatever the others say; and those
+// that apply, tried by name.
+function drainRulesRead(index: ContextIndex, row: MachineRow): DrainRulesRead {
+  const { machine } = row;
+  const namespace = namespaceOf(machine) ?? "";
+
+  if (Object.hasOwn(fieldsOf(metadataOf(machine)?.annotations) ?? {}, EXCLUDE_DRAIN)) {
+    return { state: "not-drained", annotation: EXCLUDE_DRAIN };
+  }
+
+  const { reads, drainRules } = index.objects;
+  const unread = (why: string, failures: readonly ReadFailure[] = []): AppliedRules => ({
+    state: "unread",
+    why,
+    messages: failures.map((failure) => failure.message),
+    permission: permissionOf("machinedrainrules", CORE, failures),
+  });
+
+  switch (inputStateOf(reads, drainRules?.key, namespace)) {
+    case "pending":
+      return { state: "pending" };
+    case "not-served":
+      return unread(unreadWhy("not-served"));
+    case "held":
+      return unread(unreadWhy("kind-not-read"), failuresOf(reads, drainRules?.key, namespace));
+    case "not-read":
+      return unread(NOT_SELECTED_WHY);
+    case "given": {
+      const rules = (drainRules?.items ?? []).filter((rule) => namespaceOf(rule) === namespace);
+      const notValid = rules.filter((rule) => !drainRuleIsValid(rule)).map((rule) => nameOf(rule) ?? "");
+      const applied = appliedRulesOf(index, row, rules);
+
+      return notValid.length === 0
+        ? applied
+        : { state: "fails", namespace, notValid: notValid.sort(compareText), applied };
+    }
+  }
+}
+
+// The rules among those of the namespace of a Machine that apply to it. While the view has not read its Cluster, a rule
+// that selects the Machine and asks the labels of its Cluster cannot be told, so no rule is, and the row says why.
+function appliedRulesOf(
+  index: ContextIndex,
+  { machine, cluster }: MachineRow,
+  rules: readonly KubeObjectData[],
+): AppliedRules {
+  const namespace = namespaceOf(machine) ?? "";
+  const applied = drainRulesOfMachine(index, machine, rules);
+  const untold = rules.some((rule) => asksClusterOf(rule, machine));
+
+  if (untold && typeof cluster !== "object" && cluster !== "not-found") {
+    if (cluster === "pending") return { state: "pending" };
+
+    const name = textOf(fieldsOf(machine.spec)?.clusterName) ?? "";
+
+    return { state: "unread", why: clusterOwnerWhy(cluster, name), ...clusterRefusal(index, cluster, namespace) };
+  }
+  return applied.length === 0
+    ? { state: "none" }
+    : { state: "rules", namespace, names: applied.map((rule) => nameOf(rule) ?? "") };
+}
+
 function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
   const { machine } = row;
   const role = roleOf(machine);
@@ -344,6 +445,7 @@ function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
     controlPlaneName:
       role === MACHINE_WORDS.controlPlane ? written(labelOf(machine, CONTROL_PLANE_NAME_LABEL)) : undefined,
     healthChecks: healthChecksRead(index, row),
+    drainRules: drainRulesRead(index, row),
   };
 }
 
@@ -658,9 +760,8 @@ const START_FIELDS: Readonly<Partial<Record<StageId, string>>> = {
 // The stages that run only when the Node may be deleted (fact 9; machine_controller.go:480-497, 656).
 const NODE_STAGES: readonly StageId[] = ["pre-drain", "drain", "volumes", "node"];
 
-// The annotations that exclude the drain and the wait for the volumes, by their presence
-// (api/core/v1beta2/machine_types.go:34, 37; machine_controller.go:688-728).
-const EXCLUDE_DRAIN = "machine.cluster.x-k8s.io/exclude-node-draining";
+// The annotation that excludes the wait for the volumes, by its presence, as `EXCLUDE_DRAIN` excludes the drain
+// (api/core/v1beta2/machine_types.go:37; machine_controller.go:688-728).
 const EXCLUDE_VOLUMES = "machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach";
 
 export interface StageView {

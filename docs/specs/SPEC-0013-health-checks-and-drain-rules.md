@@ -457,10 +457,11 @@ would be a node of several trees, is a node of none:
 2. **Rule**: Behavior, with one fixed line under it: Drain, "The Pods are
    evicted, in the order below"; Skip, "The Pods are left on the Node and the
    drain does not wait for them"; WaitCompleted, "The Pods are not evicted, and
-   the drain waits until they are gone from the Node, completed ones too". Order,
+   the drain waits until they complete or are gone from the Node; before Cluster
+   API v1.15, until completed ones are gone too" ("Notes and deviations"). Order,
    as the column, with "Pods of a lower order go first, and the drain waits for
-   them", and for WaitCompleted "The Pods of an order above 0 wait until these are
-   gone" (F13).
+   them", and for WaitCompleted "The Pods of an order above 0 wait for these"
+   (F13).
 3. **Machines**: one line per entry of `spec.machines`, "Machines <selector>
    of Clusters <selector>", each in the form of P7, "all" when absent or empty;
    with more than one, the heading says that an entry is enough; with none,
@@ -1008,3 +1009,84 @@ Decided while implementing the third pull request, under the delegation for M2:
 Not checked in this pull request: the details in Freelens, whose sessions are
 the fifth, so whether the panel repeats a column that the host prints from the
 definition of the kind.
+
+Decided while implementing the fourth pull request, under the delegation for M2:
+
+- **WaitCompleted** (P10, 2) has words that hold on both releases, and not those
+  that the first pull request proposed: at `v1.15` a Pod that has completed no
+  longer holds the drain (F14), so the Pods "complete or are gone from the
+  Node", and before it the completed ones must be gone too. The line on its
+  order says that the Pods of an order above 0 "wait for these", which does not
+  say until when. The text of P10 has them.
+- **Which selectors make a rule not valid** (P11): the four of a rule, those of
+  its Machines, of their Clusters, of its Pods and of their Namespaces, since
+  the project checks them all, in every rule of the namespace, before it drains
+  a Machine (F12). A rule with one of them applies to no Machine in the views.
+- **The Clusters not read** leave with no number every rule that names its
+  Machines, and the row Applies to of every rule "Not read.", also of one that
+  asks no label of a Cluster: the row counts the Clusters and names them. The row
+  Drain rules of a Machine is not read only when a rule that selects the Machine
+  asks a label of its Cluster. Under the filter of P3 the page then says that the
+  Clusters were not read, so that it does not know which rules apply.
+- **A rule that applies to no Machine** says so in "Tried before this rule",
+  "None: this rule applies to no Machine", since no drain tries it, first or
+  later.
+- **The notice of a selector that is not valid** (P10, 6) stands before the
+  metadata, which are first otherwise, and the rows Applies to and "Tried before
+  this rule" then read "Selector not valid".
+- **The row Drain rules of a Machine** (P12) says, while a rule of the namespace
+  has a selector that is not valid, that the drain of the Machine fails, with a
+  link to each such rule, and then the rules that apply, with nothing after the
+  first when none does. The annotation of F12 comes before all, also before the
+  read of the rules, since a Machine that is not drained asks no rule, and it
+  counts by its presence, whatever its value, as in the project. As the row
+  Health checks, it is on the page and in the panel, and not in the tree.
+- **The filter by a rule** (P8) whose selector is not valid says so, and that the
+  drain fails. With the Clusters not read, a rule that selects a Machine and asks
+  the labels of its Cluster says that they could not be read; a rule that asks
+  none lists its Machines and counts them, since no Cluster changes them. While
+  the rules, the Machines, or the Clusters that such a rule asks load, the page
+  shows the spinner, and never that there is no Machine. The selector is said
+  before the Clusters are read, since no label of a Cluster changes it. Beside
+  the other filters the words of the Cluster, of the owner and of the health
+  check come first, in this order, when one of them alone tells why there is no
+  row.
+- **An empty list** says "Every Pod that a drain evicts has the order 0" under the
+  chip of a Cluster too, as the table of the states says, once the page read the
+  rules and the Cluster.
+- **"Machines" with no number** (P9) stays a door, since the page of the Machines
+  says what is missing. Its tooltip names the read that failed once it ended, and
+  says no reason while it loads.
+- **An order that is not a whole number**, which the schema refuses, reads N/A
+  with "not a whole number". A negative one is an order like the others. With no
+  behavior of F11 the Order is N/A too, and Behavior says why.
+- **Deleting in the details** stands beside Behavior, as in the list: a kind with
+  no status has no section Status (SPEC-0003, P16). The page holds the read of the
+  providers (P13) as every list does, and hands the model nothing of it, since the
+  model of such a kind takes nothing from it.
+- **A rule is of no Cluster**, so the view of one object that the kinds with
+  replicas share (`replica-details.tsx`) no longer asks for the Cluster of its
+  object, and without one opens no node of a tree.
+- **The reads say what is missing, each by its own words**: the MachineDrainRules
+  over the list of the Machines, and the Clusters and the Machines over the list
+  of the rules, have a sentence of their own in `read-state.ts`. The kind is not
+  among those of the context of the model, so neither the page of the Clusters
+  nor the tree reads it.
+- **The page of the Machines has one store more** for the budget of its watches
+  (SPEC-0004, P19), so fewer namespaces chosen one by one reach it.
+- **The Custom Resources tree of the host** has no group `cluster.x-k8s.io` any
+  more, as the second pull request foresaw, and the session of the Clusters
+  expects that. The entries of the KubeadmControlPlaneTemplates, of the
+  ClusterResourceSetBindings and of the IPAddresses prove that the tree is drawn.
+- **The widths of the list of the drain rules** are worked out by the method of
+  the other lists, then measured in Freelens 2.2.0, in windows 1024 and 1280 px
+  wide: nothing scrolled sideways, but the title of the Namespace was cut at 1280
+  px, beside the arrow of the default sort, and "1 selector" at 1024 px. Both
+  have their room now. "All of the namespace" stays cut at 1024 px, and the
+  tooltip of its cell carries it whole.
+
+The page, the details over it, the row Drain rules of a Machine and the door of a
+Cluster were looked at in Freelens 2.2.0, dark and light, over the fixtures. Not
+checked in this pull request: the panel in the details of Freelens, whose session
+is the fifth. The definition of the kind has the printer columns Behavior and
+Order, which the host may show in its own details above the panel (SPEC-0001).

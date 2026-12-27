@@ -5186,6 +5186,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     value, no `cluster`, the title "IPAddressClaim: <name>" for two parts and "IPAddress: <name>" for three.
 - The two panels of SPEC-0015 in the details of the host are listed as pending with its page (`PENDING_VIEWS`), until
   the pull request of its sessions.
+- Amended by SPEC-0013, in its fourth pull request, as its "Changes to the approved specs" says, for P10: the words of
+  `data-capi-opens` that the walk judges gain `machine-drain-rule`, `machine-drain-rules` and `drain-rule`, whose rows
+  are in SPEC-0009, "Notes and deviations". The case of every other word whose page is that of the Machines also asks
+  that its parameter `drain-rule` be empty. The page of the drain rules, its entry of the sidebar and its panel in the
+  details of the host are in `PENDING_VIEWS` until the fifth pull request of SPEC-0013 gives their entries.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

@@ -3513,3 +3513,10 @@ No question is open.
     kinds of those pools, and, on the page of the IP addresses and in its
     details, for the kinds of the pools that the addresses name and of the
     owners of the claims.
+- Amended by SPEC-0013, in its fourth pull request, as its "Changes to the
+  approved specs" says, for "The details": the row "List" of the workers has the
+  door "MachineDrainRules" after "n MachineHealthChecks" and before
+  "IPAddressClaims". It opens the page of the drain rules with the filter by the
+  Cluster. No view of a Cluster reads the kind, so the door has no count and is
+  always there (SPEC-0013, P12). The MachineDrainRules are no kind of the context
+  of the model.

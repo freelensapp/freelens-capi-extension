@@ -154,6 +154,10 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   room of its number, and at 1024 px the Targets and the Condition that of
   their words, most of it from the Unhealthy (SPEC-0013, "Notes and
   deviations", the widths of the list).
+  The list of the drain rules, of seven columns, has widths worked out by the
+  same method, and a measure of its own in the app gave the title of the
+  Namespace its room at 1280 px and "1 selector" its own at 1024 px (SPEC-0013,
+  "Notes and deviations", the widths of the list of the drain rules).
   The list of the IP addresses, of ten columns too, has widths worked out by
   the same method, and a measure of its own in the app gave the Activity the
   room of "Provisioning", from the Cluster and from the Machine (SPEC-0015,
@@ -1147,6 +1151,68 @@ variable (SPEC-0006, P4, P16).
   turns it off" where it does, or "Not read." with why and the permission. The
   tree has no such row, since the section Place there is that of the node
   (SPEC-0013, P12, "Notes and deviations").
+- The list of the drain rules has, between the Namespace and the Age, the columns
+  "Behavior", "Order", "Machines" and "Pods", and no column of state, since the
+  kind has no status (SPEC-0013, P9; SPEC-0003, P16). Behavior reads `Drain`,
+  `Skip` or `WaitCompleted`, and N/A with "not set" or "not one of Drain, Skip,
+  WaitCompleted"; the mark Deleting stands after it for a rule that is deleting.
+  Order is a number, 0 with "not set: 0" where the rule sets none and with "fixed
+  by the project" for WaitCompleted, and N/A with "its Pods are not waited for"
+  for Skip, or with "not a whole number". Machines reads "All of the namespace",
+  "1 Machine" or "<n> Machines", and "Machines" alone while the Machines or the
+  Clusters load, or with "the Machines were not read" or "the Clusters were not
+  read"; each of these is a button that opens the page of the Machines with the
+  filter by the rule. "Selector not valid", which is no button, takes their place
+  for a rule that has a selector that Kubernetes refuses. Pods reads "All", "1
+  selector" or "<n> selectors".
+- The columns of that list sort by what an operator looks for: Behavior by its
+  word; Order by its number, the lowest first; Machines with "Selector not valid"
+  first, then "All of the namespace", then the number, the highest first; Pods
+  with "All" first, then the number, the highest first; a missing value last. The
+  search matches the behavior, "Deleting" and "Selector not valid" beside the name
+  and the namespace (SPEC-0013, P9).
+- The details of a MachineDrainRule have four sections, "Rule", "Machines",
+  "Pods" and "Order among the rules". Under Behavior one line says what it does:
+  "The Pods are evicted, in the order below"; "The Pods are left on the Node and
+  the drain does not wait for them"; or "The Pods are not evicted, and the drain
+  waits until they complete or are gone from the Node; before Cluster API v1.15,
+  until completed ones are gone too". Under Order, "Pods of a lower order go
+  first, and the drain waits for them", and for WaitCompleted "The Pods of an
+  order above 0 wait for these". The mark Deleting stands beside Behavior, since
+  there is no section Status. Each entry of the rule is a line, "Machines
+  <selector> of Clusters <selector>" and "Pods <selector> in Namespaces
+  <selector>", in the form of the selectors above, "all" when absent or empty,
+  with "One of these entries is enough" over more than one, and "Every Machine
+  of the namespace" or "Every Pod" with none. A selector that is not valid reads
+  "not shown: not a valid selector", and the details then begin, before the
+  metadata in the drawer, with the notice "A selector of this rule is not valid.
+  While it stays, the drain of a Machine of this namespace fails" (SPEC-0013,
+  P10, P11).
+- The row "Applies to" of the same details reads "<n> Machines of <m> Clusters",
+  each in the singular at 1, a button that opens those Machines on their page, or
+  "Not read. The Machines of this namespace could not be read.", or the Clusters,
+  with the message of the cluster and the permission, or "Selector not valid", as
+  the row "Tried before this rule" does too; the row "Clusters" names ten of them at
+  most, each a link, then "and <n> more". The section Pods ends with "The Pods are
+  in the workload clusters, which the extension does not read." The last section
+  says what is decided before any rule, that the first rule by name that matches a
+  Pod decides, and that a Machine annotated
+  `machine.cluster.x-k8s.io/exclude-node-draining` is not drained; its row "Tried
+  before this rule" names the rules of a lower name that apply to a Machine of
+  this one, each a button that opens its details, or "None: this rule is tried
+  first", or "None: this rule applies to no Machine" (SPEC-0013, P10, "Notes and
+  deviations").
+- The section Place of the details of a Machine has the row "Drain rules" after
+  the row Health checks, on its page and in its panel, and not in the tree: each
+  rule that applies to the Machine, by name, a button that opens its details, or
+  "None: every Pod that its drain evicts has the order 0". A Machine that
+  carries the annotation above says "This Machine is not drained", with the
+  annotation, in their place. While a rule of the namespace has a selector that
+  is not valid, the row begins with "The drain of this Machine fails: a selector
+  is not valid in" and the names of those rules, before the rules that apply,
+  and with nothing after them when none does. When the rules were not read, or
+  the Clusters, whose labels a rule asks, it says why, with the message of the
+  cluster and the permission (SPEC-0013, P12, "Notes and deviations").
 - The list of the IP addresses says, for a value that a claim does not have,
   which one is missing (SPEC-0015, P2): N/A with "This claim names no Cluster",
   with "No controller owner" and with "No address yet", or "IPAddress <name> not
@@ -1523,6 +1589,11 @@ variable (SPEC-0006, P4, P16).
   "Notes and deviations"). The button of the MachineHealthChecks counts those of
   the control plane too, so a Cluster with one and with no worker has the
   section for it (SPEC-0013, P12, "Notes and deviations").
+- The MachineDrainRules of a Cluster, in its details: after the button of the
+  MachineHealthChecks the same row "List" holds "MachineDrainRules", with no
+  count, since the view of a Cluster reads no drain rule. It opens the page of the
+  drain rules with the filter by that Cluster, and it is always there, by the rule
+  of the button of the IPAddressClaims, below (SPEC-0013, P12).
 - The IPAddressClaims of a Cluster, in its details: the last button of the same
   row "List" is "IPAddressClaims", with no count, since the view of a Cluster
   reads no claim. It opens the page of the IP addresses with the filter by that
@@ -1560,7 +1631,16 @@ variable (SPEC-0006, P4, P16).
   with that kind, and with "health check" in the place of "owner": the namespace
   of the check is not selected, no such check is in the namespace, the health
   checks of the namespace could not be read and are held back, or the address
-  names no health check (SPEC-0013, P8).
+  names no health check (SPEC-0013, P8). The filter by a drain rule has the chip
+  "MachineDrainRule <name>" and the same words with that kind and with "drain
+  rule", and two of its own: "A selector of the MachineDrainRule <name> in
+  <namespace> is not valid, so it selects no Machine, and the drain of a Machine
+  of the namespace fails.", and, with the Clusters not read, for a rule that asks
+  their labels, "The Clusters of the namespace <namespace>, whose labels the
+  MachineDrainRule <name> asks, could not be read.": a rule that asks none lists
+  its Machines all the same. While the rules, the Machines or the Clusters that a
+  rule asks load, it shows the spinner of the host and no such words (SPEC-0013,
+  P8, "Notes and deviations").
 - The list of the MachineDeployments with no row says "No MachineDeployments
   in the selected namespaces", and under the filter by Cluster "No
   MachineDeployments of <cluster> in <namespace>"; for a namespace that the
@@ -1597,6 +1677,19 @@ variable (SPEC-0006, P4, P16).
   for a value that names no Cluster, it says what the list of the Machines says,
   with its own kind. Its filter shows as the chip of that list (SPEC-0013, P3,
   "The states that are not the happy one").
+- The list of the drain rules with no row says "No MachineDrainRules in the
+  selected namespaces", and under it "Every Pod that a drain evicts has the
+  order 0"; under the filter by Cluster it says "No MachineDrainRules of
+  <cluster> in <namespace>", with the same words under it. A rule names no
+  Cluster, so for one that is not there the words are "The page did not find the
+  Cluster <name> in the namespace <namespace>, so it does not know which rules
+  apply to its Machines.", and with the Clusters not read "The Clusters of the
+  namespace <namespace> were not read, so the page does not know which rules
+  apply to the Machines of the Cluster <name>.", with "not counted" in the
+  header after both; for a namespace that the page did not read, and for a value
+  that names no Cluster, it says what the list of the Machines says, with its
+  own kind. Its filter shows as the chip of that list (SPEC-0013, P3, "The
+  states that are not the happy one").
 - The list of the ClusterResourceSets with no row says "No ClusterResourceSets
   in the selected namespaces", and under the filter by Cluster "No
   ClusterResourceSets of <cluster> in <namespace>"; for a namespace that the
@@ -1787,6 +1880,8 @@ variable (SPEC-0006, P4, P16).
   The page of the MachineHealthChecks is titled "Machine Health Checks", its
   three words apart, and its details "MachineHealthCheck: <name>" (SPEC-0013,
   P1).
+  The page of the MachineDrainRules is titled "Machine Drain Rules", and its
+  details "MachineDrainRule: <name>" (SPEC-0013, P1).
   The page of the ClusterResourceSets is titled "Cluster Resource Sets", and its
   details "ClusterResourceSet: <name>" (SPEC-0014, P1).
   The page of the IPAddressClaims is titled "IP Addresses", after what an
@@ -1817,11 +1912,12 @@ variable (SPEC-0006, P4, P16).
   Planes", the seventh, with 70 (SPEC-0011, P6), the page of the
   ClusterClasses, "Cluster Classes", the eighth, with 80 (SPEC-0012, P3). After
   it come the page of the health checks, "Machine Health Checks", with 90
+  (SPEC-0013, P1), the page of the drain rules, "Machine Drain Rules", with 100
   (SPEC-0013, P1), the page of the ClusterResourceSets, "Cluster Resource Sets",
   with 110 (SPEC-0014, P1), the page of the IP addresses, "IP Addresses", with
   120 (SPEC-0015, "Two pages"), and the page of the providers, "Providers", the
   last, with 140 (SPEC-0016, P12); an order whose page is not there yet stays
-  free for it, 100 for that of the drain rules (SPEC-0013, P1) and 130 for that
+  free for it, 130 for that
   of the runtime extensions (SPEC-0015, "Two pages"). The target of the root
   entry stays the page of the Clusters, which no user sees: a click on an entry
   with children only expands or collapses it, and it is active while one of its
@@ -1842,7 +1938,8 @@ variable (SPEC-0006, P4, P16).
   `clusterApiMachinesTable`, `clusterApiMachineDeploymentsTable`,
   `clusterApiMachineSetsTable`, `clusterApiMachinePoolsTable`,
   `clusterApiControlPlanesTable`, `clusterApiClusterClassesTable`,
-  `clusterApiMachineHealthChecksTable`, `clusterApiClusterResourceSetsTable`,
+  `clusterApiMachineHealthChecksTable`, `clusterApiMachineDrainRulesTable`,
+  `clusterApiClusterResourceSetsTable`,
   `clusterApiIPAddressClaimsTable` and `clusterApiProvidersTable`, since the
   host keeps the sort of every list by its id in one place that every extension
   shares (SPEC-0004, P5). A list sorts at first by the column that its spec
@@ -1855,7 +1952,9 @@ variable (SPEC-0006, P4, P16).
   control planes and the health checks by their Cluster, then the name
   (SPEC-0009, P6; SPEC-0010, P13; SPEC-0011, P9; SPEC-0013, P2), and the
   ClusterClasses, which belong to no Cluster, by
-  their name, then the namespace (SPEC-0012, P5). The ClusterResourceSets, which
+  their name, then the namespace (SPEC-0012, P5). The drain rules sort by their
+  namespace, then the name, both by their code units, which is the order in which
+  the rules of a namespace are tried (SPEC-0013, P9). The ClusterResourceSets, which
   are of no one Cluster, sort by their namespace, then the name (SPEC-0014, "The
   list of the ClusterResourceSets"). The IPAddressClaims sort by
   their Activity instead, since the first question of their page is who waits:
@@ -2063,6 +2162,14 @@ variable (SPEC-0006, P4, P16).
   select their node, where the tree holds it, and are text with why otherwise,
   and no button opens a page. From the details of a Machine, each check that
   watches it opens its details on this page (SPEC-0013, P6, P7, P12). The
+  parameter `details` of the page of the drain rules, `machine-drain-rules`, is
+  `<namespace>/<name>` of a MachineDrainRule, whose details are one content in two
+  places, the drawer of the page and the panel in the details of the host, and in
+  no tree, since a rule is of no one Cluster. From both, the Clusters open their
+  details, the number of the Machines opens their page with the filter by the
+  rule, and a rule tried before this one opens its own details; from the details
+  of a Machine, each rule that applies to it opens here (SPEC-0013, P1, P10, P12,
+  P13). The
   parameter `details` of the page of the ClusterResourceSets,
   `cluster-resource-sets`, is `<namespace>/<name>` of a ClusterResourceSet,
   whose details are, until the third pull request of SPEC-0014 gives them their
@@ -2127,6 +2234,12 @@ variable (SPEC-0006, P4, P16).
   sidebar entry"). The page of the health checks takes it by the same rules, for
   the MachineHealthChecks of one Cluster, with the same chip, and the details of
   a Cluster open it from the row "List" of the workers (SPEC-0013, P3, P12). The
+  page of the drain rules takes it too, with the same chip, for the rules that can
+  apply to a Machine of that Cluster: those of its namespace that select every
+  Machine, or that have an entry whose `clusterSelector` matches its labels, or is
+  absent or empty, and those with a selector that is not valid, which fail every
+  drain there; the details of a Cluster open it from the same row (SPEC-0013, P3,
+  P12). The
   page of the ClusterResourceSets takes it too, with the same chip,
   for the sets of that Cluster: those that reach it and those whose resources a
   binding of the Cluster records, the sets of the node Add-ons of its tree; the
@@ -2182,6 +2295,13 @@ variable (SPEC-0006, P4, P16).
   set holds. The number of the targets in the details of a check, on its page
   and in its panel, opens the page with it and with no other parameter
   (SPEC-0013, P4, P8, P12).
+- **The Machines of one drain rule.** The page of the Machines takes a fifth
+  parameter, `drain-rule`, `<namespace>/<name>` of a MachineDrainRule, and then
+  lists the Machines that the rule applies to, by the labels of each and by those
+  of its Cluster, by the rules of the filter by health check, with a chip of its
+  own. The number of the Machines in the list of the rules and in the details of
+  one opens the page with it and with no other parameter (SPEC-0013, P8, P10,
+  P12).
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a

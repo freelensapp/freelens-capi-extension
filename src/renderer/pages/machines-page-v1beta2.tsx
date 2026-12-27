@@ -11,16 +11,16 @@
 // Before the list, the page tells from the APIs that the host registers and from its store of definitions whether the
 // cluster serves Machines at v1beta2 (SPEC-0004, P20). It reads its stores through the subscription of the layout
 // (SPEC-0004, P19), each through one adapter of the page: the Machines, and as dependent stores the Clusters, the
-// MachineHealthChecks, the owner kinds, the kinds of control plane that the Clusters read name, and the kinds of
-// bootstrap object and of infrastructure machine that the Machines read name, each kind of a provider at the version
-// of its contract through the definitions read by name (P8; SPEC-0004, P3); it holds the read of the providers as the
-// page of the Clusters holds it (SPEC-0006, P20). It keys the layout by the set of its stores, and says what the host
-// hands it of the reads in words, in the place of the rows or over the list (SPEC-0004, P25, P34).
+// MachineHealthChecks, the MachineDrainRules, the owner kinds, the kinds of control plane that the Clusters read name,
+// and the kinds of bootstrap object and of infrastructure machine that the Machines read name, each kind of a provider
+// at the version of its contract through the definitions read by name (P8; SPEC-0004, P3); it holds the read of the
+// providers as the page of the Clusters holds it (SPEC-0006, P20). It keys the layout by the set of its stores, and
+// says what the host hands it of the reads in words, in the place of the rows or over the list (SPEC-0004, P25, P34).
 // The rows and the indexes of the context of the model are computed once for each change of their inputs; the model is
 // evaluated with the time of each render, and again at the earliest time that a result names. It is an `observer`, and
 // follows when the host registers the API of Machines (AGENTS.md, "Rules That Fail Silently").
 //
-// The page has four parameters. `details` holds `<namespace>/<name>` of the Machine whose details are open (SPEC-0004,
+// The page has five parameters. `details` holds `<namespace>/<name>` of the Machine whose details are open (SPEC-0004,
 // P6): the list sets it, from a click on a row or on its name, which is a button that the keyboard reaches (SPEC-0004,
 // P13), and closing the details clears it; the details are a drawer over the list (SPEC-0004, P15). `cluster` holds
 // `<namespace>/<name>` of a Cluster (P2): the list then shows the Machines of that Cluster alone, under a chip in its
@@ -32,16 +32,20 @@
 // provider that a Cluster read names is such an owner (SPEC-0011, P11), and the page reads nothing more for it.
 // `health-check` holds `<namespace>/<name>` of a MachineHealthCheck (SPEC-0013, P8): the list then shows its targets
 // alone, by its `status.targets`, under a chip of its own; the details of the check set it, alone, and the page reads
-// nothing more for it. The filters that are on hold together, and each shows its chip. The page publishes its reads
-// while it is mounted, for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
+// nothing more for it. `drain-rule` holds `<namespace>/<name>` of a MachineDrainRule (SPEC-0013, P8): the list then shows
+// the Machines that the rule applies to, by their labels and by those of their Clusters, under a chip of its own; the
+// list and the details of the rules set it, alone, and the page reads nothing more for it. The filters that are on hold
+// together, and each shows its chip. The page publishes its reads while it is mounted, for the panel of a Machine in the
+// details of the host (P7; SPEC-0004, P16).
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx` (SPEC-0010, "Notes and deviations"): the head of
 // a column, the four cases before the list, the chip of a filter and the words of an empty filter by Cluster, the
 // customizer of the header, the model of the list and the effects of its reads, and the cells of the Cluster, of the
 // activities, of the health and of the status. Which Machines are of a Cluster, `src/common/views/cluster-filter.ts`
 // says (SPEC-0009, P5); what the filter by owner reads of its value, and its words,
-// `src/common/views/owner-address.ts`; the words of the filter by a health check, `src/common/views/object-filter.ts`,
-// and which Machines are its targets, `src/common/views/health-check-targets.ts`.
+// `src/common/views/owner-address.ts`; the words of the filters by a health check and by a drain rule,
+// `src/common/views/object-filter.ts`; which Machines are the targets of a check,
+// `src/common/views/health-check-targets.ts`, and to which a rule applies, `src/common/views/drain-rule-machines.ts`.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -50,11 +54,12 @@ import { versionRanks } from "../../common/views/cluster-cells";
 import { listedOf } from "../../common/views/cluster-filter";
 import { machineRowOf } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
+import { drainRuleIsValid, listedMachinesOfDrainRule } from "../../common/views/drain-rule-machines";
 import { isTargetOf } from "../../common/views/health-check-targets";
 import { noHealthWords, rowCells } from "../../common/views/machine-cells";
 import { nextChangeOf } from "../../common/views/next-change";
 import { OBJECT_FILTERS, objectChipWords, objectEmptyWords } from "../../common/views/object-filter";
-import { versionOf } from "../../common/views/objects";
+import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import {
   controlledBy,
   controllersOf,
@@ -99,21 +104,22 @@ import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { ClusterObject, KubeObjectData, MachineObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
+import type { ListedDrainRuleMachines } from "../../common/views/drain-rule-machines";
 import type { MachineRowCells } from "../../common/views/machine-cells";
-import type { SetObjectFilter } from "../../common/views/object-filter";
+import type { ObjectFilter, ObjectListRead, SetObjectFilter } from "../../common/views/object-filter";
 import type { NamedControlPlanes, OwnerAddress, OwnerFilter } from "../../common/views/owner-address";
 import type { KindDescriptor, NamespaceRead, ReadsState } from "../../common/views/read-state";
 import type { MachineApi } from "../api/machine/machine-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { DefinitionReads } from "../reads/definitions";
-import type { MachinePageKinds, PageStore } from "../reads/page-stores";
+import type { MachinePageKinds, PageStore, ReadKind } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
 const {
@@ -211,6 +217,7 @@ export function contextObjectsOf(
     machineDeployments: objectsOf(kinds.owners.machineDeployments),
     machinePools: objectsOf(kinds.owners.machinePools),
     healthChecks: objectsOf(kinds.healthChecks),
+    drainRules: objectsOf(kinds.drainRules),
     clusterClasses: NONE,
     // The read of the providers, which every view of the frame shares (SPEC-0006, P20).
     providers: providersObjects(),
@@ -254,13 +261,62 @@ export function targetsAmong(
     : machines.filter((machine) => isTargetOf(check, machine as unknown as KubeObjectData));
 }
 
-// How the page read the MachineHealthChecks of the namespace of that check. Read, for a cluster that serves none, where
-// there is none, as `setsReadOf` says of the MachineSets.
-function checksReadOf(state: ReadsState, { healthChecks }: MachinePageKinds, filter: DetailsAddress) {
-  const { store } = healthChecks;
+// Those of the Machines to which the drain rule of the fourth filter applies (SPEC-0013, P8, P10): every one without that
+// filter, and none while the page does not know them, whose words then stand in the place of the rows.
+export function drainedAmong(
+  machines: Machine[],
+  filter: DetailsAddress,
+  applied: ListedDrainRuleMachines | undefined,
+): Machine[] {
+  if (filter.state === "closed") return machines;
+  if (applied?.state !== "read") return [];
 
-  if (filter.state !== "cluster" || store === undefined) return "read";
-  return namespaceRead(state, storeKey(store), filter.namespace).state;
+  const addresses = new Set(
+    applied.machines.map((machine) => detailsAddressOf(namespaceOf(machine) ?? "", nameOf(machine) ?? "")),
+  );
+
+  return machines.filter((machine) => addresses.has(detailsAddressOf(machine.getNs() ?? "", machine.getName())));
+}
+
+// What a filter by an object of a kind of the page names (SPEC-0013, P8): the object, among those of the namespaces that
+// the page has loaded, and how the page read the kind in its namespace, `missing` once it read it and holds no such
+// object. Read, for a cluster that does not serve the kind, where there is none, as `setsReadOf` says of the MachineSets,
+// and for a filter that names none.
+interface NamedObject {
+  readonly object: KubeObjectData | undefined;
+  readonly read: NamespaceRead["state"] | "missing";
+}
+
+function namedObjectOf(
+  model: MachineListModel,
+  { store }: ReadKind,
+  filter: DetailsAddress,
+  state: ReadsState,
+): NamedObject {
+  if (filter.state !== "cluster" || store === undefined) return { object: undefined, read: "read" };
+
+  const { namespace, name } = filter;
+  const { state: read } = namespaceRead(state, storeKey(store), namespace);
+  const object = model
+    .loadedOf(store)
+    .find((item) => (item.getNs() ?? "") === namespace && item.getName() === name) as unknown as
+    | KubeObjectData
+    | undefined;
+
+  return { object, read: read === "read" && object === undefined ? "missing" : read };
+}
+
+// How the page stands with the drain rule of the fourth filter: with the rule itself, then with its selectors, one of
+// which not valid selects no Machine (SPEC-0013, P11), then with the Clusters, when it asks their labels. The Machines, whose
+// words come before these, are read by the page itself (`ObjectEmptyWords`).
+function ruleReadOf(
+  { object, read }: NamedObject,
+  applied: ListedDrainRuleMachines | undefined,
+): ObjectListRead | "pending" {
+  if (object === undefined || applied === undefined || read !== "read") return read;
+  if (!drainRuleIsValid(object)) return "not-valid";
+  if (applied.state === "unread") return applied.kind === "clusters" ? "unread-clusters" : "read";
+  return applied.state;
 }
 
 // How the page read the objects through which the owner of the filter controls its Machines, in the namespace of the
@@ -421,15 +477,17 @@ function ConditionView({ cell }: { cell: MachineRowCells["health"] }) {
 // implementing under the delegation for M2). The filter by a health check says the same of its check (SPEC-0013, P8),
 // after the two others: once each of them could give a row, why the value names no check, that its namespace is not
 // selected, that the check is not there, that the checks still load or are held back, or that no Machine is of all that
-// the filters name.
+// the filters name. The filter by a drain rule says the same of its rule, last, and that a selector of the rule is not
+// valid, or that the Clusters whose labels it asks could not be read.
 function EmptyWords({
   filter,
   owner,
   missing,
   setsRead,
   healthCheck,
-  checkMissing,
-  checksRead,
+  checkRead,
+  drainRule,
+  ruleRead,
   readOf,
 }: {
   filter: DetailsAddress;
@@ -438,10 +496,11 @@ function EmptyWords({
   // How the page read the objects through which the owner controls its Machines (`setsReadOf`).
   setsRead: NamespaceRead["state"];
   healthCheck: DetailsAddress;
-  // The page read the checks of its namespace, and holds no such check.
-  checkMissing: boolean;
-  // How the page read the checks of its namespace (`checksReadOf`).
-  checksRead: NamespaceRead["state"];
+  // How the page stands with that check (`namedObjectOf`).
+  checkRead: ObjectListRead | "pending";
+  drainRule: DetailsAddress;
+  // How the page stands with that rule (`ruleReadOf`).
+  ruleRead: ObjectListRead | "pending";
   // How the page read the Machines of a namespace.
   readOf: (namespace: string) => NamespaceRead["state"];
 }) {
@@ -452,25 +511,29 @@ function EmptyWords({
     ...(cluster === undefined ? [] : [`${cluster.name} in ${cluster.namespace}`]),
     ...(owner.state === "owner" ? [`${owner.kind} ${owner.name}`] : []),
   ];
-  const ofCheck = (set: SetObjectFilter) => (
-    <HealthCheckEmptyWords
-      filter={set}
-      missing={checkMissing}
-      checksRead={checksRead}
-      readOf={readOf}
-      others={others}
-    />
-  );
+  // The words of the filters by an object, none with neither of them: those of the check, then those of the rule once
+  // the check could give a row.
+  const objectWords = (): ReactElement | undefined => {
+    const { healthCheck: ofCheck, drainRule: ofRule } = OBJECT_FILTERS;
+    const checkGives =
+      healthCheck.state === "closed" ||
+      (healthCheck.state === "cluster" && readOf(healthCheck.namespace) === "read" && checkRead === "read");
+
+    if (healthCheck.state !== "closed" && (drainRule.state === "closed" || !checkGives)) {
+      return <ObjectEmptyWords of={ofCheck} filter={healthCheck} read={checkRead} readOf={readOf} others={others} />;
+    }
+    if (drainRule.state === "closed") return undefined;
+
+    const beside = healthCheck.state === "cluster" ? [...others, `${ofCheck.kind} ${healthCheck.name}`] : others;
+
+    return <ObjectEmptyWords of={ofRule} filter={drainRule} read={ruleRead} readOf={readOf} others={beside} />;
+  };
 
   if (filter.state === "invalid" || ofCluster !== "read") {
     return <FilterEmptyWords filter={filter} read={ofCluster} {...list} />;
   }
   if (owner.state === "closed") {
-    return healthCheck.state === "closed" ? (
-      <FilterEmptyWords filter={filter} read={ofCluster} {...list} />
-    ) : (
-      ofCheck(healthCheck)
-    );
+    return objectWords() ?? <FilterEmptyWords filter={filter} read={ofCluster} {...list} />;
   }
   if (owner.state !== "owner") {
     return (
@@ -493,8 +556,9 @@ function EmptyWords({
 
   const read = ofOwner !== "read" ? ofOwner : missing ? "missing" : setsRead === "held" ? "sets-held" : "read";
 
-  if (read === "read" && healthCheck.state !== "closed") return ofCheck(healthCheck);
+  const ofObjects = read === "read" ? objectWords() : undefined;
 
+  if (ofObjects !== undefined) return ofObjects;
   return (
     <div
       className={CLASSES.state}
@@ -506,25 +570,27 @@ function EmptyWords({
   );
 }
 
-// The words of the filter by a health check in the place of the rows (SPEC-0013, P8), as those of the filter by owner.
-function HealthCheckEmptyWords({
+// The words of the filter by a health check or by a drain rule in the place of the rows (SPEC-0013, P8), as those of the
+// filter by owner. `read` says how the page stands with the object, and "pending" while it still loads what tells its
+// Machines: the spinner then, and never that it has none.
+function ObjectEmptyWords({
+  of,
   filter,
-  missing,
-  checksRead,
+  read,
   readOf,
   others,
 }: {
+  of: ObjectFilter;
   filter: SetObjectFilter;
-  missing: boolean;
-  checksRead: NamespaceRead["state"];
+  read: ObjectListRead | "pending";
   readOf: (namespace: string) => NamespaceRead["state"];
   // What the other filters that are on name, for the words (`objectEmptyWords`).
   others: readonly string[];
 }) {
   const machines = filter.state === "cluster" ? readOf(filter.namespace) : "read";
-  // What the page still loads, or holds back, before it knows the targets: the Machines of that namespace, then its
-  // checks, whose held state has words of its own.
-  const waits = machines === "read" && checksRead === "pending" ? "pending" : machines;
+  // What the page still loads, or holds back, before it knows the Machines of the object: the Machines of that
+  // namespace, then what tells which of them, whose held state has words of its own.
+  const waits = machines === "read" && read === "pending" ? "pending" : machines;
 
   if (waits === "pending" || waits === "held") {
     const list = { noun: "Machines", testIdPrefix: "capi-machines", classes: CLASSES };
@@ -532,27 +598,28 @@ function HealthCheckEmptyWords({
     return <FilterEmptyWords filter={filter} read={waits} {...list} />;
   }
 
-  const read = waits === "outside" ? "outside" : missing ? "missing" : checksRead;
-  const state = filter.state === "invalid" ? "invalid" : read;
+  const said = waits === "outside" ? "outside" : read === "pending" ? "read" : read;
+  const state = filter.state === "invalid" ? "invalid" : said;
 
   return (
     <div
       className={CLASSES.state}
       role="status"
-      data-testid={state === "read" ? "capi-machines-empty" : `capi-machines-health-check-${state}`}
+      data-testid={state === "read" ? "capi-machines-empty" : `capi-machines-${of.param}-${state}`}
     >
-      {objectEmptyWords(OBJECT_FILTERS.healthCheck, filter, read === "pending" ? "read" : read, others)}
+      {objectEmptyWords(of, filter, said, others)}
     </div>
   );
 }
 
 // The parameters of the page, as the host gives them: the address of the details (SPEC-0004, P6), the address of the
-// Cluster of the filter (P2), that of the owner of the second filter (SPEC-0009, P10; SPEC-0010, P3), and that of the
-// health check of the third (SPEC-0013, P8).
+// Cluster of the filter (P2), that of the owner of the second filter (SPEC-0009, P10; SPEC-0010, P3), that of the
+// health check of the third and that of the drain rule of the fourth (SPEC-0013, P8).
 type DetailsParam = Renderer.Navigation.PageParam<string>;
 type ClusterParam = Renderer.Navigation.PageParam<string>;
 type OwnerParam = Renderer.Navigation.PageParam<string>;
 type HealthCheckParam = Renderer.Navigation.PageParam<string>;
+type DrainRuleParam = Renderer.Navigation.PageParam<string>;
 
 interface MachinesListProps {
   readonly machineStore: PageStore;
@@ -560,12 +627,13 @@ interface MachinesListProps {
   readonly cluster: ClusterParam | undefined;
   readonly owner: OwnerParam | undefined;
   readonly healthCheck: HealthCheckParam | undefined;
+  readonly drainRule: DrainRuleParam | undefined;
   readonly extension: Renderer.LensExtension;
 }
 
 // The list of the Machines, from the store of the host for Machines at v1beta2.
 const MachinesList = observer((props: MachinesListProps) => {
-  const { machineStore, details, cluster, owner, healthCheck, extension } = props;
+  const { machineStore, details, cluster, owner, healthCheck, drainRule, extension } = props;
   const [model] = useState(() => new MachineListModel(machineStore));
   const [source] = useState(() => new MachinePageSource(model));
   const root = useRef<HTMLDivElement>(null);
@@ -593,31 +661,35 @@ const MachinesList = observer((props: MachinesListProps) => {
           model.loadedOf(kinds.owners.machineSets.store) as unknown as readonly KubeObjectData[],
         )
       : [];
-  // The health check of the third filter, among those of the namespaces that the page has loaded, and how the page read
-  // the checks of its namespace (SPEC-0013, P8).
+  // The health check of the third filter, and how the page stands with it (SPEC-0013, P8).
   const checkValue = healthCheck?.get();
   const checkFilter = useMemo(() => parseDetailsAddress(checkValue), [checkValue]);
-  const checksRead = checksReadOf(state, kinds, checkFilter);
-  const check =
-    checkFilter.state === "cluster"
-      ? (model
-          .loadedOf(kinds.healthChecks.store)
-          .find(
-            (item) => (item.getNs() ?? "") === checkFilter.namespace && item.getName() === checkFilter.name,
-          ) as unknown as KubeObjectData | undefined)
-      : undefined;
-  const checkMissing =
-    checkFilter.state === "cluster" &&
-    kinds.healthChecks.store !== undefined &&
-    checksRead === "read" &&
-    check === undefined;
+  const { object: check, read: checkRead } = namedObjectOf(model, kinds.healthChecks, checkFilter, state);
+  // The drain rule of the fourth, with the Machines that it applies to, which the index of the page tells: it is built
+  // again only when what it reads changes, the rules, the Machines and the Clusters among it.
+  const ruleValue = drainRule?.get();
+  const ruleFilter = useMemo(() => parseDetailsAddress(ruleValue), [ruleValue]);
+  const namedRule = namedObjectOf(model, kinds.drainRules, ruleFilter, state);
+  const { object: rule } = namedRule;
+  const index = model.indexOf(contextObjectsOf(state, kinds, machinesOf(machineStore)));
+  const ruleMachines = useMemo(
+    () => (rule === undefined ? undefined : listedMachinesOfDrainRule(index, rule)),
+    [index, rule === undefined ? "" : versionOf(rule)],
+  );
+  const ruleRead = ruleReadOf(namedRule, ruleMachines);
   // Keyed on the array that the model computes anew for each change of the Machines or of the reads, never on the array
   // of the store, which the host changes in place (AGENTS.md, "Rules That Fail Silently"), and on the addresses of the
   // controllers as one text, since their array is new at each render: a MachineSet that arrives brings its Machines;
-  // and on the version of the health check, whose targets change with its status.
+  // and on the version of the health check, whose targets change with its status, and on the Machines of the drain rule.
   const items = useMemo(
     () =>
-      ownerMissing ? [] : targetsAmong(listedMachines(read, filter, ownerFilter, controllers), checkFilter, check),
+      ownerMissing
+        ? []
+        : drainedAmong(
+            targetsAmong(listedMachines(read, filter, ownerFilter, controllers), checkFilter, check),
+            ruleFilter,
+            ruleMachines,
+          ),
     [
       read,
       filter,
@@ -626,6 +698,8 @@ const MachinesList = observer((props: MachinesListProps) => {
       controllers.map(ownerAddressOf).join(" "),
       checkFilter,
       check === undefined ? "" : versionOf(check),
+      ruleFilter,
+      ruleMachines,
     ],
   );
 
@@ -639,7 +713,6 @@ const MachinesList = observer((props: MachinesListProps) => {
   const dependentAdapters = stores
     .filter((store) => store !== machineStore)
     .map((store) => model.reads.adapterOf(store));
-  const index = model.indexOf(contextObjectsOf(state, kinds, machinesOf(machineStore)));
   const now = Date.now();
 
   model.memo.sweep();
@@ -669,10 +742,16 @@ const MachinesList = observer((props: MachinesListProps) => {
   // With no row under an owner whose MachineSets the page has not read, a count of 0 would be an answer that it does
   // not have: none while they load, and "not counted" while they are held back, as SPEC-0004, P25 says of the rows
   // (decided while implementing under the delegation for M2). So with no row under a health check whose kind the page
-  // has not read.
-  const uncounted = items.length === 0 && !ownerMissing ? (setsRead === "read" ? checksRead : setsRead) : "read";
+  // has not read, and under a drain rule whose kind, or whose Clusters when it asks
+  // their labels, it has not read: the first of them that says it.
+  const uncounted =
+    items.length === 0 && !ownerMissing ? [setsRead, checkRead, ruleRead].find((each) => each !== "read") : undefined;
   const header =
-    !ready || uncounted === "pending" ? "none" : notices.notCounted || uncounted === "held" ? "not-counted" : "count";
+    !ready || uncounted === "pending"
+      ? "none"
+      : notices.notCounted || uncounted === "held" || uncounted === "unread-clusters"
+        ? "not-counted"
+        : "count";
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
   // Every way from the rows and from the details to another view (`view-doors.ts`); a Machine opens in the page itself.
@@ -681,36 +760,38 @@ const MachinesList = observer((props: MachinesListProps) => {
   // SPEC-0006, P2; SPEC-0009, P10), and leaves the other filters on. The chip leaves with it: when it held the focus,
   // the search of the layout, the control after the chips in the header, takes it, so that the keyboard stays where it
   // was.
-  const removeFilter = (param: ClusterParam | OwnerParam | HealthCheckParam | undefined) => (focused: boolean) => {
+  const removeFilter = (param: Renderer.Navigation.PageParam<string> | undefined) => (focused: boolean) => {
     param?.clear();
     if (focused) root.current?.querySelector<HTMLElement>(SEARCH)?.focus();
   };
-  const chips =
-    filter.state === "closed" && ownerFilter.state === "closed" && checkFilter.state === "closed" ? undefined : (
-      <>
-        {filter.state === "closed" ? null : (
-          <ClusterChip
-            cluster={filter.state === "cluster" ? filter.name : filter.value}
-            onRemove={removeFilter(cluster)}
-            testId="capi-machines-cluster-chip"
-          />
-        )}
-        {ownerFilter.state === "closed" ? null : (
-          <FilterChip
-            {...ownerChipWords(ownerFilter)}
-            onRemove={removeFilter(owner)}
-            testId="capi-machines-owner-chip"
-          />
-        )}
-        {checkFilter.state === "closed" ? null : (
-          <FilterChip
-            {...objectChipWords(OBJECT_FILTERS.healthCheck, checkFilter)}
-            onRemove={removeFilter(healthCheck)}
-            testId="capi-machines-health-check-chip"
-          />
-        )}
-      </>
-    );
+  const chips = [filter, ownerFilter, checkFilter, ruleFilter].every((each) => each.state === "closed") ? undefined : (
+    <>
+      {filter.state === "closed" ? null : (
+        <ClusterChip
+          cluster={filter.state === "cluster" ? filter.name : filter.value}
+          onRemove={removeFilter(cluster)}
+          testId="capi-machines-cluster-chip"
+        />
+      )}
+      {ownerFilter.state === "closed" ? null : (
+        <FilterChip {...ownerChipWords(ownerFilter)} onRemove={removeFilter(owner)} testId="capi-machines-owner-chip" />
+      )}
+      {checkFilter.state === "closed" ? null : (
+        <FilterChip
+          {...objectChipWords(OBJECT_FILTERS.healthCheck, checkFilter)}
+          onRemove={removeFilter(healthCheck)}
+          testId="capi-machines-health-check-chip"
+        />
+      )}
+      {ruleFilter.state === "closed" ? null : (
+        <FilterChip
+          {...objectChipWords(OBJECT_FILTERS.drainRule, ruleFilter)}
+          onRemove={removeFilter(drainRule)}
+          testId="capi-machines-drain-rule-chip"
+        />
+      )}
+    </>
+  );
   // The name of a Machine in the list, which gets the focus back when its details close (SPEC-0004, P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-machine]") ?? [];
@@ -792,9 +873,9 @@ const MachinesList = observer((props: MachinesListProps) => {
         // The default sort is the Cluster column, which orders by the Cluster, the Role and then the name (P3). With no
         // row once the list is ready, a notice stands in the place of the rows (SPEC-0004, P25), else the words of the
         // Empty state (SPEC-0008, "The states that are not the happy one"), with the filter of P2 those of its Cluster,
-        // with that of SPEC-0009, P10 those of its owner and with that of SPEC-0013, P8 those of its check, given to
-        // the host only then, so that its spinner shows before, and its own words, with the reset of the filters, when
-        // a search matches no row.
+        // with that of SPEC-0009, P10 those of its owner and with those of SPEC-0013, P8 those of its check or of its
+        // rule, given to the host only then, so that its spinner shows before, and its own words, with the reset of the
+        // filters, when a search matches no row.
         tableProps={{
           sortByDefault: { sortBy: "cluster", orderBy: "asc" },
           ...(inPlaceOfRows !== undefined
@@ -808,8 +889,9 @@ const MachinesList = observer((props: MachinesListProps) => {
                       missing={ownerMissing}
                       setsRead={setsRead}
                       healthCheck={checkFilter}
-                      checkMissing={checkMissing}
-                      checksRead={checksRead}
+                      checkRead={checkRead}
+                      drainRule={ruleFilter}
+                      ruleRead={ruleRead}
                       readOf={(namespace) => namespaceRead(state, machinesKey, namespace).state}
                     />
                   ),
@@ -907,6 +989,7 @@ export const MachinesPage = observer(({ params, extension }: MachinesPageProps) 
   const cluster = params.cluster as ClusterParam | undefined;
   const owner = params.owner as OwnerParam | undefined;
   const healthCheck = params[OBJECT_FILTERS.healthCheck.param] as HealthCheckParam | undefined;
+  const drainRule = params[OBJECT_FILTERS.drainRule.param] as DrainRuleParam | undefined;
 
   if (state.state !== "list") return <NotListedState availability={state} />;
   // The host registers the store of an API with the API: until then, it is still checking.
@@ -919,6 +1002,7 @@ export const MachinesPage = observer(({ params, extension }: MachinesPageProps) 
       cluster={cluster}
       owner={owner}
       healthCheck={healthCheck}
+      drainRule={drainRule}
       extension={extension}
     />
   );

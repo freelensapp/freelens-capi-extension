@@ -32,6 +32,8 @@ export const CLUSTER_CLASSES_PAGE = "cluster-classes";
 
 export const MACHINE_HEALTH_CHECKS_PAGE = "machine-health-checks";
 
+export const MACHINE_DRAIN_RULES_PAGE = "machine-drain-rules";
+
 export const CLUSTER_RESOURCE_SETS_PAGE = "cluster-resource-sets";
 
 export const IP_ADDRESSES_PAGE = "ip-addresses";

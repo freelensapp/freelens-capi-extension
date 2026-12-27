@@ -3439,3 +3439,28 @@ The row "List" of P5 ends with that door, after those of the kinds of this spec
 and of the MachinePools. It has no count and is never left out, since the view
 of a Cluster reads no claim (SPEC-0015, P13), and it keeps the section Workers
 of a Cluster with no worker.
+
+Amended by SPEC-0013, in its fourth pull request, as its "Changes to the approved
+specs" says, for P10: the grammar of `data-capi-opens` has three words more,
+whose buttons are in SPEC-0013, P12, and which the walk judges:
+
+- `machine-drain-rule`, with `<namespace>/<name>`, on a reference to a
+  MachineDrainRule from a page of a kind or from a panel: the page
+  `machine-drain-rules`, its parameter `details` at the value, no `cluster`, the
+  title "MachineDrainRule: <name>";
+- `machine-drain-rules`, with the `<namespace>/<name>` of the Cluster, on the
+  door "MachineDrainRules" of the details of a Cluster: the page
+  `machine-drain-rules`, its parameter `cluster` at the value, no details over
+  its list;
+- `drain-rule`, with the `<namespace>/<name>` of the rule, on the number of its
+  Machines in the list of the rules and in its details: the page `machines`, its
+  parameter `drain-rule` at the value, no `cluster`, no `owner`, no
+  `health-check` and no details over its list.
+
+The words `owner` and `health-check` ask for no `drain-rule` in the same way. The
+row "List" of P5 has the door "MachineDrainRules" between those of the
+MachineHealthChecks and of the claims, with no count and never left out
+(SPEC-0013, P12). With this page no kind of `cluster.x-k8s.io` is left without
+one, so the session of the Clusters expects no entry of that group in the Custom
+Resources tree, and the groups of the control planes, of the add-ons and of IPAM
+prove that the tree is drawn.

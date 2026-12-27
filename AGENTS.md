@@ -276,7 +276,8 @@ src/
                                  #   (machine-set/), MachinePool at v1beta2 (machine-pool/), KubeadmControlPlane at
                                  #   v1beta2 (kubeadm-control-plane/), with its KubeadmControlPlaneTemplate beside it,
                                  #   ClusterClass at v1beta2 (cluster-class/), MachineHealthCheck at v1beta2
-                                 #   (machine-health-check/), ClusterResourceSet at v1beta2 (cluster-resource-set/),
+                                 #   (machine-health-check/), MachineDrainRule at v1beta2 (machine-drain-rule/),
+                                 #   ClusterResourceSet at v1beta2 (cluster-resource-set/),
                                  #   IPAddressClaim and IPAddress at v1beta2
                                  #   (ip-address-claim/, ip-address/), the kinds that the view of Clusters reads as the
                                  #   context of the status model and those
@@ -291,7 +292,8 @@ src/
                                  #   lists (SPEC-0009), on one body (replica-list.tsx), the page of the MachinePools and
                                  #   its list (SPEC-0010), the page of the control planes of every provider and its list
                                  #   (SPEC-0011), the page of the ClusterClasses and its list (SPEC-0012), the page of the
-                                 #   health checks and its list (SPEC-0013), the page of the ClusterResourceSets and its
+                                 #   health checks and the page of the drain rules and their lists (SPEC-0013), the page
+                                 #   of the ClusterResourceSets and its
                                  #   list (SPEC-0014), the page of the
                                  #   IP addresses, its list and the notice of the addresses with no claim
                                  #   (unclaimed-addresses.tsx; SPEC-0015, P1, P9), and the page of the providers installed
@@ -315,7 +317,8 @@ src/
                                  #   machine-set-details.tsx; SPEC-0009, P7), with what the two share, the view of one
                                  #   object among it (replica-details.tsx), and one drawer (replica-details-drawer.tsx),
                                  #   both of which serve those of a MachineHealthCheck too
-                                 #   (machine-health-check-details.tsx; SPEC-0013, P6),
+                                 #   (machine-health-check-details.tsx; SPEC-0013, P6) and of a MachineDrainRule, which
+                                 #   no node of the tree shows (machine-drain-rule-details.tsx; P10),
                                  #   those of an IPAddressClaim and of an IPAddress (ip-address-details.tsx; SPEC-0015,
                                  #   P7), on that view of one object too, with one drawer (ip-address-details-drawer.tsx),
                                  #   whose sections Pool and Address alone the tree shares,
@@ -352,7 +355,8 @@ src/
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
                                  #   one MachineDeployment or of one MachineSet (SPEC-0009, P13), of one MachinePool
                                  #   (SPEC-0010, "The reads"), of one control plane (SPEC-0011, P15), of one
-                                 #   ClusterClass (SPEC-0012, P14) or of one MachineHealthCheck (SPEC-0013, P13)
+                                 #   ClusterClass (SPEC-0012, P14), of one MachineHealthCheck or of one
+                                 #   MachineDrainRule (SPEC-0013, P13)
                                  #   reads outside the page, with the kinds of that view,
                                  #   the details or the tree, the reads that a mounted page publishes for such a view,
                                  #   what a view reads of the host before it reads a TenantControlPlane of Kamaji
@@ -364,7 +368,8 @@ src/
                                  #   SPEC-0016, P13); the kinds of both lists of the Clusters, the page of the Clusters
                                  #   and the overview, and of the lists of the Machines, of the MachineDeployments, of
                                  #   the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses,
-                                 #   of the health checks, of the ClusterResourceSets and of the IP addresses, in
+                                 #   of the health checks, of the drain rules, of the ClusterResourceSets and of the IP
+                                 #   addresses, in
                                  #   page-stores.ts; the read of one
                                  #   KubeadmControlPlaneTemplate by its name, one `get` with no store
                                  #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of the events of one
@@ -400,7 +405,9 @@ src/
                                  #   (health-check-cells.ts; SPEC-0013, P2), its details (health-check-details.ts; P6)
                                  #   with its targets (health-check-targets.ts; P4), the forms of what a user wrote
                                  #   (health-check-forms.ts; P7) and what the topology of its Cluster says of it
-                                 #   (health-check-topology.ts), the cells of a ClusterResourceSet
+                                 #   (health-check-topology.ts), which Machines a MachineDrainRule applies to
+                                 #   (drain-rule-machines.ts; P10), its cells (drain-rule-cells.ts; P9) and its details
+                                 #   (drain-rule-details.ts; P10), the cells of a ClusterResourceSet
                                  #   (cluster-resource-set-cells.ts; SPEC-0014, P2), what a cell says of a kind that its
                                  #   row joins and that was not read (joined-kinds.ts), how a claim, its IPAddress, its
                                  #   owner and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with
@@ -550,7 +557,10 @@ page of the control planes of SPEC-0011, its child with the order 70, with the
 panel of the KubeadmControlPlanes in the details of the host, the page of the
 ClusterClasses of SPEC-0012, its child with the order 80, with the panel of the
 ClusterClasses in the details of the host, the page of the health checks of
-SPEC-0013, its child with the order 90, with no panel yet, the page of the
+SPEC-0013, its child with the order 90, with the panel of the
+MachineHealthChecks in the details of the host, the page of the drain rules of
+SPEC-0013, its child with the order 100, with the panel of the
+MachineDrainRules in the details of the host, the page of the
 ClusterResourceSets of SPEC-0014, its child with the order 110, with no panel
 yet, the page of the IP addresses of SPEC-0015, its child with the order 120,
 with the panels of the IPAddressClaims
@@ -570,7 +580,8 @@ MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane and of
 ClusterClass at `v1beta2`, which SPEC-0009, SPEC-0010, SPEC-0011 and SPEC-0012
 give their kinds the same way, that of MachineHealthCheck and that of
 ClusterResourceSet at `v1beta2`, which SPEC-0013 and SPEC-0014 give the two
-kinds in the place of the models that the tree had, those of IPAddressClaim and
+kinds in the place of the models that the tree had, that of MachineDrainRule at
+`v1beta2`, which SPEC-0013 gives a kind that had none, those of IPAddressClaim and
 of IPAddress at `v1beta2`, which SPEC-0015 gives the two kinds in the place of
 the models that the tree had, and the models that SPEC-0004 gives the other
 kinds that the view of Clusters reads only as the context of the status model,
@@ -614,6 +625,9 @@ ClusterClass");
 exporting a class named `MachineHealthCheck`, with the whole types of the kind,
 of which those that a ClusterClass and the topology of a Cluster carry too are in
 `src/renderer/api/types.ts` (SPEC-0013, P13);
+`src/renderer/api/machine-drain-rule/machine-drain-rule-v1beta2.ts`, exporting a
+class named `MachineDrainRule`, with the whole types of its spec, the kind having
+no status (SPEC-0013, P13);
 `src/renderer/api/cluster-resource-set/cluster-resource-set-v1beta2.ts`,
 exporting a class named `ClusterResourceSet`, with the whole types of its spec
 and of its status (SPEC-0014, P1); and
@@ -630,7 +644,9 @@ MachinePool, of KubeadmControlPlane, of ClusterClass and of MachineHealthCheck
 from their own modules, since the status model still reads the objects of the
 seven kinds as the context of a Cluster (SPEC-0003). The tree takes the models
 of ClusterResourceSet, of IPAddressClaim and of IPAddress from their own modules
-too, and that module declares none of the three; it keeps the
+too, and that module declares none of the three, nor MachineDrainRule, which no
+view of a Cluster reads and which is no context of a status (SPEC-0013, P13); it
+keeps the
 ClusterResourceSetBinding, which has no page (SPEC-0014, P2).
 
 The host reads the model's metadata from the class, through `static readonly`
@@ -729,7 +745,8 @@ Machines does not read pass a third set, `MACHINE_VIEW_KINDS` (SPEC-0008, P7):
 the read is then named after the Machine, finds its Cluster from
 `spec.clusterName` once the store of the Machines holds the Machine, and builds
 stores for the Machines, the Clusters, the MachineSets, the MachineDeployments,
-the MachinePools, the KubeadmControlPlanes and the MachineHealthChecks of the
+the MachinePools, the KubeadmControlPlanes, the MachineHealthChecks and the
+MachineDrainRules of the
 namespace, for the control plane of another provider that the Cluster names, and
 for the bootstrap object and the infrastructure machine that this Machine alone
 names, each a `ProviderObjectStore` at the version of its contract; it reads no
@@ -743,7 +760,9 @@ reads the same kinds through the stores of the host, as dependent stores of its
 list (`machinePageKinds` of `src/renderer/reads/page-stores.ts`), no
 KubeadmConfig among them, which the cases of its reads prove and
 `src/renderer/read-only.test.ts` checks in the parts of its code that it names
-(SPEC-0008, "Safety"), and
+(SPEC-0008, "Safety"), the MachineDrainRules among them whatever the filters of
+the page, since a store that came with a chip would mount the list again
+(SPEC-0013, P13), and
 publishes its reads while it is mounted, as the page of the Clusters does; a
 view of one Cluster takes the reads of a mounted page only when they are those
 of a list of Clusters, and a view of one Machine only when they are those of a
@@ -1057,6 +1076,24 @@ namespace, and for nothing else (SPEC-0013, P13).
 those of `src/common/views` that give the details their data, whose words name
 the template and the Nodes, to importing nothing that reads.
 
+The page of the drain rules reads through the stores of the host too
+(`machineDrainRulePageKinds` of `src/renderer/reads/page-stores.ts`): the
+MachineDrainRules, its rows, then the Clusters and the Machines, whose labels
+say which Machines a rule applies to (SPEC-0013, P9, P10, P13). It names no kind
+of a provider, so it asks for no definition of one, and it holds no store of a
+KubeadmConfig, a Secret, a Node or a Pod. It holds the read of the providers.
+Which Machines a rule applies to, which rules apply to a Machine and which are
+tried before one are functions of `src/common/views/drain-rule-machines.ts`,
+over the one reading of a selector, `src/common/views/label-selector.ts`: a view
+never matches a label of its own. The kind has no status, so no view gives it a
+health (SPEC-0003, P16); its mark Deleting is the activity that the model gives.
+The page publishes its reads, and a view of one MachineDrainRule
+(`src/renderer/details/machine-drain-rule-details.tsx`) takes them by the rule of
+a view of one MachineSet, or passes `MACHINE_DRAIN_RULE_VIEW_KINDS` to the read
+of one Cluster, which builds stores for the MachineDrainRules, the Clusters and
+the Machines of the namespace, and for nothing else.
+`src/renderer/read-only.test.ts` checks it in the modules that read.
+
 The page of the ClusterResourceSets reads through the stores of the host too
 (`clusterResourceSetPageKinds` of `src/renderer/reads/page-stores.ts`): the
 ClusterResourceSets, its rows, then the Clusters, whose labels and deletion say
@@ -1146,7 +1183,8 @@ control plane of another provider that a Cluster read names (SPEC-0009, P10;
 SPEC-0010, P3; SPEC-0011, P11), where a kind joins with a row of `OWNER_KINDS` of
 `src/common/views/owner-address.ts` and never with a branch, `health-check`, the
 MachineHealthCheck whose targets alone it lists, a row of `OBJECT_FILTERS` of
-`src/common/views/object-filter.ts` (SPEC-0013, P8), and
+`src/common/views/object-filter.ts` (SPEC-0013, P8), `drain-rule`, the
+MachineDrainRule whose Machines alone it lists, another row of that table, and
 `details` (SPEC-0008, P2), whose entry is the third child,
 "Machines", text only, with the order 30; each kind that M2 gives a page takes
 the next child, by tens (SPEC-0008, P10). The pages of the MachineDeployments,
@@ -1170,6 +1208,9 @@ Clusters alone it lists (SPEC-0012, P4).
 The page of the health checks, `machine-health-checks`, takes `cluster` and
 `details`, the second `<namespace>/<name>` of a MachineHealthCheck, and its
 entry, "Machine Health Checks", text only, has the order 90 (SPEC-0013, P1, P3).
+The page of the drain rules, `machine-drain-rules`, takes `cluster` and
+`details`, the second `<namespace>/<name>` of a MachineDrainRule, and its entry,
+"Machine Drain Rules", text only, has the order 100 (SPEC-0013, P1, P3).
 The page of the ClusterResourceSets, `cluster-resource-sets`, takes `cluster`
 and `details`, the second `<namespace>/<name>` of a ClusterResourceSet, and its
 entry, "Cluster Resource Sets", text only, has the order 110 (SPEC-0014, P1,
@@ -1190,9 +1231,10 @@ that it comes after the metadata of the host and before its custom resource
 section and its events (SPEC-0004, P16), and the panels of the Machines, of
 the MachineDeployments, of the MachineSets, of the MachinePools, of the
 KubeadmControlPlanes, of the ClusterClasses, of the MachineHealthChecks, of the
+MachineDrainRules, of the
 IPAddressClaims and of the IPAddresses at the same priority (SPEC-0008, "The
 details"; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P15; SPEC-0012, P7;
-SPEC-0013, P6; SPEC-0015, P7). The details of the extension are not a
+SPEC-0013, P6, P10; SPEC-0015, P7). The details of the extension are not a
 registration: the page renders them over its list while its parameter `details`,
 which its registration declares in `params`, names a Cluster (P6, P15), as the
 page of the tree renders the details of a node over the tree (SPEC-0005, P17),
@@ -1202,7 +1244,8 @@ MachineSets those of a MachineSet, each over its list (SPEC-0009), the page of
 the MachinePools those of a MachinePool over its list (SPEC-0010), the page of
 the control planes those of a control plane over its list (SPEC-0011), the page
 of the ClusterClasses those of a ClusterClass over its list (SPEC-0012), the
-page of the health checks those of a MachineHealthCheck over its list
+page of the health checks those of a MachineHealthCheck and the page of the drain
+rules those of a MachineDrainRule, each over its list
 (SPEC-0013), the page of the ClusterResourceSets those of a ClusterResourceSet
 over its list (SPEC-0014), the page of the IP addresses those of an
 IPAddressClaim and of an IPAddress over its list (SPEC-0015), and the page of
@@ -1221,14 +1264,15 @@ at `v1beta1` alone, when it does (SPEC-0011, "The page and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
 of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of
-MachineHealthCheck, of ClusterResourceSet and of IPAddressClaim at `v1beta2`,
+MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet and of
+IPAddressClaim at `v1beta2`,
 the kinds that have a page (SPEC-0001, A7). The host reads the group and plural
 from the class's `crd`, and while the extension is enabled it leaves each
 resource out of the Custom Resources tree of the cluster sidebar, where it would
 otherwise be listed a second time next to the "Workload Clusters", "Machines",
 "Machine Deployments", "Machine Sets", "Machine Pools", "Control Planes",
-"Cluster Classes", "Machine Health Checks", "Cluster Resource Sets" and "IP
-Addresses" pages. The definition stays in the Definitions list, and the host's
+"Cluster Classes", "Machine Health Checks", "Machine Drain Rules", "Cluster
+Resource Sets" and "IP Addresses" pages. The definition stays in the Definitions list, and the host's
 own list and details stay reachable by URL and from the command palette. A model
 the extension only reads or decorates, with no page of its own, such as the
 models of the context, stays out of the field: registered, it would leave the
@@ -1357,8 +1401,8 @@ A new kind, or a new version of a kind, takes the same set of files as
    one version alone tells itself whether the cluster serves it, as the pages
    of the Clusters, of the Machines, of the MachineDeployments, of the
    MachineSets, of the MachinePools, of the control planes, of the
-   ClusterClasses, of the health checks, of the ClusterResourceSets and of the IP
-   addresses do (SPEC-0004, P20; "CRD KubeObject Pattern").
+   ClusterClasses, of the health checks, of the drain rules, of the
+   ClusterResourceSets and of the IP addresses do (SPEC-0004, P20; "CRD KubeObject Pattern").
 4. **The details panel** per version in `src/renderer/details/`, registered in
    `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor` and the version's
    model class.
@@ -1392,8 +1436,8 @@ the extension from its registration, its list the layout of the host, and its
 details the `Drawer` of the host over its list. So are the pages of the
 MachineDeployments and of the MachineSets of SPEC-0009, the page of the
 MachinePools of SPEC-0010, the page of the control planes of SPEC-0011, the
-page of the ClusterClasses of SPEC-0012, the page of the health checks of
-SPEC-0013, the page of the ClusterResourceSets of SPEC-0014 and the page of the
+page of the ClusterClasses of SPEC-0012, the page of the health checks and the
+page of the drain rules of SPEC-0013, the page of the ClusterResourceSets of SPEC-0014 and the page of the
 IP addresses of SPEC-0015. They all share one module,
 `src/renderer/pages/kind-list.tsx`, so that a change of what it holds is made
 once: the cases before the list, the head of a column, the header of the list
@@ -1402,9 +1446,10 @@ that filter, whose one component and one stylesheet (`filter-chip.module.scss`)
 are those of the chip by class of the page of the Clusters too, and the words of
 an empty filter; the model that a page keeps of its reads for its mount, and
 what the page does with them from its effects; and the cells that the lists draw
-alike, the Cluster, but for a ClusterClass and a ClusterResourceSet, which name
-none, the activities and
-the health, for all but the MachinePools, whose Status is a cell of its own, and
+alike, the Cluster, but for a ClusterClass, a MachineDrainRule and a
+ClusterResourceSet, which name none, the activities and
+the health, for all but the drain rules, which have no column of
+state, the MachinePools, whose Status is a cell of its own, and
 the health checks, which have no Status, the headline of the status, and a text
 with the lines of its tooltip, as the Revision of a MachineSet, the Kind of a
 control plane, the Workers of a ClusterClass and the Clusters of a
@@ -1490,9 +1535,11 @@ address.
   `src/renderer/details/cluster-class-details-drawer.tsx`), in one frame, `DetailsDrawer` of
   `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as "MachineSet: <name>", the error
   boundary keyed by the address, the words of a value that names no object, and the focus given back. The drawers of the
-  MachineDeployments, of the MachineSets and of the MachineHealthChecks are one, `ReplicaDetailsDrawer` of
+  MachineDeployments, of the MachineSets, of the MachineHealthChecks and of the MachineDrainRules are one,
+  `ReplicaDetailsDrawer` of
   `src/renderer/details/replica-details-drawer.tsx`, which takes the kind, and hold the view of one object of theirs
-  (SPEC-0009, P7; SPEC-0013, P6), that of the MachinePools holds the view of one MachinePool (SPEC-0010), and that of the
+  (SPEC-0009, P7; SPEC-0013, P6, P10), that of the
+  MachinePools holds the view of one MachinePool (SPEC-0010), and that of the
   ClusterClasses the view of one ClusterClass (SPEC-0012, P7), whose sections, `ClusterClassSections` of
   `src/renderer/details/cluster-class-details.tsx`, are one component for the drawer, for the panel in the details of
   the host, `ClusterClassPanel`, and for the node of the class in the tree, where they count the Cluster of the tree
@@ -1541,10 +1588,13 @@ address.
   `MachineSetPanel` and `NodeMachineSetSections` of `src/renderer/details/machine-set-details.tsx`, over
   `src/common/views/machine-set-details.ts`; and those of a MachineHealthCheck (SPEC-0013, P6):
   `MachineHealthCheckSections`, `MachineHealthCheckPanel` and `NodeMachineHealthCheckSections` of
-  `src/renderer/details/machine-health-check-details.tsx`, over `src/common/views/health-check-details.ts`. What the
+  `src/renderer/details/machine-health-check-details.tsx`, over `src/common/views/health-check-details.ts`; and those
+  of a MachineDrainRule (SPEC-0013, P10): `MachineDrainRuleSections` and `MachineDrainRulePanel` of
+  `src/renderer/details/machine-drain-rule-details.tsx`, over `src/common/views/drain-rule-details.ts`, with nothing for
+  the tree, where a rule is no node. What the
   MachineDeployments and the MachineSets share, the selector, the Machines counted, the
-  template with its two references and the view of one object, `replicaViewsOf`, which the MachineHealthChecks take
-  too, is in `replica-details.tsx`, over
+  template with its two references and the view of one object, `replicaViewsOf`, which the MachineHealthChecks and the
+  MachineDrainRules take too, is in `replica-details.tsx`, over
   `src/common/views/replica-details.ts`, neither of which imports the module of a kind. What the sections of these
   kinds share stands in modules that none of them owns: the Cluster of the object and its name among the owners, a
   reference with its link, its flag and why it opens nothing, a refusal, a copy control, a disclosure, the box in which
@@ -2382,8 +2432,10 @@ logged by either process:
   Resources tree of the host has no entry for the Clusters, the Machines, the
   MachineDeployments, the MachineSets, the MachinePools, the
   KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks, the
-  ClusterResourceSets and the IPAddressClaims, while the entries of the
-  MachineDrainRules, of the KubeadmControlPlaneTemplates, of the
+  MachineDrainRules, the
+  ClusterResourceSets and the IPAddressClaims, and no group `cluster.x-k8s.io`,
+  whose kinds all have a page, while the entries of the
+  KubeadmControlPlaneTemplates, of the
   ClusterResourceSetBindings and of the IPAddresses, which have no page, show
   that the group of each is there. It records the requests of the renderer, and
   fails when one to the groups that the view reads is not a GET, or when an

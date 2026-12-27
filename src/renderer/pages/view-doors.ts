@@ -23,6 +23,7 @@ import {
   CONTROL_PLANES_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_DRAIN_RULES_PAGE,
   MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
@@ -57,6 +58,9 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // Those of a MachineHealthCheck on the page of the health checks (SPEC-0013, P12).
     openMachineHealthCheck: (namespace, name) =>
       void extension.navigate(MACHINE_HEALTH_CHECKS_PAGE, { details: detailsAddressOf(namespace, name) }),
+    // Those of a MachineDrainRule on the page of the drain rules (SPEC-0013, P12).
+    openMachineDrainRule: (namespace, name) =>
+      void extension.navigate(MACHINE_DRAIN_RULES_PAGE, { details: detailsAddressOf(namespace, name) }),
     // Those of an IPAddressClaim and of an IPAddress on the page of the IP addresses (SPEC-0015, P13).
     openIPAddressClaim: (namespace, name) =>
       void extension.navigate(IP_ADDRESSES_PAGE, { details: detailsAddressOf(namespace, name) }),
@@ -75,6 +79,9 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // The same with the filter by a MachineHealthCheck (SPEC-0013, P8, P12).
     openHealthCheckMachines: (namespace, name) =>
       void extension.navigate(MACHINES_PAGE, { [OBJECT_FILTERS.healthCheck.param]: detailsAddressOf(namespace, name) }),
+    // The same with the filter by a MachineDrainRule (SPEC-0013, P8, P12).
+    openDrainRuleMachines: (namespace, name) =>
+      void extension.navigate(MACHINES_PAGE, { [OBJECT_FILTERS.drainRule.param]: detailsAddressOf(namespace, name) }),
     // The page of the Clusters with the filter by a ClusterClass (SPEC-0012, P4).
     openClustersOfClass: (namespace, name) =>
       void extension.navigate(CLUSTERS_PAGE, { class: detailsAddressOf(namespace, name) }),

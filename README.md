@@ -18,8 +18,8 @@ It is in development and has no release yet. It reads, and writes nothing.
 In the sidebar of a cluster, the entry "Cluster API" has one child for each
 page, "Management Cluster", "Workload Clusters", "Machines", "Machine
 Deployments", "Machine Sets", "Machine Pools", "Control Planes", "Cluster
-Classes", "Machine Health Checks", "Cluster Resource Sets", "IP Addresses" and
-"Providers".
+Classes", "Machine Health Checks", "Machine Drain Rules",
+"Cluster Resource Sets", "IP Addresses" and "Providers".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -130,6 +130,27 @@ that node, and its links select the nodes of the tree. The details of a Machine
 name the health checks that watch it, and those of a Cluster open the list of
 its own.
 
+"Machine Drain Rules" lists the MachineDrainRules of the namespaces that the
+namespace filter selects, live: what Cluster API does with the Pods of a Node
+when it drains the Node of a Machine that it deletes. Each row shows the
+behavior of the rule, `Drain`, `Skip` or `WaitCompleted`, the order of its Pods
+in the drain, how many Machines of its namespace it applies to and how many
+selectors of Pods it has. The list is in the order in which the rules of a
+namespace are tried, by name. The number of the Machines opens "Machines" with
+those alone, under a chip in the header that takes the filter away.
+
+A click on a row, or Enter on its name, opens the details of the rule: what its
+behavior means; which Machines of which Clusters, and which Pods of which
+Namespaces, its selectors ask for; the Machines and the Clusters that it applies
+to now; what is decided before any rule, and the rules that are tried before
+this one; and the events about it. A selector that is not valid is said first,
+since it fails the drain of the Machines of the namespace while it stays. The
+same details, but for the events, show in the details that Freelens opens for a
+MachineDrainRule, after its metadata. The details of a Machine name the drain
+rules that apply to it, and those of a Cluster open the list of the rules that
+can apply to its Machines. The Pods themselves are in the workload clusters,
+which the extension does not read.
+
 "Cluster Resource Sets" lists the ClusterResourceSets of the namespaces that the
 namespace filter selects, live: the sets of resources, such as a network add-on,
 that Cluster API applies to the Clusters that each set selects. Each row shows
@@ -179,6 +200,7 @@ takes, and what rests on it reads Not known or N/A.
 | v1beta2     | `MachinePool`        | Namespaced | The MachinePools of the workload clusters: a page with their list and details                  |
 | v1beta2     | `ClusterClass`       | Namespaced | The classes of the workload clusters: a page with their list and details                       |
 | v1beta2     | `MachineHealthCheck` | Namespaced | The health checks of the Machines of the workload clusters: a page with their list and details |
+| v1beta2     | `MachineDrainRule`   | Namespaced | The rules of the drain of those Machines: a page with their list and details                   |
 
 ### controlplane.cluster.x-k8s.io
 
@@ -233,9 +255,10 @@ Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
 details of a MachineDeployment, of a MachineSet and of a MachinePool, the pages
-of the control planes, of the ClusterClasses, of the health checks, of the
-ClusterResourceSets, of the IP addresses and of the providers, and the details
-of a KubeadmControlPlane, of a ClusterClass, of an IPAddressClaim and of an
+of the control planes, of the ClusterClasses, of the health checks, of the drain
+rules, of the ClusterResourceSets, of the IP addresses and of the providers, and
+the details of a KubeadmControlPlane, of a ClusterClass, of a
+MachineHealthCheck, of a MachineDrainRule, of an IPAddressClaim and of an
 IPAddress, also reads, over the whole cluster and whatever namespaces the filter
 selects, what tells whether the controller of each provider runs: the
 Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
@@ -312,6 +335,7 @@ filter selects, each needing `get`, `list` and `watch` there:
 | -------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
 | The Machines, the rows of the page                                                                 | `cluster.x-k8s.io`         | `machines`                                                                             |
 | What the status and the place of a Machine rest on: its Cluster, its owner and its health checks   | `cluster.x-k8s.io`         | `clusters`, `machinesets`, `machinedeployments`, `machinepools`, `machinehealthchecks` |
+| The MachineDrainRules, for those that apply to a Machine                                           | `cluster.x-k8s.io`         | `machinedrainrules`                                                                    |
 | The control plane that the Cluster of a Machine names, of any provider, the kubeadm one among them | the group of each provider | the plural of each kind                                                                |
 | The bootstrap object and the infrastructure machine that a Machine names, for the links to them    | the group of each provider | the plural of each kind, but `kubeadmconfigs` of `bootstrap.cluster.x-k8s.io`          |
 
@@ -329,7 +353,10 @@ that. The Machines of a MachineDeployment are those of its MachineSets: when
 these could not be read, and the page holds none from an earlier read, it says
 so in the place of its rows. The page can list the targets of one
 MachineHealthCheck alone too, from the health checks that it reads already, with
-the same words when these could not be read. From the page, the MachineSet, the
+the same words when these could not be read. It can list the Machines that one
+MachineDrainRule applies to as well, from the rules, the labels of the Machines
+and those of their Clusters, and says so when the rules or the Clusters could
+not be read. From the page, the MachineSet, the
 MachinePool or the control plane that owns a Machine opens its details on the
 page of its kind, when it was read. Neither lists the KubeadmConfigs: the
 KubeadmConfig of a Machine is a button that opens its node in the tree of its
@@ -612,6 +639,24 @@ unhealthy one, and say that what holds a remediation back is not all known. Neit
 request of a remediation: the details show the kind and the name of these two as
 text.
 
+The page of the drain rules reads these, in the namespaces that the namespace
+filter selects, or over the whole cluster when it selects every namespace or
+more of them than a page watches one by one (below), and the details of a
+MachineDrainRule read them in the namespace of the rule alone, whatever
+namespaces the filter selects, each needing `get`, `list` and `watch` there:
+
+| Read                                                                             | Group              | Resources              |
+| -------------------------------------------------------------------------------- | ------------------ | ---------------------- |
+| The MachineDrainRules, the rows of the page                                      | `cluster.x-k8s.io` | `machinedrainrules`    |
+| The Machines and the Clusters, whose labels say which Machines a rule applies to | `cluster.x-k8s.io` | `clusters`, `machines` |
+
+Without the Machines or without the Clusters, the list keeps every row, and a
+rule that names its Machines by a selector shows no number of them; the page
+says which could not be read over its list, with
+the message of the cluster and the permission, and the details say "Not read."
+with the permission in the place of the Machines that the rule applies to.
+Neither reads a Node or a Pod.
+
 The page of the ClusterResourceSets reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
 namespace or more of them than a page watches one by one (below), each needing
@@ -718,7 +763,8 @@ kubeconfig: those are theirs, and this extension offers neither.
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
 a KubeadmControlPlaneTemplate, a ClusterClass, a MachineHealthCheck, a
-ClusterResourceSet, an IPAddressClaim, an IPAddress or a node of the tree, end
+MachineDrainRule, a ClusterResourceSet, an IPAddressClaim, an IPAddress or a
+node of the tree, end
 with the events about it, and the tree says which of its objects have a Warning.
 While they are open, the extension reads:
 
@@ -791,7 +837,8 @@ cluster serves it, else the served one of the highest priority.
 The page of the ClusterClasses and the details of a ClusterClass read no
 definition for the templates that a class names, since the class writes the
 version of each. The page of the health checks, the details of a
-MachineHealthCheck and the page of the ClusterResourceSets read none for a kind
+MachineHealthCheck, the page of the drain rules, the details of a
+MachineDrainRule and the page of the ClusterResourceSets read none for a kind
 of a provider, since they follow no reference to an object of one.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it

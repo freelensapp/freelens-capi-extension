@@ -184,6 +184,8 @@ export interface ViewHost {
   readonly openMachineSet: (namespace: string, name: string) => void;
   // Those of a MachineHealthCheck on the page of the health checks, the same way (SPEC-0013, P12).
   readonly openMachineHealthCheck: (namespace: string, name: string) => void;
+  // Those of a MachineDrainRule on the page of the drain rules, the same way (SPEC-0013, P12).
+  readonly openMachineDrainRule: (namespace: string, name: string) => void;
   // Those of an IPAddressClaim and of an IPAddress on the page of the IP addresses, the same way (SPEC-0015, P13).
   readonly openIPAddressClaim: (namespace: string, name: string) => void;
   readonly openIPAddress: (namespace: string, name: string) => void;
@@ -199,6 +201,9 @@ export interface ViewHost {
   // The same with the filter by a MachineHealthCheck, its targets, through its parameter `health-check`, alone
   // (SPEC-0013, P8, P12).
   readonly openHealthCheckMachines: (namespace: string, name: string) => void;
+  // The same with the filter by a MachineDrainRule, the Machines that it applies to, through its parameter `drain-rule`,
+  // alone (SPEC-0013, P8, P12).
+  readonly openDrainRuleMachines: (namespace: string, name: string) => void;
   // Opens the page of the Clusters with the filter by a ClusterClass, through its parameter `class`, alone (SPEC-0012,
   // P4).
   readonly openClustersOfClass: (namespace: string, name: string) => void;
@@ -220,12 +225,14 @@ export function viewHostOf({
   openMachineDeployment,
   openMachineSet,
   openMachineHealthCheck,
+  openMachineDrainRule,
   openIPAddressClaim,
   openIPAddress,
   openControlPlane,
   openList,
   openOwnedMachines,
   openHealthCheckMachines,
+  openDrainRuleMachines,
   openClustersOfClass,
   openClusterClass,
   openProvider,
@@ -239,12 +246,14 @@ export function viewHostOf({
     openMachineDeployment,
     openMachineSet,
     openMachineHealthCheck,
+    openMachineDrainRule,
     openIPAddressClaim,
     openIPAddress,
     openControlPlane,
     openList,
     openOwnedMachines,
     openHealthCheckMachines,
+    openDrainRuleMachines,
     openClustersOfClass,
     openClusterClass,
     openProvider,
@@ -280,6 +289,9 @@ export type Opens =
   // The details of a MachineHealthCheck, and the page of the Machines with the filter by one (SPEC-0013, P12).
   | `machine-health-check:${string}`
   | `health-check:${string}`
+  // The details of a MachineDrainRule, and the page of the Machines with the filter by one (SPEC-0013, P12).
+  | `machine-drain-rule:${string}`
+  | `drain-rule:${string}`
   // The details of a ClusterClass, and the page of the Clusters with the filter by a class, each with the address of
   // the class (SPEC-0012, P4, P9).
   | `cluster-class:${string}`

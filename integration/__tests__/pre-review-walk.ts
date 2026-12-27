@@ -1632,7 +1632,8 @@ export async function followReferences(
     // (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0015, P13), that of the
     // Machines with its filter by an owner (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the
     // Clusters with its filter by a ClusterClass (SPEC-0012, P4). The details of a MachineHealthCheck open by their
-    // title too, and its list with the filter by a Cluster by the address (SPEC-0013, P12); and the details of a
+    // title too, and its list with the filter by a Cluster by the address (SPEC-0013, P12), and so those of a
+    // MachineDrainRule, its list, and the page of the Machines with the filter by one; and the details of a
     // provider by their drawer, and the page of a kind by its id (SPEC-0016, P14). A wait that ends with nothing is
     // judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
@@ -1656,6 +1657,8 @@ export async function followReferences(
           return moved && shown.title.startsWith("MachineSet: ");
         case "machine-health-check":
           return moved && shown.title.startsWith("MachineHealthCheck: ");
+        case "machine-drain-rule":
+          return moved && shown.title.startsWith("MachineDrainRule: ");
         case "ip-address":
           return moved && shown.title.startsWith(value.split("/").length === 3 ? "IPAddress: " : "IPAddressClaim: ");
         case "control-plane":

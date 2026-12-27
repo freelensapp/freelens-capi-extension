@@ -43,6 +43,8 @@ import {
   machineSetRowOf,
   StatusMemo,
 } from "../../common/views/context";
+import { machinesOfDrainRule } from "../../common/views/drain-rule-machines";
+import { nameOf } from "../../common/views/objects";
 import { countReadOf, namespaceRead, treeNotices } from "../../common/views/read-state";
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
@@ -58,6 +60,7 @@ import { IPAddressClaimStore } from "../api/ip-address-claim/ip-address-claim-v1
 import { KubeadmControlPlaneStore } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { MachineStore } from "../api/machine/machine-v1beta2";
 import { MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
+import { MachineDrainRuleStore } from "../api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { MachineHealthCheckStore } from "../api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { MachineSetStore } from "../api/machine-set/machine-set-v1beta2";
@@ -70,6 +73,7 @@ import {
   IP_ADDRESS_VIEW_KINDS,
   KUBEADM_CONTROL_PLANE_VIEW_KINDS,
   MACHINE_DEPLOYMENT_VIEW_KINDS,
+  MACHINE_DRAIN_RULE_VIEW_KINDS,
   MACHINE_HEALTH_CHECK_VIEW_KINDS,
   MACHINE_POOL_VIEW_KINDS,
   MACHINE_SET_VIEW_KINDS,
@@ -2267,6 +2271,7 @@ describe("the read of one Machine outside the namespaces of the filter (SPEC-000
     "MachinePool",
     "KubeadmControlPlane",
     "MachineHealthCheck",
+    "MachineDrainRule",
   ];
   // The definition of the KubeadmConfigs, with the labels of the release, as those of the KubeadmControlPlanes
   // (bootstrap/kubeadm/config/crd/kustomization.yaml:1-6; bootstrap/kubeadm/config/default/kustomization.yaml:8).
@@ -2373,6 +2378,7 @@ describe("the read of one Machine outside the namespaces of the filter (SPEC-000
     expect(kinds.get("MachinePool")).toBeInstanceOf(MachinePoolStore);
     expect(kinds.get("KubeadmControlPlane")).toBeInstanceOf(KubeadmControlPlaneStore);
     expect(kinds.get("MachineHealthCheck")).toBeInstanceOf(MachineHealthCheckStore);
+    expect(kinds.get("MachineDrainRule")).toBeInstanceOf(MachineDrainRuleStore);
     // The kinds that the Machine names are read at the version of their contract, through their definitions; of the
     // KubeadmConfig no store, no list, no watch and no definition.
     expect(kinds.get("DevMachine")).toBeInstanceOf(ProviderObjectStore);
@@ -2454,6 +2460,7 @@ describe("the read of one Machine outside the namespaces of the filter (SPEC-000
       MachinePool: "machine-owners",
       KubeadmControlPlane: "machine-control-planes",
       MachineHealthCheck: "health-checks",
+      MachineDrainRule: "drain-rules",
       DevMachine: "machine-objects",
     });
     expect(read.reads.filter?.namespaces).toEqual([NAMESPACE]);
@@ -4213,6 +4220,153 @@ describe("the read of one MachineHealthCheck outside the namespaces of the filte
     expect(read.reads.kinds[machines?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
     expect(read.clusterNameOf(STATE, CHECK)).toBe(STATE);
     expect(names(read.healthChecks().items)).toContain(CHECK);
+    stop();
+  });
+});
+
+// The cases of SPEC-0013, P13, for the MachineDrainRules: a view of one of them reads the rules, the Clusters and the
+// Machines of its namespace, and one of one Machine the rules too; a view of a Cluster, and its tree, no rule.
+describe("the read of one MachineDrainRule outside the namespaces of the filter (SPEC-0013, P13)", () => {
+  const STATE = "freelens-capi-health-check-states";
+  const SET = fixtureSet("health-check-states");
+  const RULE = "30-wait-jobs";
+  const KINDS = ["Cluster", "Machine", "MachineDrainRule"];
+  const names = (items: readonly { readonly metadata?: { readonly name?: string } }[] = []) =>
+    items.map((item) => item.metadata?.name ?? "").sort();
+
+  function serveRules(objects: readonly KubeObject[], failures: Partial<Record<string, unknown[]>> = {}) {
+    const items = hostObjects(objects);
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+
+    for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: STATE, error })),
+      });
+    }
+    return stores;
+  }
+
+  it("reads the rules, the Clusters and the Machines in the namespace of the rule alone, each through a store of its own with what it feeds, and nothing else, also with the name of a Cluster of the namespace", async () => {
+    // A rule of the name of the Cluster of its namespace: the view is still of the rule, and follows no reference.
+    const stores = serveRules([
+      ...SET.map((object) =>
+        object.kind === "MachineDrainRule" && object.metadata.name === RULE
+          ? { ...object, metadata: { ...object.metadata, name: STATE } }
+          : object,
+      ),
+      ...fixtureSet("healthy"),
+    ]);
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(STATE, STATE, MACHINE_DRAIN_RULE_VIEW_KINDS);
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+
+    expect([...kinds.keys()].sort()).toEqual(KINDS);
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .sort(),
+    ).toEqual(KINDS);
+    expect(kinds.get("MachineDrainRule")).toBeInstanceOf(MachineDrainRuleStore);
+    expect(definitionsAsked).not.toHaveBeenCalled();
+    expect(host.crdGet).not.toHaveBeenCalled();
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[STATE]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+    }
+    for (const name of Object.keys(APIS)) {
+      expect(stores[name as keyof typeof stores]?.loadAll, name).not.toHaveBeenCalled();
+    }
+    expect(Object.fromEntries(read.kinds().map((kind) => [kind.kind, kind.feeds]))).toEqual({
+      Cluster: "rule-clusters",
+      Machine: "rule-machines",
+      MachineDrainRule: "rows",
+    });
+    // A rule names no Cluster, and the names of the view are those of the rules alone: a Machine has no part in it.
+    expect(read.clusterNameOf(STATE, STATE)).toBeUndefined();
+    expect(read.clusterNameOf(STATE, ofKind<KubeObject>(SET, "Machine")[0].metadata.name)).toBeUndefined();
+    expect([...read.providerObjects().keys()]).toEqual([]);
+    expect(read.objects().tenants).toBeUndefined();
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("gives the rules of the namespace with the Clusters and the Machines, by which the view tells the Machines of its rule", async () => {
+    serveRules(SET);
+
+    const read = new ClusterNamespaceRead(STATE, RULE, MACHINE_DRAIN_RULE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const context = read.objects();
+    const [rule] = read.drainRules().items.filter((item) => nameOf(item) === RULE);
+
+    expect(names(read.drainRules().items)).toEqual(names(ofKind(SET, "MachineDrainRule")));
+    expect(names(context.drainRules?.items)).toEqual(names(ofKind(SET, "MachineDrainRule")));
+    expect(names(context.clusters?.items)).toEqual([STATE]);
+    expect(names(context.machines.items)).toEqual(names(ofKind(SET, "Machine")));
+    expect(context.healthChecks).toEqual({ key: undefined, items: [] });
+    expect(machinesOfDrainRule(read.index(), rule)).toMatchObject({ state: "read", clusters: [STATE] });
+    stop();
+  });
+
+  it("gives the rules to a view of one Machine too, and none to a view of a Cluster, to its tree and to a view of a health check, which build no store of them", async () => {
+    const [machine] = ofKind<KubeObject>(SET, "Machine");
+
+    for (const [viewKinds, name, rules] of [
+      [MACHINE_VIEW_KINDS, machine.metadata.name, names(ofKind(SET, "MachineDrainRule"))],
+      [CLUSTER_VIEW_KINDS, STATE, undefined],
+      [TREE_VIEW_KINDS, STATE, undefined],
+      [MACHINE_HEALTH_CHECK_VIEW_KINDS, "external", undefined],
+    ] as const) {
+      serveRules(SET);
+
+      const read = new ClusterNamespaceRead(STATE, name, viewKinds);
+      const stop = read.start();
+
+      await settle();
+
+      const { drainRules } = read.objects();
+
+      expect(drainRules === undefined ? undefined : names(drainRules.items), viewKinds.references).toEqual(rules);
+      expect(byKind(read).has("MachineDrainRule"), viewKinds.references).toBe(rules !== undefined);
+      stop();
+      host.reset();
+    }
+  });
+
+  it("folds a refusal of the Clusters into the reads of the view, with what they feed, and keeps the rule", async () => {
+    const message = `clusters.cluster.x-k8s.io is forbidden in "${STATE}"`;
+
+    serveRules(SET, {
+      Cluster: [
+        new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/clusters", {
+          cause: { kind: "Status", code: 403, message },
+        }),
+      ],
+    });
+
+    const read = new ClusterNamespaceRead(STATE, RULE, MACHINE_DRAIN_RULE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const clusters = read.kinds().find((kind) => kind.kind === "Cluster");
+    const [rule] = read.drainRules().items.filter((item) => nameOf(item) === RULE);
+
+    expect(clusters).toMatchObject({ feeds: "rule-clusters", resource: "clusters" });
+    expect(read.reads.kinds[clusters?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+    expect(machinesOfDrainRule(read.index(), rule)).toEqual({ state: "unread", kind: "clusters" });
     stop();
   });
 });

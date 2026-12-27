@@ -13,6 +13,7 @@ import { IPAddressClaim } from "./api/ip-address-claim/ip-address-claim-v1beta2"
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
+import { MachineDrainRule } from "./api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { MachineHealthCheck } from "./api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
@@ -22,6 +23,7 @@ import { ControlPlanePanel } from "./details/control-plane-details-drawer";
 import { IPAddressClaimPanel, IPAddressPanel } from "./details/ip-address-details";
 import { MachineDeploymentPanel } from "./details/machine-deployment-details";
 import { MachinePanel } from "./details/machine-details";
+import { MachineDrainRulePanel } from "./details/machine-drain-rule-details";
 import { MachineHealthCheckPanel } from "./details/machine-health-check-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
 import { MachineSetPanel } from "./details/machine-set-details";
@@ -33,6 +35,7 @@ import { ClustersPage } from "./pages/clusters-page-v1beta2";
 import { ControlPlanesPage } from "./pages/control-planes-page";
 import { IPAddressesPage } from "./pages/ip-addresses-page-v1beta2";
 import { MachineDeploymentsPage } from "./pages/machine-deployments-page-v1beta2";
+import { MachineDrainRulesPage } from "./pages/machine-drain-rules-page-v1beta2";
 import { MachineHealthChecksPage } from "./pages/machine-health-checks-page-v1beta2";
 import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachineSetsPage } from "./pages/machine-sets-page-v1beta2";
@@ -45,6 +48,7 @@ import {
   CONTROL_PLANES_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_DRAIN_RULES_PAGE,
   MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
@@ -63,7 +67,8 @@ import type { Common } from "@freelensapp/extensions";
 // (SPEC-0008, "The page and its sidebar entry"); the pages of the MachineDeployments and of the MachineSets (SPEC-0009,
 // "The pages and their sidebar entries"); the page of the MachinePools (SPEC-0010, "The page and its sidebar entry");
 // the page of the control planes (SPEC-0011, "The page and its sidebar entry"); the page of the ClusterClasses
-// (SPEC-0012, P2); the page of the health checks (SPEC-0013, P1); the page of the ClusterResourceSets (SPEC-0014, P1);
+// (SPEC-0012, P2); the pages of the health checks and of the drain rules (SPEC-0013, P1); the page of the
+// ClusterResourceSets (SPEC-0014, P1);
 // the page of the IP addresses (SPEC-0015, "Two pages"); and the page of the providers (SPEC-0016, P12).
 export {
   CLUSTER_CLASSES_PAGE,
@@ -72,6 +77,7 @@ export {
   CONTROL_PLANES_PAGE,
   IP_ADDRESSES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_DRAIN_RULES_PAGE,
   MACHINE_HEALTH_CHECKS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINE_SETS_PAGE,
@@ -94,14 +100,15 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // The details of a Cluster at v1beta2 in the details of the host, after its metadata and before its custom resource
   // section and its events: priority 250, so order 50 (SPEC-0004, P16). The panel opens the details of another Cluster
   // through the parameter of the page (P6), the tree of its Cluster, at a node or at its root, through the parameters
-  // of the page of the tree (SPEC-0005, P3, P5), the page of the Machines, at the details of a Machine, and the page of
-  // each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its sidebar
-  // entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details of the
-  // extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16, S5).
+  // of the page of the tree (SPEC-0005, P3, P5), the page of the Machines, at the details of a Machine, and the page
+  // of each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its sidebar
+  // entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details of
+  // the extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16, S5).
   // Those of a MachineDeployment and of a MachineSet (SPEC-0009, "The details", P7) and of a MachinePool (SPEC-0010,
   // "The details", P1) at v1beta2 too, those of a KubeadmControlPlane (SPEC-0011, P15), those of a ClusterClass
-  // (SPEC-0012, "The details of a ClusterClass"), those of a MachineHealthCheck (SPEC-0013, P6), and those of an
-  // IPAddressClaim and of an IPAddress (SPEC-0015, P7). Each opens the other views as the pages do (`view-doors.ts`).
+  // (SPEC-0012, "The details of a ClusterClass"), those of a MachineHealthCheck (SPEC-0013, P6) and of a
+  // MachineDrainRule (SPEC-0013, P10), and those of an IPAddressClaim and of an IPAddress (SPEC-0015, P7). Each opens
+  // the other views as the pages do (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -134,6 +141,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(MachineHealthCheck, {
       priority: 250,
       Details: (props) => <MachineHealthCheckPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(MachineDrainRule, {
+      priority: 250,
+      Details: (props) => <MachineDrainRulePanel {...props} {...viewDoors(this)} />,
     }),
     Renderer.K8sApi.detailsFor(IPAddressClaim, {
       priority: 250,
@@ -178,11 +189,18 @@ export default class CapiRenderer extends Renderer.LensExtension {
     // The page of the Machines, with its parameters `cluster`, the address of the Cluster whose Machines alone its list
     // shows (SPEC-0008, P2), `owner`, the address of the owner whose Machines alone it shows, a MachinePool or a
     // control plane (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011, P11), `health-check`, the address of the
-    // MachineHealthCheck whose targets alone it shows (SPEC-0013, P8), and `details`, the address of the Machine whose
+    // MachineHealthCheck whose targets alone it shows, `drain-rule`, the address of the MachineDrainRule whose
+    // Machines alone it shows (SPEC-0013, P8), and `details`, the address of the Machine whose
     // details are open over its list (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINES_PAGE,
-      params: { cluster: "", owner: "", [OBJECT_FILTERS.healthCheck.param]: "", details: "" },
+      params: {
+        cluster: "",
+        owner: "",
+        [OBJECT_FILTERS.healthCheck.param]: "",
+        [OBJECT_FILTERS.drainRule.param]: "",
+        details: "",
+      },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
@@ -252,6 +270,17 @@ export default class CapiRenderer extends Renderer.LensExtension {
       params: { cluster: "", details: "" },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <MachineHealthChecksPage {...props} extension={this} />,
+      },
+    },
+    // The page of the drain rules, with two parameters: `cluster`, the address of the Cluster whose MachineDrainRules
+    // alone its list shows, those that can apply to a Machine of it (SPEC-0013, P3), and `details`, the address of the
+    // rule whose details are open over its list (SPEC-0013, P1; SPEC-0004, P6). The details of a Machine open the details
+    // of a rule, and those of a Cluster the list with the filter by it (SPEC-0013, P12).
+    {
+      id: MACHINE_DRAIN_RULES_PAGE,
+      params: { cluster: "", details: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <MachineDrainRulesPage {...props} extension={this} />,
       },
     },
     // The page of the ClusterResourceSets, with two parameters: `cluster`, the address of the Cluster whose sets alone its
@@ -383,6 +412,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
       components: {},
     },
     {
+      id: MACHINE_DRAIN_RULES_PAGE,
+      parentId: ROOT_MENU,
+      title: MachineDrainRule.crd.title,
+      target: { pageId: MACHINE_DRAIN_RULES_PAGE },
+      orderNumber: 100,
+      components: {},
+    },
+    {
       id: CLUSTER_RESOURCE_SETS_PAGE,
       parentId: ROOT_MENU,
       title: ClusterResourceSet.crd.title,
@@ -409,14 +446,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
   ];
 
   // The models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of
-  // ClusterClass, of MachineHealthCheck, of ClusterResourceSet and of IPAddressClaim at v1beta2, the kinds that have a
-  // page, so that the Custom Resources tree of the host does not list them a second time next to their pages; their
-  // lists and details of the host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a
-  // Machine"; SPEC-0009, "The models of the two kinds"; SPEC-0010, "The model of a MachinePool"; SPEC-0011, "The
-  // models"; SPEC-0012, "The model of a ClusterClass"; SPEC-0013, P13; SPEC-0014, P1; SPEC-0015, "Scope"). The models
-  // of the context of SPEC-0004, P1 have no page and stay out of it, and so does a kind of control plane of another
-  // provider, which the extension has no class of (SPEC-0011, P6), and the IPAddress, whose objects the page of the IP
-  // addresses joins to the claims (SPEC-0015, P1).
+  // ClusterClass, of MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet and of IPAddressClaim at v1beta2,
+  // the kinds that have a page, so that the Custom Resources tree of the host does not list them a second time next to
+  // their pages; their lists and details of the host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008,
+  // "The model of a Machine"; SPEC-0009, "The models of the two kinds"; SPEC-0010, "The model of a MachinePool";
+  // SPEC-0011, "The models"; SPEC-0012, "The model of a ClusterClass"; SPEC-0013, P13; SPEC-0014, P1; SPEC-0015,
+  // "Scope"). The models of the context of SPEC-0004, P1 have no page and stay out of it, and so does a kind of
+  // control plane of another provider, which the extension has no class of (SPEC-0011, P6), and the IPAddress, whose
+  // objects the page of the IP addresses joins to the claims (SPEC-0015, P1).
   customResources = [
     Cluster,
     Machine,
@@ -426,6 +463,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
     KubeadmControlPlane,
     ClusterClass,
     MachineHealthCheck,
+    MachineDrainRule,
     ClusterResourceSet,
     IPAddressClaim,
   ];

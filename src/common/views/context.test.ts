@@ -33,6 +33,7 @@ import {
   controllersOf,
   controlPlaneRowOf,
   deploymentSetsOf,
+  drainRuleRowOf,
   healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
@@ -3524,4 +3525,47 @@ describe("the row of a ClusterResourceSet of its own list (SPEC-0014, P2, P5, P6
       expect(version(change)).not.toBe(version(objects));
     },
   );
+});
+
+describe("the row of a MachineDrainRule (SPEC-0013, P9, P13)", () => {
+  const rules = ofKind(fixtureSet("health-check-states"), "MachineDrainRule") as unknown as KubeObjectData[];
+  const [rule] = rules;
+  const objectsWith = (items: readonly KubeObjectData[]): ContextObjects => ({
+    ...objectsOf(fixtureSet("health-check-states"), NO_READS),
+    drainRules: { key: "drain-rules", items },
+  });
+  const rowOf = (given: KubeObjectData, memo = new StatusMemo()) =>
+    drainRuleRowOf(indexContext(objectsWith([given])), given, CAPTURE, memo);
+
+  it("has no health, for the kind has no status, and no mark (SPEC-0003, P16)", () => {
+    const row = rowOf(rule);
+
+    expect(row.rule).toBe(rule);
+    expect(row.status.health.health).toBe("none");
+    expect(row.status.activities).toEqual({ state: "none" });
+  });
+
+  it("says that it is deleting, and computes it again when the rule alone changes", () => {
+    const memo = new StatusMemo();
+    const deleting = withMetadata(rule, {
+      deletionTimestamp: new Date(CAPTURE - 60_000).toISOString(),
+      resourceVersion: "deleting",
+    });
+
+    rowOf(rule, memo);
+    rowOf(rule, memo);
+    expect(memo.computed).toBe(1);
+    expect(rowOf(deleting, memo).status.activities).toMatchObject({ activities: [{ name: "Deleting" }] });
+    expect(memo.computed).toBe(2);
+  });
+
+  it("changes the version of the indexes with a rule that changes, comes or goes, and not with a new array of the same", () => {
+    const version = (items: readonly KubeObjectData[]) => contextVersions(objectsWith(items));
+    const changed = [withMetadata(rule, { resourceVersion: "changed" }), ...rules.slice(1)];
+
+    expect(version([...rules])).toBe(version(rules));
+    expect(version(changed)).not.toBe(version(rules));
+    expect(version(rules.slice(1))).not.toBe(version(rules));
+    expect(version([])).not.toBe(contextVersions({ ...objectsWith([]), drainRules: undefined }));
+  });
 });
