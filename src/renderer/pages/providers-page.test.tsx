@@ -277,6 +277,30 @@ describe("the table of the page (SPEC-0016, P12, The page and its list)", () => 
     );
   });
 
+  it("is alone in the element that the sessions read as the list, with no header, no notice and no drawer in it, and that element is not there when no provider matches", async () => {
+    serving();
+    refuse(APIS.clusters.apiBase, "clusters", [NAMESPACES[0]]);
+    refuse(INVENTORY_API.apiBase, "providers", ["", ...NAMESPACES]);
+    await opened(DOCKER);
+
+    const list = screen.getByTestId("capi-providers-list");
+    const outside = [
+      screen.getByTestId("capi-providers-count"),
+      ...screen.getAllByTestId("capi-providers-notice"),
+      screen.getByTestId("capi-notice-kind-Cluster"),
+      screen.getByTestId("capi-provider-details-view"),
+    ];
+
+    expect(list.children).toHaveLength(1);
+    // Every row of the page, but the provider that the inventory alone names, which was refused.
+    expect(within(list).getAllByTestId("capi-provider-row")).toHaveLength(EVERY.length - 1);
+    expect(within(list).getAllByTestId("capi-providers-head")).toHaveLength(COLUMNS.length);
+    expect(outside.filter((part) => list.contains(part))).toEqual([]);
+
+    type("nothing");
+    expect(screen.queryByTestId("capi-providers-list")).toBeNull();
+  });
+
   it("has a row for each provider that an object names, and no cell that is empty", async () => {
     serving();
     await opened();

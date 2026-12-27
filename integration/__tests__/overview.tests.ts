@@ -107,6 +107,7 @@ import {
   whereLinesOfReasons,
   whereOfReasons,
 } from "./overview-expectations";
+import { DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import { openWatches, waitingWatches, watchedNamespaces } from "./request-checks";
 import { CLUSTERS_PAGE_KINDS, listPath } from "./restricted-access";
 import { partsProblems } from "./tree-checks";
@@ -203,22 +204,6 @@ const PANELS: readonly (readonly [kind: string, noun: string])[] = [
 // The order of the health of a Cluster by which the list sorts its column Condition at first, worst first, a Cluster
 // with no health last (SPEC-0004, P11).
 const HEALTH_RANK = ["Unhealthy", "Degraded", "Unknown", "Healthy"];
-
-// The providers of the cluster of the definitions, the rows of the part of the providers in their order (P10).
-const PROVIDERS = [
-  "cluster-api",
-  "bootstrap-kubeadm",
-  "control-plane-kamaji",
-  "control-plane-kubeadm",
-  "infrastructure-docker",
-];
-const PROVIDER_TYPES: Readonly<Record<string, string>> = {
-  "cluster-api": "CoreProvider",
-  "bootstrap-kubeadm": "BootstrapProvider",
-  "control-plane-kamaji": "ControlPlaneProvider",
-  "control-plane-kubeadm": "ControlPlaneProvider",
-  "infrastructure-docker": "InfrastructureProvider",
-};
 
 // The `Provider` of `clusterctl` of `no-status`, the inventory of the cluster of the definitions.
 const INVENTORY = { label: "infrastructure-docker", version: "v1.14.4", type: "InfrastructureProvider" };
@@ -1577,7 +1562,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         "list",
       ]);
       expect(ofProviders[0]).toBe("capi-overview-providers-title");
-      expect(ofProviders.filter((door) => door === "capi-overview-provider-label")).toHaveLength(PROVIDERS.length);
+      expect(ofProviders.filter((door) => door === "capi-overview-provider-label")).toHaveLength(
+        DEFINITIONS_PROVIDERS.length,
+      );
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,
@@ -1730,17 +1717,17 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         );
       const labels = () => overview.getByTestId("capi-overview-provider-label").allTextContents();
 
-      await expect.poll(labels, viewTimeout).toEqual(PROVIDERS);
+      await expect.poll(labels, viewTimeout).toEqual(DEFINITIONS_PROVIDERS);
 
       const definitions = definitionsByLabel();
       // The element of a cell of the row of a provider that carries its tooltip, by the place of the cell.
       const cellOf = (label: string, place: number) =>
         providerRow(label).locator(":scope > .TableCell").nth(place).locator("> *").first();
 
-      for (const label of PROVIDERS) {
+      for (const label of DEFINITIONS_PROVIDERS) {
         const [, type, version, namespace, kinds, contract, controller] = await cellsOf(label);
 
-        expect(type, label).toBe(PROVIDER_TYPES[label]);
+        expect(type, label).toBe(DEFINITIONS_PROVIDER_TYPES[label]);
         // The kinds and the contracts of each from its definitions, read with the label of a provider (P10).
         expect(Number(kinds), label).toBe(definitions.get(label)?.kinds ?? Number.NaN);
         expect(contract, label).toBe(definitions.get(label)?.contracts ?? "");

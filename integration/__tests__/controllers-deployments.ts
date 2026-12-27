@@ -28,14 +28,21 @@ export const CORE_DEPLOYMENT = "capi-controller-manager";
 export const BOOTSTRAP_DEPLOYMENT = "capi-kubeadm-bootstrap-controller-manager";
 export const UNLABELLED_DEPLOYMENT = "freelens-capi-unlabelled";
 
-// The label of every object of the session, by which it finds them.
-const SESSION_LABEL = { "test-environment.freelens.app/session": "controllers" };
+// The label of every object of a session, by which it finds them: its value is the name of the session.
+const SESSION_LABEL = "test-environment.freelens.app/session";
 
 // A node selector that no node of a kind cluster carries, so that the Pod of the Deployment is never scheduled and
 // pulls no image.
 const NO_NODE = { "test-environment.freelens.app/no-such-node": "true" };
 
-function deployment(name: string, provider: string | undefined, replicas: number): KubeObject {
+// A Deployment of a provider, or of none, that runs no Pod: of the session of the controllers unless another, as that of
+// the providers (SPEC-0016, "The objects of the session"), gives its namespace and its name.
+export function controllerDeployment(
+  name: string,
+  provider: string | undefined,
+  replicas: number,
+  { namespace = CONTROLLERS_NAMESPACE, session = "controllers" } = {},
+): KubeObject {
   const selector = { "test-environment.freelens.app/controller": name };
 
   return {
@@ -43,8 +50,8 @@ function deployment(name: string, provider: string | undefined, replicas: number
     kind: "Deployment",
     metadata: {
       name,
-      namespace: CONTROLLERS_NAMESPACE,
-      labels: { ...SESSION_LABEL, ...(provider === undefined ? {} : { [PROVIDER_LABEL]: provider }) },
+      namespace,
+      labels: { [SESSION_LABEL]: session, ...(provider === undefined ? {} : { [PROVIDER_LABEL]: provider }) },
     },
     spec: {
       replicas,
@@ -63,9 +70,9 @@ function deployment(name: string, provider: string | undefined, replicas: number
 // The three Deployments, in the order in which the session makes them.
 export function controllerDeployments(): KubeObject[] {
   return [
-    deployment(CORE_DEPLOYMENT, "cluster-api", 1),
-    deployment(BOOTSTRAP_DEPLOYMENT, "bootstrap-kubeadm", 0),
-    deployment(UNLABELLED_DEPLOYMENT, undefined, 0),
+    controllerDeployment(CORE_DEPLOYMENT, "cluster-api", 1),
+    controllerDeployment(BOOTSTRAP_DEPLOYMENT, "bootstrap-kubeadm", 0),
+    controllerDeployment(UNLABELLED_DEPLOYMENT, undefined, 0),
   ];
 }
 

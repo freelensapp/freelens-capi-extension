@@ -68,6 +68,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { LIST_HEAD } from "./list-search";
+import { DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import {
   detailsOf,
   expandAll,
@@ -105,15 +106,6 @@ const CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavailable
 const NO_REPLICA = "Controller not available, cluster-api: no replica runs";
 const BOOTSTRAP = "Controller not available, bootstrap-kubeadm: no replica runs";
 
-// The providers of the cluster of the definitions, as their definitions name them, the rows of the part of the
-// providers of the overview (SPEC-0006, P10; "In Freelens", step 7).
-const PROVIDERS = [
-  "cluster-api",
-  "bootstrap-kubeadm",
-  "control-plane-kamaji",
-  "control-plane-kubeadm",
-  "infrastructure-docker",
-];
 // The label of a provider that no object of the cluster names, which the session gives the Deployment with no label,
 // and then takes away (SPEC-0006, P21, step 3).
 const PROBE_PROVIDER = "addon-freelens-capi-probe";
@@ -374,7 +366,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     async () => {
       const overview = await openOverview();
 
-      await expect.poll(() => providerLabels(overview), viewTimeout).toEqual(PROVIDERS);
+      await expect.poll(() => providerLabels(overview), viewTimeout).toEqual(DEFINITIONS_PROVIDERS);
 
       // The Deployment whose Pod no node takes: the time of the transition and the reason that the cluster wrote.
       await expect
@@ -398,7 +390,9 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       );
 
       // The others: Not known, always with why (P10).
-      for (const label of PROVIDERS.filter((each) => each !== "cluster-api" && each !== "bootstrap-kubeadm")) {
+      for (const label of DEFINITIONS_PROVIDERS.filter(
+        (each) => each !== "cluster-api" && each !== "bootstrap-kubeadm",
+      )) {
         const other = await controllerOf(overview, label);
 
         expect(other.word, label).toBe("Not known");
@@ -547,7 +541,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       // the run in which the overview lets it go (SPEC-0006, P20, H17).
       const overview = await openOverview();
 
-      await expect.poll(() => providerLabels(overview), viewTimeout).toEqual(PROVIDERS);
+      await expect.poll(() => providerLabels(overview), viewTimeout).toEqual(DEFINITIONS_PROVIDERS);
 
       const page = await openPage();
 
@@ -623,10 +617,10 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       // row with it (H15).
       const again = await openOverview();
 
-      await expect.poll(() => providerLabels(again), viewTimeout).toEqual(PROVIDERS);
+      await expect.poll(() => providerLabels(again), viewTimeout).toEqual(DEFINITIONS_PROVIDERS);
       // A row names its Deployments in the tooltip of its cell Controller alone, which the host draws only while it is
       // shown: each is read as that of the probe row is below, and none names the Deployment.
-      for (const label of PROVIDERS) {
+      for (const label of DEFINITIONS_PROVIDERS) {
         expect((await controllerOf(again, label)).lines.join("\n"), label).not.toContain(UNLABELLED_DEPLOYMENT);
       }
       cluster.kubectl([
@@ -652,7 +646,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
         `${PROVIDER_LABEL}-`,
       ]);
       wrote(`took ${PROVIDER_LABEL} away from ${UNLABELLED_DEPLOYMENT}`);
-      await expect.poll(() => providerLabels(again), viewTimeout).toEqual(PROVIDERS);
+      await expect.poll(() => providerLabels(again), viewTimeout).toEqual(DEFINITIONS_PROVIDERS);
       await navigateCluster(frame, TREE_PAGE);
       expect(await opened().session.errors()).toEqual([]);
     },

@@ -874,3 +874,15 @@ fixtures, and the jobs of CI of the two tiers.
   discovery by a kubeconfig file go whatever they hold. The YAML of the scripts
   writes and reads a list inside a list, which it refused, since the `mounts` of
   a KubeadmConfig are one.
+- Amended by SPEC-0016, in its fourth pull request, as its "Changes to the approved
+  specs" says: the scripts read and remove, on the cluster of the definitions
+  alone, the seven kinds of the Cluster API Operator, at `v1alpha2`
+  (`OPERATOR_RESOURCES` of the scripts), beside the kinds of the fixtures and
+  those of Kamaji and of the pools. The real project, whose scripts install no
+  operator, and the captures do not read them. `GENERATION_TOGGLES` gains the
+  seven, each with `spec.version`, a string that the definitions bind by no rule
+  and give no default, changed and put back, for the objects whose status
+  observed an earlier generation. The kinds still have no fixture set: the session of
+  the providers makes its objects itself, in `freelens-capi-providers`, and
+  removes them at its end (TESTING.md, "The writes of the session of the
+  providers").

@@ -70,13 +70,27 @@ export const IPAM_POOL_RESOURCES = [
   "prefixpools.v1alpha1.ipam.test-environment.freelens.app",
 ] as const;
 
+// The seven kinds of the Cluster API Operator, at the version that the extension reads, whose definitions the cluster of
+// the definitions alone serves. No fixture set holds one: the session of the providers makes its own objects, which the
+// scripts read back to write their status and to take their finalizers off (SPEC-0016, "The objects of the session").
+export const OPERATOR_RESOURCES = [
+  "addonproviders.v1alpha2.operator.cluster.x-k8s.io",
+  "bootstrapproviders.v1alpha2.operator.cluster.x-k8s.io",
+  "controlplaneproviders.v1alpha2.operator.cluster.x-k8s.io",
+  "coreproviders.v1alpha2.operator.cluster.x-k8s.io",
+  "infrastructureproviders.v1alpha2.operator.cluster.x-k8s.io",
+  "ipamproviders.v1alpha2.operator.cluster.x-k8s.io",
+  "runtimeextensionproviders.v1alpha2.operator.cluster.x-k8s.io",
+] as const;
+
 // The clusters of the scripts that a read of a namespace names its kinds on.
 export type ScriptsCluster = "real project" | "captures" | "definitions";
 
 // The kinds that the scripts read in a namespace of a cluster, in one `kubectl get`, which a kind that the cluster does
 // not serve makes fail whole: the kinds of Kamaji on the two clusters that serve them, the cluster of the captures and
-// the cluster of the definitions, and on no other (SPEC-0028, P6); the pools of the test environment on the cluster of
-// the definitions alone (SPEC-0015, P15).
+// the cluster of the definitions, and on no other (SPEC-0028, P6); the pools of the test environment (SPEC-0015, P15) and
+// the kinds of the Cluster API Operator (SPEC-0016, "Changes to the approved specs") on the cluster of the definitions
+// alone.
 export function fixtureResourcesOn(cluster: ScriptsCluster): readonly string[] {
   switch (cluster) {
     case "real project":
@@ -84,7 +98,7 @@ export function fixtureResourcesOn(cluster: ScriptsCluster): readonly string[] {
     case "captures":
       return [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES];
     case "definitions":
-      return [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES, ...IPAM_POOL_RESOURCES];
+      return [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES, ...IPAM_POOL_RESOURCES, ...OPERATOR_RESOURCES];
   }
 }
 
@@ -517,6 +531,24 @@ export function creationLevels<Item extends KubeObject>(objects: readonly Item[]
 // that the schema accepts, or unset. The sets need one for these kinds alone, and an apply refuses a set
 // that needs one for another.
 const GENERATION_TOGGLES: Record<string, { path: string[]; other: (value: unknown) => unknown }> = {
+  // An object of the Cluster API Operator whose `status.observedGeneration` is behind its generation, as while the work
+  // on a change of its spec fails (SPEC-0016, fact 5): the schema of `spec.version` is a string, with no rule and no
+  // default, the same for the seven kinds
+  // (cluster-api-operator:config/crd/bases/operator.cluster.x-k8s.io_infrastructureproviders.yaml).
+  ...Object.fromEntries(
+    [
+      "AddonProvider",
+      "BootstrapProvider",
+      "ControlPlaneProvider",
+      "CoreProvider",
+      "InfrastructureProvider",
+      "IPAMProvider",
+      "RuntimeExtensionProvider",
+    ].map((kind) => [
+      `operator.cluster.x-k8s.io/${kind}`,
+      { path: ["spec", "version"], other: (value: unknown) => (value === undefined ? "v0.0.1" : undefined) },
+    ]),
+  ),
   "cluster.x-k8s.io/Cluster": { path: ["spec", "paused"], other: (value) => (value === true ? undefined : true) },
   "cluster.x-k8s.io/Machine": {
     path: ["spec", "minReadySeconds"],

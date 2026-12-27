@@ -485,7 +485,7 @@ of the details of a Cluster read and write nothing; what each part shows is in
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: cluster-classes demo -->
 1. **The page.** In the sidebar of the cluster, "Cluster API", then "Cluster
-   Classes", the last of its entries. Select `default` in the namespace filter:
+   Classes". Select `default` in the namespace filter:
    the page lists the one ClusterClass of the demo, `quick-start`. Look at:
    - the Clusters, 2, a button: a click opens the page of the Clusters with
      those of this class alone, under the chip "ClusterClass quick-start",
@@ -576,6 +576,40 @@ of the details of a Cluster read and write nothing; what each part shows is in
 
    Without `defer`, the same upgrade goes on by itself after `ask`.
    `pnpm demo:down` removes the workload cluster too.
+
+## Walk through the providers
+
+The page of the providers and the details of a provider
+([SPEC-0016](../specs/SPEC-0016-providers.md)) read and write nothing; what each
+part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: providers demo -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then "Providers".
+   Select `default` in the namespace filter: the page lists the four providers
+   that `clusterctl init` installed, `cluster-api`, `bootstrap-kubeadm`,
+   `control-plane-kubeadm` and `infrastructure-docker`, whatever the filter
+   selects. Look at:
+   - the version and the namespace of each, those of its entry in the inventory
+     of `clusterctl`, and Recorded by, "clusterctl";
+   - the Clusters that each serves in the namespaces selected, 2, with their
+     names in the tooltip;
+   - the Controller, Available;
+   - Activity and Condition, N/A, since `clusterctl` records no status: they are
+     for the providers that the Cluster API Operator installs, which the demo
+     does not run;
+   - the search, which finds a provider by its name, its type, its version, a
+     kind of its definitions or the name of a Cluster that it serves.
+<!-- pre-review: provider-details demo -->
+2. **The details.** A click on the row of `infrastructure-docker`, or Enter on
+   the name that Tab reaches, opens the details of the extension, titled with
+   that name. Look at the summary; the Deployment of its controller, a link to
+   its details in Freelens; its entry in the inventory; its kinds, with the
+   versions that each serves, where a kind that has a page in the extension
+   opens it; and the two Clusters that it serves, each a link to its details.
+   There is no section "Install and upgrade", which is for an object of the
+   operator, and no events, since a provider is no one object. Escape, the close
+   icon, or a click outside closes the details, with the focus back on the name.
 
 ## Walk through the Clusters of another control plane
 

@@ -30,7 +30,7 @@ const root = join(import.meta.dirname, "..");
 describe("the sessions with a configuration of their own", () => {
   const configurations = readdirSync(root).filter((name) => /^vitest\.integration-.+\.config\.ts$/.test(name));
 
-  it("are those of the real tier, of the large management cluster, of the Machines, of the MachinePools, of the ClusterClasses, of the events and of the ClusterResourceSets, among others", () => {
+  it("are those of the real tier, of the large management cluster, of the Machines, of the MachinePools, of the ClusterClasses, of the events, of the providers and of the ClusterResourceSets, among others", () => {
     expect(configurations).toEqual(
       expect.arrayContaining(
         [
@@ -40,6 +40,7 @@ describe("the sessions with a configuration of their own", () => {
           "machine-pools",
           "cluster-classes",
           "events",
+          "providers",
           "cluster-resource-sets",
         ].map((name) => `vitest.integration-${name}.config.ts`),
       ),

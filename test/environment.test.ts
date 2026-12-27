@@ -91,6 +91,7 @@ import {
   isTime,
   KAMAJI_RESOURCES,
   MARK,
+  OPERATOR_RESOURCES,
   PROBE_TIME_WORDS,
   REMEDIATION_TIME_WORDS,
   readFixtureSet,
@@ -197,12 +198,14 @@ import integrationConfig, {
   CLUSTER_RESOURCE_SETS_SESSIONS,
   EVENTS_SESSIONS,
   MACHINE_POOLS_SESSIONS,
+  PROVIDERS_SESSIONS,
   REAL_PROJECT_SESSIONS,
 } from "../vitest.integration.config";
 import clusterClassesConfig from "../vitest.integration-cluster-classes.config";
 import clusterResourceSetsConfig from "../vitest.integration-cluster-resource-sets.config";
 import eventsConfig from "../vitest.integration-events.config";
 import machinePoolsConfig from "../vitest.integration-machine-pools.config";
+import providersConfig from "../vitest.integration-providers.config";
 
 import type {
   CapturesTier,
@@ -4846,7 +4849,12 @@ describe("the kinds that the scripts read in a namespace", () => {
 
   it("are those of the cluster that a command reads, each kind cluster of the scripts with its own (SPEC-0028, P6)", () => {
     expect(TIER_RESOURCES).toEqual({
-      "freelens-capi-definitions": [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES, ...IPAM_POOL_RESOURCES],
+      "freelens-capi-definitions": [
+        ...FIXTURE_RESOURCES,
+        ...KAMAJI_RESOURCES,
+        ...IPAM_POOL_RESOURCES,
+        ...OPERATOR_RESOURCES,
+      ],
       "freelens-capi-management": FIXTURE_RESOURCES,
       [KAMAJI_CLUSTER]: [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
       // The cluster with no definition of Cluster API holds no fixture, so no kind (SPEC-0006, P18).
@@ -4891,9 +4899,27 @@ describe("the kinds that the scripts read in a namespace", () => {
       ...KAMAJI_RESOURCES,
       "addresspools.v1alpha1.ipam.test-environment.freelens.app",
       "prefixpools.v1alpha1.ipam.test-environment.freelens.app",
+      ...OPERATOR_RESOURCES,
     ]);
     for (const cluster of ["real project", "captures"] as const) {
       expect(fixtureResourcesOn(cluster).filter((resource) => resource.endsWith(IPAM_POOL_GROUP))).toEqual([]);
+    }
+  });
+
+  it("name the seven kinds of the operator on the cluster of the definitions alone, each at its one version, as its definition gives them (SPEC-0016)", () => {
+    expect(OPERATOR_RESOURCES).toEqual([
+      "addonproviders.v1alpha2.operator.cluster.x-k8s.io",
+      "bootstrapproviders.v1alpha2.operator.cluster.x-k8s.io",
+      "controlplaneproviders.v1alpha2.operator.cluster.x-k8s.io",
+      "coreproviders.v1alpha2.operator.cluster.x-k8s.io",
+      "infrastructureproviders.v1alpha2.operator.cluster.x-k8s.io",
+      "ipamproviders.v1alpha2.operator.cluster.x-k8s.io",
+      "runtimeextensionproviders.v1alpha2.operator.cluster.x-k8s.io",
+    ]);
+    for (const cluster of ["real project", "captures"] as const) {
+      expect(fixtureResourcesOn(cluster).filter((resource) => resource.endsWith(".operator.cluster.x-k8s.io"))).toEqual(
+        [],
+      );
     }
   });
 });
@@ -5021,6 +5047,42 @@ describe("the toggles of the Kamaji kinds on the first tier", () => {
     expect(plan.changes).toEqual([{ spec: { dataStoreOverrides: null } }]);
     expect(fixture.spec).toEqual({ dataStore: "default", kubernetes: { version: "v1.37.0" } });
   });
+});
+
+describe("the toggles of the kinds of the operator on the first tier", () => {
+  it.each([
+    "AddonProvider",
+    "BootstrapProvider",
+    "ControlPlaneProvider",
+    "CoreProvider",
+    "InfrastructureProvider",
+    "IPAMProvider",
+    "RuntimeExtensionProvider",
+  ])(
+    "give a %s whose last pass failed the generation after the one that it observed, by spec.version, back at the version that it asks for (SPEC-0016)",
+    (kind) => {
+      const provider: KubeObject = {
+        apiVersion: "operator.cluster.x-k8s.io/v1alpha2",
+        kind,
+        metadata: { name: "provider", namespace: "providers", generation: 2 },
+        spec: { version: "v1.2.3" },
+        status: { observedGeneration: 1 },
+      };
+      const unset: KubeObject = { ...provider, spec: {} };
+
+      for (const [fixture, last] of [
+        [provider, "v1.2.3"],
+        [unset, null],
+      ] as const) {
+        const plan = applyPlan(fixture, 0);
+
+        // The object is created with another value, and the one change gives it back.
+        expect(plan.create.spec).not.toEqual(fixture.spec);
+        expect(plan.changes).toEqual([{ spec: { version: last } }]);
+      }
+      expect(provider.spec).toEqual({ version: "v1.2.3" });
+    },
+  );
 });
 
 // A TenantControlPlane as the API server returns it, in a settled state, with the status that Kamaji writes; every
@@ -8133,6 +8195,7 @@ function shortScopeProblems(text: string): string[] {
     "Run the session of the ClusterClasses",
     "Run the restricted session",
     "Run the session of the events",
+    "Run the session of the providers",
     "Run the session of the ClusterResourceSets",
     "Run the session of the large management cluster",
   ]) {
@@ -8158,7 +8221,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 195 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 202 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -8543,7 +8606,7 @@ describe("the workflows of the long suites", () => {
   const prose = (words: string) => words.replace(/\s+(?:# )?/g, " ");
   const testing = prose(readFileSync(join(root, "docs/development/TESTING.md"), "utf8"));
 
-  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachinePools, no session of the ClusterClasses, no restricted session, no session of the events, no session of the ClusterResourceSets and no large management cluster", () => {
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the MachinePools, no session of the ClusterClasses, no restricted session, no session of the events, no session of the providers, no session of the ClusterResourceSets and no large management cluster", () => {
     expect(shortScopeProblems(integration)).toEqual([]);
   });
 
@@ -8579,7 +8642,7 @@ describe("the workflows of the long suites", () => {
     expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(MACHINE_POOLS_SESSIONS));
   });
 
-  it("run, after the step of the tests, the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachinePools and of the ClusterClasses inside that of one more, then the restricted session, that of the events, that of the ClusterResourceSets and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0010, Tests; SPEC-0012, Tests; SPEC-0014, Tests; SPEC-0017, Tests)", () => {
+  it("run, after the step of the tests, the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachinePools and of the ClusterClasses inside that of one more, then the restricted session, that of the events, that of the providers, that of the ClusterResourceSets and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0010, Tests; SPEC-0012, Tests; SPEC-0014, Tests; SPEC-0016, Tests; SPEC-0017, Tests)", () => {
     const { job, steps } = sessionSteps();
     const names = steps.map(({ name }) => name);
     const first = names.indexOf("Run integration tests");
@@ -8597,11 +8660,12 @@ describe("the workflows of the long suites", () => {
       "Run the session of the ClusterClasses",
       "Run the restricted session",
       "Run the session of the events",
+      "Run the session of the providers",
       "Run the session of the ClusterResourceSets",
       "Run the session of the large management cluster",
     ];
 
-    expect(names.slice(first, first + 11)).toEqual([
+    expect(names.slice(first, first + 12)).toEqual([
       "Run integration tests",
       "Apply the fixtures of every state for the walk",
       "Run the walk of the pass",
@@ -8611,6 +8675,7 @@ describe("the workflows of the long suites", () => {
       "Run the session of the ClusterClasses",
       "Run the restricted session",
       "Run the session of the events",
+      "Run the session of the providers",
       "Run the session of the ClusterResourceSets",
       "Run the session of the large management cluster",
     ]);
@@ -8650,7 +8715,7 @@ describe("the workflows of the long suites", () => {
     );
     expect(testing).toContain(`and ${minutes} minutes for its job.`);
     expect(testing).toContain(
-      `The job of the full scope has ${minutes} minutes, room for the nine steps, whose limits add up to ${together}, and ${beside} more`,
+      `The job of the full scope has ${minutes} minutes, room for the ten steps, whose limits add up to ${together}, and ${beside} more`,
     );
   });
 
@@ -8689,12 +8754,26 @@ describe("the workflows of the long suites", () => {
     expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(EVENTS_SESSIONS));
   });
 
-  it("run the session of the ClusterResourceSets through a config of its own, which that of the step of the tests leaves out, right after that of the events and with no apply before it (SPEC-0014, Tests)", () => {
+  it("run the session of the providers through a config of its own, which that of the step of the tests leaves out, right after that of the events and with no apply before it (SPEC-0016, Tests)", () => {
+    const { steps } = sessionSteps();
+    const at = steps.findIndex(({ name }) => name === "Run the session of the providers");
+    const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
+
+    expect(steps[at - 1]?.name).toBe("Run the session of the events");
+    expect(scriptOf(steps[at]?.step)).toMatch(
+      /^timeout \d+ pnpm --color=always test:integration:providers --reporter=verbose /,
+    );
+    expect(scripts["test:integration:providers"]).toBe("vitest run --config vitest.integration-providers.config.ts");
+    expect(providersConfig.test?.include).toEqual(PROVIDERS_SESSIONS);
+    expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(PROVIDERS_SESSIONS));
+  });
+
+  it("run the session of the ClusterResourceSets through a config of its own, which that of the step of the tests leaves out, right after that of the providers and with no apply before it (SPEC-0014, Tests)", () => {
     const { steps } = sessionSteps();
     const at = steps.findIndex(({ name }) => name === "Run the session of the ClusterResourceSets");
     const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
 
-    expect(steps[at - 1]?.name).toBe("Run the session of the events");
+    expect(steps[at - 1]?.name).toBe("Run the session of the providers");
     expect(scriptOf(steps[at]?.step)).toMatch(
       /^timeout \d+ pnpm --color=always test:integration:cluster-resource-sets --reporter=verbose /,
     );
@@ -8722,7 +8801,7 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 195 || 30 }}", "'full' && 195 || 20 }}"),
+      (text: string) => text.replace("'full' && 202 || 30 }}", "'full' && 202 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [
@@ -8774,6 +8853,15 @@ describe("the workflows of the long suites", () => {
           "- name: Run the session of the events\n        if: ${{ !cancelled() }}",
         ),
       /the short scope runs the step Run the session of the events/,
+    ],
+    [
+      "the session of the providers",
+      (text: string) =>
+        text.replace(
+          "- name: Run the session of the providers\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the session of the providers\n        if: ${{ !cancelled() }}",
+        ),
+      /the short scope runs the step Run the session of the providers/,
     ],
     [
       "the session of the ClusterResourceSets",
