@@ -36,6 +36,8 @@ import {
   clusterResourceSetPageKinds,
   clusterResourceSetsKind,
   controlPlanePageKinds,
+  extensionConfigPageKinds,
+  extensionConfigsKind,
   ipAddressClaimsKind,
   ipAddressPageKinds,
   machineDeploymentPageKinds,
@@ -1927,5 +1929,77 @@ describe("the kinds of the page of the ClusterResourceSets (SPEC-0014, What the 
 
     expect(kinds.bindings).toMatchObject({ kind: "ClusterResourceSetBinding", store: undefined });
     expect(kinds.stores).toEqual([added.sets, stores.clusters]);
+  });
+});
+
+describe("the kinds of the page of the runtime extensions (SPEC-0015, What the views read)", () => {
+  // The host of a cluster that serves the kinds of the page, with, to see that the page reads none of them, what an
+  // ExtensionConfig names: the Secret of its CA, the Service of its endpoint, and the namespaces that it selects.
+  function serveRuntime(names?: readonly ApiName[]) {
+    const core = (kind: string, plural: string, isNamespaced = true) => ({
+      kind,
+      apiVersionWithGroup: "v1",
+      apiBase: `/api/v1/${plural}`,
+      isNamespaced,
+    });
+    const added = {
+      extensions: new FakeStore({
+        kind: "ExtensionConfig",
+        apiVersionWithGroup: "runtime.cluster.x-k8s.io/v1beta2",
+        apiBase: "/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs",
+        isNamespaced: false,
+      }),
+      secrets: new FakeStore(core("Secret", "secrets")),
+      services: new FakeStore(core("Service", "services")),
+      namespaces: new FakeStore(core("Namespace", "namespaces", false)),
+    };
+
+    host.reset();
+    stores = serve(names);
+    for (const store of Object.values(added)) host.registerApi(store.api, store);
+    return added;
+  }
+
+  it("are the ExtensionConfigs, a kind of the cluster scope, and the ClusterClasses, for Used by alone", () => {
+    const added = serveRuntime();
+    const kinds = extensionConfigPageKinds(added.extensions as unknown as PageStore);
+
+    expect(extensionConfigsKind(added.extensions as unknown as PageStore)).toEqual({
+      store: added.extensions,
+      kind: "ExtensionConfig",
+      noun: "ExtensionConfigs",
+      feeds: "rows",
+      group: "runtime.cluster.x-k8s.io",
+      resource: "extensionconfigs",
+      scope: "cluster",
+    });
+    expect(kinds.classes).toEqual({
+      store: stores.clusterClasses,
+      kind: "ClusterClass",
+      noun: "ClusterClasses",
+      feeds: "extension-classes",
+      group: "cluster.x-k8s.io",
+      resource: "clusterclasses",
+    });
+    expect(kinds.readKinds).toEqual([kinds.classes]);
+    expect(kinds.stores).toEqual([added.extensions, stores.clusterClasses]);
+  });
+
+  it("never read a Secret, a Service, a Namespace or another kind that the cluster serves (Safety)", () => {
+    const added = serveRuntime();
+    const { stores: read } = extensionConfigPageKinds(added.extensions as unknown as PageStore);
+
+    for (const store of [added.secrets, added.services, added.namespaces, stores.clusters, stores.machines]) {
+      expect(store).toBeDefined();
+      expect(read).not.toContain(store);
+    }
+  });
+
+  it("keep the ClusterClasses that the cluster does not serve, with no store", () => {
+    const added = serveRuntime(["clusters"]);
+    const kinds = extensionConfigPageKinds(added.extensions as unknown as PageStore);
+
+    expect(kinds.classes).toMatchObject({ kind: "ClusterClass", store: undefined });
+    expect(kinds.stores).toEqual([added.extensions]);
   });
 });

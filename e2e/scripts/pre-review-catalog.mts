@@ -20,10 +20,11 @@
 // SPEC-0016 and of its details, which that of its sessions adds. A view that no entry opens yet is listed
 // as pending, with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the
 // MachineSets of SPEC-0009, the page of the control planes of SPEC-0011, the page of the health checks of SPEC-0013,
-// the page of the ClusterResourceSets of SPEC-0014, the page of the IP addresses of SPEC-0015,
-// the entry of the sidebar of each and the panels of the MachineDeployments, of the
-// MachineSets, of the KubeadmControlPlanes and of the MachineHealthChecks in the details of the host, until the pull
-// requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its
+// the page of the ClusterResourceSets of SPEC-0014, the page of the IP addresses and that of the runtime extensions of
+// SPEC-0015, the entry of the sidebar of each and the panels of the MachineDeployments, of the MachineSets, of the
+// KubeadmControlPlanes, of the MachineHealthChecks, of the MachineDrainRules, of the IPAddressClaims, of the IPAddresses
+// and of the ExtensionConfigs in the details of the host, until the pull requests of their sessions. None of M1 is: the
+// page of the overview of SPEC-0006 came to `main` before this part, its
 // entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
 // entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
@@ -2378,11 +2379,10 @@ export function placeEnds(
 // drain rules, the entry of the sidebar of each (SPEC-0013, P1) and the panel of each in the details of the host (P6,
 // P10) until the fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the
 // page of the ClusterResourceSets and its entry of the sidebar until the third of SPEC-0014, which brings the rest of
-// theirs (SPEC-0014, "Pull requests", 2, 3), and the page of the IP addresses, its entry of the sidebar and the
-// panels of the IPAddressClaims and of the IPAddresses in
-// the details of the host (SPEC-0015, P7) until the fifth
-// of SPEC-0015, which brings theirs (SPEC-0015, "Pull
-// requests", 2, 3, 5).
+// theirs (SPEC-0014, "Pull requests", 2, 3), and the page of the IP addresses and that of the runtime extensions, the
+// entry of the sidebar of each and the panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in
+// the details of the host (SPEC-0015, P7, P11) until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull
+// requests", 2, 3, 4, 5).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
@@ -2390,7 +2390,7 @@ const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the session
 const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the health checks";
 const DRAIN_RULES_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the drain rules";
 const CLUSTER_RESOURCE_SETS_PENDING = "the third pull request of SPEC-0014, the details of the ClusterResourceSets";
-const IP_ADDRESSES_PENDING = "the fifth pull request of SPEC-0015, the sessions of the page of the IP addresses";
+const SPEC_0015_PENDING = "the fifth pull request of SPEC-0015, the sessions of the two pages";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-deployments": SPEC_0009_PENDING,
@@ -2410,10 +2410,13 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "kubeObjectDetailItems MachineDrainRule cluster.x-k8s.io/v1beta2": DRAIN_RULES_PENDING,
   "clusterPages cluster-resource-sets": CLUSTER_RESOURCE_SETS_PENDING,
   "clusterPageMenus cluster-resource-sets under cluster-api": CLUSTER_RESOURCE_SETS_PENDING,
-  "clusterPages ip-addresses": IP_ADDRESSES_PENDING,
-  "clusterPageMenus ip-addresses under cluster-api": IP_ADDRESSES_PENDING,
-  "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2": IP_ADDRESSES_PENDING,
-  "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2": IP_ADDRESSES_PENDING,
+  "clusterPages ip-addresses": SPEC_0015_PENDING,
+  "clusterPageMenus ip-addresses under cluster-api": SPEC_0015_PENDING,
+  "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,
+  "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,
+  "clusterPages runtime-extensions": SPEC_0015_PENDING,
+  "clusterPageMenus runtime-extensions under cluster-api": SPEC_0015_PENDING,
+  "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a

@@ -852,7 +852,8 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     Machine: ["Healthy 1"],
     ClusterClass: ["Healthy 1"],
   },
-  // The set of SPEC-0015, P15: a control plane of one Machine, every part Healthy, no workers and no class named.
+  // The set of SPEC-0015, P15: a control plane of one Machine, every part Healthy, no workers, and its two
+  // ClusterClasses, which no Cluster names, counted nowhere.
   "ip-addresses": {
     Cluster: ["Healthy 1"],
     ControlPlane: ["Healthy 1"],

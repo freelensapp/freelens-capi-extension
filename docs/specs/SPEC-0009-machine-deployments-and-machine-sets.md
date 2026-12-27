@@ -3464,3 +3464,17 @@ MachineHealthChecks and of the claims, with no count and never left out
 one, so the session of the Clusters expects no entry of that group in the Custom
 Resources tree, and the groups of the control planes, of the add-ons and of IPAM
 prove that the tree is drawn.
+
+Amended by SPEC-0015, in its fourth pull request, as its "Changes to the approved
+specs" says, for P10: the grammar of `data-capi-opens` has one word more, which
+the walk judges:
+
+- `runtime-extension`, with the name of an ExtensionConfig, on "Upgrade plan
+  from" of the details of a ClusterClass: the page `runtime-extensions`, its
+  parameter `details` at the name, no other parameter, the title
+  "ExtensionConfig: <name>". Its value has no namespace, since the kind has none,
+  and what it opens may say that no ExtensionConfig has that name, since the link
+  shows with no read (SPEC-0015, P13).
+
+In the tree the button of this word opens another page too, as "Open the
+provider" does, since an ExtensionConfig is no node of a tree.

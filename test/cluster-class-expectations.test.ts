@@ -22,6 +22,7 @@ import { clusterClassDetailsOf } from "../src/common/views/cluster-class-details
 import { clusterDetailsOf } from "../src/common/views/cluster-details";
 import { topologySectionOf } from "../src/common/views/cluster-topology";
 import { clusterClassRowOf, clusterPartsOf, indexContext, StatusMemo } from "../src/common/views/context";
+import { extensionOfHandler } from "../src/common/views/details-address";
 import { TOPOLOGY_WORDS } from "../src/common/views/words";
 import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind, STATES } from "./fixture-sets";
 import { hostObjects, sourceOf } from "./view-sources";
@@ -187,20 +188,34 @@ describe("the details that the session of the ClusterClasses opens", () => {
     );
     for (const { state, namespace } of EXPECTED_CLASS_DETAILS) expect(namespaceOf(state)).toBe(namespace);
   });
+
+  // The session finds a text inside the section, so that the name alone would pass with no button.
+  it("name the handler of an upgrade plan with what its button opens, where it names an extension (SPEC-0015, P13)", () => {
+    const named = EXPECTED_CLASS_DETAILS.flatMap(({ state, name, says }) => {
+      const handler = detailsOf(state, name).versions.planFrom;
+      const extension = handler === undefined ? undefined : extensionOfHandler(handler);
+
+      return extension === undefined ? [] : [{ button: `[${handler}](runtime-extension:${extension})`, says }];
+    });
+
+    expect(named).not.toEqual([]);
+    for (const { button, says } of named) expect(says.versions).toContain(button);
+  });
 });
 
-// What the sections of a class write in the cells of its two tables, as a reader of the page finds them.
-function tablesOf(state: string, name: string): ReadClassTables {
+// The details of a class of a set, as the views read them.
+function detailsOf(state: string, name: string) {
   const index = indexContext(sourceOf(hostObjects(fixtureSet(state))).objects());
   const clusterClass = index.objects.clusterClasses.items.find((each) => each.metadata?.name === name);
 
   if (clusterClass === undefined) throw new Error(`No ClusterClass ${name} in ${state}`);
 
-  const details = clusterClassDetailsOf(
-    clusterClassRowOf(index, clusterClass, CAPTURE, new StatusMemo()),
-    "reads",
-    CAPTURE,
-  );
+  return clusterClassDetailsOf(clusterClassRowOf(index, clusterClass, CAPTURE, new StatusMemo()), "reads", CAPTURE);
+}
+
+// What the sections of a class write in the cells of its two tables, as a reader of the page finds them.
+function tablesOf(state: string, name: string): ReadClassTables {
+  const details = detailsOf(state, name);
 
   return {
     variables: Object.fromEntries(

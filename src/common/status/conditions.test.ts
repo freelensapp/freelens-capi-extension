@@ -633,6 +633,47 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
     }
   });
 
+  // The `Discovered` of an ExtensionConfig repeats the URL that the discovery called (SPEC-0015, P14, fact 9).
+  describe("and of an ExtensionConfig (SPEC-0015, P14)", () => {
+    const extension = (apiVersion: string) =>
+      ({
+        apiVersion,
+        kind: "ExtensionConfig",
+        metadata: { name: "demo", uid: "uid-demo", resourceVersion: "1" },
+        status: {
+          conditions: [
+            {
+              type: "Discovered",
+              status: "False",
+              reason: "NotDiscovered",
+              message: MESSAGE,
+              lastTransitionTime: "2026-01-01T00:00:00Z",
+            },
+          ],
+        },
+      }) as KubeObjectData;
+    const messageOf = (object: KubeObjectData) => {
+      const conditions = conditionsOf(object, NOW);
+
+      return conditions.state === "read" ? conditions.conditions[0].message : undefined;
+    };
+
+    it("is cut before the parser, and neither the conditions nor the outcome hold it as written", () => {
+      const object = extension("runtime.cluster.x-k8s.io/v1beta2");
+
+      expect(messageOf(object)).toBe("failed to fetch https://git.example\n* once more");
+      expect(statusOf(object, NOW).health).toMatchObject({ health: "Unhealthy" });
+      for (const hidden of HIDDEN) {
+        expect(JSON.stringify(conditionsOf(object, NOW))).not.toContain(hidden);
+        expect(JSON.stringify(statusOf(object, NOW))).not.toContain(hidden);
+      }
+    });
+
+    it("is as written of a kind of the same name in another group", () => {
+      expect(messageOf(extension("demo.example/v1beta2"))).toBe(MESSAGE);
+    });
+  });
+
   it("is that of those kinds alone: a condition of a Cluster keeps the same message as written (SPEC-0003, P27)", () => {
     expect(conditionOf(withCondition(healthy.cluster, "Available", { message: MESSAGE }), "Available").message).toBe(
       MESSAGE,

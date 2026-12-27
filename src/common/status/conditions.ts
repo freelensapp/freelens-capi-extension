@@ -25,6 +25,7 @@ import type { ConditionMessage } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
 import type { Unreadable } from "./fields";
 import type { Note } from "./health";
+import type { MessageSource } from "./shown-message";
 import type { KubeObjectData, StatusContext } from "./types";
 
 export type Weight = "Ok" | "Issue" | "Activity" | "At rest" | "Unknown";
@@ -88,13 +89,22 @@ const OPERATOR_KINDS: readonly string[] = [
   "RuntimeExtensionProvider",
 ];
 
+// What the messages of the conditions of an object are of, for `shownMessage`, where one can repeat an address: those of a
+// kind of the operator, and those of the ExtensionConfig of Cluster API, whose `Discovered` repeats the address that the
+// discovery called (SPEC-0014, P12; SPEC-0016, P7; SPEC-0015, P14, fact 9); undefined for one that shows them as written.
+// The kind is the one whose rules apply, undefined for a kind of the same name in another group.
+function messagesOf(kind: string | undefined): MessageSource | undefined {
+  if (OPERATOR_KINDS.includes(kind ?? "")) return { of: "operator" };
+  return kind === "ExtensionConfig" ? { of: "extension-config" } : undefined;
+}
+
 export interface WeightedCondition {
   readonly type: string;
   // The status as written: `True`, `False`, `Unknown` or any other text, undefined when it is not text.
   readonly status: string | undefined;
   readonly reason: string | undefined;
-  // The message as written, but for the addresses that `shownMessage` cuts in those of the kinds of the operator
-  // (SPEC-0014, P12), and its lines (SPEC-0003, P27).
+  // The message as written, but for the addresses that `shownMessage` cuts in those of the kinds of the operator and of an
+  // ExtensionConfig (SPEC-0014, P12), and its lines (SPEC-0003, P27).
   readonly message: string | undefined;
   readonly parsedMessage: ConditionMessage;
   readonly lastTransitionTime: ParsedTime;
@@ -119,6 +129,8 @@ export interface WeighingRules {
   readonly gatesUnread?: boolean;
   // For a kind of the operator, whether its `status.installedVersion` is its `spec.version` (P14).
   readonly upgradeSettled: boolean;
+  // What the messages of the object are of, where one can repeat an address (SPEC-0014, P12); none are cut without it.
+  readonly messages?: MessageSource;
 }
 
 export type ConditionsResult =
@@ -216,12 +228,11 @@ function readCondition(
   const status = textOf("status");
   const reason = textOf("reason");
   const written = textOf("message");
-  // The message of a condition of a kind of the operator can repeat an address of its `fetchConfig`: it is cut here,
-  // before the parser, so that no view has the text as written (SPEC-0014, P12; SPEC-0016, P7).
+  // The message of a condition of a kind of the operator can repeat an address of its `fetchConfig`, and that of an
+  // ExtensionConfig the address of its endpoint: it is cut here, before the parser, so that no view has the text as
+  // written (SPEC-0014, P12; SPEC-0016, P7; SPEC-0015, P14).
   const message =
-    written !== undefined && OPERATOR_KINDS.includes(rules.kind ?? "")
-      ? shownMessage({ of: "operator" }, written)
-      : written;
+    written !== undefined && rules.messages !== undefined ? shownMessage(rules.messages, written) : written;
   const severity = textOf("severity");
   const observed = readCount(fields.observedGeneration);
   const observedGeneration = observed === UNREADABLE ? undefined : observed;
@@ -379,6 +390,7 @@ export function readConditions(
     gates: gates.polarities,
     gatesUnread: gates.unread,
     upgradeSettled: upgradeSettled(object),
+    messages: messagesOf(kind),
   };
   let field = "status.conditions";
   let value = fieldOf(status, "conditions");

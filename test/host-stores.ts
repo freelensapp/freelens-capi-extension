@@ -122,7 +122,9 @@ export class FakeStore extends WatchedStore {
   }
 
   get contextItems() {
-    return this.items.filter((item) => host.context.contextNamespaces.includes(item.getNs() ?? ""));
+    return this.items.filter(
+      (item) => item.getNs() === undefined || host.context.contextNamespaces.includes(item.getNs() ?? ""),
+    );
   }
 
   getByPath(path: string) {

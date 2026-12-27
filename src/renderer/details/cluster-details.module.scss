@@ -60,8 +60,12 @@
   white-space: nowrap;
 }
 
+// What stands beside a name, as "tree", "copy" or a mark. A cell of the host is a flex box whose text breaks anywhere, so
+// beside a long name the word broke letter by letter: the name alone gives its room and takes more lines.
 .label {
+  flex: none;
   margin-left: 0.5em;
+  white-space: nowrap;
 }
 
 .activities {

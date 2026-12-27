@@ -998,6 +998,109 @@ describe("what a reference opened (P10; F17)", () => {
     },
   );
 
+  // The word that the fourth pull request of SPEC-0015 brings (P13): the ExtensionConfig of a handler, by its name alone.
+  it("hold on the ExtensionConfig that a button named, at its details on the page of the runtime extensions, and fail on another, on another page and on any other parameter (SPEC-0015, P13)", () => {
+    const button = { tag: "button" as const, text: "discovered", opens: "runtime-extension:discovered" };
+    const opened: Opened = {
+      page: "runtime-extensions",
+      params: { details: "discovered", kubeDetails: "" },
+      title: "ExtensionConfig: discovered",
+      states: [],
+      notFoundWords: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string, others = "no other parameter") =>
+      `${WHERE}: the reference "discovered" opened ${page} "${title}" at ${details} with ${others}, not the ExtensionConfig discovered`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "runtime-extension", target: "discovered" });
+    expect(openedProblems(WHERE, button, opened)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...opened, params: { details: "discovered", cluster: "" } })).toEqual([]);
+    // The title alone, the address alone and the page alone of another.
+    expect(openedProblems(WHERE, button, { ...opened, title: "ExtensionConfig: paused" })).toEqual([
+      problem("runtime-extensions", "ExtensionConfig: paused", "discovered"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...opened, params: { details: "paused" } })).toEqual([
+      problem("runtime-extensions", "ExtensionConfig: discovered", "paused"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...opened, params: {} })).toEqual([
+      problem("runtime-extensions", "ExtensionConfig: discovered", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...opened, page: "providers" })).toEqual([
+      problem("providers", "ExtensionConfig: discovered", "discovered"),
+    ]);
+    // The details of the host over them, and a filter.
+    expect(
+      openedProblems(WHERE, button, {
+        ...opened,
+        params: { details: "discovered", kubeDetails: "/apis/x", cluster: "a/b" },
+      }),
+    ).toEqual([
+      problem("runtime-extensions", "ExtensionConfig: discovered", "discovered", "the parameter cluster, kubeDetails"),
+    ]);
+  });
+
+  // The class `topology-full` names a handler of `test-environment`, which no fixture holds, and the door shows with no
+  // read of the ExtensionConfigs: the words that say it are its answer, and nothing else is.
+  it("hold on an ExtensionConfig that is not found when the details say it of that name, once and alone, for this word alone (SPEC-0015, P13)", () => {
+    const button = { tag: "button" as const, text: "test-environment", opens: "runtime-extension:test-environment" };
+    const missing = "capi-details-not-found";
+    const words = "ExtensionConfig test-environment not found";
+    const opened: Opened = {
+      page: "runtime-extensions",
+      params: { details: "test-environment", kubeDetails: "" },
+      title: "ExtensionConfig: test-environment",
+      states: [missing],
+      notFoundWords: [words],
+      notFound: 0,
+    };
+    const state = (id: string) => `${WHERE}: the reference "test-environment" opened the state ${id}`;
+
+    expect(openedProblems(WHERE, button, opened)).toEqual([]);
+    // Of another name, with other words, with none, and said in two places.
+    for (const notFoundWords of [
+      ["ExtensionConfig discovered not found"],
+      ["Not found in the namespaces read"],
+      [`${words} yet`],
+      [],
+      undefined,
+      [words, words],
+    ]) {
+      expect(openedProblems(WHERE, button, { ...opened, notFoundWords }), String(notFoundWords)).toEqual([
+        state(missing),
+      ]);
+    }
+    // Another state, whatever the words, and a second one beside it.
+    for (const other of NOT_FOUND_STATES.filter((id) => id !== missing)) {
+      expect(openedProblems(WHERE, button, { ...opened, states: [other] })).toEqual([state(other)]);
+      expect(openedProblems(WHERE, button, { ...opened, states: [missing, other] })).toEqual([
+        state(missing),
+        state(other),
+      ]);
+    }
+    // The state is accepted, and what opened is judged as it is; so is a GET answered 404, which a list never gives.
+    expect(openedProblems(WHERE, button, { ...opened, title: "ExtensionConfig: other" })).toEqual([
+      `${WHERE}: the reference "test-environment" opened runtime-extensions "ExtensionConfig: other" at test-environment with no other parameter, not the ExtensionConfig test-environment`,
+    ]);
+    expect(openedProblems(WHERE, button, { ...opened, notFound: 1 })).toEqual([
+      `${WHERE}: the reference "test-environment" met 1 GET answered 404`,
+    ]);
+    // The same words under another word, and under a link of the host.
+    expect(
+      openedProblems(
+        WHERE,
+        { ...button, opens: "provider:test-environment" },
+        { ...opened, page: "providers", title: "test-environment" },
+      ),
+    ).toEqual([state(missing)]);
+    expect(
+      openedProblems(
+        WHERE,
+        { tag: "a", text: "test-environment", kubeDetails: "/apis/x/test-environment" },
+        { ...opened, params: { kubeDetails: "/apis/x/test-environment" }, hostTitle: "Thing: test-environment" },
+      ),
+    ).toEqual([state(missing)]);
+  });
+
   // The word that the fifth pull request of SPEC-0009 brings (P10): the MachineDeployment that the details of a MachineSet
   // name, in its Place, its metadata, its Template and its messages.
   it("hold on the MachineDeployment that a button named, at its details on the page of the MachineDeployments, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0009, P10, P11)", () => {

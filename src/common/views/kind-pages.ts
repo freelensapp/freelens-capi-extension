@@ -19,7 +19,8 @@ export type KindPage =
   | "machine-health-checks"
   | "machine-drain-rules"
   | "cluster-resource-sets"
-  | "ip-addresses";
+  | "ip-addresses"
+  | "runtime-extensions";
 
 export const KIND_PAGES: Readonly<Record<string, KindPage>> = {
   "cluster.x-k8s.io/Cluster": "clusters",
@@ -38,6 +39,7 @@ export const KIND_PAGES: Readonly<Record<string, KindPage>> = {
   // The page of the IP addresses lists the claims, and the addresses that no claim names (SPEC-0015, "Two pages").
   "ipam.cluster.x-k8s.io/IPAddressClaim": "ip-addresses",
   "ipam.cluster.x-k8s.io/IPAddress": "ip-addresses",
+  "runtime.cluster.x-k8s.io/ExtensionConfig": "runtime-extensions",
 };
 
 // The page that lists a kind; undefined for a kind with none, which is text.

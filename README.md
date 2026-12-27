@@ -19,7 +19,8 @@ In the sidebar of a cluster, the entry "Cluster API" has one child for each
 page, "Management Cluster", "Workload Clusters", "Machines", "Machine
 Deployments", "Machine Sets", "Machine Pools", "Control Planes", "Cluster
 Classes", "Machine Health Checks", "Machine Drain Rules",
-"Cluster Resource Sets", "IP Addresses" and "Providers".
+"Cluster Resource Sets", "IP Addresses",
+"Runtime Extensions" and "Providers".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -223,6 +224,12 @@ takes, and what rests on it reads Not known or N/A.
 | v1beta2     | `IPAddressClaim` | Namespaced | The claims of an IP address: a page with their list, each with its address, and their details                   |
 | v1beta2     | `IPAddress`      | Namespaced | The addresses that the claims got, in the list of the claims or in a notice over it, and their details; no page |
 
+### runtime.cluster.x-k8s.io
+
+| API Version | Kind              | Scope   | Description                                                                                                        |
+| ----------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| v1beta2     | `ExtensionConfig` | Cluster | The runtime extensions, whose hooks the controllers of Cluster API call: a page with their list, and their details |
+
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo
 cluster of the test environment runs Cluster API with two workload clusters on
@@ -256,10 +263,12 @@ the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
 details of a MachineDeployment, of a MachineSet and of a MachinePool, the pages
 of the control planes, of the ClusterClasses, of the health checks, of the drain
-rules, of the ClusterResourceSets, of the IP addresses and of the providers, and
+rules, of the ClusterResourceSets, of the IP addresses, of the runtime extensions and of the
+providers, and
 the details of a KubeadmControlPlane, of a ClusterClass, of a
-MachineHealthCheck, of a MachineDrainRule, of an IPAddressClaim and of an
-IPAddress, also reads, over the whole cluster and whatever namespaces the filter
+MachineHealthCheck, of a MachineDrainRule, of an
+IPAddressClaim, of an IPAddress and of an ExtensionConfig, also reads, over the
+whole cluster and whatever namespaces the filter
 selects, what tells whether the controller of each provider runs: the
 Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
 the label and the availability alone, and the objects of the Cluster API
@@ -712,6 +721,36 @@ alone, whatever namespaces the filter selects, with the same permissions there.
 The details of a Cluster open the page with the filter by that Cluster, and read
 no claim for it.
 
+The page of the runtime extensions reads these, each needing `get`, `list` and
+`watch`:
+
+| Read                                                                                             | Group                      | Resources          | Where                                              |
+| ------------------------------------------------------------------------------------------------ | -------------------------- | ------------------ | -------------------------------------------------- |
+| The ExtensionConfigs, the rows of the page                                                       | `runtime.cluster.x-k8s.io` | `extensionconfigs` | The whole cluster, since the kind has no namespace |
+| The ClusterClasses, for those whose upgrade plan names a handler of an extension, in its details | `cluster.x-k8s.io`         | `clusterclasses`   | As the rows of the page of the ClusterClasses      |
+
+The namespace filter leaves out no ExtensionConfig, and a permission on them in
+one namespace alone gives none of them. Without it the page has nothing to list,
+and says the message of the cluster and the permission. Without the
+ClusterClasses, the list keeps every row, and the section Used by of the details
+reads "Not read.", with the permission.
+
+The list of the ExtensionConfigs returns each object whole. Of the address of an
+extension the views show the service, or the host of its URL, and the port;
+whether a path and a CA bundle are set; and of its settings the keys. They never
+show the path, the query, the user or the password of that address, the bundle
+or the value of a setting. The message of a discovery can repeat the address:
+the views cut it there as in the messages of the operator, above, with the same
+parts that can still show. They name the Secret that the CA is copied
+from, and read no Secret and no Service. The namespaces that a selector matches
+are those that Freelens lists itself, with their labels: where Freelens has no
+label of them, as for a user whose namespaces are written in the settings of the
+cluster, the views say that they cannot tell which match. The panel of the
+extension in the details of Freelens takes these reads from the page while it is
+open and follows the two kinds, and otherwise reads them itself, in the same
+places. An ExtensionConfig that a ClusterClass names for its upgrade plan is a link in the
+details of the class, which reads nothing of it.
+
 The page of the providers reads these too, for the Clusters that each provider
 serves, in the namespaces that the namespace filter selects, or over the whole
 cluster when it selects every namespace or more of them than a page watches one
@@ -763,9 +802,9 @@ kubeconfig: those are theirs, and this extension offers neither.
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
 a KubeadmControlPlaneTemplate, a ClusterClass, a MachineHealthCheck, a
-MachineDrainRule, a ClusterResourceSet, an IPAddressClaim, an IPAddress or a
-node of the tree, end
-with the events about it, and the tree says which of its objects have a Warning.
+MachineDrainRule, a ClusterResourceSet, an IPAddressClaim, an IPAddress, an ExtensionConfig or a
+node of the tree, end with the events about it, and the tree says which of its
+objects have a Warning.
 While they are open, the extension reads:
 
 | Read                                                                  | Group          | Resources |
@@ -839,7 +878,8 @@ definition for the templates that a class names, since the class writes the
 version of each. The page of the health checks, the details of a
 MachineHealthCheck, the page of the drain rules, the details of a
 MachineDrainRule and the page of the ClusterResourceSets read none for a kind
-of a provider, since they follow no reference to an object of one.
+of a provider, since they follow no reference to an object of one. Nor do the
+page of the runtime extensions and the details of an ExtensionConfig.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

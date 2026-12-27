@@ -2817,7 +2817,7 @@ describe("the filter by a drain rule (SPEC-0013, P8, P10)", () => {
   });
 });
 
-describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks, to the MachineDrainRules, to the Machines of an owner, of a check or of a rule and to the IP addresses (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; SPEC-0015, P13; view-doors.ts)", () => {
+describe("the doors to the MachinePools, to a control plane, to the MachineHealthChecks, to the MachineDrainRules, to the Machines of an owner, of a check or of a rule, to the IP addresses and to an ExtensionConfig (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; SPEC-0013, P8, P12; SPEC-0015, P13; view-doors.ts)", () => {
   it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
     const doors = viewDoors(EXTENSION);
 
@@ -2835,6 +2835,7 @@ describe("the doors to the MachinePools, to a control plane, to the MachineHealt
     doors.openList("machine-drain-rules", "team-a", "prod");
     doors.openIPAddressClaim("team-a", "blue");
     doors.openIPAddress("team-a", "blue");
+    doors.openExtensionConfig("blue");
 
     expect(host.navigateExtension.mock.calls).toEqual([
       ["machine-pools", { details: "team-a/blue" }],
@@ -2849,6 +2850,7 @@ describe("the doors to the MachinePools, to a control plane, to the MachineHealt
       ["machine-drain-rules", { cluster: "team-a/prod" }],
       ["ip-addresses", { details: "team-a/blue" }],
       ["ip-addresses", { details: "address/team-a/blue" }],
+      ["runtime-extensions", { details: "blue" }],
     ]);
   });
 });

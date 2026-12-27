@@ -1271,6 +1271,18 @@ describe("the states of a view of one MachineDeployment (SPEC-0009, The states t
     expect(screen.queryByTestId("capi-machine-deployment-details-view")).toBeNull();
   });
 
+  it("says that the MachineDeployments could not be read of one that it showed before, never that it is not there any more (SPEC-0004, P25)", () => {
+    const refused = sourceOf(
+      viewOf("rolling-out", undefined, { failures: { [`${CORE}/MachineDeployment`]: [FORBIDDEN] } }),
+    );
+    const { rerender } = render(of(sourceOf(viewOf("rolling-out"))));
+
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+    rerender(of(withoutIt(refused)));
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-read").textContent).toContain(FORBIDDEN.message);
+  });
+
   it("shows the spinner of the host while the MachineDeployments load, and says a namespace that the user may not read, with the answer of the cluster and the permission", () => {
     const source = sourceOf(viewOf("rolling-out"));
     const refused = sourceOf(

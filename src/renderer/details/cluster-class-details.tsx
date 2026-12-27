@@ -45,7 +45,7 @@ import {
 import { readFailuresOf } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { clusterClassRowOf, StatusMemo } from "../../common/views/context";
-import { detailsAddressOf } from "../../common/views/details-address";
+import { detailsAddressOf, extensionOfHandler } from "../../common/views/details-address";
 import { conditionCheckText } from "../../common/views/health-check-forms";
 import { nextChangeOf } from "../../common/views/next-change";
 import { clusterClassStatusSection } from "../../common/views/node-details";
@@ -55,6 +55,7 @@ import { countReadOf, readOnceAt } from "../../common/views/read-state";
 import { CONTROL_PLANE_TEMPLATE, classTemplateRuleOf } from "../../common/views/references";
 import { templateRows } from "../../common/views/replica-sections";
 import { CLUSTER_CLASS_WORDS, REPLICA_WORDS, CLUSTER_CLASS_DETAIL_WORDS as WORDS } from "../../common/views/words";
+import { Breakable } from "../components/breakable";
 import { MarkView } from "../components/marks";
 import { CLUSTER_CLASS_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
@@ -352,7 +353,31 @@ function ClustersView({
 
 // Kubernetes versions ("The details", 4)
 
-function VersionsView({ versions: { allowed, noList, planFrom } }: { versions: ClusterClassDetails["versions"] }) {
+// The handler that makes the upgrade plan, as the class writes it: a button to the details of its ExtensionConfig, the
+// part after the dot, when the text is two DNS labels joined by one, with no read of it, since those details say when
+// it is not there; else text (SPEC-0015, P13). The same in the tree, of which an ExtensionConfig is no node.
+function PlanFrom({ handler, open }: { handler: string; open: MessageLinks["openExtensionConfig"] }) {
+  const extension = extensionOfHandler(handler);
+
+  if (extension === undefined || open === undefined) return <Breakable text={handler} />;
+  return (
+    <TextButton
+      onOpen={() => open(extension)}
+      opens={`runtime-extension:${extension}`}
+      testId={`${TEST_IDS}-open-extension`}
+    >
+      <Breakable text={handler} />
+    </TextButton>
+  );
+}
+
+function VersionsView({
+  versions: { allowed, noList, planFrom },
+  openExtensionConfig,
+}: {
+  versions: ClusterClassDetails["versions"];
+  openExtensionConfig: MessageLinks["openExtensionConfig"];
+}) {
   return (
     <div data-testid={`${TEST_IDS}-versions`}>
       <DrawerTitle>Kubernetes versions</DrawerTitle>
@@ -361,7 +386,7 @@ function VersionsView({ versions: { allowed, noList, planFrom } }: { versions: C
       </Row>
       {planFrom === undefined ? null : (
         <Row id="plan-from" name={WORDS.upgradePlanFrom}>
-          {planFrom}
+          <PlanFrom handler={planFrom} open={openExtensionConfig} />
         </Row>
       )}
     </div>
@@ -682,7 +707,7 @@ export function ClusterClassSections({ row, countedIn, now, links, providers, re
           links={links}
         />,
       )}
-      {section(<VersionsView versions={details.versions} />)}
+      {section(<VersionsView versions={details.versions} openExtensionConfig={links.messages.openExtensionConfig} />)}
       {details.infrastructure === undefined
         ? null
         : section(<InfrastructureView infrastructure={details.infrastructure} render={render} />)}
@@ -923,7 +948,7 @@ export const ClusterClassView = observer(({ source, namespace, name, host, metad
   const classes = source.kinds().filter((kind) => kind.key === classesKey);
   const links: ClusterClassLinks = {
     // A name in a message of a class opens nothing: its templates open from their rows.
-    messages: { ...NO_LINKS, openProvider: host.openProvider },
+    messages: { ...NO_LINKS, openProvider: host.openProvider, openExtensionConfig: host.openExtensionConfig },
     renderTemplate: (template) => (
       <HostTemplate
         template={template}

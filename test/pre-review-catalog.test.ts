@@ -817,7 +817,7 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the pages of the MachineDeployments and of the MachineSets, the entry of the sidebar of each and the panel of each, until the seventh pull request of SPEC-0009, the page of the control planes, its entry of the sidebar and the panel of the KubeadmControlPlanes, until the ninth of SPEC-0011, the page of the health checks and that of the drain rules, the entry and the panel of each, until the fifth of SPEC-0013, the page of the ClusterResourceSets and its entry, until the third of SPEC-0014, and the page of the IP addresses, its entry and the panels of its two kinds, until the fifth of SPEC-0015, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines, of the MachinePools, of the ClusterClasses and of the providers, their entries of the sidebar and the panels of the first three by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010; SPEC-0012; SPEC-0016)", () => {
+  it("list as pending the pages of the MachineDeployments and of the MachineSets, the entry of the sidebar of each and the panel of each, until the seventh pull request of SPEC-0009, the page of the control planes, its entry of the sidebar and the panel of the KubeadmControlPlanes, until the ninth of SPEC-0011, the page of the health checks and that of the drain rules, the entry and the panel of each, until the fifth of SPEC-0013, the page of the ClusterResourceSets and its entry, until the third of SPEC-0014, and the page of the IP addresses and that of the runtime extensions, the entry of each and the panels of their three kinds, until the fifth of SPEC-0015, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines, of the MachinePools, of the ClusterClasses and of the providers, their entries of the sidebar and the panels of the first three by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0010; SPEC-0012; SPEC-0016)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
@@ -841,6 +841,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       "clusterPageMenus ip-addresses under cluster-api",
       "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
       "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2",
+      "clusterPages runtime-extensions",
+      "clusterPageMenus runtime-extensions under cluster-api",
+      "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
     ]);
     expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
     expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
@@ -889,6 +892,13 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       expect(PENDING_VIEWS[`kubeObjectDetailItems ${kind} ipam.cluster.x-k8s.io/v1beta2`]).toMatch(
         /the fifth pull request of SPEC-0015/,
       );
+    }
+    for (const view of [
+      "clusterPages runtime-extensions",
+      "clusterPageMenus runtime-extensions under cluster-api",
+      "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
+    ]) {
+      expect(PENDING_VIEWS[view], view).toMatch(/the fifth pull request of SPEC-0015/);
     }
 
     const clustersOf = (view: string) =>

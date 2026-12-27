@@ -447,8 +447,8 @@ export type Reference =
 // What the frame showed once the reference was followed: the parameters of its address, the title of the drawer of the
 // extension, with whether it shows a KubeadmControlPlaneTemplate that was read (`readsAsItOpens`), and that of the
 // details of the host over it, with the words of those details, the title of the page of the tree, the test ids of the
-// states of an object that is not found that it shows, the row of the tree that is active, and the GETs answered 404
-// meanwhile.
+// states of an object that is not found that it shows, with the words of each place that says that the object of the
+// details is not found, the row of the tree that is active, and the GETs answered 404 meanwhile.
 export interface Opened {
   readonly page: string;
   readonly params: Readonly<Record<string, string>>;
@@ -458,6 +458,7 @@ export interface Opened {
   readonly hostTitle?: string;
   readonly hostText?: string;
   readonly states: readonly string[];
+  readonly notFoundWords?: readonly string[];
   readonly activeRow?: string;
   readonly notFound: number;
 }
@@ -478,6 +479,19 @@ export function opensOf(value: string): { readonly what: string; readonly target
 // shows before the answer (SPEC-0011, P15). The details of the other kinds take their object from stores.
 export function readsAsItOpens(target: string): boolean {
   return target.split("/")[1] === "KubeadmControlPlaneTemplate";
+}
+
+// Whether what opened says of an ExtensionConfig that it is not found, in one place and by the name that the button named,
+// and shows no other state: a door that a view may show with no read of the ExtensionConfigs, from the name of a handler
+// alone, so the one of a class that names an extension that is not there opens these words, which are its answer
+// (SPEC-0015, P13).
+export function saysExtensionNotFound(name: string, { states, notFoundWords = [] }: Opened): boolean {
+  return (
+    states.length === 1 &&
+    states[0] === "capi-details-not-found" &&
+    notFoundWords.length === 1 &&
+    notFoundWords[0].trim() === `ExtensionConfig ${name} not found`
+  );
 }
 
 // The pages that a button of the details of a Cluster opens with the filter by that Cluster, and what their lists hold
@@ -533,11 +547,14 @@ function parametersSet({ params }: Opened): string[] {
     .sort();
 }
 
-// Whether what opened is the object that the reference named, with no state of an object that is not found (P10; F17).
+// Whether what opened is the object that the reference named, with no state of an object that is not found (P10; F17), but
+// for the one that `saysExtensionNotFound` tells.
 export function openedProblems(where: string, reference: Reference, opened: Opened): string[] {
   const name = `${where}: the reference "${reference.text}"`;
+  const named = reference.tag === "button" ? opensOf(reference.opens) : undefined;
+  const accepted = named?.what === "runtime-extension" && saysExtensionNotFound(named.target, opened);
   const notFound = [
-    ...opened.states.map((state) => `${name} opened the state ${state}`),
+    ...(accepted ? [] : opened.states.map((state) => `${name} opened the state ${state}`)),
     ...(opened.notFound > 0 ? [`${name} met ${opened.notFound} GET answered 404`] : []),
   ];
 
@@ -708,6 +725,20 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           ? []
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the ${kind} ${target}`,
+            ];
+      }
+      // The details of that ExtensionConfig over the list of the page of the runtime extensions, by their title, and no
+      // other parameter: the value is its name alone, since the kind has no namespace (SPEC-0015, "Two pages", P13).
+      case "runtime-extension": {
+        const others = parametersSet(opened).filter((param) => param !== "details");
+
+        return opened.page === "runtime-extensions" &&
+          opened.params.details === target &&
+          opened.title === `ExtensionConfig: ${target}` &&
+          others.length === 0
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with ${others.length === 0 ? "no other parameter" : `the parameter ${others.join(", ")}`}, not the ExtensionConfig ${target}`,
             ];
       }
       // The details of that control plane, of any provider, or of that KubeadmControlPlaneTemplate, over the list of the

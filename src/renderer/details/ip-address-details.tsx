@@ -47,7 +47,7 @@ import {
 } from "./cluster-details-v1beta2";
 import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
-import { ClusterValue, CopyButton, clusterOwnerNameOf, DoorButton, Refusal } from "./reference-sections";
+import { ClusterValue, CopyButton, clusterOwnerNameOf, DoorButton, Refusal, selectContent } from "./reference-sections";
 import { replicaViewsOf } from "./replica-details";
 import { Words } from "./replica-sections";
 
@@ -261,17 +261,6 @@ export function PoolSectionView({
 // text.
 function AddressText({ text, testIds }: { text: string; testIds: string }) {
   const value = useRef<HTMLSpanElement>(null);
-  const select = () => {
-    const selection = window.getSelection();
-
-    if (value.current === null || selection === null) return;
-
-    const range = document.createRange();
-
-    range.selectNodeContents(value.current);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  };
 
   return (
     <>
@@ -280,7 +269,12 @@ function AddressText({ text, testIds }: { text: string; testIds: string }) {
       </span>
       {/* An address that is not written, which the schema requires, is N/A, and nothing to copy. */}
       {text === "N/A" ? null : (
-        <CopyButton text={text} label={WORDS.copyAddress} select={select} testId={`${testIds}-address-copy`} />
+        <CopyButton
+          text={text}
+          label={WORDS.copyAddress}
+          select={() => selectContent(value.current)}
+          testId={`${testIds}-address-copy`}
+        />
       )}
     </>
   );

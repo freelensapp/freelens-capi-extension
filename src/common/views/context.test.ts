@@ -17,7 +17,13 @@ import {
 } from "../../../test/provider-sources";
 import { withCondition, withMetadata, withStatus } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
-import { hostObjects, ipamObjectsOf, POOL_DEFINITIONS } from "../../../test/view-sources";
+import {
+  extensionConfigFixtures,
+  extensionSourceOf,
+  hostObjects,
+  ipamObjectsOf,
+  POOL_DEFINITIONS,
+} from "../../../test/view-sources";
 import { conditionsOf, healthCheckOf, statusOf } from "../status/index";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
@@ -34,6 +40,7 @@ import {
   controlPlaneRowOf,
   deploymentSetsOf,
   drainRuleRowOf,
+  extensionConfigRowOf,
   healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
@@ -56,6 +63,7 @@ import type {
   ClusterClassObject,
   ClusterObject,
   ClusterResourceSetBindingObject,
+  ExtensionConfigObject,
   IPAddressClaimObject,
   KubeObjectData,
   MachineDeploymentObject,
@@ -2776,6 +2784,52 @@ describe("the row of a ClusterClass and the Clusters of each (SPEC-0012, P4, Wha
 
     rowOf(indexOf(changed), classOf(changed), memo);
     expect(memo.computed).toBe(4);
+  });
+});
+
+describe("the row of an ExtensionConfig of its own list (SPEC-0015, What the views read; SPEC-0003, What it takes and returns)", () => {
+  const EXTENSIONS = extensionConfigFixtures() as unknown as readonly ExtensionConfigObject[];
+  const indexOf = (providers?: ProvidersObjects) => extensionSourceOf([], { providers }).index();
+
+  it("gives every ExtensionConfig of the fixtures what the model says of it with the controllers alone, and its conditions", () => {
+    const index = indexOf();
+
+    expect(EXTENSIONS.length).toBeGreaterThan(0);
+    for (const extension of EXTENSIONS) {
+      const row = extensionConfigRowOf(index, extension, CAPTURE, new StatusMemo());
+      const context = { now: CAPTURE, controllers: index.controllers.record };
+
+      expect(row.extension).toBe(extension);
+      expect(row.status, extension.metadata.name).toEqual(statusOf(extension, context));
+      expect(row.conditions, extension.metadata.name).toEqual(conditionsOf(extension, context));
+      expect(row.pending).toBe(false);
+    }
+  });
+
+  it("is pending while the read of the providers has not answered, and says the time of one that the host does not follow", () => {
+    const rowWith = (options: Parameters<typeof source>[2]) =>
+      extensionConfigRowOf(
+        indexOf(providersOf(source("deployments", [], options))),
+        EXTENSIONS[0],
+        CAPTURE,
+        new StatusMemo(),
+      );
+
+    expect(rowWith({ state: "pending" }).pending).toBe(true);
+    expect(rowWith({}).controllersReadOnce).toBeUndefined();
+    expect(rowWith({ notFollowed: true, readAt: 5_000 }).controllersReadOnce).toBe(5_000);
+  });
+
+  it("keeps the result while its key holds, and computes it again when the extension changes", () => {
+    const memo = new StatusMemo();
+    const computedAfter = (extension: ExtensionConfigObject) => {
+      extensionConfigRowOf(indexOf(), extension, CAPTURE, memo);
+      return memo.computed;
+    };
+
+    expect(computedAfter(EXTENSIONS[0])).toBe(1);
+    expect(computedAfter(EXTENSIONS[0])).toBe(1);
+    expect(computedAfter(withMetadata(EXTENSIONS[0], { resourceVersion: "changed" }))).toBe(2);
   });
 });
 

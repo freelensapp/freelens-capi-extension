@@ -17,7 +17,13 @@ import {
 } from "../../../test/provider-sources";
 import { at, withCondition, withMetadata } from "../../../test/status-objects";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
-import { hostObjects, ipamObjectsOf, sourceOf } from "../../../test/view-sources";
+import {
+  extensionConfigFixtures,
+  extensionSourceOf,
+  hostObjects,
+  ipamObjectsOf,
+  sourceOf,
+} from "../../../test/view-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
 import { statusOf } from "../status/index";
 import { annotationsOf } from "./annotations";
@@ -27,6 +33,7 @@ import {
   clusterClassRowOf,
   clusterResourceSetRowOf,
   controlPlaneRowOf,
+  extensionConfigRowOf,
   healthCheckRowOf,
   indexContext,
   ipAddressClaimRowOf,
@@ -44,6 +51,7 @@ import {
   clusterResourceSetStatusSection,
   controlPlaneStatusSection,
   controlPlaneTemplateActivities,
+  extensionConfigStatusSection,
   healthCheckStatusSection,
   ipAddressClaimStatusSection,
   ipAddressStatusSection,
@@ -56,11 +64,13 @@ import {
   subjectNodes,
 } from "./node-details";
 import { providerRows } from "./provider-rows";
+import { EXTENSION_CONFIG_WORDS } from "./words";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type {
   ClusterClassObject,
+  ExtensionConfigObject,
   KubeObjectData,
   MachineDeploymentObject,
   MachinePoolObject,
@@ -958,6 +968,69 @@ describe("the Status section of a MachineSet, from its row (SPEC-0009, The detai
       message: "a template is missing",
     });
     expect(machineSetStatusSection(rowOf(setOf("healthy"))).failure).toBeUndefined();
+  });
+});
+
+describe("the Status section of an ExtensionConfig, from its row (SPEC-0015, P11, 2, P12)", () => {
+  function sectionOf(name: string, change: (extension: Writable) => void = () => {}) {
+    const extension = named(
+      structuredClone(extensionConfigFixtures()) as unknown as Writable[],
+      "ExtensionConfig",
+      name,
+    );
+
+    change(extension);
+    return extensionConfigStatusSection(
+      extensionConfigRowOf(
+        extensionSourceOf([]).index(),
+        extension as unknown as ExtensionConfigObject,
+        CAPTURE,
+        new StatusMemo(),
+      ),
+    );
+  }
+
+  it("rests on Discovered, which is its summary, with no phase", () => {
+    const section = sectionOf("discovered");
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Healthy" });
+    expect(section.restsOn).toEqual({ text: "Discovered: True", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "Discovered", status: "True", reason: "Discovered" });
+    expect(section.phase).toBeUndefined();
+  });
+
+  it("gives the message of a discovery that failed, whole, its address cut", () => {
+    const { health, summary } = sectionOf("not-discovered");
+
+    expect(health.mark).toMatchObject({ word: "Unhealthy" });
+    expect(JSON.stringify(summary)).toContain("no such host");
+    expect(JSON.stringify(summary)).not.toContain("never-shown");
+  });
+
+  it("says of the start of the controllers, in the 60 seconds of their start, while Discovered is False alone", () => {
+    const last = (name: string, status?: string) =>
+      sectionOf(name, (extension) => {
+        if (status !== undefined) extension.status.conditions[0].status = status;
+      }).notes.at(-1);
+
+    expect(EXTENSION_CONFIG_WORDS.startOfControllers).toBe(
+      "When the controllers start again, they try the discovery for 60 seconds and then stop: no Cluster is reconciled until it works",
+    );
+    expect(last("not-discovered")).toBe(EXTENSION_CONFIG_WORDS.startOfControllers);
+    expect(last("not-discovered", "Unknown")).not.toBe(EXTENSION_CONFIG_WORDS.startOfControllers);
+    expect(last("discovered")).not.toBe(EXTENSION_CONFIG_WORDS.startOfControllers);
+    expect(last("never")).not.toBe(EXTENSION_CONFIG_WORDS.startOfControllers);
+  });
+
+  it("has the activity Deleting with no health for one that is deleting, whose Discovered still stands with its message", () => {
+    const section = sectionOf("discovered", ({ metadata }) => {
+      metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+    });
+
+    expect(section.health).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(section.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
+    expect(section.summary).toMatchObject({ type: "Discovered", status: "True", reason: "Discovered" });
   });
 });
 

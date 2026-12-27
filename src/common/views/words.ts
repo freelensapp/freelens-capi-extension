@@ -1047,6 +1047,66 @@ export function caNotInjectedSentence(secret: string): string {
   return `The controller runs no discovery until it can copy the CA from the Secret ${secret}`;
 }
 
+// The words of the runtime extensions (SPEC-0015, P10, P11, "The states that are not the happy one"): the cells of the
+// list, then the sections of the details.
+export const EXTENSION_CONFIG_WORDS = {
+  empty: "No ExtensionConfigs in this cluster",
+  // The Endpoint, which shows no path, no query and no user (P14).
+  service: (service: string, port: string) => `Service ${service}:${port}`,
+  // With no port, a URL that names none and whose scheme gives none.
+  url: (host: string, port: number | undefined) => `URL ${host}${port === undefined ? "" : `:${port}`}`,
+  urlNotReadable: "URL not readable",
+  noEndpoint: "Neither a service nor a URL is set",
+  // The Handlers.
+  noHandler: "No handler discovered yet",
+  answersNoHook: "It answers no hook",
+  // The Namespaces.
+  all: "All",
+  selected: (count: number) => `${count} selected`,
+  selectedNotKnown: "Selected",
+  notSet: "Not set",
+  matchesNone: "Matches no namespace",
+  notValid: "Selector not valid",
+  // The Status of an extension that the last discovery found, and of one with no `Discovered` yet.
+  discovered: "Discovered",
+  notWritten: "Not written yet",
+  // The details: what they say of the start of the controllers while `Discovered` is `False` (fact 10).
+  startOfControllers:
+    "When the controllers start again, they try the discovery for 60 seconds and then stop: no Cluster is reconciled until it works",
+  // The rows of the section Endpoint, and what they say of the path and of the bundle, whether each is set.
+  serviceName: "Service",
+  urlHost: "URL host",
+  port: "Port",
+  path: "Path",
+  pathSet: "set",
+  pathNone: "none",
+  bundle: "CA bundle",
+  bundleSet: "set",
+  bundleNotSet: "not set",
+  notReadable: "not readable",
+  injectedFrom: (secret: string) => `Injected from the Secret ${secret}`,
+  toBeInjectedFrom: (secret: string) => `To be injected from the Secret ${secret}`,
+  copyHandler: "Copy the name of the handler",
+  timeout: (seconds: number) => `${seconds} s`,
+  timeoutDefault: "10 s (default)",
+  failurePolicyDefault: "Fail (default)",
+  lastDiscovery: "From the last discovery that worked",
+  deleting: "No health: the ExtensionConfig is deleting",
+  gone: "This ExtensionConfig is not there any more: what it showed is kept until the details close.",
+  allNamespaces: "All namespaces",
+  noLabels: "The host holds no labels of the namespaces: the view cannot tell which match",
+  // "Used by", one line for each hook (fact 12).
+  noClass: "No ClusterClass of the selected namespaces names a handler of this extension for its upgrade plan",
+  notDiscovered: "Not discovered",
+  externalPatches: "Called for the ClusterClasses whose patches name it, which this view does not read",
+  everyCluster: "Called for every Cluster with a managed topology of the namespaces above",
+  inPlace: (noun: "Machines" | "MachineSets") =>
+    `Called for the ${noun} of the namespaces above, to update them in place`,
+  notFound: (name: string) => `ExtensionConfig ${name} not found`,
+  addressInvalid: (value: string) =>
+    `The address names no ExtensionConfig: the value of details is "${value}", which is not the name of one.`,
+} as const;
+
 // The words of the ClusterResourceSets (SPEC-0014, "Words", P2, P3, P6).
 export const ADD_ON_WORDS = {
   reachesNone: "It reaches no Cluster",

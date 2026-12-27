@@ -1165,6 +1165,16 @@ describe("the states of a view of one MachineSet (SPEC-0009, The states that are
     expect(screen.queryByTestId("capi-machine-set-details-view")).toBeNull();
   });
 
+  it("says that the MachineSets could not be read of one that it showed before, never that it is not there any more (SPEC-0004, P25)", () => {
+    const refused = sourceOf(currentView(undefined, { failures: { [`${CORE}/MachineSet`]: [FORBIDDEN] } }));
+    const { rerender } = render(of(sourceOf(currentView())));
+
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+    rerender(of(withoutIt(refused)));
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-read").textContent).toContain(FORBIDDEN.message);
+  });
+
   it("shows the spinner of the host while the MachineSets load, and says a namespace that the user may not read, with the permission", () => {
     const source = sourceOf(currentView());
     const refused = sourceOf(currentView(undefined, { failures: { [`${CORE}/MachineSet`]: [FORBIDDEN] } }));

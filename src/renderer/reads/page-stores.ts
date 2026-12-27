@@ -34,6 +34,7 @@ import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
 import { ClusterResourceSet } from "../api/cluster-resource-set/cluster-resource-set-v1beta2";
 import { ClusterResourceSetBinding } from "../api/context/context-models";
+import { ExtensionConfig } from "../api/extension-config/extension-config-v1beta2";
 import { IPAddress } from "../api/ip-address/ip-address-v1beta2";
 import { IPAddressClaim } from "../api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
@@ -1129,4 +1130,43 @@ export function clusterResourceSetPageKinds(setStore: PageStore): ClusterResourc
   const readKinds = [clusters, bindings];
 
   return { clusters, bindings, readKinds, stores: uniqueStores([clusterResourceSetsKind(setStore), ...readKinds]) };
+}
+
+// The ExtensionConfigs as the rows of their page (SPEC-0015, P10), a kind with no namespace, and as what the panel of one
+// reads through a store of its own (`extension-configs-read.ts`).
+export const EXTENSION_CONFIGS: KindDescriptor = {
+  kind: ExtensionConfig.kind,
+  noun: "ExtensionConfigs",
+  feeds: "rows",
+  group: "runtime.cluster.x-k8s.io",
+  resource: ExtensionConfig.crd.plural,
+  scope: "cluster",
+};
+
+export function extensionConfigsKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return { store, ...EXTENSION_CONFIGS };
+}
+
+// The ClusterClasses that both read, for "Used by" alone (SPEC-0015, P11).
+export const EXTENSION_CLASSES: KindDescriptor = {
+  kind: ClusterClass.kind,
+  noun: "ClusterClasses",
+  feeds: "extension-classes",
+  group: "cluster.x-k8s.io",
+  resource: ClusterClass.crd.plural,
+};
+
+// What the page of the runtime extensions reads beside its rows (SPEC-0015, "What the views read"), the store of each
+// once: the ClusterClasses, for "Used by" alone. It names no Secret, which the annotation of the CA does (P14).
+export interface ExtensionConfigPageKinds {
+  readonly classes: ReadKind;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function extensionConfigPageKinds(extensionStore: PageStore): ExtensionConfigPageKinds {
+  const classes: ReadKind = { store: storeOfModel(ClusterClass), ...EXTENSION_CLASSES };
+  const readKinds = [classes];
+
+  return { classes, readKinds, stores: uniqueStores([extensionConfigsKind(extensionStore), ...readKinds]) };
 }

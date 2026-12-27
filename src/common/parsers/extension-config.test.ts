@@ -71,6 +71,13 @@ describe("the endpoint of an ExtensionConfig (SPEC-0015, P14)", () => {
     ["a text that is no URL", "never-shown"],
     ["a port that is no number", "https://extension.example.com:never-shown/"],
     ["a password with a slash, whose rest is a path", "https://never-shown-user:never/shown@extension.example.com"],
+    // The parser would answer the start of the user or of the password as the host and the port.
+    ["a password with a slash after digits", "https://never-shown-user:12/34@extension.example.com/hook"],
+    ["a password with a question mark after digits", "https://never-shown-user:12?34@extension.example.com/hook"],
+    ["a password with a number sign after digits", "https://never-shown-user:12#34@extension.example.com/hook"],
+    ["a user name with a slash", "https://never-shown-user/part@extension.example.com"],
+    // The message of `Discovered` leaves the digest of an image, which no endpoint holds.
+    ["a password with a slash before a host named as a digest", "https://never-shown-user:12/34@sha256:9443/hook"],
     ["a scheme with no host", "https://"],
     ["a file, which has no host", "file:///never-shown-path"],
     // The parser of the runtime would answer the first segment of the path, or a part of the user name, as the host.

@@ -12,7 +12,14 @@ import {
   TENANT_CONTROL_PLANES,
   tenantDefinition,
 } from "../../../test/host-stores";
-import { isListReady, listNotices, namespaceRead, WATCH_BUDGET } from "../../common/views/read-state";
+import {
+  isListReady,
+  listNotices,
+  listOutcome,
+  namespaceRead,
+  WATCH_BUDGET,
+  WHOLE_CLUSTER,
+} from "../../common/views/read-state";
 import { DefinitionReads } from "./definitions";
 import { PageReads, storeKey, storesKey, WatchLedger } from "./page-reads";
 import { tenantKind, uniqueStores } from "./page-stores";
@@ -842,6 +849,87 @@ describe("the budget of the watches of a page (P19, P34)", () => {
       stopFilter();
     }
     expect(inPart).toBeGreaterThan(50);
+  });
+});
+
+// A kind with no namespace through the adapter of its store, as the ExtensionConfigs of their page (SPEC-0015, "What the
+// views read"): the host names the namespaces of the filter in its load, reads the whole cluster in one list, and always
+// follows it in one watch.
+describe("a store whose kind has no namespace (SPEC-0015)", () => {
+  function extensionReads(options: { globalWatch: boolean; loadingAll: boolean }) {
+    const frame = context();
+
+    runInAction(() => {
+      frame.globalWatch = options.globalWatch;
+      frame.loadingAll = options.loadingAll;
+    });
+
+    const store = hostStore("/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs");
+
+    store.api.isNamespaced = false;
+
+    const reads = new PageReads(
+      frame as never,
+      () => 1,
+      () => 4_000,
+    );
+
+    return { frame, reads, store, adapter: adapterOf(reads, store), key: storeKey(store), stop: reads.followFilter() };
+  }
+
+  it.each([
+    { globalWatch: false, loadingAll: false },
+    { globalWatch: false, loadingAll: true },
+    { globalWatch: true, loadingAll: true },
+  ])("is loaded over the whole cluster and followed, whatever the context of the frame says: %o", async (options) => {
+    const { reads, store, adapter, key, stop } = extensionReads(options);
+    const loading = adapter.loadAll({ namespaces: ["a", "b"] });
+
+    expect(store.loadAll.mock.calls.map(([asked]) => asked?.namespaces)).toEqual([["a", "b"]]);
+    expect(reads.state.kinds[key].running).toMatchObject([{ namespaces: [WHOLE_CLUSTER] }]);
+    expect(namespaceRead(reads.state, key, WHOLE_CLUSTER).state).toBe("pending");
+    store.finishLoad();
+    await loading;
+
+    expect(reads.state.kinds[key].last).toEqual({
+      namespaces: [WHOLE_CLUSTER],
+      overWholeCluster: false,
+      failures: [],
+      endedAt: 4_000,
+      followed: true,
+    });
+    expect(namespaceRead(reads.state, key, WHOLE_CLUSTER).state).toBe("read");
+    expect(reads.follows(adapter)).toBe(true);
+    stop();
+  });
+
+  it("stays loaded while the filter changes, with no load of it", async () => {
+    const { frame, reads, store, adapter, key, stop } = extensionReads({ globalWatch: false, loadingAll: false });
+    const loading = adapter.loadAll({ namespaces: ["a", "b"] });
+
+    store.finishLoad();
+    await loading;
+    runInAction(() => {
+      frame.contextNamespaces = ["c"];
+      frame.hasSelectedAll = false;
+    });
+    expect(namespaceRead(reads.state, key, WHOLE_CLUSTER).state).toBe("read");
+    expect(store.loadAll).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("is refused whole, never in part, by the one answer of its load", async () => {
+    const { reads, store, adapter, key, stop } = extensionReads({ globalWatch: false, loadingAll: false });
+    const loading = adapter.loadAll({ namespaces: ["a", "b"] });
+
+    store.loadAll.mock.calls[0][0]?.onLoadFailure?.(
+      new Error("Failed to load", { cause: { kind: "Status", code: 403, message: "forbidden" } }),
+    );
+    store.finishLoad();
+    await loading;
+    expect(listOutcome(reads.state, key).state).toBe("restricted");
+    expect(namespaceRead(reads.state, key, WHOLE_CLUSTER).state).toBe("held");
+    stop();
   });
 });
 

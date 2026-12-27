@@ -1439,7 +1439,8 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 // with the Machines that they need, whose Nodes the scripts do not reach either (SPEC-0013, P14), the states of a
 // ClusterClass and of a managed topology (SPEC-0012, P15), some of which take a runtime extension, an old version of a
 // template or an upgrade of two steps, and the claims, the addresses and the pools of an IPAM provider, of which the
-// test environment runs none (SPEC-0015, P15). The Cluster of `topology-shared-class` names a class of
+// test environment runs none, with the two ClusterClasses whose upgrade plan names a handler of an ExtensionConfig, the
+// objects without a namespace that go with that state (SPEC-0015, P15; `EXTENSION_CONFIGS_FILE`). The Cluster of `topology-shared-class` names a class of
 // `topology-states`, and its own set holds none. The last one is of the KubeadmConfigs (SPEC-0014, "The fixtures"), two
 // that failed, one that waits and one that is ready: no capture leaves a file that cannot be prepared beside
 // certificates that cannot be read, nor writes the marked texts of its canary.

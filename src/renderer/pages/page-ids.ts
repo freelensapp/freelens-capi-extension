@@ -38,4 +38,6 @@ export const CLUSTER_RESOURCE_SETS_PAGE = "cluster-resource-sets";
 
 export const IP_ADDRESSES_PAGE = "ip-addresses";
 
+export const RUNTIME_EXTENSIONS_PAGE = "runtime-extensions";
+
 export const PROVIDERS_PAGE = "providers";

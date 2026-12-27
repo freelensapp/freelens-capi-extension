@@ -246,6 +246,15 @@ describe("the labels that hold a long name in the details", () => {
   });
 });
 
+describe("the words beside a name in the details", () => {
+  // Beside the long name of a handler, or of a Machine, "copy" and "tree" broke letter by letter at 1280 px.
+  it("stay whole on their line, while the name takes the lines that it needs", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+
+    expect(declarationsOf(details, ".label")).toBe("flex: none; margin-left: 0.5em; white-space: nowrap;");
+  });
+});
+
 describe("the values of the details", () => {
   // A text with a tooltip is a box of the host that cuts what overflows: on the baseline its words rise above the text
   // beside it.
@@ -757,6 +766,47 @@ describe("the columns of the list of the ClusterResourceSets (SPEC-0014, P2; SPE
 
     if (clusters === undefined) throw new Error("No rule for the column clusters");
     expect(smallestOf(clusters)).toBeGreaterThanOrEqual(6 * 7.2 + 16);
+  });
+});
+
+// The list of the ExtensionConfigs has eight columns, which share the width of a row as those of the IP addresses do
+// (SPEC-0015, P10; SPEC-0004, P7). The words of state take the pixels of the other lists; those of the other cells are
+// their characters, 7.2 px each, with the 16 px of padding of a cell.
+describe("the columns of the list of the ExtensionConfigs (SPEC-0015, P10; SPEC-0004, P7)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "runtime-extensions-page.module.scss"), "utf8"));
+  const page = readFileSync(join(RENDERER, "pages", "runtime-extensions-page-v1beta2.tsx"), "utf8");
+  const besideThem = 16 + 16 + 55;
+  const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+  const wide = (text: string) => text.length * 7.2 + 16;
+
+  it("have a rule each, for the class that the page gives them", () => {
+    const given = [...page.matchAll(/className: styles\.(\w+) \}/g)].map((match) => match[1]);
+
+    expect(given).toHaveLength(8);
+    expect([...columns.keys()].sort()).toEqual(given.sort());
+  });
+
+  it("fit at their bases in a row of a window 1280 px wide, and at their smallest in one 1016 px wide, so that the list does not scroll sideways", () => {
+    expect(sumOf([...columns.values()].map((column) => pixelsOf(column.basis))) + besideThem).toBeLessThanOrEqual(973);
+    expect(sumOf([...columns.values()].map(smallestOf)) + besideThem).toBeLessThanOrEqual(709);
+  });
+
+  it("all shrink but the Age, and the words of state and the count less than the texts", () => {
+    expect(columns.get("age")).toMatchObject({ grow: 0, shrink: 0 });
+    for (const text of ["name", "endpoint", "status"]) {
+      for (const kept of ["handlers", "activity", "condition"]) {
+        expect(columns.get(kept)?.shrink ?? 0, `${kept} and ${text}`).toBeLessThan(columns.get(text)?.shrink ?? 0);
+      }
+    }
+  });
+
+  it.each([
+    ["Unhealthy", "condition", 93],
+    ["Deleting", "activity", 84],
+    ["99 selected", "namespaces", wide("99 selected")],
+    ["Discovered", "status", wide("Discovered")],
+  ])('hold "%s" whole at the basis of the column %s, from %s px', (_word, name, pixels) => {
+    expect(pixelsOf(columns.get(name)?.basis)).toBeGreaterThanOrEqual(pixels);
   });
 });
 
