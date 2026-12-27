@@ -204,7 +204,7 @@ interface Written {
 // What the API server asks of an Event that it is given, from general knowledge of Kubernetes and not from the pinned
 // sources: that it is in the namespace of its `involvedObject`; and, of one with an `eventTime` alone, a
 // `reportingComponent` that is a qualified name, a `reportingInstance`, an `action`, a `reason`, and a message of 1024
-// characters at most. The unit test checks these rules, and a refusal shows in the first run in CI.
+// characters at most. The unit test checks these rules, and the API server took every Event of the session.
 function eventAbout(
   subject: EventSubject,
   { name, type, reason, message, fieldPath }: Written,

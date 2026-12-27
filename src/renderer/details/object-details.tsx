@@ -98,8 +98,8 @@ function MetadataSection({ details, openNode }: { details: NodeDetails; openNode
       {annotations === undefined ? null : <HostMeta object={object} shown={["finalizers"]} />}
       {owners.length === 0 ? null : (
         <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map((owner) => (
-            <p key={`${owner.kind}/${owner.name}`} data-testid="capi-node-owner">
+          {owners.map((owner, index) => (
+            <p key={`${index}-${owner.kind}/${owner.name}`} data-testid="capi-node-owner">
               {`${owner.kind} `}
               {owner.node === undefined ? (
                 owner.name

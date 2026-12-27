@@ -19,9 +19,8 @@
 //
 // A view of one Cluster takes its Cluster and its context from the stores of the page when the page reads the
 // namespace of the Cluster, and otherwise reads both through stores of its own (P31). It shows its Cluster from those
-// stores, and not the object that the host hands the panel, which follows only while a subscription of the host covers
-// its namespace. It evaluates the model with the time of each render, and again at the earliest time that a result
-// names.
+// stores, and not the object that the host hands the panel, so that a Cluster and what is around it come from the same
+// reads. It evaluates the model with the time of each render, and again at the earliest time that a result names.
 //
 // A reference to an object of Cluster API of the Cluster opens the tree of the Cluster at its node, with its details
 // (SPEC-0005, P3, P5): the row Tree opens it at its root, and the KubeadmControlPlane, the MachineDeployments, the
@@ -1997,8 +1996,8 @@ function MetadataView({ cluster }: { cluster: Renderer.K8sApi.KubeObject }) {
       <HostMeta object={cluster} shown={["finalizers"]} />
       {owners.length === 0 ? null : (
         <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map((owner) => (
-            <p key={`${owner.kind}/${owner.name}`}>{`${owner.kind} ${owner.name}`}</p>
+          {owners.map((owner, index) => (
+            <p key={`${index}-${owner.kind}/${owner.name}`}>{`${owner.kind} ${owner.name}`}</p>
           ))}
         </DrawerItem>
       )}

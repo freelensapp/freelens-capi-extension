@@ -621,6 +621,32 @@ describe("the details of a node (P17)", () => {
     expect(screen.queryByTestId("capi-node-address-copy")).toBeNull();
   });
 
+  it("draw two owners of the same kind and name, of two groups, with no error of React", () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    onTestFinished(() => written.mockRestore());
+
+    const set = `${HEALTHY}-md-0-m9x7h-m5gtb`;
+    const view = stateView("healthy", (objects) => {
+      const machine = objects.find(({ kind, metadata }) => kind === "Machine" && metadata.name === WORKER);
+
+      machine?.metadata.ownerReferences.push({
+        apiVersion: "example.io/v1",
+        kind: "MachineSet",
+        name: set,
+        uid: "another",
+      });
+    });
+
+    rendered(detailsOf(view, MACHINE), view);
+
+    expect(screen.getAllByTestId("capi-node-owner").map((owner) => owner.textContent)).toEqual([
+      `MachineSet ${set}`,
+      `MachineSet ${set}`,
+    ]);
+    expect(written.mock.calls).toEqual([]);
+  });
+
   it("make the object above a node, an owner that the tree holds and the objects that a Machine names buttons that open their nodes, in the shared sections of the Machine (SPEC-0008, P1; SPEC-0005, P5)", () => {
     const view = stateView("healthy");
     const { openNode } = rendered(detailsOf(view, MACHINE), view);
