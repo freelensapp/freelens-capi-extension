@@ -592,6 +592,58 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     stop();
   });
 
+  it.each([
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfig", 1],
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate", 1],
+    ["controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate", 0],
+  ])(
+    "build no store of the %s %s that a Cluster names, which holds the configuration of kubeadm and which the cluster serves, but that of the model of the tree (SPEC-0004, Safety)",
+    async (apiGroup, kind, ofTheTree) => {
+      const plural = `${kind.toLowerCase()}s`;
+      const templates = {
+        ...APIS.kubeadmControlPlanes,
+        kind: "KubeadmControlPlaneTemplate",
+        apiBase: APIS.kubeadmControlPlanes.apiBase.replace("kubeadmcontrolplanes", "kubeadmcontrolplanetemplates"),
+        apiResource: "kubeadmcontrolplanetemplates",
+      };
+      const objects = objectsOfStates(["healthy"]);
+      const cluster = objects.find((object) => object.kind === "Cluster") as unknown as {
+        spec: Record<string, unknown>;
+      };
+
+      cluster.spec.controlPlaneRef = { apiGroup, kind, name: "one" };
+      cluster.spec.infrastructureRef = { apiGroup, kind, name: "one" };
+      serve(undefined, [
+        ...DEFINITIONS,
+        ...DEV_DEFINITIONS,
+        definition(`${plural}.${apiGroup}`, apiGroup, kind, { "cluster.x-k8s.io/v1beta2": "v1beta2" }),
+      ]);
+      for (const api of [...Object.values(TREE_APIS), templates]) host.registerApi(api);
+      serveOwn(objects);
+
+      for (const [kinds, expected] of [
+        [CLUSTER_VIEW_KINDS, 0],
+        [TREE_VIEW_KINDS, ofTheTree],
+      ] as const) {
+        const read = new ClusterNamespaceRead(NAMESPACE, NAME, kinds);
+        const stop = read.start();
+
+        await settle();
+
+        expect(read.clusters().items).toHaveLength(1);
+        expect(read.stores.filter((store) => store.api.kind === kind)).toHaveLength(expected);
+        // The tree keeps the node that the reference names, with why it did not read it: a kind of its models was read,
+        // and holds no such object.
+        if (kinds === TREE_VIEW_KINDS) {
+          expect(readOfNode(treeOfRead(read).nodes.get(`${apiGroup}/${kind}/one`))).toBe(
+            ofTheTree === 1 ? "not-found: not-found" : "not-read: kubeadm-configuration",
+          );
+        }
+        stop();
+      }
+    },
+  );
+
   it("are those of the tree for the tree: a store of the class of each model, and one ProviderObjectStore for each kind of a provider that a reference names, never registered", async () => {
     const stores = serveTree(objectsOfStates(["healthy"]));
     const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);

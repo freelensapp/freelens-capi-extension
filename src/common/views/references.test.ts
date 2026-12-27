@@ -182,6 +182,41 @@ describe("a reference of the contract (P3)", () => {
     });
   });
 
+  it.each([
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfig"],
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate"],
+    ["controlplane.cluster.x-k8s.io", "KubeadmControlPlaneTemplate"],
+  ])(
+    "never resolves %s %s, which holds the configuration of kubeadm, whatever its definition says",
+    (apiGroup, kind) => {
+      const reference = { apiGroup, kind, name: "one" };
+      const served = definitionOf(
+        definition(`${kind.toLowerCase()}s.${apiGroup}`, apiGroup, kind, CONTRACTS),
+      ) as DefinitionData;
+      const reads = [
+        { state: "read", definition: served },
+        { state: "pending" },
+        { state: "not-served" },
+        { state: "refused", failure: { refused: true, message: "forbidden" } },
+      ] as const;
+
+      for (const read of reads) {
+        expect(resolveReference(reference, read), read.state).toEqual({
+          state: "unresolved",
+          reference,
+          reason: "kubeadm-configuration",
+          failure: undefined,
+        });
+      }
+      // The same name in the group of a provider is a kind of that provider, resolved as any other.
+      const another = { ...reference, apiGroup: "controlplane.dev.example" };
+
+      expect(
+        resolveReference(another, { state: "read", definition: { ...served, group: another.apiGroup } }).state,
+      ).toBe("resolved");
+    },
+  );
+
   it("finds the definition of a group and a kind, and reads a reference only when it names all three", () => {
     expect(
       findDefinition([KUBEADM_CONTROL_PLANES, DEV_CLUSTERS], "infrastructure.cluster.x-k8s.io", "DevCluster"),

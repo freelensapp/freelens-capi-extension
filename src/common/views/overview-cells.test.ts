@@ -279,6 +279,7 @@ describe("the objects that a reference of a Cluster names and that the overview 
     "definition-failed",
     "no-known-version",
     "not-served",
+    "kubeadm-configuration",
     "version-not-served",
     "kind-not-read",
     "not-found",
@@ -293,7 +294,8 @@ describe("the objects that a reference of a Cluster names and that the overview 
           : reason === "definition-refused" ||
               reason === "definition-failed" ||
               reason === "no-known-version" ||
-              reason === "not-served"
+              reason === "not-served" ||
+              reason === "kubeadm-configuration"
             ? {
                 resolutions: {
                   [name]: {

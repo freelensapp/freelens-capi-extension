@@ -206,6 +206,7 @@ describe("the marks and the words of the details", () => {
         "definition-failed",
         "no-known-version",
         "not-served",
+        "kubeadm-configuration",
         "version-not-served",
         "kind-not-read",
         "not-found",

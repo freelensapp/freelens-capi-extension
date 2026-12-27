@@ -115,6 +115,43 @@ describe("the kinds of a list of the Clusters", () => {
     expect(kinds.stores.filter((store) => store === (stores.kubeadmControlPlanes as unknown))).toHaveLength(1);
     expect(kinds.stores).toHaveLength(9);
   });
+
+  it.each(["controlPlaneRef", "infrastructureRef"])(
+    "have no store of a kind that holds the configuration of kubeadm, though the %s of a Cluster names it and the cluster serves it (SPEC-0004, Safety)",
+    (field) => {
+      const templates = {
+        ...APIS.kubeadmControlPlanes,
+        kind: "KubeadmControlPlaneTemplate",
+        apiBase: APIS.kubeadmControlPlanes.apiBase.replace("kubeadmcontrolplanes", "kubeadmcontrolplanetemplates"),
+        apiResource: "kubeadmcontrolplanetemplates",
+      };
+      const apis = [TREE_APIS.kubeadmConfigs, TREE_APIS.kubeadmConfigTemplates, templates] as const;
+      const labels = { "cluster.x-k8s.io/v1beta2": "v1beta2" };
+      const served = apis.map((api) => {
+        const [apiGroup] = api.apiVersionWithGroup.split("/") as [string];
+
+        return { api, apiGroup, definition: definition(`${api.apiResource}.${apiGroup}`, apiGroup, api.kind, labels) };
+      });
+
+      host.reset();
+      stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...served.map((each) => each.definition)]);
+
+      const forbidden = served.map(({ api }) => new FakeStore(api));
+
+      for (const store of forbidden) host.registerApi(store.api, store);
+
+      const kinds = kindsOf(
+        served.map(({ api, apiGroup }) => ({ spec: { [field]: { apiGroup, kind: api.kind, name: "one" } } })),
+      );
+      const named = [...(field === "controlPlaneRef" ? kinds.controlPlanes : kinds.infrastructures).values()];
+
+      expect(named.map(({ kind, store, resolution }) => [kind, store, resolution.state])).toEqual(
+        served.map(({ api }) => [api.kind, undefined, "unresolved"]),
+      );
+      for (const store of forbidden) expect(kinds.stores).not.toContain(store);
+      expect(kinds.stores).toHaveLength(8);
+    },
+  );
 });
 
 // The kinds that the page of the Machines reads beside its rows (SPEC-0008, "What the view reads", "The reads", P8;

@@ -166,6 +166,8 @@ export const UNREAD_WORDS: Record<UnreadReason, string> = {
   "definition-failed": "Its definition could not be read.",
   "no-known-version": "Its definition names no version of the contract that this extension knows.",
   "not-served": "This cluster serves no such kind.",
+  "kubeadm-configuration":
+    "Its kind holds a kubeadm configuration, which this extension does not read through a reference.",
   "version-not-served":
     "This cluster does not serve this kind at the version that the contract label of its definition names.",
   "kind-not-read": "Its kind could not be read in the namespace of the Cluster.",

@@ -1445,7 +1445,11 @@ reason and the permission it takes (R6.5).
   `spec.replicas`, `spec.version` and, for the details of a Machine,
   `spec.rollout.before.certificatesExpiryDays`, the days before the expiry of
   the certificates of a Machine at which its control plane rolls it, which is
-  no field of R3.36 (A3; SPEC-0003, "Safety"; SPEC-0008, P5).
+  no field of R3.36 (A3; SPEC-0003, "Safety"; SPEC-0008, P5). No reference
+  makes a view list a KubeadmConfig, a KubeadmConfigTemplate or a
+  KubeadmControlPlaneTemplate, whose list returns those fields in clear, also
+  when a Cluster names one as its control plane or as its infrastructure
+  cluster ("Notes and deviations").
 - **What it writes.** Nothing: no create, no patch, no delete, and no request
   that creates an object, such as a review of access, which is a write even when
   only asked to look (kit, `docs/safety.md`, "Writing"). Its list and its
@@ -3572,3 +3576,28 @@ No question is open.
     ConfigMap or a KubeadmConfig kind for a read. The closed list of the members
     of a kubeadm configuration, the check 2 of SPEC-0014, "Safety", comes with
     the fourth pull request of SPEC-0014.
+
+Decided while implementing the small corrections of 2026-12-27, under the
+delegation for M2, and not by the maintainer:
+
+- **A Cluster that names a kind with the configuration of kubeadm.** Cluster API
+  names a KubeadmConfig from a Machine or a MachinePool, a KubeadmConfigTemplate
+  from a MachineDeployment, a MachineSet or a ClusterClass, and a
+  KubeadmControlPlaneTemplate from a ClusterClass. Until this correction a
+  Cluster that named one of the three as its control plane or as its
+  infrastructure cluster had the kind listed, by the page of the Clusters, the
+  overview, the tree and the details of a Cluster, and, for its control plane,
+  by the page of the Machines and the details of a Machine, and the list of each
+  returns in clear the content of the files of its spec (SPEC-0001, R3.36).
+  `resolveReference` of `src/common/views/references.ts`, by which the views
+  resolve a reference through the definition of its kind, now resolves none of
+  the three, whoever names them, so there is no store of the kind, no list and
+  no watch. The view keeps the reference: its name opens its node in the tree,
+  and the row Health and the node say "Not read." and "Its kind holds a kubeadm
+  configuration, which this extension does not read through a reference.". The
+  tree still lists the KubeadmConfigs and their templates by the models of its
+  own (SPEC-0005, P6), and says of a name that they do not hold that no such
+  object is there. The templates that a ClusterClass names keep their own rule
+  (SPEC-0012, P8). It answers the question that SPEC-0008, "Notes and
+  deviations" kept for the review of the milestone, and is for that review as
+  the others.

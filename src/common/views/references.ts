@@ -82,7 +82,12 @@ export type ResolvedReference =
   | {
       readonly state: "unresolved";
       readonly reference: ContractReference;
-      readonly reason: "definition-refused" | "definition-failed" | "no-known-version" | "not-served";
+      readonly reason:
+        | "definition-refused"
+        | "definition-failed"
+        | "no-known-version"
+        | "not-served"
+        | "kubeadm-configuration";
       readonly failure: ReadFailure | undefined;
     };
 
@@ -290,6 +295,14 @@ export function isKubeadmConfigTemplate(group: string, kind: string): boolean {
 // MachineDeployment or of a MachineSet: every view opens them at their node in the tree (SPEC-0009, P11, P12).
 export function opensInTree(group: string, kind: string): boolean {
   return isKubeadmConfig(group, kind) || isKubeadmConfigTemplate(group, kind);
+}
+
+// The kinds of Cluster API whose spec holds the configuration of kubeadm, the content of files among it (SPEC-0001, A3),
+// but the KubeadmControlPlane, the one of them that a reference names rightly: the list of each returns that content in
+// clear, so no reference makes a view read one of them. The tree lists the KubeadmConfigs and their templates by the
+// models of its own, and the details of a KubeadmControlPlaneTemplate read one by its address (SPEC-0011, P13).
+function holdsKubeadmConfiguration(group: string, kind: string): boolean {
+  return opensInTree(group, kind) || isKubeadmControlPlaneTemplate(group, kind);
 }
 
 // The references of a Machine whose objects a view of Machines reads, the page of the Machines and the read of one
@@ -504,8 +517,13 @@ export function followedObjectsOf(cluster: KubeObjectData, sources: TreeSources)
   ];
 }
 
-// The version and the plural of the kind that a reference names, from the read of its definition.
+// The version and the plural of the kind that a reference names, from the read of its definition; none for the kinds of
+// `holdsKubeadmConfiguration`, whatever their definition says, so that a Cluster that names one as its control plane or
+// as its infrastructure cluster, which Cluster API never writes, makes no view list the kind (SPEC-0004, "Safety").
 export function resolveReference(reference: ContractReference, read: DefinitionRead): ResolvedReference {
+  if (holdsKubeadmConfiguration(reference.apiGroup, reference.kind)) {
+    return { state: "unresolved", reference, reason: "kubeadm-configuration", failure: undefined };
+  }
   switch (read.state) {
     case "pending":
       return { state: "pending", reference };

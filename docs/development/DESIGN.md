@@ -2533,10 +2533,11 @@ variable (SPEC-0006, P4, P16).
   delete and its whole content, the join tokens among it, and the list of the
   kind returns them in clear, so the tree, which has listed the kind since M1,
   is the one view that lists it (SPEC-0005, P5, P6; SPEC-0001, A7, R3.36). A
-  Cluster whose own reference names a KubeadmConfig, which Cluster API never
-  writes, has its kind read as the control plane or the infrastructure cluster
-  that the Cluster names, a question kept for the review of the milestone
-  (SPEC-0008, "Notes and deviations"). The link needs no read of the
+  Cluster that names a KubeadmConfig as its control plane or as its
+  infrastructure cluster, which Cluster API never writes, makes no view list
+  the kind: the row says "Not read." with why, decided while implementing
+  under the delegation for M2 (SPEC-0004, "Safety", "Notes and deviations").
+  The link needs no read of the
   KubeadmConfig: the reference gives its kind and its name, and the Machine or
   the MachinePool its namespace and its Cluster;
   while the view does not know that Cluster, it is text with why, decided while

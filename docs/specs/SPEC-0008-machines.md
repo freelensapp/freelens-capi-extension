@@ -1859,7 +1859,9 @@ the review of the milestone:
   names a KubeadmConfig, which Cluster API never writes, has the kind read as
   its control plane or its infrastructure cluster. The paragraph of the README
   on the page of the Machines and the details of a Machine names the control
-  plane alone, the one reference of a Cluster that those two follow.
+  plane alone, the one reference of a Cluster that those two follow. Since
+  2026-12-27 the exception is gone, from the code and from the four documents:
+  no reference makes a view list the kind (SPEC-0004, "Notes and deviations").
 
 The sessions in Freelens, the second part of the third pull request: the
 session of the Machines on the definitions and the fixtures
