@@ -165,6 +165,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   The list of the ClusterResourceSets, of nine columns, has widths worked out by
   the same method from those of the control planes, and not yet measured in the
   app (SPEC-0014, "Notes and deviations", the widths of the list).
+  The list of the runtime extensions, of eight columns, has widths worked out by
+  the same method, and not yet measured in the app (SPEC-0015, "Notes and
+  deviations", the widths of the list of the runtime extensions).
   The list of the providers, of ten columns too, takes its widths from that of
   the control planes by the same method, the columns of state shrinking last,
   its rows having no cell of a menu, and a measure of its own in the app gave
@@ -399,8 +402,9 @@ variable (SPEC-0006, P4, P16).
   lists"); in the list of the ClusterClasses it says "No health: the
   ClusterClass is deleting", in that of the health checks "No health: the
   MachineHealthCheck is deleting", in that of the ClusterResourceSets "No
-  health: the ClusterResourceSet is deleting", and in that of the IP addresses
-  "No health: the IPAddressClaim is deleting". A MachinePool that is deleting is
+  health: the ClusterResourceSet is deleting", in that of the IP addresses
+  "No health: the IPAddressClaim is deleting", and in that of the runtime
+  extensions "No health: the ExtensionConfig is deleting". A MachinePool that is deleting is
   the exception, since the project writes no stage for a pool: in its list, the
   cells Condition and Status read N/A with "No health: the MachinePool is
   deleting", and on its node in the tree with "No health: it is deleting.",
@@ -754,6 +758,10 @@ variable (SPEC-0006, P4, P16).
   names an extension for its upgrade plan, so the extension plans the steps and
   the webhook of the Cluster checks no ceiling." (SPEC-0012, "The details of a
   ClusterClass", 4).
+- "Upgrade plan from" holds the handler as the class writes it. When the text is
+  two DNS labels joined by one dot, it is a button that opens the details of the
+  ExtensionConfig that the second names, on the page, in the panel and in the
+  tree; else it is text (SPEC-0015, P13, "Notes and deviations").
 - The parts of a class label their references "Template", "Machines" and
   "Bootstrap"; "Name template" shows the template of a name as written, with
   whose name it is in the tooltip; "Health check" holds the rows of the health
@@ -1289,6 +1297,56 @@ variable (SPEC-0006, P4, P16).
   button, "Show all <n>", which says whether it is open. It follows the search
   and the filter by Cluster of the list, and says nothing of a namespace whose
   claims or whose addresses were not read (SPEC-0015, P9).
+- The list of the runtime extensions has the columns Endpoint, Handlers and
+  Namespaces before those of state (SPEC-0015, P10). The Endpoint is "Service
+  <namespace>/<name>:<port>" or "URL <host>:<port>", with 443 when no port is
+  set, but for a URL whose scheme is not `https`, which shows its host alone;
+  "URL not readable"; or N/A, with "Neither a service nor a URL is set".
+  The Handlers are their number, with the hooks in the tooltip, one per line; 0
+  has "No handler discovered yet", or "It answers no hook" when `Discovered` is
+  `True`. The Namespaces are "All" for an empty selector; "<n> selected", with
+  the selector in the tooltip, or "Selected" when the host holds no label of the
+  namespaces; "Not set", with "Matches no namespace"; or "Selector not valid".
+  The Status is "Discovered" when the condition is `True`, else the headline of
+  its message, else N/A with "Not written yet". The list sorts "All" before the
+  counts of the namespaces, and last what has no count (SPEC-0015, P10).
+- The Status section of an ExtensionConfig says, while `Discovered` is `False`,
+  "When the controllers start again, they try the discovery for 60 seconds and
+  then stop: no Cluster is reconciled until it works" (SPEC-0015, P11, 2).
+- The section Endpoint has the rows "Service", or "URL host", and "Port", as text
+  and no link, then "Path", which reads "set" or "none", and "CA bundle", which
+  reads "set", "not set" or "not readable". Under the bundle stands "Injected from
+  the Secret <namespace>/<name>" when the annotation names one, or "To be
+  injected from the Secret <namespace>/<name>" while no bundle is set, as text
+  too (SPEC-0015, P11, 3, "Notes and deviations").
+- The section Handlers has a row for each handler, by its hook, then its name:
+  the name as a class takes it, with a button that copies it, labelled "Copy the
+  name of the handler <name>", the hook with its version in the tooltip, the
+  timeout, as "10 s", and the failure policy. A timeout that is not set reads "10 s (default)", and a policy "Fail
+  (default)". Over handlers that `Discovered` does not confirm, since it is
+  `False` or is not there, stands "From the last discovery that worked"
+  (SPEC-0015, P11, 4).
+- The section Namespaces of an extension says "All namespaces", "Not set" or
+  "Selector not valid", or the selector and the namespaces that it matches, each
+  the namespace badge, with their number, or "The host holds no labels of the
+  namespaces: the view cannot tell which match". The section Settings has the
+  number of the settings and their keys, and is left out for an extension with
+  none (SPEC-0015, P11, 5, 6).
+- "Used by" has a line for each thing that calls the hooks of an extension
+  (SPEC-0015, P11, 7). For the upgrade plan, the ClusterClasses read that name a
+  handler of it, each a button that opens the details of the class; the line is
+  left out for an extension that does not answer that hook, unless a class names
+  it all the same or the classes were not all read. One that names a handler
+  which ends in a dot and the name of the extension, and which the extension does
+  not have, is there too, whatever the hooks, with "Not discovered", a word of
+  fact and no health. With no class, "No ClusterClass of the selected namespaces names a handler of this
+  extension for its upgrade plan"; with the classes not read, "Not read." with
+  the permission. For the hooks of an external patch, "Called for the
+  ClusterClasses whose patches name it, which this view does not read"; for
+  those of the life of a Cluster, "Called for every Cluster with a managed
+  topology of the namespaces above"; and for those of an update in place,
+  "Called for the MachineSets of the namespaces above, to update them in place",
+  or the Machines. A hook that the release does not have has no line.
 - The column Clusters of the list of the ClusterResourceSets shows
   `<complete> of <reached>`: of the Clusters that a set reaches now, those that
   its selector selects and that are not deleting, how many have every resource
@@ -1714,6 +1772,17 @@ variable (SPEC-0006, P4, P16).
   neither of its two forms, the details say "The address names no IPAddressClaim
   and no IPAddress: the value of details is "<value>", which is neither
   <namespace>/<name> nor address/<namespace>/<name>." (SPEC-0015, "Two pages").
+- The list of the runtime extensions with no row says "No ExtensionConfigs in
+  this cluster", whatever the filter of the namespaces selects, and nothing of
+  the feature gate of the controllers, which no object tells. A refusal says "You
+  may not list the ExtensionConfigs of this cluster", with the permission over
+  the whole cluster, and never that some namespaces were read.
+  The details of one that is not there say "ExtensionConfig <name> not found",
+  those of one that went away while they were open "This ExtensionConfig is not
+  there any more: what it showed is kept until the details close.", and those of
+  a value that is no name "The address names no ExtensionConfig: the value of
+  details is "<value>", which is not the name of one.", under the title
+  "ExtensionConfig" alone (SPEC-0015, "The states that are not the happy one", "Notes and deviations").
 - The list of the providers with no row says, in the place of its table, the
   sentence of the part of the providers of an overview: what it looked for, or
   that whether the cluster holds a provider is not known, and why. When its
@@ -1887,6 +1956,8 @@ variable (SPEC-0006, P4, P16).
   The page of the IPAddressClaims is titled "IP Addresses", after what an
   operator looks for, and its details "IPAddressClaim: <name>" or "IPAddress:
   <name>", by the kind of their object (SPEC-0015, "Two pages"). The page of the
+  ExtensionConfigs is titled "Runtime Extensions", as the project calls them,
+  and its details "ExtensionConfig: <name>" (SPEC-0015, "Two pages"). The page of the
   providers is "Providers", and its details have the
   manifest label of the provider alone for their title, since a provider is the
   object of no one kind (SPEC-0016, P12, "The details").
@@ -1915,10 +1986,9 @@ variable (SPEC-0006, P4, P16).
   (SPEC-0013, P1), the page of the drain rules, "Machine Drain Rules", with 100
   (SPEC-0013, P1), the page of the ClusterResourceSets, "Cluster Resource Sets",
   with 110 (SPEC-0014, P1), the page of the IP addresses, "IP Addresses", with
-  120 (SPEC-0015, "Two pages"), and the page of the providers, "Providers", the
-  last, with 140 (SPEC-0016, P12); an order whose page is not there yet stays
-  free for it, 130 for that
-  of the runtime extensions (SPEC-0015, "Two pages"). The target of the root
+  120 (SPEC-0015, "Two pages"), the page of the runtime extensions, "Runtime
+  Extensions", with 130 (SPEC-0015, "Two pages"), and the page of the
+  providers, "Providers", the last, with 140 (SPEC-0016, P12). The target of the root
   entry stays the page of the Clusters, which no user sees: a click on an entry
   with children only expands or collapses it, and it is active while one of its
   children is, whatever its target (SPEC-0006, P1).
@@ -1940,7 +2010,8 @@ variable (SPEC-0006, P4, P16).
   `clusterApiControlPlanesTable`, `clusterApiClusterClassesTable`,
   `clusterApiMachineHealthChecksTable`, `clusterApiMachineDrainRulesTable`,
   `clusterApiClusterResourceSetsTable`,
-  `clusterApiIPAddressClaimsTable` and `clusterApiProvidersTable`, since the
+  `clusterApiIPAddressClaimsTable`, `clusterApiExtensionConfigsTable` and
+  `clusterApiProvidersTable`, since the
   host keeps the sort of every list by its id in one place that every extension
   shares (SPEC-0004, P5). A list sorts at first by the column that its spec
   names, the Machines by their Cluster, whose order is the Cluster, the Role,
@@ -1959,7 +2030,9 @@ variable (SPEC-0006, P4, P16).
   list of the ClusterResourceSets"). The IPAddressClaims sort by
   their Activity instead, since the first question of their page is who waits:
   those that wait for an address first, the oldest first, then the others by
-  their activity, their Cluster and their name (SPEC-0015, P2). A sort that the
+  their activity, their Cluster and their name (SPEC-0015, P2). The
+  ExtensionConfigs, which are of no Cluster and of no namespace, sort by their
+  Condition, the worst health first, then the name (SPEC-0015, P10). A sort that the
   user changed stays, by the id of the list.
   One page lists objects of several kinds, the
   control planes of every provider: the KubeadmControlPlanes, by their kind, and
@@ -2189,7 +2262,18 @@ variable (SPEC-0006, P4, P16).
   claim selects its node (SPEC-0015, "Two pages", P7, P13). On the page, the
   Address of a row and each address of the notice over the list open the details
   of that IPAddress, and take the focus back when they close (SPEC-0015, P2,
-  P9). The parameter `details` of the page of the providers, `providers`, is the
+  P9). The parameter `details` of the page of the runtime extensions,
+  `runtime-extensions`, its only one, is the `<name>` of an ExtensionConfig,
+  which has no namespace. Its details are one content over the list and in the
+  panel in the details of the host, which leaves the metadata and the events to
+  the host; the tree has no node of the kind. A ClusterClass of "Used by" opens
+  its own details on the page of the ClusterClasses, and the handler of the
+  upgrade plan of a class opens those of the extension from every place where
+  the details of the class are, the tree among them, since an extension is no
+  node of it. That link shows with no read of the extension, so it departs from
+  the rule of a link to an object that the view read (SPEC-0004, P18), and the
+  details that it opens say when there is none (SPEC-0015, P13, "Notes and
+  deviations"). The parameter `details` of the page of the providers, `providers`, is the
   manifest label of a provider, as `infrastructure-docker`, its only parameter:
   any text is a label, so none is refused, and one that no row holds is not
   found. Its details are the Summary with the Status section of each object of
@@ -2205,9 +2289,10 @@ variable (SPEC-0006, P4, P16).
   available has beside it, in the details of every kind that shows it, in the
   panels and in the details of a node of a tree, the link "Open the provider",
   to the same details: beside the cause and not in its tooltip, since a tooltip
-  takes no click, so a cell of a list has none. It is the one link of the
-  details of a node that opens another page of the extension, since a provider
-  is no node of a tree (SPEC-0009, P10). In the details of a provider, a Cluster
+  takes no click, so a cell of a list has none. It and the handler of the upgrade
+  plan of a ClusterClass are the links of the details of a node that open
+  another page of the extension, since a provider and an ExtensionConfig are no
+  nodes of a tree (SPEC-0009, P10; SPEC-0015, P13). In the details of a provider, a Cluster
   that it serves opens its details on the page of the Clusters, the core has
   "Every Cluster", to that page with no parameter, and a kind that a page of the
   extension lists opens that page with no parameter; another kind is text
@@ -3015,6 +3100,22 @@ message, so that no cell, no tooltip, no section and no search has the whole one
 (SPEC-0014, P12; SPEC-0016, P7). A piece of a refused address that the error
 quotes after it, as a port, reads "(not shown)".
 
+The details of an ExtensionConfig, its list and its search never show the path
+of a service, the user, the password, the path, the query or the fragment of a
+URL, the CA bundle or the value of a setting: whether a path and a bundle are
+set, the host, the port and the keys of the settings stand in their place, as
+the maintainer decided on 2026-12-25. One module,
+`src/common/parsers/extension-config.ts`, reads the two fields that hold them,
+and the check of Safety fails on any other that names them (SPEC-0015, P14). The
+message of its `Discovered` can repeat the URL that the controller called: it
+has each address cut as that of a kind of the operator, by the same function in
+the same place, and what that cut can still let through is what SPEC-0014, P12
+says of it, a part of a user or of a password written in a form that hides where
+the address ends. Its annotations are in a row of their own, as those of a
+ClusterClass, above, since the one that `kubectl apply` leaves copies all of
+these. The Secret of the CA is a name, never a link and never read. The details
+of the host, which the extension cannot change, still show the object whole.
+
 Of the spec of an object of the Cluster API Operator, the details of a provider
 show the settings of a closed list alone. The value of an argument and of an
 environment variable, a patch and its target, the address or the selector that
@@ -3086,3 +3187,4 @@ day (SPEC-0016, P10).
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfig that a Machine or a MachinePool names is a button that opens its node in the tree of their Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                            | The list of the kind returns join tokens in clear, and the details of the host hold its edit, its delete and its whole content: the tree is the one view that lists it, as the maintainer decided on 2026-12-08, until SPEC-0014 gives the kind a page of its own                                                                                                  | SPEC-0010, P11                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfigTemplate that a MachineDeployment names is a button that opens its node in the tree of its Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                             | The list of the kind returns, in clear, the content of the files that the spec of each holds, and a page would list it over every namespace of the filter to draw one link: the tree, which reads it in the namespace of one Cluster, is the one view that lists it, until SPEC-0014 gives the kind a view                                                         | SPEC-0009, P12                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ClusterClass of a row of the page of the Clusters is a button that opens the details of that class, shown with no read of the class, so also for one that does not exist, which the details then say                                                                                         | A Cluster can name a class of a namespace that the filter does not select, which the page does not read: by the directive the reference would be text there, with no way from the Cluster to its class                                                                                                                                                             | SPEC-0012, P9                                |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ExtensionConfig that the upgrade plan of a ClusterClass names is a button that opens the details of that extension, shown with no read of it, so also for one that does not exist, which the details then say                                                                                | The kind has no namespace: to read it for one link, every view of a ClusterClass would need a permission over the whole cluster, and a class names it by a free text that nothing checks                                                                                                                                                                           | SPEC-0015, P13                               |

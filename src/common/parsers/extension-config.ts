@@ -9,6 +9,7 @@
 // a query, a fragment or a byte of a bundle.
 
 import { fieldOf, readCount, readFields, readText, UNREADABLE } from "../status/fields";
+import { hostCanBeUser } from "../status/shown-message";
 
 import type { Fields, Unreadable } from "../status/fields";
 import type { KubeObjectData } from "../status/types";
@@ -32,7 +33,8 @@ export type ExtensionEndpoint =
     }
   // A URL that parses and has a host.
   | { readonly form: "url"; readonly host: string; readonly port: number | undefined; readonly pathSet: boolean }
-  // A URL that does not parse, or that has no host: nothing of it is answered.
+  // A URL that does not parse, that has no host, or whose host can be a part of a user or of a password: nothing of it is
+  // answered.
   | { readonly form: "url-not-parsed" }
   // Neither of the two, or an object that cannot be read.
   | { readonly form: "none" };
@@ -45,10 +47,11 @@ const WRITTEN_HOST = /^[a-z][a-z\d+.-]*:\/\/[^/?#\\\s]+(?:[/?#]|$)/i;
 // What the answers read of a URL, and nothing else of it.
 type UrlRead = Readonly<Pick<URL, "protocol" | "hostname" | "port" | "pathname">>;
 
-// The URL that a text holds; undefined when it does not parse. The error of the parser quotes the text, so nothing
-// takes it.
+// The URL that a text holds; undefined when it does not parse, and when an `@` after its authority tells that its host
+// can be a part of a user or of a password, as `admin` in `https://admin:12/34@host`: the message of `Discovered` shows
+// the scheme alone of that same URL (SPEC-0014, P12). The error of the parser quotes the text, so nothing takes it.
 function urlOf(text: string): UrlRead | undefined {
-  if (!WRITTEN_HOST.test(text)) return undefined;
+  if (!WRITTEN_HOST.test(text) || hostCanBeUser(text.slice(text.indexOf("//") + 2))) return undefined;
   try {
     return new URL(text);
   } catch {

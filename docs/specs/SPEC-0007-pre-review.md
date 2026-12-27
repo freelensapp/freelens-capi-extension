@@ -5203,6 +5203,14 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   - The walk runs with no object of the Cluster API Operator, whose states are in the screenshots of the session of the
     providers, `integration/__tests__/providers.tests.ts`, which the command of the pass does not run.
   - The seconds of an entry of the two places are estimates, until a full run in CI measures them.
+- Amended by SPEC-0015, in its fourth pull request, as its "Changes to the approved specs" says, for P10:
+  `data-capi-opens` has one word more, `runtime-extension:<name>`, on the handler of the upgrade plan of a ClusterClass
+  that names an ExtensionConfig: the page `runtime-extensions`, its parameter `details` at the name, no other parameter,
+  the title "ExtensionConfig: <name>". The link shows with no read of its target, so the walk takes one state of what
+  this word opened as no problem: "ExtensionConfig <name> not found", of the name of the word. The class `topology-full`
+  of the fixtures names an extension that is not there, and any other state, or a second one, still fails.
+- The page of SPEC-0015 for the runtime extensions, its entry of the sidebar and its panel in the details of the host
+  are listed as pending too (`PENDING_VIEWS`), until the pull request of its sessions, the fifth.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

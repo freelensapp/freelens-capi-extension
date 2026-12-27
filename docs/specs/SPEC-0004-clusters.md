@@ -3520,3 +3520,20 @@ No question is open.
   Cluster. No view of a Cluster reads the kind, so the door has no count and is
   always there (SPEC-0013, P12). The MachineDrainRules are no kind of the context
   of the model.
+- Amended by SPEC-0015, in its fourth pull request:
+  - for P18, as its "Changes to the approved specs" says: the ExtensionConfig
+    that the upgrade plan of a ClusterClass names is a link with no read of its
+    target, in the details of the class wherever they open, when the text of the
+    class is two DNS labels joined by a dot. The details that it opens say when
+    there is no such ExtensionConfig (SPEC-0015, P13);
+  - for P19 and P25, as "What the views read" there says: a kind with no
+    namespace is one load and one watch of the whole cluster, whatever the
+    filter selects. It counts one watch in the budget of its page, however many
+    namespaces are selected; a change of the filter neither unloads it nor makes
+    it wait; and it is Refused or Failed, never Partial. The words of its
+    refusal and of its notices name no namespace;
+  - for P31: the panel of an ExtensionConfig in the details of the host, with no
+    page of the kind mounted that follows both kinds, reads the ExtensionConfigs and the ClusterClasses
+    through stores of its own, the first over the whole cluster and the second
+    in the namespaces of the filter, where every other panel reads one
+    namespace.

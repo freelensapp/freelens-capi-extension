@@ -27,7 +27,8 @@ export const FIXTURES_FOLDER = "integration/fixtures";
 
 // The kinds of a fixture, each at the version that the extension requests, as kubectl names them: those of
 // the core, of the kubeadm providers, of the development provider and of the inventory of clusterctl. The
-// Secrets and the ConfigMaps of a state are not among them, and neither are the kinds without a namespace.
+// Secrets and the ConfigMaps of a state are not among them, and neither are the kinds without a namespace, whose one
+// file is `EXTENSION_CONFIGS_FILE`.
 export const FIXTURE_RESOURCES = [
   "clusters.v1beta2.cluster.x-k8s.io",
   "clusterclasses.v1beta2.cluster.x-k8s.io",
@@ -82,6 +83,13 @@ export const OPERATOR_RESOURCES = [
   "ipamproviders.v1alpha2.operator.cluster.x-k8s.io",
   "runtimeextensionproviders.v1alpha2.operator.cluster.x-k8s.io",
 ] as const;
+
+// The ExtensionConfigs of the fixtures, a kind without a namespace (SPEC-0015, P15): one file beside the folders of the
+// sets, no state of its own, which the scripts apply, check and remove with the state whose namespace its objects name;
+// and the resource of the kind, as kubectl names it.
+export const EXTENSION_CONFIGS_FILE = "extension-configs.yaml";
+export const EXTENSION_CONFIGS_STATE = "ip-addresses";
+export const EXTENSION_CONFIG_RESOURCE = "extensionconfigs.v1beta2.runtime.cluster.x-k8s.io";
 
 // The clusters of the scripts that a read of a namespace names its kinds on.
 export type ScriptsCluster = "real project" | "captures" | "definitions";
@@ -737,6 +745,39 @@ export function roundTripDifferences(expected: readonly KubeObject[], actual: re
   return found;
 }
 
+// The same for the ExtensionConfigs of the fixtures. A capture leaves out the annotation where kubectl keeps the last
+// configuration that it applied, and one of these must keep it, with the marked texts of its manifest: it is compared here
+// on its own, as the API server gave it, and a difference is said with neither of the two texts (SPEC-0015, P15).
+export function extensionConfigDifferences(
+  expected: readonly KubeObject[],
+  readBack: readonly KubeObject[],
+  seconds: number,
+): string[] {
+  const read = new Map(readBack.map((object) => [objectKey(object), object]));
+  const withoutLastApplied = (object: KubeObject): KubeObject => {
+    const copy = structuredClone(object);
+
+    delete copy.metadata.annotations?.[LAST_APPLIED];
+    if (copy.metadata.annotations && !Object.keys(copy.metadata.annotations).length) delete copy.metadata.annotations;
+    return copy;
+  };
+
+  return [
+    ...roundTripDifferences(
+      expected.map(withoutLastApplied),
+      readBack.map((object) => cleanObject(object, seconds).object),
+    ),
+    ...expected.flatMap((object) => {
+      const back = read.get(objectKey(object));
+
+      return back === undefined ||
+        back.metadata.annotations?.[LAST_APPLIED] === object.metadata.annotations?.[LAST_APPLIED]
+        ? []
+        : [`${objectKey(object)}.metadata.annotations.${LAST_APPLIED}: differs`];
+    }),
+  ];
+}
+
 // A fixture set that failed its check: its name, and all that went wrong, its differences and its removal, so that a set
 // is one entry however many failures it has.
 export interface SetFailure {
@@ -775,12 +816,11 @@ export function fixtureFiles(objects: readonly KubeObject[]): Map<string, string
   );
 }
 
-// The objects of a fixture set, from the YAML files of its folder.
-export function readFixtureSet(folder: string): KubeObject[] {
-  const objects = readdirSync(folder)
-    .filter((file) => file.endsWith(".yaml") && !file.startsWith("."))
-    .sort()
-    .flatMap((file) => parseDocuments(readFileSync(join(folder, file), "utf8")) as unknown as KubeObject[]);
+// The objects of the YAML files of a folder, each with what tells it from the others.
+function readObjects(folder: string, files: readonly string[]): KubeObject[] {
+  const objects = files.flatMap(
+    (file) => parseDocuments(readFileSync(join(folder, file), "utf8")) as unknown as KubeObject[],
+  );
 
   for (const object of objects) {
     ensure(
@@ -789,6 +829,34 @@ export function readFixtureSet(folder: string): KubeObject[] {
         isRecord(object.metadata) &&
         typeof object.metadata.name === "string",
       `An object of ${folder} has no apiVersion, kind or name`,
+    );
+  }
+  return objects;
+}
+
+// The objects of a fixture set, from the YAML files of its folder.
+export function readFixtureSet(folder: string): KubeObject[] {
+  return readObjects(
+    folder,
+    readdirSync(folder)
+      .filter((file) => file.endsWith(".yaml") && !file.startsWith("."))
+      .sort(),
+  );
+}
+
+// The ExtensionConfigs of the fixtures, from their file in the folder of the sets. An object of another kind, or one that
+// names a namespace, is refused: the scripts remove by their names what this file holds, over the whole cluster.
+export function readExtensionConfigs(folder: string): KubeObject[] {
+  const objects = readObjects(folder, [EXTENSION_CONFIGS_FILE]);
+
+  for (const object of objects) {
+    ensure(
+      object.kind === "ExtensionConfig" && groupOf(object.apiVersion) === "runtime.cluster.x-k8s.io",
+      `${objectKey(object)} of ${EXTENSION_CONFIGS_FILE} is no ExtensionConfig`,
+    );
+    ensure(
+      object.metadata.namespace === undefined,
+      `${objectKey(object)} of ${EXTENSION_CONFIGS_FILE} names a namespace, which an ExtensionConfig does not have`,
     );
   }
   return objects;

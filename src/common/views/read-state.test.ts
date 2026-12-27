@@ -20,12 +20,14 @@ import {
   pastBudgetNotice,
   permissionOf,
   reduceReads,
+  refusalLine,
   refusedPermissionOf,
   servedClustersNotices,
   TIME,
   TREE_EVENTS_NOTICE,
   treeNotices,
   WATCH_BUDGET,
+  WHOLE_CLUSTER,
   withinBudget,
 } from "./read-state";
 
@@ -2763,6 +2765,163 @@ describe("the notices of the page of the IP addresses (SPEC-0015, The states tha
     }
     expect(permissionOf(context[2])).toBe("get, list and watch on ipaddresses of ipam.cluster.x-k8s.io");
     expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
+describe("a kind that has no namespace, the ExtensionConfigs (SPEC-0015, What the views read)", () => {
+  const RUNTIME = "runtime.cluster.x-k8s.io";
+  const EXTENSIONS = `/apis/${RUNTIME}/v1beta2/extensionconfigs`;
+  const CLASSES = "/apis/cluster.x-k8s.io/v1beta2/clusterclasses";
+  const extensions: KindDescriptor & { key: string } = {
+    key: EXTENSIONS,
+    kind: "ExtensionConfig",
+    noun: "ExtensionConfigs",
+    resource: "extensionconfigs",
+    group: RUNTIME,
+    feeds: "rows",
+    scope: "cluster",
+  };
+  const classes: KindDescriptor & { key: string } = {
+    key: CLASSES,
+    kind: "ClusterClass",
+    noun: "ClusterClasses",
+    resource: "clusterclasses",
+    group: "cluster.x-k8s.io",
+    feeds: "extension-classes",
+  };
+  const PERMISSION = "get, list and watch on extensionconfigs of runtime.cluster.x-k8s.io";
+  const started: ReadEvent = { type: "load-started", kind: EXTENSIONS, id: 1, namespaces: [WHOLE_CLUSTER] };
+  const stateIn = (state: ReadsState) => namespaceRead(state, EXTENSIONS, WHOLE_CLUSTER).state;
+
+  it("waits for its load, and is loaded once that load ended, under the filter that stands", () => {
+    expect(stateIn(run([FILTER_AB]))).toBe("pending");
+    expect(stateIn(run([FILTER_AB, started]))).toBe("pending");
+
+    const loaded = run([FILTER_AB, ...load(EXTENSIONS, 1, [WHOLE_CLUSTER])]);
+
+    expect(stateIn(loaded)).toBe("read");
+    expect(isLoaded(loaded, EXTENSIONS, WHOLE_CLUSTER)).toBe(true);
+    expect(listOutcome(loaded, EXTENSIONS)).toEqual({ state: "read" });
+    expect(isListReady(loaded, EXTENSIONS, 0)).toBe(true);
+    expect(isNotFollowed(loaded, EXTENSIONS)).toBe(false);
+  });
+
+  it("stays loaded whatever the filter then selects, no namespace among it, where the namespaces of a kind that has one leave", () => {
+    const loaded = run([FILTER_AB, ...load(EXTENSIONS, 1, [WHOLE_CLUSTER]), ...load(CLASSES, 2, ["a", "b"])]);
+
+    for (const namespaces of [["c"], [], ["a", "b", "c"]]) {
+      const changed = run([{ type: "filter-changed", namespaces, selectedAll: namespaces.length === 3 }], loaded);
+
+      expect(stateIn(changed)).toBe("read");
+      expect(isLoaded(changed, CLASSES, "a")).toBe(namespaces.includes("a"));
+    }
+    // A load that ends after the change is kept too.
+    expect(
+      stateIn(
+        run([
+          FILTER_AB,
+          started,
+          { type: "filter-changed", namespaces: ["c"], selectedAll: false },
+          ...load(EXTENSIONS, 1, [WHOLE_CLUSTER]).slice(1),
+        ]),
+      ),
+    ).toBe("read");
+  });
+
+  it("is refused whole by the one answer of its load, never in part, and says it with no namespace and no advice on the filter", () => {
+    const refused = run([FILTER_AB, ...load(EXTENSIONS, 1, [WHOLE_CLUSTER], [REFUSED_A])]);
+
+    expect(stateIn(refused)).toBe("held");
+    expect(listOutcome(refused, EXTENSIONS).state).toBe("restricted");
+    expect(refusedPermissionOf(refused, extensions)).toBe(PERMISSION);
+
+    const notices = listNotices(refused, extensions, [classes], 0);
+
+    expect(notices).toMatchObject({ overList: [], notCounted: true });
+    expect(notices.inPlaceOfRows).toEqual({
+      id: "list:restricted",
+      tone: "warning",
+      title: "You may not list the ExtensionConfigs of this cluster",
+      messages: [REFUSED_A.message],
+      lines: [`Listing them takes ${PERMISSION}, over the whole cluster.`],
+      at: undefined,
+    });
+    expect(stateIn(run([{ type: "filter-changed", namespaces: ["c"], selectedAll: false }], refused))).toBe("held");
+  });
+
+  it("fails whole by another answer, never in part, with its text alone", () => {
+    const failed = run([FILTER_AB, ...load(EXTENSIONS, 1, [WHOLE_CLUSTER], [FAILED])]);
+
+    expect(listNotices(failed, extensions, [], 0).inPlaceOfRows).toMatchObject({
+      id: "list:failed",
+      title: "The ExtensionConfigs could not be read",
+      messages: [FAILED.message],
+      lines: [],
+    });
+  });
+
+  it("says a refresh that was refused, over the rows that it keeps, with the permission over the whole cluster", () => {
+    const refreshed = run([
+      FILTER_AB,
+      ...load(EXTENSIONS, 1, [WHOLE_CLUSTER]),
+      { type: "refresh-failed", kind: EXTENSIONS, failure: REFUSED_A, at: 2_000 },
+    ]);
+
+    expect(stateIn(refreshed)).toBe("held");
+    expect(listNotices(refreshed, extensions, [], 3).overList).toMatchObject([
+      { id: "list:refresh", at: 2_000, lines: [`Listing them takes ${PERMISSION}, over the whole cluster.`] },
+    ]);
+    expect(refusalLine(extensions, [REFUSED_A])).toEqual([`Reading them takes ${PERMISSION}, over the whole cluster.`]);
+    expect(refusalLine(classes, [REFUSED_A])).toEqual([
+      "Reading them takes get, list and watch on clusterclasses of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    ]);
+  });
+
+  it("says of its ClusterClasses held back what the details then leave out, over its rows", () => {
+    const state = run([
+      FILTER_AB,
+      ...load(EXTENSIONS, 1, [WHOLE_CLUSTER]),
+      ...load(CLASSES, 2, ["a", "b"], [REFUSED_B]),
+    ]);
+
+    expect(listNotices(state, extensions, [classes], 2)).toMatchObject({
+      inPlaceOfRows: undefined,
+      overList: [
+        {
+          id: "kind:ClusterClass",
+          title: "The ClusterClasses could not all be read",
+          lines: [
+            "Reading them takes get, list and watch on clusterclasses of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+            "Until they can be read, the details of an ExtensionConfig do not say which ClusterClasses of those namespaces name one of its handlers for their upgrade plan.",
+          ],
+        },
+      ],
+    });
+  });
+
+  // One watch over the whole cluster takes no part of the budget, so the numbers are those of the ClusterClasses alone.
+  it("takes no part in the numbers of the budget of the watches of its page (SPEC-0004, P19)", () => {
+    const many = Array.from({ length: WATCH_BUDGET + 10 }, (_, index) => `ns-${index}`);
+    const read = (kind: string, id: number) => load(kind, id, many, [], { pastBudget: true, followed: false });
+    const filter: ReadEvent = { type: "filter-changed", namespaces: many, selectedAll: false };
+    const linesOf = (kinds: (KindDescriptor & { key: string })[], events: ReadEvent[]) =>
+      pastBudgetNotice(run([filter, ...load(EXTENSIONS, 1, [WHOLE_CLUSTER]), ...events]), [
+        extensions,
+        ...kinds,
+      ])?.lines.slice(1);
+
+    expect(linesOf([classes], read(CLASSES, 2))).toEqual([
+      `Freelens watches each kind in each namespace selected: 1 kind in ${many.length} namespaces takes more watches than one page may hold open.`,
+      `Select ${WATCH_BUDGET} namespaces or fewer to have every kind followed.`,
+    ]);
+    expect(linesOf([classes, machines], [...read(CLASSES, 2), ...read(MACHINES, 3)])).toEqual([
+      `Freelens watches each kind in each namespace selected: 2 kinds in ${many.length} namespaces take more watches than one page may hold open.`,
+      `Select ${WATCH_BUDGET / 2} namespaces or fewer to have every kind followed.`,
+    ]);
+  });
+
+  it("leaves a namespace that the filter does not select outside for a kind that has one", () => {
+    expect(namespaceRead(run([FILTER_AB]), CLASSES, "c").state).toBe("outside");
   });
 });
 

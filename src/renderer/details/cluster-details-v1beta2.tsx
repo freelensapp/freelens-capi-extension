@@ -210,6 +210,9 @@ export interface ViewHost {
   // Opens the details of a ClusterClass on the page of the ClusterClasses, through its parameter `details` (SPEC-0012,
   // P9).
   readonly openClusterClass: (namespace: string, name: string) => void;
+  // Opens the details of an ExtensionConfig, by its name, on the page of the runtime extensions, through its parameter
+  // `details` (SPEC-0015, P13).
+  readonly openExtensionConfig: (name: string) => void;
   // Opens the details of a provider on the page of the providers, by its manifest label, through its parameter `details`,
   // and the page of a kind with no parameter (SPEC-0016, P14).
   readonly openProvider: (label: string) => void;
@@ -235,6 +238,7 @@ export function viewHostOf({
   openDrainRuleMachines,
   openClustersOfClass,
   openClusterClass,
+  openExtensionConfig,
   openProvider,
   openPage,
 }: ViewHost): ViewHost {
@@ -256,6 +260,7 @@ export function viewHostOf({
     openDrainRuleMachines,
     openClustersOfClass,
     openClusterClass,
+    openExtensionConfig,
     openProvider,
     openPage,
   };
@@ -296,6 +301,8 @@ export type Opens =
   // the class (SPEC-0012, P4, P9).
   | `cluster-class:${string}`
   | `class:${string}`
+  // The details of an ExtensionConfig, with its name (SPEC-0015, P13).
+  | `runtime-extension:${string}`
   // The details of a provider, with its manifest label, and the page of a kind with no parameter, with its id
   // (SPEC-0016, P14).
   | `provider:${string}`
@@ -354,6 +361,9 @@ export interface MessageLinks {
   // How the cause Controller not available opens the details of its provider (SPEC-0016, P14), in the tree too, since a
   // provider is no node of one; with none, the cause has no link. `provider-door.test.tsx` finds a view that forgets it.
   readonly openProvider?: (label: string) => void;
+  // How "Upgrade plan from" of a ClusterClass opens the details of its ExtensionConfig (SPEC-0015, P13), in the tree
+  // too, since an ExtensionConfig is no node of one; with none, it is text.
+  readonly openExtensionConfig?: (name: string) => void;
 }
 
 // The lines of a message as the project wrote them, each with its bullet, nested as the parser gives them, and the
@@ -1992,6 +2002,10 @@ export interface ViewKindWords {
   // that are not the happy one").
   readonly notFoundIn?: (namespace: string) => string;
   readonly notRead?: string;
+  // The words of a kind that has no namespace, which is read over the whole cluster: that no object of a name is there,
+  // and no namespace in the words of a read that was refused or that failed (SPEC-0015, P13, "The states that are not
+  // the happy one").
+  readonly wholeCluster?: { readonly notFound: (name: string) => string };
 }
 
 const CLUSTER_VIEW: ViewKindWords = { kind: "Cluster", plural: "Clusters", permission: CLUSTERS_PERMISSION };
@@ -2011,20 +2025,35 @@ export function ViewState({ namespace, name, view, of = CLUSTER_VIEW }: ViewStat
   if (view.state === "not-found") {
     return (
       <div className={styles.state} role="status" data-testid="capi-details-not-found">
-        {of.notFoundIn?.(namespace) ??
+        {of.wholeCluster?.notFound(name) ??
+          of.notFoundIn?.(namespace) ??
           `No ${of.kind} ${detailsAddressOf(namespace, name)} is in the namespace ${namespace}, which was read.`}
       </div>
     );
   }
+
+  const whole = of.wholeCluster !== undefined;
+
   return (
     <div className={styles.state} role="status" data-testid="capi-details-not-read">
       {of.notRead === undefined ? null : <div>{of.notRead}</div>}
       {view.refused && view.refresh === undefined ? (
-        <div>{`The namespace ${namespace} cannot be read: you may not list its ${of.plural}.`}</div>
+        <div>
+          {whole
+            ? `The ${of.plural} cannot be read: you may not list them.`
+            : `The namespace ${namespace} cannot be read: you may not list its ${of.plural}.`}
+        </div>
       ) : (
-        <HoldWords noun={`${of.plural} of the namespace ${namespace}`} load={view.load} refresh={view.refresh} />
+        <HoldWords
+          noun={whole ? of.plural : `${of.plural} of the namespace ${namespace}`}
+          load={view.load}
+          refresh={view.refresh}
+        />
       )}
-      <FailureMessages holds={view} permission={`${of.permission}, in that namespace or over the whole cluster`} />
+      <FailureMessages
+        holds={view}
+        permission={`${of.permission}, ${whole ? "" : "in that namespace or "}over the whole cluster`}
+      />
     </div>
   );
 }

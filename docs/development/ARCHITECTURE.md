@@ -319,9 +319,9 @@ else:
   deletion and the conditions, and no field of the spec (SPEC-0015, "What the
   views read", P4, P5, P8, P9; `ipAddressPageKinds` of
   `src/renderer/reads/page-stores.ts`). A pool of a kind with no namespace is a
-  link by its definition alone and is not read, until the fourth pull request of
-  SPEC-0015 brings the reads of such kinds, and a kind of Cluster API, which is
-  no pool, is not read for a claim that names it as one. Of the object that
+  link by its definition alone and is not read, though a page can read such a
+  kind (below): the page and the panel of the ExtensionConfigs alone do. A kind of Cluster
+  API, which is no pool, is not read for a claim that names it as one. Of the object that
   controls a claim it reads the definition of the kind alone, for the link in
   the details, and no object (SPEC-0015, P7). The page lists no
   MachineHealthCheck, since no rule of the model of a claim reads one, and no
@@ -334,6 +334,29 @@ else:
   Machines and the pools that the claims and the addresses of that namespace
   name, with the same definitions, and no other kind (SPEC-0015, P7, "What the
   views read"; `src/renderer/reads/cluster-namespace-read.ts`);
+- for the page of the runtime extensions, through the stores of the host, the
+  ExtensionConfigs as the store of its list, a kind that has no namespace, over
+  the whole cluster whatever the filter selects, and, as its dependent store, in
+  the namespaces of the filter, the ClusterClasses, for the one field that names
+  a handler for their upgrade plan (SPEC-0015, "What the views read", P11;
+  `extensionConfigPageKinds` of `src/renderer/reads/page-stores.ts`). The
+  namespaces that the selector of an extension matches come from the store of
+  the namespaces of the host, with their labels, which the host loads itself and
+  the extension never does (`src/renderer/reads/host-namespaces.ts`); where that
+  store holds no label, the view says that it cannot tell which match. The page
+  reads no Secret, whose name an annotation can hold, and no Service, and no
+  definition of a kind of a provider. It holds the read of the providers as the
+  page of the Clusters does (SPEC-0006, P20);
+- for the panel of an ExtensionConfig in the details of the host, where that
+  page is not mounted or does not follow one of the two kinds (SPEC-0004, P19,
+  P34), the same two in the same places, through two stores of
+  the extension's own, never registered, under a `PageReads`, as the page of
+  the providers has them (SPEC-0015, "What the views read";
+  `src/renderer/reads/extension-configs-read.ts`). A change of the filter reads
+  the ClusterClasses again, and not the ExtensionConfigs. The endpoint and the
+  settings of an extension come from one module,
+  `src/common/parsers/extension-config.ts`, which answers no value that a view
+  may not show (SPEC-0015, P14);
 - for the page of the providers, whose rows are no objects of a kind but the
   providers themselves, from the definitions and from the read of the providers
   with its inventory, which it holds as the overview does (SPEC-0016, P1, P13):
@@ -510,6 +533,11 @@ kubeconfig actions, which hand it only to the user who asked.
   rows the kinds that it reads give a number alone (SPEC-0016, P11): a page
   takes its adapters from the one and its notices from the
   other, and decides nothing itself (SPEC-0004, P19, "Notes and deviations").
+  The store of a kind that has no namespace is one load and one watch of the
+  whole cluster, whatever the filter selects, which the host always follows: the
+  state holds it under the namespace "", which a change of the filter neither
+  unloads nor makes wait, so it is loading, read, refused or failed, and never
+  read in part (`scope` of `KindDescriptor`; SPEC-0015, "What the views read").
   The page of the tree of a Cluster has no budget and needs none: each of its
   stores, that of its Warning events among them, reads one namespace, with one
   watch.

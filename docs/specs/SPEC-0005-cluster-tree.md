@@ -4266,3 +4266,15 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     details;
   - for P12, a definition of a pool that cannot be read makes no node and no
     notice over the tree, since no row rests on it: the section Pool says why.
+- Amended by SPEC-0015, in its fourth pull request, as its "Changes to the
+  approved specs" says:
+  - for P20, the details of an ExtensionConfig show its annotations by the same
+    rule, in a row of their own and that of `kubectl apply` by its presence
+    alone, since it copies the URL, the bundle and the settings (SPEC-0015, P11,
+    P14). The kind is still no node of the tree: the rule holds on its page, and
+    the panel in the details of the host has no metadata of the extension;
+  - for P17, decided while implementing under the delegation for M2, and not by
+    the maintainer: in the details of the node of a ClusterClass, the handler of
+    its upgrade plan is a link that leaves the tree for the details of its
+    ExtensionConfig, which is no node of a tree, as the link to a provider does
+    (SPEC-0015, P13).

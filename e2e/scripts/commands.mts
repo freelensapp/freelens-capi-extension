@@ -61,6 +61,9 @@ import {
   cleanObject,
   creationLevels,
   differences,
+  EXTENSION_CONFIG_RESOURCE,
+  EXTENSION_CONFIGS_STATE,
+  extensionConfigDifferences,
   FIXTURE_FINALIZER,
   FIXTURES_FOLDER,
   fileOf,
@@ -69,6 +72,7 @@ import {
   inNameOrder,
   objectKey,
   printedObjects,
+  readExtensionConfigs,
   readFixtureSet,
   roundTripDifferences,
   secondsBetween,
@@ -2171,8 +2175,61 @@ function removeNamespaceObjects(run: TierKubectl, namespace: string): void {
   run(["delete", "namespace", namespace, "--wait", "--timeout", "300s"], { timeout: 6 * 60_000 });
 }
 
-// Removes the fixtures of a state from the cluster of the definitions.
+// Removes the ExtensionConfigs of the fixtures, by their names and never by their kind alone: another ExtensionConfig of
+// the cluster is not of the scripts. They have no namespace that would take them with it (SPEC-0015, P15).
+export function removeExtensionConfigs(run: TierKubectl, objects: readonly KubeObject[]): void {
+  run([
+    ...["delete", EXTENSION_CONFIG_RESOURCE, ...objects.map((object) => object.metadata.name)],
+    ...["--ignore-not-found", "--wait", "--timeout", "60s"],
+  ]);
+}
+
+// Applies the ExtensionConfigs of the fixtures in place of those that an earlier run left, their times moved to the
+// moment of the run: the objects, then the status of each one through its subresource. `kubectl create` writes the last
+// applied configuration of an object that comes with one again, from the object, with the text that `kubectl apply` gives
+// it, which the file holds.
+export function applyExtensionConfigs(run: TierKubectl, objects: readonly KubeObject[], runAt: string): void {
+  const plans = objects.map((object) => applyPlan(object, secondsBetween(CAPTURE_TIME, runAt)));
+
+  for (const plan of plans) {
+    ensure(!plan.deleting, `${plan.key} is being deleted, which the scripts cannot give an ExtensionConfig`);
+  }
+  removeExtensionConfigs(run, objects);
+
+  const created = new Map(
+    printedObjects(
+      run(["create", "--output", "json", "--filename", "-"], { input: list(plans.map((plan) => plan.create)) }),
+    ).map((object) => [objectKey(object), object]),
+  );
+  const statuses = plans
+    .filter((plan) => plan.status)
+    .map((plan) => ({ ...created.get(plan.key), status: plan.status }));
+
+  if (statuses.length) {
+    run(["replace", "--subresource", "status", "--output", "name", "--filename", "-"], { input: list(statuses) });
+  }
+}
+
+// The differences between the ExtensionConfigs of the fixtures and those of the cluster, read by their names.
+export function checkExtensionConfigs(run: TierKubectl, objects: readonly KubeObject[], runAt: string): string[] {
+  const text = run([
+    ...["get", EXTENSION_CONFIG_RESOURCE, ...objects.map((object) => object.metadata.name)],
+    ...["--ignore-not-found", "--output", "json"],
+  ]);
+
+  return extensionConfigDifferences(objects, printedObjects(text), secondsBetween(runAt, CAPTURE_TIME));
+}
+
+// The ExtensionConfigs that go with a state, those of the fixtures with the state that they name, none with another.
+function extensionConfigsOf(state: SetState): KubeObject[] {
+  return state.name === EXTENSION_CONFIGS_STATE ? readExtensionConfigs(join(ROOT, FIXTURES_FOLDER)) : [];
+}
+
+// Removes the fixtures of a state from the cluster of the definitions, with the ExtensionConfigs that go with it.
 function removeFixtures(state: SetState): void {
+  const extensions = extensionConfigsOf(state);
+
+  if (extensions.length) removeExtensionConfigs(definitions, extensions);
   removeNamespaceObjects(definitions, state.namespace);
 }
 
@@ -2247,10 +2304,17 @@ function applyObjectsTo(run: TierKubectl, namespace: string, objects: readonly K
   return runAt;
 }
 
-// Applies the fixtures of a state to the cluster of the definitions, in place of those it has, and returns the
-// moment of the run, to which their times move.
+// Applies the fixtures of a state to the cluster of the definitions, in place of those it has, with the ExtensionConfigs
+// that go with it once its namespace is there, and returns the moment of the run, to which their times move.
 function applyFixtures(state: SetState): string {
-  return applyObjectsTo(definitions, state.namespace, readFixtureSet(folderOf(state)), state.name);
+  const runAt = applyObjectsTo(definitions, state.namespace, readFixtureSet(folderOf(state)), state.name);
+  const extensions = extensionConfigsOf(state);
+
+  if (extensions.length) {
+    applyExtensionConfigs(definitions, extensions, runAt);
+    console.log(`Applied the ${extensions.length} ExtensionConfigs of the fixtures to ${DEFINITIONS.context}`);
+  }
+  return runAt;
 }
 
 // The namespace of the second identity of the restricted session in Freelens, which holds its ServiceAccount
@@ -2319,7 +2383,11 @@ function fixturesCheck(states: readonly SetState[]): void {
       const read = readNamespace(definitions, state.namespace, DEFINITIONS_RESOURCES).map(
         (object) => cleanObject(object, secondsBetween(runAt, CAPTURE_TIME)).object,
       );
-      const found = roundTripDifferences(readFixtureSet(folderOf(state)), read);
+      const extensions = extensionConfigsOf(state);
+      const found = [
+        ...roundTripDifferences(readFixtureSet(folderOf(state)), read),
+        ...(extensions.length ? checkExtensionConfigs(definitions, extensions, runAt) : []),
+      ];
 
       if (found.length) problems.push(...found);
       else console.log(`${state.name}: every object reads back as its file`);

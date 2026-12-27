@@ -1,0 +1,255 @@
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  annotations:
+    runtime.cluster.x-k8s.io/inject-ca-from-secret: freelens-capi-ip-addresses/extension-ca
+  creationTimestamp: "2025-12-31T23:40:00Z"
+  name: ca-pending
+spec:
+  clientConfig:
+    service:
+      name: ca-pending
+      namespace: freelens-capi-ip-addresses
+      port: 443
+  namespaceSelector: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:40:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+---
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:20:00Z"
+  name: discovered
+spec:
+  clientConfig:
+    service:
+      name: discovered
+      namespace: freelens-capi-ip-addresses
+      path: /never-shown-path
+      port: 443
+  namespaceSelector: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:20:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Discovered
+    status: "True"
+    type: Discovered
+  - lastTransitionTime: "2025-12-31T23:20:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:20:02Z"
+        status: "True"
+        type: Discovered
+  handlers:
+  - failurePolicy: Fail
+    name: plan.discovered
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: GenerateUpgradePlan
+    timeoutSeconds: 10
+  - failurePolicy: Fail
+    name: create.discovered
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: BeforeClusterCreate
+    timeoutSeconds: 10
+  - failurePolicy: Fail
+    name: patch.discovered
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: GeneratePatches
+    timeoutSeconds: 10
+  - failurePolicy: Fail
+    name: update.discovered
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: UpdateMachine
+---
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:55:00Z"
+  name: never
+spec:
+  clientConfig:
+    service:
+      name: never
+      namespace: freelens-capi-ip-addresses
+      port: 443
+  namespaceSelector: {}
+---
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"runtime.cluster.x-k8s.io/v1beta2","kind":"ExtensionConfig","metadata":{"annotations":{},"name":"not-discovered"},"spec":{"clientConfig":{"url":"https://never-shown-user:never-shown-password@extensions.example:9443/never-shown-path?never-shown-query=1"},"namespaceSelector":{}}}
+  creationTimestamp: "2025-12-31T23:15:00Z"
+  name: not-discovered
+spec:
+  clientConfig:
+    url: https://never-shown-user:never-shown-password@extensions.example:9443/never-shown-path?never-shown-query=1
+  namespaceSelector: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:00Z"
+    message: |-
+      Error in discovery: failed to discover extension "not-discovered": http call failed: Post "https://never-shown-user:***@extensions.example:9443/never-shown-path/hooks.runtime.cluster.x-k8s.io/v1alpha1/discovery?never-shown-query=1&timeout=10s": dial tcp: lookup extensions.example on 10.96.0.10:53: no such host
+    observedGeneration: 1
+    reason: NotDiscovered
+    status: "False"
+    type: Discovered
+  - lastTransitionTime: "2025-12-31T23:15:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:00Z"
+        message: |-
+          Error in discovery: failed to discover extension "not-discovered": http call failed: Post "https://never-shown-user:***@extensions.example:9443/never-shown-path/hooks.runtime.cluster.x-k8s.io/v1alpha1/discovery?never-shown-query=1&timeout=10s": dial tcp: lookup extensions.example on 10.96.0.10:53: no such host
+        reason: DiscoveryFailed
+        severity: Error
+        status: "False"
+        type: Discovered
+  handlers:
+  - failurePolicy: Ignore
+    name: before-delete.not-discovered
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: BeforeClusterDelete
+    timeoutSeconds: 5
+  - failurePolicy: Fail
+    name: can-update-set.not-discovered
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: CanUpdateMachineSet
+    timeoutSeconds: 10
+---
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/paused: ""
+    runtime.cluster.x-k8s.io/inject-ca-from-secret: freelens-capi-ip-addresses/extension-ca
+  creationTimestamp: "2025-12-31T23:30:00Z"
+  name: paused
+spec:
+  clientConfig:
+    service:
+      name: paused
+      namespace: freelens-capi-ip-addresses
+      port: 443
+  namespaceSelector: {}
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:30:00Z"
+    message: ExtensionConfig has the cluster.x-k8s.io/paused annotation
+    observedGeneration: 1
+    reason: Paused
+    status: "True"
+    type: Paused
+---
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:25:00Z"
+  name: selected
+spec:
+  clientConfig:
+    service:
+      name: selected
+      namespace: freelens-capi-ip-addresses
+      port: 443
+  namespaceSelector:
+    matchExpressions:
+    - key: kubernetes.io/metadata.name
+      operator: In
+      values:
+      - freelens-capi-ip-addresses
+      - freelens-capi-healthy
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:25:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Discovered
+    status: "True"
+    type: Discovered
+  - lastTransitionTime: "2025-12-31T23:25:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:25:02Z"
+        status: "True"
+        type: Discovered
+  handlers:
+  - failurePolicy: Fail
+    name: can-update.selected
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: CanUpdateMachine
+    timeoutSeconds: 10
+---
+apiVersion: runtime.cluster.x-k8s.io/v1beta2
+kind: ExtensionConfig
+metadata:
+  creationTimestamp: "2025-12-31T23:35:00Z"
+  name: with-settings
+spec:
+  clientConfig:
+    caBundle: bmV2ZXItc2hvd24tYnVuZGxl
+    url: https://settings.example
+  namespaceSelector: {}
+  settings:
+    logLevel: never-shown-level
+    registry: never-shown-registry
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:35:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: Discovered
+    status: "True"
+    type: Discovered
+  - lastTransitionTime: "2025-12-31T23:35:00Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:35:02Z"
+        status: "True"
+        type: Discovered
+  handlers:
+  - failurePolicy: Fail
+    name: validate.with-settings
+    requestHook:
+      apiVersion: hooks.runtime.cluster.x-k8s.io/v1alpha1
+      hook: ValidateTopology
+    timeoutSeconds: 10

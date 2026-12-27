@@ -29,6 +29,7 @@ export function viewHostOfMocks() {
     openDrainRuleMachines: vi.fn<ViewHost["openDrainRuleMachines"]>(),
     openClustersOfClass: vi.fn<ViewHost["openClustersOfClass"]>(),
     openClusterClass: vi.fn<ViewHost["openClusterClass"]>(),
+    openExtensionConfig: vi.fn<ViewHost["openExtensionConfig"]>(),
     openProvider: vi.fn<ViewHost["openProvider"]>(),
     openPage: vi.fn<ViewHost["openPage"]>(),
   } satisfies ViewHost;

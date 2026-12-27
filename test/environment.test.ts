@@ -35,11 +35,13 @@ import {
   workloadContainerIds,
 } from "../e2e/scripts/checks.mts";
 import {
+  applyExtensionConfigs,
   applyObjects,
   CAPTURE_LEAVES_OUT,
   COMMAND_NAMES,
   CommandFailure,
   captureNamespaces,
+  checkExtensionConfigs,
   completed,
   DOWN_WORKLOADS,
   IDENTITY_NAMESPACE,
@@ -52,6 +54,7 @@ import {
   providerDeployments,
   providersAgainstPins,
   removeCapture,
+  removeExtensionConfigs,
   removeObjects,
   TargetRefusal,
   TIER_RESOURCES,
@@ -77,6 +80,10 @@ import {
   cleanObject,
   creationLevels,
   DRAIN_TIME_WORDS,
+  EXTENSION_CONFIG_RESOURCE,
+  EXTENSION_CONFIGS_FILE,
+  EXTENSION_CONFIGS_STATE,
+  extensionConfigDifferences,
   FIXTURE_CHECKSUM,
   FIXTURE_FINALIZER,
   FIXTURE_RESOURCES,
@@ -94,6 +101,7 @@ import {
   OPERATOR_RESOURCES,
   PROBE_TIME_WORDS,
   REMEDIATION_TIME_WORDS,
+  readExtensionConfigs,
   readFixtureSet,
   roundTripDifferences,
   secondsBetween,
@@ -3688,6 +3696,290 @@ describe("the objects that a session applies to a namespace of its own", () => {
   });
 });
 
+describe("the ExtensionConfigs of the fixtures (SPEC-0015, P15)", () => {
+  const setsFolder = join(root, FIXTURES_FOLDER);
+  const LAST_APPLIED = "kubectl.kubernetes.io/last-applied-configuration";
+  const objects = readExtensionConfigs(setsFolder);
+  const names = objects.map((object) => object.metadata.name);
+  const named = (name: string) =>
+    structuredClone(objects.find((object) => object.metadata.name === name) as KubeObject);
+  // Ten minutes after the capture.
+  const RUN_AT = "2026-01-01T00:10:00Z";
+  // The text that `kubectl` writes in the annotation of an object: its manifest with no status and that annotation empty,
+  // the keys of every object in the order of their names, one line, and the end of the line.
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value !== null && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .sort(([left], [right]) => (left < right ? -1 : 1))
+              .map(([key, each]) => [key, sorted(each)]),
+          )
+        : value;
+  const lastAppliedOf = ({ apiVersion, kind, metadata, spec }: KubeObject) =>
+    `${JSON.stringify(sorted({ apiVersion, kind, metadata: { annotations: {}, name: metadata.name }, spec }))}\n`;
+
+  // A kubectl that keeps the ExtensionConfigs that it is given, as the API server does: it writes what a server adds, and
+  // the moment of the run in the creation, and drops the status of an object that is created.
+  function fakeCluster(held: readonly KubeObject[] = []) {
+    const stored = new Map(held.map((object) => [object.metadata.name, structuredClone(object)]));
+    const requests: string[][] = [];
+    const read = (input = "") => (JSON.parse(input) as { items: KubeObject[] }).items;
+    const print = (items: readonly KubeObject[]) => JSON.stringify({ apiVersion: "v1", kind: "List", items });
+
+    return {
+      stored,
+      requests,
+      run: (args: string[], options?: { input?: string }) => {
+        requests.push(args);
+        if (args[0] === "delete") {
+          for (const name of args.slice(2)) stored.delete(name);
+          return "";
+        }
+        if (args[0] === "create") {
+          const created = read(options?.input).map((object) => {
+            const { status: _status, ...rest } = object;
+
+            return {
+              ...rest,
+              metadata: {
+                ...object.metadata,
+                creationTimestamp: RUN_AT,
+                generation: 1,
+                resourceVersion: "1",
+                uid: `uid-${object.metadata.name}`,
+              },
+            } as KubeObject;
+          });
+
+          for (const object of created) stored.set(object.metadata.name, object);
+          return print(created);
+        }
+        if (args[0] === "replace") {
+          for (const object of read(options?.input)) {
+            const before = stored.get(object.metadata.name) as KubeObject;
+
+            // A status is written over the version that was read, or the server refuses it.
+            expect(object.metadata.resourceVersion).toBe(before.metadata.resourceVersion);
+            stored.set(object.metadata.name, { ...before, status: object.status });
+          }
+          return "";
+        }
+        if (args[0] === "get") {
+          return print(args.slice(2).flatMap((name) => stored.get(name) ?? []));
+        }
+        throw new Error(`No such request: ${args.join(" ")}`);
+      },
+    };
+  }
+
+  // A folder with a file of ExtensionConfigs of its own.
+  function folderWith(items: readonly KubeObject[]): string {
+    const folder = mkdtempSync(join(tmpdir(), "extension-configs-"));
+
+    writeFileSync(join(folder, EXTENSION_CONFIGS_FILE), stringifyDocuments(items as never));
+    return folder;
+  }
+
+  it("are seven, in one file beside the folders of the sets, written as the scripts write one, with no namespace and no generation, and go with a state of the sets", () => {
+    const text = readFileSync(join(setsFolder, EXTENSION_CONFIGS_FILE), "utf8");
+    const state = SET_STATES.find((each) => each.name === EXTENSION_CONFIGS_STATE);
+
+    expect(names).toEqual([
+      "ca-pending",
+      "discovered",
+      "never",
+      "not-discovered",
+      "paused",
+      "selected",
+      "with-settings",
+    ]);
+    expect(stringifyDocuments(parseDocuments(text))).toBe(text);
+    // The writer names a file after its kind: this one is named after the plural, and stands in no set.
+    expect([...fixtureFiles(objects).values()]).toEqual([text]);
+    for (const object of objects) {
+      expect(object.apiVersion).toBe("runtime.cluster.x-k8s.io/v1beta2");
+      expect(object.metadata.namespace).toBeUndefined();
+      expect(object.metadata.generation).toBeUndefined();
+      expect(applyPlan(object, 0)).toMatchObject({ changes: [], deleting: false });
+      expect(timesInsideText(object)).toEqual([]);
+      // Every service that they name is of the namespace of that state.
+      const { service } = (object.spec as { clientConfig: { service?: { namespace: string } } }).clientConfig;
+
+      if (service !== undefined) expect(service.namespace).toBe(state?.namespace);
+    }
+    expect(EXTENSION_CONFIG_RESOURCE).toBe("extensionconfigs.v1beta2.runtime.cluster.x-k8s.io");
+  });
+
+  it("hold each text that no view may show at its place, the bundle in the base64 of its field, and nothing else that a capture leaves out but the last applied configuration of one", () => {
+    const marked = (value: unknown, path = ""): string[] =>
+      typeof value === "string"
+        ? value.includes(MARK) || Buffer.from(value, "base64").toString("latin1").startsWith(MARK)
+          ? [path]
+          : []
+        : value !== null && typeof value === "object"
+          ? Object.entries(value).flatMap(([key, each]) => marked(each, path === "" ? key : `${path}.${key}`))
+          : [];
+
+    expect(
+      Object.fromEntries(objects.map((object) => [object.metadata.name, marked(object)]).filter(([, at]) => at.length)),
+    ).toEqual({
+      discovered: ["spec.clientConfig.service.path"],
+      "not-discovered": [
+        `metadata.annotations.${LAST_APPLIED}`,
+        "spec.clientConfig.url",
+        "status.conditions.0.message",
+        "status.deprecated.v1beta1.conditions.0.message",
+      ],
+      "with-settings": ["spec.clientConfig.caBundle", "spec.settings.logLevel", "spec.settings.registry"],
+    });
+    for (const object of objects) {
+      const { leftOut } = cleanObject(object, 0);
+
+      expect(leftOut, object.metadata.name).toEqual([]);
+      expect(object.metadata.annotations?.[LAST_APPLIED] === undefined, object.metadata.name).toBe(
+        object.metadata.name !== "not-discovered",
+      );
+    }
+    // The text that kubectl writes, so that the apply of the scripts leaves the one of the file.
+    expect(named("not-discovered").metadata.annotations?.[LAST_APPLIED]).toBe(lastAppliedOf(named("not-discovered")));
+  });
+
+  it("refuse in their file an object of another kind, one of another group and one that names a namespace", () => {
+    const folders: string[] = [];
+    const reading = (change: Partial<KubeObject>) => () => {
+      const folder = folderWith([{ ...named("never"), ...change }]);
+
+      folders.push(folder);
+      return readExtensionConfigs(folder);
+    };
+
+    try {
+      expect(reading({})()).toEqual([named("never")]);
+      expect(reading({ kind: "Secret" })).toThrow(/Secret.*of extension-configs\.yaml is no ExtensionConfig/);
+      expect(reading({ apiVersion: "runtime.example.com/v1" })).toThrow(/is no ExtensionConfig/);
+      expect(reading({ metadata: { name: "never", namespace: "default" } })).toThrow(
+        /of extension-configs\.yaml names a namespace, which an ExtensionConfig does not have/,
+      );
+    } finally {
+      for (const folder of folders) rmSync(folder, { recursive: true });
+    }
+  });
+
+  it("are removed by their seven names, never by their kind alone, whether they are there or not", () => {
+    const other = { ...named("never"), metadata: { name: "of-the-cluster" } };
+    const { run, requests, stored } = fakeCluster([...objects, other]);
+
+    removeExtensionConfigs(run, objects);
+    expect(requests).toEqual([
+      ["delete", EXTENSION_CONFIG_RESOURCE, ...names, "--ignore-not-found", "--wait", "--timeout", "60s"],
+    ]);
+    expect([...stored.keys()]).toEqual(["of-the-cluster"]);
+  });
+
+  it("are applied in place of those of an earlier run, the objects then the status of each that has one, their times moved to the run, and read back with no difference", () => {
+    const old = { ...named("never"), spec: { settings: { stale: "yes" } } };
+    const { run, requests, stored } = fakeCluster([old]);
+
+    applyExtensionConfigs(run, objects, RUN_AT);
+    expect(requests).toEqual([
+      ["delete", EXTENSION_CONFIG_RESOURCE, ...names, "--ignore-not-found", "--wait", "--timeout", "60s"],
+      ["create", "--output", "json", "--filename", "-"],
+      ["replace", "--subresource", "status", "--output", "name", "--filename", "-"],
+    ]);
+    expect([...stored.keys()]).toEqual(names);
+    expect(stored.get("never")?.status).toBeUndefined();
+    expect(stored.get("never")?.spec).toEqual(named("never").spec);
+    // Its condition is of 40 minutes before the capture, so of 30 minutes before the capture once it moved by ten.
+    expect(stored.get("discovered")?.status?.conditions).toMatchObject([
+      { type: "Discovered", lastTransitionTime: "2025-12-31T23:30:02Z" },
+      { type: "Paused", lastTransitionTime: "2025-12-31T23:30:00Z" },
+    ]);
+    expect(stored.get("not-discovered")?.metadata.annotations?.[LAST_APPLIED]).toBe(
+      lastAppliedOf(named("not-discovered")),
+    );
+
+    requests.length = 0;
+    expect(checkExtensionConfigs(run, objects, RUN_AT)).toEqual([]);
+    expect(requests).toEqual([["get", EXTENSION_CONFIG_RESOURCE, ...names, "--ignore-not-found", "--output", "json"]]);
+  });
+
+  it("send no status when none has one", () => {
+    const { run, requests } = fakeCluster();
+
+    applyExtensionConfigs(run, [named("never")], RUN_AT);
+    expect(requests.map(([verb]) => verb)).toEqual(["delete", "create"]);
+  });
+
+  it.each([
+    ["a generation", { generation: 2 }, /has generation 2, which the scripts cannot give a ExtensionConfig/],
+    [
+      "a deletion",
+      { generation: 2, deletionTimestamp: "2025-12-31T23:59:00Z" },
+      /never is being deleted, which the scripts cannot give an ExtensionConfig/,
+    ],
+  ])("are refused before any request when one has %s, which the scripts cannot give it", (_what, metadata, words) => {
+    const { run, requests } = fakeCluster();
+    const object = named("never");
+
+    expect(() =>
+      applyExtensionConfigs(
+        run,
+        [named("discovered"), { ...object, metadata: { ...object.metadata, ...metadata } }],
+        RUN_AT,
+      ),
+    ).toThrow(words);
+    expect(requests).toEqual([]);
+  });
+
+  it("are read back with the difference of each: one that is gone, a field, and a last applied configuration that is said to differ with neither of its texts", () => {
+    const { run, stored } = fakeCluster();
+    const configuration = (text: string | undefined, name: string) => {
+      const object = stored.get(name) as KubeObject;
+      const { [LAST_APPLIED]: _text, ...annotations } = object.metadata.annotations ?? {};
+
+      stored.set(name, {
+        ...object,
+        metadata: {
+          ...object.metadata,
+          annotations: { ...annotations, ...(text === undefined ? {} : { [LAST_APPLIED]: text }) },
+        },
+      });
+    };
+    const differs = (name: string) =>
+      expect.stringMatching(new RegExp(`${name}\\.metadata\\.annotations\\.${LAST_APPLIED}: differs$`));
+
+    applyExtensionConfigs(run, objects, RUN_AT);
+    // Another text, none where the file has one, and one where it has none.
+    configuration('{"spec":{"clientConfig":{"url":"https://never-shown-other@x"}}}', "not-discovered");
+    expect(checkExtensionConfigs(run, objects, RUN_AT)).toEqual([differs("not-discovered")]);
+    configuration(undefined, "not-discovered");
+    expect(checkExtensionConfigs(run, objects, RUN_AT)).toEqual([differs("not-discovered")]);
+    configuration(lastAppliedOf(named("not-discovered")), "not-discovered");
+    expect(checkExtensionConfigs(run, objects, RUN_AT)).toEqual([]);
+    configuration('{"spec":{"clientConfig":{"url":"https://never-shown-other@x"}}}', "never");
+    expect(checkExtensionConfigs(run, objects, RUN_AT)).toEqual([differs("never")]);
+    configuration(undefined, "never");
+
+    // A field of the spec, by its path, then an object that is gone.
+    stored.set("never", {
+      ...(stored.get("never") as KubeObject),
+      spec: { ...named("never").spec, settings: { more: "x" } },
+    });
+    expect(checkExtensionConfigs(run, objects, RUN_AT)).toEqual([expect.stringMatching(/never\.spec\.settings/)]);
+    stored.delete("never");
+
+    const gone = checkExtensionConfigs(run, objects, RUN_AT);
+
+    expect(gone).toHaveLength(1);
+    expect(gone[0]).toMatch(/never/);
+    // Nothing of what was compared is changed.
+    expect(readExtensionConfigs(setsFolder)).toEqual(objects);
+    expect(extensionConfigDifferences(objects, objects, 0)).toEqual([]);
+  });
+});
+
 describe("the fixture sets of the repository", () => {
   const setsFolder = join(root, FIXTURES_FOLDER);
   // The versions of Kubernetes of the objects of a set, asked and reported.
@@ -4285,12 +4577,12 @@ describe("the fixture sets of the repository", () => {
     });
   });
 
-  it("holds a set for each state and nothing else", () => {
+  it("holds a set for each state, the file of the ExtensionConfigs and nothing else", () => {
     expect(
       readdirSync(setsFolder)
         .filter((entry) => !entry.startsWith("."))
         .sort(),
-    ).toEqual(SET_STATES.map((state) => state.name).sort());
+    ).toEqual([...SET_STATES.map((state) => state.name), EXTENSION_CONFIGS_FILE].sort());
   });
 });
 

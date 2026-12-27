@@ -30,15 +30,17 @@ import {
 } from "../../../test/host-stores";
 import { providerDeployment } from "../../../test/provider-sources";
 import { viewHostOfMocks } from "../../../test/view-host";
-import { objectsOfStates, POOL_GROUP } from "../../../test/view-sources";
+import { extensionConfigFixtures, objectsOfStates, POOL_GROUP } from "../../../test/view-sources";
 import { ClusterResourceSetsPage } from "../pages/cluster-resource-sets-page-v1beta2";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
 import { ControlPlanesPage } from "../pages/control-planes-page";
 import { IPAddressesPage } from "../pages/ip-addresses-page-v1beta2";
 import { MachineHealthChecksPage } from "../pages/machine-health-checks-page-v1beta2";
+import { RuntimeExtensionsPage } from "../pages/runtime-extensions-page-v1beta2";
 import { ClusterClassPanel } from "./cluster-class-details";
 import { ClusterPanel, ProviderDoor } from "./cluster-details-v1beta2";
 import { ControlPlanePanel } from "./control-plane-details-drawer";
+import { ExtensionConfigPanel } from "./extension-config-details";
 import { IPAddressClaimPanel } from "./ip-address-details";
 import { MachineDeploymentPanel } from "./machine-deployment-details";
 import { MachinePanel } from "./machine-details";
@@ -75,12 +77,25 @@ const NOT_AVAILABLE = ["cluster-api", "control-plane-kubeadm", "control-plane-ka
 // The state whose objects are no fixture, since they are made for the ClusterResourceSets alone (SPEC-0014).
 const ADD_ONS = ADD_ON_NAMESPACE.replace("freelens-capi-", "");
 
+// The ExtensionConfig of the fixtures that the last discovery found, which is of no set and of no namespace (SPEC-0015,
+// P15), and its API.
+const EXTENSIONS = "extension-configs";
+const DISCOVERED = extensionConfigFixtures().filter(({ metadata }) => metadata.name === "discovered");
+const EXTENSION_API = {
+  kind: "ExtensionConfig",
+  apiVersionWithGroup: "runtime.cluster.x-k8s.io/v1beta2",
+  apiBase: "/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs",
+  apiResource: "extensionconfigs",
+  isNamespaced: false,
+};
+
 const EVERY_DEFINITION = [
   ...DEFINITIONS,
   KAMAJI_CONTROL_PLANES,
   definition("machinehealthchecks.cluster.x-k8s.io", "cluster.x-k8s.io", "MachineHealthCheck"),
   definition("clusterresourcesets.addons.cluster.x-k8s.io", "addons.cluster.x-k8s.io", "ClusterResourceSet"),
   definition("ipaddressclaims.ipam.cluster.x-k8s.io", "ipam.cluster.x-k8s.io", "IPAddressClaim"),
+  definition("extensionconfigs.runtime.cluster.x-k8s.io", "runtime.cluster.x-k8s.io", "ExtensionConfig"),
   // The state of a claim is the work of the provider of its pool (SPEC-0015), which the definition of the pool names.
   definition(`addresspools.${POOL_GROUP}`, POOL_GROUP, "AddressPool", {
     "cluster.x-k8s.io/v1beta2": "v1alpha1",
@@ -91,10 +106,12 @@ const EVERY_DEFINITION = [
 // The host of a cluster that holds the objects of some states, in its stores and at its API, and the Deployments.
 function holding(states: readonly string[], deployments: readonly object[] = NOT_AVAILABLE): HostObject[] {
   const objects = states.flatMap((state) =>
-    state === ADD_ONS ? addOnObjects().map((object) => hostObject(object as never)) : objectsOfStates([state]),
+    state === ADD_ONS || state === EXTENSIONS
+      ? (state === ADD_ONS ? addOnObjects() : DISCOVERED).map((object) => hostObject(object as never))
+      : objectsOfStates([state]),
   );
 
-  for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+  for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS), EXTENSION_API]) {
     const items = objects.filter((object) => object.kind === api.kind);
     const store = new FakeStore(api);
 
@@ -161,6 +178,7 @@ describe("the link beside the cause Controller not available (SPEC-0016, P14)", 
     ["ClusterClass", "healthy", "cluster-api", ClusterClassPanel],
     ["MachineHealthCheck", "health-check-states", "cluster-api", MachineHealthCheckPanel],
     ["IPAddressClaim", "ip-addresses", "ipam-example", IPAddressClaimPanel],
+    ["ExtensionConfig", EXTENSIONS, "cluster-api", ExtensionConfigPanel],
   ];
 
   it.each(PANELS)("opens the provider from the panel of a %s, once for a click", async (kind, state, label, Panel) => {
@@ -195,6 +213,7 @@ describe("the link beside the cause Controller not available (SPEC-0016, P14)", 
     ["a MachineHealthCheck", "health-check-states", CHECK, "cluster-api", MachineHealthChecksPage],
     ["a ClusterResourceSet", ADD_ONS, `${ADD_ON_NAMESPACE}/complete`, "cluster-api", ClusterResourceSetsPage],
     ["an IPAddressClaim", "ip-addresses", CLAIM, "ipam-example", IPAddressesPage],
+    ["an ExtensionConfig", EXTENSIONS, "discovered", "cluster-api", RuntimeExtensionsPage],
     [
       "a control plane of another provider",
       "kamaji-healthy",
@@ -365,6 +384,7 @@ describe("the views that build the links of their messages (SPEC-0016, P14)", ()
         "details/cluster-details-v1beta2.tsx",
         "details/cluster-resource-set-details-drawer.tsx",
         "details/control-plane-details-drawer.tsx",
+        "details/extension-config-details.tsx",
         "details/ip-address-details.tsx",
         "details/kind-details-drawer.tsx",
         "details/machine-deployment-details.tsx",

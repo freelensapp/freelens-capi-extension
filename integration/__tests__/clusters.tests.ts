@@ -1895,17 +1895,19 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   // The kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines, since SPEC-0010 the
   // MachinePools, since SPEC-0009 the MachineDeployments and the MachineSets, since SPEC-0011 the KubeadmControlPlanes
   // (P6), since SPEC-0012 the ClusterClasses, since SPEC-0013 the MachineHealthChecks and the
-  // MachineDrainRules (P13), since SPEC-0014 the ClusterResourceSets (P1) and since SPEC-0015 the IPAddressClaims (P1),
-  // are left out of the tree. No kind of `cluster.x-k8s.io` is left without a page, and the host shows no group whose
-  // every entry is out of its tree (freelens:packages/cluster-sidebar/src/sidebar-items.injectable.ts:71-77, at v2.2.0),
-  // so that group is not there; the KubeadmControlPlaneTemplates, the ClusterResourceSetBindings and the IPAddresses,
-  // which have no page, prove that the tree is drawn, and the group of each.
-  it("leaves no entry for the Clusters, the Machines, the MachineDeployments, the MachineSets, the MachinePools, the KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks, the MachineDrainRules, the ClusterResourceSets and the IPAddressClaims in the Custom Resources tree of the host, nor the group cluster.x-k8s.io, whose every kind has a page (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0015)", async () => {
+  // MachineDrainRules (P13), since SPEC-0014 the ClusterResourceSets (P1) and since SPEC-0015 the IPAddressClaims and
+  // the ExtensionConfigs (P1), are left out of the tree. No kind of `cluster.x-k8s.io` and none of
+  // `runtime.cluster.x-k8s.io` is left without a page, and the host shows no group whose every entry is out of its tree
+  // (freelens:packages/cluster-sidebar/src/sidebar-items.injectable.ts:71-77, at v2.2.0), so that neither group is
+  // there; the KubeadmControlPlaneTemplates, the ClusterResourceSetBindings and the IPAddresses, which have no page,
+  // prove that the tree is drawn, and the group of each.
+  it("leaves no entry for the Clusters, the Machines, the MachineDeployments, the MachineSets, the MachinePools, the KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks, the MachineDrainRules, the ClusterResourceSets, the IPAddressClaims and the ExtensionConfigs in the Custom Resources tree of the host, nor the groups cluster.x-k8s.io and runtime.cluster.x-k8s.io, whose every kind has a page (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0015)", async () => {
     const cluster = opened();
     const group = "sidebar-item-custom-resource-group-cluster.x-k8s.io";
     const controlPlanes = "sidebar-item-custom-resource-group-controlplane.cluster.x-k8s.io";
     const addOns = "sidebar-item-custom-resource-group-addons.cluster.x-k8s.io";
     const ipam = "sidebar-item-custom-resource-group-ipam.cluster.x-k8s.io";
+    const runtime = "sidebar-item-custom-resource-group-runtime.cluster.x-k8s.io";
     const expand = (id: string) =>
       cluster.evaluate((target) => {
         const link = document.querySelector<HTMLElement>(`[data-testid="link-for-${target}"]`);
@@ -1947,6 +1949,9 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     expect(await cluster.getByTestId(`${group}/machinedrainrules`).count()).toBe(0);
     expect(await cluster.getByTestId(`${addOns}/clusterresourcesets`).count()).toBe(0);
     expect(await cluster.getByTestId(`${ipam}/ipaddressclaims`).count()).toBe(0);
+    // The groups above are there, so the tree is read whole: this one is not, with its one kind.
+    expect(await cluster.getByTestId(runtime).count()).toBe(0);
+    expect(await cluster.getByTestId(`${runtime}/extensionconfigs`).count()).toBe(0);
     expect(await session?.errors()).toEqual([]);
   });
 

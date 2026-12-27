@@ -77,7 +77,14 @@ export interface KindDescriptor {
   readonly group: string;
   // What the status model takes from the kind (SPEC-0003, "What it takes and returns"); `rows` for the Clusters.
   readonly feeds: KindFeeds;
+  // Set for a kind that has no namespace: it is read over the whole cluster, whatever the filter selects (SPEC-0015,
+  // "What the views read").
+  readonly scope?: "cluster";
 }
+
+// The namespace under which the state holds the read of a kind that has none, as the host gives it for such an object
+// (SPEC-0015, "What the views read").
+export const WHOLE_CLUSTER = "";
 
 export type KindFeeds =
   | "rows"
@@ -216,6 +223,8 @@ export type KindFeeds =
   // the Machines for those of the bootstrap providers alone.
   | "provider-clusters"
   | "provider-machines"
+  // The ClusterClasses of the page of the runtime extensions (SPEC-0015, "What the views read"), for "Used by" alone.
+  | "extension-classes"
   // The Warning events of the namespace of the Cluster of a tree (SPEC-0017, P8, P12), which its column Events alone
   // shows: no node of the tree, and no input of a health, of an activity or of a count.
   | "events";
@@ -372,13 +381,14 @@ function withKind(state: ReadsState, kind: string, change: (reads: KindReads) =>
   return { ...state, kinds: { ...state.kinds, [kind]: change(kindOf(state, kind)) } };
 }
 
-// The namespaces that the filter keeps; all of them before the page knows the filter.
+// The namespaces that the filter keeps; all of them before the page knows the filter. It keeps the read of a kind that has
+// no namespace whatever it selects (SPEC-0015, "What the views read").
 function kept(state: ReadsState, namespaces: readonly string[]): string[] {
   const filter = state.filter;
 
   return filter === undefined
     ? [...namespaces]
-    : namespaces.filter((namespace) => filter.namespaces.includes(namespace));
+    : namespaces.filter((namespace) => namespace === WHOLE_CLUSTER || filter.namespaces.includes(namespace));
 }
 
 function unique(namespaces: readonly string[]): string[] {
@@ -532,7 +542,8 @@ export function isLoaded(state: ReadsState, kind: string, namespace: string): bo
 
 // What the page gives the status model of a kind in a namespace: nothing yet, until a load of it has ended; nothing,
 // held back with the failures, after a load or a refresh that failed there; nothing, for a namespace that the filter
-// does not select, which the page does not read (P2); or what the store holds.
+// does not select, which the page does not read (P2); or what the store holds. The whole cluster, under which a kind with
+// no namespace is read, is outside no filter (SPEC-0015, "What the views read").
 export type NamespaceRead =
   | { readonly state: "pending" }
   | { readonly state: "held" }
@@ -545,7 +556,9 @@ export function namespaceRead(state: ReadsState, kind: string, namespace: string
 
   if (loadHold?.namespaces.includes(namespace) || refreshHold?.namespaces.includes(namespace)) return { state: "held" };
   if (isLoaded(state, kind, namespace)) return { state: "read" };
-  if (filter !== undefined && !filter.namespaces.includes(namespace)) return { state: "outside" };
+  if (filter !== undefined && namespace !== WHOLE_CLUSTER && !filter.namespaces.includes(namespace)) {
+    return { state: "outside" };
+  }
   return { state: "pending" };
 }
 
@@ -714,8 +727,9 @@ export const TREE_EVENTS_NOTICE = {
 // (SPEC-0016, "The reads").
 const LISTED_ALONE: readonly KindFeeds[] = ["provider-clusters", "provider-machines"];
 
-// What a permission says of a kind; what the kind feeds, where it is given, tells one that is listed alone.
-type PermissionKind = Pick<KindDescriptor, "resource" | "group"> & Partial<Pick<KindDescriptor, "feeds">>;
+// What a permission says of a kind; what the kind feeds, where it is given, tells one that is listed alone, and its scope
+// one that has no namespace.
+type PermissionKind = Pick<KindDescriptor, "resource" | "group"> & Partial<Pick<KindDescriptor, "feeds" | "scope">>;
 
 // The permission that reading a kind takes, as every notice and every tooltip of a value that was not read says it.
 export function permissionOf({ resource, group, feeds }: PermissionKind): string {
@@ -737,13 +751,19 @@ export function refusedPermissionOf(
     : undefined;
 }
 
+// Where a user needs that permission: a kind that has no namespace is read over the whole cluster alone (SPEC-0015, "The
+// states that are not the happy one").
+function whereItIsTaken({ scope }: PermissionKind): string {
+  return scope === "cluster" ? "over the whole cluster" : "in those namespaces or over the whole cluster";
+}
+
 // The permission that a refused read takes, or no line when none of its failures is a refusal. The events are of the core
 // group, which has no name for the words of a kind, and take no `get` (SPEC-0017, P12).
 export function refusalLine(descriptor: PermissionKind, failures: readonly ReadFailure[]): string[] {
   if (!failures.some((failure) => failure.refused)) return [];
   return descriptor.feeds === "events"
     ? [EVENTS_PERMISSION]
-    : [`Reading them takes ${permissionOf(descriptor)}, in those namespaces or over the whole cluster.`];
+    : [`Reading them takes ${permissionOf(descriptor)}, ${whereItIsTaken(descriptor)}.`];
 }
 
 // What a kind with replicas is without its Clusters, a MachinePool (SPEC-0010) and a MachineDeployment (SPEC-0009, P8).
@@ -770,6 +790,7 @@ const FEEDS_WORDS: Record<
     | "set-owners"
     | "control-plane-clusters"
     | "control-plane-templates"
+    | "extension-classes"
     | "kubeadm-control-planes"
     | "provider-control-planes"
     | "class-clusters"
@@ -898,6 +919,9 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the Clusters column of the ${noun} of those namespaces reads N/A, and their health rests on ResourcesApplied alone.`;
     case "provider-clusters":
       return "Until they can be read, the Clusters that each provider serves are not counted.";
+    // SPEC-0015, "The states that are not the happy one", Partial: "Used by" alone reads them.
+    case "extension-classes":
+      return "Until they can be read, the details of an ExtensionConfig do not say which ClusterClasses of those namespaces name one of its handlers for their upgrade plan.";
     case "provider-machines":
       return "Until they can be read, the Clusters that a bootstrap provider serves, which their Machines name, are not counted.";
     default:
@@ -1125,7 +1149,9 @@ function eachWithArticle(nouns: readonly string[]): string {
 // numbers, and what the user can do, a change of the filter being what reads again. No kind stops being followed for
 // that budget with no word: every function that builds the notices of a page calls this one with every kind of the
 // page, those of the rows among them. `listNotices` does it for a page whose rows are of one kind, `rows`; for a page
-// whose rows are of several kinds, `listNoticesOfSources` does it with no `rows`, and each is named as a kind.
+// whose rows are of several kinds, `listNoticesOfSources` does it with no `rows`, and each is named as a kind. The
+// numbers are those of the kinds that have a namespace, since one that has none takes one watch and no part of the budget
+// (`PageReads`; SPEC-0015, "What the views read").
 export function pastBudgetNotice(
   state: ReadsState,
   kinds: readonly (KindDescriptor & { readonly key: string })[],
@@ -1143,9 +1169,12 @@ export function pastBudgetNotice(
   if (once.length === 0) return undefined;
 
   const namespaces = Math.max(...once.map(({ last }) => last.namespaces.length));
+  const watched = watchedByNamespace([...page.values()]);
+  const take =
+    watched === 1 ? `1 kind in ${namespaces} namespaces takes` : `${watched} kinds in ${namespaces} namespaces take`;
   const why = [
-    `Freelens watches each kind in each namespace selected: ${page.size} kinds in ${namespaces} namespaces take more watches than one page may hold open.`,
-    `Select ${mostNamespaces(page.size)} namespaces or fewer to have every kind followed.`,
+    `Freelens watches each kind in each namespace selected: ${take} more watches than one page may hold open.`,
+    `Select ${mostNamespaces(watched)} namespaces or fewer to have every kind followed.`,
   ];
 
   if (list !== undefined) {
@@ -1208,6 +1237,11 @@ function contextReadOnceNotice(
   };
 }
 
+// How many kinds of a page are watched in each namespace of the filter: each once, but for those that have no namespace.
+function watchedByNamespace(kinds: readonly (KindDescriptor & { readonly key: string })[]): number {
+  return new Set(kinds.filter(({ scope }) => scope !== "cluster").map(({ key }) => key)).size;
+}
+
 // The most namespaces in which every kind of a page is watched within its budget (P19).
 function mostNamespaces(kinds: number): number {
   return Math.floor(WATCH_BUDGET / kinds);
@@ -1223,12 +1257,13 @@ export interface ListNotices {
 
 // The permission that a list of a kind of rows takes.
 function listingLine(rows: KindDescriptor): string {
-  return `Listing them takes ${permissionOf(rows)}, in those namespaces or over the whole cluster.`;
+  return `Listing them takes ${permissionOf(rows)}, ${whereItIsTaken(rows)}.`;
 }
 
 // The notice of the last load of a kind of rows, when that load failed (P25): refused in every namespace, failed in
 // every one, or failed in some. The id ends with what tells the kind from the others of its list, when the list has
-// more than one, and the lines that the list gives it come after its own.
+// more than one, and the lines that the list gives it come after its own. A kind that has no namespace is refused whole,
+// and no change of the filter helps (SPEC-0015, "The states that are not the happy one").
 function loadNotice(
   rows: KindDescriptor,
   outcome: ListOutcome,
@@ -1240,6 +1275,16 @@ function loadNotice(
   const { noun } = rows;
   const messages = outcome.failures.map((failure) => failure.message);
 
+  if (outcome.state === "restricted" && rows.scope === "cluster") {
+    return {
+      id: `list:restricted${idEnd}`,
+      tone: "warning",
+      title: `You may not list the ${noun} of this cluster`,
+      messages,
+      lines: [listingLine(rows), ...lines],
+      at: undefined,
+    };
+  }
   if (outcome.state === "restricted") {
     return {
       id: `list:restricted${idEnd}`,
@@ -1363,7 +1408,7 @@ function notFollowedNotices(
   list?: string,
 ): Notice[] {
   const page = [...rows, ...context];
-  const kinds = new Set(page.map(({ key }) => key)).size;
+  const kinds = watchedByNamespace(page);
   const pastBudget = pastBudgetNotice(state, page, list);
   const once = readOnceAt(providers);
   const together = providers !== undefined && readOnceWords(providers).how !== "" ? once : undefined;

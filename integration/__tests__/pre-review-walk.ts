@@ -744,8 +744,9 @@ export async function readWidths(frame: Frame, list?: Locator): Promise<Widths> 
 // of the details of the host as `kubeDetails`, the title of the drawer of the extension, with whether it shows a
 // KubeadmControlPlaneTemplate that was read, by the test id of its view (SPEC-0011, P15), the title and the words of
 // the details of the host over it (`.KubeObjectDetails`), the states of an object that is not found that show, by their
-// test ids, and the active row of the tree, whose id the element of the tree names in `aria-activedescendant`
-// (`capi-tree-row-<node>`). The GETs answered 404 are counted by the recorder of the responses, apart.
+// test ids, with the words of each place that says that the object of the details is not found (SPEC-0015, P13), and the
+// active row of the tree, whose id the element of the tree names in `aria-activedescendant` (`capi-tree-row-<node>`).
+// The GETs answered 404 are counted by the recorder of the responses, apart.
 export async function readOpened(frame: Frame, notFound: number): Promise<Opened> {
   const shown = await frame.evaluate((states) => {
     const address = new URL(window.location.href);
@@ -771,6 +772,9 @@ export async function readOpened(frame: Frame, notFound: number): Promise<Opened
       hostTitle: host === null ? undefined : titleOf(host),
       hostText: host === null ? undefined : (host.textContent ?? "").trim(),
       states: states.filter((id) => document.querySelector(`[data-testid="${id}"]`) !== null),
+      notFoundWords: [...document.querySelectorAll("[data-testid='capi-details-not-found']")].map((state) =>
+        (state.textContent ?? "").trim(),
+      ),
       activeRow: active.startsWith("capi-tree-row-") ? active.slice("capi-tree-row-".length) : undefined,
     };
   }, NOT_FOUND_STATES);
@@ -1696,9 +1700,9 @@ export async function followReferences(
     // tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved specs"), those of
     // a MachinePool (SPEC-0010, P14), those of a MachineDeployment and of a MachineSet (SPEC-0009, P9, P11), those of a
     // ClusterClass (SPEC-0012, P9), those of an IPAddressClaim or of an IPAddress, which the parts of the value tell
-    // apart (SPEC-0015, P13), and those of a control plane, whose kind the value names, as that of any provider
-    // (SPEC-0011, P7, P11), with what they read as they open for a KubeadmControlPlaneTemplate, whose title comes
-    // before it (SPEC-0011, P15); and, by the address, the page of the Clusters, that of the Machines, of the
+    // apart, and those of an ExtensionConfig (SPEC-0015, P13), and those of a control plane, whose kind the value names,
+    // as that of any provider (SPEC-0011, P7, P11), with what they read as they open for a KubeadmControlPlaneTemplate,
+    // whose title comes before it (SPEC-0011, P15); and, by the address, the page of the Clusters, that of the Machines, of the
     // MachineDeployments, of the MachineSets, of the MachinePools or of the IP addresses with its filter by a Cluster
     // (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its sidebar entry"; SPEC-0015, P13), that of the
     // Machines with its filter by an owner (SPEC-0009, P10) or by a MachineHealthCheck (SPEC-0013, P8), and that of the
@@ -1732,6 +1736,8 @@ export async function followReferences(
           return moved && shown.title.startsWith("MachineDrainRule: ");
         case "ip-address":
           return moved && shown.title.startsWith(value.split("/").length === 3 ? "IPAddress: " : "IPAddressClaim: ");
+        case "runtime-extension":
+          return moved && shown.title.startsWith("ExtensionConfig: ");
         case "control-plane":
           return (
             moved &&

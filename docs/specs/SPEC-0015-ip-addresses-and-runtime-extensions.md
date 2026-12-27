@@ -868,3 +868,83 @@ M2:
   asks that the page has no filter by Cluster, which holds from every other page. Inside the page the claim and the
   address open each other through `details` alone, and keep the filter, so the fifth pull request gives the check the
   filter that stood before the click, if the walk follows them on a filtered page.
+
+Decided while implementing the fourth pull request, the page of the runtime extensions with their details, under the
+delegation for M2, and not by the maintainer:
+
+1. **The two ClusterClasses** of P15 are in the folder of the set `ip-addresses`, `clusterclass.yaml`, and not in the file
+   `extension-configs`: every reader of a set, the unit tests and the sessions among them, takes them there with no code of
+   its own. What the cluster holds is the same.
+2. **Their health** is Healthy, and no Cluster names them. The sessions that select every state expect the two rows.
+3. **The ExtensionConfig `selected`** takes the namespaces of `ip-addresses` and of `healthy` by the label
+   `kubernetes.io/metadata.name`, which Kubernetes gives every namespace, since the namespaces of the fixtures have no
+   label of the domain.
+4. **"CA not injected" and its sentence** are joined with a comma, as every cause and its detail. That settles the point
+   that the first pull request left.
+5. **The sentence of the 60 seconds** (P11, 2) stands among the notes of the Status section.
+6. **The panel** takes the reads of the page while it is mounted and follows the two kinds (SPEC-0004, P19, P34), and else
+   reads them itself (SPEC-0004, P31). The namespaces that the page reads do not count here, as they do for the panels of
+   the other kinds, since the object has none.
+7. **A kind with no namespace** is held by the state of the reads under the namespace "", which the host gives such a
+   kind. So it is never outside the filter, a change of the filter does not make it wait, and one failure is the whole
+   answer: Refused or Failed, never Partial. The host always watches it, so no notice says that it is not followed because
+   the list was read over the whole cluster. In the budget of the watches it counts one, and the notice of a page past
+   that budget counts the kinds with a namespace alone, whose number is what the filter changes.
+8. **A failure policy that is not set** reads "Fail (default)", as the timeout reads "10 s (default)" (fact 11).
+9. **The door of a class** to its extension is there in the tree too: an ExtensionConfig is no node, so the button leaves
+   the tree, as "Open the provider" does.
+10. **A value of `details` that is no name** is said as written: "The address names no ExtensionConfig: the value of
+    details is "<value>", which is not the name of one."
+11. **The walk of the pass** takes one state behind the word `runtime-extension` as no problem, "ExtensionConfig <name> not
+    found" of the very name of the word: P13 lets the link show with no read, and the class `topology-full` names an
+    extension that no fixture has. Any other state, or two, is a problem.
+12. **The hooks of one row of the table of fact 12** share one line of "Used by", which names those that the handlers
+    have, where P11, 7 asks a line for each hook: the sentence would be the same. The two hooks of an update of a Machine
+    are such a row, and that of a MachineSet has a line of its own.
+
+Beside these:
+
+- **The line of the CA bundle** (P11, 3) reads "To be injected from the Secret <namespace>/<name>" while the annotation is
+  there and no bundle is set, since nothing was injected yet: the mark of P12 stands beside it, but for a paused one.
+- **The line of the upgrade plan** in "Used by" is there while a handler answers its hook, as P11, 7 says, and also while
+  a class names a handler of this extension that it has not, and while the ClusterClasses were refused, failed or were
+  read in part, since one that was not read may name it.
+- **A class in "Used by"** counts by the text of its handler alone, whatever the hook that the handler answers. One whose
+  text ends in a dot and the name of the extension is there as Not discovered also when it has two dots, where the button
+  of the class is text (P13, P11, 7).
+- **An annotation of the CA with no value** gives no line under the bundle, since it names no Secret. The mark of P12 still
+  shows, by the presence of the annotation.
+- **A bundle that is not text**, or an endpoint that cannot be read, reads "not readable" in the row of the bundle, with
+  no line of the Secret under it, since neither of the two is known to hold.
+- **A URL whose host can be a part of a user or of a password** (P14) is one that does not parse, for the cell, the
+  search and the section Endpoint: an `@` follows the first `/`, `?` or `#` after its scheme, as in
+  `https://admin:12/34@host`, whose user would show as the host and the start of its password as the port. It is the rule
+  of the message of `Discovered` (SPEC-0014, P12), one function for both; the `@` of the digest of an image, which the
+  message leaves, counts here, since an endpoint holds no image and a host can be named as a digest is. The host of a URL
+  whose path or query holds such an `@` does not show either: the safe side.
+- **A list that is refused** says "You may not list the ExtensionConfigs of this cluster", where the lists of the other
+  kinds name the namespaces of the filter.
+- **The details of `topology-full`** expect its handler as a button in the session of the ClusterClasses, which reads the
+  controls of a section with what they open.
+- **The bundle of `with-settings`** (P15) is the base64 of its mark, since the field is one of bytes, so the check of what
+  the views render looks for the mark in both forms.
+- **The two classes add no count to the overview**, whose panel of the ClusterClasses counts those that a Cluster names.
+- **A URL with no port** whose scheme gives none, which the webhook refuses, shows its host alone.
+- **The file `extension-configs.yaml` is no state** of the fixtures: the commands apply it, compare it and remove it with
+  the state `ip-addresses`, after its namespace is there, and remove each object by its name, since an object with no
+  namespace outlives the set, and another ExtensionConfig of the cluster is not of the fixtures. The annotation of
+  `kubectl apply` of `not-discovered`, which the cleaning of an object drops, is compared apart, and a difference is said
+  with no value, since the annotation holds the marks.
+- **The namespaces that a selector matches** are those that the host holds. The view tells that the host knows no labels
+  from the labels themselves: Kubernetes gives every namespace one, so a list in which none has any was not read from the
+  cluster, as that of a user whose namespaces are written in the settings of the cluster. That was read in the sources of
+  the host, and not seen under such a user.
+- **The pool of a kind with no namespace** stays a link by its definition alone (P4). The reads of such a kind are there
+  now, and the page of the IP addresses does not take them: its pools are read as before.
+- **The widths of the list of the runtime extensions**: eight columns, worked out by the method of the list of the IP
+  addresses, above, and not measured in Freelens yet. The numbers are in one place,
+  `src/renderer/pages/runtime-extensions-page.module.scss`.
+- **No session opens the page yet**: the page, its entry of the sidebar and its panel are among the views that the pass
+  lists as pending until the fifth pull request. The sessions that count the children of the root entry, and that read the
+  Custom Resources tree of the host, which loses `extensionconfigs` and with it the group, expect them, and were not run on
+  a cluster as this entry was written.

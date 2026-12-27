@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
 import { clusterViewOf, holdsOf } from "./cluster-view";
-import { NO_READS, reduceReads } from "./read-state";
+import { NO_READS, reduceReads, WHOLE_CLUSTER } from "./read-state";
 
+import type { KubeObjectData } from "../status/index";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 
 // The state of a view of one Cluster (SPEC-0004, P25, P31, "The states that are not the happy one"), from the reads of
@@ -129,6 +130,34 @@ describe("the state of a view of one Cluster", () => {
       state: "not-read",
       load: undefined,
       refresh: { at: CAPTURE + 1000, failures: [failed] },
+    });
+  });
+});
+
+// An ExtensionConfig (SPEC-0015, "What the views read"), whose read the state holds under the namespace "".
+describe("the state of a view of one object of a kind with no namespace", () => {
+  const extension = {
+    apiVersion: "runtime.cluster.x-k8s.io/v1beta2",
+    kind: "ExtensionConfig",
+    metadata: { name: "discovered" },
+  };
+  const read = (...events: ReadEvent[]) =>
+    readsOf({ type: "load-started", kind: KEY, id: 1, namespaces: [WHOLE_CLUSTER] }, ...events);
+  const viewOf = (reads: ReadsState, name = "discovered", items: readonly KubeObjectData[] = [cluster, extension]) =>
+    clusterViewOf(reads, { key: KEY, items }, WHOLE_CLUSTER, name);
+
+  it("is loading, then finds it by its name alone, and never an object of a namespace", () => {
+    expect(viewOf(read())).toEqual({ state: "pending" });
+    expect(viewOf(read(ended))).toEqual({ state: "found", cluster: extension });
+    expect(viewOf(read(ended), cluster.metadata.name)).toEqual({ state: "not-found" });
+  });
+
+  it("says a read of the whole cluster that was refused", () => {
+    expect(viewOf(read({ type: "load-failed", kind: KEY, id: 1, failure: refused }, ended), "discovered", [])).toEqual({
+      state: "not-read",
+      refused: true,
+      load: expect.objectContaining({ failures: [refused] }),
+      refresh: undefined,
     });
   });
 });

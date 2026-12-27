@@ -1440,7 +1440,8 @@ function generationsOf(clusterClass: KubeObject): unknown[] {
   return [clusterClass.metadata.generation ?? 1, path(clusterClass, "status", "observedGeneration")];
 }
 
-// A ClusterClass at rest by its conditions, as four of the five that these Clusters name.
+// A ClusterClass at rest by its conditions, as four of the five that these Clusters name, and as the two of
+// `ip-addresses`.
 function expectClassAtRest(set: ObjectSet, clusterClass: KubeObject): void {
   expectCondition(clusterClass, "VariablesReady", "True", "VariablesReady");
   expectCondition(clusterClass, "RefVersionsUpToDate", "True", "RefVersionsUpToDate");
@@ -3726,6 +3727,23 @@ describe("The claims and the addresses of an IPAM provider, written by hand (SPE
   it("the Cluster, its control plane and its Machine: Healthy and Idle", () => {
     clusterHas();
     expectAtRest(set, [cluster, ...withParts(set, only(set, "KubeadmControlPlane", CONTROL_PLANE))]);
+  });
+
+  // What tells the two apart is the handler that each names, and no rule of SPEC-0003 reads an ExtensionConfig.
+  it("the two classes, whose upgrade plan comes from an extension that is there or not: Healthy and Idle", () => {
+    const classes = set.ofKind("ClusterClass");
+
+    expect(
+      classes.map((each) => [
+        each.metadata.name,
+        path(each, "spec", "upgrade", "external", "generateUpgradePlanExtension"),
+      ]),
+    ).toEqual([
+      ["freelens-capi-plan-discovered", "plan.discovered"],
+      ["freelens-capi-plan-gone", "gone.discovered"],
+    ]);
+    expect(path(cluster, "spec", "topology")).toBeUndefined();
+    for (const each of classes) expectClassAtRest(set, each);
   });
 
   it("the claims with an address, two with a Ready and one with none: Healthy and Idle", () => {

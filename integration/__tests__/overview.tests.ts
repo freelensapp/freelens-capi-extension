@@ -170,8 +170,12 @@ const MACHINE_DRAIN_RULES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machi
 // The page of the ClusterResourceSets, between those of the drain rules and of the IP addresses, with the order 110
 // (SPEC-0014, P1).
 const CLUSTER_RESOURCE_SETS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-resource-sets`;
-// The child of the root entry before the last, the page of the IP addresses, with the order 120 (SPEC-0015, "Two pages").
+// The page of the IP addresses, between those of the ClusterResourceSets and of the runtime extensions, with the order 120
+// (SPEC-0015, "Two pages").
 const IP_ADDRESSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}ip-addresses`;
+// The child of the root entry before the last, the page of the ExtensionConfigs, with the order 130 (SPEC-0015, "Two
+// pages").
+const RUNTIME_EXTENSIONS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}runtime-extensions`;
 // The last child of the root entry, the page of the providers, with the order 140 (SPEC-0016, P12).
 const PROVIDERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}providers`;
 // The children with their titles, in the order of the sidebar.
@@ -188,6 +192,7 @@ const CHILDREN: readonly (readonly [item: string, title: string])[] = [
   [MACHINE_DRAIN_RULES_ITEM, "Machine Drain Rules"],
   [CLUSTER_RESOURCE_SETS_ITEM, "Cluster Resource Sets"],
   [IP_ADDRESSES_ITEM, "IP Addresses"],
+  [RUNTIME_EXTENSIONS_ITEM, "Runtime Extensions"],
   [PROVIDERS_ITEM, "Providers"],
 ];
 

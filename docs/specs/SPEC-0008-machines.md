@@ -2419,3 +2419,7 @@ in a light theme; the others ran after it ("The planted runs", above).
     Machine takes one, so a refusal of the kind changes no Condition;
   - for P10, the page of the drain rules, "Machine Drain Rules", is a child more
     of the root entry, with the order 100.
+- Amended by SPEC-0015, in its fourth pull request, as its "Changes to the
+  approved specs" says, for P10: the page of the runtime extensions, "Runtime
+  Extensions", is a child more of the root entry, with the order 130, between
+  the IP addresses and the providers.

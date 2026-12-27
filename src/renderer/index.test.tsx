@@ -20,6 +20,7 @@ import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
 import { ClusterResourceSet } from "./api/cluster-resource-set/cluster-resource-set-v1beta2";
 import { ClusterctlProvider, OPERATOR_MODELS } from "./api/context/context-models";
+import { ExtensionConfig } from "./api/extension-config/extension-config-v1beta2";
 import { IPAddressClaim } from "./api/ip-address-claim/ip-address-claim-v1beta2";
 import { KubeadmControlPlane } from "./api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
@@ -43,6 +44,7 @@ import CapiRenderer, {
   OVERVIEW_PAGE,
   PROVIDERS_PAGE,
   ROOT_MENU,
+  RUNTIME_EXTENSIONS_PAGE,
   TREE_PAGE,
 } from "./index";
 import { viewDoors } from "./pages/view-doors";
@@ -53,6 +55,7 @@ import type { ReactNode } from "react";
 
 import type * as ClusterClassDetailsModule from "./details/cluster-class-details";
 import type * as ControlPlaneDetailsModule from "./details/control-plane-details-drawer";
+import type * as ExtensionConfigDetailsModule from "./details/extension-config-details";
 import type * as IPAddressDetailsModule from "./details/ip-address-details";
 import type * as MachineDeploymentDetailsModule from "./details/machine-deployment-details";
 import type * as MachineDrainRuleDetailsModule from "./details/machine-drain-rule-details";
@@ -73,6 +76,7 @@ import type * as MachineSetsModule from "./pages/machine-sets-page-v1beta2";
 import type * as MachinesModule from "./pages/machines-page-v1beta2";
 import type * as OverviewModule from "./pages/overview-page";
 import type * as ProvidersModule from "./pages/providers-page";
+import type * as RuntimeExtensionsModule from "./pages/runtime-extensions-page-v1beta2";
 
 // The props that the registration gives the page of the Clusters and the page of the tree, recorded around each page.
 const pageProps = vi.hoisted(() => [] as unknown[]);
@@ -94,6 +98,19 @@ const controlPlanePanelProps = vi.hoisted(() => [] as unknown[]);
 const clusterClassPanelProps = vi.hoisted(() => [] as unknown[]);
 const ipAddressClaimPanelProps = vi.hoisted(() => [] as unknown[]);
 const ipAddressPanelProps = vi.hoisted(() => [] as unknown[]);
+const extensionConfigPanelProps = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("./details/extension-config-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof ExtensionConfigDetailsModule>();
+
+  return {
+    ...actual,
+    ExtensionConfigPanel: (props: ExtensionConfigDetailsModule.ExtensionConfigPanelProps) => {
+      extensionConfigPanelProps.push(props);
+      return <actual.ExtensionConfigPanel {...props} />;
+    },
+  };
+});
 
 vi.mock("./details/cluster-class-details", async (importOriginal) => {
   const actual = await importOriginal<typeof ClusterClassDetailsModule>();
@@ -273,6 +290,20 @@ vi.mock("./pages/ip-addresses-page-v1beta2", async (importOriginal) => {
   };
 });
 
+const runtimeExtensionsProps = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("./pages/runtime-extensions-page-v1beta2", async (importOriginal) => {
+  const actual = await importOriginal<typeof RuntimeExtensionsModule>();
+
+  return {
+    ...actual,
+    RuntimeExtensionsPage: (props: RuntimeExtensionsModule.RuntimeExtensionsPageProps) => {
+      runtimeExtensionsProps.push(props);
+      return <actual.RuntimeExtensionsPage {...props} />;
+    },
+  };
+});
+
 const machineHealthChecksProps = vi.hoisted(() => [] as unknown[]);
 
 vi.mock("./pages/machine-health-checks-page-v1beta2", async (importOriginal) => {
@@ -412,7 +443,10 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // the parameters `cluster` and `details`; its child of the root entry, "IP Addresses", at 120; the model of
 // IPAddressClaim in `customResources`, and never that of IPAddress; and its two registrations among those of
 // `PENDING_VIEWS`. For its third one: the panels of the two kinds, the last, at priority 250, registered as they are too,
-// given the ways to the other views (P7, P13), and pending with the page. And those of SPEC-0016, "Tests", "Unit", for its second pull request: the last page,
+// given the ways to the other views (P7, P13), and pending with the page. For its fourth one: the page of the runtime
+// extensions with the parameter `details` alone; its child of the root entry, "Runtime Extensions", at 130; the model of
+// ExtensionConfig in `customResources`; and its panel, the last, the same way (P11, P13), pending with the page.
+// And those of SPEC-0016, "Tests", "Unit", for its second pull request: the last page,
 // that of the providers, with the parameter `details` alone; the last child of the root entry, "Providers", at 140; no
 // kind of the operator and no `Provider` of `clusterctl` in `customResources` or with a panel (P12); and its two
 // registrations among those of `PENDING_VIEWS`. And those of SPEC-0013, for its second pull request: the page of the
@@ -485,6 +519,7 @@ describe("the registrations of the renderer", () => {
       MACHINE_DRAIN_RULES_PAGE,
       CLUSTER_RESOURCE_SETS_PAGE,
       IP_ADDRESSES_PAGE,
+      RUNTIME_EXTENSIONS_PAGE,
       PROVIDERS_PAGE,
     ]);
     expect(CLUSTERS_PAGE).toBe("clusters");
@@ -721,6 +756,27 @@ describe("the registrations of the renderer", () => {
     expect((ipAddressesProps[0] as IPAddressesModule.IPAddressesPageProps).extension).toBe(renderer);
   });
 
+  it("register the page of the runtime extensions, with the parameter details alone, given the extension from the registration (SPEC-0015, Two pages; SPEC-0004, P6)", () => {
+    const renderer = extension();
+    const page = renderer.clusterPages.find(({ id }) => id === RUNTIME_EXTENSIONS_PAGE);
+    const params = { details: { get: () => "" } } as unknown as Sdk.Types.PageComponentProps["params"];
+
+    if (page === undefined) throw new Error("No page of the runtime extensions");
+
+    const { Page } = page.components;
+
+    expect(RUNTIME_EXTENSIONS_PAGE).toBe("runtime-extensions");
+    // The name of the ExtensionConfig whose details are open, empty while none is; no parameter `cluster`, since the kind
+    // is of no Cluster.
+    expect(page.params).toEqual({ details: "" });
+
+    runtimeExtensionsProps.length = 0;
+    render(<Page params={params} />);
+
+    expect(runtimeExtensionsProps).toEqual([{ params, extension: renderer }]);
+    expect((runtimeExtensionsProps[0] as RuntimeExtensionsModule.RuntimeExtensionsPageProps).extension).toBe(renderer);
+  });
+
   it("register the page of the health checks, with the parameters cluster and details, given the extension from the registration (SPEC-0013, P1, P3; SPEC-0004, P6)", () => {
     const renderer = extension();
     const page = renderer.clusterPages.find(({ id }) => id === MACHINE_HEALTH_CHECKS_PAGE);
@@ -848,11 +904,12 @@ describe("the registrations of the renderer", () => {
       MACHINE_DRAIN_RULES_PAGE,
       CLUSTER_RESOURCE_SETS_PAGE,
       IP_ADDRESSES_PAGE,
+      RUNTIME_EXTENSIONS_PAGE,
       PROVIDERS_PAGE,
     ]);
   });
 
-  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and its children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachineSets fifth at 50, the MachinePools sixth at 60, the control planes seventh at 70, the ClusterClasses eighth at 80, the health checks after them at 90, the drain rules at 100, the ClusterResourceSets at 110, the IP addresses at 120, the providers last at 140 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0013, P1; SPEC-0014, P1; SPEC-0015, Two pages; SPEC-0016, P12)", () => {
+  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and its children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachineSets fifth at 50, the MachinePools sixth at 60, the control planes seventh at 70, the ClusterClasses eighth at 80, the health checks after them at 90, the drain rules at 100, the ClusterResourceSets at 110, the IP addresses at 120, the runtime extensions at 130, the providers last at 140 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0013, P1; SPEC-0014, P1; SPEC-0015, Two pages; SPEC-0016, P12)", () => {
     const [root, ...children] = extension().clusterPageMenus;
     const childOf = (page: string) => children.find(({ id }) => id === page);
 
@@ -952,6 +1009,14 @@ describe("the registrations of the renderer", () => {
       target: { pageId: IP_ADDRESSES_PAGE },
       orderNumber: 120,
     });
+    // That of the runtime extensions, text only, with the order 130, titled with what its page is for (SPEC-0015, "Two
+    // pages").
+    expect(childOf(RUNTIME_EXTENSIONS_PAGE)).toMatchObject({
+      parentId: ROOT_MENU,
+      title: "Runtime Extensions",
+      target: { pageId: RUNTIME_EXTENSIONS_PAGE },
+      orderNumber: 130,
+    });
     // The last child, text only, with the order 140, after every page of a kind (SPEC-0016, P12).
     expect(children[children.length - 1]).toMatchObject({
       id: PROVIDERS_PAGE,
@@ -961,7 +1026,7 @@ describe("the registrations of the renderer", () => {
       orderNumber: 140,
     });
     expect(children.map((child) => child.orderNumber)).toEqual([
-      10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 140,
+      10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140,
     ]);
     for (const child of children) expect(child.components.Icon).toBeUndefined();
   });
@@ -989,6 +1054,7 @@ describe("the registrations of the renderer", () => {
       MACHINE_DRAIN_RULES_PAGE,
       CLUSTER_RESOURCE_SETS_PAGE,
       IP_ADDRESSES_PAGE,
+      RUNTIME_EXTENSIONS_PAGE,
       PROVIDERS_PAGE,
     ];
 
@@ -1019,7 +1085,7 @@ describe("the registrations of the renderer", () => {
     expect(expected).toEqual(inOrder.map(({ id, title }) => [id, title]));
   });
 
-  it("list in customResources the models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet and of IPAddressClaim, the kinds with a page, and no model of the context, nor of the KubeadmControlPlaneTemplates, of the ClusterResourceSetBindings and of the IPAddresses, which no page lists (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011, P13; SPEC-0012; SPEC-0013, P13; SPEC-0014, P1; SPEC-0015, P1)", () => {
+  it("list in customResources the models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet, of IPAddressClaim and of ExtensionConfig, the kinds with a page, and no model of the context, nor of the KubeadmControlPlaneTemplates, of the ClusterResourceSetBindings and of the IPAddresses, which no page lists (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011, P13; SPEC-0012; SPEC-0013, P13; SPEC-0014, P1; SPEC-0015, P1)", () => {
     expect(extension().customResources).toEqual([
       Cluster,
       Machine,
@@ -1032,6 +1098,7 @@ describe("the registrations of the renderer", () => {
       MachineDrainRule,
       ClusterResourceSet,
       IPAddressClaim,
+      ExtensionConfig,
     ]);
   });
 
@@ -1046,7 +1113,7 @@ describe("the registrations of the renderer", () => {
     expect(renderer.kubeObjectDetailItems.map((item) => item.kind).filter((kind) => kinds.includes(kind))).toEqual([]);
   });
 
-  it("register the details of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of MachineDrainRule, of IPAddressClaim and of IPAddress at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P13, P15; SPEC-0012, The details of a ClusterClass; SPEC-0013, P6, P10; SPEC-0015, P7)", () => {
+  it("register the details of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of MachineHealthCheck, of MachineDrainRule, of IPAddressClaim, of IPAddress and of ExtensionConfig at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P13, P15; SPEC-0012, The details of a ClusterClass; SPEC-0013, P6, P10; SPEC-0015, P7)", () => {
     const renderer = extension();
     const [
       details,
@@ -1060,6 +1127,7 @@ describe("the registrations of the renderer", () => {
       drainRule,
       claim,
       address,
+      runtimeExtension,
       ...others
     ] = renderer.kubeObjectDetailItems;
 
@@ -1120,6 +1188,13 @@ describe("the registrations of the renderer", () => {
       expect(item).toMatchObject({ kind, apiVersions: ["ipam.cluster.x-k8s.io/v1beta2"], priority: 250 });
       expect(300 - (item.priority ?? 50)).toBe(50);
     }
+    // And that of the ExtensionConfigs (SPEC-0015, P11).
+    expect(runtimeExtension).toMatchObject({
+      kind: "ExtensionConfig",
+      apiVersions: ["runtime.cluster.x-k8s.io/v1beta2"],
+      priority: 250,
+    });
+    expect(300 - (runtimeExtension.priority ?? 50)).toBe(50);
     // In the order of their entries of the sidebar, the address after the claim, with which it shares a page. No panel
     // yet of the ClusterResourceSets, whose panel comes with the third pull request of SPEC-0014, and none of the
     // KubeadmControlPlaneTemplates, which have no entry of the sidebar and no model either (SPEC-0011, P13).
@@ -1135,6 +1210,7 @@ describe("the registrations of the renderer", () => {
       "MachineDrainRule",
       "IPAddressClaim",
       "IPAddress",
+      "ExtensionConfig",
     ]);
     expect(renderer.kubeObjectMenuItems).toEqual([]);
   });
@@ -1151,17 +1227,20 @@ describe("the registrations of the renderer", () => {
     "MachineDrainRule",
     "IPAddressClaim",
     "IPAddress",
+    "ExtensionConfig",
   ])(
     "leave to the boundary of the host what the panel of a %s throws, registered as it is, with none of the extension around it",
     (kind) => {
       const item = extension().kubeObjectDetailItems.find((each) => each.kind === kind);
       const caught: unknown[] = [];
-      // An object whose namespace cannot be read makes the panel throw as it renders.
+      const unread = () => {
+        throw new TypeError("no namespace");
+      };
+      // An object whose namespace cannot be read makes the panel throw as it renders, and so does one whose name cannot
+      // be for a kind that has no namespace.
       const object = {
-        getNs: () => {
-          throw new TypeError("no namespace");
-        },
-        getName: () => "an-object",
+        getNs: unread,
+        getName: kind === "ExtensionConfig" ? unread : () => "an-object",
       } as unknown as Renderer.K8sApi.KubeObject;
 
       if (item === undefined) throw new Error(`No panel of ${kind}`);
@@ -1465,6 +1544,29 @@ describe("the registrations of the renderer", () => {
     }
   });
 
+  it("give the panel of the ExtensionConfigs the object of the host and the ways to the other views, an ExtensionConfig at its details on its page, by its name alone, and a ClusterClass at its own (SPEC-0015, P11, P13)", () => {
+    const object = { getName: () => "discovered" } as unknown as Renderer.K8sApi.KubeObject;
+    const item = extension().kubeObjectDetailItems.find((each) => each.kind === "ExtensionConfig");
+
+    if (item === undefined) throw new Error("No panel of ExtensionConfig");
+
+    const { Details } = item.components;
+
+    extensionConfigPanelProps.length = 0;
+    render(<Details object={object} />);
+
+    const given = extensionConfigPanelProps[0] as ExtensionConfigDetailsModule.ExtensionConfigPanelProps;
+
+    expect(given.object).toBe(object);
+    host.navigateExtension.mockClear();
+    given.openExtensionConfig("discovered");
+    given.openClusterClass("team-a", "a-class");
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [RUNTIME_EXTENSIONS_PAGE, { details: "discovered" }],
+      [CLUSTER_CLASSES_PAGE, { details: "team-a/a-class" }],
+    ]);
+  });
+
   it("open the details of another Cluster from the panel through the parameter of the page (P6)", () => {
     viewDoors(extension()).openCluster("freelens-capi-healthy", "freelens-capi-healthy");
 
@@ -1639,8 +1741,8 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     // planes, its entry and the panel of the KubeadmControlPlanes until the ninth of SPEC-0011 brings theirs, the page
     // of the health checks and that of the drain rules, the entry and the panel of each until the fifth of SPEC-0013
     // brings theirs, the page of the ClusterResourceSets and its entry until the third of SPEC-0014 brings the rest of
-    // theirs, and the page of the IP addresses, its entry and the panels of its two kinds until the fifth of SPEC-0015
-    // brings theirs.
+    // theirs, and the page of the IP addresses, its entry and the panels of its two kinds, and the page of the runtime
+    // extensions, its entry and its panel, until the fifth of SPEC-0015 brings theirs.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
@@ -1663,6 +1765,9 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus ip-addresses under cluster-api",
       "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
       "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2",
+      "clusterPages runtime-extensions",
+      "clusterPageMenus runtime-extensions under cluster-api",
+      "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
     ]);
     expect(viewName({ field: "clusterPages", id: "machine-deployments" }) in PENDING_VIEWS).toBe(true);
     expect(

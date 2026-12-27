@@ -58,7 +58,7 @@ import type { ClassTemplate } from "../../common/views/cluster-class-details";
 import type { ReadFailure, ReadsState } from "../../common/views/read-state";
 import type { ClusterClass } from "../api/cluster-class/cluster-class-v1beta2";
 import type { ClusterClassLinks, ClusterClassSource } from "./cluster-class-details";
-import type { ViewHost } from "./cluster-details-v1beta2";
+import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 
 // The functions of the model stay as they are, each one that a case can make throw.
 vi.mock("../../common/views/cluster-class-details", { spy: true });
@@ -188,7 +188,12 @@ function everythingIn(root: Element): string {
 }
 
 // The tree of the Cluster of `topology-states`, and the details of the node of its class.
-function inTree(change?: Change, openNode: (node: string) => void = () => undefined, clusterPending = false) {
+function inTree(
+  change?: Change,
+  openNode: (node: string) => void = () => undefined,
+  clusterPending = false,
+  doors: Pick<MessageLinks, "openExtensionConfig"> = {},
+) {
   const held = objectsOf(change) as unknown as KubeObjectData[];
   const source = treeSourceOf(held, { cluster: { namespace: SPACE, name: SPACE }, providers: READ_NO_DEPLOYMENT });
   const index = indexTree(source.clusters, source.objects);
@@ -219,7 +224,7 @@ function inTree(change?: Change, openNode: (node: string) => void = () => undefi
   return render(
     <ObjectDetails
       details={details}
-      links={{ target: () => ({ form: "text" }), openCluster: () => undefined, openNode }}
+      links={{ target: () => ({ form: "text" }), openCluster: () => undefined, openNode, ...doors }}
       openNode={openNode}
     />,
   );
@@ -578,6 +583,48 @@ describe("the section Clusters (SPEC-0012, The details of a ClusterClass, 3)", (
     expect(rows("clusters")[0]).toMatch(/^Use it: Not read\./);
     expect(rows("clusters")[0]).toContain(FORBIDDEN.message);
     expect(targetsOf(section("clusters"))).toEqual([]);
+  });
+});
+
+describe("the ExtensionConfig of the upgrade plan of a class (SPEC-0015, P13, fact 11)", () => {
+  const FROM = `${T}-plan-from`;
+  const OPEN = `${T}-open-extension`;
+  const naming =
+    (generateUpgradePlanExtension: string): Change =>
+    (clusterClass) => {
+      clusterClass.spec.upgrade = { external: { generateUpgradePlanExtension } };
+    };
+
+  it("opens the details of the extension that the handler names, from a button that says the handler as written, once for a click", () => {
+    const viewHost = viewHostOfMocks();
+
+    page(naming("generate-upgrade-plan.test-environment"), undefined, viewHost);
+
+    const button = within(screen.getByTestId(FROM)).getByTestId(OPEN);
+
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.textContent).toBe("generate-upgrade-plan.test-environment");
+    expect(button.dataset.capiOpens).toBe("runtime-extension:test-environment");
+    fireEvent.click(button);
+    expect(viewHost.openExtensionConfig.mock.calls).toEqual([["test-environment"]]);
+  });
+
+  it.each(["test-environment", "a.plan.test-environment", "Plan.test-environment"])(
+    "is text for %s, which names none: a name of a handler is two labels joined by one dot",
+    (handler) => {
+      page(naming(handler));
+
+      expect(screen.getByTestId(FROM).textContent).toContain(handler);
+      expect(screen.queryByTestId(OPEN)).toBeNull();
+    },
+  );
+
+  it("opens it from the node of the class in the tree too, where the page of the tree gives the way", () => {
+    const openExtensionConfig = vi.fn();
+
+    inTree(naming("plan.discovered"), undefined, false, { openExtensionConfig });
+    fireEvent.click(screen.getByTestId(OPEN));
+    expect(openExtensionConfig.mock.calls).toEqual([["discovered"]]);
   });
 });
 

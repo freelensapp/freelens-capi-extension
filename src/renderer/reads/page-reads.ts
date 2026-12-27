@@ -36,6 +36,7 @@ import {
   NO_READS,
   reduceReads,
   WATCH_BUDGET,
+  WHOLE_CLUSTER,
   withinBudget,
 } from "../../common/views/read-state";
 import { StoreAdapter } from "./store-adapter";
@@ -277,7 +278,12 @@ export class PageReads implements ReadsListener {
   // namespaces of the cluster follow a store that the host watches, so the answer can change before the load ends.
   // The load carries the answer to its end. Past the budget of the page, it asks for the whole cluster where the
   // filter does not, and tells the state the namespaces of the filter all the same (P19).
-  loadStarted(store: ReadStore, namespaces: readonly string[]): Load {
+  // A kind that has no namespace is one list of the whole cluster, whatever namespaces the host names for it
+  // (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:302-331 at v2.2.0): the state is told that place
+  // alone, which no change of the filter leaves, and the load is not one of namespaces read over the whole cluster, which
+  // `overWholeCluster` says (SPEC-0015, "What the views read").
+  loadStarted(store: ReadStore, asked: readonly string[]): Load {
+    const namespaces = store.api.isNamespaced ? asked : [WHOLE_CLUSTER];
     const overWholeCluster = store.api.isNamespaced && this.#context.isLoadingAll([...namespaces]);
     const within = !store.api.isNamespaced || overWholeCluster || this.#withinBudget(namespaces);
     const everyNamespace = within ? undefined : this.#everyNamespace(store, namespaces);
@@ -309,7 +315,8 @@ export class PageReads implements ReadsListener {
   }
 
   // As the load ends, the page reads `isGlobalWatchEnabled()`, as the store reads it at the `subscribe` that follows,
-  // and decides whether the load is followed within its budget, which that `subscribe` asks (P19).
+  // and decides whether the load is followed within its budget, which that `subscribe` asks (P19). A kind that has no
+  // namespace the store always follows, in one watch, and asks nothing of the context (kube-object.store.ts:638-659).
   loadEnded(store: ReadStore, load: Load): void {
     const fits = this.#watches.ended(store, load);
 
@@ -318,7 +325,7 @@ export class PageReads implements ReadsListener {
       kind: this.#keyOf(store),
       id: load.id,
       overWholeCluster: load.overWholeCluster,
-      followed: this.#context.isGlobalWatchEnabled(),
+      followed: !store.api.isNamespaced || this.#context.isGlobalWatchEnabled(),
       widened: load.everyNamespace !== undefined,
       pastBudget: !fits,
       at: this.#now(),

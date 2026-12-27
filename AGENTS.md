@@ -280,8 +280,8 @@ src/
                                  #   (machine-health-check/), MachineDrainRule at v1beta2 (machine-drain-rule/),
                                  #   ClusterResourceSet at v1beta2 (cluster-resource-set/),
                                  #   IPAddressClaim and IPAddress at v1beta2
-                                 #   (ip-address-claim/, ip-address/), the kinds that the view of Clusters reads as the
-                                 #   context of the status model and those
+                                 #   (ip-address-claim/, ip-address/), ExtensionConfig at v1beta2 (extension-config/),
+                                 #   the kinds that the view of Clusters reads as the context of the status model and those
                                  #   that the tree of a Cluster adds, and the Deployments of the providers and the
                                  #   `Provider` of `clusterctl` that the read of the providers reads (context/), and
                                  #   their shared types, the spec of a Machine and the template of the Machines of a
@@ -297,7 +297,8 @@ src/
                                  #   of the ClusterResourceSets and its
                                  #   list (SPEC-0014), the page of the
                                  #   IP addresses, its list and the notice of the addresses with no claim
-                                 #   (unclaimed-addresses.tsx; SPEC-0015, P1, P9), and the page of the providers installed
+                                 #   (unclaimed-addresses.tsx; SPEC-0015, P1, P9), the page of the runtime extensions and
+                                 #   its list (SPEC-0015, P10), and the page of the providers installed
                                  #   (SPEC-0016), with the parts that it shares with the overview (provider-parts.tsx),
                                  #   and with what the lists of the kinds of a Cluster share, in one module
                                  #   (kind-list.tsx), and every way from a view to another, in one module too
@@ -310,7 +311,7 @@ src/
                                  #   panel in the details of the host and for the details of its node in the tree (P1),
                                  #   with the Status section that a node of the tree, a Machine, a MachineDeployment, a
                                  #   MachineSet, a MachinePool, a control plane, a ClusterClass, a MachineHealthCheck, a
-                                 #   ClusterResourceSet, an IPAddressClaim, an IPAddress and an
+                                 #   ClusterResourceSet, an IPAddressClaim, an IPAddress, an ExtensionConfig and an
                                  #   object of the Cluster API Operator, in the details of its provider, share
                                  #   (node-status.tsx); the details of a MachinePool (SPEC-0010), its sections one
                                  #   content too (machine-pool-details.tsx) for the same three places (P1), and those of
@@ -323,6 +324,8 @@ src/
                                  #   those of an IPAddressClaim and of an IPAddress (ip-address-details.tsx; SPEC-0015,
                                  #   P7), on that view of one object too, with one drawer (ip-address-details-drawer.tsx),
                                  #   whose sections Pool and Address alone the tree shares,
+                                 #   those of an ExtensionConfig (extension-config-details.tsx,
+                                 #   extension-config-details-drawer.tsx; SPEC-0015, P11), which the tree does not have,
                                  #   and of a ClusterClass (cluster-class-details.tsx; SPEC-0012, P7) the same way, over
                                  #   what they share with those of a Machine, the metadata of the host, the Cluster of
                                  #   an object, a reference, a copy control and a disclosure (reference-sections.tsx),
@@ -369,9 +372,10 @@ src/
                                  #   SPEC-0016, P13); the kinds of both lists of the Clusters, the page of the Clusters
                                  #   and the overview, and of the lists of the Machines, of the MachineDeployments, of
                                  #   the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses,
-                                 #   of the health checks, of the drain rules, of the ClusterResourceSets and of the IP
-                                 #   addresses, in
-                                 #   page-stores.ts; the read of one
+                                 #   of the health checks, of the drain rules, of the ClusterResourceSets, of the IP
+                                 #   addresses and of the runtime extensions, in page-stores.ts; the two kinds of the
+                                 #   panel of an ExtensionConfig (extension-configs-read.ts) and the namespaces that the
+                                 #   host holds (host-namespaces.ts; SPEC-0015, "What the views read"); the read of one
                                  #   KubeadmControlPlaneTemplate by its name, one `get` with no store
                                  #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of the events of one
                                  #   object, with the store of the Warning events of a tree
@@ -413,7 +417,9 @@ src/
                                  #   row joins and that was not read (joined-kinds.ts), how a claim, its IPAddress, its
                                  #   owner and its Machine find each other (ip-addresses.ts; SPEC-0015, P5, P8, P9) with
                                  #   the cells of a claim (ip-address-cells.ts; SPEC-0015, P2) and the data of the details
-                                 #   of a claim and of an address (ip-address-details.ts; SPEC-0015, P7), the revisions
+                                 #   of a claim and of an address (ip-address-details.ts; SPEC-0015, P7), the cells of an
+                                 #   ExtensionConfig (extension-config-cells.ts; SPEC-0015, P10) and its details
+                                 #   (extension-config-details.ts; SPEC-0015, P11), the revisions
                                  #   of the
                                  #   MachineSets of a
                                  #   MachineDeployment (revisions.ts; SPEC-0009, P4), the address, with the kind of its
@@ -544,7 +550,9 @@ environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
 integration/__tests__/           # Integration tests, run against Freelens dev over CDP, the sessions of the real tier
                                  #   among them, and the modules they share or import
-integration/fixtures/            # The fixtures of the test environment: objects of Cluster API, one folder per state
+integration/fixtures/            # The fixtures of the test environment: objects of Cluster API, one folder per state,
+                                 #   and the ExtensionConfigs, which have no namespace, in a file beside them
+                                 #   (extension-configs.yaml; SPEC-0015, P15)
 e2e/environment/pins.json        # Versions and digests of what the scripts of the test environment download
 e2e/scripts/                     # The scripts of the test environment, run by Node as they are
 ```
@@ -569,8 +577,10 @@ MachineDrainRules in the details of the host, the page of the
 ClusterResourceSets of SPEC-0014, its child with the order 110, with no panel
 yet, the page of the IP addresses of SPEC-0015, its child with the order 120,
 with the panels of the IPAddressClaims
-and of the IPAddresses in the details of the host, and the page of the providers of SPEC-0016, its last child,
-with the order 140 and no panel; each feature adds its files with its spec.
+and of the IPAddresses in the details of the host, the page of the runtime
+extensions of SPEC-0015, its child with the order 130, with the panel of the
+ExtensionConfigs in the details of the host, and the page of the providers of
+SPEC-0016, its last child, with the order 140 and no panel; each feature adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -588,7 +598,8 @@ ClusterResourceSet at `v1beta2`, which SPEC-0013 and SPEC-0014 give the two
 kinds in the place of the models that the tree had, that of MachineDrainRule at
 `v1beta2`, which SPEC-0013 gives a kind that had none, those of IPAddressClaim and
 of IPAddress at `v1beta2`, which SPEC-0015 gives the two kinds in the place of
-the models that the tree had, and the models that SPEC-0004 gives the other
+the models that the tree had, that of ExtensionConfig at `v1beta2`, which the
+same spec brings, and the models that SPEC-0004 gives the other
 kinds that the view of Clusters reads only as the context of the status model,
 with those that SPEC-0005 adds for the tree of a Cluster (SPEC-0005, P6).
 
@@ -640,7 +651,11 @@ and of its status (SPEC-0014, P1); and
 `src/renderer/api/ip-address/ip-address-v1beta2.ts`, exporting a class named
 `IPAddressClaim` and one named `IPAddress`, with the whole types of both, whose
 reference to a pool, `IPPoolReference`, is in `src/renderer/api/types.ts`, since
-the two carry it (SPEC-0015, "Scope"). The name stays inside its module and those that import it:
+the two carry it (SPEC-0015, "Scope"). `src/renderer/api/extension-config/extension-config-v1beta2.ts`
+exports a class named `ExtensionConfig`, the one model of a kind with no
+namespace, with the whole types of the kind but for `clientConfig` and
+`settings`, which no model types (SPEC-0015, P14). The name stays inside its
+module and those that import it:
 `Renderer.K8sApi` exports a model named `Cluster` for another group (SPEC-0001,
 R7.20). The models of the context are in
 `src/renderer/api/context/context-models.ts`, one class for each kind, which
@@ -1128,8 +1143,8 @@ definition may carry no contract label, and its version is then the storage
 version when it is served, else the served one of the highest priority, a rule
 that reaches no other kind. A definition gives its versions and its scope for
 it (`DefinitionData`). A pool of a kind with no namespace is a link by its
-definition alone and has no store, since the reads go by namespace until the
-fourth pull request of SPEC-0015 (SPEC-0015, "Notes and deviations"). A kind of
+definition alone and has no store: the page does not take the reads of a kind
+with no namespace, below (SPEC-0015, "Notes and deviations"). A kind of
 Cluster API that a claim names as its pool has no store either: it is no pool,
 and its name is text. Of the object that controls a claim the page reads the
 definition of the kind alone, for the link in the details (`claimOwnerKindsOf`).
@@ -1146,6 +1161,23 @@ is that of a claim, and which is that of none, one module says for every view,
 `src/common/views/ip-addresses.ts`. The notice of the addresses with no claim
 follows the search of the list, which the page reads from the parameter `search`
 of the host with `Renderer.Navigation.createPageParam` (SPEC-0015, P9).
+
+The page of the runtime extensions reads through the stores of the host too
+(`extensionConfigPageKinds` of `src/renderer/reads/page-stores.ts`): the
+ExtensionConfigs, its rows, and the ClusterClasses, for "Used by" alone. An
+ExtensionConfig has no namespace. The descriptor of such a kind has `scope:
+"cluster"`, and the state of the reads holds it under the namespace "",
+`WHOLE_CLUSTER` of `src/common/views/read-state.ts`: one load and one watch of
+the whole cluster, whatever the filter selects, Refused or Failed and never
+Partial, in words that name no namespace. Never compare the namespace of such an
+object with a text before a `?? ""`: the host gives `undefined` for it. The panel
+in the details of the host takes the reads of the page while it is mounted and
+follows both kinds, and else `ExtensionConfigsRead` of `src/renderer/reads/extension-configs-read.ts`,
+built as `ServedClustersRead`, below, is. `hostNamespaces` of
+`src/renderer/reads/host-namespaces.ts` gives the namespaces that the host holds
+with their labels, for a selector: never load that store. The message of
+`Discovered` is cut as that of a kind of the operator, below (SPEC-0015, P10,
+P11, P14).
 
 The page of the providers (SPEC-0016) lists no objects of a store: its rows are
 the providers, from the definitions and from the read of the providers with its
@@ -1224,6 +1256,10 @@ P3). The page of the IP addresses, `ip-addresses`, takes `cluster` and
 of an IPAddress, which `parseIPAddressesAddress` tells apart by the number of
 the parts, and its entry,
 "IP Addresses", text only, has the order 120 (SPEC-0015, "Two pages"). The page
+of the runtime extensions, `runtime-extensions`, takes the parameter `details`
+alone, the `<name>` of an ExtensionConfig, which `parseExtensionConfigAddress`
+reads, and its entry, "Runtime Extensions", text only, has the order 130
+(SPEC-0015, "Two pages"). The page
 of the providers, `providers`, takes the parameter `details` alone, the manifest
 label of a provider, and its entry, "Providers", text only, has the order 140,
 the last (SPEC-0016, P12).
@@ -1236,10 +1272,10 @@ that it comes after the metadata of the host and before its custom resource
 section and its events (SPEC-0004, P16), and the panels of the Machines, of
 the MachineDeployments, of the MachineSets, of the MachinePools, of the
 KubeadmControlPlanes, of the ClusterClasses, of the MachineHealthChecks, of the
-MachineDrainRules, of the
-IPAddressClaims and of the IPAddresses at the same priority (SPEC-0008, "The
+MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the
+ExtensionConfigs at the same priority (SPEC-0008, "The
 details"; SPEC-0009, P7; SPEC-0010, P1; SPEC-0011, P15; SPEC-0012, P7;
-SPEC-0013, P6, P10; SPEC-0015, P7). The details of the extension are not a
+SPEC-0013, P6, P10; SPEC-0015, P7, P11). The details of the extension are not a
 registration: the page renders them over its list while its parameter `details`,
 which its registration declares in `params`, names a Cluster (P6, P15), as the
 page of the tree renders the details of a node over the tree (SPEC-0005, P17),
@@ -1253,8 +1289,9 @@ page of the health checks those of a MachineHealthCheck and the page of the drai
 rules those of a MachineDrainRule, each over its list
 (SPEC-0013), the page of the ClusterResourceSets those of a ClusterResourceSet
 over its list (SPEC-0014), the page of the IP addresses those of an
-IPAddressClaim and of an IPAddress over its list (SPEC-0015), and the page of
-the providers those of a provider over its list (SPEC-0016); a
+IPAddressClaim and of an IPAddress over its list (SPEC-0015), the page of the
+runtime extensions those of an ExtensionConfig over its list (SPEC-0015), and
+the page of the providers those of a provider over its list (SPEC-0016); a
 ClusterResourceSet has no panel in the details of the host yet. The page of a
 kind of the template is made by `createAvailableVersionPage` from the list pages
 of its versions, newest first: it renders the first one whose store the host
@@ -1269,16 +1306,16 @@ at `v1beta1` alone, when it does (SPEC-0011, "The page and its sidebar entry").
 
 `customResources` lists the models of Cluster, of Machine, of MachineDeployment,
 of MachineSet, of MachinePool, of KubeadmControlPlane, of ClusterClass, of
-MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet and of
-IPAddressClaim at `v1beta2`,
+MachineHealthCheck, of MachineDrainRule, of ClusterResourceSet, of
+IPAddressClaim and of ExtensionConfig at `v1beta2`,
 the kinds that have a page (SPEC-0001, A7). The host reads the group and plural
 from the class's `crd`, and while the extension is enabled it leaves each
 resource out of the Custom Resources tree of the cluster sidebar, where it would
 otherwise be listed a second time next to the "Workload Clusters", "Machines",
 "Machine Deployments", "Machine Sets", "Machine Pools", "Control Planes",
 "Cluster Classes", "Machine Health Checks", "Machine Drain Rules", "Cluster
-Resource Sets" and "IP Addresses" pages. The definition stays in the Definitions list, and the host's
-own list and details stay reachable by URL and from the command palette. A model
+Resource Sets", "IP Addresses" and "Runtime Extensions" pages. The definition stays in the
+Definitions list, and the host's own list and details stay reachable by URL and from the command palette. A model
 the extension only reads or decorates, with no page of its own, such as the
 models of the context, stays out of the field: registered, it would leave the
 tree with nothing in its place. The kinds of the control planes of the other
@@ -1557,7 +1594,10 @@ address.
   `src/renderer/details/ip-address-details-drawer.tsx`, titled with the kind of the object, over the view of one object
   that the kinds with replicas share, `replicaViewsOf` of `src/renderer/details/replica-details.tsx` (SPEC-0015, P7);
   the tree draws their sections Pool and Address alone, `NodeIpamSections` of
-  `src/renderer/details/ip-address-details.tsx`. The page of the control planes has its drawer in the same frame
+  `src/renderer/details/ip-address-details.tsx`. The ExtensionConfigs have theirs in
+  `src/renderer/details/extension-config-details-drawer.tsx`, titled "ExtensionConfig: <name>", over the sections of
+  `src/renderer/details/extension-config-details.tsx`, which the panel shows too, without the metadata and the events
+  (SPEC-0015, P11). The page of the control planes has its drawer in the same frame
   (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the object, as
   "KubeadmControlPlane: <name>", with words of its own for an object that it does not show, since a control plane of
   another provider is found through its Cluster. For the address of a KubeadmControlPlaneTemplate it mounts
@@ -2437,12 +2477,13 @@ logged by either process:
   Resources tree of the host has no entry for the Clusters, the Machines, the
   MachineDeployments, the MachineSets, the MachinePools, the
   KubeadmControlPlanes, the ClusterClasses, the MachineHealthChecks, the
-  MachineDrainRules, the
-  ClusterResourceSets and the IPAddressClaims, and no group `cluster.x-k8s.io`,
-  whose kinds all have a page, while the entries of the
-  KubeadmControlPlaneTemplates, of the
+  MachineDrainRules, the ClusterResourceSets, the IPAddressClaims and the
+  ExtensionConfigs, and neither of the groups `cluster.x-k8s.io` and
+  `runtime.cluster.x-k8s.io`, whose kinds all have a page, while the entries of
+  the KubeadmControlPlaneTemplates, of the
   ClusterResourceSetBindings and of the IPAddresses, which have no page, show
-  that the group of each is there. It records the requests of the renderer, and
+  that the group of each is there; that of the ExtensionConfigs, whose one kind
+  they are, is gone with them. It records the requests of the renderer, and
   fails when one to the groups that the view reads is not a GET, or when an
   object of the fixtures has another version after the session than before, or
   than the one that the answer to the last write of the session gave it. It

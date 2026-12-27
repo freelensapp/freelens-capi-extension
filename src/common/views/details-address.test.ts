@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { fixtureSet, STATES } from "../../../test/fixture-sets";
 import {
   detailsAddressOf,
+  extensionOfHandler,
   ipAddressDetailsAddressOf,
   objectAddressOf,
   parseDetailsAddress,
+  parseExtensionConfigAddress,
   parseIPAddressesAddress,
   parseObjectAddress,
 } from "./details-address";
@@ -123,6 +125,48 @@ describe("the address of the details on the page of the IP addresses (SPEC-0015,
     [`address/a/${"a".repeat(254)}`],
   ])("names neither with %s, kept as written", (value) => {
     expect(parseIPAddressesAddress(value)).toEqual({ state: "invalid", value });
+  });
+});
+
+describe("the address of the details on the page of the runtime extensions (SPEC-0015, Two pages)", () => {
+  it("is closed when the parameter is empty or not there", () => {
+    expect(parseExtensionConfigAddress("")).toEqual({ state: "closed" });
+    expect(parseExtensionConfigAddress(undefined)).toEqual({ state: "closed" });
+  });
+
+  it.each(["discovered", "not-discovered", "extension.example.org"])(
+    "names the ExtensionConfig %s by its name",
+    (name) => {
+      expect(parseExtensionConfigAddress(name)).toEqual({ state: "extension", name });
+    },
+  );
+
+  it.each(["freelens-capi-healthy/discovered", "Discovered", "a b", "-a", "a..b", "/"])(
+    "names none for %s, which it keeps as written",
+    (value) => {
+      expect(parseExtensionConfigAddress(value)).toEqual({ state: "invalid", value });
+    },
+  );
+});
+
+// Two DNS labels joined by one dot (SPEC-0015, P13, fact 11): the field of a class is free text.
+describe("the ExtensionConfig of the name of a handler (SPEC-0015, P13)", () => {
+  it("is the part after the dot", () => {
+    expect(extensionOfHandler("plan.discovered")).toBe("discovered");
+    expect(extensionOfHandler("generate-upgrade-plan.test-environment")).toBe("test-environment");
+  });
+
+  it.each([
+    "",
+    "discovered",
+    "a.plan.discovered",
+    "plan.",
+    ".discovered",
+    "Plan.discovered",
+    "plan.Discovered",
+    "a b.c",
+  ])('is none for "%s"', (handler) => {
+    expect(extensionOfHandler(handler)).toBeUndefined();
   });
 });
 

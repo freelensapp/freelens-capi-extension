@@ -10,9 +10,14 @@
 // its scheme alone shows because an `@` follows its host, and "(not shown)" for the piece of an address that an error
 // quotes amend that rule, as the maintainer decided on 2026-12-26 (SPEC-0014, "Notes and deviations").
 
-// What a message is of: an Event of Kubernetes, with its reason (SPEC-0017, P4); or a condition of a kind of the
-// Cluster API Operator, whose error can repeat an address of its `fetchConfig` (SPEC-0016, P7, fact 9).
-export type MessageSource = { readonly of: "event"; readonly reason: string | undefined } | { readonly of: "operator" };
+// What a message is of: an Event of Kubernetes, with its reason (SPEC-0017, P4); a condition of a kind of the Cluster API
+// Operator, whose error can repeat an address of its `fetchConfig` (SPEC-0016, P7, fact 9); or a condition of an
+// ExtensionConfig, whose `Discovered` repeats the URL that the discovery called, with its user, its path and its query
+// (SPEC-0015, P14, fact 9).
+export type MessageSource =
+  | { readonly of: "event"; readonly reason: string | undefined }
+  | { readonly of: "operator" }
+  | { readonly of: "extension-config" };
 
 // The reasons of the events that can repeat the kubeadm configuration of a control plane: the control plane writes under
 // them the refusal of the KubeadmConfig that it makes from its own configuration, and the webhook of the project puts in
@@ -74,13 +79,25 @@ function quoted(text: string, open: number): { readonly end: number; readonly ne
   return { end: lineEnd, next: lineEnd };
 }
 
-// The host of an address with its port, from what follows its scheme; none when it does not parse, nor when an `@` that
-// is not that of a digest follows the first `/`, `?` or `#`: a user or a password that holds one of them not escaped
-// would stand there as the host. The default port of a scheme is not written, as `URL` gives it.
-function hostOf(scheme: string, rest: string): string {
-  const [authority = ""] = rest.split(/[/?#]/, 1);
+// What comes before the first `/`, `?` or `#` of an address, from what follows its scheme.
+function authorityOf(rest: string): string {
+  return rest.split(/[/?#]/, 1)[0] ?? "";
+}
 
-  if (AT.test(rest.slice(authority.length))) return "";
+// Whether what stands as the host of an address, from what follows its scheme, can be a part of a user or of a password:
+// an `@` follows the first `/`, `?` or `#`, one of which a user or a password can hold not escaped. A message can name an
+// image, whose digest is not such an `@`; the endpoint of an ExtensionConfig names none, so each one counts there
+// (SPEC-0015, P14).
+export function hostCanBeUser(rest: string, at: RegExp = /@/): boolean {
+  return at.test(rest.slice(authorityOf(rest).length));
+}
+
+// The host of an address with its port, from what follows its scheme; none when it does not parse, nor when it can be a
+// part of a user or of a password. The default port of a scheme is not written, as `URL` gives it.
+function hostOf(scheme: string, rest: string): string {
+  const authority = authorityOf(rest);
+
+  if (hostCanBeUser(rest, AT)) return "";
   try {
     return new URL(`${scheme}${authority.slice(authority.lastIndexOf("@") + 1)}`).host;
   } catch {
@@ -129,6 +146,7 @@ export function shownMessage(source: MessageSource, message: string): string {
     case "event":
       return source.reason !== undefined && KUBEADM_REASONS.includes(source.reason) ? KUBEADM_NOT_SHOWN : message;
     case "operator":
+    case "extension-config":
       return withAddressesCut(message);
   }
 }

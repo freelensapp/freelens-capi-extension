@@ -64,6 +64,7 @@ import { nameText, objectText, placeReasonWords, poolInfrastructureOf, treeCells
 import { VIRTUAL_NAMES } from "./tree-rows";
 import {
   CONTROL_PLANE_DETAIL_WORDS,
+  EXTENSION_CONFIG_WORDS,
   IP_ADDRESS_WORDS,
   MACHINE_DEPLOYMENT_DETAIL_WORDS,
   MACHINE_SET_DETAIL_WORDS,
@@ -94,6 +95,7 @@ import type {
   ContextObjects,
   ControlPlaneClusterInput,
   ControlPlaneRow,
+  ExtensionConfigRow,
   HealthCheckRow,
   IPAddressClaimRow,
   IPAddressRow,
@@ -111,6 +113,7 @@ import type { TreeRow } from "./tree-rows";
 const CORE = "cluster.x-k8s.io";
 const IPAM = "ipam.cluster.x-k8s.io";
 const OPERATOR = "operator.cluster.x-k8s.io";
+const RUNTIME = "runtime.cluster.x-k8s.io";
 
 // A link to a node of the tree, by its identity, with the words that it shows.
 export interface NodeLink {
@@ -577,9 +580,9 @@ function conditionBasis(status: ObjectStatus): WordsCell {
 function rowStatusSection(
   subject: Subject,
   // The Cluster of the object, for the requests of its pause; none for a kind that is of no single Cluster, a
-  // ClusterClass or a ClusterResourceSet.
+  // ClusterClass, a ClusterResourceSet or an ExtensionConfig.
   row: Pick<MachineRow, "status" | "conditions" | "pending"> & Partial<Pick<MachineRow, "cluster">>,
-  standing: "Ready" | "Available" | "VariablesReady" | "ResourcesApplied" | undefined,
+  standing: "Ready" | "Available" | "VariablesReady" | "ResourcesApplied" | "Discovered" | undefined,
 ): NodeStatusSection {
   const { status, conditions } = row;
   const replicas = standing === undefined ? replicasStatusCell(status, conditions) : undefined;
@@ -725,6 +728,21 @@ export function clusterClassStatusSection(row: ClusterClassRow): NodeStatusSecti
     row,
     "VariablesReady",
   );
+}
+
+// The Status section of an ExtensionConfig, from its row (SPEC-0015, P11, 2): `Discovered` is the condition that sums it
+// up, and while it is `False` a note says what the start of the controllers does (fact 10).
+export function extensionConfigStatusSection(row: ExtensionConfigRow): NodeStatusSection {
+  const { extension, conditions } = row;
+  const section = rowStatusSection(
+    { group: RUNTIME, kind: "ExtensionConfig", name: nameOf(extension) ?? "", object: extension },
+    row,
+    "Discovered",
+  );
+
+  return conditionOf(conditions, "Discovered")?.status === "False"
+    ? { ...section, notes: [...section.notes, EXTENSION_CONFIG_WORDS.startOfControllers] }
+    : section;
 }
 
 // The conditions of a MachinePool that its deprecated `Ready` sums, in the order in which the project names them

@@ -35,8 +35,8 @@ describe("the message of an event (SPEC-0017, P4)", () => {
     expect(shownMessage({ of: "event", reason: undefined }, REFUSAL)).toBe(REFUSAL);
   });
 
-  // The row of the table that cuts an address is of an ExtensionConfig and of the kinds of the operator, not of an
-  // event.
+  // The row of the table that cuts an address is of the conditions of an ExtensionConfig and of the kinds of the operator,
+  // as the cases below hold it, not of an event.
   it("shows a message that holds an address as written", () => {
     const message = 'Get "https://demo.example:6443/api/v1/nodes?timeout=10s": dial tcp: connection refused';
 
@@ -227,4 +227,46 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
       expect(shown(message)).toBe(message);
     },
   );
+});
+
+// The error that the HTTP client of the release writes of the URL that it called, after the words of the controller and
+// of its client (SPEC-0015, fact 9; cluster-api-v1.15.1:pkg/runtimesdk/client/client.go:196, 692-695;
+// core/reconcilers/extensionconfig/extensionconfig_controller.go:274-283): a password alone is replaced by `***`.
+describe("the message of a condition of an ExtensionConfig (SPEC-0014, P12; SPEC-0015, P14)", () => {
+  const shown = (message: string) => shownMessage({ of: "extension-config" }, message);
+  const discovery = (error: string) => `Error in discovery: failed to discover extension "demo": ${error}`;
+
+  it.each([
+    [
+      "the URL that the discovery called",
+      discovery(
+        'http call failed: Post "https://made-up-user:***@extensions.example:9443/made-up-path/hooks.runtime.cluster.x-k8s.io/v1alpha1/discovery?made-up-key=made-up&timeout=10s": dial tcp 192.0.2.10:9443: connect: connection refused',
+      ),
+      discovery(
+        'http call failed: Post "https://extensions.example:9443": dial tcp 192.0.2.10:9443: connect: connection refused',
+      ),
+    ],
+    [
+      "two addresses, the second of the body of an answer",
+      discovery(
+        String.raw`Post "https://extensions.example/made-up": got response with status code 302 != 200: response : "see https://made-up@login.example/made-up"`,
+      ),
+      discovery(
+        'Post "https://extensions.example": got response with status code 302 != 200: response : "see https://login.example"',
+      ),
+    ],
+    [
+      "one that does not parse",
+      discovery(String.raw`failed to compute URL: parse "https://made-up:made up@[::1/made-up": missing ']' in host`),
+      discovery(`failed to compute URL: parse "https://": missing ']' in host`),
+    ],
+  ])("shows of an address its scheme, its host and its port alone: %s", (_what, message, cut) => {
+    expect(shown(message)).toBe(cut);
+  });
+
+  it("shows a message with no address as written", () => {
+    const message = discovery("handler name create.extra is not valid: must not contain dots");
+
+    expect(shown(message)).toBe(message);
+  });
 });

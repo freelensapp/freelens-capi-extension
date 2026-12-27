@@ -20,6 +20,7 @@ describe("the page that lists a kind (SPEC-0016, P8, P14)", () => {
     ["controlplane.cluster.x-k8s.io", "KamajiControlPlane", "control-planes"],
     ["ipam.cluster.x-k8s.io", "IPAddressClaim", "ip-addresses"],
     ["ipam.cluster.x-k8s.io", "IPAddress", "ip-addresses"],
+    ["runtime.cluster.x-k8s.io", "ExtensionConfig", "runtime-extensions"],
   ] as const;
 
   it.each(PAGES)("is, for %s %s, %s", (group, kind, page) => {

@@ -740,6 +740,35 @@ const IP_ADDRESS_READS: readonly ModulePart[] = [
   },
 ];
 
+// The same rule for the page of the runtime extensions (SPEC-0015, "Safety", P14): the page, the details of an
+// ExtensionConfig with their drawer, the read of the panel, that of the namespaces of the host and the parts of
+// `page-stores.ts` that name its kinds, with the class of the kind, name no Secret, no ConfigMap and no Service, whose
+// names the cells and the details show as text alone, and list no kind that an extension is called for but the
+// ClusterClasses.
+const EXTENSION_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "runtime-extensions-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "details", "extension-config-details.tsx"), references: false },
+  { module: join("renderer", "details", "extension-config-details-drawer.tsx"), references: false },
+  { module: join("renderer", "reads", "extension-configs-read.ts"), references: false },
+  { module: join("renderer", "reads", "host-namespaces.ts"), references: false },
+  { module: join("renderer", "api", "extension-config", "extension-config-v1beta2.ts"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function extensionConfigsKind(",
+    to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function extensionConfigPageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
+const UNREAD_BY_EXTENSIONS =
+  /\b(?:Secret|ConfigMap|Service|Machine(?:Set|Deployment|Pool)?)s?(?:Store|Api)?\b|\b(?:secrets?|configMaps?|services?|machines?)(?:Store|Api)\b|["'`](?:secrets|configmaps|services|machines|machinesets)\b/;
+
 const UNREAD_BY_IP_ADDRESSES = /\bMachineHealthCheck(?:Store)?\b|\bSecrets?\b|["'`](?:secrets|machinehealthchecks)\b/;
 
 // The same rule for the page of the health checks and for the details of one (SPEC-0013, P13): the page, what it takes
@@ -1354,6 +1383,35 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
       expect(code).not.toMatch(EVERY_POOL_REFERENCE);
       expect(code).not.toMatch(UNREAD_BY_IP_ADDRESSES);
     },
+  );
+
+  it.each(
+    EXTENSION_READS.map((part) => [
+      part.from === undefined ? part.module : `${part.module}, ${part.from.replace(/^export |\($/g, "")}`,
+      part,
+    ]),
+  )(
+    "are named for a list nowhere in the page of the runtime extensions, and neither are the Secrets, the Services and the kinds that an extension is called for (SPEC-0015, Safety, P14): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+      expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      expect(code).not.toMatch(UNREAD_BY_EXTENSIONS);
+    },
+  );
+
+  it.each([
+    "storeOfModel(MachineSet)",
+    "Renderer.K8sApi.secretsStore",
+    "Renderer.K8sApi.serviceStore",
+    "Renderer.K8sApi.ServiceApi",
+    'store("secrets")',
+    "new Renderer.K8sApi.KubeObjectStore(configMapApi)",
+  ])("sees a read that the page of the runtime extensions never makes: %s", (line) =>
+    expect(UNREAD_BY_EXTENSIONS.test(line)).toBe(true),
   );
 
   it.each(["storeOfModel(MachineHealthCheck)", 'store("secrets")', "Renderer.K8sApi.Secret"])(

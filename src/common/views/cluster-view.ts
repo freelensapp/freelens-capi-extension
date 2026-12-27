@@ -19,9 +19,12 @@
 // - Not read: no such Cluster is in the store, and the read of the Clusters of its namespace was refused or failed,
 //   or a refresh of it failed, which the view says with the message of each answer and, for a refusal, the permission
 //   it takes (SPEC-0001, R6.4).
+//
+// An object of a kind with no namespace, an ExtensionConfig, is looked for under `WHOLE_CLUSTER`, under which the state
+// holds the read of its kind (SPEC-0015, "What the views read").
 
 import { nameOf, namespaceOf } from "./objects";
-import { namespaceRead } from "./read-state";
+import { namespaceRead, WHOLE_CLUSTER } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { KindObjects } from "./context";
@@ -59,7 +62,7 @@ export function clusterViewOf<T extends KubeObjectData>(
   const read = namespaceRead(reads, clusters.key, namespace);
   const cluster =
     read.state === "read" || read.state === "held"
-      ? clusters.items.find((item) => namespaceOf(item) === namespace && nameOf(item) === name)
+      ? clusters.items.find((item) => (namespaceOf(item) ?? WHOLE_CLUSTER) === namespace && nameOf(item) === name)
       : undefined;
 
   if (cluster !== undefined) return { state: "found", cluster };

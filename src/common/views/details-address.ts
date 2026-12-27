@@ -84,6 +84,29 @@ export function ipAddressDetailsAddressOf(namespace: string, name: string): stri
   return [ADDRESS_PART, namespace, name].join("/");
 }
 
+// The address of the details of an ExtensionConfig on the page of the runtime extensions (SPEC-0015, "Two pages"): its
+// name alone, a DNS-1123 subdomain, since the kind has no namespace.
+export type ExtensionConfigAddress =
+  // No details are open.
+  | { readonly state: "closed" }
+  | { readonly state: "extension"; readonly name: string }
+  // A value that names no ExtensionConfig, as written.
+  | { readonly state: "invalid"; readonly value: string };
+
+// The address that a value of the parameter names; the value of the parameter for an ExtensionConfig is its name.
+export function parseExtensionConfigAddress(value: string | undefined): ExtensionConfigAddress {
+  if (value === undefined || value === "") return { state: "closed" };
+  return isName(value) ? { state: "extension", name: value } : { state: "invalid", value };
+}
+
+// The name of the ExtensionConfig in the name of a handler, `<handler>.<name>`, the part after the dot: undefined unless
+// the text is two DNS labels joined by one dot (SPEC-0015, P13, fact 11).
+export function extensionOfHandler(handler: string): string | undefined {
+  const parts = handler.split(".");
+
+  return parts.length === 2 && parts.every(isNamespace) ? parts[1] : undefined;
+}
+
 // The address of the details of an object on a page that lists objects of several kinds (SPEC-0011, P7), where two of
 // them in one namespace can share a name: `<group>/<Kind>/<namespace>/<name>`, the four joined by one `/` each. The
 // group is a DNS-1123 subdomain, and the namespace and the name are those of the address of a Cluster; the kind is what

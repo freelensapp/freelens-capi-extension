@@ -73,7 +73,8 @@ function healthyClass(name: string): ExpectedClusterClass {
   };
 }
 
-// A class that no Cluster uses, with one class of workers: four of `topology-states`, and that of `bootstrap-content`.
+// A class that no Cluster uses, with one class of workers: four of `topology-states`, that of `bootstrap-content` and
+// the two of `ip-addresses`.
 function unusedClass(name: string, health: Pick<ExpectedClusterClass, "condition" | "stale" | "status">) {
   return {
     name,
@@ -102,6 +103,12 @@ export const EXPECTED_CLUSTER_CLASSES: Readonly<Record<string, readonly Expected
   "machine-pools": [healthyClass(QUICK_START)],
   "machine-states": [healthyClass(QUICK_START)],
   "machine-without-node": [healthyClass(QUICK_START)],
+  // The two classes that name an extension for their upgrade plan, one that an ExtensionConfig has found and one that
+  // none has: no Cluster names them, and their health says nothing of it (SPEC-0015, P13, P15).
+  "ip-addresses": [
+    unusedClass("freelens-capi-plan-discovered", { condition: "Healthy", status: "VariablesReady" }),
+    unusedClass("freelens-capi-plan-gone", { condition: "Healthy", status: "VariablesReady" }),
+  ],
   // A class with no status: Unknown, and nothing to say in its Status.
   "no-status": [
     {
@@ -166,6 +173,8 @@ export const CLUSTER_CLASSES_ORDER: readonly string[] = [
   "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating",
   "freelens-capi-control-plane-single/freelens-capi-control-plane-single",
   "freelens-capi-no-status/freelens-capi-no-status",
+  "freelens-capi-ip-addresses/freelens-capi-plan-discovered",
+  "freelens-capi-ip-addresses/freelens-capi-plan-gone",
   "freelens-capi-deleting/quick-start",
   "freelens-capi-healthy/quick-start",
   "freelens-capi-machine-pools/quick-start",
@@ -459,6 +468,8 @@ export const EXPECTED_TOPOLOGIES: Readonly<Record<string, ReadTopology>> = {
 // The classes whose workers have no class of MachinePools.
 const WITHOUT_MACHINE_POOLS: readonly string[] = [
   "freelens-capi-bootstrap-content/bootstrap-content",
+  "freelens-capi-ip-addresses/freelens-capi-plan-discovered",
+  "freelens-capi-ip-addresses/freelens-capi-plan-gone",
   "freelens-capi-no-status/freelens-capi-no-status",
   `${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.callFailed}`,
   `${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.conflict}`,
@@ -474,7 +485,7 @@ export const EXPECTED_SEARCHES: readonly { readonly text: string; readonly class
     classes: [`${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.full}`],
   },
   { text: "Degraded", classes: [`${TOPOLOGY_STATES.namespace}/${TOPOLOGY_STATES.classes.oldReference}`] },
-  // The kind of a template of the workers, which every class names but these six, so that a list not filtered, or not
+  // The kind of a template of the workers, which every class names but these eight, so that a list not filtered, or not
   // yet, is another one; then the name of a template, which the row shows in no cell.
   {
     text: "DevMachinePoolTemplate",
@@ -606,7 +617,10 @@ export const EXPECTED_CLASS_DETAILS: readonly ExpectedClassDetails[] = [
         `Versions asked${ASKED}: 2`,
         "Topology1 reconciled; 1 not: ClusterUpgrading 1",
       ],
-      versions: [`${TWO_BEFORE}, ${BEFORE}, ${ASKED}`, "generate-upgrade-plan.test-environment"],
+      versions: [
+        `${TWO_BEFORE}, ${BEFORE}, ${ASKED}`,
+        "[generate-upgrade-plan.test-environment](runtime-extension:test-environment)",
+      ],
       infrastructure: ["DevClusterTemplate [topology-full-cluster](link)", "{{ .cluster.name }}-{{ .random }}"],
       workers: ["MachineDeployment class batch-worker", "MachinePool class default-worker"],
       "availability-gates": ["example.com/BackupsReady, polarity Positive"],

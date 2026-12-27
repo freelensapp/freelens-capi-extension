@@ -44,7 +44,7 @@ const WRITES: readonly (readonly [string, RegExp])[] = [
   ],
   [
     "a name of what applies or removes objects",
-    /\b(?:applyObjects|applyObjectsTo|removeObjects|removeCapture|fixturesUp|fixturesDown|applyFixtures|removeFixtures)\b/,
+    /\b(?:applyObjects|applyObjectsTo|removeObjects|removeCapture|fixturesUp|fixturesDown|applyFixtures|removeFixtures|applyExtensionConfigs|removeExtensionConfigs)\b/,
   ],
   [
     "a call of a method that writes",
@@ -90,6 +90,8 @@ describe("the walk of the pass only reads (SPEC-0007, Safety)", () => {
       ["a call of kubectl whose verb is not written", "cluster.kubectl(args);"],
       ["a call of kubectl through a process of its own", 'spawnSync("kubectl", ["label", "namespaces", "a", "b=c"]);'],
       ["a name of what applies or removes objects", "removeObjects(cluster, namespace);"],
+      ["a name of what applies or removes objects", "applyExtensionConfigs(cluster.kubectl, extensions, runAt);"],
+      ["a name of what applies or removes objects", "removeExtensionConfigs(cluster.kubectl, extensions);"],
       ["a call of a method that writes", 'await api.patch({ name }, {}, "merge");'],
       ["a request other than a GET", 'await request(url, { method: "DELETE" });'],
       ["a request of its own", 'await fetch("/api-kube/api/v1/namespaces");'],

@@ -372,6 +372,8 @@ them. Each state is a folder of `integration/fixtures/`, with a `README.md` that
 says how the state was reached and a YAML file for each kind of its objects,
 which live in a namespace of their own, named as the workload cluster of the
 state, so that the fixtures of every state can be on the first tier at once.
+One file there is no state: `extension-configs.yaml`, the ExtensionConfigs,
+which have no namespace (below).
 
 | State                           | Namespace                                   | How the real project was brought into it                                                                                                                |
 | ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -660,8 +662,8 @@ and of an upgrade that the sets above do not hold, some of which the real
 project of the scripts reaches only with a runtime extension, an old version of
 a template or an upgrade of two steps:
 
-- `topology-states` holds five ClusterClasses, where every other set holds one
-  or none: `topology-full`, with every part that the details of a class show;
+- `topology-states` holds five ClusterClasses, where no other set holds more than
+  two: `topology-full`, with every part that the details of a class show;
   `topology-conflict`, two of whose variables have conflicting schemas;
   `topology-call-failed`, whose extension answered with an error;
   `topology-old-reference`, which names a template at an old version; and
@@ -721,6 +723,10 @@ minutes before the time of the set. Beside them it holds:
   that has another address;
 - three pools, one ready, one not and one with no status, of the two kinds that
   the cluster of the definitions alone serves ("The definitions alone").
+- two ClusterClasses that no Cluster names, for the doors between a class and an
+  extension: the upgrade plan of `freelens-capi-plan-discovered` names a handler
+  that the ExtensionConfig `discovered`, below, has, and that of
+  `freelens-capi-plan-gone` one that it has not.
 
 Its README names the lines of the sources behind each state, and
 `test/fixture-coherence.ts` checks that its claims and its addresses name each
@@ -731,6 +737,34 @@ seconds, or past the 30 minutes of their Cluster when they end later: on the
 first tier, where every object is created at the apply, a session within the 25
 minutes of the times of the fixtures reads it in the tone of progress on every
 other claim of the Cluster that waits.
+
+`integration/fixtures/extension-configs.yaml` holds the ExtensionConfigs
+(SPEC-0015, P15). They have no namespace, so no set can hold them, and the real
+project of the scripts refuses them, since its webhook takes none while the
+feature gate `RuntimeSDK` is off: they are written by hand, for the cluster of
+the definitions, which runs no webhook. Each is in a state of its own:
+
+- `discovered`, a service with a path, and handlers for the upgrade plan, for the
+  creation of a Cluster, for an external patch and for the update of a Machine in
+  place, the last with no timeout;
+- `not-discovered`, a URL with a user, a password, a path and a query, whose
+  `Discovered` is `False` with the message that the controller gives for it,
+  with the handlers of the last discovery that worked and with the annotation
+  that `kubectl apply` leaves;
+- `never`, with no status and the empty selector;
+- `paused`, with the annotation of the CA and no bundle;
+- `ca-pending`, the same but not paused, with no `Discovered`;
+- `selected`, whose selector matches the namespaces of `ip-addresses` and of
+  `healthy`;
+- `with-settings`, with two settings and a bundle.
+
+A text that no view may show is marked with `never-shown-` there too: the path
+of the service, the parts of the URL, the values of the settings, and the bundle,
+which the file holds in base64, since the field is one of bytes, so that its mark
+starts with `bmV2ZXItc2hvd24t`. The README of `ip-addresses` says how each was
+written.
+The unit tests assert that none of them is in what the views render (SPEC-0015,
+P14).
 
 `bootstrap-content` is written by hand too (SPEC-0014, "The fixtures"), from the
 shape of `without-topology`. It holds one Cluster with a control plane Machine,
@@ -795,6 +829,15 @@ removes them, and so does the finalizer of the scripts,
 `test-environment.freelens.app/fixture`, which they add to it. Two times are the
 API server's: the creation of every object, at the moment of the run, and the
 deletion of a deleting one, at the moment the scripts delete it.
+
+The ExtensionConfigs go with the state `ip-addresses`: `up`, `down` and `check`
+of that state, or of all, apply them, remove them and compare them with it, and
+the commands of another state leave them. They outlive a namespace, so the
+scripts delete each by its name, before an apply too, and never the kind whole:
+an ExtensionConfig that the scripts did not write stays. The round trip compares
+the annotation of `kubectl apply` of `not-discovered` apart, since the cleaning
+of an object drops it, and says of a difference only that there is one, never
+the value (SPEC-0015, "Notes and deviations").
 
 `pnpm e2e:fixtures:down`, with states or for every state, removes every
 finalizer of the objects of each set, the one of the scripts and those of the
@@ -1736,12 +1779,13 @@ outside the window. P12 lists those screenshots.
   in `default` and the details of `quick-start`. The page, its entry of the
   sidebar and its panel are no longer listed as pending. The pages of the
   MachineDeployments, of the MachineSets, of the control planes, of the health
-  checks, of the drain rules, of the ClusterResourceSets and of the IP addresses,
+  checks, of the drain rules, of the ClusterResourceSets, of the IP addresses and
+  of the runtime extensions,
   each with its entry of the sidebar, and the panels of the MachineDeployments,
   of the MachineSets, of the KubeadmControlPlanes, of the MachineHealthChecks,
-  of the MachineDrainRules,
-  of the IPAddressClaims and of the IPAddresses in the details of the host still
-  are, until the pull requests of their sessions (SPEC-0009, "Pull requests", 7;
+  of the MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the
+  ExtensionConfigs in the details of the host still are, until the pull requests
+  of their sessions (SPEC-0009, "Pull requests", 7;
   SPEC-0011, "Pull requests", 9; SPEC-0013, "Pull requests", 5; SPEC-0014, "Pull
   requests", 3; SPEC-0015, "Pull requests", 5).
   The pull request of the sessions of SPEC-0016 added two places more, the page
@@ -1779,6 +1823,13 @@ outside the window. P12 lists those screenshots.
   page, with `details` at the whole value, no filter by Cluster, and the title
   `IPAddressClaim: <name>` for two parts or `IPAddress: <name>` for three
   (SPEC-0015, P13).
+  `runtime-extension` has the name of an ExtensionConfig: what opened must be
+  the page `runtime-extensions`, with `details` at that name, no other parameter
+  and the title `ExtensionConfig: <name>`. A class can name an extension that is
+  not there, and its link shows with no read, so what this word opened may also
+  say "ExtensionConfig <name> not found", of that name alone: every other state
+  of a view that opened is still a problem (SPEC-0015, P13, "Notes and
+  deviations").
   The check of the requests that are not a GET, to any group, is
   `writesOfAnyGroup` of `integration/__tests__/tree-checks.ts` ("Safety").
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop

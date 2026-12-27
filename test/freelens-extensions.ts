@@ -78,6 +78,8 @@ export const host = {
   apis: observable.map<string, StubApi>({}, { deep: false }),
   // The store of each API, by its base.
   stores: new Map<string, unknown>(),
+  // The store of the namespaces of the host, which the host loads: the objects that a test gives it.
+  namespaceStore: observable({ items: [] as unknown[] }, {}, { deep: false }),
   // The store of definitions of the host, with its API.
   crdStore: observable(
     {
@@ -219,6 +221,7 @@ export const host = {
       host.crdStore.isLoaded = false;
       host.crdStore.failedLoading = false;
       host.crdStore.items = [];
+      host.namespaceStore.items = [];
       host.enabledExtensions.clear();
       host.overview.style = "charts";
       host.theme.colors = { ...THEME_COLORS };
@@ -467,7 +470,8 @@ class KubeObjectStore extends WatchedStore {
     // A load that the context of the frame reads over the whole cluster is one request, which the failure of the
     // namespace "" fails, and which then leaves the store with no item, as the host does (freelens kube-object.store.ts
     // at v2.2.0: 302-331); with no such failure it reads every namespace.
-    if (host.context.isLoadingAll(namespaces)) {
+    // So is that of a kind with no namespace, whatever namespaces it is given (kube-object.store.ts:180-188, SPEC-0015).
+    if (host.context.isLoadingAll(namespaces) || (this.api as { isNamespaced?: boolean }).isNamespaced === false) {
       const failure = (data?.failures ?? []).find((each) => each.namespace === "");
 
       if (data !== undefined && failure !== undefined) data.failures = data.failures.filter((each) => each !== failure);
@@ -1514,6 +1518,10 @@ export const Renderer = {
       components: { Details: registration.Details },
       ...(registration.priority === undefined ? {} : { priority: registration.priority }),
     }),
+    // The namespaces that the host holds, with their labels (SPEC-0015, P11, 5).
+    get namespaceStore() {
+      return host.namespaceStore;
+    },
     get crdStore() {
       return host.crdStore;
     },

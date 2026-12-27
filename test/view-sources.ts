@@ -2,10 +2,12 @@
 // holds the objects of the fixtures of SPEC-0002 as the stores of the host hold them, with the state of the reads of
 // every kind in the namespaces given, as a page or a view of one Cluster would have read them.
 
+import { join } from "node:path";
+import { readExtensionConfigs } from "../e2e/scripts/fixtures.mts";
 import { classTemplateKey, providerTemplatesOf } from "../src/common/views/cluster-class-details";
 import { indexContext } from "../src/common/views/context";
 import { controllerOwnerOf } from "../src/common/views/ip-addresses";
-import { NO_READS, reduceReads } from "../src/common/views/read-state";
+import { NO_READS, reduceReads, WHOLE_CLUSTER } from "../src/common/views/read-state";
 import { definitionOf, isClusterApiKind, resolvePool } from "../src/common/views/references";
 import { DefinitionReads } from "../src/renderer/reads/definitions";
 import { CAPTURE, fixtureSet } from "./fixture-sets";
@@ -21,6 +23,7 @@ import type { KindDescriptor, KindFeeds, ReadEvent, ReadFailure, ReadsState } fr
 import type { DefinitionRead, ResolvedPool, ResolvedReference } from "../src/common/views/references";
 import type { TenantGate } from "../src/common/views/tenant";
 import type { ClusterClassSource } from "../src/renderer/details/cluster-class-details";
+import type { ExtensionConfigSource } from "../src/renderer/details/extension-config-details";
 import type { ClusterSource } from "../src/renderer/reads/cluster-source";
 import type { HostObject } from "./host-stores";
 
@@ -313,6 +316,103 @@ export function classSourceOf(objects: readonly HostObject[], options: ClassSour
       { ...descriptorOf("clusters"), feeds: "class-clusters" },
       ...kinds,
     ],
+  };
+}
+
+// The ExtensionConfigs of the fixtures (SPEC-0015, P15), a file beside the folders of the sets, from the root of the
+// repository, where Vitest runs.
+export function extensionConfigFixtures(): KubeObject[] {
+  return readExtensionConfigs(join(process.cwd(), "integration", "fixtures"));
+}
+
+// The two kinds that the page of the runtime extensions reads (SPEC-0015, "What the views read"), with their keys.
+export const EXTENSION_KINDS = {
+  extensions: {
+    key: "/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs",
+    kind: "ExtensionConfig",
+    noun: "ExtensionConfigs",
+    resource: "extensionconfigs",
+    group: "runtime.cluster.x-k8s.io",
+    feeds: "rows",
+    scope: "cluster",
+  },
+  classes: { ...descriptorOf("clusterClasses"), feeds: "extension-classes" },
+} as const satisfies Record<string, KindDescriptor & { readonly key: string }>;
+
+// How each of the two was read: read by default, still loading, failed, or, for the ClusterClasses, not served.
+export interface ExtensionSourceOptions {
+  readonly extensions?: "pending" | ReadFailure;
+  readonly classes?: "pending" | "not-served" | ReadFailure;
+  // The namespaces that the filter selects, in which the ClusterClasses were read.
+  readonly filter?: readonly string[];
+  readonly providers?: ProvidersObjects;
+}
+
+const EXTENSION_FILTER = ["freelens-capi-healthy", "freelens-capi-ip-addresses"];
+
+export function extensionReadsOf({
+  extensions,
+  classes,
+  filter = EXTENSION_FILTER,
+}: ExtensionSourceOptions = {}): ReadsState {
+  const loadOf = (
+    kind: string,
+    id: number,
+    namespaces: readonly string[],
+    how: "pending" | ReadFailure | undefined,
+  ) => [
+    { type: "load-started", kind, id, namespaces: [...namespaces] } as const,
+    ...(how === "pending" || how === undefined ? [] : [{ type: "load-failed", kind, id, failure: how } as const]),
+    ...(how === "pending"
+      ? []
+      : [{ type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: CAPTURE } as const]),
+  ];
+  const events: ReadEvent[] = [
+    { type: "filter-changed", namespaces: [...filter], selectedAll: false },
+    ...loadOf(EXTENSION_KINDS.extensions.key, 1, [WHOLE_CLUSTER], extensions),
+    ...(classes === "not-served" ? [] : loadOf(EXTENSION_KINDS.classes.key, 2, filter, classes)),
+  ];
+
+  return events.reduce(reduceReads, NO_READS);
+}
+
+// A source of the reads of a view of one ExtensionConfig, from host objects, as its page gives it: no kind but the two.
+export function extensionSourceOf(
+  objects: readonly HostObject[],
+  options: ExtensionSourceOptions = {},
+): ExtensionConfigSource {
+  const reads = extensionReadsOf(options);
+  const none = { key: undefined, items: [] };
+  const of = ({ key, kind }: { readonly key: string; readonly kind: string }): KindObjects => ({
+    key,
+    items: objects.filter((object) => object.kind === kind) as unknown as readonly KubeObjectData[],
+  });
+  const contextObjects: ContextObjects = {
+    reads,
+    machines: none,
+    machineSets: none,
+    machineDeployments: none,
+    machinePools: none,
+    healthChecks: none,
+    clusterClasses: none,
+    providers: options.providers ?? READ_NO_DEPLOYMENT,
+    controlPlanes: new Map(),
+  };
+  const index = indexContext(contextObjects);
+
+  return {
+    reads,
+    definitions: new DefinitionReads({
+      store: () => ({ isLoaded: true, failedLoading: false, items: [] }),
+      findApi: () => undefined,
+      get: () => Promise.reject(new Error("The view of an ExtensionConfig reads no definition")),
+    }),
+    clusters: () => none,
+    extensionConfigs: () => of(EXTENSION_KINDS.extensions),
+    extensionClasses: () => (options.classes === "not-served" ? none : of(EXTENSION_KINDS.classes)),
+    objects: () => contextObjects,
+    index: () => index,
+    kinds: () => [EXTENSION_KINDS.extensions, ...(options.classes === "not-served" ? [] : [EXTENSION_KINDS.classes])],
   };
 }
 

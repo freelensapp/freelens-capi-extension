@@ -450,7 +450,8 @@ address that it refused.
 The function comes with the first pull request, of the four specs, that needs a
 row, and the others add theirs. Built so far: the row of an Event, with the
 first pull request of SPEC-0017, and, of the third row, the kinds of the
-operator, with the second of SPEC-0016. It departs from SPEC-0003, P27, which
+operator, with the second of SPEC-0016, and the ExtensionConfig, with the fourth
+of SPEC-0015. It departs from SPEC-0003, P27, which
 shows a message as the project wrote it.
 
 ### The states that are not the happy one

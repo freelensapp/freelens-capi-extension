@@ -2,7 +2,8 @@
 
 Thirteen IPAddressClaims, five IPAddresses and three pools, each in a state that
 the views tell apart, around a Cluster at rest with a control plane of one
-Machine and no worker (SPEC-0015, P15). This set is written by hand, and is no
+Machine and no worker, and two ClusterClasses that name an extension for their
+upgrade plan (SPEC-0015, P15). This set is written by hand, and is no
 capture: the test environment runs no IPAM provider, which is the one that
 writes the status of a claim and makes its address.
 
@@ -113,6 +114,62 @@ No webhook refuses them: it compares the pool of an address with that of its
 claim when that claim is there, and nothing else of the two
 (`core/webhooks/admission/ipaddress.go:131-153`).
 
+## The classes
+
+Two ClusterClasses, at rest, that no Cluster names: the Cluster of the set has
+no managed topology. They differ in their name and in the handler that they name
+for their upgrade plan (`spec.upgrade.external.generateUpgradePlanExtension`,
+`api/core/v1beta2/clusterclass_types.go`).
+
+| ClusterClass                    | Its handler       | State                                      |
+| ------------------------------- | ----------------- | ------------------------------------------ |
+| `freelens-capi-plan-discovered` | `plan.discovered` | The ExtensionConfig `discovered` has it    |
+| `freelens-capi-plan-gone`       | `gone.discovered` | No ExtensionConfig has a handler so called |
+
+- Their status is the one that the controller writes for a class with no external
+  patch, one second after its creation. It says nothing of the handler, which is
+  called for a Cluster of the class (`exp/topology/desiredstate/upgrade_plan.go`).
+- The only template of theirs in the set is the DevMachineTemplate
+  `freelens-capi-ip-addresses-control-plane`. The others are not there: a view
+  names them from the class alone.
+
+## The ExtensionConfigs
+
+An ExtensionConfig has no namespace, so the seven of the fixtures are in no set:
+they are the file `extension-configs.yaml` in the parent folder, which the
+scripts apply, check and remove with this one, since the services that they name
+are of its namespace. No extension answers at any of them. The lines are those of
+the sources of Cluster API `v1.15.1`: `extension-types` is
+`api/runtime/v1beta2/extensionconfig_types.go`.
+
+| ExtensionConfig  | State                                                                   |
+| ---------------- | ----------------------------------------------------------------------- |
+| `discovered`     | `Discovered` `True`, with four handlers, one of them for the plan       |
+| `selected`       | `Discovered` `True`, for two namespaces by their names                  |
+| `with-settings`  | `Discovered` `True`, at a URL, with settings and the bundle of its CA   |
+| `not-discovered` | `Discovered` `False`, with the two handlers of an earlier discovery     |
+| `ca-pending`     | No `Discovered`: its bundle, asked of a Secret, is not there yet        |
+| `paused`         | `Paused` `True` and no `Discovered`                                     |
+| `never`          | No status                                                               |
+
+- The conditions, their reasons and the fields of a handler are those of the
+  types (`extension-types`). The names of the handlers, of the services and of
+  the Secret are made up; the Secret is not there, and no script makes it.
+- A text that starts with `never-shown-` is one that no view may show: the path
+  of the service of `discovered`; the user, the password, the path and the query
+  of the URL of `not-discovered`, which its last applied configuration holds too,
+  and its message but for the password; and the settings and the bundle of `with-settings`.
+  The bundle is a field of bytes, so its file has the base64 of
+  `never-shown-bundle`, which starts with `bmV2ZXItc2hvd24t`.
+- `not-discovered` alone has the annotation
+  `kubectl.kubernetes.io/last-applied-configuration`, which every other object
+  of the fixtures leaves out: it is the text that `kubectl` writes for that
+  object, with its URL. A check that finds another text says that it differs, and
+  shows neither of the two.
+- The message of `not-discovered` has the form of the one that the controller
+  writes for a host with no address, with the password hidden as the client of
+  the controller hides it. Its words are made up from the sources, not captured.
+
 ## The times
 
 Every time is written as its offset from `2026-01-01T00:00:00Z`, as in every set
@@ -131,13 +188,17 @@ and 3 minutes before the capture, on both sides of the 10 minutes after which a
 wait is a warning. On the cluster of the definitions the API server writes the
 creation of every object at the apply.
 
+The two classes are created 38 and 37 minutes before the capture, and the
+ExtensionConfigs between 45 and 5 minutes before it.
+
 The other changes of a capture are those of `without-topology`: what the API
 server adds is left out, the kernel and the boot of the Node are
 `6.12.0-test-environment` and `00000000-0000-4000-8000-000000000000`, with no
 swap, and the capacity of the machine template is `cpu: "4"` and `memory: 8Gi`.
 A new capture of `without-topology` does not change this set.
 `pnpm e2e:fixtures:up ip-addresses` applies it to the cluster of the
-definitions, and `pnpm e2e:fixtures:check ip-addresses` applies it, reads it
-back and compares it with its files. A cluster of the definitions that was made
-before this set has no definition of its pools, and
-`pnpm e2e:cluster:up:definitions` adds them.
+definitions, with the ExtensionConfigs, and
+`pnpm e2e:fixtures:check ip-addresses` applies them, reads them back and compares
+them with their files. A cluster of the definitions that was made before this set
+has no definition of its pools, and `pnpm e2e:cluster:up:definitions` adds
+them.

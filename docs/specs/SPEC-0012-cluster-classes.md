@@ -1174,7 +1174,8 @@ inside an error boundary of its own:
    and names an extension for its upgrade plan, so the extension plans the
    steps and the webhook checks no ceiling. "Upgrade plan from", the handler
    of `spec.upgrade.external.generateUpgradePlanExtension`, as text, when the
-   class names one (fact 4): its ExtensionConfig has no view until SPEC-0015.
+   class names one (fact 4): its ExtensionConfig has no view until SPEC-0015,
+   whose fourth pull request makes the text a link ("Notes and deviations").
 5. **Infrastructure**: the template of the infrastructure cluster, a reference
    by the rule of its kind (P8), and "Name template",
    `spec.infrastructure.naming.template`, as written, with the tooltip that it
@@ -3955,3 +3956,14 @@ be>". The trigger reads as in the details of a MachineHealthCheck, without the
 count that a percentage gives there, since a class has no targets, and an unset
 one still has no row. `maxInFlight` stays as written, and the expressions stay a
 count.
+
+Amended by SPEC-0015, in its fourth pull request, as its "Changes to the approved
+specs" says, for "The details of a ClusterClass", 4: "Upgrade plan from" is a
+button that opens the details of the ExtensionConfig that the handler names, the
+part after the dot, when the text is two DNS labels joined by one dot; else it is
+text, as before (SPEC-0015, P13). The words stay those that the class writes. The
+button shows with no read of the ExtensionConfig, on the page, in the panel and
+in the tree. The page of the runtime extensions reads the same field of the
+classes for its section "Used by", and its button opens the details of a class
+with the word `cluster-class` of P9. P1 does not change: the handlers of an
+external patch are still not read.

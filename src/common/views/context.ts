@@ -82,6 +82,7 @@ import type {
   ConditionsResult,
   ContextInput,
   ControllerAvailability,
+  ExtensionConfigObject,
   HealthCheckStatus,
   IPAddressClaimObject,
   KubeadmConfigObject,
@@ -1539,6 +1540,41 @@ export function clusterClassRowOf(
     pending: controllers.state === "pending",
     clusters,
     clustersRead,
+    controllersReadOnce: controllers.readOnceAt,
+  };
+}
+
+// An ExtensionConfig of the list with what the model computes for it (SPEC-0015, P10).
+export interface ExtensionConfigRow {
+  readonly extension: ExtensionConfigObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // The read of the providers still loads: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+// The row of one ExtensionConfig of the list. Its model takes the controllers alone (SPEC-0003, "What it takes and
+// returns").
+export function extensionConfigRowOf(
+  index: ContextIndex,
+  extension: ExtensionConfigObject,
+  now: number,
+  memo: StatusMemo,
+): ExtensionConfigRow {
+  const { controllers } = index;
+  const context: StatusContext = {
+    now,
+    ...(controllers.state === "given" || controllers.state === "held" ? { controllers: controllers.record } : {}),
+  };
+  const key = contextKeyOf(extension, context, `${controllers.version}|controllers=${controllers.state}`);
+
+  return {
+    extension,
+    status: memo.status(extension, context, key),
+    conditions: memo.conditions(extension, context, key),
+    pending: controllers.state === "pending",
     controllersReadOnce: controllers.readOnceAt,
   };
 }

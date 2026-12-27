@@ -886,3 +886,14 @@ fixtures, and the jobs of CI of the two tiers.
   the providers makes its objects itself, in `freelens-capi-providers`, and
   removes them at its end (TESTING.md, "The writes of the session of the
   providers").
+- Amended by SPEC-0015, P15, with its fourth pull request, as its "Changes to the
+  approved specs" says: the fixtures hold ExtensionConfigs, as static objects
+  written by hand, in the file `extension-configs.yaml` beside the folders of the
+  states, since the kind has no namespace and no set can hold it. It is no state:
+  the commands of the fixtures apply it, check it and remove it with the state
+  `ip-addresses`, each object by its name, and leave any other ExtensionConfig
+  of the cluster. The real project still refuses the kind, as the entry above on
+  the objects with no status says, so no capture has one. The texts that start
+  with `never-shown-` stay in it as written (SPEC-0015, "Notes and deviations").
+  The set `ip-addresses` holds two ClusterClasses more, whose upgrade plans name
+  a handler of one of those objects.
