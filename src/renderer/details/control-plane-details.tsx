@@ -5,12 +5,12 @@
 
 // The sections of the details of a KubeadmControlPlane that are the control plane's (SPEC-0011, P5, "The details of a
 // KubeadmControlPlane"): one component over the data of `src/common/views/control-plane-details.ts`, which the drawer of
-// the page of the control planes renders after the metadata, and the details of its node in the tree after the rows of
-// the place of the node. The Status is that of a node of the tree (`node-status.tsx`), Replicas, Versions and Template
-// those of the kinds with replicas (`replica-sections.tsx`; SPEC-0010, P2), the Members, the Machines that it controls,
-// in `control-plane-members.tsx` (P10), Rollout, Remediation and Certificates in `control-plane-rollout.tsx` (P12). What
-// differs is what the caller gives, the targets of the links, `ControlPlaneLinks`. No mark of state is derived here
-// (SPEC-0003, "How a view uses it").
+// the page of the control planes renders after the metadata, the panel in the details of the host without them, and the
+// details of its node in the tree after the rows of the place of the node. The Status is that of a node of the tree
+// (`node-status.tsx`), Replicas, Versions and Template those of the kinds with replicas (`replica-sections.tsx`;
+// SPEC-0010, P2), the Members, the Machines that it controls, in `control-plane-members.tsx` (P10), Rollout,
+// Remediation and Certificates in `control-plane-rollout.tsx` (P12). What differs is what the caller gives, the targets
+// of the links, `ControlPlaneLinks`. No mark of state is derived here (SPEC-0003, "How a view uses it").
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -210,11 +210,12 @@ function OwnTemplateRows({ template, links }: { template: ControlPlaneTemplate; 
 export interface KubeadmControlPlaneSectionsProps {
   readonly details: ControlPlaneDetails;
   readonly links: ControlPlaneLinks;
-  // The section Place with its Cluster, on the page; in the tree the rows of the place of the node say where it stands,
-  // and the rows Topology and Made from follow them.
+  // The section Place with its Cluster, on the page and in the panel; in the tree the rows of the place of the node say
+  // where it stands, and the rows Topology and Made from follow them.
   readonly inTree: boolean;
   readonly providers: ProvidersOfNode;
-  // The reads of its kind that failed, for a view with no notice of its own above it.
+  // The reads of its kind that failed, for a view with no notice of its own above it: the details over stores of their
+  // own and the panel, not the drawer over the reads of the page, whose list says them.
   readonly reads?: readonly ReadFailureView[];
 }
 

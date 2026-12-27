@@ -2944,6 +2944,38 @@ describe("the panel in the details of the host (P16, P31)", () => {
     }
   });
 
+  // Its Clusters are those of its rows, with no MachineDeployment and no infrastructure cluster: the member of its own
+  // kind tells it (SPEC-0011, P15).
+  it("reads with stores of its own over the page of the control planes, which reads the namespace and publishes its reads too", async () => {
+    serve();
+
+    const objects = objectsOfStates(["healthy"]);
+    const built = host.builtStores.length;
+    const source = sourceOf(objects);
+    const withdraw = publishPageSource(source);
+
+    serveOwn(objects);
+    onTestFinished(withdraw);
+
+    // The same source as that of the page of the Clusters, which the panel takes.
+    const { unmount } = panel(clusterOf(objects));
+
+    await act(async () => undefined);
+    expect(withoutProvidersRead(host.builtStores.slice(built))).toEqual([]);
+    unmount();
+    withdraw();
+    onTestFinished(publishPageSource({ ...source, controlPlanes: () => new Map() } as typeof source));
+    panel(clusterOf(objects));
+    await act(async () => undefined);
+
+    expect(
+      (withoutProvidersRead(host.builtStores.slice(built)) as { api: { apiBase: string } }[]).map(
+        ({ api }) => api.apiBase,
+      ),
+    ).toEqual(expect.arrayContaining([APIS.clusters.apiBase, APIS.machineDeployments.apiBase]));
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+  });
+
   it("reads its Cluster and its namespace through stores of its own otherwise, and stops when it unmounts", async () => {
     const stores = serve();
     const objects = objectsOfStates(["healthy"]);

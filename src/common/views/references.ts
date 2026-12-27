@@ -383,6 +383,15 @@ export function controlPlaneTemplateOf(
   return entries.filter((entry) => isTemplateKind(entry.reference.kind));
 }
 
+// The template of the infrastructure machines that a KubeadmControlPlane names, whose object its page and the read of its
+// details outside the filter read (SPEC-0011, "The reads", P15), through its definition at the version of its contract. A
+// kind of Cluster API is never read for it, whatever the reference names (SPEC-0011, P13, "Safety").
+export function kubeadmTemplateReferencesOf(controlPlane: KubeObjectData): FollowedReference[] {
+  return controlPlaneTemplateOf(controlPlane, "v1beta2").filter(
+    ({ reference }) => !isClusterApiKind(reference.apiGroup, reference.kind),
+  );
+}
+
 // What an object names that the tree of a Cluster follows (SPEC-0005, P6, P7, P8), the one function that says it for
 // the reads of the tree and for the tree itself: of a Cluster, its infrastructure cluster and its control plane; of a
 // Machine, its infrastructure machine and its bootstrap config; of a MachineDeployment, a MachineSet and a MachinePool,

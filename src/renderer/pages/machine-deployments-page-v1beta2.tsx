@@ -98,7 +98,8 @@ function contextObjectsOf(
 // The reads of the page (`ReplicaPageSource`), with the MachineDeployments as its `machineDeployments`, by which a view of
 // one MachineDeployment knows them, and by which a view of one Cluster leaves them alone: it has none of the members of
 // the other pages, the `machineSets` of that of the MachineSets, the `machines` of that of the Machines, the
-// `machinePools` of that of the MachinePools and the `clusterClasses` of that of the ClusterClasses.
+// `machinePools` of that of the MachinePools, the `controlPlanes` of that of the control planes and the
+// `clusterClasses` of that of the ClusterClasses.
 export class MachineDeploymentPageSource
   extends ReplicaPageSource<MachineDeployment, MachineDeploymentPageKinds>
   implements MachineDeploymentSource

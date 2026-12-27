@@ -31,6 +31,8 @@ import { readFailuresOf } from "../../common/views/cluster-details";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
 import {
   clusterClassRowOf,
+  controlPlaneRowOf,
+  listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
   machineRowOf,
@@ -60,6 +62,8 @@ import {
   CLUSTER_CLASS_VIEW_KINDS,
   CLUSTER_VIEW_KINDS,
   ClusterNamespaceRead,
+  controlPlaneViewKindsOf,
+  KUBEADM_CONTROL_PLANE_VIEW_KINDS,
   MACHINE_DEPLOYMENT_VIEW_KINDS,
   MACHINE_POOL_VIEW_KINDS,
   MACHINE_SET_VIEW_KINDS,
@@ -69,6 +73,7 @@ import {
 import { publishPageSource } from "./cluster-source";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
+import { heldProvidersRead } from "./providers-read";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { StubApi, StubWatch, StubWatchOptions } from "../../../test/freelens-extensions";
@@ -3836,7 +3841,7 @@ describe.each(TEMPLATE_OWNERS)(
       stopBoth();
     });
 
-    it("reads by its name an object of its kind alone: a view of the other kind, of a Machine or of a Cluster of the same name in the namespace reads nothing that the object names, and the view of the object nothing of theirs", async () => {
+    it("reads by its name an object of its kind alone: a view of the other kind, of a Machine, of a control plane or of a Cluster of the same name in the namespace reads nothing that the object names, and the view of the object nothing of theirs", async () => {
       // The object, a Machine and the Cluster of the namespace have one name, and no object of the other kind has it; the
       // Machine names another Cluster.
       const machine = structuredClone(ofKind<KubeObject>(SET, "Machine")[0]) as KubeObject & {
@@ -3876,7 +3881,7 @@ describe.each(TEMPLATE_OWNERS)(
         providerObjects: ["infrastructure.cluster.x-k8s.io/DevMachine"],
         feeds: [],
       });
-      for (const kinds of [CLUSTER_VIEW_KINDS, TREE_VIEW_KINDS]) {
+      for (const kinds of [KUBEADM_CONTROL_PLANE_VIEW_KINDS, CLUSTER_VIEW_KINDS, TREE_VIEW_KINDS]) {
         expect(await readBy(kinds)).toEqual({ clusterName: "another-cluster", providerObjects: [], feeds: [] });
       }
     });
@@ -3983,3 +3988,492 @@ describe.each(TEMPLATE_OWNERS)(
     });
   },
 );
+
+describe("the read of one KubeadmControlPlane outside the namespaces of the filter (SPEC-0011, P15)", () => {
+  const CONTROL_PLANE_GROUP = "controlplane.cluster.x-k8s.io";
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io";
+  const KUBEADM_ID = `${CONTROL_PLANE_GROUP}/KubeadmControlPlane`;
+  const DEV_TEMPLATE = `${INFRASTRUCTURE}/DevMachineTemplate`;
+  // The models of the view: its rows, the Clusters among which it finds the one that names it (P2), and what the model
+  // of a control plane takes (SPEC-0003, "What it takes and returns").
+  const MODEL_KINDS = ["Cluster", "KubeadmControlPlane", "Machine", "MachineHealthCheck"];
+  const SET = fixtureSet("healthy");
+  const [CONTROL_PLANE] = ofKind<KubeObject>(SET, "KubeadmControlPlane");
+  const CONTROL_PLANE_NAME = CONTROL_PLANE.metadata.name;
+  const [CLUSTER] = ofKind<KubeObject>(SET, "Cluster");
+
+  // The API and the definition of a kind that the read leaves alone, with the labels of the contract, so that the kind
+  // resolves and has an API: the templates of the kubeadm providers, and a template of infrastructure machines that
+  // another control plane names, a kind made for the tests.
+  const served = (group: string, kind: string) => {
+    const plural = `${kind.toLowerCase()}s`;
+
+    return {
+      api: { ...OTHER_BOOTSTRAP_API, kind, apiBase: `/apis/${group}/v1beta2/${plural}` },
+      apiVersion: `${group}/v1beta2`,
+      definition: definition(`${plural}.${group}`, group, kind, { "cluster.x-k8s.io/v1beta2": "v1beta2" }),
+    };
+  };
+  const CONFIG_TEMPLATES = served("bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate");
+  const CONTROL_PLANE_TEMPLATES = served(CONTROL_PLANE_GROUP, "KubeadmControlPlaneTemplate");
+  const OTHER_TEMPLATES = served(INFRASTRUCTURE, "ExampleMachineTemplate");
+
+  // The control plane of the set, with this reference to the template of its infrastructure machines, and this name.
+  function controlPlaneNaming(infrastructureRef: Record<string, string>, name = CONTROL_PLANE_NAME): KubeObject {
+    const copy = structuredClone(CONTROL_PLANE) as KubeObject & {
+      spec: { machineTemplate: { spec: { infrastructureRef: Record<string, string> } } };
+    };
+
+    copy.metadata.name = name;
+    copy.spec.machineTemplate.spec.infrastructureRef = infrastructureRef;
+    return copy;
+  }
+
+  const setWith = (controlPlane: KubeObject) =>
+    SET.map((object) => (object.kind === "KubeadmControlPlane" ? controlPlane : object));
+  const names = (items: readonly { readonly metadata: { readonly name: string } }[]) =>
+    items.map((item) => item.metadata.name).sort();
+
+  // The host of a cluster that serves every kind that a view of the extension reads, the kinds of the tree, the
+  // templates of the kubeadm providers and the TenantControlPlanes among them, with their definitions, so that a store
+  // that the read of one KubeadmControlPlane does not build is one that it chose not to build.
+  function serveControlPlane(objects: readonly KubeObject[], failures: Partial<Record<string, unknown[]>> = {}) {
+    const items = hostObjects(objects);
+    const stores = serve(undefined, [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      CONFIG_TEMPLATES.definition,
+      CONTROL_PLANE_TEMPLATES.definition,
+      OTHER_TEMPLATES.definition,
+      TENANT_CONTROL_PLANES,
+    ]);
+    const tenants = { loadAll: vi.fn(), subscribe: vi.fn(), api: TENANT_API };
+    const added = [...Object.values(TREE_APIS), CONTROL_PLANE_TEMPLATES.api, OTHER_TEMPLATES.api];
+
+    for (const api of added) host.registerApi(api);
+    host.registerApi(TENANT_API, tenants);
+    for (const api of [...Object.values(APIS), ...added, TENANT_API]) {
+      host.cluster.set(api.apiBase, {
+        items: items.filter((object) => object.kind === api.kind),
+        failures: (failures[api.kind] ?? []).map((error) => ({ namespace: NAMESPACE, error })),
+      });
+    }
+    return { stores, tenants };
+  }
+
+  const readOf = (name = CONTROL_PLANE_NAME) =>
+    new ClusterNamespaceRead(NAMESPACE, name, KUBEADM_CONTROL_PLANE_VIEW_KINDS);
+
+  // The row that the view shows, as the details find it among those of the index.
+  function rowOf(read: ClusterNamespaceRead, name = CONTROL_PLANE_NAME) {
+    const listed = listedControlPlanesOf(read.index()).find((each) => each.object.metadata?.name === name);
+
+    if (listed === undefined) throw new Error(`No row of ${name}`);
+    return controlPlaneRowOf(read.index(), listed, CAPTURE, new StatusMemo());
+  }
+
+  it("reads the KubeadmControlPlanes, the Clusters, the Machines, the health checks and the infrastructure template that its object names in the namespace of that object alone, each through a store of its own, never registered, and nothing else", async () => {
+    // A second control plane of the namespace names a kind of template that the one of the view does not. It is the
+    // first of its store, so that the object of the view is the one of its name and not the first.
+    const stranger = controlPlaneNaming(
+      { apiGroup: INFRASTRUCTURE, kind: "ExampleMachineTemplate", name: "example" },
+      "names-another-template",
+    );
+    const { stores, tenants } = serveControlPlane([stranger, ...SET]);
+
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const built = host.builtStores.length;
+    const read = readOf();
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    const kinds = byKind(read);
+
+    // No KubeadmConfig, no template of the kubeadm providers, no MachineSet, MachineDeployment or MachinePool, no
+    // ClusterClass, no infrastructure cluster and no TenantControlPlane, though the cluster serves them all.
+    expect([...kinds.keys()].sort()).toEqual([...MODEL_KINDS, "DevMachineTemplate"].sort());
+    expect(
+      builtSince(built)
+        .map((store) => store.api.kind)
+        .sort(),
+    ).toEqual([...kinds.keys()].sort());
+    expect(tenants.loadAll).not.toHaveBeenCalled();
+    expect(kinds.get("Cluster")).toBeInstanceOf(ClusterStore);
+    expect(kinds.get("KubeadmControlPlane")).toBeInstanceOf(KubeadmControlPlaneStore);
+    expect(kinds.get("Machine")).toBeInstanceOf(MachineStore);
+    expect(kinds.get("MachineHealthCheck")).toBeInstanceOf(MachineHealthCheckStore);
+    // The template is read at the version of its contract, through its definition, the only one that the read asks for:
+    // never that of the KubeadmControlPlanes, which the extension reads at the version of its model.
+    expect(kinds.get("DevMachineTemplate")).toBeInstanceOf(ProviderObjectStore);
+    expect(kinds.get("DevMachineTemplate")?.api).toBe(TREE_APIS.devMachineTemplates);
+    expect([...new Set(definitionsAsked.mock.calls.map(([group, kind]) => `${group}/${kind}`))]).toEqual([
+      DEV_TEMPLATE,
+    ]);
+    expect(host.crdGet).not.toHaveBeenCalled();
+    // Each loaded on the namespace of the object alone, then subscribed, under a controller of its own.
+    for (const [kind, store] of kinds) {
+      expect(
+        store.loadAll.mock.calls.map(([opts]) => opts.namespaces),
+        kind,
+      ).toEqual([[NAMESPACE]]);
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+      expect(store.loadAll.mock.invocationCallOrder[0]).toBeLessThan(store.subscribe.mock.invocationCallOrder[0]);
+    }
+    expect(read.reads.filter?.namespaces).toEqual([NAMESPACE]);
+    // Never registered: the store that the host returns for each API stays its own, and no store of the host loads.
+    expect(host.registerStore).not.toHaveBeenCalled();
+    for (const [name, api] of Object.entries(APIS)) {
+      expect(Renderer.K8sApi.apiManager.getStore(api), name).toBe(stores[name as keyof typeof stores]);
+      expect(stores[name as keyof typeof stores]?.loadAll, name).not.toHaveBeenCalled();
+    }
+    stop();
+  });
+
+  it("gives its control plane as the page does, with the Cluster that names it, the context of its model and its template apart from it, each kind with what it feeds", async () => {
+    serveControlPlane(SET);
+
+    const read = readOf();
+
+    // Before the read starts, its kind is there already with no key, as on the page.
+    expect(read.controlPlanes().get(KUBEADM_ID)).toMatchObject({ key: undefined, items: [] });
+
+    const stop = read.start();
+
+    await settle();
+
+    const controlPlanes = read.controlPlanes();
+
+    expect([...controlPlanes.keys()]).toEqual([KUBEADM_ID]);
+    expect(controlPlanes.get(KUBEADM_ID)).toMatchObject({
+      key: storeKey(byKind(read).get("KubeadmControlPlane") as never),
+      resolution: {
+        state: "resolved",
+        apiVersion: `${CONTROL_PLANE_GROUP}/v1beta2`,
+        plural: "kubeadmcontrolplanes",
+        contract: "v1beta2",
+        provider: "control-plane-kubeadm",
+      },
+    });
+
+    // The template, apart from the context of the model, with its resolution.
+    const templates = read.providerObjects();
+
+    expect([...templates.keys()]).toEqual([DEV_TEMPLATE]);
+    expect(templates.get(DEV_TEMPLATE)).toMatchObject({
+      key: storeKey(byKind(read).get("DevMachineTemplate") as never),
+      resolution: { state: "resolved", apiVersion: `${INFRASTRUCTURE}/v1beta2`, plural: "devmachinetemplates" },
+    });
+    expect(templates.get(DEV_TEMPLATE)?.items.map((item) => item.metadata?.name)).toContain(`${NAME}-rclml`);
+
+    // The context that the page of the control planes gives: what no rule of the model reads is not served.
+    const context = read.objects();
+    const NOT_SERVED = { key: undefined, items: [] };
+
+    expect(context.controlPlanes).toEqual(controlPlanes);
+    expect(context.clusters?.items.map((cluster) => cluster.metadata.name)).toEqual([NAME]);
+    expect(names(context.machines.items)).toEqual(names(ofKind(SET, "Machine")));
+    expect(names(context.healthChecks.items)).toEqual(names(ofKind(SET, "MachineHealthCheck")));
+    for (const absent of ["machineSets", "machineDeployments", "machinePools", "clusterClasses"] as const) {
+      expect(context[absent], absent).toEqual(NOT_SERVED);
+    }
+    expect([...(context.infrastructures ?? new Map()).keys()]).toEqual([]);
+    expect(context.tree).toBeUndefined();
+    expect(context.tenants).toBeUndefined();
+
+    // What each kind feeds this view, as the page of the control planes names it, its rows as those of every such view.
+    expect(Object.fromEntries(read.kinds().map((kind) => [kind.kind, kind.feeds]))).toEqual({
+      Cluster: "control-plane-clusters",
+      KubeadmControlPlane: "rows",
+      Machine: "machines",
+      MachineHealthCheck: "health-checks",
+      DevMachineTemplate: "control-plane-templates",
+    });
+    expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it.each([
+    "healthy",
+    "machine-states",
+    "control-plane-remediating",
+    "no-status",
+    "deleting",
+    "without-topology",
+    "health-check-states",
+    "bootstrap-content",
+  ])(
+    "gives the row of the control plane of %s its Cluster, the Machines that it controls and its health checks, with nothing pending",
+    async (state) => {
+      const set = fixtureSet(state);
+      const namespace = `freelens-capi-${state}`;
+      const [controlPlane] = ofKind<KubeObject>(set, "KubeadmControlPlane");
+      const { name } = controlPlane.metadata;
+      const members = ofKind<KubeObject & { metadata: { ownerReferences?: { kind: string; name: string }[] } }>(
+        set,
+        "Machine",
+      ).filter((machine) =>
+        machine.metadata.ownerReferences?.some((owner) => owner.kind === "KubeadmControlPlane" && owner.name === name),
+      );
+
+      serveControlPlane(set);
+
+      const read = new ClusterNamespaceRead(namespace, name, KUBEADM_CONTROL_PLANE_VIEW_KINDS);
+      const stop = read.start();
+
+      await settle();
+
+      const index = read.index();
+      const row = rowOf(read, name);
+
+      expect(listedControlPlanesOf(index).map(({ id, object }) => [id, object.metadata?.name])).toEqual([
+        [KUBEADM_ID, name],
+      ]);
+      expect(row.cluster).toMatchObject({ state: "named", object: { metadata: { name: namespace, namespace } } });
+      expect(row.inputs).toMatchObject({ cluster: "given", machines: "given", healthChecks: "given" });
+      expect(names(read.objects().healthChecks.items)).toEqual(names(ofKind(set, "MachineHealthCheck")));
+      expect(row.pending).toBe(false);
+      // The control plane with no status has made no Machine yet.
+      expect(members.length > 0).toBe(state !== "no-status");
+      expect(
+        (index.machinesByController.get(`${namespace}/${KUBEADM_ID}/${name}`) ?? [])
+          .map((machine) => machine.metadata?.name)
+          .sort(),
+      ).toEqual(names(members));
+      stop();
+    },
+  );
+
+  it("has no Cluster of its own: a Cluster with the name of the control plane, which names an infrastructure cluster and a KamajiControlPlane, gives it no store and no definition to ask for", async () => {
+    const [ofKamaji] = ofKind<KubeObject>(fixtureSet("kamaji-healthy"), "Cluster");
+    const homonym = {
+      ...ofKamaji,
+      metadata: { ...ofKamaji.metadata, name: CONTROL_PLANE_NAME, namespace: NAMESPACE },
+    } as KubeObject;
+    const { tenants } = serveControlPlane([homonym, ...SET]);
+
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const read = readOf();
+    const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+    const stop = read.start();
+
+    await settle();
+
+    expect(homonym.spec).toMatchObject({
+      controlPlaneRef: { kind: "KamajiControlPlane" },
+      infrastructureRef: { kind: "DevCluster" },
+    });
+    expect(names(read.clusters().items)).toEqual([NAME, CONTROL_PLANE_NAME].sort());
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, "DevMachineTemplate"].sort());
+    expect([...new Set(definitionsAsked.mock.calls.map(([group, kind]) => `${group}/${kind}`))]).toEqual([
+      DEV_TEMPLATE,
+    ]);
+    expect([...read.objects().controlPlanes.keys()]).toEqual([KUBEADM_ID]);
+    expect([...(read.objects().infrastructures ?? new Map()).keys()]).toEqual([]);
+    expect(read.objects().tenants).toBeUndefined();
+    expect(tenants.loadAll).not.toHaveBeenCalled();
+    // The Cluster of the control plane is the one whose reference names it (P2).
+    expect(rowOf(read).cluster).toMatchObject({ state: "named", object: { metadata: { name: NAME } }, others: [] });
+    stop();
+  });
+
+  it.each([
+    ["bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate"],
+    [CONTROL_PLANE_GROUP, "KubeadmControlPlaneTemplate"],
+  ])(
+    "builds no store and asks for no definition of a template that is of Cluster API, %s %s, whatever the reference names (P13, Safety)",
+    async (apiGroup, kind) => {
+      serveControlPlane(setWith(controlPlaneNaming({ apiGroup, kind, name: "quick-start-control-plane" })));
+
+      const read = readOf();
+      const definitionsAsked = vi.spyOn(read.definitions, "readOf");
+      const stop = read.start();
+
+      await settle();
+
+      expect(rowOf(read).object.metadata?.name).toBe(CONTROL_PLANE_NAME);
+      expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS].sort());
+      expect([...read.providerObjects().keys()]).toEqual([]);
+      expect(definitionsAsked).not.toHaveBeenCalled();
+      stop();
+    },
+  );
+
+  it("lists a KubeadmControlPlane that no Cluster names, its Cluster the text of its label (P1, P2)", async () => {
+    const elsewhere = {
+      ...CLUSTER,
+      spec: {
+        ...CLUSTER.spec,
+        controlPlaneRef: { apiGroup: CONTROL_PLANE_GROUP, kind: "KubeadmControlPlane", name: "another" },
+      },
+    } as KubeObject;
+
+    serveControlPlane(SET.map((object) => (object.kind === "Cluster" ? elsewhere : object)));
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    expect(rowOf(read).cluster).toEqual({ state: "unnamed", label: NAME });
+    expect([...read.providerObjects().keys()]).toEqual([DEV_TEMPLATE]);
+    stop();
+  });
+
+  it("holds the read of the providers while it runs, and lets it go at its end (SPEC-0006, P20)", async () => {
+    serveControlPlane(SET);
+    expect(heldProvidersRead()).toBeUndefined();
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    expect(heldProvidersRead()).toBeDefined();
+    expect(read.objects().providers?.sources.map((source) => source.kind)).toEqual(["Deployment", "CoreProvider"]);
+    stop();
+    await settle();
+    expect(heldProvidersRead()).toBeUndefined();
+  });
+
+  it("leaves one read of the control plane running when the effect runs twice, and ends every subscription when the view closes", async () => {
+    serveControlPlane(SET);
+
+    const read = readOf();
+
+    read.start()();
+
+    const stop = read.start();
+    const open = (store: OwnStore) =>
+      store.subscribe.mock.calls.filter(([opts]) => !(opts.abortController as AbortController).signal.aborted);
+
+    await settle();
+
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS, "DevMachineTemplate"].sort());
+    for (const [kind, store] of byKind(read)) {
+      const loads = store.loadAll.mock.calls.filter(([opts]) => !(opts.reqInit.signal as AbortSignal).aborted);
+
+      expect(loads, kind).toHaveLength(1);
+      expect(open(store), kind).toHaveLength(1);
+    }
+    stop();
+    for (const [kind, store] of byKind(read)) expect(open(store), kind).toEqual([]);
+  });
+
+  it("ends the row of a KubeadmControlPlane that is deleted, in a namespace that stays read, and stops and forgets the store of the template that it named", async () => {
+    serveControlPlane(SET);
+
+    const read = readOf();
+    const stop = read.start();
+
+    await settle();
+
+    const before = byKind(read);
+    const controlPlanes = before.get("KubeadmControlPlane") as unknown as {
+      items: { replace(items: unknown[]): void };
+    };
+    const template = before.get("DevMachineTemplate") as OwnStore;
+
+    // The watch of the KubeadmControlPlanes takes that of the view away.
+    act(() => runInAction(() => controlPlanes.items.replace([])));
+    await settle();
+
+    // It is not there any more, in a namespace whose control planes are read: the view tells it from one not read.
+    expect(listedControlPlanesOf(read.index())).toEqual([]);
+    expect(namespaceRead(read.reads, read.controlPlanes().get(KUBEADM_ID)?.key ?? "", NAMESPACE).state).toBe("read");
+    expect([...read.providerObjects().keys()]).toEqual([]);
+    expect([...byKind(read).keys()].sort()).toEqual([...MODEL_KINDS].sort());
+    expect(read.stores).not.toContain(template);
+    expect(template.subscribe.mock.calls[0][0].abortController.signal.aborted).toBe(true);
+    // The models keep reading the namespace, each under the subscription that it had.
+    for (const [kind, store] of byKind(read)) {
+      expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
+      expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(false);
+    }
+    stop();
+  });
+
+  it.each([
+    ["KubeadmControlPlane", "KubeadmControlPlanes", "rows", CONTROL_PLANE_GROUP, "kubeadmcontrolplanes"],
+    ["Cluster", "Clusters", "control-plane-clusters", "cluster.x-k8s.io", "clusters"],
+    ["Machine", "Machines", "machines", "cluster.x-k8s.io", "machines"],
+    [
+      "DevMachineTemplate",
+      "DevMachineTemplate objects",
+      "control-plane-templates",
+      INFRASTRUCTURE,
+      "devmachinetemplates",
+    ],
+  ])(
+    "folds a refusal of the objects of the kind %s into the reads of the view alone, with the kind that says what the view takes from it",
+    async (kind, noun, feeds, group, resource) => {
+      const message = `${resource}.${group} is forbidden in "${NAMESPACE}"`;
+      const refused = new Error(`Failed to load ${resource}`, { cause: { kind: "Status", code: 403, message } });
+      const page = sourceOf([], { filter: ["default"], loaded: ["default"] });
+      const reads = page.reads;
+      const unpublish = publishPageSource(page);
+
+      serveControlPlane(SET, { [kind]: [refused] });
+
+      try {
+        const read = readOf();
+        const stop = read.start();
+
+        await settle();
+
+        const descriptor = read.kinds().find((each) => each.kind === kind);
+
+        expect(descriptor).toMatchObject({ noun, feeds, group, resource });
+        expect(read.reads.kinds[descriptor?.key ?? ""]?.loadHold?.failures).toEqual([{ refused: true, message }]);
+        // No other kind of the view is held back, and the reads of the page are as they were.
+        for (const other of read.kinds().filter((each) => each.kind !== kind)) {
+          expect(read.reads.kinds[other.key]?.loadHold, other.kind).toBeUndefined();
+        }
+        expect(page.reads).toBe(reads);
+        if (kind === "KubeadmControlPlane") {
+          expect(listedControlPlanesOf(read.index())).toEqual([]);
+          expect(read.controlPlanes().get(KUBEADM_ID)?.key).toBe(descriptor?.key);
+        } else {
+          const row = rowOf(read);
+
+          expect(row.cluster.state === "named").toBe(kind !== "Cluster");
+          expect(row.inputs.machines === "given").toBe(kind !== "Machine");
+        }
+        stop();
+      } finally {
+        unpublish();
+      }
+    },
+  );
+
+  it.each([
+    ["Cluster", NAME, CLUSTER_VIEW_KINDS],
+    ["MachineDeployment", `${NAME}-md-0-m9x7h`, MACHINE_DEPLOYMENT_VIEW_KINDS],
+    ["MachineSet", `${NAME}-md-0-m9x7h-m5gtb`, MACHINE_SET_VIEW_KINDS],
+    ["ClusterClass", "quick-start", CLUSTER_CLASS_VIEW_KINDS],
+  ])("gives no control plane of its own for a view of one %s", async (_kind, name, viewKinds) => {
+    serveControlPlane(SET);
+
+    const read = new ClusterNamespaceRead(NAMESPACE, name, viewKinds);
+    const stop = read.start();
+
+    await settle();
+
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect([...read.controlPlanes().keys()]).toEqual([]);
+    expect(read.kinds().map((kind) => kind.feeds)).not.toContain("control-plane-templates");
+    stop();
+  });
+
+  it("is the read of a KubeadmControlPlane alone: no kind of a control plane of another provider, of a template and of another group has one", () => {
+    expect(controlPlaneViewKindsOf(CONTROL_PLANE_GROUP, "KubeadmControlPlane")).toBe(KUBEADM_CONTROL_PLANE_VIEW_KINDS);
+    expect(controlPlaneViewKindsOf(CONTROL_PLANE_GROUP, "KamajiControlPlane")).toBeUndefined();
+    expect(controlPlaneViewKindsOf(CONTROL_PLANE_GROUP, "KubeadmControlPlaneTemplate")).toBeUndefined();
+    expect(controlPlaneViewKindsOf("controlplane.dev.example", "KubeadmControlPlane")).toBeUndefined();
+  });
+});

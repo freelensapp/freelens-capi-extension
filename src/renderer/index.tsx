@@ -14,6 +14,7 @@ import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
 import { ClusterClassPanel } from "./details/cluster-class-details";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
+import { ControlPlanePanel } from "./details/control-plane-details-drawer";
 import { MachineDeploymentPanel } from "./details/machine-deployment-details";
 import { MachinePanel } from "./details/machine-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
@@ -86,8 +87,9 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // sidebar entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details
   // of the extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16,
   // S5). Those of a MachineDeployment and of a MachineSet (SPEC-0009, "The details", P7) and of a MachinePool
-  // (SPEC-0010, "The details", P1) at v1beta2 too, and those of a ClusterClass (SPEC-0012, "The details of a
-  // ClusterClass"). The six open the other views as the pages do (`view-doors.ts`).
+  // (SPEC-0010, "The details", P1) at v1beta2 too, those of a KubeadmControlPlane (SPEC-0011, P15), and those of a
+  // ClusterClass (SPEC-0012, "The details of a ClusterClass"). The seven open the other views as the pages do
+  // (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -108,6 +110,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(MachinePool, {
       priority: 250,
       Details: (props) => <MachinePoolPanel {...props} {...viewDoors(this)} />,
+    }),
+    Renderer.K8sApi.detailsFor(KubeadmControlPlane, {
+      priority: 250,
+      Details: (props) => <ControlPlanePanel {...props} {...viewDoors(this)} />,
     }),
     Renderer.K8sApi.detailsFor(ClusterClass, {
       priority: 250,
@@ -188,9 +194,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
       },
     },
     // The page of the control planes of every provider, with its parameter `details`, which holds the kind of the
-    // control plane next to its address, since two rows of a namespace can share a name (SPEC-0011, P7). The parameter
-    // `cluster`, the opener from another view and the panel in the details of the host come with the later pull
-    // requests of the spec.
+    // control plane next to its address, since two rows of a namespace can share a name (SPEC-0011, P7). Its panel in
+    // the details of the host is that of a KubeadmControlPlane, above. The details of a control plane Machine, on their
+    // page and in their panel, open it at the control plane that owns the Machine (P11). The parameter `cluster` comes
+    // with the seventh pull request of the spec.
     {
       id: CONTROL_PLANES_PAGE,
       params: { details: "" },

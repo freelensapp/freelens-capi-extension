@@ -175,18 +175,18 @@ the tree of a Cluster, the page of the Machines, the details of a Machine, the
 pages of the MachineDeployments, of the MachineSets and of the MachinePools, the
 details of a MachineDeployment, of a MachineSet and of a MachinePool, the pages
 of the control planes, of the ClusterClasses, of the IP addresses and of the
-providers, and the details of a ClusterClass, also reads, over the whole cluster
-and whatever namespaces the filter selects, what tells whether the controller of
-each provider runs: the Deployments that carry the label
-`cluster.x-k8s.io/provider`, of which it reads the label and the availability
-alone, and the objects of the Cluster API Operator; and the overview and the
-page of the providers, for the versions, the types and the namespaces of the
-providers, the `Provider` objects of `clusterctl`, the inventory that
-`clusterctl` writes as it installs them, which no other view reads. It reads
-them once for all the views of a cluster, and keeps of a Deployment its name,
-its namespace, its `uid`, its `resourceVersion`, its `selfLink`, its labels, and
-of its status its `Available` condition and the counts of its replicas. Each
-needs `list` and `watch` over the whole cluster:
+providers, and the details of a KubeadmControlPlane and of a ClusterClass, also
+reads, over the whole cluster and whatever namespaces the filter selects, what
+tells whether the controller of each provider runs: the Deployments that carry
+the label `cluster.x-k8s.io/provider`, of which it reads the label and the
+availability alone, and the objects of the Cluster API Operator; and the
+overview and the page of the providers, for the versions, the types and the
+namespaces of the providers, the `Provider` objects of `clusterctl`, the
+inventory that `clusterctl` writes as it installs them, which no other view
+reads. It reads them once for all the views of a cluster, and keeps of a
+Deployment its name, its namespace, its `uid`, its `resourceVersion`, its
+`selfLink`, its labels, and of its status its `Available` condition and the
+counts of its replicas. Each needs `list` and `watch` over the whole cluster:
 
 | Read                                                                          | Group                         | Resources                                                                                                                                                 |
 | ----------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -421,6 +421,20 @@ read over its list, with the message of the cluster and the permission; when no
 control plane could be listed, the first of the reads that could have given one
 is said in the place of the rows.
 
+The details of a KubeadmControlPlane, over the page and in the panel of the
+extension in the details of Freelens, take these reads from that page while it
+is open, reads the namespace of the control plane and follows every one of its
+kinds. Otherwise they read in that namespace alone, whatever namespaces the
+filter selects, the KubeadmControlPlanes, the Clusters, the Machines, the health
+checks and the kind of the one template that this control plane names, with the
+same permissions there; they read no control plane of another provider. When the
+KubeadmControlPlanes of that namespace cannot be read, these details, and the
+panel whatever its reads, say so with the message of the cluster and the
+permission, in the place of the sections; the details that take the reads of the
+page say it without them, since the notice over the list has both. The details
+of a control plane of another provider come from the reads of the page alone,
+and say that its namespace is not selected when the page does not read it.
+
 The section Members of the details of a KubeadmControlPlane shows its health of
 etcd and of the components, its Machines counted by their health, and a table
 with one row for each: its version, what it is doing and how it is, and what the
@@ -620,10 +634,11 @@ text in the details and says why, and, without that of an infrastructure pool,
 the counters of a pool read in replicas, and their tooltip says why. The page of
 the control planes reads the definition of each kind of another provider that
 the Clusters name as their control plane the same way; without it, the list
-holds no control plane of that kind, and says why. It reads the same way the
-definition of the kind of each template of the infrastructure machines that the
-KubeadmControlPlanes name; without it, every cell of the list stays as it is,
-and the details of a KubeadmControlPlane show the template as text and say why.
+holds no control plane of that kind, and says why. The page and the details of a
+KubeadmControlPlane read the same way the definition of the kind of each
+template of the infrastructure machines that the KubeadmControlPlanes name;
+without it, every cell of the list stays as it is, and those details show the
+template as text and say why.
 The page of the IP addresses reads the definition of each kind of pool that the
 claims name the same way; without it, the pool shows as text and says why. The
 definition of a kind of pool may carry no contract label, which the contract of

@@ -3916,3 +3916,100 @@ implementing under the delegation for M2, on 2026-12-26:
   view come with the ninth pull request, were not run. An answer 404 is an error
   of the console of Chromium, which a session that opens the address of a
   template that is gone must expect, as "Tests" says.
+
+The sixth pull request, the details of a KubeadmControlPlane outside the
+namespaces of the filter and its panel in the details of the host. Decided while
+implementing under the delegation for M2, on 2026-12-26:
+
+- **A KubeadmControlPlane that the page reads and does not follow.** P15 names
+  the namespaces that the filter does not select. The details have stores of
+  their own also when the page reads the namespace with a kind that the host
+  read once and does not follow, as those of a MachineDeployment do (SPEC-0009,
+  P13; SPEC-0004, P19, P34). Past the budget of the watches, with every kind of
+  the page followed, they stay with the reads of the page.
+- **An address of another provider, until the seventh pull request.** Outside
+  the namespaces of the filter it keeps the words of the first pull request, for
+  a namespace that is not selected, and nothing is read for it. So the state of
+  P7 in which the Clusters of the namespace are read and none names the object
+  is there only for a namespace that the page reads. Which kinds have stores of
+  their own is one function, `controlPlaneViewKindsOf` of
+  `src/renderer/reads/cluster-namespace-read.ts`, where the seventh adds its
+  kind; the state of the drawer carries what it gives. The words of a read that
+  was refused, and what is said when the read ended without the object, are in
+  the drawer for a KubeadmControlPlane alone, so the seventh adds its own there
+  too.
+- **The Cluster of such a view.** The stores hold every Cluster of the
+  namespace, and the view finds among them the one whose reference names the
+  control plane (P2). It takes none from a name: a Cluster that has the name of
+  the control plane and names another gives it nothing, and nothing that this
+  Cluster names is read.
+- **The template that it was made from.** The row Made from has the button of
+  P13 over stores of their own and in the panel too. The Cluster that names the
+  control plane, which these stores hold, tells the namespace of its class,
+  which is that of the template; while the Clusters of the namespace cannot be
+  read, the row is text and says why. The button opens the template on the page
+  of the control planes, from the panel too, and its address is told before the
+  page asks whether it reads that namespace, so the details of a template never
+  have the stores of a control plane.
+- **A read that failed.** Over stores of its own, and in the panel, a
+  KubeadmControlPlane that could not be read says so with the message and the
+  permission, in the words of the views of one object, since no list above says
+  it; over the reads of the page the words stay those of the drawer, whose list
+  has the permission in its notice. A refresh that failed while the store keeps
+  the control plane is said in the Status of the view with stores of its own and
+  of the panel, and not in the drawer over the reads of the page, whose list
+  says it.
+- **A filter that drops the namespace while the details are open.** They load
+  again through stores of their own: the spinner, then the control plane.
+  Nothing passes from one read to the other, as for the other kinds, and the
+  details never say in between that the control plane is gone.
+- **The first render of the page.** The page does not know its filter yet there,
+  so the drawer shows the spinner and builds no stores: otherwise each opening
+  by an address would build them and drop them at once, also for a namespace
+  that the page is about to read.
+- **The panel shows its own object.** It takes the namespace and the name from
+  the object that the host hands it, and shows the control plane of its reads:
+  those of the page of the control planes while that page is mounted, reads the
+  namespace and follows every kind, and stores of its own otherwise. When its
+  namespace, which was read, does not hold the object, and the panel showed
+  nothing before, it says "No KubeadmControlPlane <namespace>/<name> is in the
+  namespace <namespace>, which was read.", as the panels of the other kinds do:
+  the sentence of P7 is on the address of the page, and the panel has none. It
+  is registered between that of the MachinePools and that of the
+  ClusterClasses, the order of the sidebar.
+- **An error in the panel.** The panel has one error boundary around its whole
+  content, inside the one that the host puts around the registration, and its
+  key is the address of the control plane, so that the error of one is gone when
+  the panel shows the next. Each section keeps its own inside it (P5).
+- **The clock of the row.** The view with stores of its own, and the panel,
+  compute the row of the control plane above the body that draws the sections.
+  So they follow the time at which the row changes themselves, beside the clock
+  of the details, or the tone of the row would stay as it was until another
+  read.
+- **The page publishes its reads.** A view of one Cluster knows the reads of a
+  list of Clusters by the members that they do not have, so it now leaves out
+  those of the page of the control planes too, which hold no MachineDeployment
+  and no infrastructure cluster (`isSourceOfClusters` of
+  `src/renderer/details/cluster-details-v1beta2.tsx`).
+- **One module for the drawer, the view and the panel.** All three are in
+  `src/renderer/details/control-plane-details-drawer.tsx`: the drawer mounts the
+  view with stores of its own, and that view draws the body of the drawer, so
+  two modules would import each other.
+- **The watches of such a view.** They are not counted in the budget of the
+  watches of the page (SPEC-0004, P19), as for the other kinds: while the
+  details are open there is one for each kind that they read, five with that of
+  the infrastructure template, beside that of the events in the drawer.
+- **The check of Safety.** The case of `src/renderer/read-only.test.ts` for the
+  control planes covers the kinds and the references of the new read, and now
+  refuses, in every module that it covers, a list of the KubeadmConfigTemplates
+  beside one of the KubeadmConfigs (P13).
+- **What was looked at, and what waits for the sessions.** The details of a
+  control plane outside the filter, one that is not found and one of another
+  provider there, the row that opens the details from those of its Cluster, and
+  the panel, alone and over the page of the control planes, were looked at in
+  Freelens v2.2.0 on the definitions, dark and light, 1280 and 1024 px wide. The
+  table of the Members is as wide in the drawer of the host as in that of the
+  extension, 661 px, and nothing scrolls sideways. The panel is among the
+  pending registrations until the ninth pull request, which brings the sessions.
+  The refusals that the stores of these details meet for a user with few
+  permissions wait for the restricted session of the ninth.

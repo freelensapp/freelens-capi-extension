@@ -578,7 +578,7 @@ function FailureMessages({ holds, permission }: { holds: Holds; permission: stri
   );
 }
 
-// A read of the namespace of the Cluster, of the Machine or of the MachinePool that failed (P25).
+// A read of the namespace of the object of a view that failed (P25).
 export function ReadFailureLines({ view }: { view: ReadFailureView }) {
   const { descriptor } = view;
 
@@ -2115,13 +2115,13 @@ const OwnClusterView = observer((props: Omit<ClusterViewProps, "source">) => {
 
 // Whether the reads that a page published are those of a list of Clusters. The page of the Machines publishes its own
 // too, for the panel of a Machine (SPEC-0008, P7), and so do the page of the MachinePools, for the panel of a pool
-// (SPEC-0010, "The reads"), that of the ClusterClasses, for the panel of a class (SPEC-0012, P14), and those of the
-// MachineDeployments and of the MachineSets, for the panel of one of them (SPEC-0009, P13). They hold the context of
-// their rows, with no infrastructure cluster, and no Machine on the page of the ClusterClasses: a view of one Cluster
-// reads none of it, and tells such a source by the objects of its kind, the member that it gives beside those of every
-// source.
+// (SPEC-0010, "The reads"), that of the ClusterClasses, for the panel of a class (SPEC-0012, P14), those of the
+// MachineDeployments and of the MachineSets, for the panel of one of them (SPEC-0009, P13), and that of the control
+// planes, for the panel of a KubeadmControlPlane (SPEC-0011, P15). They hold the context of their rows, with no
+// infrastructure cluster, and no Machine on the page of the ClusterClasses: a view of one Cluster reads none of it, and
+// tells such a source by the objects of its kind, the member that it gives beside those of every source.
 function isSourceOfClusters(source: ClusterSource): boolean {
-  return !["machines", "machinePools", "clusterClasses", "machineDeployments", "machineSets"].some(
+  return !["machines", "machinePools", "clusterClasses", "machineDeployments", "machineSets", "controlPlanes"].some(
     (kind) => kind in source,
   );
 }
