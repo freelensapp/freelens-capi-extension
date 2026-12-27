@@ -400,6 +400,155 @@ cluster, and the deletion of a Machine with a Pod that a PodDisruptionBudget
 holds, with what the Deletion section says of it. The review makes them from
 SPEC-0008, "Manual verification", and records their result there.
 
+## Walk through the MachineDeployments and the MachineSets
+
+The two pages
+([SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md)) read
+and write nothing; what each part shows is in [DESIGN.md](DESIGN.md). Steps 6 to
+8 write to the demo cluster with the tools of the project, so that the pages
+have something to follow.
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: machine-deployments demo -->
+1. **The page of the MachineDeployments.** In the sidebar of the cluster,
+   "Cluster API", then "Machine Deployments", the entry after "Machines". Select
+   `default` in the namespace filter: the page lists the one MachineDeployment
+   of the demo, that of `freelens-capi-md`.
+   Look at:
+   - the Cluster, a link to its details on the page of the Clusters;
+   - the Replicas, the available of the desired, `2/2` once both workers are up:
+     its tooltip gives every counter, in Machines, and says that the topology of
+     its Cluster sets the number asked;
+   - the column Up to date, the up-to-date Machines of the desired, and the
+     version;
+   - the Activity, Idle while nothing changes, the Condition and the Status,
+     each whole in its tooltip;
+   - the search, which finds a MachineDeployment by its name, its Cluster, its
+     version or a word of its state.
+<!-- pre-review: machine-deployment-details demo-md -->
+2. **The details of a MachineDeployment.** A click on the row, or Enter on the
+   name that Tab reaches, opens the details of the extension,
+   "MachineDeployment: `<name>`". Look at the status; the place, its Cluster and
+   its name in the topology; the replicas, each counter with what it counts in
+   its tooltip, "set by the topology of its Cluster" a button to that Cluster;
+   the versions, wanted and reported; the Rollout, with the strategy as the
+   project writes it and the table of its MachineSets, each with its revision,
+   Current or Old, and the count of its Machines; the Machines, a button to the
+   page of the Machines; the template, whose KubeadmConfigTemplate is a button
+   to its node in the tree of the Cluster and whose DevMachineTemplate is a link
+   to the details of Freelens; the remediation and its bound; the conditions;
+   and last the events about the MachineDeployment, as in the details of a
+   Cluster. Escape, the close icon, or a click outside closes them, with the
+   focus back on the name.
+<!-- pre-review: machine-sets demo -->
+<!-- pre-review: machine-set-details demo-md -->
+3. **The MachineSets.** "Machine Sets", the next entry of the sidebar, lists the
+   MachineSet of that MachineDeployment, with the name of the MachineDeployment
+   that controls it, a link to its details, and its revision with the word
+   Current. Its details, "MachineSet: `<name>`", have the sections of those of
+   the MachineDeployment but the Rollout, with its owner and its revision in the
+   place, "set by its MachineDeployment" beside the number asked, and under the
+   template who writes it.
+<!-- pre-review: none, the pages under a chip, which the walk opens on the cluster of the definitions -->
+4. **Those of a Cluster, and the Machines of each.** In the details of
+   `freelens-capi-md`, on the page of the Clusters, the row List of the workers
+   opens each of the two pages with the objects of that Cluster alone, and the
+   chip "Cluster freelens-capi-md" in its header. In the details of the
+   MachineDeployment, the count of its Machines opens the page of the Machines
+   with its two workers alone, under the chip "MachineDeployment `<name>`"; the
+   count in a row of its MachineSets, and that in the details of a MachineSet,
+   open it with the Machines of that MachineSet. A click on a chip, or Enter or
+   Space on it, removes the filter; Back brings it back.
+<!-- pre-review: none, kubectl and clusterctl -->
+5. **The same objects from the tools of the project.** With the kubeconfig of
+   the demo and the clusterctl of the walk of the Clusters:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   config="$state"/freelens-capi-management/kubeconfig
+   kubectl get machinedeployments.cluster.x-k8s.io,machinesets.cluster.x-k8s.io \
+     --namespace default --output wide --kubeconfig "$config"
+   CLUSTERCTL_DISABLE_VERSIONCHECK=true \
+     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 describe cluster freelens-capi-md \
+     --show-machinesets --kubeconfig "$config"
+   ```
+
+   The counters and the versions are those of the lists and of the details. The
+   MachineDeployments have two columns AVAILABLE: the first is the condition,
+   the second the count. The MachineSets that clusterctl prints under the
+   MachineDeployment are those of its section Rollout.
+<!-- pre-review: none, a rollout, which the session of the MachineDeployments on the real project starts -->
+6. **A rollout, followed to its end.** With the details of the MachineDeployment
+   open, in the shell of step 5:
+
+   ```sh
+   md="$(kubectl get machinedeployments.cluster.x-k8s.io --namespace default \
+     --selector cluster.x-k8s.io/cluster-name=freelens-capi-md \
+     --output jsonpath='{.items[0].metadata.name}' --kubeconfig "$config")"
+   CLUSTERCTL_DISABLE_VERSIONCHECK=true \
+     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 alpha rollout restart \
+     "machinedeployment/$md" --namespace default --kubeconfig "$config"
+   ```
+
+   With no reload, the activity becomes Rolling out, with how long it has been;
+   the table of the Rollout gains a MachineSet with the next revision and the
+   word Current, the one before it turns Old, and the counters and the column Up
+   to date move until every Machine is up to date. Follow it in the list of the
+   MachineSets too, and in the page of the Machines under the chip of each
+   MachineSet. At its end the old MachineSet is gone from the table and from its
+   page, and the MachineDeployment is Idle. The two workers of
+   `freelens-capi-md` have new names from then on.
+<!-- pre-review: none, the pause of a rollout, a write of the manual verification of SPEC-0009 -->
+7. **The rollouts paused.** Start another rollout with the last command of step
+   6, and pause it before it ends:
+
+   ```sh
+   kubectl patch machinedeployments.cluster.x-k8s.io "$md" --namespace default \
+     --type merge --patch '{"spec":{"paused":true}}' --kubeconfig "$config"
+   ```
+
+   While its Machines differ from the spec, the activity is Rollout paused, and
+   the Status says "Paused by spec.paused of this MachineDeployment. The
+   rollouts stop, and the object still scales."; the row Rollouts of the section
+   Rollout reads "paused by spec.paused". The same command with `false` in the
+   place of `true` lets the rollout go on to its end. clusterctl refuses to
+   restart a MachineDeployment that is paused, so start the rollout first.
+<!-- pre-review: none, a scale, a write of the manual verification of SPEC-0009 -->
+8. **A scale, through the topology.** The number of the workers is a field of
+   the Cluster:
+
+   ```sh
+   kubectl patch clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
+     --type json --kubeconfig "$config" --patch \
+     '[{"op":"replace","path":"/spec/topology/workers/machineDeployments/0/replicas","value":3}]'
+   ```
+
+   The row Desired becomes 3, still "set by the topology of its Cluster", and
+   the activity Scaling up while Current is below it, in the MachineDeployment
+   and in its MachineSet, with no new MachineSet, since a scale rolls nothing
+   out. The same command with 2 brings the demo back, through Scaling down.
+<!-- pre-review: machine-deployments every-state -->
+<!-- pre-review: machine-deployment-details rollout-states -->
+<!-- pre-review: machine-sets every-state -->
+<!-- pre-review: machine-set-details rolling-out -->
+<!-- pre-review: host-details healthy -->
+9. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the
+   MachineDeployments and the MachineSets of every state. In
+   `freelens-capi-rollout-states`, three MachineDeployments in states that the
+   demo does not hold: one under `OnDelete`, whose rollout waits for someone to
+   delete its Machines; one with its rollouts paused; and one whose strategy and
+   whose bound of the remediations are percentages, with the bounds of an
+   autoscaler. In `freelens-capi-rolling-out`, a rollout halfway, with its two
+   MachineSets; in `freelens-capi-scaling-up-held`, a scale up that the checks
+   of the project hold, with their message; and in
+   `freelens-capi-machine-without-node`, a MachineSet that no MachineDeployment
+   controls, Stand-alone. Freelens keeps its own details of the two kinds, from
+   the definitions `machinedeployments.cluster.x-k8s.io` and
+   `machinesets.cluster.x-k8s.io`, under "Custom Resources", "Definitions": the
+   panel of the extension follows the metadata of Freelens in them, with no
+   events of its own, since Freelens lists them there itself.
+
 ## Walk through the MachinePools
 
 The page of the MachinePools ([SPEC-0010](../specs/SPEC-0010-machine-pools.md))

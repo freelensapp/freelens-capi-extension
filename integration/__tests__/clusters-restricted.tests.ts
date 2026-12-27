@@ -35,8 +35,10 @@
 // 16. and 17. the page of the Machines (SPEC-0008, "Tests", the restricted identity): the Machines refused in the
 //    namespace of `healthy`, said once, over the Machines of `paused` and in the place of the rows; the owners of a
 //    Machine and the MachineHealthChecks refused there, then its Clusters too: each row with its Role and its Condition
-//    as the model gives a Machine, which takes no owner, the Cluster as text once the Clusters are refused, and the
-//    sections Place and Status of the details saying what they could not read;
+//    as the model gives a Machine, which takes no owner, also under the filter by the Cluster, and, under the filter by
+//    owner, the Machines of the MachineSet of `healthy` and the words of its MachineSets held back for its
+//    MachineDeployment (SPEC-0009, P10), the Cluster as text once the Clusters are refused, and the sections Place and
+//    Status of the details saying what they could not read;
 // 20. to 22. the page of the MachinePools (SPEC-0010, "Tests", the restricted identity): the MachinePools refused in the
 //    namespace of `machine-pools`, said once; the Machines refused, each pool Unknown with the note, its counters in the
 //    word that its infrastructure pool gives them; the Clusters refused, the Cluster and the KubeadmConfig as text and
@@ -56,6 +58,13 @@
 //    Clusters, the rows staying with their Clusters N/A, which says the permission, and the chip with what it cannot tell;
 //    and the ClusterResourceSets refused there, said once over the set of `paused` and in the place of the rows, then in
 //    both namespaces;
+// 34. to 36. the pages of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests", the restricted identity):
+//    the MachineDeployments refused in the namespace of `healthy`, said once, and on the page of the MachineSets the
+//    owner of a MachineSet as text with why and its revision with no word; the MachineSets and the Machines refused
+//    there, the MachineDeployment of `healthy` with its counters and its activity Unknown, never Idle, beside those of
+//    its conditions for that of `paused`, the sections Rollout and Machines saying what they could not read, and its row
+//    under the filter by its Cluster; and the Clusters refused there, the Cluster as text on both pages, the row Desired
+//    "Not read." and the KubeadmConfigTemplate as text with why, and that filter on the page of the MachineSets;
 // 39. to 42. the page of the control planes (SPEC-0011, "Tests", the restricted identity): the Clusters refused in the
 //    namespace of `healthy`, said once, its KubeadmControlPlane staying with its Cluster as text and why; the
 //    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
@@ -90,6 +99,10 @@
 // 43. in that frame, the definition of the KamajiControlPlanes refused: the control plane of the Cluster of
 //    `kamaji-healthy` no row, with why and the permission in the place of the rows and in its details, then, the
 //    definition given, its row (SPEC-0011, P1);
+// 37. in that frame loaded again, the definition of the DevMachineTemplates refused: the infrastructure template of the
+//    MachineDeployment and of the MachineSet of `healthy` as text with why and the permission, the
+//    KubeadmConfigTemplate still a button to its node in the tree, and no request of the frame for the
+//    KubeadmConfigTemplates while it shows the two pages (SPEC-0009, P11, P12; SPEC-0004, S2);
 // 11. in the frame of case 3, the read of the providers granted: the part of the providers of the overview with the row
 //    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11); and on the page of the
 //    providers that row, recorded by clusterctl, its Clusters N/A with the same permission (SPEC-0016, P11);
@@ -102,6 +115,10 @@
 // 24. the same refusal on the page of the MachinePools: its rows with no mark, and the details of a pool with the line of
 //    the refusal, once, and the controller of cluster-api not known (SPEC-0010);
 // 29. the same on the page of the ClusterClasses, and on the details of the class of `healthy` (SPEC-0012);
+// 38. the same on the pages of the MachineDeployments and of the MachineSets, on the details of both and on the panel
+//    of each in the details of the host, with every kind of the views read over the whole cluster and no watch of every
+//    resource of the core group, so that with every namespace selected each page says that its list was read once, at
+//    its time, and is not followed (SPEC-0009, SPEC-0004, P34);
 // 14. last, an identity that may not list the namespaces: on a second kubeconfig file, whose context names the
 //    namespace of `healthy`, a cluster of its own, and then on the first cluster with that namespace among its
 //    accessible namespaces in its settings in the root window, the part of the providers and the details say that the
@@ -114,38 +131,42 @@
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
-// the frame starts and keeps, cases 9, 18, 23, 28, 43 and 11 after it, in that frame, which case 18 loads again with the
-// same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to
-// 22, 25 to 27, 30 to 33 and 39 to 42 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not
-// list the definitions, among cases 9 to 11. One that needs the access that another case leaves goes after it, with no
-// load of the frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10.
-// With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with
-// nothing refused, so that its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20
-// to 24 does, so that its first check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of
-// cases 25 to 27 and 29 does, while case 28, which refuses nothing that its page reads, takes its access without the
-// DevClusterTemplates, with TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its
-// first check, that of the notice of the section Events, fails with its words, with
-// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to 33 does, so that its first notice never comes, with
-// TEST_PLANT_CONTROL_PLANES_GRANTED each of cases 39 to 43 does, so that its first wait for what a refusal shows ends
-// with its words, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the read of the providers
-// over the whole cluster; with
+// the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
+// again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36 and 39 to 42 do, or after case 15, as 19, 24, 29 and 38 do; one that needs a
+// frame that may not list the definitions, among cases 9 to 11. One that needs the access that another case leaves goes
+// after it, with no load of the frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10. With
+// TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first check
+// fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its first check of
+// what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29 does, while case
+// 28, which refuses nothing that its page reads, takes its access without the DevClusterTemplates, with
+// TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its first check, that of the
+// notice of the section Events, fails with its words, with TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to
+// 33 does, so that its first notice never comes, with TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each of cases 34 to 38
+// does, so that its first check of what a refusal shows fails with its words, with TEST_PLANT_CONTROL_PLANES_GRANTED
+// each of cases 39 to 43 does, so that its first wait for what a refusal shows ends with its words, and with
+// TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the read of the providers over the whole cluster; with
 // TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
 // of the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
 // `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
 // Machines that the session walks beside the page and its details (SPEC-0008, "Changes to the approved specs",
 // SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no filter and case 19 the details of the host
-// of a Cluster, so that the check of the chip and that of the panel fail with their words. After a load of the frame
-// the session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
-// set, case 1 takes the screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those
-// of Restricted and Partial on the tree, for the check of the themes, through the helper that the walk of the pass
-// shares (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and
-// of the details (SPEC-0006, "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those
-// of the page of the Machines and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the
-// MachinePools and of the details of a pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of
-// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to
-// 33 those of the page of the ClusterResourceSets (SPEC-0014), cases 39 to 43 those of the page of the control planes,
-// of the details of one and of its template (SPEC-0011), and cases 44 to 46 those of the page of the providers
-// (SPEC-0016).
+// of a Cluster, so that the check of the chip and that of the panel fail with their words. The filter by owner of case
+// 17, the filters by Cluster of cases 35 and 36 and the panels of case 38 are those of the MachineDeployments and of
+// the MachineSets (SPEC-0009, "Changes to the approved specs", SPEC-0007): with TEST_PLANT_MACHINE_DEPLOYMENTS_WALK the
+// pages open with no filter and case 38 opens the details of the host of a Cluster, so that the check of each chip and
+// that of the panel fail with their words. After a load of the frame the session opens the page itself, since the frame
+// may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the screenshots of Partial and
+// of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and Partial on the tree, for the
+// check of the themes, through the helper that the walk of the pass shares (SPEC-0005, "Manual verification";
+// SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006, "Manual
+// verification", and the notes of its fourth pull request), and cases 16 to 19 those of the page of the Machines and of
+// the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the MachinePools and of the details of a
+// pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012),
+// case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to 33 those of the page of the
+// ClusterResourceSets (SPEC-0014), cases 34 to 38 those of the pages of the MachineDeployments and of the MachineSets
+// and of the details of both (SPEC-0009), cases 39 to 43 those of the page of the control planes, of the details of one
+// and of its template (SPEC-0011), and cases 44 to 46 those of the page of the providers (SPEC-0016).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -169,7 +190,7 @@ import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
 import { EXPECTED_CLUSTER_CLASSES } from "./cluster-class-expectations";
-import { definitionRequestsByName } from "./cluster-classes-checks";
+import { definitionRequestsByName, kubeadmTemplateRequests } from "./cluster-classes-checks";
 import {
   CLUSTER_CLASSES_PAGE,
   clusterClassDetailsOf,
@@ -226,6 +247,20 @@ import {
 } from "./extension-helpers";
 import { rowsOfList } from "./list-page";
 import { LIST_HEAD, writeSearch } from "./list-search";
+import { MACHINE_DEPLOYMENT_ROWS, MACHINE_SET_ROWS } from "./machine-deployment-expectations";
+import { machinesOfOwner } from "./machine-deployments-checks";
+import {
+  closeReplicaDetails,
+  MACHINE_DEPLOYMENT_LIST,
+  MACHINE_SET_LIST,
+  machineDeploymentRows,
+  machineSetRows,
+  openMachineDeploymentsPage,
+  openMachineSetsPage,
+  replicaDetailsOf,
+  replicaRow,
+  replicasAddress,
+} from "./machine-deployments-page";
 import { EXPECTED_MACHINES } from "./machine-expectations";
 import { EXPECTED_MACHINE_POOLS } from "./machine-pool-expectations";
 import {
@@ -299,6 +334,10 @@ import {
   kubeconfigOf,
   listPath,
   MACHINE_DEFINITION,
+  MACHINE_DEPLOYMENT_NAMESPACES,
+  MACHINE_DEPLOYMENTS_ACCESSES,
+  MACHINE_DEPLOYMENTS_PAGE_DEFINITIONS,
+  MACHINE_DEPLOYMENTS_PAGE_KINDS,
   MACHINE_OWNER_KINDS,
   MACHINE_POOL_DEFINITION,
   MACHINE_POOL_NAMESPACES,
@@ -323,7 +362,14 @@ import {
 } from "./restricted-access";
 import { makeScreenshotsFolder, screenshotsFolder, settle as settleForShot, shoot } from "./theme-shots";
 import { eventsProblems, marksProblems } from "./tree-checks";
-import { EXPECTED_MARKS, EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
+import {
+  EXPECTED_MARKS,
+  EXPECTED_TREES,
+  outlineRows,
+  RESTRICTED_TREES,
+  TENANT_NOT_ENABLED,
+  TREE_CLUSTERS,
+} from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 import {
   detailsOf,
@@ -346,6 +392,7 @@ import type { ReadControlPlaneRow } from "./control-planes-page";
 import type { EventRequest, ReadEventsSection } from "./events-page";
 import type { ExpectedRefusal } from "./expected-refusals";
 import type { AppSession, SentRequest } from "./extension-helpers";
+import type { ListKind } from "./list-page";
 import type { Access, Kind, ObjectKey } from "./restricted-access";
 import type { DrawnRow } from "./tree-page";
 
@@ -485,6 +532,8 @@ const MACHINES_ADDRESS = extensionPageAddress(MACHINES_PAGE);
 const MACHINE_POOLS_ADDRESS = extensionPageAddress(MACHINE_POOLS_PAGE);
 // The page of the ClusterClasses (SPEC-0012), by whose address its cases do the same.
 const CLUSTER_CLASSES_ADDRESS = extensionPageAddress(CLUSTER_CLASSES_PAGE);
+// The pages of the MachineDeployments and of the MachineSets (SPEC-0009), by whose addresses their cases do the same.
+const REPLICAS_ADDRESSES = [MACHINE_DEPLOYMENT_LIST, MACHINE_SET_LIST].map((each) => replicasAddress(each));
 // The page of the ClusterResourceSets (SPEC-0014), by whose address its cases do the same.
 const CLUSTER_RESOURCE_SETS_ADDRESS = extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE);
 // The page of the control planes (SPEC-0011), by whose address its cases do the same.
@@ -551,6 +600,66 @@ function machinePoolOf(state: string): PoolOfFiles {
 // none.
 const POOL = machinePoolOf("machine-pools");
 const POOL_WITHOUT_MACHINES = machinePoolOf("machine-pool-without-machines");
+
+// The one MachineDeployment or MachineSet of a state, with the names that its spec gives, from its files.
+interface ReplicasOfFiles {
+  readonly state: string;
+  readonly namespace: string;
+  readonly name: string;
+  readonly cluster: string;
+  readonly desired: number;
+  readonly bootstrap: string;
+  readonly infrastructure: string;
+}
+
+function replicasOfFiles(kind: "MachineDeployment" | "MachineSet", state: string): ReplicasOfFiles {
+  const found = readFixtureSet(path.join(repository, FIXTURES_FOLDER, state)).filter((object) => object.kind === kind);
+
+  if (found.length !== 1) throw new Error(`The fixtures of ${state} hold ${found.length} ${kind}s, not one`);
+
+  const spec = found[0].spec as {
+    clusterName: string;
+    replicas: number;
+    template: { spec: { bootstrap: { configRef: { name: string } }; infrastructureRef: { name: string } } };
+  };
+
+  return {
+    state,
+    namespace: found[0].metadata.namespace ?? "",
+    name: found[0].metadata.name,
+    cluster: spec.clusterName,
+    desired: spec.replicas,
+    bootstrap: spec.template.spec.bootstrap.configRef.name,
+    infrastructure: spec.template.spec.infrastructureRef.name,
+  };
+}
+
+// The objects of the cases of the pages of the MachineDeployments and of the MachineSets.
+const HEALTHY_DEPLOYMENT = replicasOfFiles("MachineDeployment", "healthy");
+const PAUSED_DEPLOYMENT = replicasOfFiles("MachineDeployment", "paused");
+const HEALTHY_MACHINE_SET = replicasOfFiles("MachineSet", "healthy");
+const HEALTHY_FILES = readFixtureSet(path.join(repository, FIXTURES_FOLDER, "healthy"));
+
+// The addresses of every object of a kind of the fixtures, `<namespace>/<name>`, from their files, sorted.
+function addressesOfKind(kind: string): string[] {
+  return statesOf(["all"])
+    .flatMap(({ name }) => readFixtureSet(path.join(repository, FIXTURES_FOLDER, name)))
+    .filter((object) => object.kind === kind)
+    .map(({ metadata }) => `${metadata.namespace}/${metadata.name}`)
+    .sort();
+}
+
+// The expected row of an object of the two kinds, by the name that its files give
+// (`machine-deployment-expectations.ts`).
+function expectedReplicas<Row extends readonly [state: string, name: string, ...string[]] | readonly unknown[]>(
+  rows: readonly Row[],
+  { state, name }: ReplicasOfFiles,
+): Row {
+  const row = rows.find(([each, end]) => each === state && `${TREE_CLUSTERS[state]}-${end}` === name);
+
+  if (row === undefined) throw new Error(`No row is expected of ${name} of ${state}`);
+  return row;
+}
 
 // The ClusterClass of a state and the template of its infrastructure, by the names that the files of the state give.
 function clusterClassOf(state: string): { readonly name: string; readonly template: string } {
@@ -677,6 +786,10 @@ const MACHINES_LIST_PERMISSION =
   "Listing them takes get, list and watch on machines of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
 const MACHINE_POOLS_LIST_PERMISSION =
   "Listing them takes get, list and watch on machinepools of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+// What the page of the MachineDeployments says of a refusal of its rows (SPEC-0009, "The states that are not the happy
+// one").
+const MACHINE_DEPLOYMENTS_LIST_PERMISSION =
+  "Listing them takes get, list and watch on machinedeployments of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
 // The note of the status model on an object whose Machines the view did not read (SPEC-0003).
 const MACHINES_NOT_GIVEN = "Not read, so not given to the status model: its Machines.";
 // What the notices of the page of the ClusterClasses say of a refusal of its rows (SPEC-0012, "The states that are not the
@@ -999,6 +1112,19 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   async function closeDetails(details: Locator) {
     await details.getByTestId("capi-cluster-details-close").click();
     await details.waitFor({ state: "detached", ...viewTimeout });
+  }
+
+  // Waits for the chip of a filter, by its test id, and checks what it names; `what` begins the words of a page that shows
+  // none.
+  async function expectChip(testId: string, filter: string, what: string) {
+    const chip = opened().frame.getByTestId(testId);
+
+    await chip.waitFor(viewTimeout).catch((error: unknown) => {
+      throw new Error(
+        `${what} showed no chip of the filter: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
+    expect(await chip.getAttribute("aria-label")).toBe(`Remove the filter by ${filter}`);
   }
 
   // Checks that every refusal that a case waits for arrived since the case started, so that a refusal that the case
@@ -2146,7 +2272,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
-    "case 17: the owners of a Machine and the MachineHealthChecks refused in the namespace of healthy, then its Clusters too: each row with its Role and its Condition as the model gives a Machine, which takes no owner, also under the filter of P2, the Cluster as text once the Clusters are refused, and the sections Place and Status of the details saying what they could not read (SPEC-0008, The states that are not the happy one; Notes and deviations)",
+    "case 17: the owners of a Machine and the MachineHealthChecks refused in the namespace of healthy, then its Clusters too: each row with its Role and its Condition as the model gives a Machine, which takes no owner, also under the filter of P2, the filter by owner with the Machines of its MachineSet and, for its MachineDeployment, the words of the MachineSets held back, the Cluster as text once the Clusters are refused, and the sections Place and Status of the details saying what they could not read (SPEC-0008, The states that are not the happy one; Notes and deviations)",
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
@@ -2237,20 +2363,49 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
         page = await openMachinesPage(frame, process.env.TEST_PLANT_MACHINES_WALK ? {} : { cluster: filter });
 
-        const chip = frame.getByTestId("capi-machines-cluster-chip");
-
-        await chip.waitFor(viewTimeout).catch((error: unknown) => {
-          throw new Error(
-            `The page of the Machines, opened with the filter by the Cluster ${filter} and the owners refused, showed no chip of the filter: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        });
-        expect(await chip.getAttribute("aria-label")).toBe(`Remove the filter by Cluster ${HEALTHY_CLUSTER}`);
+        await expectChip(
+          "capi-machines-cluster-chip",
+          `Cluster ${HEALTHY_CLUSTER}`,
+          `The page of the Machines, opened with the filter by the Cluster ${filter} and the owners refused,`,
+        );
         await until(
           "the notice of the MachineSets refused over the list of the Machines filtered by the Cluster",
           async () => (await page.getByTestId("capi-notice-kind-MachineSet").count()) === 1,
         );
         await expect.poll(() => rowProblems(page, true), viewTimeout).toEqual([]);
         await shot("machines-filter-owners-refused");
+
+        // The filter by owner under the same refusal (SPEC-0009, P10, "Changes to the approved specs", SPEC-0007): under
+        // the MachineDeployment of healthy no row, since the MachineSets, which tell its Machines, are held back, and
+        // the words that say so; under its MachineSet the Machines whose owner references name it.
+        // TEST_PLANT_MACHINE_DEPLOYMENTS_WALK: the page with no parameter, which shows no chip.
+        for (const [kind, name] of [
+          ["MachineDeployment", HEALTHY_DEPLOYMENT.name],
+          ["MachineSet", HEALTHY_MACHINE_SET.name],
+        ] as const) {
+          const owner = `cluster.x-k8s.io/${kind}/${HEALTHY}/${name}`;
+
+          page = await openMachinesPage(frame, process.env.TEST_PLANT_MACHINE_DEPLOYMENTS_WALK ? {} : { owner });
+          await expectChip(
+            "capi-machines-owner-chip",
+            `${kind} ${name}`,
+            `The page of the Machines, opened with the filter by the owner ${owner} and the owners refused,`,
+          );
+          if (kind === "MachineDeployment") {
+            const held = page.getByTestId("capi-machines-owner-sets-held");
+
+            await held.waitFor(viewTimeout);
+            expect((await held.textContent())?.replace(/\s+/g, " ").trim()).toBe(
+              `The MachineSets of the namespace ${HEALTHY}, which tell the Machines of the ${kind} ${name}, could not be read, and are held back until a load of them ends well.`,
+            );
+            expect(await machineNames(page)).toEqual([]);
+          } else {
+            await expect
+              .poll(async () => machineNames(page), viewTimeout)
+              .toEqual(machinesOfOwner(HEALTHY_FILES, kind, name));
+          }
+        }
+        await shot("machines-owner-owners-refused");
 
         // The details of a worker: the section Place says its MachineSet not read, with the message of the answer and
         // the permission.
@@ -3199,6 +3354,328 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       await withSetsAccess(CLUSTER_RESOURCE_SETS_ACCESSES.setsRefusedInBoth, [inHealthy, inPaused], async (page) => {
         await expectRestricted(page, [inHealthy, inPaused]);
         await expectRestricted(await setsOfHealthyCluster(), [inHealthy, inPaused]);
+      });
+    },
+    stepTimeout,
+  );
+
+  // The cases of the pages of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests", the restricted
+  // identity), with the accesses of `MACHINE_DEPLOYMENTS_ACCESSES`, as those of the page of the Machines: each leaves
+  // out the refusals of what the two pages read alone, on those pages alone, and ends with the page in `default`. With
+  // TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each takes its access with nothing refused, so that its first check of what
+  // a refusal shows fails with its words.
+  function plantedForReplicas(access: Access): Access {
+    return process.env.TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED
+      ? grantedWhole(access, MACHINE_DEPLOYMENT_NAMESPACES)
+      : access;
+  }
+
+  // Leaves out the refusals at these paths on both pages, since a case opens the one after the other in one frame.
+  function expectReplicasRefusals(paths: readonly string[]): (() => void)[] {
+    return REPLICAS_ADDRESSES.map((page) => expectRefusals(paths, { page }));
+  }
+
+  // The page of a kind in `default` alone, which holds none, with the words of the Empty state and no notice, before
+  // the frame leaves it.
+  async function settleReplicas(page: Locator, list: ListKind) {
+    await selectNamespaces(opened().frame, ["default"]);
+    await until(
+      `the page of the ${list.plural} in default to say that it holds none, with no notice`,
+      async () =>
+        (await page.getByTestId(`${list.pageTestId}-empty`).count()) === 1 && (await machineNotices(page)).length === 0,
+    );
+  }
+
+  // A case of the two pages whose access refuses lists in the namespace of healthy: the frame loaded again, since it
+  // read them before, the steps of the case, which give the page that they end on, that page in `default`, and every
+  // refusal seen.
+  async function withReplicasAccess(
+    given: Access,
+    steps: (refused: readonly string[]) => Promise<{ readonly page: Locator; readonly list: ListKind }>,
+  ) {
+    const { session } = opened();
+    const leftOutBefore = session.refusalsLeftOut().length;
+    const access = plantedForReplicas(given);
+    const refused = refusedLists(access, MACHINE_DEPLOYMENT_NAMESPACES, MACHINE_DEPLOYMENTS_PAGE_KINDS);
+    const stops = expectReplicasRefusals(refused);
+
+    try {
+      await startStep(access, { reload: true });
+
+      const { page, list } = await steps(refused);
+
+      // The loads of the refused namespace end before the refusals stop being expected.
+      await settleReplicas(page, list);
+      expectRefusalsSeen(refused, leftOutBefore);
+      expect(await session.newErrors()).toEqual([]);
+    } finally {
+      for (const stop of stops) stop();
+    }
+  }
+
+  // The words of a notice of a page, by its test id, once it shows.
+  async function replicasNotice(page: Locator, list: ListKind, id: string): Promise<string> {
+    const notice = page.getByTestId(id);
+
+    await until(`the notice ${id} on the page of the ${list.plural}`, async () => (await notice.count()) === 1);
+    return (await notice.textContent()) ?? "";
+  }
+
+  // The lines of the tooltip of a cell of the row of an object, joined.
+  async function replicasTooltipOf(page: Locator, list: ListKind, name: string, cell: string): Promise<string> {
+    const { session, frame } = opened();
+    const row = await replicaRow(page, list, name);
+
+    return (await tooltipLines(frame, session.window, row.getByTestId(`${list.cellTestId}-${cell}`))).join("\n");
+  }
+
+  // The details of the MachineDeployment or of the MachineSet of healthy over its page, opened by their address.
+  async function replicaDetailsByAddress(list: ListKind, { namespace, name }: ReplicasOfFiles): Promise<Locator> {
+    const { frame } = opened();
+    const open = list === MACHINE_DEPLOYMENT_LIST ? openMachineDeploymentsPage : openMachineSetsPage;
+
+    await open(frame, { details: `${namespace}/${name}` });
+    return replicaDetailsOf(frame, list, name);
+  }
+
+  // The page of a kind under the filter by the Cluster of an object, while an access refuses what the page reads beside
+  // its rows (SPEC-0009, P5, "Changes to the approved specs", SPEC-0007: the restricted session walks it): its chip, the
+  // row of that object alone, and the notice of the kind refused still over the list. With
+  // TEST_PLANT_MACHINE_DEPLOYMENTS_WALK the page opens with no parameter, which shows no chip.
+  async function expectFilteredByCluster(
+    list: ListKind,
+    { namespace, name, cluster: clusterName }: ReplicasOfFiles,
+    notice: string,
+  ) {
+    const { frame } = opened();
+    const open = list === MACHINE_DEPLOYMENT_LIST ? openMachineDeploymentsPage : openMachineSetsPage;
+    const filter = `${namespace}/${clusterName}`;
+    const page = await open(frame, process.env.TEST_PLANT_MACHINE_DEPLOYMENTS_WALK ? {} : { cluster: filter });
+
+    await expectChip(
+      `${list.pageTestId}-cluster-chip`,
+      `Cluster ${clusterName}`,
+      `The page of the ${list.plural}, opened with the filter by the Cluster ${filter} under a refusal,`,
+    );
+    await replicasNotice(page, list, notice);
+    await expect
+      .poll(
+        async () => (await page.getByTestId(`${list.cellTestId}-name`).allTextContents()).map((each) => each.trim()),
+        viewTimeout,
+      )
+      .toEqual([name]);
+  }
+
+  // What the views say of the objects of a kind that a load that failed holds back.
+  const heldBack = (noun: string) =>
+    `The ${noun} of this namespace could not be read, and are held back until a load of them ends well.`;
+  // The permission in a section of the details that could not read a kind of Cluster API.
+  const readingTakes = (plural: string) =>
+    `Reading it takes get, list and watch on ${plural} of cluster.x-k8s.io, in that namespace or over the whole cluster.`;
+
+  it(
+    "case 34: the MachineDeployments refused in the namespace of healthy, their page says it once, over the MachineDeployment of paused and in the place of the rows with healthy alone, with the message of the answer and the permission, and the page of the MachineSets shows the owner of that of healthy as text with why and its revision with no word (SPEC-0009, P4, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(kindOf("machinedeployments"), HEALTHY);
+      const names = async (page: Locator) =>
+        (await page.getByTestId("capi-machine-deployment-name").allTextContents()).map((name) => name.trim());
+      // The notices that name the MachineDeployments or their permission, each by its test id.
+      const said = async (page: Locator) =>
+        (await machineNotices(page))
+          .filter((notice) => notice.text.includes("machinedeployments of cluster.x-k8s.io"))
+          .map((notice) => notice.id);
+
+      await withReplicasAccess(MACHINE_DEPLOYMENTS_ACCESSES.deploymentsRefused, async () => {
+        const page = await openMachineDeploymentsPage(frame);
+
+        await selectNamespaces(frame, MACHINE_DEPLOYMENT_NAMESPACES);
+
+        const partial = await replicasNotice(page, MACHINE_DEPLOYMENT_LIST, "capi-notice-list-partial");
+
+        expect(partial).toContain("The MachineDeployments could not all be read");
+        expect(partial).toContain(refusalMessage(refused));
+        expect(partial).toContain(MACHINE_DEPLOYMENTS_LIST_PERMISSION);
+        await expect.poll(() => names(page), viewTimeout).toEqual([PAUSED_DEPLOYMENT.name]);
+        expect(await said(page)).toEqual(["capi-notice-list-partial"]);
+        await shot("machine-deployments-partial");
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const restricted = await replicasNotice(page, MACHINE_DEPLOYMENT_LIST, "capi-notice-list-restricted");
+
+        expect(restricted).toContain(
+          "You may not list the MachineDeployments of the namespaces that the filter selects",
+        );
+        expect(restricted).toContain(refusalMessage(refused));
+        expect(restricted).toContain(MACHINE_DEPLOYMENTS_LIST_PERMISSION);
+        await page.locator(".header").getByTestId("capi-machine-deployments-not-counted").waitFor(viewTimeout);
+        expect(await names(page)).toEqual([]);
+        expect(await said(page)).toEqual(["capi-notice-list-restricted"]);
+        await shot("machine-deployments-restricted");
+
+        // The page of the MachineSets with the same filter: the owner and the revision from the MachineSet alone.
+        const sets = await openMachineSetsPage(frame);
+        const notice = await replicasNotice(sets, MACHINE_SET_LIST, "capi-notice-kind-MachineDeployment");
+        const { name } = HEALTHY_MACHINE_SET;
+        const [, , , revision] = expectedReplicas(MACHINE_SET_ROWS, HEALTHY_MACHINE_SET);
+
+        expect(notice).toContain(refusalMessage(refused));
+        expect(notice).toContain("the MachineDeployment column is text, and their revision carries no word");
+        await expect
+          .poll(
+            async () =>
+              (await machineSetRows(sets)).map(
+                (row) => `${row.name} ${row.machineDeployment} ${row.machineDeploymentIsLink} ${row.revision}`,
+              ),
+            viewTimeout,
+          )
+          .toEqual([`${name} ${HEALTHY_DEPLOYMENT.name} false ${revision.split(" ")[0]}`]);
+        for (const cell of ["machine-deployment", "revision"]) {
+          expect(await replicasTooltipOf(sets, MACHINE_SET_LIST, name, cell), `the tooltip of ${cell}`).toContain(
+            heldBack("MachineDeployments"),
+          );
+        }
+        await shot("machine-sets-machine-deployments-refused");
+        return { page: sets, list: MACHINE_SET_LIST };
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 35: the MachineSets and the Machines refused in the namespace of healthy, its MachineDeployment keeps its counters and its Condition, its activity Unknown, never Idle, beside that of its conditions for the one of paused, and the sections Rollout and Machines of its details say what they could not read, with the message of the answer and the permission, and the filter by its Cluster keeps its row and its chip (SPEC-0009, P5, The states that are not the happy one; SPEC-0003, P1)",
+    async () => {
+      const { frame } = opened();
+      const [sets, machines] = ["machinesets", "machines"].map((plural) => listPath(kindOf(plural), HEALTHY));
+
+      await withReplicasAccess(MACHINE_DEPLOYMENTS_ACCESSES.setsAndMachinesRefused, async () => {
+        const page = await openMachineDeploymentsPage(frame);
+
+        await selectNamespaces(frame, MACHINE_DEPLOYMENT_NAMESPACES);
+        for (const [id, path, permission] of [
+          ["capi-notice-kind-MachineSet", sets, "get, list and watch on machinesets of cluster.x-k8s.io"],
+          ["capi-notice-kind-Machine", machines, "get, list and watch on machines of cluster.x-k8s.io"],
+        ]) {
+          const notice = await replicasNotice(page, MACHINE_DEPLOYMENT_LIST, id);
+
+          expect(notice).toContain(refusalMessage(path));
+          expect(notice).toContain(permission);
+          expect(notice).toContain("their activities read Unknown where their Machines count, never Idle");
+        }
+
+        // The counters and the Condition of the files, whatever is refused; one load reads the two namespaces and holds
+        // both back when it fails (SPEC-0004, P25), so the Machines of paused are not given either, and its Paused,
+        // which comes from its own condition, stands beside Unknown.
+        const expected = [
+          [HEALTHY_DEPLOYMENT, "Unknown"],
+          [PAUSED_DEPLOYMENT, "Paused, Unknown"],
+        ] as const;
+
+        await expect
+          .poll(
+            async () =>
+              (await machineDeploymentRows(page))
+                .map(
+                  (row) =>
+                    `${row.name} ${row.replicas} ${row.upToDate} ${row.health}: ${row.activities.map(({ word }) => word).join(", ")}`,
+                )
+                .sort(),
+            viewTimeout,
+          )
+          .toEqual(
+            expected
+              .map(([deployment, activities]) => {
+                const [, , replicas, upToDate, , , health] = expectedReplicas(MACHINE_DEPLOYMENT_ROWS, deployment);
+
+                return `${deployment.name} ${replicas} ${upToDate} ${health.split(" ")[0]}: ${activities}`;
+              })
+              .sort(),
+          );
+
+        const view = await replicaDetailsByAddress(MACHINE_DEPLOYMENT_LIST, HEALTHY_DEPLOYMENT);
+
+        for (const [section, unread] of [
+          ["capi-machine-deployment-section-rollout", "capi-machine-deployment-sets-unread"],
+          ["capi-machine-deployment-section-machines", "capi-machine-deployment-machines-unread"],
+        ]) {
+          const words = (await view.getByTestId(section).textContent()) ?? "";
+
+          expect((await view.getByTestId(unread).textContent())?.trim(), unread).toMatch(/^Not read\./);
+          // The Machines of a MachineDeployment are found through its MachineSets, so both rest on the read of these.
+          expect(words, section).toContain(refusalMessage(sets));
+          expect(words, section).toContain(readingTakes("machinesets"));
+        }
+        expect(await view.getByTestId("capi-details-notes").textContent()).toContain(MACHINES_NOT_GIVEN);
+        await shot("machine-deployments-machine-sets-refused");
+        await closeReplicaDetails(frame, MACHINE_DEPLOYMENT_LIST);
+        await expectFilteredByCluster(MACHINE_DEPLOYMENT_LIST, HEALTHY_DEPLOYMENT, "capi-notice-kind-MachineSet");
+        // The case ends on the page with no filter, whose words in `default` are those of no object.
+        return { page: await openMachineDeploymentsPage(frame), list: MACHINE_DEPLOYMENT_LIST };
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 36: the Clusters refused in the namespace of healthy, the Cluster is text on the pages of the MachineDeployments and of the MachineSets, the row Desired of the MachineDeployment, which a topology manages, says Not read., and its KubeadmConfigTemplate is text, with why, the message of the answer and the permission, and the filter by the Cluster keeps the row of the MachineSet and its chip (SPEC-0009, P5, P8, P11)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(CLUSTERS, HEALTHY);
+      const { name, cluster, desired, bootstrap } = HEALTHY_DEPLOYMENT;
+
+      await withReplicasAccess(MACHINE_DEPLOYMENTS_ACCESSES.clustersRefused, async () => {
+        const page = await openMachineDeploymentsPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const notice = await replicasNotice(page, MACHINE_DEPLOYMENT_LIST, "capi-notice-kind-Cluster");
+
+        expect(notice).toContain(refusalMessage(refused));
+        expect(notice).toContain("the Cluster column is text");
+        await expect
+          .poll(
+            async () =>
+              (await machineDeploymentRows(page)).map((row) => `${row.name} ${row.cluster} ${row.clusterIsLink}`),
+            viewTimeout,
+          )
+          .toEqual([`${name} ${cluster} false`]);
+
+        const tooltip = await replicasTooltipOf(page, MACHINE_DEPLOYMENT_LIST, name, "replicas");
+
+        expect(tooltip).toContain(`Desired: ${desired} Machines, Not read.`);
+        expect(tooltip).toContain(heldBack("Clusters"));
+
+        const view = await replicaDetailsByAddress(MACHINE_DEPLOYMENT_LIST, HEALTHY_DEPLOYMENT);
+        const reference = view.getByTestId("capi-machine-deployment-bootstrap-reference");
+        const template = (await view.getByTestId("capi-machine-deployment-section-template").textContent()) ?? "";
+
+        expect(
+          (await view.getByTestId("capi-machine-deployment-counter-desired").locator(".value").textContent())?.trim(),
+        ).toBe(`${desired} Machines, Not read.`);
+        expect((await reference.textContent())?.trim()).toBe(`KubeadmConfigTemplate ${bootstrap}`);
+        expect(await reference.locator("a, [data-capi-opens]").count(), "the links of the bootstrap template").toBe(0);
+        expect(
+          (await view.getByTestId("capi-machine-deployment-bootstrap-reference-unread").textContent())?.trim(),
+        ).toMatch(/^It opens in the tree of its Cluster, which the view does not know\./);
+        expect(template).toContain(refusalMessage(refused));
+        expect(template).toContain(readingTakes("clusters"));
+        await shot("machine-deployments-clusters-refused");
+        await closeReplicaDetails(frame, MACHINE_DEPLOYMENT_LIST);
+
+        const sets = await openMachineSetsPage(frame);
+        const ofSets = await replicasNotice(sets, MACHINE_SET_LIST, "capi-notice-kind-Cluster");
+
+        expect(ofSets).toContain(refusalMessage(refused));
+        expect(ofSets).toContain("the Cluster column is text");
+        await expect
+          .poll(
+            async () => (await machineSetRows(sets)).map((row) => `${row.name} ${row.cluster} ${row.clusterIsLink}`),
+            viewTimeout,
+          )
+          .toEqual([`${HEALTHY_MACHINE_SET.name} ${HEALTHY_MACHINE_SET.cluster} false`]);
+        await expectFilteredByCluster(MACHINE_SET_LIST, HEALTHY_MACHINE_SET, "capi-notice-kind-Cluster");
+        return { page: await openMachineSetsPage(frame), list: MACHINE_SET_LIST };
       });
     },
     stepTimeout,
@@ -4187,6 +4664,102 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
+    "case 37: in a frame that may not list the definitions, the definition of the DevMachineTemplates refused gives the infrastructure template of the MachineDeployment and of the MachineSet of healthy as text with why and the permission, their KubeadmConfigTemplate still a button to its node in the tree, and the frame asks nothing of the KubeadmConfigTemplates while it shows the two pages (SPEC-0009, P11, P12, Safety; SPEC-0004, S2)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForReplicas(MACHINE_DEPLOYMENTS_ACCESSES.definitionRefused);
+      const recorder = recordRequests(session.window);
+      // The window in which the frame shows the two pages, from the open of the first to the moment before the frame
+      // leaves the second.
+      const shown: { from: number; to?: number } = { from: Number.POSITIVE_INFINITY };
+      const stops = [
+        expectRefusals([DEFINITIONS_PATH], { anyPage: true }),
+        ...expectReplicasRefusals(
+          refusedDefinitions(access, MACHINE_DEPLOYMENTS_PAGE_DEFINITIONS).filter((path) => path !== DEFINITIONS_PATH),
+        ),
+      ];
+
+      try {
+        // The access granted in `default`, then the frame loaded again, which still may not list the definitions: the
+        // tree of case 9 may have read the definition of the DevMachineTemplates, which this access refuses.
+        const clusters = await openPage();
+
+        await selectNamespaces(frame, ["default"]);
+        await clusters.locator(".NoItems").waitFor(viewTimeout);
+        await grant(access);
+
+        const leftOutBeforeReload = session.refusalsLeftOut().length;
+
+        await reloadClusterFrame(session, frame);
+        await expect
+          .poll(
+            () => refusalsNotSeen([DEFINITIONS_PATH], session.refusalsLeftOut().slice(leftOutBeforeReload)),
+            viewTimeout,
+          )
+          .toEqual([]);
+        await openPage();
+        shown.from = Date.now();
+
+        for (const [list, object] of [
+          [MACHINE_DEPLOYMENT_LIST, HEALTHY_DEPLOYMENT],
+          [MACHINE_SET_LIST, HEALTHY_MACHINE_SET],
+        ] as const) {
+          const page = await (list === MACHINE_DEPLOYMENT_LIST ? openMachineDeploymentsPage : openMachineSetsPage)(
+            frame,
+          );
+
+          await selectNamespaces(frame, [HEALTHY]);
+
+          const view = await replicaDetailsByAddress(list, object);
+          const infrastructure = view.getByTestId(`${list.cellTestId}-infrastructure-reference`);
+          const unread = view.getByTestId(`${list.cellTestId}-infrastructure-reference-unread`);
+          const bootstrap = view.getByTestId(`${list.cellTestId}-bootstrap-reference`);
+
+          await until(
+            `the Template of ${object.name} to say why its DevMachineTemplate is not read`,
+            async () => (await unread.count()) === 1,
+          );
+          expect((await infrastructure.textContent())?.trim()).toBe(`DevMachineTemplate ${object.infrastructure}`);
+          expect(await infrastructure.locator("a").count()).toBe(0);
+          expect((await unread.textContent())?.trim()).toBe(DEFINITION_REFUSED);
+          expect((await bootstrap.textContent())?.trim()).toBe(`KubeadmConfigTemplate ${object.bootstrap}`);
+          expect(await bootstrap.locator("[data-capi-opens]").getAttribute("data-capi-opens")).toBe(
+            `node:bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/${object.bootstrap}`,
+          );
+          await shot(
+            list === MACHINE_DEPLOYMENT_LIST
+              ? "machine-deployments-definition-refused"
+              : "machine-sets-definition-refused",
+          );
+          await closeReplicaDetails(frame, list);
+          await settleReplicas(page, list);
+        }
+        shown.to = Date.now();
+        await openPage();
+        expectRefusalsSeen([`${DEFINITIONS_PATH}/${MACHINE_TEMPLATE_DEFINITION}`], leftOutBefore);
+
+        const requests = requestsWithin(recorder.requests(), [shown]);
+
+        // A check that read nothing would find nothing.
+        expect(requests.length, "the requests that the check read").toBeGreaterThan(0);
+        expect(
+          requestLines(kubeadmTemplateRequests(requests)),
+          "the requests for the KubeadmConfigTemplates while the frame showed the two pages",
+        ).toBe("");
+        expect(await session.newErrors()).toEqual([]);
+
+        // The access that case 11 finds: every definition by its name.
+        await grant(EVERY_DEFINITION_BY_NAME);
+      } finally {
+        recorder.stop();
+        for (const stop of stops) stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
     "case 11: in the frame that may not list the definitions, with the read of the providers granted, the overview shows the row infrastructure-docker from the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, P15; SPEC-0004, P20)",
     async () => {
       const { session, frame } = opened();
@@ -4318,6 +4891,42 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       expect(text).toContain(words);
     }
     expect(await details.getByTestId("capi-details-health-stale").count()).toBe(0);
+  }
+
+  // The panel of an object of a kind in the details of the host, opened by their address over the page, with the line of
+  // the refusal of the read of the providers, once, and the note of the controller of cluster-api, which is not known;
+  // then the details of the host closed by their close icon, found by what it is, in their title.
+  async function expectRefusalInPanel(
+    selfLink: string,
+    kind: string,
+    viewTestId: string,
+    messages: readonly string[],
+    screenshot: string,
+  ) {
+    const { frame } = opened();
+    const hostDetails = frame.locator(".KubeObjectDetails");
+    const panel = hostDetails.getByTestId(viewTestId);
+
+    await navigateCluster(frame, `?kube-details=${encodeURIComponent(selfLink)}`);
+    await panel
+      .getByTestId("capi-details-section-status")
+      .waitFor(viewTimeout)
+      .catch((error: unknown) => {
+        throw new Error(
+          `The details of the host at ${selfLink} showed no panel of a ${kind} with its Status section: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    await until(
+      `the panel of the ${kind} at ${selfLink} in the details of the host to show no spinner`,
+      async () => (await panel.locator(".Spinner").count()) === 0,
+    );
+    await expectRefusalLine(panel, messages);
+    expect(await panel.getByTestId("capi-details-notes").textContent()).toContain(
+      "The availability of the controller of cluster-api is not known.",
+    );
+    await shot(screenshot);
+    await hostDetails.locator('.drawer-title [data-icon-name="close"]').click();
+    await hostDetails.waitFor({ state: "detached", ...viewTimeout });
   }
 
   // The row of the Cluster of healthy on the page.
@@ -4777,30 +5386,14 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         const selfLink = process.env.TEST_PLANT_MACHINES_WALK
           ? CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER)
           : `${listPath(MACHINES, HEALTHY)}/${name}`;
-        const hostDetails = frame.locator(".KubeObjectDetails");
-        const panel = hostDetails.getByTestId("capi-machine-details-view");
 
-        await navigateCluster(frame, `?kube-details=${encodeURIComponent(selfLink)}`);
-        await panel
-          .getByTestId("capi-details-section-status")
-          .waitFor(viewTimeout)
-          .catch((error: unknown) => {
-            throw new Error(
-              `The details of the host at ${selfLink} showed no panel of a Machine with its Status section: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          });
-        await until(
-          `the panel of the Machine ${name} in the details of the host to show no spinner`,
-          async () => (await panel.locator(".Spinner").count()) === 0,
+        await expectRefusalInPanel(
+          selfLink,
+          "Machine",
+          "capi-machine-details-view",
+          messages,
+          "machines-panel-providers-refused",
         );
-        await expectRefusalLine(panel, messages);
-        expect(await panel.getByTestId("capi-details-notes").textContent()).toContain(
-          "The availability of the controller of cluster-api is not known.",
-        );
-        await shot("machines-panel-providers-refused");
-        // The details of the host close by their close icon, found by what it is, in their title.
-        await hostDetails.locator('.drawer-title [data-icon-name="close"]').click();
-        await hostDetails.waitFor({ state: "detached", ...viewTimeout });
         await settleMachines(page);
         expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
         expect(await session.newErrors()).toEqual([]);
@@ -4899,6 +5492,101 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await shot("cluster-classes-providers-refused");
         await closeClassDetails();
         await settleClasses(page);
+        expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        removeObjects(cluster, CONTROLLERS_NAMESPACE);
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 38: every kind of the views read over the whole cluster with no watch of every resource of the core group, and the read of the providers refused, with the Deployments of SPEC-0006, P21 standing: the rows of the MachineDeployments and of the MachineSets of healthy have no mark and no notice over them, the details of each and its panel in the details of the host say the refusal once, the controller of cluster-api not known, and, with every namespace selected, each page says that its list was read once, at its time, and is not followed (SPEC-0009, The states that are not the happy one; SPEC-0006, P20; SPEC-0004, P34)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const access = plantedForReplicas(MACHINE_DEPLOYMENTS_ACCESSES.providersRefusedOverTheCluster);
+      // The messages of the refusals of the read of the Deployments, over the whole cluster and in the namespace of the
+      // filter where the access refuses it.
+      const messages = [undefined, ...(allowsProviders(access, DEPLOYMENTS, HEALTHY) ? [] : [HEALTHY])].map(
+        (namespace) => refusalMessage(listPath(DEPLOYMENTS, namespace)),
+      );
+      const deploymentHealth = expectedReplicas(MACHINE_DEPLOYMENT_ROWS, HEALTHY_DEPLOYMENT)[6];
+      const setHealth = expectedReplicas(MACHINE_SET_ROWS, HEALTHY_MACHINE_SET)[6];
+
+      try {
+        await makeControllers();
+        await startStep(access, { reload: true });
+
+        for (const { list, object, health, open, rows, name } of [
+          {
+            list: MACHINE_DEPLOYMENT_LIST,
+            object: HEALTHY_DEPLOYMENT,
+            health: deploymentHealth,
+            open: openMachineDeploymentsPage,
+            rows: machineDeploymentRows,
+            name: "machine-deployments",
+          },
+          {
+            list: MACHINE_SET_LIST,
+            object: HEALTHY_MACHINE_SET,
+            health: setHealth,
+            open: openMachineSetsPage,
+            rows: machineSetRows,
+            name: "machine-sets",
+          },
+        ]) {
+          const page = await open(frame);
+
+          await selectNamespaces(frame, [HEALTHY]);
+          await expect
+            .poll(async () => (await rows(page)).map((row) => `${row.name} ${row.health} ${row.stale}`), viewTimeout)
+            .toEqual([`${object.name} ${health} false`]);
+          expect(await machineNotices(page)).toEqual([]);
+
+          const view = await replicaDetailsByAddress(list, object);
+
+          await expectRefusalLine(view, messages);
+          expect(await view.getByTestId("capi-details-notes").textContent()).toContain(
+            "The availability of the controller of cluster-api is not known.",
+          );
+          await shot(`${name}-providers-refused`);
+          await closeReplicaDetails(frame, list);
+
+          // The panel of the same object in the details of the host (SPEC-0009, "Changes to the approved specs",
+          // SPEC-0007: the restricted session walks it). TEST_PLANT_MACHINE_DEPLOYMENTS_WALK: the details of the host
+          // of the Cluster of healthy, which hold no panel of either kind.
+          await expectRefusalInPanel(
+            process.env.TEST_PLANT_MACHINE_DEPLOYMENTS_WALK
+              ? CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER)
+              : `${listPath(kindOf(list.plural.toLowerCase()), HEALTHY)}/${object.name}`,
+            list.kind,
+            `${list.cellTestId}-details-view`,
+            messages,
+            `${name}-panel-providers-refused`,
+          );
+
+          // Every namespace selected: every object of the fixtures, under the notice of the list that the host read
+          // once.
+          await selectNamespaces(frame, []);
+
+          const notice = page.getByTestId("capi-notice-list-not-followed");
+          const words = await replicasNotice(page, list, "capi-notice-list-not-followed");
+
+          expect(words).toMatch(/This list was read once, at .+, over the whole cluster, and is not followed/);
+          for (const line of NOT_FOLLOWED_LINES) expect(words).toMatch(line);
+          expect(await beforeTheTable(notice)).toBe(true);
+          await expect
+            .poll(
+              async () => (await rows(page)).map((row) => `${row.namespace}/${row.name}`).sort(),
+              // Each read scrolls the whole list.
+              { timeout: viewTimeout.timeout, interval: 1000 },
+            )
+            .toEqual(addressesOfKind(list.kind));
+          await shot(`${name}-not-followed`);
+          await settleReplicas(page, list);
+        }
         expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
         expect(await session.newErrors()).toEqual([]);
       } finally {

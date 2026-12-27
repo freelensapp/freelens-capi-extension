@@ -5221,6 +5221,20 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   share 1080, no longer the 1020 of the 17 minutes above. The seconds of an entry of the two new places are estimates
   until a run measures them, and those of the page of the Clusters, of the page of the Machines and of the panel are
   counted again from the same runs (SPEC-0011, "Notes and deviations").
+- Amended by SPEC-0009, as its "Changes to the approved specs" says, with its seventh pull request, and decided while
+  implementing it where that section is silent, under the delegation for M2: the catalog gains as places the page of the
+  MachineDeployments, that of the MachineSets and the details of each, on the two clusters, with a panel in the details
+  of the host and a node of the tree for each kind, and the page of the Machines under the chip of a MachineDeployment. A
+  step, `replicasOf`, finds the object of a Cluster of the demo, whose name is new in every demo. The two pages, their
+  entries of the sidebar and their panels leave `PENDING_VIEWS`. The places of the walk on the cluster of the
+  definitions, twenty with 218 entries, keep the 1160 seconds that those of SPEC-0011 and of SPEC-0016 brought them to:
+  the window of the fixtures leaves them 1166, after the 319 of the slowest apply and the 15 before the first entry, and
+  the step of the walk keeps its 1500. So the end of each is at least 1.3 times what the entries up to it take at the
+  slowest rate, which its unit case holds, and no longer one and a half times, which asks 1307 with the entries of this
+  spec (SPEC-0009, "Notes and deviations"). Those of the demo, twenty-one with 65 entries, share 1280 seconds, no longer
+  1080, by the rule of one and a half times. The step of the walk took 413 seconds in the full run of 2026-12-27, with
+  162 entries, and the 56 that came with the three specs after it should add 225 at most at that rate, an estimate until
+  a run in CI measures them.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

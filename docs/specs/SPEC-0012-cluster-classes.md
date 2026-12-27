@@ -3976,3 +3976,12 @@ at most, an estimate until a run in CI measures it. The session of the control
 planes asserts the button that opens a KubeadmControlPlaneTemplate from the
 details of a class, which that of the ClusterClasses leaves to it, and the
 places of the walk, sixteen now, share 1160 seconds, those of the demo 1080.
+
+Amended by SPEC-0009, with its seventh pull request, whose "Notes and
+deviations" say why: the session of the MachineDeployments and of the
+MachineSets runs right after that of the Machines, on the same apply, so the
+step of the session of the ClusterClasses has 600 seconds, no longer 900, and
+its limit still ends inside the 25 minutes of the marks. The places of the walk,
+twenty now, keep their 1160 seconds, and the end of each is at least 1.3 times
+what the entries up to it take, no longer one and a half times; those of the
+demo share 1280.

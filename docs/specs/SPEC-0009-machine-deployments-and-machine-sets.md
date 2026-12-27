@@ -3297,6 +3297,150 @@ for the review of the milestone:
   which now opens the page of the MachineSets in the place of the tree, and
   knows the word `machine-set` already.
 
+The seventh pull request brings the sessions in Freelens, the cases of the
+restricted identity, the session on the real project, the entries of the pass,
+TESTING.md with its section of "Safety", TRY-IT.md and the roadmap row Done.
+Decided while implementing, and not by the maintainer, under the delegation for
+M2, each for the review of the milestone:
+
+- **One place for the rows.** The rows of every MachineDeployment and of every
+  MachineSet of the fixtures were written by hand in the unit cases of the cells
+  of each kind. They are now in
+  `integration/__tests__/machine-deployment-expectations.ts`, which those cases
+  and the session both read, as those of the MachinePools are.
+- **One session and one module of readers for the two kinds**,
+  `machine-deployments.tests.ts` and `machine-deployments-page.ts`, each reader
+  taking the list that it reads, since the two pages share one body.
+- **A step of its own.** "Pull requests", 7 puts the session and the entries of
+  the walk in the step of the integration tests, under `timeout 1500`. The walk
+  left that step with SPEC-0012, and the sessions of a view have steps of their
+  own since SPEC-0008, so this one has its own, in the full scope alone, right
+  after that of the Machines and on its apply, under `timeout 600`, an estimate
+  until its first run in CI (TESTING.md, "Continuous integration"). The job of
+  the full scope has 217 minutes, its twelve steps with 185 of limits.
+- **The session of the ClusterClasses has 600 seconds**, no longer the 900 of
+  SPEC-0012. It is the last on that apply, and its limit has to end inside the
+  25 minutes of the marks. The apply and the sessions of the Machines and of the
+  MachinePools took 447 seconds at most in CI, and this session and that of the
+  control planes, which came between, should take 90 and 120, two estimates: 900
+  seconds after them would end 57 after the window, and 600 end 243 before its
+  end. The step took 91 seconds at most in its first three runs in CI, and 31 in
+  the full run of 2026-12-27.
+- **The end of a place of the walk is at least 1.3 times what the entries up to
+  it take**, and no longer one and a half times. On the cluster of the
+  definitions the 33 entries of this pull request come beside those of SPEC-0011
+  and of SPEC-0016, 218 in all, and one and a half times what they take at the
+  slowest rate asks 1307 seconds for the places. The window of the marks leaves
+  them 1166, after the 319 of the slowest apply in CI and the 15 before the
+  first entry. So they keep the 1160 seconds that SPEC-0011 gave them, the last
+  place still ends inside the window, and the unit case asks 1.3 times
+  (SPEC-0007, "Notes and deviations"). The step, which keeps its `timeout 1500`,
+  took 413 seconds in the full run of 2026-12-27, with 162 entries, and the 56
+  after them should add 225 at most. By the same rule the window has room for
+  about 27 seconds more of entries, so those of SPEC-0013, SPEC-0014 and
+  SPEC-0015 should need another apply, or a walk in two steps. The places of the
+  walk on the demo cluster share 1280 seconds, no longer 1080, by the rule of
+  one and a half times.
+- **The restricted cases, 34 to 38.** They hold the points of "In Freelens, on
+  the definitions and the fixtures" with an access each: the MachineDeployments
+  refused on their own page and on that of the MachineSets are one case, and so
+  are the read of the providers refused and the lists read once and not
+  followed. Among those of SPEC-0011, written at the same time, 34 to 36 run
+  after case 33 and before cases 39 to 42, and 37 runs after case 43, which
+  counts on the frame that case 18 loaded, and before case 11, since it loads
+  the frame again. The step keeps its 1380 seconds: it took 467 with 34 cases in
+  the full run of 2026-12-27, and these add about 75, with 25 for the filters
+  and the panels under a refusal, cases 39 to 43 about 60 and cases 44 to 46
+  less, estimates all, so that the limit is twice the sum.
+- **The label and the deletion, on objects of the session.** The label that the
+  scripts set, and the MachineDeployment that they delete, are in the namespace
+  of its own that the session makes for P13, so that it writes on no fixture.
+- **The tables of kubectl.** The definition of the MachineDeployments names two
+  columns `Available`, the condition and the count
+  (cluster-api-v1.15.1:api/core/v1beta2/machinedeployment_types.go:601, 605), so
+  the session on the real project tells them by their place in the table that
+  `kubectl get machinedeployments -o wide` prints.
+- **The order and the limit of the real tier.** The session with the rollout
+  runs after those that only read, and before the session of the MachinePools
+  and that of the Machines, which write too. The limit of the step is 55 minutes
+  in the place of 40: its 506 seconds of 2026-12-26, with the 20 minutes of the
+  scale of SPEC-0010 and the 20 of the rollout at their worst, 48.4 minutes in
+  all, passed it. The 6 minutes left are for the sessions of the control planes
+  and of the providers, which that run did not have. "With the real project"
+  asks for the measure of the rollout before the pull request: the two limits of
+  ten minutes of its waits are estimates until its first run in CI, which logs
+  its seconds for TESTING.md.
+- **Freelens 2.2.** The session on the real project runs on the release of the
+  workflow, 2.2.0, and not on `v2.1.0`, as the entry of the move below says.
+- **A key repeated by the host for a MachineSet.** The definition of the
+  MachineSets names no printer column twice
+  (cluster-api-v1.15.1:api/core/v1beta2/machineset_types.go:453-461), so its
+  details in the host should repeat no key, where those of a MachineDeployment
+  do. The case of the panel logs the errors of the app with those details open,
+  and fails on a key that the definition does not repeat; its first run says
+  whether this holds.
+- **The KubeadmConfigTemplates by windows of time.** "In Freelens, on the
+  definitions and the fixtures" judges a request for them by the address of the
+  frame when it was sent, and counts it on every page but the tree. The recorder
+  that the sessions share keeps the time of a request and not that address, so
+  the session counts those sent in windows of time that cover every page but the
+  tree: the two pages, that of the Machines under the chip of an owner, that of
+  the Clusters and the details of the host. A window closes right before the
+  frame goes to the tree, and the next one opens once the frame has the address
+  of the page that it goes back to, or, when a page is opened by its address,
+  once the page of the Clusters shows and no tree is left. What differs from the
+  text is the requests sent in that short passage, which count nowhere.
+- **Why Machines are not up to date, in Freelens.** The entry "What the unit
+  cases cannot show" of the page of the MachineDeployments left to this one how
+  a session shows the message under "Current MachineSet" (P2). No set of the
+  fixtures holds it, and the session does not write one: the unit cases alone
+  prove it, on objects that they complete. The session reads the rest of P2 in
+  the tooltip of the cell Up to date and in the Status of the details: the whole
+  message under Rolling out for `rolling-out`, and, for the first two
+  MachineDeployments of `rollout-states`, the note under `OnDelete` and the
+  lines after the first under Rollout paused.
+- **The restricted session on the filters and the panels.** The filter by the
+  Cluster is in case 35 for the MachineDeployments and in case 36 for the
+  MachineSets, the panels of both in case 38, and the filter by owner in case 17
+  of the Machines, which already refuses the MachineSets and the
+  MachineDeployments while it grants the Machines.
+  `TEST_PLANT_MACHINE_DEPLOYMENTS_WALK` is their planted run, as
+  `TEST_PLANT_MACHINES_WALK` is that of SPEC-0008.
+- **The versions of the expectations.** The rows and the details that the session
+  expects are written by hand, but for the versions of Kubernetes, which come
+  from the files of the sets, so that a capture at another one changes none.
+- **The details once the MachineDeployment is deleted.** The garbage collector
+  takes its MachineSets and their Machines away after it, so the session
+  compares what its own spec and status say, the place, the counters, the
+  strategy and the version, and not the rows of its MachineSets or the count of
+  its Machines.
+- **The activity with the MachineSets and the Machines refused.** One load reads
+  each of these kinds in the namespaces of the filter, and holds all of them
+  back when one is refused (SPEC-0004, P25), so in case 35 the MachineDeployment
+  of `paused` reads Unknown too, beside its Paused.
+- **What the case of the rollout fails on.** Each read of the page has to agree
+  with one of the two reads of kubectl around it. The case fails when none does
+  for 60 seconds, and when none that agreed met Rolling out with both
+  MachineSets, so that a page that stopped following is not taken for one whose
+  states passed. The Machines of each MachineSet are compared once while the
+  rollout runs and once at its end, since the page of the Machines takes the
+  place of the details, which open again after it. The wait at the end asks that
+  the MachineSets of before are gone, so that a check that fails right after the
+  restart does not pass on the state before the controller began.
+- **What is not measured.** The times of the session, of its restricted cases,
+  of the entries of the walk and of the rollout are estimates: each is measured
+  in its first run in CI, and TESTING.md then takes the measure. The sessions of
+  a walk of the pass keep their 25 minutes (`SESSION_LIMITS` of
+  `e2e/scripts/pre-review.mts`). By the measures of 2026-12-27 they take 915
+  seconds, 413 for the walk, 467 for the restricted session and 35 for the
+  session of the two extensions, and one and a half times that is within the
+  limit. With the estimates of this pull request and of those of SPEC-0011 and
+  of SPEC-0016, 225 seconds for the entries of the walk and 160 to 220 for cases
+  34 to 46, they take 1300 to 1360, and the limit is about 1.1 times that: it
+  stays as it is, and whoever reads the first full run decides on it with the
+  measure. The planted runs of the two sessions and of the restricted cases need
+  the app too, and are seen failing in their first runs.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a

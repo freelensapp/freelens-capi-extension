@@ -13,22 +13,23 @@
 // It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
 // which the walk opens there alone (P7), and those of the page of the Machines of SPEC-0008, its details, the filter by
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
-// adds ("Changes to the approved specs"), those of the page of the MachinePools of SPEC-0010, its details and its
-// panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass of SPEC-0007"), those of
-// the page of the ClusterClasses of SPEC-0012, its details, its panel and the page of the Clusters under the chip of a
-// class, which that of its sessions adds (SPEC-0012, "The pass of SPEC-0007"), those of the page of the control planes
-// of SPEC-0011, its details, those of a KubeadmControlPlaneTemplate, its panel and the node of a control plane in the
-// tree, which that of its sessions adds (SPEC-0011, "The pass of SPEC-0007"), and those of the page of the providers of
-// SPEC-0016 and of its details, which that of its sessions adds. A view that no entry opens yet is listed as pending,
-// with the pull request that brings it (`PENDING_VIEWS`): the pages of the MachineDeployments and of the MachineSets of
-// SPEC-0009, those of the health checks and of the drain rules of SPEC-0013, the page of the ClusterResourceSets of
-// SPEC-0014, the page of the IP addresses and that of the runtime extensions of SPEC-0015, the entry of the sidebar of
-// each, and the panels of the MachineDeployments, of the MachineSets, of the MachineHealthChecks, of the
-// MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details of the host,
-// until the pull requests of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before
-// this part, its entries on the cluster of the definitions with the pull request of its sessions, which landed after
-// it, and its entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with
-// it (P17).
+// adds ("Changes to the approved specs"), those of the pages of the MachineDeployments and of the MachineSets of
+// SPEC-0009, their details, their panels and the page of the Machines under the chip of a MachineDeployment, which the
+// pull request of their sessions adds (SPEC-0009, "Pull requests", 7), those of the page of the MachinePools of
+// SPEC-0010, its details and its panel, which the pull request of its sessions adds the same way (SPEC-0010, "The pass
+// of SPEC-0007"), those of the page of the control planes of SPEC-0011, its details, those of a
+// KubeadmControlPlaneTemplate, its panel and the node of a control plane in the tree, which that of its sessions adds
+// (SPEC-0011, "The pass of SPEC-0007"), those of the page of the ClusterClasses of SPEC-0012, its details, its panel
+// and the page of the Clusters under the chip of a class, which that of its sessions adds (SPEC-0012, "The pass of
+// SPEC-0007"), and those of the page of the providers of SPEC-0016 and of its details, which that of its sessions adds.
+// A view that no entry opens yet is listed as pending, with the pull request that brings it (`PENDING_VIEWS`): the
+// pages of the health checks and of the drain rules of SPEC-0013, the page of the ClusterResourceSets of SPEC-0014, the
+// page of the IP addresses and that of the runtime extensions of SPEC-0015, the entry of the sidebar of each, and the
+// panels of the MachineHealthChecks, of the MachineDrainRules, of the IPAddressClaims, of the IPAddresses and of the
+// ExtensionConfigs in the details of the host, until the pull requests of their sessions. None of M1 is: the page of
+// the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions with the
+// pull request of its sessions, which landed after it, and its entries on the demo cluster, the page and its entry of
+// the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -45,6 +46,10 @@ export type Place =
   | "overview"
   | "machines"
   | "machine-details"
+  | "machine-deployments"
+  | "machine-deployment-details"
+  | "machine-sets"
+  | "machine-set-details"
   | "machine-pools"
   | "machine-pool-details"
   | "control-planes"
@@ -174,6 +179,10 @@ export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
   ["sidebar-demo-overview.png", "overview-demo.png"],
   // The page of the Machines in `default` as its entry of the sidebar opens it (SPEC-0008, P10).
   ["sidebar-demo-machines.png", "machines-demo.png"],
+  // The page of the MachineDeployments and that of the MachineSets in `default`, each as its entry of the sidebar opens
+  // it (SPEC-0009, "The pages and their sidebar entries").
+  ["sidebar-demo-machine-deployments.png", "machine-deployments-demo.png"],
+  ["sidebar-demo-machine-sets.png", "machine-sets-demo.png"],
   // The page of the MachinePools in `default` as its entry of the sidebar opens it (SPEC-0010, P10).
   ["sidebar-demo-machine-pools.png", "machine-pools-demo.png"],
   // The page of the control planes in `default` as its entry of the sidebar opens it (SPEC-0011, P6).
@@ -205,26 +214,38 @@ export const POOL_NODE_COUNT = '[data-testid="capi-machine-pool-node-count"]';
 // filter (SPEC-0012, P4); the page of the tree, with its Cluster and the node whose details are open; the overview, with
 // the value of its filter; the page of the Machines, with the Cluster of its filter, the owner whose Machines alone it
 // lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0010, P3), and the Machine whose details are open (SPEC-0008, P2); the
-// page of the MachinePools, with the Cluster of its filter and the MachinePool whose details are open (SPEC-0010, "The page
-// and its sidebar entry"); the page of the control planes, with the Cluster of its filter and the control plane or the
-// template whose details are open, `<group>/<Kind>/<namespace>/<name>` (SPEC-0011, P7); the page of the ClusterClasses,
-// with the class whose details are open (SPEC-0012, P2); the page of the providers, with the manifest label of the
-// provider whose details are open (SPEC-0016, P12); or the list of the host for the Clusters, for the Machines, for the
-// MachinePools, for the KubeadmControlPlanes or for the ClusterClasses, with the details of the host of an object of
-// the kind, `<namespace>/<name>`, where the panel of the extension opens (P7). A parameter is written as the address
-// holds it. The details of a Machine, of a MachinePool or of a control plane of the demo, whose names are random, are
-// named by a step, `machineOf`, `machinePoolOf` or `controlPlaneOf`, and not by the way.
+// page of the MachineDeployments or that of the MachineSets, each with the Cluster of its filter and the object whose
+// details are open (SPEC-0009, P5); the page of the MachinePools, with the Cluster of its filter and the MachinePool
+// whose details are open (SPEC-0010, "The page and its sidebar entry"); the page of the control planes, with the
+// Cluster of its filter and the control plane or the template whose details are open,
+// `<group>/<Kind>/<namespace>/<name>` (SPEC-0011, P7); the page of the ClusterClasses, with the class whose details are
+// open (SPEC-0012, P2); the page of the providers, with the manifest label of the provider whose details are open
+// (SPEC-0016, P12); or the list of the host for the Clusters, for the Machines, for the MachineDeployments, for the
+// MachineSets, for the MachinePools, for the KubeadmControlPlanes or for the ClusterClasses, with the details of the
+// host of an object of the kind, `<namespace>/<name>`, where the panel of the extension opens (P7). A parameter is
+// written as the address holds it. The details of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool
+// or of a control plane of the demo, whose names are random, are named by a step, `machineOf`, `replicasOf`,
+// `machinePoolOf` or `controlPlaneOf`, and not by the way.
 export type Way =
   | { readonly page: "clusters"; readonly details?: string; readonly class?: string }
   | { readonly page: "cluster-tree"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "overview"; readonly show?: string }
   | { readonly page: "machines"; readonly cluster?: string; readonly owner?: string; readonly details?: string }
+  | {
+      readonly page: "machine-deployments" | "machine-sets";
+      readonly cluster?: string;
+      readonly details?: string;
+    }
   | { readonly page: "machine-pools"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "control-planes"; readonly cluster?: string; readonly details?: string }
   | { readonly page: "cluster-classes"; readonly details?: string }
   | { readonly page: "providers"; readonly details?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "machines.cluster.x-k8s.io"; readonly details?: string }
+  | {
+      readonly hostList: "machinedeployments.cluster.x-k8s.io" | "machinesets.cluster.x-k8s.io";
+      readonly details: string;
+    }
   | { readonly hostList: "machinepools.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "clusterclasses.cluster.x-k8s.io"; readonly details: string };
@@ -256,6 +277,10 @@ export type Step =
   // the page by its parameter `details`, or in the host by the address of its details there, as the way of the entry
   // says; the names of the Machines of the demo hold a random suffix of their own in each demo cluster.
   | { readonly machineOf: { readonly cluster: string; readonly role: MachineRole } }
+  // On the demo cluster, the details of the MachineDeployment or of the MachineSet of a Cluster, `<namespace>/<name>`:
+  // the first row of that Cluster in the default order of the page of the kind, read in the frame, whose details open
+  // on that page by its parameter `details`; the names of both hold a random suffix of their own in each demo cluster.
+  | { readonly replicasOf: { readonly kind: "MachineDeployment" | "MachineSet"; readonly cluster: string } }
   // On the demo cluster, the details of the MachinePool of a Cluster, `<namespace>/<name>`: the first row of that Cluster
   // in the default order of the page of the MachinePools, read in the frame, whose details open on the page by its
   // parameter `details`; the name of a MachinePool of a topology holds a random suffix of its own in each demo cluster.
@@ -388,6 +413,67 @@ export const MACHINES_COLUMN_IDS = [
   "age",
 ] as const;
 
+// The titles of the columns of the page of the MachineDeployments, in their order, as its session reads them
+// (SPEC-0009, "The lists"; `MACHINE_DEPLOYMENT_COLUMNS` of `integration/__tests__/machine-deployments-page.ts`, which a
+// unit case compares).
+export const MACHINE_DEPLOYMENTS_COLUMNS = [
+  "Name",
+  "Namespace",
+  "Cluster",
+  "Replicas",
+  "Up to date",
+  "Version",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The ids of the heads of the columns of the page of the MachineDeployments, whose cells the rule of the empty cells
+// reads: every column, never the cell of the menu, as on the page of the Machines (P10).
+export const MACHINE_DEPLOYMENTS_COLUMN_IDS = [
+  "name",
+  "namespace",
+  "cluster",
+  "replicas",
+  "up-to-date",
+  "version",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
+// The titles of the columns of the page of the MachineSets, the same way (`MACHINE_SET_COLUMNS` of the same module).
+export const MACHINE_SETS_COLUMNS = [
+  "Name",
+  "Namespace",
+  "Cluster",
+  "MachineDeployment",
+  "Revision",
+  "Replicas",
+  "Version",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The ids of the heads of the columns of the page of the MachineSets, as those of the MachineDeployments.
+export const MACHINE_SETS_COLUMN_IDS = [
+  "name",
+  "namespace",
+  "cluster",
+  "machine-deployment",
+  "revision",
+  "replicas",
+  "version",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
 // The titles of the columns of the page of the MachinePools, in their order, as its session reads them (SPEC-0010, "The
 // list"; `MACHINE_POOL_COLUMNS` of `integration/__tests__/machine-pools-page.ts`, which a unit case compares).
 export const MACHINE_POOLS_COLUMNS = [
@@ -497,9 +583,9 @@ export const PROVIDERS_COLUMNS = [
   "Age",
 ] as const;
 
-// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachinePools of SPEC-0010, those of the
-// control planes of SPEC-0011, those of the ClusterClasses of SPEC-0012 and those of the providers of SPEC-0016, as the
-// entries name them.
+// The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachineDeployments and of the
+// MachineSets of SPEC-0009, those of the MachinePools of SPEC-0010, those of the control planes of SPEC-0011, those of
+// the ClusterClasses of SPEC-0012 and those of the providers of SPEC-0016, as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
 const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
@@ -512,6 +598,18 @@ const MACHINES_PAGE: ViewRef = { field: "clusterPages", id: "machines" };
 const MACHINE_PANEL: ViewRef = {
   field: "kubeObjectDetailItems",
   kind: "Machine",
+  apiVersions: ["cluster.x-k8s.io/v1beta2"],
+};
+const MACHINE_DEPLOYMENTS_PAGE: ViewRef = { field: "clusterPages", id: "machine-deployments" };
+const MACHINE_DEPLOYMENT_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "MachineDeployment",
+  apiVersions: ["cluster.x-k8s.io/v1beta2"],
+};
+const MACHINE_SETS_PAGE: ViewRef = { field: "clusterPages", id: "machine-sets" };
+const MACHINE_SET_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "MachineSet",
   apiVersions: ["cluster.x-k8s.io/v1beta2"],
 };
 const MACHINE_POOLS_PAGE: ViewRef = { field: "clusterPages", id: "machine-pools" };
@@ -569,6 +667,62 @@ export function machineAddressOf(state: string, which: string): string {
   const name = WALKED_MACHINES[state]?.[which];
 
   if (name === undefined) throw new Error(`The walk opens no Machine ${which} of the state ${state}`);
+  return `${clusterAddressOf(state).split("/")[0]}/${name}`;
+}
+
+// The MachineDeployments whose details the walk opens on the cluster of the definitions, by state and by what each one
+// is (SPEC-0009, "The details"): that of `healthy`, whose references it follows, that of `rolling-out`, with an old
+// MachineSet and the current one, those that do not scale up, that scale down, that remediate, that are paused and that
+// are deleted, whose references it follows too, the one that no topology manages, the one with no status, and the three
+// of `rollout-states` (P14). The names are those of the files of the sets, repeated here as those of the Machines are:
+// a unit case finds each among the MachineDeployments of its set, and none of the set left out.
+export const WALKED_MACHINE_DEPLOYMENTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  healthy: { deployment: "freelens-capi-healthy-md-0-m9x7h" },
+  "rolling-out": { deployment: "freelens-capi-rolling-out-md-0-t96dp" },
+  "scaling-up-held": { deployment: "freelens-capi-scaling-up-held-md-0-fn7vm" },
+  "scaling-down": { deployment: "freelens-capi-scaling-down-md-0-97cl7" },
+  remediation: { deployment: "freelens-capi-remediation-md-0-qrjs5" },
+  paused: { deployment: "freelens-capi-paused-md-0-vzf8f" },
+  deleting: { deployment: "freelens-capi-deleting-md-0-8dcql" },
+  "without-topology": { deployment: "freelens-capi-without-topology-md-0" },
+  "no-status": { deployment: "freelens-capi-no-status-md-0" },
+  "rollout-states": {
+    "on-delete": "freelens-capi-rollout-states-on-delete",
+    paused: "freelens-capi-rollout-states-paused",
+    percentages: "freelens-capi-rollout-states-percentages",
+  },
+};
+
+// The address of a MachineDeployment that the walk opens, `<namespace>/<name>`, by its state and what it is
+// (`WALKED_MACHINE_DEPLOYMENTS`).
+export function machineDeploymentAddressOf(state: string, which: string): string {
+  const name = WALKED_MACHINE_DEPLOYMENTS[state]?.[which];
+
+  if (name === undefined) throw new Error(`The walk opens no MachineDeployment ${which} of the state ${state}`);
+  return `${clusterAddressOf(state).split("/")[0]}/${name}`;
+}
+
+// The MachineSets whose details the walk opens on the cluster of the definitions, the same way: that of `healthy` in
+// the panel of the host, the two of `rolling-out`, the old one over the page and the current one as a node of the tree,
+// and the three that no MachineDeployment controls, that of `machine-without-node`, that of `health-check-states`, with
+// a Machine in every state of a check, and that of `no-status` (P4).
+export const WALKED_MACHINE_SETS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  healthy: { current: "freelens-capi-healthy-md-0-m9x7h-m5gtb" },
+  "rolling-out": {
+    current: "freelens-capi-rolling-out-md-0-t96dp-k525t",
+    old: "freelens-capi-rolling-out-md-0-t96dp-xkg62",
+  },
+  "machine-without-node": { "stand-alone": "freelens-capi-without-node-without-node" },
+  "health-check-states": { "stand-alone": "freelens-capi-health-check-states-workers" },
+  "no-status": { "stand-alone": "freelens-capi-no-status-set" },
+};
+
+// The address of a MachineSet that the walk opens, `<namespace>/<name>`, by its state and what it is
+// (`WALKED_MACHINE_SETS`).
+export function machineSetAddressOf(state: string, which: string): string {
+  const name = WALKED_MACHINE_SETS[state]?.[which];
+
+  if (name === undefined) throw new Error(`The walk opens no MachineSet ${which} of the state ${state}`);
   return `${clusterAddressOf(state).split("/")[0]}/${name}`;
 }
 
@@ -1159,9 +1313,10 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
   },
 ];
 
-// The rules of the list of the page of the Machines, of that of the MachinePools, of that of the control planes, of
-// that of the ClusterClasses, and of that of the Clusters under the chip of a class: those of the list of the page of
-// the Clusters but the resize of a column, which runs on one entry of the page of the Clusters alone (P10).
+// The rules of the list of the page of the Machines, of that of the MachineDeployments, of that of the MachineSets, of
+// that of the MachinePools, of that of the control planes, of that of the ClusterClasses, and of that of the Clusters
+// under the chip of a class: those of the list of the page of the Clusters but the resize of a column, which runs on
+// one entry of the page of the Clusters alone (P10).
 const MACHINE_LIST_RULES: readonly Rule[] = [
   "nested-links",
   "empty-cells",
@@ -1173,8 +1328,8 @@ const MACHINE_LIST_RULES: readonly Rule[] = [
   "contrast",
 ];
 
-// The rules of the details of a Machine, of a MachinePool, of a control plane or of a ClusterClass, over the page or in the
-// panel, as those of the details of a Cluster.
+// The rules of the details of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool, of a control plane
+// or of a ClusterClass, over the page or in the panel, as those of the details of a Cluster.
 function machineDetailsRules(state: string): readonly Rule[] {
   return [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"];
 }
@@ -1237,12 +1392,13 @@ const MISSING_MACHINE = "freelens-capi-healthy/pre-review-not-found";
 // draws in the place of its own, so that the rule of the empty state, which reads the words of the host, is not its;
 // the search of the page that matches nothing; the filter of P2 on the Cluster of `machine-states`; the filter on the
 // MachinePool of `machine-pools`, which comes with the sessions of the MachinePools (SPEC-0010, "The pass of
-// SPEC-0007"); the page with every Machine of every state; the details of a Machine not found and of an address that
-// names none; the details of the Machines of `machine-without-node`, `provisioning` and `machine-states`, then of
-// `healthy` and `deleting`, whose references the walk follows; the panel in the details of the host of the control
-// plane Machine of `healthy` and of the draining Machine of `machine-states`; and that Machine as a node of the tree of
-// its Cluster, opened by the address of the tree, with the sections that a node of a Machine shares with the details of
-// the page (SPEC-0008, P1).
+// SPEC-0007"), and that on the MachineDeployment of `rolling-out`, whose Machines are of two MachineSets, which comes
+// with those of the MachineDeployments (SPEC-0009, P10); the page with every Machine of every state; the details of a
+// Machine not found and of an address that names none; the details of the Machines of `machine-without-node`,
+// `provisioning` and `machine-states`, then of `healthy` and `deleting`, whose references the walk follows; the panel
+// in the details of the host of the control plane Machine of `healthy` and of the draining Machine of `machine-states`;
+// and that Machine as a node of the tree of its Cluster, opened by the address of the tree, with the sections that a
+// node of a Machine shares with the details of the page (SPEC-0008, P1).
 export const MACHINES_ENTRIES: readonly Entry[] = [
   {
     view: MACHINES_PAGE,
@@ -1299,6 +1455,26 @@ export const MACHINES_ENTRIES: readonly Entry[] = [
     state: "machine-pools",
     cluster: "definitions",
     way: { page: "machines", owner: `cluster.x-k8s.io/MachinePool/${machinePoolAddressOf("machine-pools", "pool")}` },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ columns: MACHINES_COLUMNS }, { testId: "capi-machines-owner-chip" }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ part: "owner", widths: BASE_WIDTH }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  // The Machines of a MachineDeployment alone, those of its old MachineSet and of the current one, as the count of the
+  // section Machines of its details opens them (SPEC-0009, P10), with the chip of its owner.
+  {
+    view: MACHINES_PAGE,
+    place: "machines",
+    state: "rolling-out",
+    cluster: "definitions",
+    way: {
+      page: "machines",
+      owner: `cluster.x-k8s.io/MachineDeployment/${machineDeploymentAddressOf("rolling-out", "deployment")}`,
+    },
     namespaces: "of-state",
     steps: [],
     parts: [{ columns: MACHINES_COLUMNS }, { testId: "capi-machines-owner-chip" }],
@@ -1371,6 +1547,233 @@ export const MACHINES_ENTRIES: readonly Entry[] = [
     shots: [{ part: "machine-draining", widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
   },
+];
+
+// The two kinds of SPEC-0009 as their entries name them: the page and the panel of the kind, the list of the host for
+// it, the place of its page and that of its details, the titles of its columns, what begins the test ids of its page
+// and of its details, and the address of an object that the walk opens.
+interface ReplicasKind {
+  readonly kind: "MachineDeployment" | "MachineSet";
+  readonly page: ViewRef;
+  readonly panel: ViewRef;
+  readonly hostList: "machinedeployments.cluster.x-k8s.io" | "machinesets.cluster.x-k8s.io";
+  readonly list: "machine-deployments" | "machine-sets";
+  readonly details: "machine-deployment-details" | "machine-set-details";
+  readonly columns: readonly string[];
+  readonly testIds: "capi-machine-deployment" | "capi-machine-set";
+  readonly addressOf: (state: string, which: string) => string;
+}
+
+const MACHINE_DEPLOYMENTS: ReplicasKind = {
+  kind: "MachineDeployment",
+  page: MACHINE_DEPLOYMENTS_PAGE,
+  panel: MACHINE_DEPLOYMENT_PANEL,
+  hostList: "machinedeployments.cluster.x-k8s.io",
+  list: "machine-deployments",
+  details: "machine-deployment-details",
+  columns: MACHINE_DEPLOYMENTS_COLUMNS,
+  testIds: "capi-machine-deployment",
+  addressOf: machineDeploymentAddressOf,
+};
+
+const MACHINE_SETS: ReplicasKind = {
+  kind: "MachineSet",
+  page: MACHINE_SETS_PAGE,
+  panel: MACHINE_SET_PANEL,
+  hostList: "machinesets.cluster.x-k8s.io",
+  list: "machine-sets",
+  details: "machine-set-details",
+  columns: MACHINE_SETS_COLUMNS,
+  testIds: "capi-machine-set",
+  addressOf: machineSetAddressOf,
+};
+
+// The entries of the page of a kind of SPEC-0009 on the cluster of the definitions, in the order of those of the
+// Machines and for the same reasons: the page with no object, its words those of the page
+// (`capi-machine-deployments-empty`, `capi-machine-sets-empty`); the search of the page that matches nothing; the
+// filter on the Cluster of a state; the page with every object of every state; and the details of an object not found
+// and of an address that names none.
+function replicasPageEntries(of: ReplicasKind, filtered: string): readonly Entry[] {
+  const { page: view, list, columns, testIds } = of;
+  const shared = { view, place: list, cluster: "definitions", steps: [], expects: [] } as const;
+
+  return [
+    {
+      ...shared,
+      state: "empty",
+      way: { page: list },
+      namespaces: "with-no-cluster",
+      parts: [{ columns }, { testId: `${testIds}s-empty` }],
+      // No `a` and no `button`: no row, and no filter.
+      rules: ["overlap"],
+      window: false,
+      shots: [{ widths: BASE_WIDTH }],
+      judgment: [WORDS],
+    },
+    {
+      ...shared,
+      state: "no-match",
+      way: { page: list },
+      namespaces: "every-state",
+      steps: [{ search: NO_MATCH_WORDS }],
+      parts: [{ columns }],
+      // The links of the host for the filter of the search, as on the page of the Machines.
+      rules: ["empty-state", "nested-links", "overlap"],
+      window: false,
+      shots: [{ widths: BASE_WIDTH }],
+      judgment: [WORDS],
+    },
+    {
+      ...shared,
+      state: filtered,
+      way: { page: list, cluster: clusterAddressOf(filtered) },
+      namespaces: "of-state",
+      parts: [{ columns }, { testId: `${testIds}s-cluster-chip` }],
+      rules: MACHINE_LIST_RULES,
+      window: true,
+      shots: [{ part: "filter", widths: BASE_WIDTH }],
+      judgment: [CUT_VALUES, WORDS],
+    },
+    {
+      ...shared,
+      state: "every-state",
+      way: { page: list },
+      namespaces: "every-state",
+      parts: [{ columns }],
+      rules: MACHINE_LIST_RULES,
+      window: true,
+      shots: [{ widths: PAGE_WIDTHS }],
+      judgment: [CUT_VALUES, WORDS],
+    },
+    notHappy(
+      view,
+      of.details,
+      "not-found",
+      { page: list, details: "freelens-capi-healthy/pre-review-not-found" },
+      [{ text: `${of.kind}: pre-review-not-found` }, { testId: "capi-details-not-found" }],
+      false,
+    ),
+    notHappy(
+      view,
+      of.details,
+      `address-with-no-${of.kind === "MachineDeployment" ? "deployment" : "set"}`,
+      { page: list, details: "pre-review" },
+      [{ testId: "capi-details-invalid" }],
+      false,
+    ),
+  ];
+}
+
+// The details of a MachineDeployment or of a MachineSet that the walk opens, over the page of its kind, the namespace
+// of its state alone in the filter: the title of the drawer, the Status and the Place, the section that the object is
+// opened for, and the events (SPEC-0017, P1), each found once (SPEC-0009, "The details").
+function replicasDetails(of: ReplicasKind, state: string, which: string, section: string): Entry {
+  const address = of.addressOf(state, which);
+
+  return {
+    view: of.page,
+    place: of.details,
+    state,
+    cluster: "definitions",
+    way: { page: of.list, details: address },
+    namespaces: "of-state",
+    steps: [],
+    parts: [
+      { text: `${of.kind}: ${address.split("/")[1]}` },
+      { testId: "capi-details-section-status" },
+      { testId: `${of.testIds}-section-place` },
+      { testId: `${of.testIds}-section-${section}` },
+      EVENTS_SECTION,
+    ],
+    rules: machineDetailsRules(state),
+    window: true,
+    expects: [],
+    shots: [{ part: which, widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+// The panel of a kind of SPEC-0009 in the details of the host of its object of `healthy`, whose references the walk
+// follows, from the list of the host for the kind (P7; SPEC-0009, P7): told from the panels of the other kinds by the
+// part of its screenshot.
+function replicasPanel(of: ReplicasKind, which: string, part: string): Entry {
+  return {
+    view: of.panel,
+    place: "host-details",
+    state: "healthy",
+    cluster: "definitions",
+    way: { hostList: of.hostList, details: of.addressOf("healthy", which) },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ testId: "capi-details-section-status" }, { testId: `${of.testIds}-section-place` }],
+    rules: machineDetailsRules("healthy"),
+    window: true,
+    expects: [],
+    shots: [{ part, widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+// An object of `rolling-out` as a node of the tree of its Cluster, opened by the address of the tree, with a section
+// that a node of the kind shares with the details of the page (SPEC-0009, P1).
+function replicasNode(of: ReplicasKind, which: string, section: string, part: string): Entry {
+  return {
+    view: TREE_PAGE,
+    place: "node-details",
+    state: "rolling-out",
+    cluster: "definitions",
+    way: {
+      page: "cluster-tree",
+      cluster: clusterAddressOf("rolling-out"),
+      details: `cluster.x-k8s.io/${of.kind}/${of.addressOf("rolling-out", which).split("/")[1]}`,
+    },
+    namespaces: "of-state",
+    steps: [],
+    parts: [...nodePartsOf(of.kind), { testId: `${of.testIds}-section-${section}` }],
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
+    window: true,
+    expects: [],
+    // Kept in view by the page of the tree, as the node of the Machine above (P12).
+    shots: [{ part, widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
+    judgment: [WORDS],
+  };
+}
+
+// The entries of the page of the MachineDeployments of SPEC-0009 on the cluster of the definitions, which the pull
+// request of its sessions adds (SPEC-0009, "Pull requests", 7): those of its page (`replicasPageEntries`), its filter
+// on the Cluster of `rollout-states`; the details of the MachineDeployments of `WALKED_MACHINE_DEPLOYMENTS`, each with
+// the section that its state is about; its panel in the details of the host; and the one that rolls out as a node of
+// the tree.
+export const MACHINE_DEPLOYMENTS_ENTRIES: readonly Entry[] = [
+  ...replicasPageEntries(MACHINE_DEPLOYMENTS, "rollout-states"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "rolling-out", "deployment", "rollout"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "scaling-up-held", "deployment", "rollout"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "scaling-down", "deployment", "machines"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "remediation", "deployment", "remediation"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "paused", "deployment", "rollout"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "without-topology", "deployment", "template"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "no-status", "deployment", "replicas"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "rollout-states", "on-delete", "rollout"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "rollout-states", "paused", "remediation"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "rollout-states", "percentages", "replicas"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "healthy", "deployment", "versions"),
+  replicasDetails(MACHINE_DEPLOYMENTS, "deleting", "deployment", "machines"),
+  replicasPanel(MACHINE_DEPLOYMENTS, "deployment", "machine-deployment"),
+  replicasNode(MACHINE_DEPLOYMENTS, "deployment", "rollout", "machine-deployment"),
+];
+
+// The entries of the page of the MachineSets of SPEC-0009, the same way: its filter on the Cluster of `rolling-out`,
+// which holds an old MachineSet and the current one; the details of that old one and of the three that no
+// MachineDeployment controls, with what a change of their template does or what bounds their remediations; its panel;
+// and the current one of `rolling-out` as a node of the tree.
+export const MACHINE_SETS_ENTRIES: readonly Entry[] = [
+  ...replicasPageEntries(MACHINE_SETS, "rolling-out"),
+  replicasDetails(MACHINE_SETS, "rolling-out", "old", "machines"),
+  replicasDetails(MACHINE_SETS, "machine-without-node", "stand-alone", "template"),
+  replicasDetails(MACHINE_SETS, "health-check-states", "stand-alone", "remediation"),
+  replicasDetails(MACHINE_SETS, "no-status", "stand-alone", "replicas"),
+  replicasPanel(MACHINE_SETS, "current", "machine-set"),
+  replicasNode(MACHINE_SETS, "current", "replicas", "machine-set"),
 ];
 
 // The details of a MachinePool that the walk opens, over the page of the MachinePools, the namespace of its state alone
@@ -2398,6 +2801,83 @@ export const MACHINES_DEMO_ENTRIES: readonly Entry[] = [
   demoMachine("host-details", "demo-md", "Control plane", "machine", []),
 ];
 
+// The entries of the page of a kind of SPEC-0009 on the demo cluster (P7): its entry of the sidebar, its parent
+// expanded; the page in the namespace of the demo; and the details of the one object of the kind of `freelens-capi-md`,
+// opened from its row since its name is random, whose references the walk follows; the keyboard path on the page and on
+// the details. The walk of the MachineDeployments and of the MachineSets of TRY-IT.md opens the first page and its
+// details in two steps and the second page with its details in the one after them.
+function replicasDemoEntries(
+  of: ReplicasKind,
+  sidebar: string,
+  section: string,
+  part: string,
+  steps: readonly [page: number, details: number],
+): readonly Entry[] {
+  const walk = "Walk through the MachineDeployments and the MachineSets";
+
+  return [
+    demo({
+      view: { field: "clusterPageMenus", id: of.list, parentId: "cluster-api" },
+      place: "sidebar",
+      state: "demo",
+      way: { page: of.list },
+      namespaces: "demo",
+      steps: [{ expandParent: true }],
+      parts: [{ text: sidebar }],
+      rules: [],
+      shots: [{ part: of.list, widths: BASE_WIDTH }],
+      judgment: [],
+      walkthrough: `${walk} ${steps[0]}`,
+    }),
+    demo({
+      view: of.page,
+      place: of.list,
+      state: "demo",
+      way: { page: of.list },
+      namespaces: "demo",
+      steps: [],
+      parts: [{ columns: of.columns }],
+      rules: [...MACHINE_LIST_RULES, "keyboard"],
+      shots: [{ widths: PAGE_WIDTHS }],
+      judgment: [CUT_VALUES, WORDS],
+      walkthrough: `${walk} ${steps[0]}`,
+    }),
+    demo({
+      view: of.page,
+      place: of.details,
+      state: "demo-md",
+      way: { page: of.list },
+      namespaces: "demo",
+      steps: [{ replicasOf: { kind: of.kind, cluster: MD } }],
+      parts: [
+        { testId: "capi-details-section-status" },
+        { testId: `${of.testIds}-section-place` },
+        { testId: `${of.testIds}-section-${section}` },
+        EVENTS_SECTION,
+      ],
+      rules: ["references", "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast", "keyboard"],
+      shots: [{ part, widths: BASE_WIDTH }],
+      judgment: [WORDS],
+      walkthrough: `${walk} ${steps[1]}`,
+    }),
+  ];
+}
+
+export const MACHINE_DEPLOYMENTS_DEMO_ENTRIES: readonly Entry[] = replicasDemoEntries(
+  MACHINE_DEPLOYMENTS,
+  "Machine Deployments",
+  "rollout",
+  "deployment",
+  [1, 2],
+);
+export const MACHINE_SETS_DEMO_ENTRIES: readonly Entry[] = replicasDemoEntries(
+  MACHINE_SETS,
+  "Machine Sets",
+  "machines",
+  "set",
+  [3, 3],
+);
+
 // The entries of the page of the MachinePools of SPEC-0010 on the demo cluster (P7), which the pull request of its
 // sessions adds: its entry of the sidebar (SPEC-0010, P10), its parent expanded; the page in the namespace of the demo;
 // and the details of the pool of `freelens-capi-mp`, the only one of the demo, opened from its row since its name is
@@ -2604,18 +3084,23 @@ export const PROVIDERS_DEMO_ENTRIES: readonly Entry[] = [
   }),
 ];
 
-// Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the MachinePools, the
-// control planes, the ClusterClasses and the providers among them, then those of the demo cluster (P7).
+// Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the
+// MachineDeployments, the MachineSets, the MachinePools, the control planes, the ClusterClasses and the providers among
+// them, then those of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
   ...MACHINES_ENTRIES,
+  ...MACHINE_DEPLOYMENTS_ENTRIES,
+  ...MACHINE_SETS_ENTRIES,
   ...MACHINE_POOLS_ENTRIES,
   ...CONTROL_PLANES_ENTRIES,
   ...CLUSTER_CLASSES_ENTRIES,
   ...PROVIDERS_ENTRIES,
   ...DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
+  ...MACHINE_DEPLOYMENTS_DEMO_ENTRIES,
+  ...MACHINE_SETS_DEMO_ENTRIES,
   ...MACHINE_POOLS_DEMO_ENTRIES,
   ...CONTROL_PLANES_DEMO_ENTRIES,
   ...CLUSTER_CLASSES_DEMO_ENTRIES,
@@ -2623,14 +3108,16 @@ export const CATALOG: readonly Entry[] = [
 ];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines, that of the
-// MachinePools, that of the control planes and that of the ClusterClasses, each through its one entry `every-state`, the
-// details of a Cluster and the tree (P5, P7). Not the page of the providers, whose rows are the providers of the
-// cluster and no object of a state.
+// MachineDeployments, that of the MachineSets, that of the MachinePools, that of the control planes and that of the
+// ClusterClasses, each through its one entry `every-state`, the details of a Cluster and the tree (P5, P7). Not the
+// page of the providers, whose rows are the providers of the cluster and no object of a state.
 export const EVERY_STATE_PLACES: readonly Place[] = [
   "clusters",
   "cluster-details",
   "cluster-tree",
   "machines",
+  "machine-deployments",
+  "machine-sets",
   "machine-pools",
   "control-planes",
   "cluster-classes",
@@ -2644,22 +3131,31 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // their details 10.4 for 13, and the page of the ClusterClasses 20.7 for 3 and their details 14.5 for 12 (SPEC-0012,
 // "Notes and deviations"). The page of the Clusters took 29.7 for 5 there, less for each than the 28 for 3 of a run
 // before it, whose three were not those of a chip: 6.6 holds those 28 and a second and a half for each of the other
-// two. What SPEC-0011 and SPEC-0016 add are estimates, until a full run in CI measures them (SPEC-0011 and SPEC-0016,
-// "Notes and deviations"). The page of the Machines has a sixth entry, under the chip of a control plane, which draws
-// one row, 5 seconds more; and the panel, which took 61.4 seconds for 7, has one more, that of a KubeadmControlPlane,
-// with its references to follow, 10 more, what an entry of it took in a run before with 5. The page of the control
-// planes takes what that of the ClusterClasses does, and their details, whose references the walk follows on `healthy`
-// and on `deleting`, what those of a Machine do, which it follows on the same two states. The page of the providers
-// takes what that of the ClusterClasses does, which draws more rows, and their details what those of a Cluster do.
+// two. What SPEC-0009, SPEC-0011 and SPEC-0016 add are estimates, until a full run in CI measures them ("Notes and
+// deviations" of each). The page of the Machines has two entries more, 5 seconds for each: that under the chip of a
+// MachineDeployment, which draws three rows, and that under the chip of a control plane, which draws one; and the
+// panel, which took 61.4 seconds for 7, has three more, those of a MachineDeployment, of a MachineSet and of a
+// KubeadmControlPlane, each with its references to follow, 10 for each, what an entry of it took in a run before with
+// 5. The four places of the pages of the MachineDeployments and of the MachineSets take what those of the MachinePools
+// do, whose views are built the same way, and more: for each page, since its entry with every state scrolls through
+// about 40 rows at three widths and not through a dozen, and for the details, two of which follow their references. The
+// page of the control planes takes what that of the ClusterClasses does, and their details, whose references the walk
+// follows on `healthy` and on `deleting`, what those of a Machine do, which it follows on the same two states. The page
+// of the providers takes what that of the ClusterClasses does, which draws more rows, and their details what those of a
+// Cluster do.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,
-  "host-details": 9,
+  "host-details": 9.2,
   "cluster-tree": 3.3,
   "node-details": 2.2,
   overview: 10.7,
-  machines: 13.1,
+  machines: 12,
   "machine-details": 3.2,
+  "machine-deployments": 7,
+  "machine-deployment-details": 1.2,
+  "machine-sets": 7,
+  "machine-set-details": 1.2,
   "machine-pools": 4.7,
   "machine-pool-details": 0.9,
   "control-planes": 6.9,
@@ -2717,35 +3213,28 @@ export function placeEnds(
 // alone (SPEC-0010, "The pass of SPEC-0007"), and so does that of the sessions of the ClusterClasses, the fifth of
 // SPEC-0012, for the page of the ClusterClasses, its entry of the sidebar (SPEC-0012, P3) and the panel of the
 // ClusterClasses in the details of the host (SPEC-0012, P7), the panel on the cluster of the definitions alone too
-// (SPEC-0012, "The pass of SPEC-0007"), so does that of the sessions of the control planes, the ninth of SPEC-0011, for
-// the page of the control planes, its entry of the sidebar (SPEC-0011, P6) and the panel of the KubeadmControlPlanes in
-// the details of the host (SPEC-0011, P15), the panel on the cluster of the definitions alone too (SPEC-0011, "The pass
-// of SPEC-0007"), and so does that of the sessions of the providers, the fourth of SPEC-0016, for their page and its
-// entry of the sidebar (SPEC-0016, P12), which have no panel. The page of the MachineDeployments, that of the
-// MachineSets, the entry of the sidebar of each and the panel of each in the details of the host (SPEC-0009, P7) are
-// pending until the seventh pull request of SPEC-0009, which brings the sessions of its two pages and their entries of
-// the pass (SPEC-0009, "Pull requests", 7). The page of the health checks, that of the drain rules, the entry of the
-// sidebar of each (SPEC-0013, P1) and the panel of each in the details of the host (P6, P10) are pending until the
-// fifth of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the page of the ClusterResourceSets and
-// its entry of the sidebar until the third of SPEC-0014, which brings the rest of theirs (SPEC-0014, "Pull requests",
-// 2, 3), and the page of the IP addresses and that of the runtime extensions, the entry of the sidebar of each and the
+// (SPEC-0012, "The pass of SPEC-0007"), so does that of the sessions of the MachineDeployments and of the MachineSets,
+// the seventh of SPEC-0009, for the page of each, the entry of the sidebar of each and the panel of each in the details
+// of the host, the panels on the cluster of the definitions alone too (SPEC-0009, P7; "Pull requests", 7), so does that
+// of the sessions of the control planes, the ninth of SPEC-0011, for the page of the control planes, its entry of the
+// sidebar (SPEC-0011, P6) and the panel of the KubeadmControlPlanes in the details of the host (SPEC-0011, P15), the
+// panel on the cluster of the definitions alone too (SPEC-0011, "The pass of SPEC-0007"), and so does that of the
+// sessions of the providers, the fourth of SPEC-0016, for their page and its entry of the sidebar (SPEC-0016, P12),
+// which have no panel. The page of the health checks, that of the drain rules, the entry of the sidebar of each
+// (SPEC-0013, P1) and the panel of each in the details of the host (P6, P10) are pending until the fifth pull request
+// of SPEC-0013, which brings theirs (SPEC-0013, "Pull requests", 2 to 5), the page of the ClusterResourceSets and its
+// entry of the sidebar until the third of SPEC-0014, which brings the rest of theirs (SPEC-0014, "Pull requests", 2,
+// 3), and the page of the IP addresses and that of the runtime extensions, the entry of the sidebar of each and the
 // panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details of the host (SPEC-0015,
 // P7, P11) until the fifth of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 3, 4, 5).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-const SPEC_0009_PENDING = "the seventh pull request of SPEC-0009, the sessions of the two pages";
 const HEALTH_CHECKS_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the health checks";
 const DRAIN_RULES_PENDING = "the fifth pull request of SPEC-0013, the sessions of the page of the drain rules";
 const CLUSTER_RESOURCE_SETS_PENDING = "the third pull request of SPEC-0014, the details of the ClusterResourceSets";
 const SPEC_0015_PENDING = "the fifth pull request of SPEC-0015, the sessions of the two pages";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
-  "clusterPages machine-deployments": SPEC_0009_PENDING,
-  "clusterPageMenus machine-deployments under cluster-api": SPEC_0009_PENDING,
-  "kubeObjectDetailItems MachineDeployment cluster.x-k8s.io/v1beta2": SPEC_0009_PENDING,
-  "clusterPages machine-sets": SPEC_0009_PENDING,
-  "clusterPageMenus machine-sets under cluster-api": SPEC_0009_PENDING,
-  "kubeObjectDetailItems MachineSet cluster.x-k8s.io/v1beta2": SPEC_0009_PENDING,
   "clusterPages machine-health-checks": HEALTH_CHECKS_PENDING,
   "clusterPageMenus machine-health-checks under cluster-api": HEALTH_CHECKS_PENDING,
   "kubeObjectDetailItems MachineHealthCheck cluster.x-k8s.io/v1beta2": HEALTH_CHECKS_PENDING,

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectedClusterResourceSets } from "../integration/__tests__/cluster-resource-sets-checks";
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
+import { SET_BY_TOPOLOGY } from "../integration/__tests__/machine-deployment-expectations";
 import { EXPECTED_MACHINES } from "../integration/__tests__/machine-expectations";
 import {
   accessObjects,
@@ -52,6 +53,10 @@ import {
   kubeconfigOf,
   listPath,
   MACHINE_DEFINITION,
+  MACHINE_DEPLOYMENT_NAMESPACES,
+  MACHINE_DEPLOYMENTS_ACCESSES,
+  MACHINE_DEPLOYMENTS_PAGE_DEFINITIONS,
+  MACHINE_DEPLOYMENTS_PAGE_KINDS,
   MACHINE_DRAIN_RULES,
   MACHINE_OWNER_KINDS,
   MACHINE_POOL_DEFINITION,
@@ -83,8 +88,16 @@ import {
 } from "../integration/__tests__/restricted-access";
 import { providerTemplatesOf } from "../src/common/views/cluster-class-details";
 import { noteWords } from "../src/common/views/cluster-details";
-import { indexContext, machineRowOf, StatusMemo } from "../src/common/views/context";
+import {
+  indexContext,
+  machineDeploymentRowOf,
+  machineRowOf,
+  machineSetRowOf,
+  StatusMemo,
+} from "../src/common/views/context";
 import { rowCells } from "../src/common/views/machine-cells";
+import { rowCells as machineDeploymentCells } from "../src/common/views/machine-deployment-cells";
+import { rowCells as machineSetCells } from "../src/common/views/machine-set-cells";
 import { NO_READS, reduceReads } from "../src/common/views/read-state";
 import {
   followedObjectsOf,
@@ -201,14 +214,7 @@ describe("the cases of the restricted session", () => {
 
     expect(numbered(true)).toEqual([14]);
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
-
-    // The numbers kept for the cases of the pages of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests"),
-    // which come in a pull request of their own. Once a case takes one of them it stands here twice, and this case fails
-    // until the number leaves the list.
-    const kept = [34, 35, 36, 37, 38];
-    const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
-
-    expect(numbers).toEqual(numbers.map((_, place) => place + 1));
+    expect(numbered(false)).toEqual(numbered(false).map((_, place) => place + 1));
   });
 });
 
@@ -270,7 +276,7 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets and of the control planes among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets, of the MachineDeployments, of the MachineSets and of the control planes among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
     for (const access of [
       ...ACCESSES,
@@ -279,6 +285,7 @@ describe("the identity of the restricted session (P23)", () => {
         MACHINE_POOLS_ACCESSES,
         CLUSTER_CLASSES_ACCESSES,
         CLUSTER_RESOURCE_SETS_ACCESSES,
+        MACHINE_DEPLOYMENTS_ACCESSES,
         CONTROL_PLANES_ACCESSES,
       ].flatMap((each) => Object.values(each)),
     ]) {
@@ -1342,6 +1349,200 @@ describe("the page of the ClusterResourceSets for the restricted identity (SPEC-
         expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
       }
     }
+  });
+});
+
+describe("the pages of the MachineDeployments and of the MachineSets for the restricted identity (SPEC-0009, What the view reads)", () => {
+  const {
+    deploymentsRefused,
+    setsAndMachinesRefused,
+    clustersRefused,
+    definitionRefused,
+    providersRefusedOverTheCluster,
+  } = MACHINE_DEPLOYMENTS_ACCESSES;
+  const TEMPLATES = "kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io";
+  const pathOf = (plural: string) => `/apis/cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/${plural}`;
+  const refusedBy = (access: Access) => refusedLists(access, NAMESPACES, MACHINE_DEPLOYMENTS_PAGE_KINDS);
+
+  it("read the kinds of the stores of both pages, with the infrastructure templates that the fixtures name and their definition, and never the KubeadmConfigTemplates", () => {
+    expect(MACHINE_DEPLOYMENTS_PAGE_KINDS.map((each) => `${each.plural}.${each.group}`).sort()).toEqual([
+      "clusters.cluster.x-k8s.io",
+      "devmachinetemplates.infrastructure.cluster.x-k8s.io",
+      "machinedeployments.cluster.x-k8s.io",
+      "machinehealthchecks.cluster.x-k8s.io",
+      "machines.cluster.x-k8s.io",
+      "machinesets.cluster.x-k8s.io",
+    ]);
+    expect(MACHINE_DEPLOYMENTS_PAGE_DEFINITIONS).toEqual([MACHINE_TEMPLATE_DEFINITION]);
+
+    // The templates that the objects of the two kinds of every set name: one kind of infrastructure, which the pages
+    // read, and the KubeadmConfigTemplates, which they do not (P12).
+    const references = new Set(
+      STATES.flatMap((state) => fixtureSet(state))
+        .filter((object) => object.kind === "MachineDeployment" || object.kind === "MachineSet")
+        .flatMap((object) => {
+          const { spec } = (object.spec as unknown as { template: { spec: Record<string, any> } }).template;
+
+          return [spec.infrastructureRef, spec.bootstrap.configRef];
+        })
+        .filter((reference) => reference !== undefined)
+        .map((reference) => `${reference.kind.toLowerCase()}s.${reference.apiGroup}`),
+    );
+
+    expect([...references].sort()).toEqual([MACHINE_TEMPLATE_DEFINITION, TEMPLATES].sort());
+    // Every kind and definition of the pages is one that the identity is granted, or refused, by an access.
+    for (const each of MACHINE_DEPLOYMENTS_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
+    for (const name of MACHINE_DEPLOYMENTS_PAGE_DEFINITIONS) expect(NAMED_DEFINITIONS).toContain(name);
+  });
+
+  it("refuses with the accesses of cases 34 to 38 what each case says, in the namespace of healthy alone, and grants no Secret", () => {
+    expect(MACHINE_DEPLOYMENT_NAMESPACES).toEqual([HEALTHY, PAUSED]);
+    expect(refusedBy(deploymentsRefused)).toEqual([pathOf("machinedeployments")]);
+    expect(refusedBy(setsAndMachinesRefused).sort()).toEqual([pathOf("machines"), pathOf("machinesets")]);
+    expect(refusedBy(clustersRefused)).toEqual([pathOf("clusters")]);
+    // Case 37: the definition of the DevMachineTemplates, in a frame that may not list the definitions, and no other
+    // definition that a view of that frame reads by its name.
+    expect(refusedBy(definitionRefused)).toEqual([]);
+    expect(refusedDefinitions(definitionRefused)).toEqual([
+      DEFINITIONS_PATH,
+      `${DEFINITIONS_PATH}/${MACHINE_TEMPLATE_DEFINITION}`,
+    ]);
+    // Case 38: every kind of the views over the whole cluster, and the read of the providers refused there and in each
+    // namespace.
+    expect(refusedLists(providersRefusedOverTheCluster, "every", READ_KINDS)).toEqual([]);
+    for (const namespace of [undefined, HEALTHY, PAUSED]) {
+      expect(allowsProviders(providersRefusedOverTheCluster, DEPLOYMENTS, namespace)).toBe(false);
+    }
+    for (const [name, access] of Object.entries(MACHINE_DEPLOYMENTS_ACCESSES)) {
+      // Nothing else is refused, so that a refusal of another kind is an error of its case.
+      expect(refusedLists(access, NAMESPACES, READ_KINDS), name).toEqual(refusedBy(access));
+      expect(allowsDefinitions(access), name).toBe(access !== definitionRefused);
+
+      const rules = objectsOfKind(accessObjects(access), "ClusterRole").flatMap(
+        (role) => (role.rules ?? []) as { resources?: string[]; verbs?: string[] }[],
+      );
+
+      expect(
+        rules.flatMap((rule) => rule.resources ?? []).filter((each) => each === "secrets" || each === "*"),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("grants under the planted run of cases 34 to 38 each access with nothing refused, in the namespaces alone, a frame that may not list the definitions kept so, and the read of the providers in both namespaces", () => {
+    for (const [name, access] of Object.entries(MACHINE_DEPLOYMENTS_ACCESSES)) {
+      const whole = grantedWhole(access, MACHINE_DEPLOYMENT_NAMESPACES);
+
+      expect(whole.scope, name).toBe("namespaces");
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual(allowsDefinitions(access) ? [] : [DEFINITIONS_PATH]);
+      for (const namespace of MACHINE_DEPLOYMENT_NAMESPACES) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+    }
+  });
+});
+
+// What cases 34 to 36 of the restricted session expect of the rows of the two pages (SPEC-0009, "The states that are
+// not the happy one", Restricted), from the model and the cells with no app: each kind refused in the namespace of
+// `healthy` holds back its objects in both namespaces, since one load reads the two (SPEC-0004, P25).
+describe("the rows of the MachineDeployments and of the MachineSets under the accesses of cases 34 to 36", () => {
+  const objects = ["healthy", "paused"].flatMap((state) => fixtureSet(state));
+  const KEYS = ["Cluster", "Machine", "MachineSet", "MachineDeployment", "MachineHealthCheck"];
+  const HELD = (noun: string) =>
+    `The ${noun} of this namespace could not be read, and are held back until a load of them ends well.`;
+
+  // The index of the pages with the kinds named refused in the namespace of healthy, both namespaces in the filter.
+  function indexWith(refusedKinds: readonly string[]) {
+    const failure: ReadFailure = { refused: true, message: "forbidden" };
+    const events: ReadEvent[] = [
+      { type: "filter-changed", namespaces: [HEALTHY, PAUSED], selectedAll: false },
+      ...KEYS.flatMap((kind, id): ReadEvent[] => [
+        { type: "load-started", kind, id, namespaces: [HEALTHY, PAUSED] },
+        ...(refusedKinds.includes(kind) ? [{ type: "load-failed", kind, id, failure } as const] : []),
+        { type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: CAPTURE },
+      ]),
+    ];
+    const read = (kind: string) => ({
+      key: kind,
+      items: objects.filter(
+        (object) => object.kind === kind && !(refusedKinds.includes(kind) && object.metadata.namespace === HEALTHY),
+      ) as never[],
+    });
+
+    return indexContext({
+      reads: events.reduce(reduceReads, NO_READS),
+      clusters: read("Cluster"),
+      machines: read("Machine"),
+      machineSets: read("MachineSet"),
+      machineDeployments: read("MachineDeployment"),
+      machinePools: { key: undefined, items: [] },
+      healthChecks: read("MachineHealthCheck"),
+      clusterClasses: { key: undefined, items: [] },
+      providers: READ_NO_DEPLOYMENT,
+      controlPlanes: new Map(),
+    });
+  }
+
+  const now = CAPTURE + 60 * 1000;
+  const nameOfState = (row: { namespace?: string }) => row.namespace?.replace("freelens-capi-", "");
+  const deployments = (refusedKinds: readonly string[]) => {
+    const index = indexWith(refusedKinds);
+
+    return index.objects.machineDeployments.items.map((deployment) => {
+      const row = machineDeploymentRowOf(index, deployment, now, new StatusMemo());
+      const cells = machineDeploymentCells(row);
+
+      return {
+        state: nameOfState(deployment.metadata),
+        cluster: cells.cluster.link,
+        replicas: cells.replicas.text,
+        setBy: cells.replicas.setBy.text,
+        upToDate: cells.upToDate.text,
+        health: cells.health.mark?.word,
+        activities: cells.activity.marks.map((mark) => mark.word),
+        notes: row.status.notes.filter((note) => note.code === "input-not-given").map((note) => noteWords(note)),
+      };
+    });
+  };
+
+  it("keep the counters and the Condition of each MachineDeployment with the MachineSets and the Machines refused, Unknown beside the activities that its own conditions give, never Idle", () => {
+    const both = {
+      cluster: true,
+      setBy: SET_BY_TOPOLOGY,
+      health: "Healthy",
+      notes: ["Not read, so not given to the status model: its Machines."],
+    };
+
+    expect(deployments(["MachineSet", "Machine"])).toEqual([
+      { ...both, state: "healthy", replicas: "2/2", upToDate: "2/2", activities: ["Unknown"] },
+      { ...both, state: "paused", replicas: "1/1", upToDate: "1/1", activities: ["Paused", "Unknown"] },
+    ]);
+  });
+
+  it("make the Cluster text, and who sets the replicas Not read., with the Clusters refused, the activities those that the Machines give", () => {
+    expect(
+      deployments(["Cluster"]).map(({ state, cluster, setBy, health }) => ({ state, cluster, setBy, health })),
+    ).toEqual([
+      { state: "healthy", cluster: false, setBy: "Not read.", health: "Healthy" },
+      { state: "paused", cluster: false, setBy: "Not read.", health: "Healthy" },
+    ]);
+  });
+
+  it("make the owner of each MachineSet text, with why, and its revision a number with no word, with the MachineDeployments refused", () => {
+    const index = indexWith(["MachineDeployment"]);
+
+    for (const set of index.objects.machineSets.items) {
+      const { machineDeployment, revision } = machineSetCells(machineSetRowOf(index, set, now, new StatusMemo()));
+
+      expect([machineDeployment.link, machineDeployment.tooltip[1], revision.text, revision.tooltip]).toEqual([
+        false,
+        HELD("MachineDeployments"),
+        "1",
+        [HELD("MachineDeployments")],
+      ]);
+    }
+    expect(index.objects.machineSets.items).toHaveLength(2);
   });
 });
 

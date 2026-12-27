@@ -1953,6 +1953,14 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-machine-pool-show-provider-ids"]',
       "button[data-capi-opens]",
     ]);
+    // The box of the table of the MachineSets of a MachineDeployment is a stop of Tab too, and a MachineSet has no
+    // table (SPEC-0009, P9).
+    expect(controlsOf("machine-deployment-details")).toEqual([
+      ...EVENTS,
+      '[data-testid="capi-machine-deployment-table-box"]',
+      "button[data-capi-opens]",
+    ]);
+    expect(controlsOf("machine-set-details")).toEqual([...EVENTS, "button[data-capi-opens]"]);
     // The box of the Members of a control plane is a stop of Tab only while it scrolls (SPEC-0011, P10).
     expect(controlsOf("control-plane-details")).toEqual([
       '[data-testid="capi-control-plane-members-box"][tabindex="0"]',
@@ -1972,6 +1980,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       "clusters",
       "cluster-tree",
       "machines",
+      "machine-deployments",
+      "machine-sets",
       "machine-pools",
       "control-planes",
       "cluster-classes",

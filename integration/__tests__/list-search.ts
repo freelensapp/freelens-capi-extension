@@ -76,6 +76,8 @@ export interface ListedRow {
 export type NameAttribute =
   | "data-capi-cluster"
   | "data-capi-machine"
+  | "data-capi-machine-deployment"
+  | "data-capi-machine-set"
   | "data-capi-machine-pool"
   | "data-capi-cluster-class"
   | "data-capi-cluster-resource-set"
