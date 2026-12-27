@@ -172,9 +172,18 @@ function StrategyItem({ strategy }: { strategy: RolloutStrategy }) {
   );
 }
 
-// The Machines of a MachineSet of the table, in words with no door (P10), or N/A with why they are not read and the
-// answer of the cluster: the section Machines says the same under the table, with the permission.
-function SetMachines({ machines, name }: { machines: MachineCounts; name: string }) {
+// The Machines of a MachineSet of the table, a button that opens them on the page of the Machines where the caller gives
+// that door (P9, P10), or N/A with why they are not read and the answer of the cluster: the section Machines says the
+// same under the table, with the permission.
+function SetMachines({
+  machines,
+  name,
+  links,
+}: {
+  machines: MachineCounts;
+  name: string;
+  links: MachineDeploymentLinks;
+}) {
   if (machines.state === "not-read") {
     return <Words text="N/A" lines={[machines.why, ...machines.messages]} testId={`${TEST_IDS}-set-machines-unread`} />;
   }
@@ -183,7 +192,7 @@ function SetMachines({ machines, name }: { machines: MachineCounts; name: string
       machines={machines}
       kind="MachineSet"
       name={name}
-      door={undefined}
+      door={links.machines?.("MachineSet", name)}
       tooltip={[]}
       none={WORDS.noMachines}
       of={OF_SET}
@@ -245,7 +254,7 @@ function SetsTable({ sets, links }: { sets: readonly RolloutSet[]; links: Machin
               )}
             </TableCell>
             <TableCell className={styles.machines}>
-              <SetMachines machines={machines} name={name} />
+              <SetMachines machines={machines} name={name} links={links} />
             </TableCell>
           </TableRow>
         );
@@ -388,6 +397,7 @@ export function MachineDeploymentSections({
           machines={details.machines}
           kind="MachineDeployment"
           name={details.deployment.metadata.name ?? ""}
+          links={links}
           counted={WORDS.machinesCounted}
           of={OF_MACHINE_DEPLOYMENT}
         />,

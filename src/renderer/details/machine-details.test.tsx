@@ -42,16 +42,16 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 
 // The cases of SPEC-0008, "Tests", "Unit", `machine-details.test.tsx`: the sections of the details of a Machine from
 // the fixtures, each left out when empty and inside its error boundary; the "More" of the Node section and the copy of
-// the provider ID; the time left of the certificates and the stages of a deletion as the component words them, from
-// the fixture set of P9, `machine-states`, which holds the certificates within the threshold and expired and a drain in
+// the provider ID; the time left of the certificates and the stages of a deletion as the component words them, from the
+// fixture set of P9, `machine-states`, which holds the certificates within the threshold and expired and a drain in
 // progress, and from made-up sections for the shapes that no fixture holds; the sections of the five Machines of that
 // set; the shared sections of P1 equal between the page, the panel and the tree for the same Machine, the draining one
 // of the set among them, and the targets of their links different; and the states of a view of one Machine. What the
-// sections hold is the case of `machine-details.test.ts`; these cases render it. And the cases of SPEC-0010, P14, and of
-// SPEC-0011, P11: the owner of a Machine that is a MachinePool or a control plane, and a control plane that a message of
-// its Machine names, open the details of that object on the page of its kind, but in the tree. And those of SPEC-0017
-// for these details (P1, P6, P7): the section Events last, where the details have it; its cases are in
-// `events-section.test.tsx`.
+// sections hold is the case of `machine-details.test.ts`; these cases render it. And the cases of SPEC-0009, P11, of
+// SPEC-0010, P14, and of SPEC-0011, P11: the owner of a Machine that is a MachineSet, a MachinePool or a control plane,
+// and a MachineSet or a control plane that a message of its Machine names, open the details of that object on the page
+// of its kind, but in the tree. And those of SPEC-0017 for these details (P1, P6, P7): the section Events last, where
+// the details have it; its cases are in `events-section.test.tsx`.
 
 // The function of the details of a Machine, as its view imports it, which a case makes give what throws.
 vi.mock("../../common/views/machine-details", async (importOriginal) => {
@@ -1223,19 +1223,11 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
   // Events is no shared section: the page and the tree end with it, and the panel has none (SPEC-0017, P1, P7), so it is
   // left out of what the three show alike.
   it.each([
-    [
-      "a worker Machine",
-      "healthy",
-      WORKER,
-      `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`,
-      `node:cluster.x-k8s.io/MachineSet/${MACHINE_SET}`,
-      [],
-    ],
+    ["a worker Machine", "healthy", WORKER, `machine-set:${HEALTHY}/${MACHINE_SET}`, []],
     [
       "a control plane Machine",
       "healthy",
       CONTROL_PLANE,
-      `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${HEALTHY}-d2lgq`,
       `control-plane:controlplane.cluster.x-k8s.io/KubeadmControlPlane/${HEALTHY}/${HEALTHY}-d2lgq`,
       ["capi-machine-section-certificates", "capi-machine-section-gates"],
     ],
@@ -1244,13 +1236,12 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       "the draining Machine of the set of P9",
       P9,
       draining,
-      `cluster.x-k8s.io/MachineSet/${MACHINE_STATES.machineSet}`,
-      `node:cluster.x-k8s.io/MachineSet/${MACHINE_STATES.machineSet}`,
+      `machine-set:${MACHINE_STATES.namespace}/${MACHINE_STATES.machineSet}`,
       ["capi-machine-section-deletion"],
     ],
   ])(
-    "show %s alike, sections 2 and 4 to 11, and open different targets: the details of the Cluster, the details of a control plane that owns it or the tree at the node of any other owner, and the tree at the node of the KubeadmConfig from the page and the panel, nodes of the tree from the tree",
-    async (_which, state, machine, ownerNode, ownerOpens, more) => {
+    "show %s alike, sections 2 and 4 to 11, and open different targets: the details of the Cluster, the details of the MachineSet or of the control plane that owns it, and the tree at the node of the KubeadmConfig from the page and the panel, nodes of the tree from the tree",
+    async (_which, state, machine, ownerOpens, more) => {
       const HEALTHY = TREE_CLUSTERS[state];
       const view = stateView(state);
       const source = sourceOf(view);
@@ -1259,9 +1250,9 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       // The node of the KubeadmConfig of the Machine, which every view opens, never the details of the host (decided by
       // the maintainer on 2026-12-08).
       const configNode = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${machine}`;
-      // The ways that the owner takes from the page: the tree, or the page of the control planes (SPEC-0011, P11).
-      const inTheTree = ownerOpens.startsWith("node:");
-      const treeOfOwner = inTheTree ? [[HEALTHY, HEALTHY, ownerNode]] : [];
+      // The way that the owner takes from the page: the page of the MachineSets (SPEC-0009, P11), or that of the control
+      // planes (SPEC-0011, P11), and never the tree.
+      const ofSet = ownerOpens.startsWith("machine-set:");
 
       // The details of the extension, over the list of the page: with the metadata.
       const page = render(
@@ -1282,8 +1273,9 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       fireEvent.click(cluster);
       expect(pageHost.openCluster.mock.calls).toEqual([[HEALTHY, HEALTHY]]);
       fireEvent.click(owner);
-      expect(pageHost.openTree.mock.calls).toEqual(treeOfOwner);
-      expect(pageHost.openControlPlane).toHaveBeenCalledTimes(inTheTree ? 0 : 1);
+      expect(pageHost.openTree).not.toHaveBeenCalled();
+      expect(pageHost.openMachineSet).toHaveBeenCalledTimes(ofSet ? 1 : 0);
+      expect(pageHost.openControlPlane).toHaveBeenCalledTimes(ofSet ? 0 : 1);
       // The infrastructure machine links to the details of the host ("The details", 8); the KubeadmConfig, which the
       // source holds, is a button that opens the tree of the Cluster at its node, and no link.
       expect(pageReferences).toEqual([
@@ -1292,7 +1284,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       ]);
       expect(pageConfig.getAttribute("data-capi-opens")).toBe(`node:${configNode}`);
       fireEvent.click(pageConfig);
-      expect(pageHost.openTree.mock.calls).toEqual([...treeOfOwner, [HEALTHY, HEALTHY, configNode]]);
+      expect(pageHost.openTree.mock.calls).toEqual([[HEALTHY, HEALTHY, configNode]]);
       page.unmount();
 
       // The panel in the details of the host: the same view, without the metadata, from the reads of the page that is
@@ -1368,6 +1360,72 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       expect(openNode.mock.calls).toEqual([[`infrastructure.cluster.x-k8s.io/DevMachine/${machine}`], [configNode]]);
     },
   );
+
+  it("open the details of the MachineSet that owns a Machine on the page of its kind, from the metadata and from the section Place, on the page and in the panel, and its node in the tree (SPEC-0009, P11)", async () => {
+    const setNode = `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`;
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    // The button of the owner in a row of the details, which is one alone, with what it says that it opens.
+    const ownerIn = (testId: string) => {
+      const row = within(screen.getByTestId(testId));
+
+      expect(row.queryByRole("link")).toBeNull();
+      return row.getByRole("button");
+    };
+
+    // The page of the Machines: the metadata and the section Place.
+    const pageHost = viewHostOfMocks();
+    const page = render(
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={pageHost} metadata={true} />,
+    );
+
+    for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+      const owner = ownerIn(testId);
+
+      expect(screen.getByTestId(testId).textContent, testId).toContain(`MachineSet ${MACHINE_SET}`);
+      expect(owner.textContent, testId).toBe(MACHINE_SET);
+      expect(owner.getAttribute("data-capi-opens"), testId).toBe(`machine-set:${HEALTHY}/${MACHINE_SET}`);
+      pageHost.openMachineSet.mockClear();
+      fireEvent.click(owner);
+      expect(pageHost.openMachineSet.mock.calls, testId).toEqual([[HEALTHY, MACHINE_SET]]);
+    }
+    expect(pageHost.openTree).not.toHaveBeenCalled();
+    page.unmount();
+
+    // The panel in the details of the host, whose metadata are those of the host.
+    const panelHost = viewHostOfMocks();
+    const withdraw = publishPageSource(source);
+    const object = source.machines().items.find((item) => item.metadata.name === WORKER) as unknown as Machine;
+    const panel = render(<MachinePanel object={object} {...panelHost} />);
+
+    await settle();
+    expect(ownerIn("capi-machine-place-owner").getAttribute("data-capi-opens")).toBe(
+      `machine-set:${HEALTHY}/${MACHINE_SET}`,
+    );
+    fireEvent.click(ownerIn("capi-machine-place-owner"));
+    expect(panelHost.openMachineSet.mock.calls).toEqual([[HEALTHY, MACHINE_SET]]);
+    expect(panelHost.openTree).not.toHaveBeenCalled();
+    panel.unmount();
+    withdraw();
+
+    // The tree of the Cluster keeps the node of the MachineSet, in the metadata and in the place of the node.
+    const openNode = vi.fn<(node: string) => void>();
+
+    render(
+      <ObjectDetails
+        details={nodeDetails(view, WORKER)}
+        links={{ ...NO_MESSAGE_LINKS, openNode }}
+        openNode={openNode}
+        machine={{ index: view.context, objects: view.objects.tree?.providers }}
+      />,
+    );
+    for (const testId of ["capi-details-owners", "capi-node-place"]) {
+      expect(ownerIn(testId).getAttribute("data-capi-opens"), testId).toBe(`node:${setNode}`);
+      fireEvent.click(ownerIn(testId));
+    }
+    expect(openNode.mock.calls).toEqual([[setNode], [setNode]]);
+    expect(document.querySelector('[data-capi-opens^="machine-set:"]')).toBeNull();
+  });
 
   it("open the details of the MachinePool that owns a Machine on the page of its kind, from the metadata and from the section Place, on the page and in the panel, and its node in the tree (SPEC-0010, P14)", async () => {
     const pools = "freelens-capi-machine-pools";
@@ -1536,6 +1594,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       [{ group: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane", namespace: HEALTHY, name }],
     ]);
     expect(pageHost.openTree).not.toHaveBeenCalled();
+    // The MachineSet, which the view read too, owns another Machine.
     for (const text of ["KubeadmControlPlane another", `MachineSet ${MACHINE_SET}`]) {
       expect(lineOf(text), text).toBeDefined();
       expect(within(lineOf(text) as HTMLElement).queryByRole("button"), text).toBeNull();
@@ -1562,9 +1621,76 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     }
   });
 
-  it("keep the node of the tree for an owner of a kind with no page, in the metadata as in the section Place, and leave as text an owner that the view did not read (SPEC-0005, P5; SPEC-0008, The details, 1 and 3)", () => {
-    const healthy = stateView("healthy");
-    const node = `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`;
+  it("open the details of its MachineSet from its name in a message of the Machine, when the view read it, and leave every other name as text (SPEC-0009, P11; SPEC-0004, P18)", () => {
+    const view = stateView("healthy", (objects) => {
+      const machine = objects.find(({ kind, metadata }) => kind === "Machine" && metadata.name === WORKER);
+      const { conditions } = machine?.status as { conditions: object[] };
+
+      conditions.push({
+        type: "ExampleGate",
+        status: "False",
+        reason: "Waiting",
+        message: `* MachineSet ${MACHINE_SET}: waiting\n* MachineSets ${MACHINE_SET}, another: waiting\n* MachineDeployment ${HEALTHY}-md-0-m9x7h: waiting`,
+        lastTransitionTime: "2025-12-31T23:59:00Z",
+      });
+    });
+    const buttonsOf = (text: string) => {
+      const line = screen
+        .getAllByTestId("capi-details-line")
+        .find((each) => each.textContent === `* ${text}: waiting`) as HTMLElement;
+
+      expect(line, text).toBeDefined();
+      return within(line).queryAllByRole("button");
+    };
+    const pageHost = viewHostOfMocks();
+    const shown = render(
+      <MachineView source={sourceOf(view)} namespace={HEALTHY} name={WORKER} host={pageHost} metadata={false} />,
+    );
+
+    for (const text of [`MachineSet ${MACHINE_SET}`, `MachineSets ${MACHINE_SET}, another`]) {
+      const buttons = buttonsOf(text);
+
+      expect(
+        buttons.map((button) => [button.textContent, button.getAttribute("data-capi-opens")]),
+        text,
+      ).toEqual([[MACHINE_SET, `machine-set:${HEALTHY}/${MACHINE_SET}`]]);
+      pageHost.openMachineSet.mockClear();
+      fireEvent.click(buttons[0]);
+      expect(pageHost.openMachineSet.mock.calls, text).toEqual([[HEALTHY, MACHINE_SET]]);
+    }
+    expect(buttonsOf(`MachineDeployment ${HEALTHY}-md-0-m9x7h`)).toEqual([]);
+    expect(pageHost.openTree).not.toHaveBeenCalled();
+    shown.unmount();
+
+    // The MachineSets held back after a refusal: the view opens no object that it did not read.
+    const key = view.objects.machineSets.key as string;
+    const failure = { refused: true, message: "MachineSet is forbidden" };
+    const held = sourceOf(view, {
+      ...view.objects.reads,
+      kinds: {
+        ...view.objects.reads.kinds,
+        [key]: { ...view.objects.reads.kinds[key], loadHold: { namespaces: [HEALTHY], failures: [failure] } },
+      } as ReadsState["kinds"],
+    });
+
+    render(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />);
+    expect(buttonsOf(`MachineSet ${MACHINE_SET}`)).toEqual([]);
+    for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+      expect(within(screen.getByTestId(testId)).queryByRole("button"), testId).toBeNull();
+    }
+  });
+
+  it("keep the node of the tree for an owner of a kind with no page, the Cluster of a stand-alone Machine, in the metadata as in the section Place, and leave as text an owner that the view did not read (SPEC-0005, P5; SPEC-0008, The details, 1 and 3)", () => {
+    // A stand-alone Machine, which its Cluster owns and does not control (SPEC-0008, fact 3).
+    const healthy = stateView("healthy", (objects) => {
+      const machine = objects.find(({ kind, metadata }) => kind === "Machine" && metadata.name === WORKER);
+
+      if (machine === undefined) throw new Error(`No Machine ${WORKER}`);
+      machine.metadata.ownerReferences = [
+        { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Cluster", name: HEALTHY, uid: "the-cluster" },
+      ];
+    });
+    const node = `cluster.x-k8s.io/Cluster/${HEALTHY}`;
     const pageHost = viewHostOfMocks();
     const page = render(
       <MachineView source={sourceOf(healthy)} namespace={HEALTHY} name={WORKER} host={pageHost} metadata={true} />,
@@ -1578,8 +1704,9 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       fireEvent.click(owner);
       expect(pageHost.openTree.mock.calls, testId).toEqual([[HEALTHY, HEALTHY, node]]);
     }
-    expect(pageHost.openMachinePool).not.toHaveBeenCalled();
-    expect(pageHost.openControlPlane).not.toHaveBeenCalled();
+    for (const open of [pageHost.openMachineSet, pageHost.openMachinePool, pageHost.openControlPlane]) {
+      expect(open).not.toHaveBeenCalled();
+    }
     page.unmount();
 
     const pools = "freelens-capi-machine-pools";

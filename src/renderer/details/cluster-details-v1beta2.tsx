@@ -288,11 +288,11 @@ export function TextButton({
 
 // What the names of the subjects of a message open, and how: the details of another Cluster, a node of the tree, or the
 // details of the host of an object of a provider (P18; SPEC-0005, P5). A view that is not the tree also says how it
-// opens the details of a Machine on the page of the Machines (SPEC-0008, "Changes to the approved specs"); with none,
-// a Machine named in a message opens its node, as the tree keeps it. The view of one MachinePool says how it opens the
-// details of a pool on the page of its kind (SPEC-0010, P14), that of a MachineDeployment those of a MachineSet, that
-// of a MachineSet those of a MachineDeployment (SPEC-0009, P11), and those of a Machine and of a control plane how they
-// open the details of a control plane (SPEC-0011, P11).
+// opens the details of a Machine on the page of the Machines (SPEC-0008, "Changes to the approved specs"); with none, a
+// Machine named in a message opens its node, as the tree keeps it. The view of one MachinePool says how it opens the
+// details of a pool on the page of its kind (SPEC-0010, P14), those of a MachineDeployment and of a Machine those of a
+// MachineSet, that of a MachineSet those of a MachineDeployment (SPEC-0009, P11), and those of a Machine and of a
+// control plane how they open the details of a control plane (SPEC-0011, P11).
 export interface MessageLinks {
   readonly target: (kind: string, name: string) => SubjectTarget;
   readonly openCluster: (namespace: string, name: string) => void;

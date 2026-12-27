@@ -362,6 +362,13 @@ describe("the table of the MachineSets of a rollout in the details (SPEC-0009, P
     expect(declarationsOf(sets, cells)).toBe(`${wraps} > div`);
     expect(declarationsOf(sets, "> div")).toBe(wraps);
   });
+
+  // The count of the Machines is a button (P10), whose text the browser would center on its lines.
+  it("starts the lines of the count of the Machines where its column does", () => {
+    const machines = blockOf(sets, "  :global(.TableCell).machines");
+
+    expect(declarationsOf(machines, "button")).toBe("text-align: start;");
+  });
 });
 
 describe("the columns of the list (P7)", () => {

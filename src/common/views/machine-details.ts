@@ -119,17 +119,23 @@ export function isControlPlaneOwner({ group }: Extract<OwnerRead, { state: "foun
   return group !== CORE;
 }
 
-// What a name in a message of a Machine opens on its page and in its panel (SPEC-0011, P11; SPEC-0004, P18): the control
-// plane that owns the Machine, when the view read it, under its kind alone or in the plural, its details, in the
-// namespace of the Machine, where its owners are; every other name is text.
-export function machineSubjectTarget(owner: OwnerRead, namespace: string, kind: string, name: string): SubjectTarget {
-  const named =
-    owner.state === "found" &&
-    isControlPlaneOwner(owner) &&
-    subjectKindsOf(owner.kind).includes(kind) &&
-    owner.name === name;
+// Whether an owner that the view read is a MachineSet (SPEC-0009, P11).
+export function isMachineSetOwner({ group, kind }: Extract<OwnerRead, { state: "found" }>): boolean {
+  return group === CORE && kind === "MachineSet";
+}
 
-  return named ? { form: "control-plane", group: owner.group, kind: owner.kind, namespace, name } : { form: "text" };
+// What a name in a message of a Machine opens on its page and in its panel (SPEC-0009, P11; SPEC-0011, P11; SPEC-0004,
+// P18): the MachineSet or the control plane that owns the Machine, when the view read it, under its kind alone or in the
+// plural, its details, in the namespace of the Machine, where its owners are; every other name is text, that of a
+// MachinePool too (SPEC-0010, P14; decided while implementing under the delegation for M2).
+export function machineSubjectTarget(owner: OwnerRead, namespace: string, kind: string, name: string): SubjectTarget {
+  if (owner.state !== "found" || !subjectKindsOf(owner.kind).includes(kind) || owner.name !== name) {
+    return { form: "text" };
+  }
+  if (isMachineSetOwner(owner)) return { form: "machine-set", namespace, name };
+  return isControlPlaneOwner(owner)
+    ? { form: "control-plane", group: owner.group, kind: owner.kind, namespace, name }
+    : { form: "text" };
 }
 
 export interface PlaceSection {

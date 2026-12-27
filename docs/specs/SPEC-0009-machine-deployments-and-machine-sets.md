@@ -3235,6 +3235,68 @@ under the delegation for M2, each for the review of the milestone:
   "A repeated key in the details of the host"), is for the session that opens
   the panel, in the seventh pull request.
 
+The sixth pull request: the MachineDeployment and the MachineSet in the
+parameter `owner` of the page of the Machines, with their chip, their empty
+state and the states of P10 and P15; the counts of the Machines in the details
+of both kinds as buttons, on the pages and in the panels (P9, P10); and the
+MachineSet that owns a Machine as a link to its details (P11); with README.md,
+"Permissions", ARCHITECTURE.md, DESIGN.md, TESTING.md and TRY-IT.md. Decided
+while implementing, and not by the maintainer, under the delegation for M2, each
+for the review of the milestone:
+
+- **The Machines of a MachineDeployment, through the MachineSets read.** No
+  Machine names its MachineDeployment in its owner references (fact 3), so the
+  page looks for the MachineSets that the MachineDeployment controls, and then
+  for the Machines that those control, as the counts of the details do. P10 says
+  only that the page reads the MachineSets already. While they load, the list
+  shows the spinner of the host and no count, never "No Machines" before the
+  answer.
+- **MachineSets that could not be read.** The page then does not know which
+  Machines are those of the MachineDeployment, and says so in the place of its
+  rows: "The MachineSets of the namespace <namespace>, which tell the Machines
+  of the MachineDeployment <name>, could not be read, and are held back until a
+  load of them ends well.", and its header says that the Machines are not
+  counted, never 0. Where the page still holds MachineSets of that namespace, as
+  after a refresh that failed, the rows that they give stay, as every list keeps
+  its rows (SPEC-0004, P25, P26), while the count in the details says "Not
+  read.". The notice over the list says then that the MachineSets could not be
+  read again, and when, and its line names the section Place alone: that line is
+  of the kind, the same under every filter, and gains no sentence for this one.
+  A filter by a MachineSet needs none of this: its Machines name it.
+- **A MachineDeployment that is not there.** The page says it before it has read
+  the MachineSets, or without them, and counts 0 Machines: it read the
+  MachineDeployments of the namespace, and holds no such object.
+- **MachineSets that the cluster does not serve.** There are none, as the status
+  model takes them, so the page says "No Machines of MachineDeployment <name> in
+  <namespace>".
+- **A name in a message of a Machine.** P11 gives the link to "a name in a
+  message on any of these pages", so the MachineSet that owns the Machine opens
+  its details from there too, when the view read it. Any other name stays text,
+  but for the control plane that owns the Machine (SPEC-0011, P11); a
+  MachinePool is among those that stay text, since SPEC-0010, P14 speaks of its
+  own page alone.
+- **The order of the kinds that the page takes.** The words of a value whose
+  kind the page does not take list the MachineDeployment, the MachineSet, the
+  MachinePool and the KubeadmControlPlane, those of the group `cluster.x-k8s.io`
+  first.
+- **The owner of a stand-alone Machine.** It is its Cluster, which keeps its
+  node in the tree: P11 names the two kinds of this spec alone, and the row
+  Cluster of the same section opens the details of the Cluster.
+- **Where the cases of the filter by owner are.** "Tests" gives them to
+  `src/common/views/machine-cells.test.ts`, which has none. Those of the rule,
+  whose Machines an owner has, by their owner references and never by a label,
+  the form of the value and the words, are in
+  `src/common/views/owner-address.test.ts`, beside the module that holds it.
+  Those of an owner that is not there or not read, of a namespace that is not
+  selected and of both filters together are in
+  `src/renderer/pages/machines-page-v1beta2.test.tsx`.
+- **What is not checked.** No session of this pull request opens the page of the
+  Machines from a count of the two kinds, nor under the chip of an owner of
+  them: the sessions and the entries of the pass for both come with the seventh
+  pull request. The walk of the pass follows the owner of a worker Machine,
+  which now opens the page of the MachineSets in the place of the tree, and
+  knows the word `machine-set` already.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a

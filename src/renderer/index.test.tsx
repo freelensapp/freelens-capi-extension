@@ -955,7 +955,7 @@ describe("the registrations of the renderer", () => {
     },
   );
 
-  it("give the panel of the MachineDeployments the object of the host and the ways to the other views, a MachineSet at its details on the page of the MachineSets among them (SPEC-0009, P7, P9, P11, P12)", () => {
+  it("give the panel of the MachineDeployments the object of the host and the ways to the other views, a MachineSet at its details on the page of the MachineSets and the Machines of an owner among them (SPEC-0009, P7, P9, P10, P11, P12)", () => {
     const item = extension().kubeObjectDetailItems.find((each) => each.kind === "MachineDeployment");
     const rolling = "freelens-capi-rolling-out";
     const object = { getNs: () => rolling, getName: () => `${rolling}-md-0` } as unknown as Renderer.K8sApi.KubeObject;
@@ -974,11 +974,18 @@ describe("the registrations of the renderer", () => {
     given.openCluster(rolling, rolling);
     given.openMachineSet(rolling, `${rolling}-md-0-abc`);
     given.openMachine(rolling, `${rolling}-md-0-abc-xyz`);
+    given.openOwnedMachines({
+      group: "cluster.x-k8s.io",
+      kind: "MachineDeployment",
+      namespace: rolling,
+      name: `${rolling}-md-0`,
+    });
     given.openTree(rolling, rolling, "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/template");
     expect(host.navigateExtension.mock.calls).toEqual([
       [CLUSTERS_PAGE, { details: `${rolling}/${rolling}` }],
       [MACHINE_SETS_PAGE, { details: `${rolling}/${rolling}-md-0-abc` }],
       [MACHINES_PAGE, { details: `${rolling}/${rolling}-md-0-abc-xyz` }],
+      [MACHINES_PAGE, { owner: `cluster.x-k8s.io/MachineDeployment/${rolling}/${rolling}-md-0` }],
       [
         TREE_PAGE,
         { cluster: `${rolling}/${rolling}`, details: "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/template" },
@@ -986,7 +993,7 @@ describe("the registrations of the renderer", () => {
     ]);
   });
 
-  it("give the panel of the MachineSets the object of the host and the ways to the other views, the MachineDeployment that controls it at its details on the page of the MachineDeployments among them (SPEC-0009, P7, P11, P12)", () => {
+  it("give the panel of the MachineSets the object of the host and the ways to the other views, the MachineDeployment that controls it at its details on the page of the MachineDeployments and the Machines of an owner among them (SPEC-0009, P7, P10, P11, P12)", () => {
     const item = extension().kubeObjectDetailItems.find((each) => each.kind === "MachineSet");
     const rolling = "freelens-capi-rolling-out";
     const object = {
@@ -1007,10 +1014,17 @@ describe("the registrations of the renderer", () => {
     host.navigateExtension.mockClear();
     given.openCluster(rolling, rolling);
     given.openMachineDeployment(rolling, `${rolling}-md-0`);
+    given.openOwnedMachines({
+      group: "cluster.x-k8s.io",
+      kind: "MachineSet",
+      namespace: rolling,
+      name: `${rolling}-md-0-abc`,
+    });
     given.openTree(rolling, rolling, "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/template");
     expect(host.navigateExtension.mock.calls).toEqual([
       [CLUSTERS_PAGE, { details: `${rolling}/${rolling}` }],
       [MACHINE_DEPLOYMENTS_PAGE, { details: `${rolling}/${rolling}-md-0` }],
+      [MACHINES_PAGE, { owner: `cluster.x-k8s.io/MachineSet/${rolling}/${rolling}-md-0-abc` }],
       [
         TREE_PAGE,
         { cluster: `${rolling}/${rolling}`, details: "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/template" },

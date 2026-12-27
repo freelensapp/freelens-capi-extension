@@ -1606,7 +1606,8 @@ outside the window. P12 lists those screenshots.
   control planes lists several: what opened must be that page, with `details` at
   the whole value, no filter by Cluster and the title `<Kind>: <name>`
   (SPEC-0011, P7, P11). `owner`, for the page of the Machines, takes that form
-  for a MachinePool and for a control plane alike.
+  for a MachineDeployment, a MachineSet, a MachinePool and a control plane
+  alike.
   The check of the requests that are not a GET, to any group, is
   `writesOfAnyGroup` of `integration/__tests__/tree-checks.ts` ("Safety").
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop

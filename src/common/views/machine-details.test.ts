@@ -13,7 +13,13 @@ import {
 } from "../../../test/status-objects";
 import { UNREAD_WORDS } from "./cluster-details";
 import { indexContext, machineRowOf, StatusMemo } from "./context";
-import { DELETING_REASONS, isControlPlaneOwner, machineDetailsOf, machineSubjectTarget } from "./machine-details";
+import {
+  DELETING_REASONS,
+  isControlPlaneOwner,
+  isMachineSetOwner,
+  machineDetailsOf,
+  machineSubjectTarget,
+} from "./machine-details";
 import { NO_READS, reduceReads } from "./read-state";
 import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS, STAGE_STATE_WORDS } from "./words";
@@ -719,18 +725,77 @@ describe("the control plane that owns a Machine (SPEC-0011, P11)", () => {
     expect(targetOf("Machine", KUBEADM_CONTROL_PLANE)).toEqual({ form: "text" });
   });
 
-  it("is text in a message while the view did not read it, and so is an owner of the core group that it read", () => {
+  it("is text in a message while the view did not read it, and so are the MachineSet and the MachinePool that own another Machine under its kind and its name", () => {
     const heldBack = detailsOf(["healthy"], CONTROL_PLANE, { held: ["KubeadmControlPlane"] }).place.owner;
     const loading = detailsOf(["healthy"], CONTROL_PLANE, { pending: ["KubeadmControlPlane"] }).place.owner;
     const machineSet = detailsOf(["healthy"], WORKER).place.owner;
+    const pool = detailsOf(["machine-pools"], "worker-bpnyd0").place.owner;
 
-    expect([heldBack.state, loading.state, machineSet.state]).toEqual(["unread", "pending", "found"]);
-    for (const owner of [heldBack, loading, { state: "none" } as const]) {
+    expect([heldBack.state, loading.state, machineSet.state, pool.state]).toEqual([
+      "unread",
+      "pending",
+      "found",
+      "found",
+    ]);
+    for (const owner of [heldBack, loading, machineSet, pool, { state: "none" } as const]) {
       expect(machineSubjectTarget(owner, HEALTHY, "KubeadmControlPlane", KUBEADM_CONTROL_PLANE)).toEqual({
         form: "text",
       });
     }
-    expect(machineSubjectTarget(machineSet, HEALTHY, "MachineSet", MACHINE_SET)).toEqual({ form: "text" });
+  });
+});
+
+describe("the MachineSet that owns a Machine (SPEC-0009, P11)", () => {
+  const NAMESPACE_OF_POOLS = "freelens-capi-machine-pools";
+  const TEXT = { form: "text" };
+  const ofWorker = (options?: Parameters<typeof detailsOf>[2]) => detailsOf(["healthy"], WORKER, options).place.owner;
+
+  it("is an owner of that kind of the core group alone", () => {
+    const owner = foundOwner(ofWorker());
+
+    expect(isMachineSetOwner(owner)).toBe(true);
+    expect(isMachineSetOwner({ ...owner, group: "another.example" })).toBe(false);
+    for (const [state, name] of [
+      ["healthy", CONTROL_PLANE],
+      ["machine-pools", "worker-bpnyd0"],
+    ]) {
+      expect(isMachineSetOwner(foundOwner(detailsOf([state], name).place.owner)), name).toBe(false);
+    }
+  });
+
+  it("has its details opened from its name in a message of the Machine, under its kind alone and in the plural, and every other name is text (SPEC-0004, P18)", () => {
+    const targetOf = (kind: string, name: string) => machineSubjectTarget(ofWorker(), HEALTHY, kind, name);
+
+    for (const kind of ["MachineSet", "MachineSets"]) {
+      expect(targetOf(kind, MACHINE_SET), kind).toEqual({
+        form: "machine-set",
+        namespace: HEALTHY,
+        name: MACHINE_SET,
+      });
+      expect(targetOf(kind, "another"), kind).toEqual(TEXT);
+    }
+    // The name of the MachineSet under another kind.
+    for (const kind of ["MachineDeployment", "Machine", "KubeadmControlPlane"]) {
+      expect(targetOf(kind, MACHINE_SET), kind).toEqual(TEXT);
+    }
+  });
+
+  it("is text in a message while the view did not read the MachineSets", () => {
+    for (const [state, options] of [
+      ["unread", { held: ["MachineSet"] }],
+      ["pending", { pending: ["MachineSet"] }],
+    ] as const) {
+      const owner = ofWorker(options as unknown as Parameters<typeof detailsOf>[2]);
+
+      expect(owner.state).toBe(state);
+      expect(machineSubjectTarget(owner, HEALTHY, "MachineSet", MACHINE_SET), state).toEqual(TEXT);
+    }
+  });
+
+  it("is the one owner of the core group that a message opens: a MachinePool that owns the Machine stays text (SPEC-0010, P14)", () => {
+    const { owner } = detailsOf(["machine-pools"], "worker-bpnyd0").place;
+
+    expect(machineSubjectTarget(owner, NAMESPACE_OF_POOLS, "MachinePool", foundOwner(owner).name)).toEqual(TEXT);
   });
 });
 

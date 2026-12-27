@@ -292,6 +292,7 @@ export function MachineSetSections({
           machines={details.machines}
           kind="MachineSet"
           name={details.set.metadata.name ?? ""}
+          links={links}
           counted={WORDS.machinesCounted}
           of={OF_MACHINE_SET}
         />,

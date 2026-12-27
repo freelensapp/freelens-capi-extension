@@ -52,11 +52,13 @@ else:
   takes and the details of a Machine read: for its owner, for the threshold of
   its certificates, the one field `spec.rollout.before.certificatesExpiryDays`
   of a KubeadmControlPlane, and for what the controller skips of its deletion
-  (SPEC-0008, "What the view reads", P5, P6), the MachinePools also for the
-  filter by the pool that owns a Machine, which says that a pool is not there
-  only where they were read (SPEC-0010, P3), and the control planes that its
-  Clusters name also for the filter by one of them, which reads nothing more
-  (SPEC-0011, P11); and the bootstrap objects and the
+  (SPEC-0008, "What the view reads", P5, P6), the MachineSets, the
+  MachineDeployments and the MachinePools also for the filter by one of them as
+  the owner of the Machines, which says that an owner is not there only where
+  its kind was read, and which finds the Machines of a MachineDeployment
+  through the MachineSets (SPEC-0009, P10; SPEC-0010, P3), and the control
+  planes that its Clusters name also for the filter by one of them, which reads
+  nothing more (SPEC-0011, P11); and the bootstrap objects and the
   infrastructure machines that its Machines name, each kind at the version
   that the contract label of its definition gives, of which the details show
   the name and the link alone, so that a link to one opens an object that is
@@ -354,8 +356,11 @@ kubeconfig actions, which hand it only to the user who asked.
   (SPEC-0011, P10).
   The kinds whose Machines the page of the Machines lists by the parameter
   `owner` are a table, `OWNER_KINDS` of `owner-address.ts`, that a kind joins
-  with a row; the control planes of the other providers join it at run time,
-  from the references of the Clusters read (SPEC-0011, P11).
+  with a row; a row names in `through` the kind of the objects that hold the
+  Machines of its owner, when the owner controls those and no Machine itself, as
+  a MachineDeployment controls its MachineSets (SPEC-0009, P10). The control
+  planes of the other providers join it at run time, from the references of the
+  Clusters read (SPEC-0011, P11).
 - **The details of a MachineDeployment and of a MachineSet.** What the two share
   is written once, and takes the kind: the pure functions of
   `src/common/views/replica-details.ts`, the parts of the sections and the view

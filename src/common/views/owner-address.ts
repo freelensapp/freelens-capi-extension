@@ -8,6 +8,10 @@
 // with its namespace, and the page then lists the Machines that this object controls, and no other. The count of the
 // Machines in the details of an owner opens the page with it, and with no other parameter.
 //
+// The Machines of an owner are those whose controller is that owner, by their owner references. No Machine names its
+// MachineDeployment: its Machines are those of the MachineSets that it controls, each found by the same reference among
+// the MachineSets that the page read (SPEC-0009, P10, fact 3).
+//
 // The page takes the kinds of `OWNER_KINDS` and those of control plane that the Clusters that it read name, of any
 // provider (SPEC-0011, P11), and no other. A value of another form, and one of the right form whose kind is not among
 // them, name no owner: the page shows no row, and says why with the value as written. A value is only compared with what
@@ -17,7 +21,7 @@
 // the two specs, so that the page draws them and decides none.
 
 import { parseDetailsAddress } from "./details-address";
-import { namespaceOf, ownersOf } from "./objects";
+import { nameOf, namespaceOf, ownersOf } from "./objects";
 import { addressOf } from "./tree-address";
 
 import type { KubeObjectData } from "../status/index";
@@ -31,10 +35,18 @@ export interface OwnerAddress {
 
 const CORE = "cluster.x-k8s.io";
 
-// The kinds of owner whose Machines the page lists whatever it read: the MachinePool (SPEC-0010, P3) and the
-// KubeadmControlPlane (SPEC-0011, P11). A spec that gives another kind of owner its view adds its row here, and nothing
-// else in this file (SPEC-0009, P10).
-export const OWNER_KINDS: readonly Pick<OwnerAddress, "group" | "kind">[] = [
+// A kind of owner of the table. One with `through` controls no Machine itself: its Machines are those of the objects of
+// that kind that it controls, as those of a MachineDeployment are those of its MachineSets (SPEC-0009, P10, fact 3).
+export interface OwnerKind extends Pick<OwnerAddress, "group" | "kind"> {
+  readonly through?: Pick<OwnerAddress, "group" | "kind">;
+}
+
+// The kinds of owner whose Machines the page lists whatever it read: the MachineDeployment, through its MachineSets, and
+// the MachineSet (SPEC-0009, P10), the MachinePool (SPEC-0010, P3) and the KubeadmControlPlane (SPEC-0011, P11). A spec
+// that gives another kind of owner its view adds its row here, and nothing else in this file (SPEC-0009, P10).
+export const OWNER_KINDS: readonly OwnerKind[] = [
+  { group: CORE, kind: "MachineDeployment", through: { group: CORE, kind: "MachineSet" } },
+  { group: CORE, kind: "MachineSet" },
   { group: CORE, kind: "MachinePool" },
   { group: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" },
 ];
@@ -105,6 +117,24 @@ export function controlledBy(object: KubeObjectData, { group, kind, namespace, n
   );
 }
 
+// The kind of the objects through which an owner controls its Machines, a row of `OWNER_KINDS`: undefined for an owner
+// that controls them itself (SPEC-0009, P10).
+export function throughOf({ group, kind }: Pick<OwnerAddress, "group" | "kind">): OwnerKind["through"] {
+  return OWNER_KINDS.find((owner) => owner.group === group && owner.kind === kind)?.through;
+}
+
+// The objects whose controller references tell the Machines of an owner (SPEC-0009, P10; fact 3): the owner itself, or,
+// for a MachineDeployment, each MachineSet that it controls among those that the page read, `machineSets`, by the
+// reference of `controlledBy`, never by a label, so that the count of the details and the rows name the same Machines.
+export function controllersOf(owner: OwnerAddress, machineSets: readonly KubeObjectData[]): readonly OwnerAddress[] {
+  const through = throughOf(owner);
+
+  if (through === undefined) return [owner];
+  return machineSets
+    .filter((set) => controlledBy(set, owner))
+    .map((set) => ({ ...through, namespace: owner.namespace, name: nameOf(set) ?? "" }));
+}
+
 // A filter by owner that is on, whatever its value names.
 export type SetOwnerFilter = Exclude<OwnerFilter, { state: "closed" }>;
 
@@ -120,8 +150,9 @@ export function ownerChipWords(filter: SetOwnerFilter): { readonly text: string;
 
 // How the page stands with the owner that its filter names, when it shows no row of it: it read the namespace of the
 // owner, and holds no such owner; it did not read the Machines of that namespace, which the namespace filter does not
-// select; or it read them, and none is of the owner.
-export type OwnerListRead = "missing" | "outside" | "read";
+// select; it read them, and not the MachineSets through which the owner controls its own, held back after a read that
+// failed, so that it does not know which they are; or it read them, and none is of the owner.
+export type OwnerListRead = "missing" | "outside" | "sets-held" | "read";
 
 // What the list says in the place of its rows under the filter by owner (SPEC-0009, P10, P15; SPEC-0010, P3): why the
 // value names no owner, that the page has not read the Machines of the owner, or that it has none. With the filter by
@@ -148,6 +179,9 @@ export function ownerEmptyWords(
       return `The address names no owner that the page read: no ${kind} ${name} in the namespace ${namespace}, which it read.`;
     case "outside":
       return `The namespace ${namespace} of the ${kind} ${name} is not selected in the namespace filter, so the page has not read its Machines.`;
+    // Decided while implementing under the delegation for M2: no Machine names its MachineDeployment (SPEC-0009, fact 3).
+    case "sets-held":
+      return `The MachineSets of the namespace ${namespace}, which tell the Machines of the ${kind} ${name}, could not be read, and are held back until a load of them ends well.`;
     case "read":
       return cluster === undefined
         ? `No Machines of ${kind} ${name} in ${namespace}`

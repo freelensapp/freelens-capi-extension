@@ -1056,10 +1056,10 @@ the overview, with its parameters `details` and `show`, whose entry is the
 first child of the root entry, with the order 10, before that of the Clusters,
 with the order 20 (SPEC-0006, P1, P2), and the page of the Machines,
 `machines`, with its parameters `cluster`, the Cluster whose Machines alone it
-lists, `owner`, the object whose Machines alone it lists, a MachinePool of
-`cluster.x-k8s.io`, a KubeadmControlPlane, or a control plane of another
-provider that a Cluster read names (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011,
-P11), where a kind joins with a row of `OWNER_KINDS` of
+lists, `owner`, the object whose Machines alone it lists, a MachineDeployment,
+a MachineSet or a MachinePool of `cluster.x-k8s.io`, a KubeadmControlPlane, or a
+control plane of another provider that a Cluster read names (SPEC-0009, P10;
+SPEC-0010, P3; SPEC-0011, P11), where a kind joins with a row of `OWNER_KINDS` of
 `src/common/views/owner-address.ts` and never with a branch, and
 `details` (SPEC-0008, P2), whose entry is the third child,
 "Machines", text only, with the order 30; each kind that M2 gives a page takes

@@ -970,6 +970,24 @@ describe("what a reference opened (P10; F17)", () => {
     ).toHaveLength(1);
   });
 
+  it.each([
+    ["MachineDeployment", "MachineSet"],
+    ["MachineSet", "MachineDeployment"],
+  ])(
+    "hold on the page of the Machines with the filter by a %s as by any owner, and fail on a %s of the same name (SPEC-0009, P10)",
+    (kind, other) => {
+      const ownerOf = (each: string) => `cluster.x-k8s.io/${each}/freelens-capi-healthy/freelens-capi-healthy-md-0`;
+      const owner = ownerOf(kind);
+      const button = { tag: "button" as const, text: "2 Machines: 2 Healthy", opens: `owner:${owner}` };
+      const page: Opened = { page: "machines", params: { owner }, title: "", states: [], notFound: 0 };
+
+      expect(openedProblems(WHERE, button, page)).toEqual([]);
+      expect(openedProblems(WHERE, button, { ...page, params: { owner: ownerOf(other) } })).toEqual([
+        `${WHERE}: the reference "2 Machines: 2 Healthy" opened machines with the owner ${ownerOf(other)}, the filter none and the details none, not the Machines of the owner ${owner}`,
+      ]);
+    },
+  );
+
   // The word of SPEC-0011, P7, whose value names the kind and the group too.
   it("hold on the control plane that a button named, at its details on the page of the control planes, and fail on another kind, namespace or name, on another page, on another parameter, on a filter beside the details and on one that is not found (SPEC-0011, P7, P11)", () => {
     const [group, namespace, text] = ["controlplane.cluster.x-k8s.io", "freelens-capi-healthy", "a-control-plane"];

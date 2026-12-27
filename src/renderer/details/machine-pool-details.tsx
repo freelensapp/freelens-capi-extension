@@ -46,7 +46,6 @@ import { clusterCell, infrastructurePoolReads } from "../../common/views/machine
 import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
 import { nextChangeOf } from "../../common/views/next-change";
 import { versionOf } from "../../common/views/objects";
-import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { templateRows } from "../../common/views/replica-sections";
@@ -83,6 +82,7 @@ import {
 } from "./reference-sections";
 import {
   MachineCountsView,
+  ownedMachinesDoorOf,
   ReplicasSectionView,
   TemplateSectionView,
   TopologyItem,
@@ -717,7 +717,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
       open: () => host.openMachine(namespace, machine),
       opens: `machine:${detailsAddressOf(namespace, machine)}`,
     }),
-    machines: { open: () => host.openOwnedMachines(owner), opens: `owner:${ownerAddressOf(owner)}` },
+    machines: ownedMachinesDoorOf(host.openOwnedMachines, owner),
     openNode,
     // A MachinePool that a message names, and that the view read, opens its details on the page of its kind (P14).
     messages: {

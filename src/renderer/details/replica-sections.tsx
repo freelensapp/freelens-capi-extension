@@ -13,6 +13,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
+import { ownerAddressOf } from "../../common/views/owner-address";
 import { answerTexts } from "../../common/views/replica-cells";
 import styles from "./cluster-details.module.scss";
 import { Deprecated, Pending, TextButton } from "./cluster-details-v1beta2";
@@ -21,9 +22,10 @@ import { Refusal } from "./reference-sections";
 import type { ReactElement, ReactNode } from "react";
 
 import type { MachineCounts } from "../../common/views/machine-counts";
+import type { OwnerAddress } from "../../common/views/owner-address";
 import type { ReplicasAnswer, ReplicasSetBy } from "../../common/views/replica-cells";
 import type { CounterRow, TemplateRow, TopologyRow, VersionRows } from "../../common/views/replica-sections";
-import type { Opens } from "./cluster-details-v1beta2";
+import type { Opens, ViewHost } from "./cluster-details-v1beta2";
 import type { DetailsKind } from "./reference-sections";
 
 const {
@@ -52,6 +54,15 @@ export function Words({
 export interface ReplicasTarget {
   readonly open: () => void;
   readonly opens: Opens;
+}
+
+// The door to the Machines of an owner, on their page with the filter by it alone, in one place for every view that
+// counts them (SPEC-0009, P10; SPEC-0010, P3, P9; SPEC-0011, P11).
+export function ownedMachinesDoorOf(
+  openOwnedMachines: ViewHost["openOwnedMachines"],
+  owner: OwnerAddress,
+): ReplicasTarget {
+  return { open: () => openOwnedMachines(owner), opens: `owner:${ownerAddressOf(owner)}` };
 }
 
 // The targets that the caller opens, by what an answer names: the Cluster whose topology sets the number, and the

@@ -28,7 +28,7 @@ import styles from "./cluster-details.module.scss";
 import { Section, ViewState } from "./cluster-details-v1beta2";
 import { ObjectEvents } from "./events-section";
 import { duration, MetadataView, ReferenceValue, useClock } from "./reference-sections";
-import { MachineCountsView, TemplateSectionView, Words } from "./replica-sections";
+import { MachineCountsView, ownedMachinesDoorOf, TemplateSectionView, Words } from "./replica-sections";
 
 import type { ComponentType, ReactElement, ReactNode } from "react";
 
@@ -60,6 +60,9 @@ export interface ReplicaLinks {
   readonly openNode: (node: string) => void;
   // What the names in a message open.
   readonly messages: MessageLinks;
+  // The page of the Machines with the filter by the object of the details, or by a MachineSet of its table, in its
+  // namespace (P10); undefined in the tree, where a count is words (P7).
+  readonly machines?: (kind: "MachineDeployment" | "MachineSet", name: string) => ReplicasTarget;
   // In the tree alone: the nodes of the two templates, where the tree holds them, and what opens a node.
   readonly nodes?: {
     readonly bootstrap: string | undefined;
@@ -85,18 +88,20 @@ export function SelectorItem({
 }
 
 // Machines ("The details", 6; P10): the Machines counted by their health, that there are none, or that they were not
-// read, in words, with whose Machines they are, `counted`, in the tooltip. The one place where the count of the two kinds
-// stands: the door to the page of the Machines comes with the sixth pull request (SPEC-0009, "Pull requests", 6).
+// read, with whose Machines they are, `counted`, in the tooltip. The count is a button that opens them on the page of the
+// Machines where the caller gives that door, `links.machines`, and words where it gives none, as in the tree (P7).
 export function MachinesSectionView({
   machines,
   kind,
   name,
+  links,
   counted,
   of,
 }: {
   machines: MachineCounts;
   kind: "MachineDeployment" | "MachineSet";
   name: string;
+  links: Pick<ReplicaLinks, "machines">;
   counted: string;
   of: DetailsKind;
 }): ReactElement {
@@ -108,7 +113,7 @@ export function MachinesSectionView({
           machines={machines}
           kind={kind}
           name={name}
-          door={undefined}
+          door={links.machines?.(kind, name)}
           tooltip={[counted]}
           none={<Words text={WORDS.noMachines} lines={[counted]} testId={`${of.testIds}-no-machines`} />}
           of={of}
@@ -386,6 +391,9 @@ export function replicaViewsOf<Data extends KubeObjectData, Source extends Repli
           }),
           // A KubeadmConfigTemplate opens the tree of the Cluster of the object at its node (P11, P12).
           openNode: (node) => host.openTree(cluster.namespace, cluster.name, node),
+          // The Machines of the object, or of a MachineSet that it controls, are in its namespace (P10).
+          machines: (kind, owner) =>
+            ownedMachinesDoorOf(host.openOwnedMachines, { group: "cluster.x-k8s.io", kind, namespace, name: owner }),
         },
         source,
         namespace,

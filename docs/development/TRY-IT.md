@@ -341,9 +341,9 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    KubeadmControlPlane of the control plane Machine, a button to its details on
    the page of the control planes, the MachinePool of the Machine of
    `freelens-capi-mp`, a button to its details on the page of the MachinePools,
-   and the MachineSet of a worker of `freelens-capi-md`, a button to its node in
-   the tree of the Cluster; the Node, its addresses and what it reports, "More"
-   for the rest, and the copy of the provider ID;
+   and the MachineSet of a worker of `freelens-capi-md`, a button to its details
+   on the page of the MachineSets; the Node, its addresses and what it reports,
+   "More" for the rest, and the copy of the provider ID;
    the versions, wanted and reported; the certificates of the control plane
    Machine, the time left before they expire and the threshold of its
    KubeadmControlPlane; the bootstrap object, whose KubeadmConfig is a button

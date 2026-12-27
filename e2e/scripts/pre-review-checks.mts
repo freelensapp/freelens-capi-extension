@@ -630,7 +630,7 @@ export function openedProblems(where: string, reference: Reference, opened: Open
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachineDeployment ${target}`,
             ];
       // The details of that MachineSet over the list of the page of the MachineSets, by their title, the same way: a row
-      // of the Rollout section and a name in a message (SPEC-0009, P9, P11).
+      // of the Rollout section, the owner of a Machine and a name in a message (SPEC-0009, P9, P11).
       case "machine-set":
         return opened.page === "machine-sets" &&
           opened.params.details === target &&
@@ -660,7 +660,7 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           ? [`${name} opened the details of ${target}, which never showed what they read`]
           : [];
       }
-      // The page of the Machines with the filter by that owner (SPEC-0010, P3, P9; SPEC-0011, P11).
+      // The page of the Machines with the filter by that owner (SPEC-0009, P9, P10; SPEC-0010, P3, P9; SPEC-0011, P11).
       case "owner":
         return opened.page === "machines" &&
           opened.params.owner === target &&
