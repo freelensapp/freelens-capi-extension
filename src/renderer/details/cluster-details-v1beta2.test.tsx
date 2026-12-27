@@ -28,6 +28,7 @@ import { conditionsOf } from "../../common/status/index";
 import { messageLines } from "../../common/views/cluster-details";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
+import { resolveReference } from "../../common/views/references";
 import { CLUSTER_CLASS_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import {
   CLUSTER_RESOURCE_SETS_PAGE,
@@ -1805,6 +1806,34 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       `infrastructure.cluster.x-k8s.io. ${words}`,
     );
     expect(valueOf(screen.getByTestId("capi-details-infrastructure-reference-unread"))).toBe(`Not read. ${words}`);
+  });
+
+  it("say why a control plane of a kind that holds the configuration of kubeadm was not read, its name a button to its node in the tree and no link (Safety)", () => {
+    const reference = { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlaneTemplate", name: "one" };
+    const objects = variantOf("healthy", (cluster) => {
+      cluster.spec.controlPlaneRef = reference;
+    });
+    const page = sourceOf(objects);
+    const without = {
+      ...page.objects(),
+      controlPlanes: new Map([
+        [
+          `${reference.apiGroup}/${reference.kind}`,
+          { key: undefined, items: [], resolution: resolveReference(reference, { state: "not-served" }) },
+        ],
+      ]),
+    };
+
+    viewOf({ ...page, objects: () => without, index: () => indexContext(without) }, clusterOf(objects));
+
+    const text = screen.getByTestId("capi-details-control-plane-reference");
+    const words = "Its kind holds a kubeadm configuration, which this extension does not read through a reference.";
+
+    expect(within(text).queryByRole("link")).toBeNull();
+    expect(within(text).getByRole("button").getAttribute("data-capi-opens")).toBe(
+      "node:controlplane.cluster.x-k8s.io/KubeadmControlPlaneTemplate/one",
+    );
+    expect(valueOf(screen.getByTestId("capi-details-control-plane-reference-unread"))).toBe(`Not read. ${words}`);
   });
 
   it("show the metadata of the host with the namespace and the owners hidden there, as the badge and as text where the host puts them", () => {

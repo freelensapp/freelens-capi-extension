@@ -890,10 +890,10 @@ provider that its pools name, the infrastructure pool and the bootstrap config
 of each, at the version of its contract through its definition, for the links of
 the details to them, with their marks and their issues (SPEC-0010, P11, P15),
 and never a KubeadmConfig, which the details open at its node in the tree and
-the tree alone lists, but for a Cluster whose own reference names a
-KubeadmConfig, which Cluster API never writes, whose kind is then read as the
-control plane or the infrastructure cluster that the Cluster names (SPEC-0010,
-P11, "The reads"), which the cases of its reads prove and
+the tree alone lists, whatever a Cluster names: `resolveReference` of
+`src/common/views/references.ts` resolves no reference to a KubeadmConfig, to
+its template or to a KubeadmControlPlaneTemplate (SPEC-0004, "Safety";
+SPEC-0010, P11, "The reads"), which the cases of its reads prove and
 `src/renderer/read-only.test.ts` checks in the parts of the code that it names
 (SPEC-0010, "Safety"). It holds no store of a MachineSet, a MachineDeployment, a
 control plane or a ClusterClass, which no rule of the model of a pool reads, and

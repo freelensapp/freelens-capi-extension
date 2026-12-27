@@ -397,9 +397,7 @@ MachinePool or the control plane that owns a Machine opens its details on the
 page of its kind, when it was read. Neither lists the KubeadmConfigs: the
 KubeadmConfig of a Machine is a button that opens its node in the tree of its
 Cluster, and the tree alone lists `kubeadmconfigs`, in the namespace of its
-Cluster, but for a Cluster whose own reference names a KubeadmConfig, which
-Cluster API never writes, whose kind is then read as the control plane that the
-Cluster names.
+Cluster.
 
 The page of the MachineDeployments reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
@@ -433,9 +431,7 @@ the KubeadmConfigTemplates: the list of that kind returns, in clear, the content
 of the files that the spec of each holds. The KubeadmConfigTemplate of a
 MachineDeployment is a button that opens its node in the tree of its Cluster, or
 text without the Clusters, and the tree alone lists `kubeadmconfigtemplates`, in
-the namespace of its Cluster, but for a Cluster whose own reference names a
-KubeadmConfigTemplate, which Cluster API never writes, whose kind is then read
-as the control plane or the infrastructure cluster that the Cluster names.
+the namespace of its Cluster.
 
 The page of the MachineSets reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or
@@ -510,10 +506,7 @@ read "Not read.", and an infrastructure pool or a bootstrap config that could
 not be read is text, with why. Neither lists the KubeadmConfigs: the
 KubeadmConfig of a pool is a button that opens its node in the tree of its
 Cluster, or text without the Clusters, and the tree alone lists
-`kubeadmconfigs`, in the namespace of its Cluster, but for a Cluster whose own
-reference names a KubeadmConfig, which Cluster API never writes, whose kind is
-then read as the control plane or the infrastructure cluster that the Cluster
-names.
+`kubeadmconfigs`, in the namespace of its Cluster.
 
 The page of the control planes reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
@@ -967,11 +960,12 @@ never the fields under that reference, which name a Secret.
 The list of `kubeadmconfigs` that the tree reads returns, in clear, the join
 tokens and the content of the files that the spec of each KubeadmConfig holds:
 the extension types none of those fields and shows none of them, and the tree is
-the one view that lists the kind, but for a Cluster whose own reference names a
-KubeadmConfig, which Cluster API never writes, whose kind is then read as the
-control plane or the infrastructure cluster that the Cluster names. Every view
-opens a KubeadmConfig at its node in the tree, never at the details of Freelens,
-which hold its edit, its delete and its whole content.
+the one view that lists the kind. A Cluster that names a KubeadmConfig, a
+KubeadmConfigTemplate or a KubeadmControlPlaneTemplate as its control plane or
+as its infrastructure cluster, which Cluster API never writes, makes no view
+list the kind: the view says why it did not read it. Every view opens a
+KubeadmConfig at its node in the tree, never at the details of Freelens, which
+hold its edit, its delete and its whole content.
 
 The read of the providers holds the objects of the Cluster API Operator whole in
 memory, the values of the environment variables that their spec sets on a
