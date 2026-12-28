@@ -7,7 +7,7 @@ import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import { indexContext, machinePoolRowOf, StatusMemo } from "./context";
 import { infrastructurePoolReads } from "./machine-pool-cells";
-import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "./machine-pool-details";
+import { machinePoolDetailsOf, namesShown, nodeIdentityOf, poolSubjectTarget } from "./machine-pool-details";
 import { nodeDetailsOf } from "./node-details";
 import { templateRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
@@ -595,6 +595,45 @@ describe("Status (The details, 2; P4, P15)", () => {
     expect(status.health.mark?.word).toBe("Unhealthy");
     expect(status.issues).toEqual([]);
     expect(status.deprecatedConditions?.map(({ condition: each }) => each.type)).toEqual(["InfrastructureReady"]);
+  });
+});
+
+describe("what the way to a Node compares (SPEC-0023, The proof)", () => {
+  const identityIn = (change: (objects: Writable[], pool: Writable) => void, name: string) => {
+    const objects = setOf(WITH_MACHINES, change);
+    const source = readsOf(objects, {});
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+    const pool = named(objects, "MachinePool") as unknown as MachinePoolObject;
+
+    return nodeIdentityOf(machinePoolRowOf(index, pool, CAPTURE, new StatusMemo()), name);
+  };
+  const change = (objects: Writable[], pool: Writable) => {
+    pool.status.nodeRefs = [{ name: "worker-b", uid: "uid-b" }, {}, { name: "worker-a", uid: "uid-a" }];
+    Object.assign(named(objects, "Cluster").metadata, { uid: "uid-of-the-cluster" });
+  };
+
+  it("is the address of the pool, its Cluster with the uid, and the Node of that name alone", () => {
+    const [pool] = setOf(WITH_MACHINES).filter((object) => object.kind === "MachinePool");
+    const { namespace, name } = pool.metadata;
+
+    expect(identityIn(change, "worker-a")).toEqual({
+      kind: "MachinePool",
+      namespace,
+      name,
+      cluster: { namespace, name: pool.spec.clusterName, uid: "uid-of-the-cluster" },
+      node: "worker-a",
+      nodeUid: "uid-a",
+    });
+    expect(identityIn(change, "worker-c")).toBeUndefined();
+  });
+
+  it("has no uid of a Cluster that the view did not read", () => {
+    const identity = identityIn((objects, pool) => {
+      change(objects, pool);
+      objects.splice(objects.indexOf(named(objects, "Cluster")), 1);
+    }, "worker-a");
+
+    expect(Object.keys(identity?.cluster ?? {})).toEqual(["namespace", "name"]);
   });
 });
 

@@ -287,7 +287,7 @@ const healthyOf = (state: string, name: string) =>
 
 const NOT_MANAGED = "Not managed by a topology";
 const NODES_NOT_READ =
-  "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which the extension does not read.";
+  "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which this view does not read.";
 const NONE_UNHEALTHY = "No target is unhealthy.";
 const BY_OWNERS = "ByThe owner of each Machine";
 const NO_LIMIT = "Triggerno limit (100%)";
@@ -518,7 +518,7 @@ export const EXPECTED_HEALTH_CHECK_DETAILS: readonly ExpectedCheckDetails[] = [
   }),
 ];
 
-const PODS_NOT_READ = "The Pods are in the workload clusters, which the extension does not read.";
+const PODS_NOT_READ = "The Pods are in the workload clusters, which this view does not read.";
 
 // The details of a drain rule, with the three lines that its last section always has (P10, 5).
 function ruleDetails(

@@ -187,7 +187,8 @@ Excluded:
   the providers installed, from the `Provider` of `clusterctl` or from the
   kinds of the Cluster API Operator, SPEC-0016 (ROADMAP.md:63).
 - The Node of a Machine, which lives in the workload cluster: the tree names it
-  and links nothing, until SPEC-0023 (A2; R3.38).
+  and its row links nothing (A2; R3.38). Amended by SPEC-0023: in the details of
+  a node of the tree, a Machine or a MachinePool, the name of a Node opens it.
 - The counters of the list of the Clusters as ways into the tree, left for
   later (P4; "Notes and deviations").
 - Every action: M3.
@@ -1124,6 +1125,7 @@ says (P12).
   to M2.
 - **The Node of a Machine**, in the workload cluster (A2, R3.38): the details of
   the Machine name it, `status.nodeRef.name`, as text (P17).
+  Amended by SPEC-0023: as the button that opens it there.
 - **The kinds of the operator, the `Provider` of `clusterctl` and the
   ExtensionConfigs**, which belong to the management cluster and not to one
   Cluster (R1.2, R3.19, R3.14): SPEC-0015 and SPEC-0016 (ROADMAP.md:62, 63).
@@ -4346,3 +4348,9 @@ Machines (SPEC-0021, P1, P4). The stages of a deletion say there too why its
 control plane holds it (P7). The icon reads nothing more: it takes the objects
 that the tree holds, with the Clusters of the same read added to the index, which
 has none. A Machine of another Cluster has no icon there.
+
+Amended by SPEC-0023, as its "Changes to the approved specs" says, for "Scope":
+the row of the tree still links nothing for the Node of a Machine. In the drawer
+over the tree, the name of the Node of a Machine and each name in the section
+Nodes of a MachinePool are the button of the page of their kind, which opens the
+Node in the workload cluster after a proof that it is the right one.

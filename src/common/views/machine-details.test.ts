@@ -360,6 +360,39 @@ describe("the Node section (SPEC-0008, The details 4; facts 4 and 5)", () => {
     ]);
   });
 
+  it("with a Node, holds what the way to it compares, with the uid of the Cluster where the view read it (SPEC-0023, The proof)", () => {
+    const uid = "uid-of-the-cluster";
+    const withUid = (object: KubeObject): KubeObject =>
+      object.kind === "Cluster" ? { ...object, metadata: { ...object.metadata, uid } } : object;
+    const identityOf = (setup: Setup) => {
+      const { machine, node } = detailsOf(["healthy"], CONTROL_PLANE, setup);
+
+      return { machine, identity: node.state === "node" ? node.identity : undefined };
+    };
+    const { machine, identity } = identityOf({ change: withUid });
+    const { nodeInfo } = machine.status as { nodeInfo: Record<string, string> };
+    const { namespace } = machine.metadata as { namespace: string };
+    const cluster = (machine.spec as { clusterName: string }).clusterName;
+
+    expect(nodeInfo.machineID).toMatch(/./);
+    expect(identity).toEqual({
+      kind: "Machine",
+      namespace,
+      name: CONTROL_PLANE,
+      cluster: { namespace, name: cluster, uid },
+      node: CONTROL_PLANE,
+      providerID: `docker:////${CONTROL_PLANE}`,
+      machineID: nodeInfo.machineID,
+      systemUUID: nodeInfo.systemUUID,
+    });
+
+    // The Clusters that the view did not read: the address stays, with no uid.
+    const { identity: unread } = identityOf({ change: withUid, held: ["Cluster"] });
+
+    expect(unread?.cluster).toEqual({ namespace, name: cluster });
+    expect(Object.keys(unread?.cluster ?? {})).toEqual(["namespace", "name"]);
+  });
+
   it("with the Node gone, carries the message of NodeHealthy, and keeps the fields as they come, from the set of P9", () => {
     // machine_controller_status.go:391-397: NodeHealthy False NodeDeleted on a Machine that still runs, as the set
     // holds it.

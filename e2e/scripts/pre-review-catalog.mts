@@ -93,7 +93,14 @@ export const SILENT_FIELDS: Readonly<Record<string, string>> = {
   customResources:
     "It lists the models whose kinds the host leaves out of its tree of custom resources, and draws nothing (R7)",
   clusterFrameComponents:
-    "The confirmation of the actions draws nothing until an action opens it, from the view that holds its button: the entry of the place action is one of that view (SPEC-0018)",
+    "The confirmation of the actions draws nothing until an action opens it, from the view that holds its button: the entry of the place action is one of that view (SPEC-0018); what receives the visits draws nothing (SPEC-0023)",
+};
+
+// The registrations that draw nothing on the clusters that the walk opens, by their names, each with the reason and the
+// session that shows them.
+export const SILENT_VIEWS: Readonly<Record<string, string>> = {
+  "kubeObjectDetailItems Node v1":
+    "It draws nothing on a Node with no annotation of a Cluster, as the Nodes of the clusters of the walk are: the session of the actions reads it (SPEC-0023, P2, D3)",
 };
 
 // The registration that an entry belongs to, by its field and what a registration of that field holds (P5).
@@ -4968,6 +4975,7 @@ export function registrationProblems(
   fields: Readonly<Record<string, readonly unknown[]>>,
   catalog: readonly Entry[] = CATALOG,
   pending: Readonly<Record<string, string>> = PENDING_VIEWS,
+  silent: Readonly<Record<string, string>> = SILENT_VIEWS,
 ): string[] {
   const problems: string[] = [];
   const registered = new Set<string>();
@@ -4988,7 +4996,12 @@ export function registrationProblems(
   const named = new Set(catalog.map((entry) => viewName(entry.view)));
 
   for (const name of registered) {
-    if (!named.has(name) && pending[name] === undefined) problems.push(`The registration ${name} has no entry`);
+    if (!named.has(name) && pending[name] === undefined && silent[name] === undefined) {
+      problems.push(`The registration ${name} has no entry`);
+    }
+    if (named.has(name) && silent[name] !== undefined) {
+      problems.push(`The registration ${name} has an entry and is still listed as silent: ${silent[name]}`);
+    }
     if (named.has(name) && pending[name] !== undefined) {
       problems.push(`The registration ${name} has an entry and is still listed as pending: ${pending[name]}`);
     }

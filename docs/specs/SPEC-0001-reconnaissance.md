@@ -3286,6 +3286,8 @@ every other read of this extension, on the management cluster, goes through the
 host's stores in the renderer, so the main process is needed only to add a
 workload cluster to the catalog or to query one outside it
 (freelens:packages/core/src/extensions/common-api/k8s-api.ts:184-195).
+Amended by SPEC-0023: from a frame, `forCluster` reaches the cluster of that
+frame alone ("Notes and deviations").
 
 What 2.1.0 adds
 
@@ -3600,6 +3602,7 @@ the kubeadm kinds, all missing from the bases (R4.109 to R4.111).
   cluster only from a kubeconfig file on disk, and only the main process can
   add an entity to the catalog (R7). Saving a kubeconfig to a file the user
   chooses is settled by its spec, after S4.
+  Amended by SPEC-0023: main also moves the window to another cluster.
 - **A2. The ways to the data, in order of preference.**
   1. The Kubernetes API of the management cluster that Freelens has open,
      through the stores of the host, one for each kind, watched rather than
@@ -3624,6 +3627,9 @@ the kubeadm kinds, all missing from the bases (R4.109 to R4.111).
   `status.deprecated`, apart from two: the readiness of a MachinePool, which
   writes no health condition at `v1beta2` in this release (R2, H1), and the
   failure fields of A5.
+
+  Amended by SPEC-0023: a workload cluster is read by one action alone, on a
+  click, one GET of one Node by its name ("Notes and deviations").
 - **A3. What the extension never does.**
   - It never writes to a workload cluster.
   - It never writes a `status`, never removes a finalizer and never sets an
@@ -3636,6 +3642,7 @@ the kubeadm kinds, all missing from the bases (R4.109 to R4.111).
   - It never writes without a spec of its own and a confirmation that names
     the target.
   - It never requests a version of a kind other than the one A2 names.
+    Amended by SPEC-0023: and, for a Node, `v1`.
 - **A4. The contracts of the project as typed modules.** The types of each
   kind are written from the schemas of the release, not generated from its
   Go types or clients. A tested parser stands for every value that is not a
@@ -4140,3 +4147,17 @@ healthy and rolling out, or unhealthy and provisioning.
     (`freelens:packages/core/src/features/add-cluster/main/handle-add-pasted-kubeconfig.injectable.ts:21`).
   - R3.26: at `v1.15.1` the contract of the Secret is at lines 836 to 855 of its
     page (`docs/book/src/developer/providers/contracts/control-plane.md`).
+- Amended by SPEC-0023, as its "Changes to the approved specs" says, for the way
+  from a Machine or a MachinePool to its Node and back:
+  - A2: the workload clusters are not used, but for this action, on a click: one
+    GET of one Node by its name in each cluster of "The search" of that spec,
+    with the kubeconfig that the user has in the catalog; and back, one of a
+    Machine or of a MachinePool.
+  - A3, last point: `v1` of a Node is requested too.
+  - A1: main also moves the window to the cluster where the object is, here and
+    in SPEC-0022.
+  - R7.24: `forCluster` does not reach another cluster from a frame. Tried in
+    Freelens 2.2.0 on 2026-12-28: it works for the cluster of the frame alone,
+    and for any other CORS stops the request, whatever that cluster would
+    answer; `Renderer.K8s.getResource` in the frame, and `forCluster` in the
+    main process, reach it. The read of SPEC-0023 is the former (its H2).

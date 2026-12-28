@@ -132,9 +132,10 @@ jobs:
     # events 10 (SPEC-0017), of that of the providers 7 (SPEC-0016), of that of
     # the IP addresses and of the runtime extensions 8 (SPEC-0015), of that of
     # the ClusterResourceSets 5 (SPEC-0014), of that of the health checks 10
-    # (SPEC-0013) and of that of the actions 10 (SPEC-0018), which no run has
-    # measured yet: with the 25 of the step of the
-    # tests, 240 minutes of limits, which the 275 of the job leave 35 beside, 17
+    # (SPEC-0013) and of that of the actions 30 (SPEC-0018 to SPEC-0023 and
+    # SPEC-0026), whose full length no run has measured yet: with the 25 of the
+    # step of the
+    # tests, 260 minutes of limits, which the 295 of the job leave 35 beside, 17
     # of them for the three applies of the fixtures of every state that are
     # steps, which took 341 s at most each in CI (a fourth is inside the limit
     # of the walk), and the others for the apply of one set alone, a few
@@ -155,7 +156,7 @@ jobs:
     # left, and about 8 in the runs whose every step was faster, until a run
     # measures the scope.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 275 || 30 }}
+    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 295 || 30 }}
 
     env:
       DO_NOT_TRACK: "1"
@@ -413,10 +414,11 @@ jobs:
       # cluster with no definition of Cluster API (SPEC-0006, P18); and the
       # folder of the restricted session, empty and readable by the runner user
       # alone, where that session writes the kubeconfig of its second identity,
-      # with its token, and deletes it at its end (SPEC-0004, P23). The app
-      # watches a folder only when it exists as it starts. The catalog then
-      # lists the cluster of the definitions, the cluster with no definition,
-      # and the cluster of that identity while its file is there.
+      # with its token, and deletes it at its end (SPEC-0004, P23), and where the
+      # session of the actions writes and deletes that of the cluster of a Node
+      # (SPEC-0023). The app watches a folder only when it exists as it starts.
+      # The catalog then lists the cluster of the definitions, the cluster with
+      # no definition, and the cluster of one of those files while it is there.
       - name: Seed the Freelens dev profile
         run: |
           kubeconfig="${RUNNER_TEMP}/freelens-capi-definitions.kubeconfig"
@@ -822,14 +824,18 @@ jobs:
       # definitions, where no controller and no webhook of the project runs. It
       # makes its objects in a namespace of its own through the scripts, with a
       # policy that refuses one number there, and deletes them at its end, so it
-      # needs no apply and reads no state of the fixtures. Its first run took 97 s
+      # needs no apply and reads no state of the fixtures. Its first run took 97 s,
+      # with the scaling alone; with the pause, the restart and the two deletions
+      # it took 863 s on a machine at hand, the waits of cases that failed
+      # included: its limit is about twice that
       # (docs/development/TESTING.md, "What the steps take").
       - name: Run the session of the actions
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
-        run: timeout 600 pnpm --color=always test:integration:actions --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout 1800 pnpm --color=always test:integration:actions --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          TEST_RESTRICTED_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-restricted
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
       # The session of the large management cluster (SPEC-0006, P17), in the

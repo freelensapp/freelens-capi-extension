@@ -89,6 +89,18 @@ whether its bootstrap data were made and, when they were not, which step failed
 or is awaited; those of a KubeadmConfig and of a KubeadmConfigTemplate say what
 their kubeadm configuration sets, in numbers, and never its content.
 
+In the details of a Machine the name of its Node is a button, and so is each
+name in the section Nodes of a MachinePool. When the workload cluster is in
+Freelens and connected, one click shows it with the details of that Node open.
+The way back is in the details that Freelens opens for a Node: when Cluster API
+made it, a section "Cluster API" names its Cluster and its Machine, or its
+MachinePool, whose name opens it in the management cluster. A Node of the same
+name in another cluster never opens: the extension first compares the two, by
+their provider ID, their machine ID, their system UUID and what Cluster API
+wrote on the Node, or by the UID that the MachinePool holds. When nothing opens,
+a line under the name says why. What a click asks, and of which clusters, is in
+[Permissions](#permissions).
+
 "Cluster Classes" lists the ClusterClasses of the namespaces that the namespace
 filter selects, live. Each row shows how many Clusters use the class, the kinds
 of the templates of its infrastructure and of its control plane, how many
@@ -171,7 +183,7 @@ same details, but for the events, show in the details that Freelens opens for a
 MachineDrainRule, after its metadata. The details of a Machine name the drain
 rules that apply to it, and those of a Cluster open the list of the rules that
 can apply to its Machines. The Pods themselves are in the workload clusters,
-which the extension does not read.
+and the extension reads none of them.
 
 "Cluster Resource Sets" lists the ClusterResourceSets of the namespaces that the
 namespace filter selects, live: the sets of resources, such as a network add-on,
@@ -687,6 +699,41 @@ not be read is text, with why. Neither lists the KubeadmConfigs: the
 KubeadmConfig of a pool is a button that opens its node in the tree of its
 Cluster, or text without the Clusters, and the tree alone lists
 `kubeadmconfigs`, in the namespace of its Cluster.
+
+The way from a Machine or a MachinePool to its Node, and back, is the one thing
+that asks another cluster than the one of the page. It sends nothing before a
+click on the name; then it reads one object by its name, with a `get`, and it
+never lists, watches or writes there:
+
+| Read                                                    | Group              | Resource       | Cluster                                    |
+| ------------------------------------------------------- | ------------------ | -------------- | ------------------------------------------ |
+| The Node of a Machine or of a MachinePool               | the core group     | `nodes`        | The one that may be the workload cluster   |
+| The Machine of a Node                                   | `cluster.x-k8s.io` | `machines`     | The one that may be the management cluster |
+| The MachinePool of a Node, when the Node has no Machine | `cluster.x-k8s.io` | `machinepools` | The same                                   |
+
+When this extension added the workload cluster to Freelens, the entry in the
+catalog says which cluster it is, and from a Machine or a MachinePool that one
+alone is asked, when the page could read their Cluster, whose UID the entry
+holds. In every other case the extension asks the cluster of the page first and
+then, when the right object is not there, **every other cluster that is
+connected in Freelens**, all at once, each with the kubeconfig that the user has
+for it there: each of them receives the name that is looked for. The tooltip of
+the name says before the click whether it opens in one cluster or looks in all.
+From a Node, the management cluster that the entry names is asked first, and the
+others only when the right object was not found there.
+
+A cluster that is not connected is never asked. The extension connects one only
+when it added that cluster itself, for that same Cluster, and only after the
+button "Connect and open"; the Node is then read there, and compared, before it
+opens. For any other cluster the line under the name says what to connect. Once
+the window has moved, Freelens reads the Node and its Pods as it does for any
+Node.
+
+Without `get` on `nodes` in the workload cluster, or on `machines` and
+`machinepools` in the management cluster, nothing opens and the line has the
+words of that API server; the other clusters are asked all the same, unless the
+entry already named the one, and every view works as before. An answer that does
+not come in 10 seconds counts as none.
 
 The page of the control planes reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
@@ -1415,6 +1462,11 @@ Optional variables:
   Kubeconfig Syncs lists, where the restricted session writes the kubeconfig
   of a second identity and deletes it at its end. Without it that session is
   skipped.
+  The session of the actions writes there the kubeconfig of an identity that may
+  read no Node, and skips the cases that need it without the folder.
+- `TEST_WORKLOAD_KUBECONFIG_FOLDER`: the same for the session of the actions on
+  the real project, which writes there the kubeconfig of a workload cluster and
+  deletes it at its end. Without it the cases of the way to a Node are skipped.
 - `TEST_SCREENSHOTS_DIR`: a folder where the session of the tree and the
   restricted session take their screenshots of the themes. Without it they
   take none.

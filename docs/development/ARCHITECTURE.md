@@ -9,7 +9,8 @@ facts behind each decision are in
 ## What it reads
 
 The management cluster that the user has open in Freelens, and nothing
-else:
+else but, on a click, one object of another cluster ("Another cluster, on a
+click", below):
 
 - the kinds that Cluster API `v1.15.1` installs, at `v1beta2` only, through
   the stores of the host, watched, in the namespaces that the filter of the
@@ -447,23 +448,56 @@ else:
   on; an answer that comes later still counts (SPEC-0026, P5, P10, P11;
   `src/renderer/reads/management-nodes-read.ts`).
 
-It never reads a workload cluster, and never a Secret outside the two
+It never lists or watches a workload cluster, and reads there one Node, on a
+click, as the next section says. It never reads a Secret outside the two
 kubeconfig actions, which hand it only to the user who asked: after their
 confirmation the main process sends one GET, for the Secret
 `<cluster>-kubeconfig`, and no store, list or watch holds it (SPEC-0022, P3).
 
+## Another cluster, on a click
+
+The way from a Machine or a MachinePool to its Node, and back, crosses two
+clusters of the catalog (SPEC-0023):
+
+- **The read.** `src/renderer/reads/other-cluster-read.ts` alone asks a cluster
+  that is not that of the frame: one GET of one Node, Machine or MachinePool by
+  its name, through `Renderer.K8s.getResource`, which goes by the main process
+  of the host. `KubeJsonApi.forCluster` of another cluster does not work in a
+  frame: its request is stopped by CORS. Only a connected cluster is asked, and
+  an answer after 10 seconds counts as none.
+- **The search and the proof** are pure functions, `node-search.ts` and
+  `node-identity.ts` of `src/common/views/`, one for both ways: the entry that
+  the labels of SPEC-0022 name, then the cluster of the frame, then every other
+  connected one. Nothing opens without the proof that the two objects are a
+  pair.
+- **The visit.** A frame cannot move the window to another cluster, so it hands
+  main a visit (`src/common/visits/messages.ts`,
+  `src/renderer/visits/channel.ts`). Main keeps one, in memory alone, goes to
+  the cluster and tells the frames that something arrived, with no argument
+  (`src/main/visits.ts`); a component that draws nothing, in the frame of each
+  cluster, takes the visit of its own cluster, once, and opens the details
+  (`src/renderer/visits/arrival.tsx`). A visit older than two minutes opens
+  nothing.
+- **Connecting.** Only "Connect and open" makes the window go to a cluster that
+  is not connected, which connects it. Main refuses it for an entry whose labels
+  are not those of that Cluster, so that no message connects a cluster that the
+  user added by hand; the frame of that cluster then reads the Node and proves
+  it, on arrival.
+
 ## Processes
 
-| Process  | What runs there                                                                                                                                                                    |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Renderer | Every view, and every write to the management cluster                                                                                                                              |
-| Main     | The kubeconfig of a workload cluster: the one GET of its Secret, the entries of the catalog with their files, and the file that the user saves (`src/main/kubeconfig/`; SPEC-0022) |
+| Process  | What runs there                                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Renderer | Every view, and every write to the management cluster                                                                                                                                                                                                                          |
+| Main     | The kubeconfig of a workload cluster: the one GET of its Secret, the entries of the catalog with their files, and the file that the user saves (`src/main/kubeconfig/`; SPEC-0022); and the visits, which move the window to another cluster (`src/main/visits.ts`; SPEC-0023) |
 
-A frame asks the main process by one channel, `kubeconfig`, with `invoke` and
-never with a `broadcast`, which would reach every frame and the log. The message
-names the management cluster and the Cluster, and the answer is a state with
-what its words need: no part of the Secret comes back. The types and the guards
-of both sides are in `src/common/kubeconfig/messages.ts`.
+For the kubeconfig a frame asks the main process by one channel, `kubeconfig`,
+with `invoke` and never with a `broadcast`, which would reach every frame and
+the log. The message names the management cluster and the Cluster, and the
+answer is a state with what its words need: no part of the Secret comes back.
+The types and the guards of both sides are in
+`src/common/kubeconfig/messages.ts`. The visits have channels of their own,
+whose one `broadcast` has no argument.
 
 ## Shared decisions
 

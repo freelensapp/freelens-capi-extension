@@ -21,6 +21,7 @@ import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machinesKind } from "../reads/page-stores";
 import { MachinePanel, MachineSections, MachineView, SourcedMachineView } from "./machine-details";
+import { NODE_DOOR } from "./node-door";
 import { ObjectDetails } from "./object-details";
 import { ReferenceSectionView } from "./reference-sections";
 
@@ -221,6 +222,11 @@ function valueOf(testId: string, root: HTMLElement = document.body): string {
   return within(root).getByTestId(testId).querySelector(".value")?.textContent ?? "";
 }
 
+// The name of the Node, a button (SPEC-0023, P1), whose row holds the words of its tooltip too.
+function nodeButton(): HTMLElement {
+  return within(screen.getByTestId("capi-machine-node-name")).getByTestId(NODE_DOOR);
+}
+
 // The words of the shared sections, each section by its id, for the equality of P1.
 function wordsOf(root: HTMLElement, leftOut: readonly string[] = []): Record<string, string> {
   return Object.fromEntries(
@@ -264,7 +270,7 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
     expect(valueOf("capi-machine-place-owner")).toBe(`MachineSet ${MACHINE_SET}`);
     expect(valueOf("capi-machine-place-role")).toBe("Worker");
     expect(screen.queryByTestId("capi-machine-place-control-plane-name")).toBeNull();
-    expect(valueOf("capi-machine-node-name")).toBe(WORKER);
+    expect(nodeButton().textContent).toBe(WORKER);
     expect(valueOf("capi-machine-version-wanted")).toBe("v1.37.0");
     expect(valueOf("capi-machine-version-reported")).toBe("v1.37.0");
     expect(screen.queryByTestId("capi-machine-version-mark")).toBeNull();
@@ -727,6 +733,120 @@ describe("the Node section (SPEC-0008, The details, 4; Keyboard and focus)", () 
     expect(valueOf("capi-machine-node-name")).toBe(
       `Gone${nodeGone}Node ${nodeGone} has been deleted while the Machine still exists`,
     );
+    // There is no Node to open (SPEC-0023, P1).
+    expect(screen.queryByTestId(NODE_DOOR)).toBeNull();
+  });
+});
+
+describe("the name of the Node, a button (SPEC-0023, P1, P3; SPEC-0018, G11)", () => {
+  // The Node of a Machine, as its workload cluster has it.
+  const nodeOf = (machine: MachineObject) => {
+    const { nodeRef, nodeInfo } = machine.status as { nodeRef: { name: string }; nodeInfo: object };
+    const { namespace, name } = machine.metadata;
+    const { clusterName, providerID } = machine.spec as { clusterName: string; providerID: string };
+
+    return {
+      apiVersion: "v1",
+      kind: "Node",
+      metadata: {
+        name: nodeRef.name,
+        annotations: {
+          "cluster.x-k8s.io/cluster-name": clusterName,
+          "cluster.x-k8s.io/cluster-namespace": namespace,
+          "cluster.x-k8s.io/machine": name,
+        },
+      },
+      spec: { providerID },
+      status: { nodeInfo },
+    };
+  };
+  const frame = { id: "frame-cluster", name: "management", status: "connected", labels: {} } as const;
+  const press = () => act(async () => fireEvent.click(nodeButton()));
+
+  // The three places of a Machine: on its page, in the panel of the host and in the tree.
+  function inPlace(where: "page" | "panel" | "tree", view: View, name: string) {
+    const viewHost = viewHostOfMocks();
+    const openNode = vi.fn<(node: string) => void>();
+    const source = sourceOf(view);
+    const object = source.machines().items.find((item) => item.metadata.name === name) as MachineObject;
+
+    if (where === "page") {
+      render(<MachineView source={source} namespace={HEALTHY} name={name} host={viewHost} metadata={true} />);
+    } else if (where === "panel") {
+      onTestFinished(publishPageSource(source));
+      render(<MachinePanel object={object as unknown as Machine} {...viewHost} />);
+    } else {
+      render(
+        <ObjectDetails
+          details={nodeDetails(view, name)}
+          links={{ ...NO_MESSAGE_LINKS, openNode }}
+          openNode={openNode}
+          machine={{ index: view.context, objects: view.objects.tree?.providers }}
+        />,
+      );
+    }
+    return { object, viewHost, openNode };
+  }
+
+  it.each(["page", "panel", "tree"] as const)(
+    "opens the Node from the %s, with no request before the press",
+    async (where) => {
+      const { object } = inPlace(where, stateView("healthy"), WORKER);
+
+      host.setClusters([frame]);
+      host.getResource.mockResolvedValue(nodeOf(object));
+      expect(nodeButton().textContent).toBe(WORKER);
+      expect(host.getResource).not.toHaveBeenCalled();
+      expect(host.ipc.sent).toEqual([]);
+
+      await press();
+
+      expect(host.getResource.mock.calls).toEqual([[frame.id, { apiVersion: "v1", kind: "Node", name: WORKER }]]);
+      expect(host.showDetails.mock.calls.map(([path]) => path)).toEqual([`/api/v1/nodes/${WORKER}`]);
+    },
+  );
+
+  it.each(["page", "panel", "tree"] as const)(
+    "names in its line, from the %s, the Cluster to connect, a button to its details, or to its node in the tree",
+    async (where) => {
+      const { viewHost, openNode } = inPlace(where, stateView("healthy"), WORKER);
+      const root = `cluster.x-k8s.io/Cluster/${HEALTHY}`;
+
+      host.setClusters([frame]);
+      host.getResource.mockResolvedValue(null);
+      await press();
+
+      const cluster = within(screen.getByRole("status")).getByRole("button", { name: HEALTHY });
+
+      fireEvent.click(cluster);
+      if (where === "tree") {
+        expect(cluster.getAttribute("data-capi-opens")).toBe(`node:${root}`);
+        expect(openNode.mock.calls).toEqual([[root]]);
+      } else {
+        expect(cluster.getAttribute("data-capi-opens")).toBe(`cluster:${HEALTHY}/${HEALTHY}`);
+        expect(viewHost.openCluster.mock.calls).toEqual([[HEALTHY, HEALTHY]]);
+      }
+    },
+  );
+
+  it("is there for a Machine that is being deleted, whose drain is looked at on its Node, and for none with no Node", () => {
+    const view = stateView("healthy", (objects) => {
+      for (const { metadata, status } of objects.filter((object) => object.kind === "Machine") as any[]) {
+        if (metadata.name === WORKER) metadata.deletionTimestamp = new Date(CAPTURE).toISOString();
+        if (metadata.name === CONTROL_PLANE) delete status.nodeRef;
+      }
+    });
+    const worker = machineOf(view, WORKER);
+    const controlPlane = machineOf(view, CONTROL_PLANE);
+
+    sections(worker.row, worker.details);
+    expect(screen.getByTestId("capi-machine-section-deletion")).toBeDefined();
+    expect(nodeButton().textContent).toBe(WORKER);
+    cleanup();
+
+    sections(controlPlane.row, controlPlane.details);
+    expect(screen.getByTestId("capi-machine-node-none")).toBeDefined();
+    expect(screen.queryByTestId(NODE_DOOR)).toBeNull();
   });
 });
 
@@ -1203,7 +1323,7 @@ describe("the sections of the five Machines of the set of P9 (SPEC-0008, P4 to P
       "Updatingv1.36.4* Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required",
     );
     expect([mark.dataset.word, mark.dataset.tone]).toEqual([expectedOf(outdated).version.mark, "info"]);
-    expect(valueOf("capi-machine-node-name")).toBe(outdated);
+    expect(nodeButton().textContent).toBe(outdated);
   });
 
   it("show the draining worker with its stages in the states that the session expects, the drain in progress since its start with no limit, and the Pods that hold it line by line", () => {

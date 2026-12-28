@@ -1222,7 +1222,9 @@ fewer are, so that a pool of 10,000 Nodes never draws 10,000 rows at once
 (types:119-123; kit, `docs/design.md`, "Interaction and performance"). A
 name is never a link: the Node is an object of the workload cluster, which
 the view does not read (SPEC-0001, A2, A3), and the way to that cluster,
-from a Machine of a pool to its Node, is SPEC-0023 ("Scope"). With no
+from a Machine of a pool to its Node, is SPEC-0023 ("Scope").
+Amended by SPEC-0023: each name is now the button that opens the Node in its
+cluster, and its copy control stays; the provider IDs stay text. With no
 reference, the section says so in one of four ways, from the fields of the
 pool alone, the first that holds:
 
@@ -3521,3 +3523,9 @@ Scale when the topology of the Cluster does not set the number (SPEC-0018, P2,
 P4), a pool that is set outside Cluster API included: its confirmation says that
 what sets it can write the number again. The words of the row do not change. The
 scale subresource is still never requested.
+
+Amended by SPEC-0023, as its "Changes to the approved specs" says, for "Scope"
+and the section Nodes: each name of a Node is a button that opens that Node in
+the workload cluster, proved by its name and its `uid` in `status.nodeRefs`, in
+the page, in the panel and in the tree. A name that is no DNS name stays text.
+Drawing the section still reads nothing there.

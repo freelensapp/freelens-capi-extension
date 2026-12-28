@@ -82,6 +82,7 @@ import {
   viewHostOf,
 } from "./cluster-details-v1beta2";
 import { ObjectEvents } from "./events-section";
+import { NodeDoor } from "./node-door";
 import { NodeStatusView } from "./node-status";
 import {
   ClusterValue,
@@ -473,18 +474,29 @@ function ReportsRow({ reports, more }: { reports: readonly ReportLine[]; more: r
   );
 }
 
+// The name of the Node, a button that opens the Node in the workload cluster, in the three places of a Machine
+// (SPEC-0023, P1); text with the mark Gone, since there is no Node to open.
 function NodeView({ section, links }: { section: NodeSection; links: MachineLinks }) {
   return (
     <div data-testid="capi-machine-section-node">
       <DrawerTitle>Node</DrawerTitle>
       {section.state === "node" ? (
         <DrawerItem name="Name" data-testid="capi-machine-node-name">
-          <Marks>
-            {section.gone === undefined ? null : (
-              <MarkView mark={{ word: MACHINE_WORDS.gone, tone: "error" }} data-testid="capi-machine-node-gone" />
-            )}
-            <span>{section.name}</span>
-          </Marks>
+          {section.gone === undefined && section.identity !== undefined ? (
+            <NodeDoor
+              name={section.name}
+              from={{ side: "owner", identity: section.identity }}
+              openCluster={links.openCluster}
+              opensCluster={links.opensCluster}
+            />
+          ) : (
+            <Marks>
+              {section.gone === undefined ? null : (
+                <MarkView mark={{ word: MACHINE_WORDS.gone, tone: "error" }} data-testid="capi-machine-node-gone" />
+              )}
+              <span>{section.name}</span>
+            </Marks>
+          )}
           {section.gone === undefined ? null : <Lines lines={section.gone.lines} links={links.messages} />}
         </DrawerItem>
       ) : (

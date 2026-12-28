@@ -361,7 +361,7 @@ show is left out.
    <duration>: no Node", or "<type> <status>" in the place of "no Node", and "due"
    for a time that passed. When the check names Node conditions, "A Node condition
    inside its timeout is not shown: the Nodes are in the workload cluster, which
-   the extension does not read." The rows Skipped, each Machine a link with the
+   this view does not read." The rows Skipped, each Machine a link with the
    annotation that skips it, and Not yet in, each Machine a link, with "the check
    has not counted it yet"; both are left out when empty. The selector, in the
    form of P7.
@@ -470,7 +470,7 @@ would be a node of several trees, is a node of none:
    and the Clusters, each a link, 10 at most and "and <n> more".
 4. **Pods**: one line per entry of `spec.pods`, "Pods <selector> in Namespaces
    <selector>", as above; with none, "Every Pod". Then "The Pods are in the
-   workload clusters, which the extension does not read."
+   workload clusters, which this view does not read."
 5. **Order among the rules**: the fixed lines of F13, "A static Pod, a Pod that a
    DaemonSet still runs, and a Pod whose label `cluster.x-k8s.io/drain` is `skip`
    or `wait-completed` are decided before any rule" and "Of the rules that apply
@@ -1208,6 +1208,9 @@ Seen in Freelens 2.2.0 on 2026-12-28, on a workstation, over the fixtures:
   nothing: the session waited for a frame that nothing made. `openCluster`
   leaves that address first since then, and the cluster opens again in about 6
   seconds.
+- **Amended by SPEC-0023**, in "The details": the two sentences on the Nodes and
+  on the Pods end with "which this view does not read", since the extension now
+  reads one Node of a workload cluster on a click.
 
 The seconds of the two laps, those of the same steps in CI and those of the
 session on the real project come from the first full run that has them.

@@ -879,10 +879,12 @@ variable (SPEC-0006, P4, P16).
   in the tree, where the place of the node names the node over it, the row
   "MachineDeployment" is not there (SPEC-0009, P4, P7, "Notes and deviations").
 - The Nodes of a MachinePool, in its details, are the number of the references
-  of `status.nodeRefs` and their names, in the order of the status, each a text
-  with a button "copy", labelled "Copy the name of the Node <name>", or N/A for
-  a reference that holds no name; the first 20 show, and a button "Show <n>
-  more" adds the next, up to 500 at a press.
+  of `status.nodeRefs` and their names, in the order of the status, each the
+  button that opens that Node in its workload cluster ("To another cluster",
+  under "Navigation"; SPEC-0023), or text where it is no DNS name, with a button
+  "copy", labelled "Copy the name of the Node <name>", or N/A for a reference
+  that holds no name; the first 20 show, and a button "Show <n> more" adds the
+  next, up to 500 at a press.
   With no reference the section says why, by the first of these that holds: "No
   Node references: none was written before the deletion started.", "No Node
   references: this MachinePool is asked 0 replicas.", "No Node references yet.
@@ -1166,7 +1168,7 @@ variable (SPEC-0006, P4, P16).
   due: no Node" once that time has passed; without the Cluster it is "Not read."
   or "Not found.", with why in the tooltip; under them it says what it does not
   know, the Node conditions, "A Node condition inside its timeout is not shown:
-  the Nodes are in the workload cluster, which the extension does not read.",
+  the Nodes are in the workload cluster, which this view does not read.",
   and the expressions, by their number, "What its 1 expression can turn
   unhealthy is not shown: the extension does not evaluate it." Skipped names
   each Machine with the annotation that skips it, and "Not yet in" each with
@@ -1257,9 +1259,9 @@ variable (SPEC-0006, P4, P16).
   Clusters, with the message of the cluster and the permission, or "Selector not
   valid", as the row "Tried before this rule" does too; the row "Clusters" names
   ten of them at most, each a link, then "and <n> more". The section Pods ends
-  with "The Pods are in the workload clusters, which the extension does not
-  read." The last section says what is decided before any rule, that the first
-  rule by name that matches a Pod decides, and that a Machine annotated
+  with "The Pods are in the workload clusters, which this view does not read."
+  The last section says what is decided before any rule, that the first rule by
+  name that matches a Pod decides, and that a Machine annotated
   `machine.cluster.x-k8s.io/exclude-node-draining` is not drained; its row
   "Tried before this rule" names the rules of a lower name that apply to a
   Machine of this one, each a button that opens its details, or "None: this rule
@@ -2670,6 +2672,38 @@ variable (SPEC-0006, P4, P16).
   namespaces the filter selects (SPEC-0001, A13; SPEC-0004, P31), and the tree
   reads its ClusterClass in the namespace that its reference names (SPEC-0005,
   P6).
+- **To another cluster.** The name of the Node of a Machine, in its section
+  Node, and each name in the section Nodes of a MachinePool, in the page, in the
+  panel and in the tree, open the Node in its workload cluster; the section
+  "Cluster API" in the details of the host for a Node, after its metadata, opens
+  its Machine or its MachinePool in the management cluster (SPEC-0023). It
+  can leave the cluster of the frame, so it is not among the links above:
+  - The name is a button in the style of the text buttons beside it, `NodeDoor`,
+    and not the `TextButton` of the other links: it carries no
+    `data-capi-opens`, since what it opens is known only after the click. It is
+    never disabled. It is text where there is nothing to open: a Node with the
+    mark Gone, and a name that is no DNS name. A row of a list, a row of the
+    tree and the members of a control plane keep the name as text.
+  - Its tooltip, on hover and on focus, and its description for a screen reader
+    say before the click where it looks: "Opens this Node in <cluster>.", with
+    ", which is not connected yet" when it is not, or "Looks for this Node in
+    the connected clusters of Freelens, and opens it there."
+  - Under the name stands one line, a live region, empty until a press: where it
+    looks while it looks, with `aria-busy` on the button, which keeps the focus
+    and ignores a second press, while a press on another name drops that search
+    and its line; then why nothing opened. It stays until the next press or
+    until the details close. After the window has moved, the same words are a
+    notification.
+  - A cluster that this extension added and that is not connected is connected
+    only by "Connect and open", a button under that line. It is no action of
+    "Actions": nothing is written, so there is no dialog.
+  - Several clusters whose Machine matches one Node are offered under the line,
+    a button for each, and none opens by itself. These buttons are outside the
+    live region, whose text is the words alone; a press takes them away and
+    gives the focus back to the name.
+  - In a cluster that manages itself the window stays, and the details open in
+    the same frame. A Node opens in the details of the host, over the page that
+    is there; a Machine and a MachinePool on the page of their kind.
 
 ## Links to the objects of providers
 

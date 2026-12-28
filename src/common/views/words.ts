@@ -1187,7 +1187,7 @@ export const HEALTH_CHECK_DETAIL_WORDS = {
   due: (cause: string) => `due: ${cause}`,
   noNode: "no Node",
   nodeConditionsNotShown:
-    "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which the extension does not read.",
+    "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which this view does not read.",
   expressionsNotShown: (count: number) =>
     count === 1
       ? "What its 1 expression can turn unhealthy is not shown: the extension does not evaluate it."
@@ -1301,7 +1301,7 @@ export const DRAIN_RULE_DETAIL_WORDS = {
   everyPod: "Every Pod",
   podsIn: (pods: string, namespaces: string) => `Pods ${pods} in Namespaces ${namespaces}`,
   validSelector: "a valid selector",
-  podsNotRead: "The Pods are in the workload clusters, which the extension does not read.",
+  podsNotRead: "The Pods are in the workload clusters, which this view does not read.",
   orderAmong: "Order among the rules",
   decidedBefore:
     "A static Pod, a Pod that a DaemonSet still runs, and a Pod whose label cluster.x-k8s.io/drain is skip or wait-completed are decided before any rule",

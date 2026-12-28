@@ -38,6 +38,10 @@
 // And the "Safety" of SPEC-0022: src/main/ holds the entry and the modules of a closed list, one of which reads one
 // Secret, by one GET, `secret-read.ts`; and what may keep a file, log or speak between the two processes is a list
 // written here by hand.
+// And the "Safety" of SPEC-0023: one module reads another cluster, `other-cluster-read.ts`, by one GET of one object of the
+// kinds of a list written here by hand; no module connects a cluster; the messages between the frames and main are those
+// of a table written here, each with the module that sends it; and what this feature adds writes no log and keeps nothing
+// on disk. The messages, in src/common/visits/ and src/common/kubeconfig/, are read with the views.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -51,6 +55,7 @@ import {
   providerTemplateReferencesOf,
   templateReferencesOf,
 } from "../common/views/references";
+import { ASKED_KINDS } from "./reads/other-cluster-read";
 import { ALLOWED_WRITES } from "./writes/cluster-writes";
 
 import type { KubeObjectData } from "../common/status/index";
@@ -61,6 +66,7 @@ const FOLDERS = [
   join(SOURCES, "renderer"),
   join(SOURCES, "common", "kubeconfig"),
   join(SOURCES, "common", "views"),
+  join(SOURCES, "common", "visits"),
 ];
 
 interface Module {
@@ -334,6 +340,9 @@ const ENTRIES_MODULE = join("main", "kubeconfig", "entries.ts");
 const IPC_MODULE = join("main", "kubeconfig", "ipc.ts");
 const SAVE_FILE_MODULE = join("main", "kubeconfig", "save-file.ts");
 const SECRET_READ_MODULE = join("main", "kubeconfig", "secret-read.ts");
+/** The two sides of the visits to another cluster (SPEC-0023). */
+const VISITS_MODULE = join("main", "visits.ts");
+const VISITS_CHANNEL_MODULE = join("renderer", "visits", "channel.ts");
 const USABLE_MODULE = join("main", "kubeconfig", "usable-kubeconfig.ts");
 // Main has Node, with which a module can start a command: these are its modules, each with the packages that it imports.
 const MAIN_PACKAGES: ReadonlyMap<string, readonly string[]> = new Map([
@@ -343,6 +352,7 @@ const MAIN_PACKAGES: ReadonlyMap<string, readonly string[]> = new Map([
   [SAVE_FILE_MODULE, ["electron", "node:fs/promises"]],
   [SECRET_READ_MODULE, ["@freelensapp/extensions"]],
   [USABLE_MODULE, ["js-yaml", "node:crypto"]],
+  [VISITS_MODULE, ["@freelensapp/extensions"]],
 ]);
 
 // What two modules name as a method that writes is named, and is none (SPEC-0022): the removal of an entry, which main
@@ -411,10 +421,18 @@ const KEPT_APART: readonly { readonly what: string; readonly pattern: RegExp; re
   },
   { what: "Electron", pattern: /["'`]electron(?:\/\w+)?["'`]/g, places: [SAVE_FILE_MODULE] },
   { what: "a program", pattern: /\bchild_process\b/g, places: [] },
-  { what: "a broadcast", pattern: /\bbroadcast(?:Message)?\b/g, places: [] },
+  { what: "a broadcast", pattern: /\bbroadcast(?:Message)?\b/g, places: [VISITS_MODULE] },
   { what: "a store of the host", pattern: /\bCommon\s*\.\s*Store\b|\bExtensionStore\b/g, places: [] },
-  { what: "a channel of the host", pattern: /\bIpc\b/g, places: [IPC_MODULE, WRITES_MODULE] },
-  { what: "a call of main", pattern: callOf("invoke"), places: [WRITES_MODULE] },
+  {
+    what: "a channel of the host",
+    pattern: /\bIpc\b/g,
+    places: [IPC_MODULE, VISITS_MODULE, VISITS_CHANNEL_MODULE, WRITES_MODULE],
+  },
+  {
+    what: "a call of main",
+    pattern: callOf("invoke"),
+    places: [VISITS_CHANNEL_MODULE, VISITS_CHANNEL_MODULE, WRITES_MODULE],
+  },
 ];
 // The logs of main alone: a view may log what is no part of a kubeconfig.
 const LOGS_OF_MAIN: typeof KEPT_APART = [
@@ -1364,6 +1382,66 @@ function codeOf(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
 
+// The one module that reads a cluster that is not that of the frame (SPEC-0023, "Safety"), and what it may ask for, by
+// kind and version ("The requests"): written here by hand.
+const OTHER_CLUSTER_MODULE = join("renderer", "reads", "other-cluster-read.ts");
+const LISTED_KINDS = {
+  Node: "v1",
+  Machine: "cluster.x-k8s.io/v1beta2",
+  MachinePool: "cluster.x-k8s.io/v1beta2",
+};
+
+// Whether a code names the functions of the host on any cluster once alone, to call `getResource` of them.
+function getsOneResource(code: string): boolean {
+  return countOf(code, /\bK8s\b/g) === 1 && countOf(code, /\bK8s\s*\.\s*getResource\s*(?:<[^()]*>\s*)?\(/g) === 1;
+}
+
+// The ways to connect a cluster, by an entry of the catalog (SPEC-0023, "Safety"): a method of it, called or not, one in
+// brackets, one taken out of it that is called, and one taken out under another name.
+const CONNECTS = new RegExp(
+  [
+    "\\.\\s*(?:connect|onRun)\\b",
+    "\\[\\s*[\"'`](?:connect|onRun)[\"'`]\\s*\\]",
+    "\\b(?:connect|onRun)\\s*(?:\\?\\.\\s*)?\\(",
+    "\\{(?:[^{}]*,)?\\s*(?:connect|onRun)\\s*:[^{}]*\\}\\s*=(?![=>])",
+  ].join("|"),
+);
+
+// The messages between the frames and main, by the module that sends them: the channel of each `invoke`, and every
+// argument of each `broadcast`, which the host writes in its log. A module more has its lines here.
+const LISTED_MESSAGES: readonly (readonly [string, string, string])[] = [
+  [VISITS_MODULE, "broadcast", "ARRIVE_CHANNEL"],
+  [VISITS_CHANNEL_MODULE, "invoke", "VISIT_CHANNEL"],
+  [VISITS_CHANNEL_MODULE, "invoke", "TAKE_CHANNEL"],
+  [WRITES_MODULE, "invoke", "KUBECONFIG_CHANNEL"],
+];
+
+// Every `invoke` and `broadcast` of a code, with what it sends; one that is named and not called sends anything.
+function messagesOf(code: string): [string, string][] {
+  return [...code.matchAll(/\.\s*(invoke|broadcast)\b(?:\s*\(([^()]*)\))?/g)].map(([, way, sent]) => [
+    way,
+    sent === undefined ? "anything" : way === "invoke" ? sent.split(",")[0].trim() : sent.trim(),
+  ]);
+}
+
+// What SPEC-0023 adds, which logs nothing and stores nothing (P10).
+const VISIT_MODULES = [
+  join("common", "kubeconfig", "messages.ts"),
+  join("common", "views", "node-identity.ts"),
+  join("common", "views", "node-search.ts"),
+  join("common", "views", "node-words.ts"),
+  join("common", "visits", "messages.ts"),
+  join("main", "index.ts"),
+  join("main", "visits.ts"),
+  join("renderer", "details", "node-door.tsx"),
+  join("renderer", "details", "node-panel.tsx"),
+  OTHER_CLUSTER_MODULE,
+  join("renderer", "visits", "arrival.tsx"),
+  join("renderer", "visits", "channel.ts"),
+  join("renderer", "visits", "open-target.ts"),
+];
+const KEEPS = /\b(?:console|[lL]ogger|\w*Store|(?:local|session)Storage|indexedDB|node:fs)\b/;
+
 describe("the view only reads (SPEC-0004, Safety)", () => {
   const modules = FOLDERS.flatMap(modulesOf);
   const everyModule = modulesOf(SOURCES);
@@ -1393,9 +1471,10 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect(names).toEqual(expect.arrayContaining(modules.map((module) => module.name)));
     expect(names).toEqual(expect.arrayContaining([join("common", "status", "index.ts"), VERSION_MODULE]));
     expect(others).toHaveLength(everyModule.length - 1);
+    // The one line is that of the read of another cluster, which keeps every other rule (SPEC-0023, "Safety").
     expect(
       others.flatMap((module) => writesIn(withoutNoWrites(module)).map((write) => `${module.name}: ${write}`)),
-    ).toEqual([]);
+    ).toEqual([`${OTHER_CLUSTER_MODULE}: a function of the host on any cluster`]);
   });
 
   it("imports no package that could write in its place, in any module (SPEC-0018, G8)", () => {
@@ -1404,7 +1483,7 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect([...new Set(others.flatMap(packagesOf))].sort()).toEqual(PACKAGES);
   });
 
-  it("has in src/main/ the modules of the kubeconfig alone, each with the packages of its list (SPEC-0022)", () => {
+  it("has in src/main/ the modules of the kubeconfig and of the visits alone, each with the packages of its list (SPEC-0022, SPEC-0023)", () => {
     const main = modulesOf(join(SOURCES, "main"));
 
     expect(new Map(main.map((module) => [module.name, packagesOf(module)]))).toEqual(MAIN_PACKAGES);
@@ -1671,8 +1750,17 @@ describe("the Nodes of the management cluster, listed once by one read for one c
     RULES.filter(([, breaks]) => breaks(codeOf(source).replace(/\bfrom\s*["'][^"'\n]*["']/g, ""))).map(
       ([rule]) => rule,
     );
+  // What names a Node and reads none (SPEC-0023, P2, "Going there"): the registration of the section on one, which the
+  // host hands its object, the type of what that section draws, and the way to the details of the host.
+  const NO_READS: ReadonlyMap<string, string> = new Map([
+    [join("renderer", "index.tsx"), "Renderer.K8sApi.detailsFor(Renderer.K8sApi.Node, {"],
+    [join("renderer", "details", "node-panel.tsx"), "KubeObjectDetailsProps<Renderer.K8sApi.Node>"],
+    [join("renderer", "visits", "open-target.ts"), "Renderer.Navigation.showDetails(`/api/v1/nodes/${target.name}`)"],
+  ]);
   const namesOf = (pattern: RegExp) =>
-    modules.filter((module) => pattern.test(codeOf(module.source))).map((module) => module.name);
+    modules
+      .filter(({ name, source }) => pattern.test(codeOf(source).replace(NO_READS.get(name) ?? "", "")))
+      .map((module) => module.name);
 
   it("are listed by a module that keeps the rules of its own", () => {
     expect(brokenBy(modules.find((module) => module.name === NODES_MODULE)?.source ?? "")).toEqual([]);
@@ -1735,6 +1823,96 @@ describe("the Nodes of the management cluster, listed once by one read for one c
     'const { managementNodesRead } = await import("../reads/management-nodes-read");',
   ])("are found asked for by the line %s", (line) => {
     expect(codeOf(line)).toMatch(NODES_READ);
+  });
+});
+
+describe("the read of another cluster and the visits to it (SPEC-0023, Safety)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+  const codeAt = (name: string) => codeOf(modules.find((module) => module.name === name)?.source ?? "");
+
+  it("asks in one module, for one object, by getResource of the host alone", () => {
+    expect(getsOneResource(codeAt(OTHER_CLUSTER_MODULE))).toBe(true);
+  });
+
+  it("asks for the kinds of the list written here, and no other", () => {
+    expect(ASKED_KINDS).toEqual(LISTED_KINDS);
+  });
+
+  it.each([
+    ["const all = await Renderer.K8s.queryAllClusters(query);"],
+    ["await Renderer.K8s.getResource(a, query); await Renderer.K8s.getResource(b, query);"],
+    ["const { getResource } = Renderer.K8s;"],
+    ["await Renderer.K8s.getResource(a, query); const other = Renderer.K8s;"],
+    ["await fetch(address);"],
+  ])("finds more than one GET of one object, or none, in %s", (line) => {
+    expect(getsOneResource(line)).toBe(false);
+  });
+
+  it("connects no cluster in any module", () => {
+    expect(modules.filter((module) => CONNECTS.test(codeOf(module.source))).map((module) => module.name)).toEqual([]);
+  });
+
+  it.each([
+    ["await entity.connect();"],
+    ["entity?.onRun?.(context);"],
+    ["const go = entity.connect;"],
+    ['entity["connect"]();'],
+    ["const { connect } = entity; await connect();"],
+    ["const { spec, onRun: run } = entity;"],
+  ])("finds a cluster connected in %s", (line) => {
+    expect(line).toMatch(CONNECTS);
+  });
+
+  it.each([
+    ["observer.disconnect();"],
+    ["if (isConnected(cluster)) return;"],
+    ["const { connect, choices } = shown;"],
+    ["show({ lines, connect: end });"],
+    ["entry.status === connected;"],
+  ])("finds none connected in %s", (line) => {
+    expect(line).not.toMatch(CONNECTS);
+  });
+
+  it("sends between the frames and main the messages of the table written here, and no other", () => {
+    expect(
+      modules.flatMap((module) => messagesOf(codeOf(module.source)).map((message) => [module.name, ...message])),
+    ).toEqual(expect.arrayContaining(LISTED_MESSAGES.map((message) => [...message])));
+    expect(modules.flatMap((module) => messagesOf(codeOf(module.source)))).toHaveLength(LISTED_MESSAGES.length);
+  });
+
+  it.each([
+    ["this.broadcast(ARRIVE_CHANNEL);", [["broadcast", "ARRIVE_CHANNEL"]]],
+    ["this.broadcast(ARRIVE_CHANNEL, visit);", [["broadcast", "ARRIVE_CHANNEL, visit"]]],
+    ["channel.invoke(TAKE_CHANNEL, cluster);", [["invoke", "TAKE_CHANNEL"]]],
+    ["channel.invoke(channelOf(visit), visit);", [["invoke", "anything"]]],
+    ["const send = channel.invoke;", [["invoke", "anything"]]],
+  ])("reads the message of %s", (line, messages) => {
+    expect(messagesOf(line)).toEqual(messages);
+  });
+
+  it("writes no log and stores nothing in what it adds", () => {
+    expect(VISIT_MODULES.filter((name) => codeAt(name) === "")).toEqual([]);
+    expect(VISIT_MODULES.filter((name) => KEEPS.test(codeAt(name)))).toEqual([]);
+  });
+
+  it("has in that list every module of the folders that are its own", () => {
+    const own = [join("common", "visits", ""), join("renderer", "visits", "")];
+
+    expect(
+      modules
+        .map((module) => module.name)
+        .filter((name) => own.some((folder) => name.startsWith(folder)) && !VISIT_MODULES.includes(name)),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["console.log(visit);"],
+    ["Main.Util.logger.info(visit.cluster);"],
+    ['localStorage.setItem("visit", text);'],
+    ["class Visits extends Common.Store.ExtensionStore<Kept> {}"],
+    ['import { writeFile } from "node:fs/promises";'],
+  ])("finds a log or a store in %s", (line) => {
+    expect(line).toMatch(KEEPS);
   });
 });
 

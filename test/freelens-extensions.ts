@@ -95,11 +95,19 @@ export interface StubAnswer {
   readonly date?: string;
 }
 
-export interface StubClusterInfo {
+// A cluster of the catalog, as `getAllClusters()` gives it: the fields that the extension reads.
+export interface StubCluster {
   readonly id: string;
   readonly name: string;
-  readonly status: string;
+  readonly status: "connecting" | "connected" | "disconnected" | "disconnecting";
   readonly labels: Readonly<Record<string, string>>;
+}
+
+export interface StubResourceQuery {
+  readonly apiVersion: string;
+  readonly kind: string;
+  readonly namespace?: string;
+  readonly name: string;
 }
 
 const FRAME_CLUSTER = { id: "frame-cluster", name: "management" };
@@ -109,11 +117,23 @@ const kubernetesClusterCategory = new EventEmitter();
 export const host = {
   // The cluster of the frame in the catalog.
   activeCluster: FRAME_CLUSTER as { id: string; name: string } | undefined,
-  // Every cluster of the catalog, observable as `getAllClusters()` of the host is (SPEC-0022, H9).
-  clusters: observable.array<StubClusterInfo>([], { deep: false }),
-  // What the frame asks of main, by the channel and its arguments, and the handlers that main declared, by channel.
+  // The clusters of the catalog, observable as `getAllClusters()` of the host is (SPEC-0022, H9; SPEC-0023, H1): a case
+  // sets them with `setClusters`, or changes the array in an action.
+  clusters: observable.array<StubCluster>([], { deep: false }),
+  setClusters(clusters: readonly StubCluster[]) {
+    runInAction(() => host.clusters.replace([...clusters]));
+  },
+  // `Renderer.K8s.getResource`: one GET to any cluster of the catalog by its id (SPEC-0023, H2); null for a 404.
+  getResource: vi.fn<(cluster: string, query: StubResourceQuery) => Promise<unknown>>(),
+  // The channels of the extension, one for main and every frame of a test, as `Ipc` carries them (SPEC-0022, H7): what
+  // main handles, who listens, and every message sent, with its arguments whole.
+  ipc: {
+    handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
+    listeners: new Set<{ readonly channel: string; readonly listener: (event: unknown, ...args: unknown[]) => void }>(),
+    sent: [] as { readonly way: "invoke" | "broadcast"; readonly channel: string; readonly args: readonly unknown[] }[],
+  },
+  // What main answers on a channel that no main of the test handles, by the channel and its arguments.
   invoke: vi.fn<(channel: string, ...args: unknown[]) => Promise<unknown>>(() => Promise.resolve(undefined)),
-  handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
   // The sources of the catalog that main published, by their id, and where it moved the window.
   catalogSources: new Map<string, unknown>(),
   navigateWindow: vi.fn<(url: string) => Promise<void>>(() => Promise.resolve()),
@@ -279,9 +299,14 @@ export const host = {
       host.theme.colors = { ...THEME_COLORS };
     });
     host.activeCluster = FRAME_CLUSTER;
-    runInAction(() => host.clusters.clear());
+    host.setClusters([]);
+    host.getResource.mockReset();
+    // The instances too: a class of `Ipc` may keep a state, which is of one case.
+    StubSingleton.instances.clear();
+    host.ipc.handlers.clear();
+    host.ipc.listeners.clear();
+    host.ipc.sent.length = 0;
     host.invoke.mockReset();
-    host.handlers.clear();
     host.catalogSources.clear();
     host.navigateWindow.mockReset();
     host.confirmDialogs.length = 0;
@@ -1523,7 +1548,7 @@ function Tooltip(props: { targetId: string; visible?: boolean; children?: React.
 // A class of the host with one instance for each class that extends it
 // (freelens:packages/core/src/common/utils/singleton.ts, at v2.2.0).
 class StubSingleton {
-  static readonly instances = new WeakMap<object, unknown>();
+  static readonly instances = new Map<object, unknown>();
 
   static createInstance(...args: unknown[]): unknown {
     if (!StubSingleton.instances.has(this)) {
@@ -1825,6 +1850,50 @@ const PieChart = vi.fn(
     ),
 );
 
+// `Ipc` of the host, a singleton of each class that extends it, whose arguments and answers are copied as Electron
+// copies them (freelens:packages/core/src/extensions/ipc/ipc-registrar.ts:16-33; ipc-renderer.ts; ipc-main.ts). A test
+// file is main and every frame at once: each instance hears every broadcast.
+class StubIpc extends StubSingleton {
+  constructor(readonly extension: unknown) {
+    super();
+  }
+
+  broadcast(channel: string, ...args: unknown[]) {
+    host.ipc.sent.push({ way: "broadcast", channel, args });
+    for (const each of [...host.ipc.listeners]) {
+      if (each.channel === channel) each.listener({}, ...structuredClone(args));
+    }
+  }
+
+  listen(channel: string, listener: (event: unknown, ...args: unknown[]) => void): () => void {
+    const entry = { channel, listener };
+
+    host.ipc.listeners.add(entry);
+    return () => void host.ipc.listeners.delete(entry);
+  }
+}
+
+class StubFrameIpc extends StubIpc {
+  async invoke(channel: string, ...args: unknown[]): Promise<unknown> {
+    const handler = host.ipc.handlers.get(channel);
+
+    host.ipc.sent.push({ way: "invoke", channel, args });
+    if (handler === undefined) return await host.invoke(channel, ...args);
+    return structuredClone(await handler({}, ...structuredClone(args)));
+  }
+}
+
+class StubMainIpc extends StubIpc {
+  handle(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) {
+    host.ipc.handlers.set(channel, handler);
+  }
+}
+
+const catalogClusters = {
+  getAllClusters: (): StubCluster[] => [...host.clusters],
+  getClusterById: (id: string): StubCluster | undefined => host.clusters.find((cluster) => cluster.id === id),
+};
+
 export const Renderer = {
   Component: {
     Badge,
@@ -1925,17 +1994,18 @@ export const Renderer = {
   // The catalog, in the frame of a cluster (SPEC-0018, H10).
   Catalog: {
     getActiveCluster: () => host.activeCluster,
-    getAllClusters: () => [...host.clusters],
+    ...catalogClusters,
   },
-  Ipc: class Ipc extends StubSingleton {
-    invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-      return host.invoke(channel, ...args);
-    }
+  Ipc: StubFrameIpc,
+  K8s: {
+    getResource: (cluster: string, query: StubResourceQuery) => host.getResource(cluster, query),
   },
   K8sApi: {
     KubeJsonApi: { forCluster: clientForCluster },
     getStatusCode,
     LensExtensionKubeObject,
+    // The model of a Node, whose registration takes its version from its base (SPEC-0023, P2).
+    Node: { kind: "Node", apiBase: "/api/v1/nodes", crd: { apiVersions: ["v1"] } },
     KubeEvent,
     // Building an API of the extension's own registers it with the host, unless `autoRegister` is false. As the host
     // builds it, `KubeApi` is a function that returns an object of a class of its own, `StubKubeApi`, so that the
@@ -1977,7 +2047,7 @@ export const Renderer = {
   },
 };
 
-// The API of the main process that the extension uses (SPEC-0022): its lifecycle, its source of the catalog, its channel,
+// The API of the main process that the extension uses (SPEC-0022, SPEC-0023): its lifecycle, its source of the catalog, its channels,
 // the move of the window, the catalog and the client of a cluster, the same as in a frame.
 export const Main = {
   LensExtension: class LensExtension {
@@ -1999,16 +2069,9 @@ export const Main = {
       host.catalogSources.delete(id);
     }
   },
-  Ipc: class Ipc extends StubSingleton {
-    handle(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown): void {
-      host.handlers.set(channel, handler);
-    }
-  },
+  Ipc: StubMainIpc,
   Navigation: { navigate: (url: string) => host.navigateWindow(url) },
-  Catalog: {
-    getAllClusters: () => [...host.clusters],
-    getClusterById: (id: string) => host.clusters.find((cluster) => cluster.id === id),
-  },
+  Catalog: catalogClusters,
   K8sApi: { KubeJsonApi: { forCluster: clientForCluster }, getStatusCode },
 };
 

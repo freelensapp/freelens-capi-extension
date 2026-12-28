@@ -153,6 +153,7 @@ import {
   openMachinePoolsPage,
 } from "./machine-pools-page";
 import { MACHINES_PAGE, machineRows, machinesAddress, openMachinesPage } from "./machines-page";
+import { NODE_DOOR } from "./node-visits-page";
 import { PAUSE_ICON, RESUME_ICON, RESUME_TEXT } from "./pause-checks";
 import {
   PROVIDER_DRAWER,
@@ -2387,6 +2388,10 @@ const PAUSE_CONTROLS = `[data-testid="${PAUSE_ICON}"], [data-testid="${RESUME_IC
 // The icon Delete of a Machine in the title of its drawer, a stop of Tab on or off (SPEC-0021, P1).
 const MACHINE_DELETE_CONTROL = `[data-testid="${MACHINE_DELETE}"]`;
 
+// The button with the name of a Node, in the details of a Machine and of a MachinePool, wherever they are drawn. It says
+// not what it opens, since that may be in another cluster, so the walk never presses it (SPEC-0023, P1).
+const NODE_CONTROL = `[data-testid="${NODE_DOOR}"]`;
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
 // `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
@@ -2427,7 +2432,8 @@ const MACHINE_DELETE_CONTROL = `[data-testid="${MACHINE_DELETE}"]`;
 // stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, and
 // of a Machine, on its page and at its node, the bin of the toolbar, a stop on or off, and in those of a Cluster its
 // icons Pause and Resume, none of which the panel has (SPEC-0026, P1, P2; SPEC-0021, P1; SPEC-0019, P2). The buttons of
-// the section Access of a Cluster are in the three places, stops while they are off too (SPEC-0022, P1, P2).
+// the section Access of a Cluster are in the three places, stops while they are off too (SPEC-0022, P1, P2). And in the
+// details of a Machine and of a MachinePool, in the same places, the button with the name of a Node (SPEC-0023, P1).
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
@@ -2435,15 +2441,15 @@ export function keyboardControlsOf(entry: Entry): string {
     case "cluster-details":
       return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "host-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "node-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
       return '[data-testid="capi-machine-name"] button, [data-testid="capi-machine-cluster-link"], [data-testid="capi-machines-cluster-chip"], [data-testid="capi-machines-owner-chip"], [data-testid="capi-machines-health-check-chip"], [data-testid="capi-machines-drain-rule-chip"]';
     case "machine-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${NODE_CONTROL}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "machine-deployments":
       return '[data-testid="capi-machine-deployment-name"] button, [data-testid="capi-machine-deployment-cluster-link"], [data-testid="capi-machine-deployments-cluster-chip"]';
     case "machine-deployment-details":
@@ -2455,7 +2461,7 @@ export function keyboardControlsOf(entry: Entry): string {
     case "machine-pools":
       return '[data-testid="capi-machine-pool-name"] button, [data-testid="capi-machine-pool-cluster-link"], [data-testid="capi-machine-pools-cluster-chip"]';
     case "machine-pool-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-pool-node-names-copy"], [data-testid="capi-machine-pool-node-names-more"], [data-testid="capi-machine-pool-show-provider-ids"], ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-pool-node-names-copy"], [data-testid="capi-machine-pool-node-names-more"], [data-testid="capi-machine-pool-show-provider-ids"], ${NODE_CONTROL}, ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "control-planes":
       return '[data-testid="capi-control-plane-name"] button, [data-testid="capi-control-plane-cluster-link"], [data-testid="capi-control-planes-cluster-chip"]';
     case "control-plane-details":

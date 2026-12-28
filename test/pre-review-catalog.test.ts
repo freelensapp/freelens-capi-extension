@@ -74,6 +74,7 @@ import {
   registrationProblems,
   SECOND_LAP_FROM,
   SELECTED_NODE,
+  SILENT_VIEWS,
   shotName,
   shotNames,
   statesOpenedBy,
@@ -177,6 +178,7 @@ import {
   poolSectionTestId,
 } from "../integration/__tests__/machine-pools-page";
 import { MACHINE_COLUMNS, MACHINES_PAGE } from "../integration/__tests__/machines-page";
+import { NODE_DOOR, NODE_DOOR_CONNECT, NODE_DOOR_LINE, NODE_PANEL } from "../integration/__tests__/node-visits-page";
 import {
   hostDetailsAddress,
   hostKindOf,
@@ -1256,6 +1258,27 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     expect(registrationProblems(fields, catalog, {})).toEqual([]);
   });
 
+  // The section on a Node of the host, which no cluster of the walk shows (SPEC-0023, P2).
+  const nodePanel = { kubeObjectDetailItems: [{ kind: "Node", apiVersions: ["v1"] }] };
+  const NODE_VIEW = "kubeObjectDetailItems Node v1";
+
+  it("ask no entry of a view listed as silent, which is that of a Node alone, and fail on it when it is not listed", () => {
+    expect(Object.keys(SILENT_VIEWS)).toEqual([NODE_VIEW]);
+    expect(registrationProblems(nodePanel, [], {})).toEqual([]);
+    expect(registrationProblems(nodePanel, [], {}, {})).toEqual([`The registration ${NODE_VIEW} has no entry`]);
+  });
+
+  it("fail on a view that has an entry and is still listed as silent", () => {
+    const entry = {
+      ...panel,
+      view: { field: "kubeObjectDetailItems", kind: "Node", apiVersions: ["v1"] },
+    } as unknown as Entry;
+
+    expect(registrationProblems(nodePanel, [entry], {}, { [NODE_VIEW]: "no Node" })).toEqual([
+      `The registration ${NODE_VIEW} has an entry and is still listed as silent: no Node`,
+    ]);
+  });
+
   it("fail on a view listed as pending that is not registered any longer", () => {
     expect(
       registrationProblems({ clusterPages: [{ id: "clusters" }] }, [page], { "clusterPageMenus gone": "later" }),
@@ -1476,6 +1499,8 @@ describe("the MachinePools in the walk (SPEC-0010, The pass of SPEC-0007)", () =
       "capi-machine-pool-node-names-copy",
       "capi-machine-pool-node-names-more",
       "capi-machine-pool-show-provider-ids",
+      // The button with the name of a Node (SPEC-0023, P1).
+      NODE_DOOR,
       SCALE_BUTTON,
       // Those of its events, which `events-section.tsx` writes, as in the details of every object (SPEC-0017, P4).
       "capi-events-newest-warning",
@@ -1491,6 +1516,16 @@ describe("the MachinePools in the walk (SPEC-0010, The pass of SPEC-0007)", () =
       expect(view, written).toContain(written);
     }
     expect(POOL_NODE_COUNT).toBe('[data-testid="capi-machine-pool-node-count"]');
+  });
+
+  it("read the button of a Node, its line and the section of a Node by the test ids that their views write (SPEC-0023, P1, P2)", () => {
+    const door = readFileSync(join(repository, "src/renderer/details/node-door.tsx"), "utf8");
+    const panel = readFileSync(join(repository, "src/renderer/details/node-panel.tsx"), "utf8");
+
+    expect(door).toContain(`export const NODE_DOOR = "${NODE_DOOR}";`);
+    expect(door).toContain(`export const NODE_DOOR_LINE = "${NODE_DOOR_LINE}";`);
+    expect(door).toContain(`export const NODE_DOOR_CONNECT = "${NODE_DOOR_CONNECT}";`);
+    expect(panel).toContain(`export const NODE_PANEL = "${NODE_PANEL}";`);
   });
 });
 
