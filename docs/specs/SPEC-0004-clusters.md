@@ -3620,3 +3620,38 @@ session of the IP addresses and of the runtime extensions can add 11 minutes at
 worst to the 65.9 counted before it, and took 41 seconds in CI on that day; the
 job holds the 85, the 15 of the tests of the real tier and 35 for the rest
 (SPEC-0015, "Notes and deviations"; TESTING.md, "The workflows").
+
+- **Why a Cluster has no version of a part**, in the tooltip of its Version
+  (P9). It said "not written yet" also of workers, or of a control plane, that
+  are none, where nothing is about to be written. At 0 it says "no Machine
+  reports a version", or "no replica reports a version", by the rule of the
+  kinds with replicas (SPEC-0009, "Notes and deviations"), one function for
+  both, `noVersionReported` of `src/common/views/cluster-cells.ts`. The
+  project leaves the block empty, `workers: {}`, for a Cluster with no worker
+  object, and that of the control plane for one with neither a reference nor a
+  topology and no control plane Machine
+  (cluster-api:core/reconcilers/cluster/cluster_controller_status.go:121-124,
+  182-206 and 208-211 at v1.15.1, the same at v1.14.4): there the empty block
+  says it too, and a missing one still says "not written yet". So does a count
+  past 0 with no versions, as on a Cluster API before v1.14, and not
+  "status.versions is not written", which names a field that a Cluster does not
+  have. The counters of the same empty block read N/A, each with "the Cluster
+  counts none" in the tooltip of its cell, in the list and in the tree, and with
+  "The Cluster counts none" in the details, by the same test of the block; the
+  cell shows no 0, a number that the status does not hold. In a block that holds
+  another counter, one that is missing still says "not written yet". Decided
+  while implementing, under the delegation for M2.
+
+- **The tables of the parts of a Cluster in a narrow drawer** (P17). The drawer
+  itself scrolled sideways for that of the workers, 472 px in a drawer of
+  400 px. Each stands now in the box of the tables of a ClusterClass (SPEC-0012,
+  P16), which scrolls alone under the floor of its table, 448 px, the smallest
+  widths of its columns, and which Tab reaches, one more stop of the details, by
+  the name of its section. The box carries the test id: the host drops that of a
+  `Table`. Decided while implementing, under the delegation for M2.
+- **A value of the details wraps**, a text with a tooltip too, which the host
+  keeps on one line and cuts, in every view of the details by one rule of
+  `cluster-details.module.scss`; a mark, the labels of the host and the cells of
+  the lists keep theirs. Beside plain words in a cell of a table of the details,
+  such a text stood 3 px above them: the rule that levels the values takes the
+  cells of every table of the details too. Decided as the point above.

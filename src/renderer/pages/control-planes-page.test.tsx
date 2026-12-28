@@ -496,7 +496,7 @@ describe("the list layout of the page (SPEC-0011, The page and its sidebar entry
 
     expect(COLUMNS.map(({ id }) => id)).toEqual(titles.map((text) => text.toLowerCase()));
     expect(COLUMNS.map(({ sortBy }) => sortBy)).toEqual(titles.map((text) => text.toLowerCase()));
-    expect(COLUMNS.map((column) => [column.title.type, column.title.props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       titles.map((text) => [
         Renderer.Component.WithTooltip,
         { expandable: false, "data-testid": "capi-control-planes-head", children: text },

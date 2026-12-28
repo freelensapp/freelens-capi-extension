@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -301,7 +303,7 @@ describe("the list layout of the page (SPEC-0013, P1, P9; SPEC-0004, P19)", () =
   it("gets a title for each column in a flat badge of the host, the seven columns of the spec in their order, with no Cluster, no Activity and no Condition, each with a sort of its own", async () => {
     const titles = ["Name", "Namespace", "Behavior", "Order", "Machines", "Pods", "Age"];
 
-    expect(COLUMNS.map((column) => [column.title.type, column.title.props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       titles.map((text) => [
         Renderer.Component.WithTooltip,
         { expandable: false, "data-testid": "capi-machine-drain-rules-head", children: text },
@@ -892,5 +894,13 @@ describe("the details over the list (SPEC-0013, P10; SPEC-0004, P6, P13, P15)", 
       expect(store.loadAll.mock.calls.map(([options]) => options?.namespaces)).toEqual([[NO_STATUS]]);
     }
     expect(rowNames()).toEqual([NO_STATUS]);
+  });
+});
+
+describe("the behavior beside the mark Deleting (kit, Lists)", () => {
+  it("stands at the middle of the line, as the marks of a cell do, so that their words line up", () => {
+    const sheet = readFileSync(join(import.meta.dirname, "machine-drain-rules-page.module.scss"), "utf8");
+
+    expect(/^\.word \{([^}]*)\}/m.exec(sheet)?.[1]).toMatch(/vertical-align: middle;/);
   });
 });

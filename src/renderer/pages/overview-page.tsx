@@ -85,7 +85,7 @@ import {
   PENDING_RANK,
   StatusView,
 } from "./clusters-page-v1beta2";
-import { replaceCount } from "./kind-list";
+import { head as columnHead, replaceCount } from "./kind-list";
 import styles from "./overview-page.module.scss";
 import { PROVIDERS_PAGE } from "./page-ids";
 import {
@@ -171,11 +171,7 @@ export function queueAfterFrame(task: () => void): void {
 }
 
 function head(title: string) {
-  return (
-    <WithTooltip expandable={false} data-testid="capi-overview-head">
-      {title}
-    </WithTooltip>
-  );
+  return columnHead(title, "capi-overview-head");
 }
 
 // The columns of the list (P6).

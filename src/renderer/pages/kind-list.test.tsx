@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,11 +10,13 @@ import { host } from "../../../test/freelens-extensions";
 import { hostObject, serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
+import headStyles from "./column-head.module.scss";
 import {
   ActivityCellView,
   ClusterCellView,
   ClusterChip,
   FilterEmptyWords,
+  head,
   KindChip,
   KindListModel,
   kindAvailabilityWords,
@@ -97,6 +101,36 @@ describe("what a state before the list says (SPEC-0004, P20)", () => {
       });
     },
   );
+});
+
+describe("the title of a column (SPEC-0010, Notes and deviations)", () => {
+  const PAGES = join(import.meta.dirname);
+  const sheet = readFileSync(join(PAGES, "column-head.module.scss"), "utf8");
+
+  it("stands in the box of the view that leaves the arrow of the sort its room, in the column that is sorted alone", () => {
+    render(<>{head("Cluster", "a-head")}</>);
+
+    const badge = screen.getByTestId("a-head");
+
+    expect(badge.textContent).toBe("Cluster");
+    expect(badge.parentElement?.className).toBe(headStyles.title);
+    // The box of the arrow, 21 px that end 10 px before the edge of the cell, less the 8 px of padding of the cell.
+    expect(sheet.replace(/^\/\/.*$/gm, "").trim()).toBe(
+      `:global(.TableCell):has(> :global(.sortIcon.enabled)) .title {\n  margin-right: ${21 + 10 - 8}px;\n}`,
+    );
+  });
+
+  it("is the same in every page with a list: none draws a title of its own", () => {
+    const pages = readdirSync(PAGES).filter((file) => file.endsWith(".tsx") && !file.includes(".test."));
+    const heads = pages.filter((file) => /\bfunction head\(/.test(readFileSync(join(PAGES, file), "utf8")));
+
+    expect(heads.length).toBeGreaterThan(12);
+    for (const file of heads.filter((each) => each !== "kind-list.tsx")) {
+      expect(readFileSync(join(PAGES, file), "utf8"), file).toMatch(
+        /function head\(title: string\) \{\n {2}return columnHead\(title, [^\n]+\);\n\}/,
+      );
+    }
+  });
 });
 
 describe("the reads of the page of a list", () => {

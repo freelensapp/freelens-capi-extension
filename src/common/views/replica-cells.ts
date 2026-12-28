@@ -15,7 +15,7 @@
 // the field that gives the word of the counters of a MachinePool and "set outside Cluster API" do
 // (`machine-pool-cells.ts`).
 
-import { conditionLines, conditionOf, countIn, headlineOf, healthCell } from "./cluster-cells";
+import { conditionLines, conditionOf, countIn, headlineOf, healthCell, noVersionReported } from "./cluster-cells";
 import { noBasisWords } from "./cluster-details";
 import { clusterLinkWords } from "./machine-cells";
 import { annotationOf, countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
@@ -307,15 +307,12 @@ export interface ObjectVersions {
 }
 
 // Why no version is reported (SPEC-0009, "Notes and deviations"), told by Current, `status.replicas`: not written yet
-// while the project has written no Current; at 0, that nothing of what the counters count reports one, since the project
-// computes no version from no Machine (internal/util/version/version.go:65-68); past 0, that the field is not written,
-// and never that no Machine reports one, since before Cluster API v1.14 the status has no such field. The list of the
-// control planes says it by the same rule (SPEC-0011, "Notes and deviations").
+// while the project has written no Current; at 0, that nothing of what the counters count reports one
+// (`noVersionReported`); past 0, that the field is not written, and never that no Machine reports one, since before
+// Cluster API v1.14 the status has no such field. The list of the control planes says it by the same rule (SPEC-0011,
+// "Notes and deviations").
 export function noVersionWords(object: KubeObjectData, word: CountersWord): string {
-  const current = countOf(fieldsOf(object.status)?.replicas);
-
-  if (current === undefined) return REPLICA_WORDS.notWritten;
-  return current === 0 ? REPLICA_WORDS.noVersion[word] : REPLICA_WORDS.versionsNotWritten;
+  return noVersionReported(countOf(fieldsOf(object.status)?.replicas), word, REPLICA_WORDS.versionsNotWritten);
 }
 
 // The versions of an object that gives its Machines a template, `spec.template`, which holds the version wanted.

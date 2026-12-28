@@ -323,20 +323,22 @@ describe("the details of each check of health-check-states (P6)", () => {
 });
 
 describe("the details of the checks of every set", () => {
-  it("read in the tree as on the page", () => {
-    let read = 0;
+  // A case for each set, since each check reads its set twice and all of them together go over the time of a case on a
+  // machine that is loaded.
+  const checksOf = (state: string) => ofKind(fixtureSet(state), "MachineHealthCheck");
+  const WITH_CHECKS = STATES.filter((state) => checksOf(state).length > 0);
 
-    for (const state of STATES) {
-      for (const { metadata } of ofKind(fixtureSet(state), "MachineHealthCheck")) {
-        const options = { state };
+  it("are those of more sets than health-check-states", () => {
+    expect(WITH_CHECKS).toContain(SET);
+    expect(WITH_CHECKS.length).toBeGreaterThan(9);
+  });
 
-        expect(inTree(metadata.name ?? "", options), `${state} ${metadata.name}`).toEqual(
-          onPage(metadata.name ?? "", options),
-        );
-        read++;
-      }
+  it.each(WITH_CHECKS)("read in the tree as on the page, in %s", (state) => {
+    for (const { metadata } of checksOf(state)) {
+      const name = metadata.name ?? "";
+
+      expect(inTree(name, { state }), name).toEqual(onPage(name, { state }));
     }
-    expect(read).toBeGreaterThan(9);
   });
 });
 

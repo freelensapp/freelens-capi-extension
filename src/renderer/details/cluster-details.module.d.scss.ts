@@ -20,9 +20,12 @@ declare const classNames: {
   readonly health: "health";
   readonly activity: "activity";
   readonly replicas: "replicas";
+  readonly parts: "parts";
+  readonly handlers: "handlers";
   readonly whole: "whole";
   readonly caption: "caption";
   readonly topologyParts: "topologyParts";
+  readonly upgradedParts: "upgradedParts";
   readonly topologyPart: "topologyPart";
   readonly partClass: "partClass";
   readonly partReplicas: "partReplicas";

@@ -44,8 +44,9 @@ import { ConditionsView, Pending, Section, TextButton, ViewState, viewHostOf } f
 import { ObjectEvents } from "./events-section";
 import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
-import { CopyButton, KeptAt, MetadataView, Refusal, selectContent, TableBox, useClock } from "./reference-sections";
+import { CopyButton, KeptAt, MetadataView, Refusal, selectContent, useClock } from "./reference-sections";
 import { Words } from "./replica-sections";
+import { TableBox } from "./table-box";
 
 import type { ReactElement } from "react";
 
@@ -221,7 +222,7 @@ function HandlersSection({ handlers: { rows, none, lastDiscovery } }: { handlers
       )}
       {none === undefined ? (
         <TableBox label="Handlers" testIds={TEST_IDS}>
-          <Table className={styles.table} scrollable={false}>
+          <Table className={`${styles.table} ${styles.handlers}`} scrollable={false}>
             <TableHead flat sticky={false}>
               <TableCell className={styles.partName}>Name</TableCell>
               <TableCell className={styles.partName}>Hook</TableCell>

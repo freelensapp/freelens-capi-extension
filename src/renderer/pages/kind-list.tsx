@@ -43,6 +43,7 @@ import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey } from "../reads/page-reads";
 import { storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead } from "../reads/providers-read";
+import headStyles from "./column-head.module.scss";
 import chipStyles from "./filter-chip.module.scss";
 
 import type { ReactElement, ReactNode } from "react";
@@ -67,12 +68,16 @@ const {
 export const SEARCH = 'input[placeholder^="Search"]';
 
 // The title of a column, in a flat badge of the host that never expands, as the content of a cell is: a title that its
-// column does not hold is cut by the badge with an ellipsis, and the tooltip of the badge carries it whole.
+// column does not hold is cut by the badge with an ellipsis, and the tooltip of the badge carries it whole. The badge
+// is in a box of the view, since the host gives it no class: the box leaves the arrow of the sort its room in the
+// column that is sorted (`column-head.module.scss`).
 export function head(title: string, testId: string) {
   return (
-    <WithTooltip expandable={false} data-testid={testId}>
-      {title}
-    </WithTooltip>
+    <div className={headStyles.title}>
+      <WithTooltip expandable={false} data-testid={testId}>
+        {title}
+      </WithTooltip>
+    </div>
   );
 }
 
@@ -332,8 +337,8 @@ export class KindListModel<Kind extends HostObject> {
   readonly store: PageStore;
   readonly key: string;
   #index: { readonly reads: ReadsState; readonly versions: string; readonly index: ContextIndex } | undefined;
-  // The rows that the list shows, those that the filter by Cluster keeps, which the header of the list counts
-  // (SPEC-0008, P2).
+  // The rows that the list shows, those that the filters of its page keep, by Cluster, by owner or by what else the
+  // page filters, which the header of the list counts (SPEC-0008, P2; SPEC-0009, P10).
   readonly #rows: { count: number };
 
   // The objects of the namespaces that the page has loaded: the rows of the list (SPEC-0004, P19).

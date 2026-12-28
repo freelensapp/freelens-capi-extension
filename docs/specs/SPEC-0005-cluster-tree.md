@@ -4303,3 +4303,8 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     function of SPEC-0014, P10 alone, `kubeadmConfigSummaryOf`, which gives
     numbers, booleans and words of a closed set and no text that it read. The
     lists of the tree do not change, nor does what they return.
+- **Why a virtual node has no version** (P9): Workers and Control plane take the
+  rule of the list (SPEC-0004, "Notes and deviations"), as a sentence: "No
+  Machine reports a version." where there are none, and "Not written yet." while
+  the Cluster does not hold their count, or holds one past 0 and no versions.
+  Decided while implementing, under the delegation for M2.

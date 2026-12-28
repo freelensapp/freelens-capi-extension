@@ -687,6 +687,20 @@ describe("the control plane and the infrastructure (SPEC-0004, The details, 2 an
     expect(within(plane).queryByTestId("capi-details-versions")).toBeNull();
   });
 
+  it("says of the counters of the workers of a Cluster with none that the Cluster counts none, and not that they are not written yet (SPEC-0004, Notes and deviations)", () => {
+    const objects = objectsOfStates(["control-plane-single"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(
+      valueOf(within(screen.getByTestId("capi-details-section-workers")).getByTestId("capi-details-counters")),
+    ).toBe(
+      ["desired", "current", "ready", "available", "up to date"]
+        .map((label) => `N/A ${label}The Cluster counts none`)
+        .join(", "),
+    );
+  });
+
   it("keeps the heading Machines of the counters of a KubeadmControlPlane (SPEC-0028, P10)", () => {
     const objects = objectsOfStates(["healthy"]);
 
@@ -717,6 +731,28 @@ describe("the control plane and the infrastructure (SPEC-0004, The details, 2 an
         .getAllByTestId("capi-details-control-plane-reference-activity")
         .map((mark) => mark.getAttribute("data-word")),
     ).toEqual(["Provisioning", "Upgrading", "Rolling out", "Scaling down"]);
+  });
+
+  // The host drops the test id of a table, and the drawer itself scrolled sideways for the tables.
+  it("draws each table of its parts in a box that the keyboard reaches, named by its section, which scrolls in the place of the drawer (SPEC-0004, Notes and deviations)", () => {
+    const noReference = variantOf("without-topology", (cluster) => {
+      delete cluster.spec.controlPlaneRef;
+    });
+    const healthy = objectsOfStates(["healthy"]);
+
+    for (const [objects, testId, label] of [
+      [noReference, "capi-details-control-plane-machines", "Control plane"],
+      [healthy, "capi-details-workers", "Workers"],
+      [healthy, "capi-details-topology-parts", "Parts"],
+    ] as const) {
+      viewOf(sourceOf(objects), clusterOf(objects));
+
+      const box = screen.getByTestId(testId);
+
+      expect([box.className, box.getAttribute("aria-label"), box.tabIndex]).toEqual([styles.tableBox, label, 0]);
+      expect([...box.children].map((child) => child.hasAttribute("data-host-table"))).toEqual([true]);
+      cleanup();
+    }
   });
 
   it("shows the control plane Machines of a Cluster that names no control plane as its rows (SPEC-0001, R3.7)", () => {
@@ -2207,7 +2243,7 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
     expect(screen.getByTestId("capi-details-topology-upgrade-mark").getAttribute("data-state")).toBe("Blocked");
   });
 
-  it("brings the rows of an upgrade, with the stage and the state, when the Cluster changes, and takes them away again", () => {
+  it("brings the rows of an upgrade, with the stage, the state and the floor of a table that holds them, when the Cluster changes, and takes them away again", () => {
     const planned = variantOf("healthy", (cluster) => {
       cluster.metadata.resourceVersion = "2";
       cluster.status.workers = { ...cluster.status.workers, upgradePlan: [{ version: "v1.38.0" }] };
@@ -2223,9 +2259,13 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
       />
     );
     const { rerender } = render(at(objects));
+    // The classes of the view on the table, after that of the host.
+    const tableClasses = () =>
+      [...screen.getByTestId("capi-details-topology-parts").children[0].classList].filter((each) => each !== "Table");
 
     expect(screen.queryByTestId("capi-details-topology-upgrade")).toBeNull();
     expect(columns()).toHaveLength(4);
+    expect(tableClasses()).toEqual([styles.topologyParts]);
 
     rerender(at(planned));
     // The view derives no activity: the model gives none for this Cluster (P12).
@@ -2235,11 +2275,13 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
     expect(screen.queryByTestId("capi-details-topology-step")).toBeNull();
     expect(screen.queryByTestId("capi-details-topology-concurrency")).toBeNull();
     expect(columns()).toHaveLength(6);
+    expect(tableClasses()).toEqual([styles.topologyParts, styles.upgradedParts]);
     expect(eachPart("capi-details-topology-part-stage")).toEqual(["done", "done"]);
 
     rerender(at(objects));
     expect(screen.queryByTestId("capi-details-topology-upgrade")).toBeNull();
     expect(columns()).toHaveLength(4);
+    expect(tableClasses()).toEqual([styles.topologyParts]);
   });
 
   it.each([

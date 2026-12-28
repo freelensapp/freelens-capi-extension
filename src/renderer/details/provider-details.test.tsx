@@ -152,7 +152,7 @@ const parts = (id: string) => screen.queryAllByTestId(`capi-provider-details-${i
 const titles = () => [...document.querySelectorAll("h6")].map((title) => title.textContent);
 const cellsOf = (row: HTMLElement) => [...row.querySelectorAll(".TableCell")].map((cell) => cell.textContent);
 const headsOf = (id: string) =>
-  [...(part(`${id}-table`).querySelectorAll(".TableHead .TableCell") ?? [])].map((cell) => cell.textContent);
+  [...(part(`${id}-table-box`).querySelectorAll(".TableHead .TableCell") ?? [])].map((cell) => cell.textContent);
 const opensOf = (element: Element) =>
   [...element.querySelectorAll("[data-capi-opens]")].map((each) => each.getAttribute("data-capi-opens"));
 const rowsOfInstall = () =>
@@ -235,7 +235,7 @@ describe("Controller (SPEC-0016, The details, 2; P10)", () => {
     const { show } = drawn(rowOf({ deployments: source("deployments", []), operators: [operator()] }));
 
     expect(part("deployments-none").textContent).toBe("No Deployment of this provider was read.");
-    expect(parts("deployments-table")).toEqual([]);
+    expect(parts("deployments-table-box")).toEqual([]);
 
     show(rowOf({ deployments: source("deployments", [], { state: "held", failures: [REFUSAL] }) }));
     expect(part("deployments-none").textContent).not.toBe("");

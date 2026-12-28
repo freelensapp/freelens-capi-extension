@@ -1,0 +1,12 @@
+// The title of a column of a list, in one stylesheet for every page that has a list (`head` of `kind-list.tsx`). The
+// view authors no color.
+//
+// The host draws the arrow of the sort over the end of the head cell of its column, out of the flow, in a box of 21 px
+// that ends 10 px before the edge of the cell, which has 8 px of padding there (freelens:table-cell.scss:80-90 and
+// icon.scss:8 at v2.2.0). In the column that is sorted the title leaves the box its room, 23 px of the content of the
+// cell, and the badge cuts what is left with its ellipsis before the arrow. No width of a column changes. Under the
+// pointer the host draws the arrow over the title of a column that is not sorted too, a hint that goes with the
+// pointer: that title keeps the whole width.
+:global(.TableCell):has(> :global(.sortIcon.enabled)) .title {
+  margin-right: 23px;
+}

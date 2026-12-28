@@ -273,9 +273,24 @@ describe("the values of the details", () => {
   it("line a text with a tooltip up with the text beside it, at the middle of the line", () => {
     const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
 
-    expect(declarationsOf(details, ".details :global(.DrawerItem) > :global(.value) div")).toBe(
-      "vertical-align: middle;",
-    );
+    expect(
+      declarationsOf(details, ".details :global(.DrawerItem) > :global(.value) div,\n.details :global(.TableCell) div"),
+    ).toBe("vertical-align: middle;");
+    // The rule of the tables is one: no table has its own.
+    expect(details.split("vertical-align:")).toHaveLength(3);
+  });
+
+  // The selector has five classes, one of the host among them, and an element, more than the three classes of the rule
+  // of the host that keeps such a text on one line. `replica-sections.test.tsx` says which elements it takes.
+  it("wrap a text with a tooltip, which the host keeps on one line", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+
+    expect(
+      declarationsOf(
+        details,
+        ".details :global(.DrawerItem):not(:global(.labelsOnly)) > :global(.value) div:not([data-tone])",
+      ),
+    ).toBe("white-space: normal;");
   });
 });
 
@@ -283,14 +298,18 @@ describe("the table of the parts in the details (SPEC-0004, P17)", () => {
   const table = blockOf(readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8"), ".table");
   const view = readFileSync(join(RENDERER, "details", "cluster-details-v1beta2.tsx"), "utf8");
   // The classes of the cells of its head, one for each column, in the order in which the view draws them.
-  const head = /className=\{styles\.table\}[\s\S]*?<TableHead[^>]*>([\s\S]*?)<\/TableHead>/.exec(view)?.[1] ?? "";
+  const head = /\$\{styles\.parts\}[\s\S]*?<TableHead[^>]*>([\s\S]*?)<\/TableHead>/.exec(view)?.[1] ?? "";
   const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
   // The flex of a column, from the rule that names the class of the table, that of the cell of the host and its own.
   const flexOf = (name: string) => {
     const flex = /flex: ([\d.]+) ([\d.]+) ([\d.]+em);/.exec(declarationsOf(table, `:global(.TableCell).${name}`));
 
     if (flex === null) throw new Error(`No width of the column ${name} that outweighs the one of the host`);
-    return { shrink: Number(flex[2]), basis: flex[3] };
+
+    const minWidth = /min-width: ([\d.]+em);/.exec(declarationsOf(table, `:global(.TableCell).${name}`))?.[1];
+
+    // A column that never shrinks is as narrow as its room.
+    return { shrink: Number(flex[2]), basis: flex[3], minWidth: minWidth ?? flex[3] };
   };
 
   // The host gives every cell of a table one width, `.Table.autoSize .TableCell` (freelens:table.scss:10-14 at v2.2.0),
@@ -309,6 +328,14 @@ describe("the table of the parts in the details (SPEC-0004, P17)", () => {
     expect(room.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(660);
   });
 
+  // Under it the box of the table scrolls, and not the drawer (SPEC-0004, "Notes and deviations").
+  it("has as its floor the smallest widths of its columns", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+    const floor = /^min-width: ([\d.]+em);$/.exec(declarationsOf(details, ".table.parts"))?.[1];
+
+    expect(drawn.reduce((sum, name) => sum + smallestOf(flexOf(name)), 0)).toBe(pixelsOf(floor));
+  });
+
   // The gap of the marks and the margin that a mark takes after another in a cell of one line add up, and the margin
   // alone indents the first mark of a second line.
   it("parts its marks by their gap alone, those of a second line in line with those of the first", () => {
@@ -324,6 +351,46 @@ describe("the table of the parts in the details (SPEC-0004, P17)", () => {
 
   it("wraps a name that its column does not hold, in the place of a cut", () => {
     expect(declarationsOf(table, "> div")).toBe("white-space: normal; word-break: normal; overflow-wrap: anywhere;");
+  });
+});
+
+describe("the table of the parts of a topology in the details (SPEC-0012, P11, P12)", () => {
+  const css = blockOf(readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8"), ".topologyParts");
+  const view = readFileSync(join(RENDERER, "details", "cluster-details-v1beta2.tsx"), "utf8");
+  // The classes of the cells of its head, in the order in which the view draws them, the last two while an upgrade is
+  // on.
+  const head = /styles\.topologyParts\}[\s\S]*?<TableHead[^>]*>([\s\S]*?)<\/TableHead>/.exec(view)?.[1] ?? "";
+  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+  const smallest = (name: string) => {
+    const body = declarationsOf(css, `:global(.TableCell).${name}`);
+    const flex = /flex: [\d.]+ ([\d.]+) ([\d.]+em);/.exec(body);
+
+    if (flex === null) throw new Error(`No width of the column ${name}`);
+    return smallestOf({
+      shrink: Number(flex[1]),
+      basis: flex[2],
+      minWidth: /min-width: ([\d.]+em);/.exec(body)?.[1] ?? flex[2],
+    });
+  };
+  const sumOf = (names: readonly string[]) => names.reduce((sum, name) => sum + smallest(name), 0);
+
+  it("has as its floor the smallest widths of its columns, with those of an upgrade while one is on", () => {
+    expect(drawn).toEqual(["topologyPart", "partClass", "partReplicas", "partVersions", "partStage", "partState"]);
+    expect(sumOf(drawn.slice(0, 4))).toBe(pixelsOf(/^\s*min-width: ([\d.]+em);/.exec(css)?.[1]));
+    expect(sumOf(drawn)).toBe(pixelsOf(/^min-width: ([\d.]+em);$/.exec(declarationsOf(css, "&.upgradedParts"))?.[1]));
+  });
+});
+
+describe("the table of the handlers of an ExtensionConfig in the details (SPEC-0015, P11)", () => {
+  // The host breaks the words of a cell anywhere (`word-break: break-all`, table-cell.scss).
+  it("breaks a name where the view puts a chance to, and inside a word only when the column does not hold the word", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+    const view = readFileSync(join(RENDERER, "details", "extension-config-details.tsx"), "utf8");
+
+    expect(view).toContain("<Table className={`${styles.table} ${styles.handlers}`} scrollable={false}>");
+    expect(declarationsOf(details, ".table.handlers :global(.TableCell)")).toBe(
+      "word-break: normal; overflow-wrap: anywhere;",
+    );
   });
 });
 
@@ -1164,9 +1231,5 @@ describe("the table of the Clusters of a ClusterResourceSet in the details (SPEC
 
   it("gives the resources of a Cluster the whole row", () => {
     expect(declarationsOf(css, ":global(.TableCell).setResources")).toContain("flex: 1 1 100%;");
-  });
-
-  it("keeps the state and the age of a resource level with its name", () => {
-    expect(declarationsOf(css, ":global(.TableCell).setResources .whole > div")).toContain("vertical-align: middle;");
   });
 });

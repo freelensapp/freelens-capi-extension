@@ -29,9 +29,10 @@ import styles from "./cluster-details.module.scss";
 import { ConditionsView, Pending, Section, TextButton, viewHostOf } from "./cluster-details-v1beta2";
 import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
-import { Age, Disclosure, DoorButton, NO_CLUSTER, TableBox, useClock } from "./reference-sections";
+import { Age, Disclosure, DoorButton, NO_CLUSTER, useClock } from "./reference-sections";
 import { replicaViewsOf } from "./replica-details";
 import { Words } from "./replica-sections";
+import { TableBox } from "./table-box";
 
 import type { ReactElement } from "react";
 

@@ -65,8 +65,9 @@ import { ConditionsView, Pending, Section, TextButton, ViewState, viewHostOf } f
 import { ObjectEvents } from "./events-section";
 import { NO_LINKS } from "./kind-details-drawer";
 import { NodeStatusView } from "./node-status";
-import { duration, MetadataView, TableBox, useClock } from "./reference-sections";
+import { duration, MetadataView, useClock } from "./reference-sections";
 import { TemplateRowsView, Words } from "./replica-sections";
+import { TableBox } from "./table-box";
 import { TemplateButton, templateDoorOf } from "./template-door";
 
 import type { ReactElement, ReactNode } from "react";

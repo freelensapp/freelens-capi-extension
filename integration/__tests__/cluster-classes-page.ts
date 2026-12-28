@@ -291,6 +291,8 @@ export interface ReadTableBoxes {
   // of the host are left out: the names of the managed fields of an object do not wrap, and a narrow drawer scrolls to
   // show them.
   readonly drawerScrolls: boolean;
+  // What makes it scroll, where it does: each element that reaches past the drawer, with its box (`widerThanDrawer`).
+  readonly pastDrawer?: readonly string[];
   // The titles of the columns with a cell whose text is cut, its title among them, and whether a line of Applies to shows
   // its `apiVersion`, the one part that leaves a line: the rest of it wraps.
   readonly cut: readonly string[];
@@ -329,9 +331,55 @@ export function drawersScrollAround(boxes: readonly Element[]): boolean[] {
   });
 }
 
+/**
+ * What makes the drawer around a view scroll sideways, for the failure of the check that it never does
+ * (`drawersScrollAround`): each element that reaches past what the drawer shows and that no box between the two holds,
+ * by its tag, its test id or its classes and its first words, with the two sides of its box from the left of the drawer
+ * and how far it reaches past it. An element inside another that does is left out, and the farthest come first, three
+ * at most. It runs in the frame, where its text goes alone: it names nothing of this module.
+ */
+export function widerThanDrawer(view: Element): string[] {
+  const drawer = view.closest(".Drawer");
+  const scroller = (drawer === null ? [] : [drawer, ...drawer.querySelectorAll("*")]).find(
+    (each) =>
+      each.contains(view) &&
+      each.scrollWidth > each.clientWidth + 1 &&
+      ["auto", "scroll"].includes(getComputedStyle(each).overflowX),
+  );
+
+  if (scroller === undefined) return [];
+
+  const left = scroller.getBoundingClientRect().left + scroller.clientLeft - scroller.scrollLeft;
+  const held = (element: Element) => {
+    for (let each = element.parentElement; each !== null && each !== scroller; each = each.parentElement) {
+      if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(each).overflowX)) return true;
+      if (each.getAttribute("data-testid") === "capi-details-section-metadata") return true;
+    }
+    return false;
+  };
+  const past = [...scroller.querySelectorAll("*")].filter(
+    (each) => each.getBoundingClientRect().right > left + scroller.clientWidth + 1 && !held(each),
+  );
+
+  return past
+    .filter((each) => !past.some((other) => other !== each && other.contains(each)))
+    .map((each) => ({ each, box: each.getBoundingClientRect() }))
+    .sort((one, other) => other.box.right - one.box.right)
+    .slice(0, 3)
+    .map(({ each, box }) => {
+      const testId = each.getAttribute("data-testid");
+      const classes = [...each.classList].map((name) => `.${name}`).join("");
+      const words = (each.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      const [from, to] = [box.left - left, box.right - left].map(Math.round);
+
+      return `${each.tagName.toLowerCase()}${testId === null ? classes : `[${testId}]`} "${words}" from ${from} to ${to} px, ${Math.round(box.right - left - scroller.clientWidth)} px past it`;
+    });
+}
+
 /** The boxes of the tables of the details of a class, as they are at the width that the drawer has. */
 export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
   const drawers = await view.locator(TABLE_BOX).evaluateAll(drawersScrollAround);
+  const pastDrawer = drawers.includes(true) ? await view.evaluate(widerThanDrawer) : [];
   const read = await view.locator(TABLE_BOX).evaluateAll((boxes) =>
     boxes.map((box) => {
       const words = (element: Element | undefined) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -367,5 +415,9 @@ export async function readTableBoxes(view: Locator): Promise<ReadTableBoxes[]> {
     }),
   );
 
-  return read.map((box, index) => ({ ...box, drawerScrolls: drawers[index] ?? false }));
+  return read.map((box, index) => {
+    const drawerScrolls = drawers[index] ?? false;
+
+    return { ...box, drawerScrolls, ...(drawerScrolls ? { pastDrawer } : {}) };
+  });
 }

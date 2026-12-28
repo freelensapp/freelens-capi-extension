@@ -28,7 +28,8 @@ import { providerDeploymentLink } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ConditionsView, ConditionValue, Pending, Section, Since, TextButton } from "./cluster-details-v1beta2";
 import { NO_LINKS } from "./kind-details-drawer";
-import { CopyButton, selectContent, TableBox } from "./reference-sections";
+import { CopyButton, selectContent } from "./reference-sections";
+import { TableBox } from "./table-box";
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -157,11 +158,7 @@ function SectionTable({
 }) {
   return (
     <TableBox label={label} testIds={testId}>
-      <Table
-        className={[styles.table, styles.providerRows, className].filter(Boolean).join(" ")}
-        scrollable={false}
-        data-testid={`${testId}-table`}
-      >
+      <Table className={[styles.table, styles.providerRows, className].filter(Boolean).join(" ")} scrollable={false}>
         <TableHead flat sticky={false}>
           {columns.map(({ title, className: column }) => (
             <TableCell key={title} className={column}>

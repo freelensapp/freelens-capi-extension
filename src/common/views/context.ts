@@ -164,8 +164,9 @@ export interface PoolKindObjects extends KindObjects {
 
 export interface ContextObjects {
   readonly reads: ReadsState;
-  // The Clusters, which the model of a Machine takes as its `cluster` (SPEC-0003, "What it takes and returns";
-  // SPEC-0008, "The reads"): the page of the Machines gives them, the page of the Clusters, which is their list, none.
+  // The Clusters, which the model of a Machine, of a MachineDeployment, of a MachineSet and of a MachinePool, among
+  // others, takes as its `cluster` (SPEC-0003, "What it takes and returns"; SPEC-0008, "The reads"): the page of each
+  // kind of a Cluster gives them, the page of the Clusters, which is their list, none.
   readonly clusters?: KindObjects<ClusterObject>;
   readonly machines: KindObjects<MachineObject>;
   readonly machineSets: KindObjects<MachineSetObject>;

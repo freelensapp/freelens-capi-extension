@@ -780,6 +780,18 @@ describe("Machines (The details, 6; P9)", () => {
   };
   const COPY = "Its ready and available counters copy the count of its provider, whatever the readiness of its Nodes.";
 
+  it("says that it is not known whether the provider keeps any while its infrastructure pool has no status, and that the field is not written yet", () => {
+    const details = onPage(setOf(NO_STATUS));
+
+    expect(noneOf(details)).toEqual({
+      state: "none",
+      sentence: "None found. Whether its provider keeps Machines is not known.",
+      tooltip: [],
+      why: "The field status.infrastructureMachineKind is not written yet.",
+    });
+    expect(details.replicas.readyNodes).toBeUndefined();
+  });
+
   it("says that the provider keeps none, with what follows for its counters and its health", () => {
     expect(noneOf(onPage(setOf(WITHOUT_MACHINES)))).toEqual({
       state: "none",

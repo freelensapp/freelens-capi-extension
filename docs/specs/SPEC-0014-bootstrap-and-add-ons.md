@@ -980,7 +980,9 @@ Decided while implementing the third pull request, under the delegation for M2:
   2.2.0 on a cluster made for it. In the table of the Clusters the state and the
   age of a resource stood 3 px above its name: each is a box of the line that
   cuts what overflows, which stands on the baseline by its bottom edge, and the
-  rule that levels the values of the details does not reach the cell of a table.
+  rule that levels the values of the details did not reach the cell of a table;
+  it does since the small corrections at the end of M2 (SPEC-0004, "Notes and
+  deviations").
   And case 50 counted the lists of the kinds of the operator, which the read of
   the providers takes over the whole cluster.
 - **What was run and what was not.** On that cluster the 9 cases of the session

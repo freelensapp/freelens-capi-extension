@@ -13,6 +13,7 @@ import {
   infrastructurePoolReads,
   machineKindOf,
   nodesCell,
+  noMachinesWords,
   PoolSearchLists,
   poolActivityCell,
   readyNodesRow,
@@ -165,6 +166,7 @@ const KIND: MachineKindAnswer = { answer: "kind", kind: "DevMachine" };
 const NONE: MachineKindAnswer = { answer: "none" };
 const PENDING: MachineKindAnswer = { answer: "pending" };
 const WRONG_TYPE: MachineKindAnswer = { answer: "not-known", cause: "wrong-type" };
+const UNWRITTEN: MachineKindAnswer = { answer: "not-known", cause: "not-written" };
 const REFUSED = 'devmachinepools.infrastructure.cluster.x-k8s.io is forbidden: User "u" cannot list the resource.';
 const NOT_FOUND = "No DevMachinePool named pool in the namespace default, which was read.";
 const DEFINITION_REFUSED = "Its definition could not be read: customresourcedefinitions is forbidden.";
@@ -196,7 +198,11 @@ describe("the field of P6, status.infrastructureMachineKind of the infrastructur
     expect(machineKindOf(infrastructureOf(WITHOUT_MACHINES))).toEqual(NONE);
     expect(machineKindOf(infrastructure({ infrastructureMachineKind: "" }))).toEqual(NONE);
     expect(machineKindOf(infrastructure({}))).toEqual(NONE);
-    expect(machineKindOf(infrastructure(undefined))).toEqual(NONE);
+  });
+
+  it("answers not known, its status not written, for an infrastructure pool with no status at all, as the DevMachinePool of no-status, and never none", () => {
+    expect(machineKindOf(infrastructureOf(NO_STATUS))).toEqual(UNWRITTEN);
+    expect(machineKindOf(infrastructure(undefined))).toEqual(UNWRITTEN);
   });
 
   it("answers not known for a value of a type that is not text, never a kind and never none", () => {
@@ -215,6 +221,7 @@ describe("the field of P6, status.infrastructureMachineKind of the infrastructur
     expect(countersWordOf(NONE)).toBe("replicas");
     expect(countersWordOf(notRead(NOT_FOUND))).toBe("replicas");
     expect(countersWordOf(WRONG_TYPE)).toBe("replicas");
+    expect(countersWordOf(UNWRITTEN)).toBe("replicas");
     expect(countersWordOf(PENDING)).toBe("pending");
   });
 });
@@ -451,6 +458,21 @@ describe("the Replicas cell (The list, Replicas; P4)", () => {
       "The infrastructure pool tells what these counters count.",
     ]);
     expect(cell.line.join(" ")).not.toMatch(/cop(?:y|ies)|Not read/);
+  });
+
+  it("words them replicas for an infrastructure pool with no status, says that the field is not written yet, in its line and in the note of the Condition, and shows no row of ready Nodes", () => {
+    const cell = replicasCell(rowOf(NO_STATUS), UNWRITTEN);
+
+    expect(cell.word).toBe("replicas");
+    expect(cell.line).toEqual([
+      "The field status.infrastructureMachineKind is not written yet.",
+      "The infrastructure pool tells what these counters count.",
+    ]);
+    expect(cell.readyNodes).toBeUndefined();
+    expect(noMachinesWords(UNWRITTEN)).toEqual([
+      "This MachinePool has no Machines.",
+      "The field status.infrastructureMachineKind is not written yet.",
+    ]);
   });
 
   it("gives no word and no line while the read is pending, never Not read., and the numbers show", () => {

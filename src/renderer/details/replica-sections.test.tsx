@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Renderer } from "@freelensapp/extensions";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { templateFieldsOf, templateRows } from "../../common/views/replica-sections";
+import { MarkView } from "../components/marks";
+import styles from "./cluster-details.module.scss";
 import {
   MachineCountsView,
   ReplicasSectionView,
@@ -10,6 +15,7 @@ import {
   TemplateSectionView,
   TopologyItem,
   VersionsSectionView,
+  Words,
 } from "./replica-sections";
 
 import type { MachineCounts } from "../../common/views/machine-counts";
@@ -34,6 +40,38 @@ function rowsOf(element: Element): string[] {
       `${row.querySelector("[data-drawer-item-name]")?.textContent}: ${row.querySelector(".value")?.textContent}`,
   );
 }
+
+describe("a text with a tooltip in the details", () => {
+  const { DrawerItem, Table, TableCell, TableRow } = Renderer.Component;
+  // The selector of the rule of the stylesheet that makes a value wrap, as the page has it.
+  const sheet = readFileSync(join(process.cwd(), "src", "renderer", "details", "cluster-details.module.scss"), "utf8");
+  const wraps = (/^(\.details .*) \{\n  white-space: normal;/m.exec(sheet)?.[1] ?? "")
+    .replace(/:global\(([^)]*)\)/g, "$1")
+    .replace(".details", `.${styles.details}`);
+
+  it("wraps in a value, where the host cuts it, and a mark, a label of the host and a cell of a table keep their line", () => {
+    render(
+      <div className={styles.details}>
+        <DrawerItem name="By">
+          <Words text="a long text" lines={["why"]} testId="value" />
+          <MarkView mark={{ word: "Healthy", tone: "ok" }} data-testid="mark" />
+        </DrawerItem>
+        <DrawerItem name="Labels" className="labelsOnly">
+          <div data-testid="label">a=b</div>
+        </DrawerItem>
+        <Table>
+          <TableRow>
+            <TableCell>
+              <Words text="a name" lines={["whole"]} testId="cell" />
+            </TableCell>
+          </TableRow>
+        </Table>
+      </div>,
+    );
+
+    expect(["value", "mark", "label", "cell"].filter((id) => screen.getByTestId(id).matches(wraps))).toEqual(["value"]);
+  });
+});
 
 describe("who sets the replicas (SPEC-0009, P8; SPEC-0010, P2)", () => {
   const setBy: ReplicasSetBy = {

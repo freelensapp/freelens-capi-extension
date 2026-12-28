@@ -25,6 +25,7 @@ import {
   hasMachineTemplate,
   headlineOf,
   healthCell,
+  noPartVersionWords,
   versionCell,
 } from "./cluster-cells";
 import { noBasisWords, noteWords } from "./cluster-details";
@@ -439,8 +440,13 @@ function replicasCell(
 
 // The version (P9)
 
+// Words of the lists as a sentence, as every tooltip of a cell that is N/A is one here.
+function sentenceOf(text: string): string {
+  return `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
 // The versions that the Cluster keeps of its control plane or of its workers, oldest first, each with its number of
-// Machines.
+// Machines, or why it keeps none, by the rule of the list (`noPartVersionWords`).
 function partVersions(cluster: ClusterObject, part: "controlPlane" | "workers"): WordsCell {
   const versions = listOf(fieldsOf(fieldsOf(cluster.status)?.[part])?.versions)
     .flatMap((entry) => {
@@ -450,7 +456,7 @@ function partVersions(cluster: ClusterObject, part: "controlPlane" | "workers"):
     })
     .sort((one, other) => compareVersions(one.version, other.version));
 
-  if (versions.length === 0) return notApplicable("Not written yet.");
+  if (versions.length === 0) return notApplicable(sentenceOf(noPartVersionWords(cluster, part)));
   return {
     text: versions.map((entry) => entry.version).join(", "),
     tooltip: versions.map((entry) =>

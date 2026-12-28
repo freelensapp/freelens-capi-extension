@@ -9,9 +9,8 @@
 // Bootstrap and Infrastructure of a Machine and of a MachinePool, over the functions of
 // `src/common/views/reference-sections.ts`, with the object of each reference, what the cluster answered where the view
 // did not read it, and the flags of `status.initialization`; the copy control and the disclosure button of a row; an age, and a
-// failure that a deprecated condition reports with its age; the
-// box of a nested table, which the tables of a ClusterClass stand in too; and the clock of a view of one object, with
-// the instant at which it keeps what it showed of an object that is not there any more.
+// failure that a deprecated condition reports with its age; and the clock of a view of one object, with the instant at
+// which it keeps what it showed of an object that is not there any more.
 //
 // The targets of the links are given by the caller (SPEC-0008, P1): a KubeadmConfig opens its node in the tree of the
 // Cluster of the object from every view, never the details of the host (decided by the maintainer on 2026-12-08), and
@@ -358,24 +357,6 @@ export function Disclosure({ words, testId, lines }: { words: string; testId: st
         {open ? lines() : null}
       </div>
     </>
-  );
-}
-
-// The box of a nested table, which scrolls sideways alone when it is narrower than the floor of its table: Tab reaches
-// it, by the name of the table, and the arrow keys scroll it (SPEC-0012, P16; SPEC-0009, P9).
-export function TableBox({
-  label,
-  testIds,
-  children,
-}: {
-  label: string;
-  testIds: string;
-  children: ReactElement;
-}): ReactElement {
-  return (
-    <section className={styles.tableBox} aria-label={label} tabIndex={0} data-testid={`${testIds}-table-box`}>
-      {children}
-    </section>
   );
 }
 

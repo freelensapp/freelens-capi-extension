@@ -1038,7 +1038,6 @@ interface StubTableProps {
   items?: { getId(): string }[];
   getTableRow?: (uid: string) => React.ReactElement | null | undefined;
   selectedItemId?: string;
-  "data-testid"?: string;
 }
 
 // The table of the host (freelens:packages/core/src/renderer/components/table/table.tsx): an element with its classes
@@ -1053,8 +1052,9 @@ interface StubTableProps {
 // stored (freelens:packages/core/src/renderer/components/table/table.tsx:316-323; `withInjectables` of
 // @ogre-tools/injectable-react 27.0.0, the version of the catalog of Freelens), so the table draws what a render of a
 // page gives it in the commit after that render, and its head with its rows; so does the stub. Its calls are recorded,
-// one for each render of the page, so that a test reads the props that a page gave at each render. The test id of a
-// table is of the stub alone: the host drops it, and a session finds a table by an element around it.
+// one for each render of the page, so that a test reads the props that a page gave at each render. It drops the test
+// id that a view gives a table, as the host does, so that a case finds a table where a session does, by an element
+// around it (`freelens-extensions.test.ts`).
 const Table = vi.fn((props: StubTableProps) =>
   React.createElement(DrawnLater<StubTableProps>, { drawn: DrawnTable, props }),
 );
@@ -1107,7 +1107,6 @@ const DrawnTable = React.memo((props: StubTableProps) => {
       className: ["Table", className, selectable ? "selectable" : "", virtual ? "virtual" : ""]
         .filter(Boolean)
         .join(" "),
-      "data-testid": props["data-testid"],
       "data-host-table": "",
     },
     ...head,

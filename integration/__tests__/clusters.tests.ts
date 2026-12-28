@@ -1292,6 +1292,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
             ? "Control plane: N/A, not written yet"
             : "Control plane: v1.36.4, as the control plane reports it in status.version, a field that the contract deprecates",
         );
+        // The two sets with no worker: their Cluster holds the empty `status.workers` that the project leaves there.
+        const noWorker = ["kamaji-provisioning", "kamaji-deleting"].includes(state);
+        const workers = (await (await tooltipOf(row.getByTestId("capi-cluster-workers"))).textContent()) ?? "";
+
+        expect(version.includes("Workers: N/A, no Machine reports a version"), `${state}: ${version}`).toBe(noWorker);
+        expect(workers.includes("Desired: N/A, the Cluster counts none"), `${state}: ${workers}`).toBe(noWorker);
       }
       expect(
         (

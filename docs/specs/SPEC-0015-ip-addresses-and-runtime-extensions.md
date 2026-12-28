@@ -1098,3 +1098,8 @@ code; what it says holds, with these additions:
 The installation of the two providers and the session ran in CI on 2026-12-28, run 52293077864, which gave the seconds
 above, and its fifteen planted runs on the same day, run 52294296701: each failed in the case that the head of the file
 gives it.
+
+- **The names of the handlers** (P11). The host breaks the words of a cell anywhere, and the table cut
+  "validate.with-settings" before its last letter. A name breaks now after its period or its hyphen first, and inside a
+  word only when the column does not hold the word. Decided while implementing the small corrections at the end of M2,
+  under the delegation for M2.

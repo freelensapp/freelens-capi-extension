@@ -20,11 +20,12 @@ import {
   versionRanks,
 } from "./cluster-cells";
 import { clusterRowOf, indexContext, StatusMemo } from "./context";
+import { fieldsOf } from "./objects";
 import { NO_READS, reduceReads } from "./read-state";
 import { ACTIVITY_ORDER } from "./words";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
-import type { Activity, ClusterObject, MachineObject, ObjectStatus } from "../status/index";
+import type { Activity, ClusterObject, KubeObjectData, MachineObject, ObjectStatus } from "../status/index";
 import type { ClusterRow } from "./context";
 import type { ReadEvent } from "./read-state";
 
@@ -143,6 +144,31 @@ describe("the counters (P8)", () => {
     expect(countersCell(clusterOf("no-status"), "workers").text).toBe("N/A");
   });
 
+  it("say why a counter is N/A: that the Cluster counts none for the empty block of a part that it counts itself, and that nothing is written yet otherwise", () => {
+    const LABELS = ["Desired", "Current", "Ready", "Available", "Up to date"];
+    const saying = (why: string) => LABELS.map((label) => `${label}: N/A, ${why}`);
+    const cluster = clusterOf("without-topology");
+    const planeOf = (spec: Record<string, unknown>) =>
+      countersCell(
+        withStatus({ ...cluster, spec: { ...cluster.spec, ...spec } } as unknown as ClusterObject, {
+          controlPlane: {},
+        }),
+        "controlPlane",
+      ).tooltip;
+
+    // The set control-plane-single has no worker: a capture of the project, with `workers: {}`.
+    expect(countersCell(clusterOf("control-plane-single"), "workers")).toMatchObject({
+      text: "N/A",
+      tooltip: saying("the Cluster counts none"),
+    });
+    expect(countersCell(withStatus(cluster, { workers: undefined }), "workers").tooltip).toEqual(
+      saying("not written yet"),
+    );
+    expect(planeOf({ controlPlaneRef: undefined })).toEqual(saying("the Cluster counts none"));
+    expect(planeOf({})).toEqual(saying("not written yet"));
+    expect(planeOf({ controlPlaneRef: undefined, topology: {} })).toEqual(saying("not written yet"));
+  });
+
   it("say on the workers that a MachinePool without Machines counts the instances of its provider", () => {
     const row = rowOf("machine-pool-without-machines");
 
@@ -198,6 +224,50 @@ describe("the version (P9)", () => {
     expect(versionCell(mixed)).toMatchObject({ text: "v1.36.4, v1.37.0", first: "v1.36.4" });
     expect(versionCell(mixed).tooltip).toContain("Control plane: v1.36.4: 1 Machine, v1.37.0: 2 Machines");
     expect(versionCell(clusterOf("no-status"))).toMatchObject({ text: "N/A", first: undefined });
+  });
+
+  const workersOf = (cluster: ClusterObject) => versionCell(cluster).tooltip.at(-1);
+
+  it("says of workers that are none that no Machine reports a version, at 0 and with the empty block that the project leaves for a Cluster with no worker, and that nothing is written yet with no block", () => {
+    const cluster = clusterOf("without-topology");
+
+    expect(workersOf(withStatus(cluster, { workers: { replicas: 0, desiredReplicas: 0 } }))).toBe(
+      "Workers: N/A, no Machine reports a version",
+    );
+    // The set control-plane-single has no worker: a capture of the project, with `workers: {}`.
+    expect(fieldsOf(clusterOf("control-plane-single").status)?.workers).toEqual({});
+    expect(workersOf(clusterOf("control-plane-single"))).toBe("Workers: N/A, no Machine reports a version");
+    expect(workersOf(withStatus(cluster, { workers: undefined }))).toBe("Workers: N/A, not written yet");
+    expect(workersOf(clusterOf("no-status"))).toBe("Workers: N/A, not written yet");
+    // Machines that a Cluster API before v1.14 counts, and whose versions it does not write.
+    expect(workersOf(withStatus(cluster, { workers: { replicas: 2 } }))).toBe("Workers: N/A, not written yet");
+  });
+
+  it("says it of a control plane at 0 in the word of what its counters count, and of an empty block only where the Cluster counts the Machines itself", () => {
+    const planeOf = (cluster: ClusterObject, controlPlane?: { object: KubeObjectData }) =>
+      versionCell(cluster, controlPlane).tooltip.find((line) => line.startsWith("Control plane: "));
+    const plane = {
+      object: { apiVersion: "example.io/v1", kind: "ExamplePlane", metadata: { name: "plane" }, spec: {} },
+    };
+    const other = { apiGroup: "example.io", kind: "ExamplePlane", name: "plane" };
+    const cluster = withStatus(clusterOf("without-topology"), { controlPlane: { replicas: 0 } });
+    const standAlone = { ...cluster, spec: { ...cluster.spec, controlPlaneRef: undefined } } as ClusterObject;
+
+    expect(planeOf(cluster)).toBe("Control plane: N/A, no Machine reports a version");
+    expect(
+      planeOf({ ...cluster, spec: { ...cluster.spec, controlPlaneRef: other } } as unknown as ClusterObject, plane),
+    ).toBe("Control plane: N/A, no replica reports a version");
+    expect(planeOf(withStatus(cluster, { controlPlane: {} }))).toBe("Control plane: N/A, not written yet");
+    expect(planeOf(withStatus(standAlone, { controlPlane: {} }))).toBe(
+      "Control plane: N/A, no Machine reports a version",
+    );
+    expect(
+      planeOf(
+        withStatus({ ...standAlone, spec: { ...standAlone.spec, topology: {} } } as unknown as ClusterObject, {
+          controlPlane: {},
+        }),
+      ),
+    ).toBe("Control plane: N/A, not written yet");
   });
 
   it("shows a version that the parser does not know as written, and sorts it last", () => {

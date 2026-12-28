@@ -870,7 +870,13 @@ describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P1
     const section = detailsOf([state]).controlPlane;
 
     expect(section?.unit).toBe("replicas");
-    expect(section?.counters).toEqual(COUNTERS.map((label, index) => ({ label, count: counts[index] })));
+    expect(section?.counters).toEqual(
+      COUNTERS.map((label, index) =>
+        counts[index] === undefined
+          ? { label, count: undefined, why: "not written yet" }
+          : { label, count: counts[index] },
+      ),
+    );
   });
 
   it("show the spinner in the place of the unit while the KamajiControlPlane loads, and replicas when it is not read", () => {

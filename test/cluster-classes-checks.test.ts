@@ -225,6 +225,14 @@ describe("the boxes of the tables of a class (P16)", () => {
       "Patches at 300 px: the drawer scrolls sideways",
     ],
     [
+      "a drawer that scrolls, with what is wider than it and its box",
+      changed(300, "Patches", {
+        drawerScrolls: true,
+        pastDrawer: ['div.Table "Name" from 32 to 556 px, 256 px past it'],
+      }),
+      'Patches at 300 px: the drawer scrolls sideways for div.Table "Name" from 32 to 556 px, 256 px past it',
+    ],
+    [
       "a floor that is not the measured one",
       changed(300, "Variables", { floor: 420, scrollWidth: 420 }),
       "Variables at 300 px: a floor of 420 px, and 413 px was measured",

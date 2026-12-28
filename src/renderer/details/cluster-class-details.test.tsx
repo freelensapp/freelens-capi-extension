@@ -1575,6 +1575,7 @@ describe("the details as the session of the ClusterClasses reads them (SPEC-0012
       locator: (selector: string) => ({
         evaluateAll: async (read: (elements: Element[]) => unknown) => read([...container.querySelectorAll(selector)]),
       }),
+      evaluate: async (read: (element: Element) => unknown) => read(container),
     } as unknown as ReturnType<typeof locatorOf>;
     const boxes = screen.getAllByTestId(`${T}-table-box`);
     const patches = boxes[boxes.length - 1];
