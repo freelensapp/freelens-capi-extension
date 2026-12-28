@@ -11,6 +11,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LAP_APPLY } from "../e2e/scripts/pre-review-apply.mts";
 
 const REPOSITORY = join(import.meta.dirname, "..");
 
@@ -30,6 +31,11 @@ const MODULES = [
 const PENDING: readonly string[] = [];
 
 const PLANTS = "integration/__tests__/pre-review-plants.tests.ts";
+
+// The one write of a walk: the apply of the fixtures between the two laps of that of the cluster of the definitions, by
+// the scripts of the environment, in a process of its own (P6; SPEC-0013, "Notes and deviations").
+const APPLY = "e2e/scripts/pre-review-apply.mts";
+const APPLIES = "integration/__tests__/pre-review.tests.ts";
 
 const WRITES: readonly (readonly [string, RegExp])[] = [
   [
@@ -79,6 +85,19 @@ describe("the walk of the pass only reads (SPEC-0007, Safety)", () => {
     );
 
     expect(found).toEqual([]);
+  });
+
+  it("applies the fixtures through one module, which the walk on the cluster of the definitions alone imports, and which runs the script of the environment and nothing else", () => {
+    const importing = MODULES.filter((module) =>
+      /from "[^"]*pre-review-apply\.mts"/.test(readFileSync(join(REPOSITORY, module), "utf8")),
+    );
+    const apply = codeOf(readFileSync(join(REPOSITORY, APPLY), "utf8"));
+
+    expect(importing).toEqual([APPLIES]);
+    expect(writesIn(readFileSync(join(REPOSITORY, APPLY), "utf8"))).toEqual([]);
+    expect(LAP_APPLY).toEqual(["node", "e2e/scripts/environment.mts", "fixtures-up", "all"]);
+    expect(apply.match(/\bspawn\(/g)).toHaveLength(1);
+    expect(existsSync(join(REPOSITORY, LAP_APPLY[1] ?? ""))).toBe(true);
   });
 
   it("finds each write on a line written for it, and none in a read", () => {

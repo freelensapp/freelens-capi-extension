@@ -3339,7 +3339,10 @@ M2, each for the review of the milestone:
   took 413 seconds in the full run of 2026-12-27, with 162 entries, and the 56
   after them should add 225 at most. By the same rule the window has room for
   about 27 seconds more of entries, so those of SPEC-0013, SPEC-0014 and
-  SPEC-0015 should need another apply, or a walk in two steps. The places of the
+  SPEC-0015 should need another apply, or a walk in two steps. The fifth pull
+  request of SPEC-0013 did both in one session, two laps with an apply between
+  them, and the end of a place is one and a half times again (SPEC-0013, "Notes
+  and deviations"). The places of the
   walk on the demo cluster share 1280 seconds, no longer 1080, by the rule of
   one and a half times.
 - **The restricted cases, 34 to 38.** They hold the points of "In Freelens, on

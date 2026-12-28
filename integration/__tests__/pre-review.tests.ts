@@ -14,22 +14,35 @@
 //    waits for its parts, and makes the checks of P9 to P11 that apply to it, every reader counting what it read. A
 //    failed check is recorded with what was expected and what was found, the walk goes on to the next entry, and the
 //    case fails at its end with every problem. It asserts the value of no mark: those belong to the sessions of the
-//    views.
+//    views. The places are opened in two laps, the second from the page of the Machines on (`lapsOf`), since the window
+//    of one apply no longer holds them all: between the two, one case holds the check of "Safety" of the first,
+//    disconnects the cluster, applies the fixtures again through the scripts, and opens the cluster again (P6; SPEC-0013,
+//    "Notes and deviations").
 // 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, `pnpm pre-review`,
 //    with the records of the walk: in the integration workflow, whose full scope runs the walk (SPEC-0007, "Notes and
 //    deviations"), it takes none, in the theme of its profile, at 1280 by 900 (P4, P10, P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
 //    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`), and every object of the fixtures at the version that
-//    it had before the walk.
+//    it had before its lap.
 //
-// It writes nothing, through Freelens or through kubectl: every read of the cluster goes through the scripts, with
-// `openDefinitions`, which check the target before every request ("Safety"). Its planted cases are in a session of
+// It writes nothing, through Freelens or through kubectl, but the fixtures between its laps, which the scripts apply in
+// a process of their own (`applyEveryState`) while the frame of the cluster is closed: every read of the cluster goes
+// through the scripts, with `openDefinitions`, which check the target before every request ("Safety"). Its planted
+// cases are in a session of
 // their own, `pre-review-plants.tests.ts` ("Seen failing").
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
-import { CATALOG, DEFINITIONS_ENTRY_SECONDS, entryName, placeEnds } from "../../e2e/scripts/pre-review-catalog.mts";
+import { applyEveryState, LAP_APPLY_LIMIT } from "../../e2e/scripts/pre-review-apply.mts";
+import {
+  CATALOG,
+  DEFINITIONS_ENTRY_SECONDS,
+  entryName,
+  lapsOf,
+  placeEnds,
+} from "../../e2e/scripts/pre-review-catalog.mts";
+import { measureOf } from "../../e2e/scripts/pre-review-command.mts";
 import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
@@ -73,30 +86,21 @@ const VIEWPORT = { width: 1280, height: 900 };
 const WINDOW_MINUTES = 25;
 
 // The limits of the places fit the step of the walk of the integration workflow together (P4; F7), a step of its own in
-// its full scope, after an apply of the fixtures of its own, whose 1500 seconds are also the window of the marks of the
-// fixtures, so that it cannot grow. The walk ran in the step of the tests, with 900 seconds for its places, and the
-// sessions beside it had to end within the 600 left: with the entries of the ClusterClasses (SPEC-0012, "The pass of
-// SPEC-0007") 900 are less than one and a half times what its entries take, so the walk moved, as the restricted session
-// and that of the Machines did before it, and the limit of that step stayed (SPEC-0012, "Pull requests"; SPEC-0008, "Notes
-// and deviations"; docs/development/TESTING.md, "Continuous integration").
+// its full scope, after an apply of the fixtures of its own. Until the entries of SPEC-0013 every place opened inside
+// the 1500 seconds that the marks of the fixtures hold for after that one apply: the places shared 1165, one and a
+// quarter times what their entries take at the seconds of `DEFINITIONS_ENTRY_SECONDS` and not one and a half, and the
+// window left them no more (SPEC-0009, SPEC-0011 and SPEC-0014, "Notes and deviations"). So the walk opens its places
+// in two laps, each inside the window of an apply of its own: that of the step before it, and one that this session
+// asks of the scripts between the two (`lapsOf`; P6; SPEC-0013, "Notes and deviations").
 //
-// The places share 1165 seconds, 1160 before those of the ClusterResourceSets (SPEC-0014, "Pull requests", 3) and 1100
-// before those of the MachineDeployments, of the MachineSets, of the control planes and of the providers (SPEC-0009,
-// "Pull requests", 7; SPEC-0011, "The pass of SPEC-0007"; SPEC-0016, "In Freelens"). The window counts from the apply,
-// whose slowest in CI took 319 seconds, and the walk opened its first entry about 15 after its session began: so the
-// last place ends inside the window, also when the places take every second that they have, and the step keeps 335
-// seconds for the start of the walk, for its last check and for its end. Each place has a share by the seconds that its
-// entries take, after those of the places before it, whose rest it has too (`placeEnds`): the end of a place is at
-// least 1.25 times what the entries up to it take at the seconds of `DEFINITIONS_ENTRY_SECONDS`, measured in the full
-// runs in CI of 26 December 2026 but for those of the entries that came after them, estimates, which a unit case holds.
-// With the four nodes of the bootstrap kinds (SPEC-0014, "Pull requests", 4) the entries take 896.7 of these seconds,
-// and 1.25 times that is 1121 of the 1135 that the places end at: about 11 seconds of entries more fit, and about 5 by
-// the first place, whose end is rounded to a second. One and a half times, as before the entries of the
-// MachineDeployments and of the MachineSets, asks 1376 seconds with them, and the window leaves 1166 after that apply
-// and that start (SPEC-0009 and SPEC-0014, "Notes and deviations"). In the full run of the evening of 27 December 2026
-// the 229 entries of then took 604. The first three with the places of the ClusterClasses took 597, 362 and 359 seconds
-// for the places (SPEC-0012, "Notes and deviations").
-const PLACES_SECONDS = 1165;
+// The places of the first lap share 900 seconds and those of the second 950. The window counts from the apply, whose
+// slowest in CI took 319 seconds, and a walk opened its first entry about 15 after its session began: so the last place
+// of each lap ends inside the window, also when the places take every second that they have. Each place has a share by
+// the seconds that its entries take, after those of the places of its lap before it, whose rest it has too
+// (`placeEnds`): the end of a place is at least one and a half times what the entries of its lap up to it take at the
+// seconds of `DEFINITIONS_ENTRY_SECONDS`, which a unit case holds.
+const PLACES_SECONDS = 900;
+const SECOND_PLACES_SECONDS = 950;
 
 // The seconds that the last entry of the walk may still take once its place stops opening entries: the longest wait of
 // the readers of an entry is a minute, and the first run opened and checked an entry in 6 seconds at most.
@@ -106,8 +110,16 @@ const states = statesOf(["all"]);
 const everyState = states.map((state) => state.namespace);
 const healthy = states.find((state) => state.name === "healthy")?.namespace ?? "freelens-capi-healthy";
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "definitions");
-const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
-const ends = placeEnds(entries, DEFINITIONS_ENTRY_SECONDS, PLACES_SECONDS, LAST_ENTRY_SECONDS);
+const [firstLap, secondLap] = lapsOf(entries);
+// The laps that the walk opens, each with the ends of its places, which count from the start of the lap.
+const laps = [
+  { of: firstLap, ends: placeEnds(firstLap, DEFINITIONS_ENTRY_SECONDS, PLACES_SECONDS, LAST_ENTRY_SECONDS) },
+  { of: secondLap, ends: placeEnds(secondLap, DEFINITIONS_ENTRY_SECONDS, SECOND_PLACES_SECONDS, LAST_ENTRY_SECONDS) },
+].filter((lap) => lap.of.length > 0);
+
+// The seconds that the case between the laps has beside the apply: the close of the cluster, its versions read twice,
+// and the cluster open again, as the start and the end of a session have.
+const BETWEEN_LAPS_SECONDS = 300;
 
 async function open(): Promise<DefinitionsSession | undefined> {
   try {
@@ -124,7 +136,9 @@ async function open(): Promise<DefinitionsSession | undefined> {
 const definitions = (await appReady({ cluster: true, namespace: healthy })) ? await open() : undefined;
 
 describe.skipIf(definitions === undefined)("the walk of the pass on the cluster of the definitions (SPEC-0007)", () => {
-  const cluster = definitions as DefinitionsSession;
+  // The session of the scripts, closed for the apply between the laps, which needs the lock that it holds, and open
+  // again after.
+  let cluster = definitions as DefinitionsSession;
   let session: AppSession | undefined;
   let frame: Frame | undefined;
   let recorder: ReturnType<typeof recordRequests> | undefined;
@@ -137,7 +151,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   // The loop of the place that drives the frame, until it ends: a case that reaches its limit fails, and its loop opens
   // no entry after it, but ends the one in flight, so the next case, and the end, start once it has ended.
   let driving: Promise<void> = Promise.resolve();
-  // When the first place started, in milliseconds, from which the ends of the places count (`placeEnds`).
+  // When the first place of the lap started, in milliseconds, from which the ends of its places count (`placeEnds`).
   let walkStarted: number | undefined;
   const walkSecond = () => Math.round((Date.now() - (walkStarted ?? Date.now())) / 1000);
   // Under the command (P2, P13): when the walk started, the problems of the case of the theme, which every entry records
@@ -209,6 +223,41 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
         .filter(([, namespace]) => everyState.includes(namespace ?? ""))
         .map(([kind, namespace, name, version]) => [`${kind}/${namespace}/${name}`, version ?? ""]),
     );
+  }
+
+  // Whether the session has disconnected the cluster, which its end does not do again then.
+  let disconnected = false;
+  // The entries whose check of "Safety" was recorded: those of the first lap once it ended.
+  const safe = new Set<Entry>();
+
+  // The check of "Safety" of the entries not checked yet: the requests of the frames since the walk began, and the
+  // objects of the fixtures at the versions that they had before the lap. The check of the writes of P9 is one for the
+  // lap, which every entry of it records (P14).
+  function safetyOf(group: readonly Entry[]): { read: number; objects: number; problems: string[] } {
+    const requests = recorder?.requests() ?? [];
+    const writes = writesOfAnyGroup(requests);
+    const after = versionsOfFixtures();
+    const changed = [...(before ?? new Map<string, string>())]
+      .filter(([key, version]) => after.get(key) !== version)
+      .map(([key]) => key);
+    const problems = [
+      ...(writes.length === 0 ? [] : [`The frames sent requests other than a GET:\n${requestLines(writes)}`]),
+      ...(changed.length === 0 ? [] : [`Objects of the fixtures changed their version:\n${changed.join("\n")}`]),
+    ];
+
+    console.log(`the check of Safety read ${requests.length} requests and ${after.size} objects`);
+    for (const entry of group.filter((each) => !safe.has(each))) {
+      safe.add(entry);
+      writeRecord({
+        type: "check",
+        entry: entryName(entry),
+        place: entry.place,
+        rule: "writes",
+        read: requests.length,
+        problems,
+      });
+    }
+    return { read: requests.length, objects: after.size, problems };
   }
 
   // The states of the fixtures whose namespace holds one of their objects, from the versions read before the walk.
@@ -301,7 +350,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
     if (session) {
       const app = session;
 
-      await attempt(() => disconnectKindCluster(app), undefined);
+      if (!disconnected) await attempt(() => disconnectKindCluster(app), undefined);
       await attempt(() => app.close(), undefined);
     }
     await attempt(() => cluster.close(), undefined);
@@ -341,12 +390,9 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
     expect(await session.errors()).toEqual([]);
   });
 
-  for (const place of places) {
-    const group = entries.filter((entry) => entry.place === place);
-    const end = ends.get(place) ?? 0;
-
+  const opensThePlace = (place: Place, group: readonly Entry[], end: number, lap: string) =>
     it(
-      `opens the entries of the place ${place}, ${group.length} of them, and checks each, before the second ${end} of the walk (2; P6, P9 to P11)`,
+      `opens the entries of the place ${place}, ${group.length} of them, and checks each, before the second ${end} of ${lap} (2; P6, P9 to P11)`,
       async ({ signal }) => {
         // The loop opens no entry after the end of its place, so that the entry in flight ends within the limit of the
         // case, which Vitest counts from the start of the case, the wait for the loop before it included.
@@ -401,7 +447,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                   .slice(index)
                   .map(
                     (left) =>
-                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s, and the walk is at its second ${walkSecond()}, past the ${end} of the place`,
+                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s, and the lap is at its second ${walkSecond()}, past the ${end} of the place`,
                   ),
               );
               for (const left of group.slice(index)) recordNotRun(left, "the place reached its end");
@@ -543,38 +589,87 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       },
       (end + LAST_ENTRY_SECONDS) * 1000,
     );
+
+  // The apply between the laps, with the frame of the cluster closed, so that no store of it follows the objects that
+  // the apply writes, and the check of "Safety" of the lap before it, whose versions the apply changes. Until its end
+  // the walk counts as one whose environment failed, so that a case that threw, or that reached its limit, leaves the
+  // entries of the second lap not run, with why (P6, P16).
+  const appliesAgain = () =>
+    it(
+      "applies the fixtures again for the second lap, with the cluster disconnected, once the first left every object at its version and sent no request but a GET, and opens the cluster again (P6; Safety)",
+      async () => {
+        await driving;
+        // After a failure of the environment the walk applies nothing, and the check of "Safety" is that of its end
+        // (P16).
+        if (environmentFailure !== undefined) return;
+
+        let ended = () => {};
+
+        driving = new Promise<void>((resolve) => {
+          ended = resolve;
+        });
+        environmentFailure = "the apply of the fixtures for the second lap did not end";
+        try {
+          const { session } = opened();
+          const { problems } = safetyOf(firstLap);
+
+          await disconnectKindCluster(session);
+          disconnected = true;
+          frame = undefined;
+          // The scripts of the apply take the lock that this session of them holds.
+          cluster.close();
+          // The versions of the first lap end here: the apply changes them, also when it fails half way.
+          before = undefined;
+
+          const applying = Date.now();
+
+          try {
+            await applyEveryState();
+          } finally {
+            cluster = await openDefinitions();
+          }
+          writeRecord(
+            measureOf("the apply of the fixtures of every state between the laps of the walk", applying, Date.now()),
+          );
+          before = versionsOfFixtures();
+          disconnected = false;
+          frame = await openKindCluster(session);
+          await expandRootEntry(frame);
+          // The ends of the places of the second lap count from the start of its first.
+          walkStarted = undefined;
+          environmentFailure = undefined;
+          expect(problems).toEqual([]);
+        } catch (error) {
+          if (environmentFailure !== undefined) {
+            environmentFailure = `the second lap did not start: ${error instanceof Error ? error.message : String(error)}`;
+          }
+          throw error;
+        } finally {
+          ended();
+        }
+      },
+      LAP_APPLY_LIMIT + BETWEEN_LAPS_SECONDS * 1000,
+    );
+
+  for (const [index, { of, ends }] of laps.entries()) {
+    if (index > 0) appliesAgain();
+    for (const [place, end] of ends) {
+      opensThePlace(
+        place,
+        of.filter((entry) => entry.place === place),
+        end,
+        index === 0 ? "the first lap" : "the second lap",
+      );
+    }
   }
 
-  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host, and leaves every object of the fixtures at its version (4; Safety)", async () => {
+  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host, and leaves every object of the fixtures at the version that it had before its lap (4; Safety)", async () => {
     await driving;
 
-    const requests = recorder?.requests() ?? [];
-    const writes = writesOfAnyGroup(requests);
-    const after = versionsOfFixtures();
-    const changed = [...(before ?? new Map<string, string>())]
-      .filter(([key, version]) => after.get(key) !== version)
-      .map(([key]) => key);
+    const { read, objects, problems } = safetyOf(entries);
 
-    console.log(`the check of Safety read ${requests.length} requests and ${after.size} objects`);
-    // The check of the writes of P9 is one for the walk, which every entry records (P14).
-    for (const entry of entries) {
-      writeRecord({
-        type: "check",
-        entry: entryName(entry),
-        place: entry.place,
-        rule: "writes",
-        read: requests.length,
-        problems: [
-          ...(writes.length === 0 ? [] : [`The frames sent requests other than a GET:\n${requestLines(writes)}`]),
-          ...(changed.length === 0 ? [] : [`Objects of the fixtures changed their version:\n${changed.join("\n")}`]),
-        ],
-      });
-    }
-    expect(requests.length).toBeGreaterThan(0);
-    expect(after.size).toBeGreaterThan(0);
-    expect([
-      ...(writes.length === 0 ? [] : [`The frames sent requests other than a GET:\n${requestLines(writes)}`]),
-      ...(changed.length === 0 ? [] : [`Objects of the fixtures changed their version:\n${changed.join("\n")}`]),
-    ]).toEqual([]);
+    expect(read).toBeGreaterThan(0);
+    expect(objects).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
   });
 });

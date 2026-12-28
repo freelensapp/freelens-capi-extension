@@ -306,6 +306,10 @@ describe("sharedSectionDifferences (P1)", () => {
     expect(comparableText("freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg on 8dcql, v1.37.0")).toBe(
       "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg on 8dcql, v1.37.0",
     );
+    // The last of a row, with the title of the next row after it.
+    expect(comparableText("stale Paused since 2026-01-01T00:00:00Z, 6m2sNotesThe availability")).toBe(
+      "stale Paused since 2026-01-01T00:00:00Z, <duration>NotesThe availability",
+    );
   });
 });
 

@@ -837,6 +837,76 @@ of the details of a Cluster read and write nothing; what each part shows is in
    Without `defer`, the same upgrade goes on by itself after `ask`.
    `pnpm demo:down` removes the workload cluster too.
 
+## Walk through the health checks and the drain rules
+
+The page of the health checks, that of the drain rules and their details
+([SPEC-0013](../specs/SPEC-0013-health-checks-and-drain-rules.md)) read and
+write nothing, and read no Node, no Pod and no request of a remediation; what
+each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: machine-health-checks demo -->
+1. **The page of the health checks.** In the sidebar of the cluster, "Cluster
+   API", then "Machine Health Checks". Select `default` in the namespace filter:
+   the page lists the checks that the topologies of the demo made, one for the
+   control plane of each Cluster and one for the workers of `freelens-capi-md`.
+   Look at:
+   - the Targets, `2 of 2 healthy` for the workers of `freelens-capi-md`, and
+     the Unhealthy, whose tooltip names the Machines: the check of the control
+     plane of `freelens-capi-mp` counts its Machine there some minutes after the
+     demo is up, since that Cluster has no network add-on;
+   - the Remediation, `Allowed`, whose tooltip ends with the condition of the
+     check;
+   - the Condition, the health of the check, and the activity;
+   - the search, which finds a check by its name, by the name of a Machine that
+     it watches or by a word of its state.
+<!-- pre-review: machine-health-check-details demo -->
+2. **The details of a health check.** A click on the row, or Enter on the name
+   that Tab reaches, opens the details of the extension, "MachineHealthCheck:
+   `<name>`". For the check of the workers of `freelens-capi-md`, look at the
+   place, which says that the topology of its Cluster created it and where its
+   values are set; the targets, with "2 Machines" that opens the page of the
+   Machines with those alone, under a chip that names the check; "No target is
+   unhealthy."; the remediation, by the owner of each Machine; the checks, the
+   conditions of a Node and of a Machine that make one unhealthy and for how
+   long; the conditions; and last the events. Escape, the close icon, or a click
+   outside closes the details, with the focus back on the name.
+<!-- pre-review: machine-drain-rules demo -->
+3. **The page of the drain rules.** "Cluster API", then "Machine Drain Rules":
+   the demo has none, and the page says so, with what a drain does without one:
+   every Pod that it evicts has the order 0.
+<!-- pre-review: none, kubectl -->
+4. **The same from kubectl.** With the kubeconfig of the demo:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   kubectl get machinehealthchecks.cluster.x-k8s.io --namespace default \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   kubectl get machinedrainrules.cluster.x-k8s.io --namespace default \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   The names, the Clusters and the counts of the targets are those of the page.
+<!-- pre-review: machine-health-checks every-state -->
+<!-- pre-review: machine-health-check-details health-check-states -->
+<!-- pre-review: machine-drain-rules every-state -->
+<!-- pre-review: machine-drain-rule-details health-check-states -->
+<!-- pre-review: host-details health-check-states -->
+5. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the checks of
+   every state, those of `freelens-capi-health-check-states` in states that the
+   demo does not reach, among them one at the bound of its limit, one above it,
+   whose remediation is not allowed, one with an external remediation, one
+   paused and one whose selector matches no Machine; and the rules of that
+   namespace, among them one of each behavior and, last, `40-drain-rest`, whose
+   details name the rules that are tried before it. A click on the Machines of a rule
+   opens the page of the Machines with those that it applies to, and the details
+   of a Machine there name its health checks and its drain rules. In the details
+   of Freelens of a check, from the definition
+   `machinehealthchecks.cluster.x-k8s.io`, the panel of the extension follows
+   the metadata of Freelens, without the events, which Freelens lists there
+   itself.
+
 ## Walk through the providers
 
 The page of the providers and the details of a provider

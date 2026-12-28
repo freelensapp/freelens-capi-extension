@@ -2014,6 +2014,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       "machine-pools",
       "control-planes",
       "cluster-classes",
+      "machine-health-checks",
+      "machine-drain-rules",
       "cluster-resource-sets",
     ] as const) {
       expect(

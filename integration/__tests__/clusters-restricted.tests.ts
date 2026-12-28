@@ -79,6 +79,14 @@
 //    that has no number; with the Clusters refused, its Cluster "Not known", as text, with the permission and no line of
 //    those not selected; and, with nothing refused and the filter on the namespace of `paused`, its details in full, from
 //    reads of that one namespace;
+// 51. to 53. the page of the health checks (SPEC-0013, "The states that are not the happy one"), what each refuses in the
+//    namespace of `healthy`: its MachineHealthChecks, said once over the checks of `paused` and in the place of the rows;
+//    its Machines, the Unhealthy of each check N/A and what rests on them in its details "Not read." with the permission;
+//    and its Clusters, the Cluster of each check as text, and a remediation whose causes are not all known;
+// 54. and 55. the page of the drain rules, what each refuses in the namespace of `health-check-states`: its
+//    MachineDrainRules, said once over the rule of `no-status`, and the row Drain rules of a Machine "Not read." with the
+//    permission; and its Machines, then its Clusters, the cell Machines of a rule with a selector a door with no number,
+//    and its row Applies to "Not read." with the permission;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10); and the page of the providers, each Recorded by Not known, never Not recorded (SPEC-0016, P11);
@@ -142,7 +150,7 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42 and 48 to 50 do, or after case 15, as 19, 24, 29 and 38 do; one
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42 and 48 to 55 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
 // case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6.
 // With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first
@@ -155,7 +163,8 @@
 // leaves the namespace of `healthy` in the filter, so that the page lists the set that must be outside of it, with
 // TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each of cases 34 to 38 does, so that its first check of what a refusal shows
 // fails with its words, with TEST_PLANT_CONTROL_PLANES_GRANTED each of cases 39 to 43 does, so that its first wait for
-// what a refusal shows ends with its words, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the
+// what a refusal shows ends with its words, with TEST_PLANT_HEALTH_CHECKS_GRANTED each of cases 51 to 55 does, so that
+// its first notice never comes, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the
 // read of the providers over the whole cluster; with TEST_PLANT_BOOTSTRAP_GRANTED case 56 grants the KubeadmConfigs
 // that case 6 refused, so that the node of the worker is read and its first wait ends; with
 // TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
@@ -178,8 +187,10 @@
 // case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to 33 and 48 to 50 those of the page of
 // the ClusterResourceSets and of the details of a set (SPEC-0014), cases 34 to 38 those of the pages of the
 // MachineDeployments and of the MachineSets and of the details of both (SPEC-0009), cases 39 to 43 those of the page of
-// the control planes, of the details of one and of its template (SPEC-0011), and cases 44 to 46 those of the page of
-// the providers (SPEC-0016).
+// the control planes, of the details of one and of its template (SPEC-0011), cases 44 to 46
+// those of the page of
+// the providers (SPEC-0016), and cases 51 to 55 those of the pages of the health checks and of the
+// drain rules and of the details of both (SPEC-0013).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -270,6 +281,20 @@ import {
   selectNamespaces,
   untilQuiet,
 } from "./extension-helpers";
+import { CHECK_STATES, EXPECTED_DRAIN_RULES, workerOf } from "./health-check-expectations";
+import {
+  closeHealthCheckDetails,
+  DRAIN_RULE_LIST,
+  DRAIN_RULES_PAGE,
+  drainRuleRows,
+  HEALTH_CHECK_LIST,
+  HEALTH_CHECKS_PAGE,
+  healthCheckDetailsOf,
+  healthCheckRows,
+  openDrainRulesPage,
+  openHealthChecksPage,
+  readHealthCheckSections,
+} from "./health-checks-page";
 import { rowsOfList } from "./list-page";
 import { LIST_HEAD, writeSearch } from "./list-search";
 import { MACHINE_DEPLOYMENT_ROWS, MACHINE_SET_ROWS } from "./machine-deployment-expectations";
@@ -345,11 +370,16 @@ import {
   CONTROL_PLANES_PAGE_DEFINITIONS,
   CONTROL_PLANES_PAGE_KINDS,
   DEFINITIONS_PATH,
+  DRAIN_RULE_NAMESPACES,
+  DRAIN_RULES_PAGE_KINDS,
   EVENTS,
   EVENTS_ACCESSES,
   extraObjects,
   grantedToProviders,
   grantedWhole,
+  HEALTH_CHECK_NAMESPACES,
+  HEALTH_CHECKS_ACCESSES,
+  HEALTH_CHECKS_PAGE_KINDS,
   IDENTITY,
   IDENTITY_USER,
   INFRASTRUCTURE_DEFINITION,
@@ -363,6 +393,7 @@ import {
   MACHINE_DEPLOYMENTS_ACCESSES,
   MACHINE_DEPLOYMENTS_PAGE_DEFINITIONS,
   MACHINE_DEPLOYMENTS_PAGE_KINDS,
+  MACHINE_DRAIN_RULES,
   MACHINE_OWNER_KINDS,
   MACHINE_POOL_DEFINITION,
   MACHINE_POOL_NAMESPACES,
@@ -562,6 +593,9 @@ const CLUSTER_CLASSES_ADDRESS = extensionPageAddress(CLUSTER_CLASSES_PAGE);
 const REPLICAS_ADDRESSES = [MACHINE_DEPLOYMENT_LIST, MACHINE_SET_LIST].map((each) => replicasAddress(each));
 // The page of the ClusterResourceSets (SPEC-0014), by whose address its cases do the same.
 const CLUSTER_RESOURCE_SETS_ADDRESS = extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE);
+// The pages of the health checks and of the drain rules (SPEC-0013), by whose addresses their cases do the same.
+const HEALTH_CHECKS_ADDRESS = extensionPageAddress(HEALTH_CHECKS_PAGE);
+const DRAIN_RULES_ADDRESS = extensionPageAddress(DRAIN_RULES_PAGE);
 // The page of the control planes (SPEC-0011), by whose address its cases do the same.
 const CONTROL_PLANES_ADDRESS = extensionPageAddress(CONTROL_PLANES_PAGE);
 // The page of the providers (SPEC-0016), by whose address its cases do the same.
@@ -729,6 +763,23 @@ function resourceSetOf(state: string): string {
   return `${found[0].metadata.namespace}/${found[0].metadata.name}`;
 }
 
+// The objects of a kind that the files of a state hold, each `<namespace>/<name>`, sorted.
+function addressesIn(state: string, kind: string): string[] {
+  return readFixtureSet(path.join(repository, FIXTURES_FOLDER, state))
+    .filter((object) => object.kind === kind)
+    .map(({ metadata }) => `${metadata.namespace}/${metadata.name}`)
+    .sort();
+}
+
+// The checks of the two namespaces of cases 51 to 53, and the rules of those of cases 54 and 55, with the namespace whose
+// reads the two refuse and the rule of it that selects Machines (SPEC-0013, P14).
+const HEALTHY_CHECKS = addressesIn("healthy", "MachineHealthCheck");
+const PAUSED_CHECKS = addressesIn("paused", "MachineHealthCheck");
+const [RULES, NO_STATUS] = DRAIN_RULE_NAMESPACES;
+const RULES_OF_STATES = addressesIn(CHECK_STATES, "MachineDrainRule");
+const RULES_OF_NO_STATUS = addressesIn("no-status", "MachineDrainRule");
+const SKIP_RULE = `${RULES}/20-skip-monitoring`;
+
 const HEALTHY_SET = resourceSetOf("healthy");
 const PAUSED_SET = resourceSetOf("paused");
 
@@ -852,6 +903,14 @@ const CLUSTER_RESOURCE_SETS_LIST_PERMISSION =
 const BINDINGS_READING =
   "Reading them takes get, list and watch on clusterresourcesetbindings of addons.cluster.x-k8s.io";
 const CLUSTERS_READING = "Reading them takes get, list and watch on clusters of cluster.x-k8s.io";
+// What the pages of the health checks and of the drain rules say of a refusal of their rows, and the permissions on what
+// their rows and their details join (SPEC-0013, "The states that are not the happy one").
+const HEALTH_CHECKS_LIST_PERMISSION =
+  "Listing them takes get, list and watch on machinehealthchecks of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+const DRAIN_RULES_LIST_PERMISSION =
+  "Listing them takes get, list and watch on machinedrainrules of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+const permissionOn = (plural: string) => `get, list and watch on ${plural} of cluster.x-k8s.io`;
+const REMEDIATION_NOT_KNOWN = "The Cluster was not read: what holds a remediation back is not all known";
 // What the page of the control planes says of a refusal of its two kinds of the fixtures and of the Clusters that name the
 // others, and what the list goes without (SPEC-0011, P1, P2, "The states that are not the happy one").
 const CONTROL_PLANES_LIST_PERMISSION =
@@ -4247,6 +4306,244 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         }
         await shot("cluster-resource-set-details-outside-the-filter");
       });
+    },
+    stepTimeout,
+  );
+
+  // The cases of the pages of the health checks and of the drain rules (SPEC-0013, "The states that are not the happy
+  // one"), with the accesses of `HEALTH_CHECKS_ACCESSES`, as those of the page of the ClusterResourceSets. With
+  // TEST_PLANT_HEALTH_CHECKS_GRANTED each takes its access with nothing refused, so that its first notice never comes.
+  async function withChecksAccess(
+    list: ListKind,
+    access: Access,
+    refused: readonly string[],
+    step: (page: Locator) => Promise<void>,
+  ) {
+    const { session, frame } = opened();
+    const ofRules = list === DRAIN_RULE_LIST;
+    const inScope = ofRules ? DRAIN_RULE_NAMESPACES : HEALTH_CHECK_NAMESPACES;
+    const openList = () => (ofRules ? openDrainRulesPage(frame) : openHealthChecksPage(frame));
+    const leftOutBefore = session.refusalsLeftOut().length;
+    const planted = process.env.TEST_PLANT_HEALTH_CHECKS_GRANTED ? grantedWhole(access, inScope) : access;
+    const stop = expectRefusals(
+      refusedLists(planted, inScope, ofRules ? DRAIN_RULES_PAGE_KINDS : HEALTH_CHECKS_PAGE_KINDS),
+      { page: ofRules ? DRAIN_RULES_ADDRESS : HEALTH_CHECKS_ADDRESS },
+    );
+
+    try {
+      await startStep(planted, { reload: true });
+
+      const page = await openList();
+
+      await step(page);
+      await openList();
+      await selectNamespaces(frame, ["default"]);
+      await until(
+        `the page of the ${list.plural} in default to say that it holds none, with no notice`,
+        async () =>
+          (await page.getByTestId(`${list.pageTestId}-empty`).count()) === 1 &&
+          (await machineNotices(page)).length === 0,
+      );
+      expectRefusalsSeen(refused, leftOutBefore);
+      expect(await session.newErrors()).toEqual([]);
+    } finally {
+      stop();
+    }
+  }
+
+  // The notices of a page that name the permission on a kind, by their test ids: a refusal is said once.
+  const noticesOn = async (page: Locator, plural: string) =>
+    (await machineNotices(page)).filter(({ text }) => text.includes(permissionOn(plural))).map(({ id }) => id);
+
+  // The checks that the page lists, each by its address.
+  const checksListed = async (page: Locator) =>
+    (await healthCheckRows(page)).map(({ namespace, name }) => `${namespace}/${name}`).sort();
+
+  // The sections of the details of an object of one of the two lists, opened by its address over the page.
+  async function sectionsOfCheck(list: ListKind, address: string): Promise<Record<string, string>> {
+    const { frame } = opened();
+    const name = address.slice(address.indexOf("/") + 1);
+
+    await (list === DRAIN_RULE_LIST ? openDrainRulesPage : openHealthChecksPage)(frame, { details: address });
+    return readHealthCheckSections(await healthCheckDetailsOf(frame, list, name), list);
+  }
+
+  it(
+    "case 51: the MachineHealthChecks refused in the namespace of healthy, the page of the health checks says it once, over the checks of paused and in the place of the rows with healthy alone, with the message of the answer and the permission (SPEC-0013, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(kindOf("machinehealthchecks"), HEALTHY);
+
+      await withChecksAccess(HEALTH_CHECK_LIST, HEALTH_CHECKS_ACCESSES.checksRefused, [refused], async (page) => {
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+
+        const partial = await noticeWords(page, "capi-notice-list-partial");
+
+        await expect.poll(() => checksListed(page), viewTimeout).toEqual(PAUSED_CHECKS);
+        expect(partial).toContain("The MachineHealthChecks could not all be read");
+        expect(partial).toContain(refusalMessage(refused));
+        expect(partial).toContain(HEALTH_CHECKS_LIST_PERMISSION);
+        expect(await noticesOn(page, "machinehealthchecks")).toEqual(["capi-notice-list-partial"]);
+        await shot("machine-health-checks-partial");
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const restricted = await noticeWords(page, "capi-notice-list-restricted");
+
+        expect(restricted).toContain(
+          "You may not list the MachineHealthChecks of the namespaces that the filter selects",
+        );
+        expect(restricted).toContain(refusalMessage(refused));
+        expect(restricted).toContain(HEALTH_CHECKS_LIST_PERMISSION);
+        await page.locator(".header").getByTestId("capi-machine-health-checks-not-counted").waitFor(viewTimeout);
+        expect(await rowsOfList(page, HEALTH_CHECK_LIST).count(), "the rows under the notice").toBe(0);
+        expect(await noticesOn(page, "machinehealthchecks")).toEqual(["capi-notice-list-restricted"]);
+        await shot("machine-health-checks-restricted");
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 52: the Machines refused in the namespace of healthy, each of its checks keeps its Targets and has Unhealthy N/A, and its details say that what rests on the Machines was not read, with the permission (SPEC-0013, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(MACHINES, HEALTHY);
+
+      await withChecksAccess(HEALTH_CHECK_LIST, HEALTH_CHECKS_ACCESSES.machinesRefused, [refused], async (page) => {
+        await selectNamespaces(frame, [HEALTHY]);
+        expect(await noticeWords(page, "capi-notice-kind-Machine")).toContain(permissionOn("machines"));
+        await expect.poll(() => checksListed(page), viewTimeout).toEqual(HEALTHY_CHECKS);
+        // What the check wrote in its own status stays: the count of its targets, and whether it may remediate.
+        for (const row of await healthCheckRows(page)) {
+          expect(row.unhealthy, row.name).toBe("N/A");
+          expect(row.targets, row.name).toMatch(/^\d+ of \d+ healthy$/);
+          expect(row.remediation, row.name).toBe("Allowed");
+        }
+        expect(await noticesOn(page, "machines")).toEqual(["capi-notice-kind-Machine"]);
+        await shot("machine-health-checks-machines-refused");
+
+        const { targets, unhealthy } = await sectionsOfCheck(HEALTH_CHECK_LIST, HEALTHY_CHECKS[0]);
+
+        for (const section of [targets, unhealthy]) {
+          expect(section).toContain("Not read.");
+          expect(section).toContain(permissionOn("machines"));
+        }
+        for (const row of ["Waiting", "Next", "Skipped", "Not yet in"]) expect(targets).toContain(`${row}Not read.`);
+        await shot("machine-health-check-details-machines-refused");
+        await closeHealthCheckDetails(frame, HEALTH_CHECK_LIST);
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 53: the Clusters refused in the namespace of healthy, the Cluster of each of its checks is text, and its details say that what holds a remediation back is not all known (SPEC-0013, P5, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(CLUSTERS, HEALTHY);
+
+      await withChecksAccess(HEALTH_CHECK_LIST, HEALTH_CHECKS_ACCESSES.clustersRefused, [refused], async (page) => {
+        await selectNamespaces(frame, [HEALTHY]);
+        expect(await noticeWords(page, "capi-notice-kind-Cluster")).toContain(permissionOn("clusters"));
+        await expect.poll(() => checksListed(page), viewTimeout).toEqual(HEALTHY_CHECKS);
+        expect((await healthCheckRows(page)).map(({ cluster, clusterIsLink }) => [cluster, clusterIsLink])).toEqual(
+          HEALTHY_CHECKS.map(() => [HEALTHY_CLUSTER, false]),
+        );
+
+        const { place, remediation } = await sectionsOfCheck(HEALTH_CHECK_LIST, HEALTHY_CHECKS[0]);
+
+        expect(place).toContain(`${HEALTHY_CLUSTER}Not read.`);
+        expect(place).toContain(permissionOn("clusters"));
+        expect(remediation).toContain(REMEDIATION_NOT_KNOWN);
+        await shot("machine-health-check-details-clusters-refused");
+        await closeHealthCheckDetails(frame, HEALTH_CHECK_LIST);
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 54: the MachineDrainRules refused in the namespace of health-check-states, the page of the drain rules says it once, over the rule of no-status, and the row Drain rules of a Machine of that namespace says that they were not read, with the permission (SPEC-0013, P12, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(MACHINE_DRAIN_RULES, RULES);
+      // The page of the Machines reads the rules for the details of a Machine (P13).
+      const stop = expectRefusals([refused], { page: MACHINES_ADDRESS });
+
+      try {
+        await withChecksAccess(DRAIN_RULE_LIST, HEALTH_CHECKS_ACCESSES.rulesRefused, [refused], async (page) => {
+          await selectNamespaces(frame, [RULES, NO_STATUS]);
+
+          const partial = await noticeWords(page, "capi-notice-list-partial");
+
+          await expect
+            .poll(
+              async () => (await drainRuleRows(page)).map(({ namespace, name }) => `${namespace}/${name}`),
+              viewTimeout,
+            )
+            .toEqual(RULES_OF_NO_STATUS);
+          expect(partial).toContain("The MachineDrainRules could not all be read");
+          expect(partial).toContain(refusalMessage(refused));
+          expect(partial).toContain(DRAIN_RULES_LIST_PERMISSION);
+          expect(await noticesOn(page, "machinedrainrules")).toEqual(["capi-notice-list-partial"]);
+          await shot("machine-drain-rules-partial");
+
+          // A Machine that two of the rules select, with the filter on its namespace alone.
+          const machine = workerOf("bk4zt");
+
+          await selectNamespaces(frame, [RULES]);
+
+          const machines = await openMachinesPage(frame, { details: `${RULES}/${machine}` });
+          const row = (await machineDetailsOf(frame, machine)).getByTestId("capi-machine-place-drain-rules");
+
+          await expect.poll(async () => (await row.textContent()) ?? "", viewTimeout).toContain("Not read.");
+          expect(await row.textContent()).toContain(permissionOn("machinedrainrules"));
+          expect(await row.locator("[data-capi-opens]").count(), "the doors of the row").toBe(0);
+          await shot("machine-details-drain-rules-refused");
+          await closeMachineDetails();
+          await settleMachines(machines);
+        });
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 55: the Machines, then the Clusters, refused in the namespace of health-check-states, the cell Machines of a drain rule with a selector is a door with no number, and its row Applies to says what was not read, with the permission (SPEC-0013, P9, P10, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const ofTheNamespace = ({ machines }: { readonly machines: string }) => machines === "All of the namespace";
+
+      for (const [access, kind, plural, notice] of [
+        [HEALTH_CHECKS_ACCESSES.machinesOfRulesRefused, MACHINES, "machines", "capi-notice-kind-Machine"],
+        [HEALTH_CHECKS_ACCESSES.clustersOfRulesRefused, CLUSTERS, "clusters", "capi-notice-kind-Cluster"],
+      ] as const) {
+        await withChecksAccess(DRAIN_RULE_LIST, access, [listPath(kind, RULES)], async (page) => {
+          await selectNamespaces(frame, [RULES]);
+          expect(await noticeWords(page, notice)).toContain(permissionOn(plural));
+
+          const rows = await drainRuleRows(page);
+          const skips = rows.find(({ namespace, name }) => `${namespace}/${name}` === SKIP_RULE);
+
+          expect(rows.map(({ namespace, name }) => `${namespace}/${name}`)).toEqual(RULES_OF_STATES);
+          expect([skips?.machines, skips?.opens]).toEqual(["Machines", `drain-rule:${SKIP_RULE}`]);
+          // What the spec of a rule says alone stays.
+          expect(rows.filter(ofTheNamespace).map(({ name }) => name)).toEqual(
+            EXPECTED_DRAIN_RULES[CHECK_STATES].filter(ofTheNamespace).map(({ name }) => name),
+          );
+          await shot(`machine-drain-rules-${plural}-refused`);
+
+          const { machines } = await sectionsOfCheck(DRAIN_RULE_LIST, SKIP_RULE);
+
+          expect(machines).toContain("Applies toNot read.");
+          expect(machines).toContain(permissionOn(plural));
+          await shot(`machine-drain-rule-details-${plural}-refused`);
+          await closeHealthCheckDetails(frame, DRAIN_RULE_LIST);
+        });
+      }
     },
     stepTimeout,
   );

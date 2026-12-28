@@ -738,6 +738,9 @@ async function dismissNotifications(window: Page) {
 // at v2.2.0).
 const installedExtensionsPage = "/extensions/installed";
 
+// The page of the catalog, where the root window goes to leave the address of a cluster (see `openCluster`).
+const catalogPage = "/catalog";
+
 /**
  * What the status of an installed extension can read
  * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:11-30
@@ -1074,6 +1077,12 @@ export async function openKindCluster(session: AppSession): Promise<Frame> {
  * did not render, after the dev file route of Freelens dev failed a request,
  * or because Chromium refused requests of its modules for lack of resources,
  * is loaded again once (`untilFrameRenders`).
+ *
+ * The host connects a cluster and makes its frame when the address of the root
+ * window comes to it, and a disconnect leaves the window at that address
+ * (freelens:packages/core/src/renderer/components/cluster-manager/cluster-view.tsx:83-112
+ * at v2.2.0). So a session that opens again the cluster that it disconnected
+ * leaves the address first: going to where it is would make no frame.
  */
 export async function openCluster(session: AppSession, name: string): Promise<Frame> {
   const { window } = session;
@@ -1088,8 +1097,13 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
     clusterTimeout,
   );
   const id = await found.jsonValue();
+  const page = `/cluster/${id}`;
 
-  await navigate(window, `/cluster/${id}`);
+  if (new URL(window.url()).pathname === page) {
+    await navigate(window, catalogPage);
+    await window.waitForSelector(".ClusterView", { state: "detached", ...clusterTimeout });
+  }
+  await navigate(window, page);
 
   const element = await window.waitForSelector(`#cluster-frame-${id}`, clusterTimeout);
   const frame = await element.contentFrame();
