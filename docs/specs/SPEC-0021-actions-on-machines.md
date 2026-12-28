@@ -614,11 +614,13 @@ actions, under the delegation for milestone 3 and not by the maintainer:
 - **A DELETE that is accepted** is a 2xx with the Machine, by its uid, or a
   `Status` of success, which the API server answers for an object with no
   finalizer (measured).
-- **The read of a DELETE** comes after a 409, a 422, a 5xx or no answer. A 404
+- **The read of a DELETE** comes after a 409, a 422, a 5xx, a 2xx that is
+  neither of those, or no answer. A 404
   is `gone` with no read, and any other 4xx is `refused` with none. When the
   read finds no object, or another uid, a 409 is `gone` and the others are
   `accepted`, late.
-- **The read of a mark** comes after a 422, a 5xx or no answer, and the rows of
+- **The read of a mark** comes after a 422, a 5xx, a 2xx that does not hold the
+  Machine, or no answer, and the rows of
   "What is written" hold in their order.
 - **A deletion that is seen in the store** after an answer that did not say it:
   the plan says it as `deleting`, when the object has its `deletionTimestamp`.

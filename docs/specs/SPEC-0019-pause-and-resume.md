@@ -451,3 +451,9 @@ Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 ## Notes and deviations
 
 Filled during implementation.
+
+- **An annotation** is a `FieldPatch` here and an `AnnotationPatch` in SPEC-0021.
+  Both stay: the pause is taken away alone and tests a second field, while a
+  mark is set too, on an object that may have no annotations (SPEC-0018, "Notes
+  and deviations"). Decided while implementing the requests, under the
+  delegation for milestone 3 and not by the maintainer.

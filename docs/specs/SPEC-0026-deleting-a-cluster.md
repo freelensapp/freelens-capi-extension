@@ -512,7 +512,7 @@ action, under the delegation for milestone 3 and not by the maintainer:
   late. The same holds when the Cluster has left the store: after such an answer
   that is not "Gone".
 - **The name to type** is not asked for while there is a `problem`: its field is
-  not drawn.
+  not drawn. An action with a form keeps it.
 - **A Cluster with no finalizer**, as one whose ClusterClass is not there, goes
   at once, and its DELETE is answered with a `Status` and not with the Cluster
   (measured): the module takes it as accepted.

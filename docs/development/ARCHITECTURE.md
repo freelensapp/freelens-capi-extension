@@ -656,11 +656,13 @@ kubeconfig actions, which hand it only to the user who asked.
   `apiVersion`, `kind`, `metadata` and `spec` and nothing else, and which reads
   the whole answer for its warnings and its causes (SPEC-0024). A DELETE and a
   mark have no dry run: the module throws on one before anything leaves. After
-  an answer that does not say whether it was written, the module reads the
-  object once and says what it found; so it does after a 409 of a DELETE, which
-  is the answer for another uid. For a create it looks for the name, and takes
-  the object for its own only when it holds every value that was sent; the
-  confirmation asks for that look again before a second send. Whether the
+  an answer to a write that does not say whether it was written, the module
+  reads the object once and says what it found; so it does after a 422 of a
+  PATCH or of a DELETE, and after a 409 of a DELETE, which is the answer for
+  another uid and for a conflict of the storage. For a create it looks for the
+  name, after no 4xx, and takes the object for its own only when it holds every
+  value that was sent; the confirmation asks for that look again before a second
+  send. No read follows a dry run. Whether the
   project would check a new Cluster against its ClusterClass is an answer of the
   status model, `acceptsClusters` of `src/common/status/cluster-class.ts`
   (SPEC-0003, P8), which no view derives. An action is data, an `Action` of

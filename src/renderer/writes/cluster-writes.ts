@@ -1,6 +1,7 @@
 // The one module that writes to the cluster (SPEC-0018, G8): each write, dry run and question about a permission goes
 // through it, and it sends only what `ALLOWED_WRITES` holds. Beside them it reads the object of a write whose answer
-// did not say what came of it (G7), that of a create under its name (SPEC-0024), and nothing else. `src/renderer/read-only.test.ts` holds it to that.
+// did not say what came of it (G7), that of a create under its name (SPEC-0024), and nothing else.
+// `src/renderer/read-only.test.ts` holds it to that.
 
 import { Renderer } from "@freelensapp/extensions";
 import { fieldsOf, textOf } from "../../common/views/objects";

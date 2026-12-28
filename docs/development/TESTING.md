@@ -76,13 +76,14 @@ package outside the list of the test, and on a change of the three lines of
 `src/main/index.ts`, which has Node. One module is left out of that by its path,
 `src/renderer/writes/cluster-writes.ts`, and is held to rules of its own: what
 it may write is compared with a list written by hand in the test; it has one
-call each of `patch`, `del`, `get`, `post` and `getResponse`, and one client;
-`post` goes to the review of access alone, and `getResponse` only sends a POST, a
-create or its dry run; the DELETE has its precondition in its body and no query,
-which would be ignored there and would make of a dry run a deletion (SPEC-0021,
-K1); it exports nothing but what the test lists, and each of its functions that
-send asks the closed list first; and it names no `status`, no finalizer, no
-`force`, no annotation that turns off a check and no patch but a JSON patch. No
+call each of `patch`, `del`, `get`, `post` and `getResponse`, the `get` that reads
+the header `Warning` of an answer left out, and one client; `post` goes to the
+review of access alone, and `getResponse` only sends a POST, a create or its dry
+run; the DELETE has its precondition in its body and no query, which would be
+ignored there and would make of a dry run a deletion (SPEC-0021, K1); it exports
+nothing but what the test lists, and each of its functions that send asks the
+closed list first; and it names no `status`, no finalizer, no `force`, no
+annotation that turns off a check and no patch but a JSON patch. No
 other module asks the host for that client, calls `getResponse` or names
 `ALLOWED_WRITES`, so that nothing in the build can add a line to the list, and
 `action-dialog.tsx` alone imports the module. The module takes no other list, for

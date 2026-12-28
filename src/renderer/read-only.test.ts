@@ -29,10 +29,9 @@
 // (SPEC-0014, P10, "Safety", 2): one module names its members, `kubeadm-config-summary.ts`, whose code names none that
 // holds a text. And the "Safety" of SPEC-0018 (G8, G9): one module sends the writes, `cluster-writes.ts`, which alone is
 // left out of the patterns of a write and is held to rules of its own, and what it may send is a list written here by
-// hand. A write is looked for in the whole of src/, the model included; the dialog alone imports that module, which alone names
-// the list; no module
-// imports a package but those of a list; and the entry of src/main/, which has Node, is its three lines. The test reads
-// the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
+// hand. A write is looked for in the whole of src/, the model included; the dialog alone imports that module, which alone
+// names the list; no module imports a package but those of a list; and the entry of src/main/, which has Node, is its
+// three lines. The test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";

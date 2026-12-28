@@ -706,7 +706,7 @@ under the delegation for milestone 3 and not by the maintainer:
   taken, or the namespace is not there (F18).
 - **A 409 has no causes** from the API server (measured). The module gives it
   one at `metadata.name`, with the message, so that the form shows it at the
-  name as it does any other.
+  name as it does any other. One that does have causes keeps them.
 - **The false companions** of a variable that the class has not (F15) are not
   taken away by the module, which drops equal causes alone: only the form knows
   which variable has a default. While a cause says that a variable is not
@@ -715,13 +715,28 @@ under the delegation for milestone 3 and not by the maintainer:
 - **The look** after a lost answer finds a Cluster of that name that does not
   hold every value sent: it is another one, and the outcome is a refusal at the
   name. The same look goes before the next send, and a create that it finds
-  arrived is accepted, late, with nothing sent again. A dry run is followed by
-  no look.
+  arrived is accepted, late, with nothing sent again; when it finds none or
+  another one, the next create leaves. It is part of that send, which goes on
+  when the form closes. The module makes no look after a dry run, but the
+  confirmation makes one when the check of the same name is answered 409; that
+  one ends with the form, or with the next change.
+- **A lost create** keeps the plan that was confirmed for it, so that its late
+  notification names the right Cluster. One that a store shows while another
+  send is on its way waits for the end of that.
+- **`missing` and `problem` together**: `missing` has the line over the buttons,
+  and the `problem` stays under its field. A `problem` alone is not said over
+  the buttons by the confirmation of a form: "Some values are refused by the
+  form." is for the form to show.
+- **No dry run** leaves while `notReady` is there or `missing` has a field, even
+  if the plan gives a check.
+- **A 2xx that does not parse** is said as "the answer does not hold the
+  object": the error of the parser would repeat a piece of the body (P13).
 - **A version** is compared as it was sent, while the project adds a missing `v`
   (F14): the form sends it with its `v`, else its own Cluster looks like
   another.
 - **Escape while the create is on its way** asks for the same two presses. An
-  Escape that closes a menu of a field does not count.
+  Escape that closes a menu of a field does not count, nor does one that is
+  held. None of them reaches the drawer under the form.
 - **`acceptsClusters`** gives `not-ready` when `VariablesReady` is missing or
   `False`, with the message of the second when it has one, and only then looks at
   the age of the status. A condition that is `Unknown` accepts, as in the project

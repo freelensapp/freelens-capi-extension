@@ -3227,8 +3227,9 @@ state or a box that an action does not give is not there.
   label says what it does, as "Scale to 5": the words carry the weight.
 - **The name of the object is typed** for what takes away a workload cluster, a
   Machine that the user picked, the last instances of a part, or a member of a
-  control plane (G4). Blanks around it are forgiven, its case is not (P8). The
-  field is not drawn while a `problem` says that the action cannot be done.
+  control plane (G4). Blanks around it are forgiven, its case is not (P8). In
+  an action with no form the field is not drawn while a `problem` says that it
+  cannot be done.
 - **A box to tick** stands over the buttons, under the state, for what the user
   has to acknowledge and no name can say (SPEC-0025). It is the `Checkbox` of
   the host, whose sheet takes its input away from Tab and from a screen reader:
@@ -3236,8 +3237,9 @@ state or a box that an action does not give is not there.
   first focus. The tick is for the text that was there: another text clears it.
 - **A form of two panes** (SPEC-0024) has the fields at the left and what comes
   of them at the right, each with a scroll of its own; under 900 px the pane
-  goes below. Namespace, Cluster, what is written and the rest stay in view
-  under both.
+  goes below, and the two scroll together. Namespace, Cluster and "Written in"
+  stay in view over them, and what is written and the rest under them, in a part
+  that scrolls by itself when it is long.
 - **The permission** is asked of the API server as the confirmation opens, and
   not before; no answer in 5 seconds leaves the button on (G6).
 - **After the write** (G7) no view changes by itself: it shows what the cluster
@@ -3248,7 +3250,9 @@ state or a box that an action does not give is not there.
   confirmation meanwhile, it is the notification: an error for a refusal, an
   information for the others, and both stay until they are closed. "Nothing was
   written" is said only of a refusal. An acceptance that came with a warning is
-  an information, and adds "The cluster answered with a warning."
+  an information, and adds "The cluster answered with a warning."; that of an
+  object that the project did not check whole is one too, in the words of the
+  action.
 - **A quiet action** is one whose refusal can repeat a value that the user typed
   (SPEC-0024, P13). Its message stays in the confirmation: the notification
   after a close says "The Cluster default/demo was refused, and nothing was
@@ -3366,15 +3370,19 @@ own way:
 - **A mark**, an annotation that is there or not (SPEC-0021). "Changed" reads
   "Somebody set this mark again meanwhile.", "Somebody marked it meanwhile." or
   "Somebody took the mark off meanwhile.", with the button "Use it", and with no
-  button when nothing is left to do.
+  button when nothing is left to do. "Moved" reads "The Machine changed
+  meanwhile, and nothing was written. Send it again.", and "Not known" as that
+  of a deletion.
 - **A deletion.** "Not known" reads "The cluster did not say whether it was
   done, and the Machine is as it was. The request may still arrive: look at it
   before you send it again." An object of the same name with another uid is
-  "Gone": the confirmation never goes over to it.
+  "Gone": the confirmation never goes over to it. After "Not known", one that is
+  going, gone or replaced is a deletion that arrived, late.
 - **A create.** "Not known" is not a state but a line beside the state: it
   leaves the button as it is, and stays over the changes of the input until the
   confirmation closes, since the object may be there under the name of before.
-  Before the next send the module looks for that object once. The errors of a
+  That object is looked for once before the next send, and once when the check
+  finds its name taken. The errors of a
   refusal go to their fields, and the lines of the state are those that no field
   shows.
 

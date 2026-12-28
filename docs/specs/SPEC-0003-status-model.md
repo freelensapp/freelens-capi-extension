@@ -3116,6 +3116,7 @@ second, and reads `src/common/parsers/` too.
   `VariablesReady` is missing or `False`, with its message when it has one; an
   `Unknown` one accepts, as in the project. `older-status`:
   `status.observedGeneration` is not `metadata.generation`, a missing one
-  included. When both hold the first is given, since it can have a message. No
-  health, activity, note or tone changes, and the mark Older generation stays as
-  P8 has it.
+  included; a class with no `metadata.generation` does not accept either, where
+  the project would compare 0 with 0. When both hold the first is given, since
+  it can have a message. No health, activity, note or tone changes, and the mark
+  Older generation stays as P8 has it.

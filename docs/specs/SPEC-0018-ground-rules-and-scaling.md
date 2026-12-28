@@ -1019,6 +1019,8 @@ says:
 - **`Action`** gains `uid` in its `object`, which can be a function of the
   input, and `Aside`, `asks`, `guarded`, `quiet`, `opened`, `accepted` and
   `stored`; the form gains `causes`.
+- **`asks`**: its one answer is the permission of every write of the plan and of
+  its check.
 - **`ActionPlan`** gains `lists`, `waiting`, `preview`, `acknowledge`,
   `checkWords`, `othersTitle`, `deleting`, `notReady`, `missing`, `notice`,
   `afterDenial`, `unchecked` and `refusalLines`.
@@ -1031,5 +1033,9 @@ says:
   in the details of what it starts from. **In G7**, an action that is `quiet`
   repeats no message of the API server outside the confirmation (SPEC-0024,
   P13).
-- **In G4**, the field of the name is not drawn while a `problem` says that the
-  action cannot be done (SPEC-0026).
+- **In G4**, the field of the name of an action with no form is not drawn while
+  a `problem` says that the action cannot be done (SPEC-0026).
+- **In "Safety"**, the module has one call each of `.patch(`, `.del(`, `.get(`,
+  `.post(` and `getResponse`, the last a POST and the one place where a method
+  is written. The `.get("warning")` of the headers is left out of the count: the
+  type of the host gives them no other reader.
