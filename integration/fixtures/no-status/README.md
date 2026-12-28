@@ -7,9 +7,8 @@ their creation, which its webhooks default and validate and which stores
 nothing, and keep what the API server answers. They make one Cluster without a
 topology, whose parts name each other, and a ClusterClass, and their
 IPAddressClaim names that Cluster in `spec.clusterName`, as a user writes a
-claim of a Cluster. No ExtensionConfig is among them: the real project of the
-test environment runs without the feature RuntimeSDK, without which its webhook
-refuses one.
+claim of a Cluster. No ExtensionConfig is among them: its kind has no namespace,
+and those of the fixtures are in `integration/fixtures/extension-configs.yaml`.
 
 What the real project of the test environment, Cluster API `v1.14.4` with its
 development provider, answered to a server-side dry run of the creation of the

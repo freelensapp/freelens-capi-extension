@@ -17,14 +17,15 @@ export const PINS_FILE = "e2e/environment/pins.json";
 export const WORKFLOW_FILE = ".github/workflows/integration-tests.yaml";
 
 // The assets of the release of Cluster API that the scripts use: the components of the core, of the kubeadm
-// bootstrap and control plane providers and of the development infrastructure provider, the templates of
-// the workload clusters, the metadata that clusterctl reads in a local repository, and clusterctl for each
-// system the scripts run on.
+// bootstrap and control plane providers, of the development infrastructure provider and of the test extension, the
+// runtime extension of the tests of the project (SPEC-0015, P16), the templates of the workload clusters, the metadata
+// that clusterctl reads in a local repository, and clusterctl for each system the scripts run on.
 export const CLUSTER_API_ASSETS = [
   "core-components.yaml",
   "bootstrap-components.yaml",
   "control-plane-components.yaml",
   "infrastructure-components-development.yaml",
+  "runtime-extension-components-development.yaml",
   "cluster-template-development.yaml",
   "cluster-template-development-mp.yaml",
   "clusterclass-quick-start.yaml",
@@ -44,6 +45,10 @@ export const CLUSTER_API_SOURCES = [
 
 export const OPERATOR_ASSETS = ["operator-components.yaml"] as const;
 export const CERT_MANAGER_ASSETS = ["cert-manager.yaml"] as const;
+
+// The assets of the release of the IPAM provider of the real project, `in-cluster` (SPEC-0015, P16): its components and
+// its metadata, which clusterctl reads in its local repository.
+export const IPAM_PROVIDER_ASSETS = ["ipam-components.yaml", "metadata.yaml"] as const;
 
 // The assets of the release of the Kamaji control plane provider that the cluster of the captures installs
 // (SPEC-0028, P3): its components and its metadata, which clusterctl reads in its local repository.
@@ -94,6 +99,8 @@ export interface Pins {
   };
   clusterApiOperator: Release<(typeof OPERATOR_ASSETS)[number]>;
   certManager: Release<(typeof CERT_MANAGER_ASSETS)[number]>;
+  // The IPAM provider that the real project installs beside those of Cluster API, at its own release (SPEC-0015, P16).
+  ipamProvider: Release<(typeof IPAM_PROVIDER_ASSETS)[number]>;
   // What the session of S6 of SPEC-0001 installs next to the extension, on the cluster of the real project
   // (SPEC-0004, P29): the package of the Sveltos extension for Freelens, at the release that SPEC-0001 read, and the
   // chart of Sveltos whose definitions the CI of that extension applies at that release. Each is one file, with its
@@ -316,6 +323,7 @@ export function parsePins(text: string): Pins {
       "managementKubernetes",
       "clusterApiOperator",
       "certManager",
+      "ipamProvider",
       "sveltos",
       "kamajiExtension",
       "kamajiProvider",
@@ -374,6 +382,9 @@ export function parsePins(text: string): Pins {
       depName: "kubernetes-sigs/cluster-api-operator",
     }).release,
     certManager: release(root.certManager, "certManager", CERT_MANAGER_ASSETS).release,
+    ipamProvider: release(root.ipamProvider, "ipamProvider", IPAM_PROVIDER_ASSETS, {
+      depName: "kubernetes-sigs/cluster-api-ipam-provider-in-cluster",
+    }).release,
     sveltos: sveltos(root.sveltos),
     kamajiExtension: pinnedPackage(root.kamajiExtension, "kamajiExtension"),
     kamajiProvider: release(root.kamajiProvider, "kamajiProvider", KAMAJI_PROVIDER_ASSETS).release,

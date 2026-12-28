@@ -5280,3 +5280,13 @@ stays:
   they take the reads of the overview; those that read the namespace of the
   Cluster by themselves (SPEC-0004, P19, P31) read the two kinds, and have it
   (SPEC-0014, "Notes and deviations").
+- Amended by SPEC-0015, P16, with its sixth pull request, on 2026-12-28, for the
+  item 1 of "With the real project": the real project has two providers more,
+  `ipam-in-cluster` at the release of its own pin and
+  `runtime-extension-test-extension` at that of Cluster API, and the part of the
+  providers has a row for each, compared with `clusterctl upgrade plan` as those
+  of the others. No Cluster names a provider of their types, so their cell
+  Clusters reads N/A, and the session asks of the other four alone that each
+  serves `freelens-capi-md` and `freelens-capi-mp`. The definitions of
+  `in-cluster` carry no label of a contract, and the test extension has no
+  definition, so its cell Kinds reads N/A too.

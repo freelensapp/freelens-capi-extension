@@ -10,8 +10,10 @@ import type { TestSpecification } from "vitest/node";
 // which the job of the real project of test-environment.yaml runs, on each release of Freelens of the integration
 // tests, before it takes the environment down.
 
-// The sessions that write a state of the real project last, after the others in the order that Vitest gives them: that
-// of the MachineDeployments, which starts a rollout (SPEC-0009, "With the real project"), that of the MachinePools,
+// The sessions that write a state of the real project last, after the others in the order that Vitest gives them, with
+// that of the IP addresses and of the runtime extensions, which makes objects of its own and removes them (SPEC-0015,
+// P16), just before them: that of the health checks, which has a worker remediated (SPEC-0013, "With the real project"),
+// that of the MachineDeployments, which starts a rollout (SPEC-0009, "With the real project"), that of the MachinePools,
 // which scales a pool and back (SPEC-0010, "With the real project"), then that of the Machines, which deletes a worker
 // of the real project. Each ends once the project is at rest again, so no other session of the tier runs over the
 // rollout, the scale or the deletion (SPEC-0008, "Notes and deviations").

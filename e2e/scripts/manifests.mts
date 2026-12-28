@@ -8,6 +8,7 @@
 // scripts write from the schemas of the release.
 
 import { ensure } from "./checks.mts";
+import { IPAM_PROVIDER_ASSETS, KAMAJI_PROVIDER_ASSETS } from "./pins.mts";
 import { stringifyDocuments } from "./yaml.mts";
 
 import type { ClusterApiAsset } from "./pins.mts";
@@ -143,8 +144,15 @@ export interface RepositoryProvider {
   components: ClusterApiAsset;
 }
 
+export const CORE_PROVIDER = {
+  name: "cluster-api",
+  type: "CoreProvider",
+  label: "cluster-api",
+  components: "core-components.yaml",
+} as const;
+
 export const PROVIDERS: readonly RepositoryProvider[] = [
-  { name: "cluster-api", type: "CoreProvider", label: "cluster-api", components: "core-components.yaml" },
+  CORE_PROVIDER,
   { name: "kubeadm", type: "BootstrapProvider", label: "bootstrap-kubeadm", components: "bootstrap-components.yaml" },
   {
     name: "kubeadm",
@@ -169,35 +177,122 @@ export const KAMAJI_PROVIDER = {
   components: "control-plane-components.yaml",
 } as const;
 
+// The IPAM provider of the real project (SPEC-0015, P16), `in-cluster`, in the local repository of clusterctl under the
+// label that clusterctl gives it, with the files of its own release.
+export const IPAM_PROVIDER = {
+  name: "in-cluster",
+  type: "IPAMProvider",
+  label: "ipam-in-cluster",
+  components: "ipam-components.yaml",
+} as const;
+
+// The runtime extension of the real project (SPEC-0015, P16), the test extension of Cluster API, which clusterctl does
+// not know by itself: an asset of the release of Cluster API, with the metadata of that release.
+export const RUNTIME_EXTENSION_PROVIDER = {
+  name: "test-extension",
+  type: "RuntimeExtensionProvider",
+  label: "runtime-extension-test-extension",
+  components: "runtime-extension-components-development.yaml",
+} as const;
+
+// A provider of clusterctl at the release that a cluster of the scripts runs it at.
+export interface ReleasedProvider {
+  name: string;
+  type: RepositoryProvider["type"] | typeof IPAM_PROVIDER.type | typeof RUNTIME_EXTENSION_PROVIDER.type;
+  label: string;
+  components: string;
+  version: string;
+}
+
+// The providers of the real project, each at its own release (SPEC-0015, P16): the four of PROVIDERS and the runtime
+// extension at that of Cluster API, and the IPAM provider at that of its own project.
+export function realProjectProviders(versions: { clusterApi: string; ipam: string }): ReleasedProvider[] {
+  return [
+    ...PROVIDERS.map((provider) => ({ ...provider, version: versions.clusterApi })),
+    { ...IPAM_PROVIDER, version: versions.ipam },
+    { ...RUNTIME_EXTENSION_PROVIDER, version: versions.clusterApi },
+  ];
+}
+
+// The versions of what the local repository of clusterctl holds, which name its folders: with that of the Kamaji control
+// plane provider, the cluster of the captures (SPEC-0028, P3); with that of the IPAM provider, the real project, which
+// runs the runtime extension too (SPEC-0015, P16).
+export interface RepositoryVersions {
+  clusterApi: string;
+  certManager: string;
+  kamaji?: string;
+  ipam?: string;
+}
+
+// A file of the local repository: its folder in it, its name, and the release that it is an asset of.
+export type RepositoryFile = { folder: string } & (
+  | { release: "clusterApi"; file: ClusterApiAsset }
+  | { release: "certManager"; file: "cert-manager.yaml" }
+  | { release: "ipam"; file: (typeof IPAM_PROVIDER_ASSETS)[number] }
+  | { release: "kamaji"; file: (typeof KAMAJI_PROVIDER_ASSETS)[number] }
+);
+
+// The files of the local repository of clusterctl, each provider in the folder of its label and of its own release, where
+// `clusterctlConfiguration` looks for it: the components of PROVIDERS with the metadata of the release, the templates of
+// the development provider next to its components, cert-manager in the folder of its version, and the providers that
+// the versions name. The runtime extension is an asset of the release of Cluster API, so its version and its metadata are
+// those of that release, and not those of the IPAM provider (SPEC-0015, P16).
+export function repositoryFiles({ clusterApi, certManager, ipam, kamaji }: RepositoryVersions): RepositoryFile[] {
+  const ofClusterApi = (label: string, files: readonly ClusterApiAsset[]): RepositoryFile[] =>
+    files.map((file) => ({ folder: `${label}/${clusterApi}`, release: "clusterApi", file }));
+
+  return [
+    ...PROVIDERS.flatMap(({ label, type, components }) =>
+      ofClusterApi(label, [
+        "metadata.yaml",
+        components,
+        ...(type === "InfrastructureProvider"
+          ? ([
+              "cluster-template-development.yaml",
+              "cluster-template-development-mp.yaml",
+              "clusterclass-quick-start.yaml",
+            ] as const)
+          : []),
+      ]),
+    ),
+    { folder: `cert-manager/${certManager}`, release: "certManager", file: "cert-manager.yaml" },
+    ...(ipam
+      ? [
+          ...IPAM_PROVIDER_ASSETS.map(
+            (file): RepositoryFile => ({ folder: `${IPAM_PROVIDER.label}/${ipam}`, release: "ipam", file }),
+          ),
+          ...ofClusterApi(RUNTIME_EXTENSION_PROVIDER.label, ["metadata.yaml", RUNTIME_EXTENSION_PROVIDER.components]),
+        ]
+      : []),
+    ...(kamaji
+      ? KAMAJI_PROVIDER_ASSETS.map(
+          (file): RepositoryFile => ({ folder: `${KAMAJI_PROVIDER.label}/${kamaji}`, release: "kamaji", file }),
+        )
+      : []),
+  ];
+}
+
 // The configuration of clusterctl, as JSON, which it reads as YAML: every provider and cert-manager from the
 // local repository, where the scripts put the files they checked, and an overrides folder of their own, so
 // that no override of the user applies. With the version of the Kamaji control plane provider, it names that
-// provider too, for the cluster of the captures.
-export function clusterctlConfiguration(
-  repository: string,
-  overrides: string,
-  versions: { clusterApi: string; certManager: string; kamaji?: string },
-): string {
-  const kamaji = versions.kamaji
-    ? [
-        {
-          name: KAMAJI_PROVIDER.name,
-          type: KAMAJI_PROVIDER.type,
-          url: `${repository}/${KAMAJI_PROVIDER.label}/${versions.kamaji}/${KAMAJI_PROVIDER.components}`,
-        },
-      ]
-    : [];
+// provider too, for the cluster of the captures; with the version of the IPAM provider, that provider and the runtime
+// extension, for the real project (SPEC-0015, P16).
+export function clusterctlConfiguration(repository: string, overrides: string, versions: RepositoryVersions): string {
+  const { clusterApi, ipam, kamaji } = versions;
+  const providers: ReleasedProvider[] = [
+    ...(ipam
+      ? realProjectProviders({ clusterApi, ipam })
+      : PROVIDERS.map((provider) => ({ ...provider, version: clusterApi }))),
+    ...(kamaji ? [{ ...KAMAJI_PROVIDER, version: kamaji }] : []),
+  ];
 
   return `${JSON.stringify(
     {
-      providers: [
-        ...PROVIDERS.map((provider) => ({
-          name: provider.name,
-          type: provider.type,
-          url: `${repository}/${provider.label}/${versions.clusterApi}/${provider.components}`,
-        })),
-        ...kamaji,
-      ],
+      providers: providers.map(({ name, type, label, components, version }) => ({
+        name,
+        type,
+        url: `${repository}/${label}/${version}/${components}`,
+      })),
       "cert-manager": { url: `${repository}/cert-manager/${versions.certManager}/cert-manager.yaml` },
       overridesFolder: overrides,
     },
@@ -208,7 +303,7 @@ export function clusterctlConfiguration(
 
 // The label by which clusterctl names the provider of each component that it installs, and by which the views find
 // the controllers of a kind from its definition (SPEC-0003, P24).
-const PROVIDER_LABEL = "cluster.x-k8s.io/provider";
+export const PROVIDER_LABEL = "cluster.x-k8s.io/provider";
 
 // The definitions of a file of a release, each one as its text, with the label of PROVIDER_LABEL that clusterctl gives
 // the components that it installs in place of the one of the release, as `control-plane-kamaji` for the `kamaji` of the

@@ -4,8 +4,9 @@ Thirteen IPAddressClaims, five IPAddresses and three pools, each in a state that
 the views tell apart, around a Cluster at rest with a control plane of one
 Machine and no worker, and two ClusterClasses that name an extension for their
 upgrade plan (SPEC-0015, P15). This set is written by hand, and is no
-capture: the test environment runs no IPAM provider, which is the one that
-writes the status of a claim and makes its address.
+capture: the IPAM provider, the one that writes the status of a claim and makes
+its address, is `in-cluster` on the real project of the test environment, which
+writes no condition on a claim nor on a pool, and so gives few of these states.
 
 Each state is the one that the contract of an IPAM provider and the types of
 Cluster API `v1.15.1` allow, and the lines named below are those of the sources

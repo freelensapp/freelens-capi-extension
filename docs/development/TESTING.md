@@ -235,9 +235,31 @@ whose node mounts the socket of Docker, and installs Cluster API with the
 pinned clusterctl, as the quick start of the book does but on a cluster of one
 IP family, IPv4: cert-manager, the core, the kubeadm bootstrap and control
 plane providers and the development infrastructure provider, with
-`ClusterTopology` on. clusterctl reads every manifest from a local repository
-that the scripts write at each run from the files they checked, and downloads
-nothing itself.
+`ClusterTopology` and `RuntimeSDK` on. clusterctl reads every manifest from a
+local repository that the scripts write at each run from the files they checked,
+and downloads nothing itself.
+
+A second `clusterctl init` then installs two providers more, each at its own
+release (SPEC-0015, P16), from the same repository:
+
+- the IPAM provider `in-cluster`, in `capi-ipam-in-cluster-system`, at the
+  release of the pins. Its pools are of kinds of its own, in the group of the
+  claims at `v1alpha2`, and their definitions carry no label of a contract;
+- `test-extension`, the runtime extension of the tests of Cluster API, in
+  `test-extension-system`, at the release of Cluster API, which publishes its
+  manifest. It has no definition. clusterctl does not know it by its name, so
+  the configuration that the scripts write names it.
+
+Installing them makes no pool, no claim and no ExtensionConfig, so no hook runs
+for the two workload clusters below. The gate `InPlaceUpdates` stays off, and so
+does `RuntimeSDK` on the cluster of the captures of Kamaji.
+
+A real project that was brought up before this change runs its core without
+`RuntimeSDK`, and `clusterctl init` never changes a core that is installed. `up`,
+the captures, `pnpm e2e:upgrade` and the sessions read the gate on the
+Deployment of the core, and refuse such a project: take the environment down
+with `pnpm e2e:cluster:down`, and bring it up again. They refuse an inventory
+with a provider that the pins do not name too.
 
 It then creates two workload clusters in the namespace `default`, each with one
 control plane, from the templates of the release, at the version of
@@ -528,6 +550,14 @@ a checkout, and leaves the set of a capture that fails as it was. A new capture
 is a new moment of the real project, with new names: review the diff of the
 sets before committing it.
 
+A capture runs with the gate `RuntimeSDK` on, as the real project does since
+SPEC-0015, P16. The sets captured before it, all those of the repository on
+2026-12-28, were captured with it off, and stay as they are. A new capture of a
+Cluster with a managed topology can hold two annotations that they have not,
+`runtime.cluster.x-k8s.io/pending-hooks` and
+`runtime.cluster.x-k8s.io/ok-to-delete`, which the controller of the topologies
+writes with the gate on: nothing removes them from the set.
+
 A move of the pins to another release of Cluster API captures again only the
 sets that the new definitions refuse, which `pnpm e2e:fixtures:check` reports,
 and no other: every new capture gives new names to objects that the tests name.
@@ -737,7 +767,8 @@ one is reviewed against the lines of its README, as a change to `machine-states`
 is.
 
 `ip-addresses` is written by hand too (SPEC-0015, P15), for the claims of an
-IPAM provider, which the real project of the scripts does not run. Its Cluster
+IPAM provider in states that the one of the real project never writes:
+`in-cluster` writes no condition on a claim nor on a pool. Its Cluster
 and its control plane of one Machine start from the set of `without-topology`,
 with names of their own and without the workers, the ClusterResourceSet, its
 binding and the label that it selects, and the Cluster is created some 40
@@ -770,10 +801,11 @@ minutes of the times of the fixtures reads it in the tone of progress on every
 other claim of the Cluster that waits.
 
 `integration/fixtures/extension-configs.yaml` holds the ExtensionConfigs
-(SPEC-0015, P15). They have no namespace, so no set can hold them, and the real
-project of the scripts refuses them, since its webhook takes none while the
-feature gate `RuntimeSDK` is off: they are written by hand, for the cluster of
-the definitions, which runs no webhook. Each is in a state of its own:
+(SPEC-0015, P15). They have no namespace, so no set can hold them, and no capture
+makes one. The real project takes an ExtensionConfig since its gate `RuntimeSDK`
+is on, and its controller would soon change most of these states: they are
+written by hand, for the cluster of the definitions, which runs no webhook and
+no controller. Each is in a state of its own:
 
 - `discovered`, a service with a path, and handlers for the upgrade plan, for the
   creation of a Cluster, for an external patch and for the update of a Machine in
@@ -1803,7 +1835,7 @@ was killed left them.
 
 ### The sessions of the real tier in Freelens
 
-Eleven sessions of the integration tests open the cluster of the real project in
+Thirteen sessions of the integration tests open the cluster of the real project in
 Freelens dev, through a copy of the kubeconfig of the scripts that the profile
 syncs, and reach it themselves through the scripts, with `openRealProject`, as
 a test of the real tier does: `pnpm test:integration:real-project` runs them,
@@ -1812,7 +1844,8 @@ leaves them out (SPEC-0004, "With the real project"; P29, P33; SPEC-0005, "With
 the real project"; SPEC-0006, "With the real project"; SPEC-0008, "With the
 real project"; SPEC-0009, "With the real project"; SPEC-0010, "With the real
 project"; SPEC-0011, "With the real project"; SPEC-0012, "With the real
-project"; SPEC-0016, "In Freelens").
+project"; SPEC-0013, "With the real project"; SPEC-0015, P16; SPEC-0016, "In
+Freelens").
 
 - `integration/__tests__/clusters-real.tests.ts` compares what the view says
   of `freelens-capi-md` and `freelens-capi-mp` with what
@@ -1860,8 +1893,10 @@ project"; SPEC-0016, "In Freelens").
   repository of the scripts, with no network, is a row of the part of the
   providers with the same label, namespace, type and version, and the part has
   no other; the kinds and the contracts of each are those of the definitions
-  that carry its label, its controller is Available since the transition that
-  the scripts read on its Deployment, and it serves both workload clusters; the
+  that carry its label, and its controller is Available since the transition that
+  the scripts read on its Deployment; each serves both workload clusters, but
+  for the IPAM provider and the runtime extension, whose cell Clusters reads
+  N/A, as the cell Kinds of the extension, which has no definition; the
   Machines
   of both Clusters in the numbers are those that `clusterctl describe cluster`
   prints of them, the Healthy ones those whose row shows `True`;
@@ -1879,12 +1914,54 @@ project"; SPEC-0016, "In Freelens").
   they agree. The Cluster API Operator does not run there
   (SPEC-0002), so its states are those of the session of the providers alone.
   Before its last check it opens the two pages of SPEC-0015, which are empty
-  there, since the real project runs no IPAM provider and no runtime extension:
-  each says its Empty state, with no notice and no error. It
+  there: the IPAM provider and the runtime extension both run, and installing
+  them makes no claim and no ExtensionConfig. Each page says its Empty state,
+  with no notice and no error. It
   writes nothing, and checks last that the frame sent no write;
-  `TEST_PLANT_WRITE` plants one, which that check sees. It runs before the three
-  sessions that write a state of the project, that of the MachineDeployments,
-  that of the MachinePools and that of the Machines.
+  `TEST_PLANT_WRITE` plants one, which that check sees. It runs before the five
+  sessions that write, that of the IP addresses and of the runtime extensions,
+  whose objects those pages would show, first among them.
+- `integration/__tests__/ip-addresses-real.tests.ts` compares the page of the IP
+  addresses and that of the runtime extensions with what a real IPAM provider
+  and a real runtime extension write (SPEC-0015, P16). It works in a namespace
+  of its own, `freelens-capi-ip-addresses-real`, which holds no Cluster, and
+  makes every object through the scripts:
+  - both pages are Empty before any object is made, and kubectl lists none;
+  - a pool of one address, an InClusterIPPool, and a claim of it: the row and
+    the details show the address that kubectl reads, and the pool opens in the
+    details of the host. A second claim of that pool waits, Provisioning; once
+    the first is deleted it gets the address, and its row follows with no reload
+    of the frame, which a mark in the frame proves;
+  - an ExtensionConfig of the test extension, with the annotation that injects
+    the CA, one setting, and a selector that matches the namespace of the session
+    alone, so that no hook runs for the Clusters of the demo: it is discovered,
+    its handlers are those that kubectl reads, one namespace matches, and the
+    key of the setting shows and its value never, in no text, title, attribute or
+    tooltip;
+  - a second one, whose service is not there: Unhealthy, with the message that
+    the controller writes, its address cut to the scheme, the host and the port.
+    Its case deletes it as soon as it is read, also when a check failed;
+  - the end, which is a case too: what is left of the two ExtensionConfigs is
+    deleted first, then the claims, the pool and the namespace, and both pages
+    are Empty again, with that namespace selected and then with `default`.
+
+  At worst it waits 2 minutes for the first address, 3 for that of the second
+  claim, 2 for each of the two discoveries, limits of the session, and 2 left to
+  the deletions of its end: 11 in all. Each comparison with the view can wait 1
+  minute more, which "The workflows" does not count. In CI it took 41
+  seconds on 2026-12-28, 7 of them for its end. It checks last that the frame
+  sent no request but a GET, and none that "The writes of the session of the IP
+  addresses and of the runtime extensions on the real project" forbids. Its
+  planted runs, each seen by the case of its name in the head of the file, are
+  `TEST_PLANT_REAL_BEFORE`, `TEST_PLANT_REAL_CLAIM_ROW`,
+  `TEST_PLANT_REAL_CLAIM_DETAILS`, `TEST_PLANT_REAL_POOL`,
+  `TEST_PLANT_REAL_WAITS`, `TEST_PLANT_REAL_STAYS`, `TEST_PLANT_REAL_RELOAD`,
+  `TEST_PLANT_REAL_EXTENSION_ROW`, `TEST_PLANT_REAL_EXTENSION_DETAILS`,
+  `TEST_PLANT_NEVER_SHOWN`, `TEST_PLANT_REAL_MESSAGE`, `TEST_PLANT_REAL_LEFT`,
+  `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ` and `TEST_PLANT_REAL_KINDS`. The
+  configuration of the tier runs it last but four, after every session that
+  writes nothing, since those of the providers and of the walk ask that both
+  pages are empty, and before the four that write a state of the project.
 - `integration/__tests__/pre-review-real.tests.ts` is the walk of the pass
   before a milestone review on the demo cluster (SPEC-0007, "With the real
   project"): it waits once for the health of each Cluster of the demo, opens
@@ -3097,9 +3174,11 @@ keeps the limits that the next section gives, and 252 minutes for its job.
   `integration-tests.yaml` builds it, starts it with a profile that syncs a
   copy of the kubeconfig of the scripts for the cluster of the real project
   alone, and runs the sessions of the real tier in Freelens,
-  `pnpm test:integration:real-project`, within 70 minutes; then
+  `pnpm test:integration:real-project`, within 85 minutes; then
   `pnpm e2e:cluster:down`, and it checks that no kind cluster and no container
-  of the scripts is left. Each job has the two hours of SPEC-0004, P33, limits
+  of the scripts is left. Each job has 135 minutes, no longer the two hours of
+  SPEC-0004, P33: 15 for the tests of the real tier, 85 for the sessions and 35
+  for the rest (SPEC-0015, "Notes and deviations"). The limits are
   set from the durations of the runs: in CI a job took 8 to 10 minutes with
   sessions that settled at once, the real project up in 2.5 and the tests of
   the real tier in 4.5, and 22 when its sessions waited their polls of 10
@@ -3114,17 +3193,25 @@ keeps the limits that the next section gives, and 252 minutes for its job.
   real project"; SPEC-0009, "With the real project"): 48.4 passed the 40 that it
   had, so it had 55. The remediation of the session of the health checks can add
   15 more at worst, to its end and to the rest after it, and the entries of
-  SPEC-0013 in the walk of the demo about 2.5: 65.9, so it has 70 (SPEC-0013,
-  "Notes and deviations"). The comparisons of the sessions before the
-  remediation, before the rollout and
-  before the scale can
-  wait 5 minutes each too, as those of the other sessions of the step
-  can: the rule does not count them, since they read a project that has settled
-  by then, and a run whose comparisons all waited to their end would fail
-  whatever the limit. A step that reaches its
-  limit fails, as a case that reaches its own does, and loses the report of the
-  sessions after it, which a run of one file gives again. A step of the tests
-  cut by its limit leaves their
+  SPEC-0013 in the walk of the demo about 2.5: 65.9, so it had 70 (SPEC-0013,
+  "Notes and deviations"). The session of the IP addresses and of the runtime
+  extensions can add 11 more at worst, 9 for its waits for the controllers and 2
+  left to its deletions: 76.9, so it has 85, which leave 8 to the sessions of
+  the control planes and of the providers, which that run did not have
+  (SPEC-0015, "Notes and deviations"). With all of them, and with nothing that
+  waited to its end, the step took 1204 seconds on 2026-12-28. The IPAM provider
+  and the runtime extension add two images and two Deployments to the first
+  `up`, which took 175 seconds in that run and 154 in one without them on the
+  same day, and to the second the reading of two Deployments more, 5 seconds in
+  all: both within the 35 minutes. The comparisons of the sessions before the
+  remediation, before the rollout and before the scale can wait 5 minutes each
+  too, as those of the other sessions of the step can: the rule does not count
+  them, since they read a project that has settled by then, and a run whose
+  comparisons all waited to their end would fail whatever the limit. Nor does it
+  count those of the session of the IP addresses with the view, 1 minute at most
+  each, which add up to 11. A step that reaches its limit fails, as a case that
+  reaches its own does, and loses the report of the sessions after it, which a
+  run of one file gives again. A step of the tests cut by its limit leaves their
   workload clusters to `pnpm e2e:cluster:down`, which deletes them with the
   others. The job of the real project saves the cache of pnpm, which
   the job of the fixtures restores under the same key, and the caches that the
@@ -3264,8 +3351,8 @@ scripts download from, and the SHA-256 of every file:
 - Cluster API: the release, the commit of its tag, the version of Kubernetes
   of the workload clusters and an earlier one, which the captures of
   `upgrading` and `scaling-up-held` start their workload clusters at, the
-  components of the four providers, the templates and the ClusterClass of the
-  development provider, `metadata.yaml`, clusterctl for Linux and macOS on
+  components of the four providers and of the test extension, the templates and
+  the ClusterClass of the development provider, `metadata.yaml`, clusterctl for Linux and macOS on
   amd64 and arm64, and the two files of the source at the commit, the
   `Provider` definition and the kindnet manifest;
 - the Kubernetes of the kind clusters, `managementKubernetes`: the tag of
@@ -3274,6 +3361,10 @@ scripts download from, and the SHA-256 of every file:
 - the Cluster API Operator: the release and `operator-components.yaml`;
 - cert-manager: the version that the pinned clusterctl installs by default,
   and `cert-manager.yaml`;
+- the IPAM provider of the real project (SPEC-0015, P16), `ipamProvider`,
+  `in-cluster`: its release, `ipam-components.yaml` and its `metadata.yaml`. The
+  runtime extension has no pin of its own, since it is an asset of the release
+  of Cluster API;
 - S6 of SPEC-0001 (SPEC-0004, P29): the package of the Sveltos extension,
   `@freelensapp/sveltos-extension` at the release that SPEC-0001 read, as the
   npm registry publishes it, and the chart of Sveltos, `projectsveltos` at the
@@ -3315,7 +3406,8 @@ and every time they read it from their cache. clusterctl reports the release
 and the commit it was built from, and the scripts check both against the pins;
 the pinned helm reports its version, which they check against its pin too.
 
-Renovate follows the versions of Cluster API and of the operator, and the tag
+Renovate follows the versions of Cluster API, of the operator and of the IPAM
+provider, and the tag
 of `kindest/node` of the kind clusters within its range (a custom manager in
 `.renovaterc.json` reads the `datasource`, `depName` and `version` of each
 object, which follow each other in this order, and a rule allows only the
@@ -3335,6 +3427,8 @@ gh release view <tag> --repo kubernetes-sigs/cluster-api-operator --json assets 
   --jq '.assets[] | select(.name == "operator-components.yaml") | .digest | ltrimstr("sha256:")'
 gh release view <tag> --repo cert-manager/cert-manager --json assets \
   --jq '.assets[] | select(.name == "cert-manager.yaml") | .digest | ltrimstr("sha256:")'
+gh release view <tag> --repo kubernetes-sigs/cluster-api-ipam-provider-in-cluster --json assets \
+  --jq '.assets[] | [.name, (.digest | ltrimstr("sha256:"))] | @tsv'
 # The commit of a tag, also of an annotated one.
 gh api repos/kubernetes-sigs/cluster-api/commits/<tag> --jq .sha
 # The digest of a file of the source at that commit.
@@ -3940,6 +4034,48 @@ made up, each a text that starts with `never-shown-` or the base64 of one, and n
 text that the session reads may hold them. The one write is that of the planted
 run `TEST_PLANT_WRITE`, a label that the frame patches on a claim of the
 fixtures, which the end of the session removes through the scripts.
+
+### The writes of the session of the IP addresses and of the runtime extensions on the real project
+
+The session `integration/__tests__/ip-addresses-real.tests.ts` writes to the
+cluster of the real project alone, through the scripts, with `openRealProject`,
+with the target checked before every request, never on the current context and
+never from the frame (SPEC-0015, P16):
+
+- the namespace `freelens-capi-ip-addresses-real`, and in it the InClusterIPPool
+  `freelens-capi-one-address`, whose one address is of a range kept for
+  documentation, and the IPAddressClaims `freelens-capi-first` and
+  `freelens-capi-second`, which name no Cluster;
+- two ExtensionConfigs, which have no namespace: `freelens-capi-real`, of the
+  test extension, and `freelens-capi-real-gone`, whose service is not there. The
+  selector of both matches the namespace of the session alone, where no Cluster
+  is, so no hook of theirs runs. The annotation of the first names a Secret, which
+  the controller reads and the session does not.
+
+Its end deletes the two ExtensionConfigs first, then the claims, the pool, which
+its controller keeps while an address of it is in use, and the namespace, also
+when a case failed, and each step is tried whatever became of the one before.
+Its start removes the same objects first, by their names, which a run that was
+killed leaves. An ExtensionConfig whose discovery fails must not stay: the core
+manager, when it starts again, tries the discovery of each for 60 seconds, then
+ends, and no Cluster of the project is reconciled any more. The job of the real
+project lists the ExtensionConfigs when a step of it fails. With no other run of
+the session at hand, delete them with:
+
+```sh
+KUBECONFIG="${XDG_STATE_HOME:-$HOME/.local/state}/freelens-capi-extension/freelens-capi-management/kubeconfig" \
+  kubectl delete extensionconfigs.runtime.cluster.x-k8s.io \
+  freelens-capi-real freelens-capi-real-gone --ignore-not-found
+```
+
+The frame may send no request but a GET, but for `POST /api/metrics`; it may ask
+for no Secret, for no Service, for the claims, the addresses and the
+ExtensionConfigs at no version but `v1beta2`, and for no kind of Cluster API at
+`v1beta1`. The pools of `in-cluster` are of the group of the claims, at the
+version of their definition, `v1alpha2`, and the frame reads them there. The path
+of the service that is not there and the value of the setting are made up, and
+start with `never-shown-`: no text, attribute or tooltip that the session reads
+may hold them.
 
 ### The second identity of the restricted session
 

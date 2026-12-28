@@ -1025,3 +1025,76 @@ delegation for M2, and not by the maintainer:
   apply of the set `ip-addresses` alone. The step of the restricted session keeps its 1380 seconds: its 50 cases took 638
   in that run, and with the five of SPEC-0013, the one of SPEC-0014 and these five it should take about 766, of which the
   limit is 1.8 times.
+
+Decided while implementing the sixth pull request, the IPAM provider and the runtime extension on the real project, on
+2026-12-28, under the delegation for M2, and not by the maintainer. P16 was read again against the sources before its
+code; what it says holds, with these additions:
+
+- **The IPAM provider is `in-cluster` `v1.1.1`**, the candidate of P16, still its latest release on that day, of the
+  contract `v1beta2`. Renovate follows it as it follows the operator, and its digests are recorded in the same pull
+  request, which `pnpm e2e:pins:check` holds. Its pools are of the group of the claims, stored at `v1alpha2`, and none
+  of its definitions has a label of a contract: P4 resolves its pool by the storage version, and the column Contract
+  of its row reads N/A. It answers a claim that names no Cluster, and it writes nothing on a claim that waits for an
+  empty pool but its finalizer, so that one reads as waiting and never as Blocked.
+- **Both are installed by a second `clusterctl init`**, after the four providers of before, only those that the
+  inventory misses, as SPEC-0028, P3 installs that of Kamaji. clusterctl does not know the test extension by its name,
+  so the configuration of the scripts names it; its label is `runtime-extension-test-extension`.
+- **`RuntimeSDK` is on for the real project alone.** The cluster of the captures of Kamaji keeps it off, and
+  `InPlaceUpdates` stays off on both.
+- **A real project that was brought up before is refused.** `clusterctl init` never changes a core that is installed, so
+  such a project would refuse every ExtensionConfig. `up`, the captures, the upgrade and the sessions read the arguments
+  of the Deployment of the core, and say to take the environment down and to bring it up again.
+- **The captures run with the gate on**, since they run on the cluster of `up`: this is the answer to the second question
+  of P16. The sets of the repository were captured with it off and stay as they are. A set with a managed topology that
+  is captured from now on can hold `runtime.cluster.x-k8s.io/pending-hooks` or `runtime.cluster.x-k8s.io/ok-to-delete`,
+  as the controller writes them, and nothing cleans them. Not taken: a second mode of `up` with the gate off, which
+  would keep for the captures a project that no one opens.
+- **`no-status` still holds no ExtensionConfig.** Its reason was the gate; it is now that the kind has no namespace, so no
+  set can hold it, and that its objects are in `extension-configs.yaml`, by hand: the real extension gives neither a
+  paused one, nor one with no status that lasts, nor a URL with a user and a password.
+- **An inventory with a provider more than the pins is refused** on the real project, as on the cluster of the captures of
+  Kamaji, by the same function.
+- **The session runs last but four**, after every session that writes nothing and before the four that write a state of
+  the project: those of the providers and of the walk ask that both pages are empty, and an end that failed must not
+  reach them.
+- **The empty pages are read twice at the end**: with the namespace of the session still selected, once its objects are
+  gone, then with `default` selected, once the namespace is gone.
+- **The gate is checked before the providers that are missing**, by the captures, the upgrade and the sessions: a real
+  project of before lacks the two providers as well, and would otherwise be told to run `up`, which refuses it. `up`
+  checks the gate only when the core is installed already.
+- **The second claim counts as waiting once the provider wrote its finalizer on it**: a row read before the provider took
+  the claim would prove nothing. A discovery that worked must give at least one handler, for the same reason.
+- **The ExtensionConfig whose service is not there is deleted at the end of its own case**, and not only at the end of the
+  session: while it is there, a restart of the core manager stops the project (fact 10).
+- **The two planted requests are sent in the case of the claims**, while the second one is there, and the case of the
+  requests, the last, sees them.
+- **The report of the pass of SPEC-0007 names the six providers** of the demo cluster, from the list that `up` installs.
+- **The ExtensionConfig of TRY-IT.md selects `test-extension-system`**, which holds no Cluster, so no hook runs for the two
+  of the demo.
+- **The check of the requests names the three kinds of this spec** where that of the fifth pull request named every kind
+  of the two groups: the pools of `in-cluster` are of the group of the claims, at `v1alpha2`, and their read would have
+  counted as one of a forbidden version. A claim, an address or an ExtensionConfig at another version than `v1beta2` is
+  refused as before.
+- **The session of the overview** asked that every provider serves both Clusters, and a number of kinds of each. Neither
+  holds for the two new types (SPEC-0006, "Notes and deviations").
+- **The job of the real project lists the ExtensionConfigs when a step of it fails**, with the status of their discovery:
+  a run that is cut can leave the one whose service is not there, before the four sessions that write a state of the
+  project, and their failures would not name it (fact 10).
+- **What `up` installs, what it refuses and the files of the local repository of clusterctl are functions of their own**,
+  which the unit tests see fail: the variable of the gate, the refusal of a core without it, and the folder of the test
+  extension at the release of Cluster API lived inside `up`, where the tier alone would have seen them.
+- **The limits.** The session takes 11 minutes at worst: 9, the limits of its waits for the controllers, 2 for the first
+  address, 3 for that of the second claim and 2 for each of the two discoveries, and 2 left to the deletions of its end.
+  In CI it took 41 seconds, 7 of them for its end. Its comparisons with the view wait 1 minute at most each, 11 in
+  all, and are not counted, as those of the other sessions are not: they read what the controllers wrote already, and a
+  run where all of them waited to their end would fail whatever the limit (TESTING.md, "The workflows"). With the
+  65.9 minutes counted before, the step of the sessions comes to 76.9, past the 70 that it had, so it has 85
+  (`timeout 5100`), and the job 135, no longer 120: 15 for the tests of the real tier, 85 for that step and 35 for the
+  rest. The step took 1204 seconds, and the first `up` 175, for two images and two Deployments more than the 154 of a
+  run without them on the same day; the second `up` took 5.
+- **What stays on the fixtures alone**: the three reasons of fact 2, the `Ready` of a pool and the lines 2 and 4 of the
+  Status of P2, as P16 says, since `in-cluster` writes no condition.
+
+The installation of the two providers and the session ran in CI on 2026-12-28, run 52293077864, which gave the seconds
+above, and its fifteen planted runs on the same day, run 52294296701: each failed in the case that the head of the file
+gives it.

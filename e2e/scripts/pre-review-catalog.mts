@@ -4351,9 +4351,9 @@ export const CLUSTER_RESOURCE_SETS_DEMO_ENTRIES: readonly Entry[] = [
 
 // The entries of the pages of the IP addresses and of the runtime extensions of SPEC-0015 on the demo cluster (P7), which
 // the pull request of their sessions adds: the entry of the sidebar of each, its parent expanded, opened here alone as
-// that of the other pages is, and the page, which says that it is empty: the demo runs no IPAM provider, and the gate of
-// the runtime extensions is off there (SPEC-0015, "In Freelens, and with the real project"). A page with no row draws no
-// control, so the keyboard path has nothing to read there.
+// that of the other pages is, and the page, which says that it is empty: the demo runs an IPAM provider and a runtime
+// extension, and nobody makes a claim or an ExtensionConfig there (SPEC-0015, P16). A page with no row draws no control,
+// so the keyboard path has nothing to read there.
 function emptyDemoEntries(of: {
   readonly page: "ip-addresses" | "runtime-extensions";
   readonly view: ViewRef;

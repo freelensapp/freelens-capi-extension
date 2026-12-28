@@ -243,6 +243,9 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       // The walk installs no Kamaji extension, as on the cluster of the definitions.
       await expectNoKamajiExtension(session);
       frame = await openKindCluster(session);
+      // The project has no metrics server, and the walk opens the Deployment of a provider in the host, whose details ask
+      // for the metrics of its pods.
+      session.expectNoMetrics(new URL(frame.url()).host);
       // The root entry of the sidebar expanded before the first screenshot, so that each shows its active child (P12).
       await expandRootEntry(frame);
     } catch (error) {

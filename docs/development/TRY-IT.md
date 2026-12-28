@@ -68,6 +68,7 @@ there.
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cert-manager`                                                                                     | cert-manager, which the webhooks of Cluster API need                                                                                                                                                                                               |
 | `capi-system`, `capi-kubeadm-bootstrap-system`, `capi-kubeadm-control-plane-system`, `capd-system` | The controller of the core, of the kubeadm bootstrap and control plane providers and of the development provider, each with its `Provider` in the inventory of clusterctl                                                                          |
+| `capi-ipam-in-cluster-system`, `test-extension-system`                                             | The controller of the IPAM provider `in-cluster`, and the test extension of Cluster API, a runtime extension, each with its `Provider` in the inventory of clusterctl. No pool, no claim and no ExtensionConfig comes with them                    |
 | `default`                                                                                          | The ClusterClass `quick-start` and its templates; `freelens-capi-md`, `Available`, with a MachineDeployment of two workers and kindnet; `freelens-capi-mp`, with a MachinePool of one worker and no network add-on, whose Nodes never become ready |
 
 To open it in Freelens, add the kubeconfig above in Kubeconfig Syncs of the
@@ -206,10 +207,14 @@ each part shows is in [DESIGN.md](DESIGN.md).
      their health rests on;
    - "What is changing", each activity in flight with its start and its
      threshold, or that nothing is changing when none is;
-   - "Providers": `cluster-api`, `bootstrap-kubeadm`, `control-plane-kubeadm`
-     and `infrastructure-docker`, each at the version that `clusterctl init`
-     installed, with its kinds and their contracts, its controller Available,
-     and the Clusters that it serves, whatever namespaces the filter selects;
+   - "Providers": `cluster-api`, `bootstrap-kubeadm`, `control-plane-kubeadm`,
+     `infrastructure-docker`, `ipam-in-cluster` and
+     `runtime-extension-test-extension`, each at the version that
+     `clusterctl init` installed, with its controller Available, whatever
+     namespaces the filter selects; the kinds of the first four with their
+     contracts and the Clusters that they serve. No Cluster names the last two,
+     whose Clusters read N/A; the definitions of `ipam-in-cluster` declare no
+     contract, and `runtime-extension-test-extension` has none;
    - the list, with `freelens-capi-mp` among the Clusters that need a look, and
      where, kind by kind.
 <!-- pre-review: overview demo -->
@@ -916,14 +921,15 @@ part shows is in [DESIGN.md](DESIGN.md).
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: providers demo -->
 1. **The page.** In the sidebar of the cluster, "Cluster API", then "Providers".
-   Select `default` in the namespace filter: the page lists the four providers
+   Select `default` in the namespace filter: the page lists the six providers
    that `clusterctl init` installed, `cluster-api`, `bootstrap-kubeadm`,
-   `control-plane-kubeadm` and `infrastructure-docker`, whatever the filter
-   selects. Look at:
+   `control-plane-kubeadm`, `infrastructure-docker`, `ipam-in-cluster` and
+   `runtime-extension-test-extension`, whatever the filter selects. Look at:
    - the version and the namespace of each, those of its entry in the inventory
      of `clusterctl`, and Recorded by, "clusterctl";
    - the Clusters that each serves in the namespaces selected, 2, with their
-     names in the tooltip;
+     names in the tooltip, and N/A for `ipam-in-cluster` and
+     `runtime-extension-test-extension`, which no Cluster names;
    - the Controller, Available;
    - Activity and Condition, N/A, since `clusterctl` records no status: they are
      for the providers that the Cluster API Operator installs, which the demo
@@ -1013,8 +1019,9 @@ and no ConfigMap; what each part shows is in [DESIGN.md](DESIGN.md).
 The page of the IP addresses
 ([SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)) reads
 and writes nothing: it lists the IPAddressClaims, the requests that an IPAM
-provider answers with an IPAddress. The demo runs no IPAM provider, so nothing
-there makes a claim; what each part shows is in [DESIGN.md](DESIGN.md).
+provider answers with an IPAddress. The demo runs one, `in-cluster`, and nothing
+there makes a claim until you do, in step 4; what each part shows is in
+[DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 1. **The entry.** In the sidebar of the cluster, "Cluster API", then "IP
@@ -1037,6 +1044,52 @@ there makes a claim; what each part shows is in [DESIGN.md](DESIGN.md).
      why;
    - the search, which finds a claim by its address, by its pool or by a word of
      its state.
+<!-- pre-review: none, the claims are made by hand, and the session of the IP addresses on the real project makes its own -->
+4. **A real address.** On the demo, a pool of one address and two claims of it,
+   in a namespace of their own:
+
+   ```sh
+   export KUBECONFIG=~/.local/state/freelens-capi-extension/freelens-capi-management/kubeconfig
+   kubectl create namespace freelens-capi-try
+   kubectl apply -f - <<'EOF'
+   apiVersion: ipam.cluster.x-k8s.io/v1alpha2
+   kind: InClusterIPPool
+   metadata:
+     name: one-address
+     namespace: freelens-capi-try
+   spec:
+     addresses: ["192.0.2.10"]
+     prefix: 24
+     gateway: 192.0.2.1
+   ---
+   apiVersion: ipam.cluster.x-k8s.io/v1beta2
+   kind: IPAddressClaim
+   metadata:
+     name: first
+     namespace: freelens-capi-try
+   spec:
+     poolRef: { apiGroup: ipam.cluster.x-k8s.io, kind: InClusterIPPool, name: one-address }
+   EOF
+   ```
+
+   Select `freelens-capi-try` in the namespace filter: `first` has
+   `192.0.2.10/24`, and its pool opens in the details of Freelens. Apply the
+   claim again with the name `second`: it waits, Provisioning, since the pool has
+   no address left, and the provider writes no reason on it. Then, with the page
+   open, delete the first, and the row of `second` takes the address with no
+   reload:
+
+   ```sh
+   kubectl delete ipaddressclaims.ipam.cluster.x-k8s.io first --namespace freelens-capi-try
+   ```
+
+   At the end the claims go first, then the pool and the namespace:
+
+   ```sh
+   kubectl delete ipaddressclaims.ipam.cluster.x-k8s.io --all --namespace freelens-capi-try
+   kubectl delete inclusterippools.ipam.cluster.x-k8s.io one-address --namespace freelens-capi-try
+   kubectl delete namespace freelens-capi-try
+   ```
 
 ## Walk through the runtime extensions
 
@@ -1044,8 +1097,9 @@ The page of the runtime extensions
 ([SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)) reads
 and writes nothing, and calls no extension: it lists the ExtensionConfigs, which
 register with Cluster API a server that answers its hooks. Cluster API takes one
-only while its feature gate `RuntimeSDK` is on, and the demo leaves it off, so
-none is there.
+only while its feature gate `RuntimeSDK` is on, as it is on the demo, which runs
+such a server too, the test extension of Cluster API. Nothing registers it until
+you do, in step 4.
 
 <!-- pre-review: sidebar demo -->
 1. **The entry.** In the sidebar of the cluster, "Cluster API", then "Runtime
@@ -1068,6 +1122,50 @@ none is there.
    - in those of `discovered`, under Used by, the ClusterClass
      `freelens-capi-plan-discovered`, a link to its details, while the namespace
      filter selects its namespace; the handler there leads back.
+<!-- pre-review: none, the ExtensionConfig is made by hand, and the session of the runtime extensions on the real project makes its own -->
+4. **A real extension.** On the demo, register the test extension, with a
+   selector that matches a namespace with no Cluster alone, so that no hook of it
+   runs for the two Clusters. Keep the selector: with none, an ExtensionConfig
+   answers for the Clusters of every namespace.
+
+   ```sh
+   export KUBECONFIG=~/.local/state/freelens-capi-extension/freelens-capi-management/kubeconfig
+   kubectl apply -f - <<'EOF'
+   apiVersion: runtime.cluster.x-k8s.io/v1beta2
+   kind: ExtensionConfig
+   metadata:
+     name: try-extension
+     annotations:
+       runtime.cluster.x-k8s.io/inject-ca-from-secret: test-extension-system/test-extension-webhook-service-cert
+   spec:
+     clientConfig:
+       service:
+         namespace: test-extension-system
+         name: test-extension-webhook-service
+         port: 443
+     namespaceSelector:
+       matchExpressions:
+         - key: kubernetes.io/metadata.name
+           operator: In
+           values: [test-extension-system]
+     settings:
+       team: a-value-that-no-view-shows
+   EOF
+   ```
+
+   The page shows it discovered, and its details the handlers of the extension
+   with the hook of each, the one namespace that its selector matches, the
+   Secret that its CA comes from, and the key `team` without its value.
+
+   To see a discovery that fails, apply it again with the name `try-gone` and
+   another `name` in its service: it is Unhealthy, and the message gives the host
+   and the port that did not answer. Delete that one as soon as you have seen it:
+   while it is there, the manager of the core, when it starts again, waits 60
+   seconds for it and ends, and nothing reconciles the Clusters of the demo.
+
+   ```sh
+   kubectl delete extensionconfigs.runtime.cluster.x-k8s.io try-gone try-extension --ignore-not-found
+   ```
 
 ## Walk through the Clusters of another control plane
 

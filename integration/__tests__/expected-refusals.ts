@@ -6,12 +6,13 @@
 // The refusals and the throttling that a session expects, and whether a response that Chromium reports as a failure is
 // one of them (SPEC-0004, P23, P29, "Notes and deviations"), a watch among them only by the field selector of a read of
 // the Events (SPEC-0017, "In Freelens", 4), the 404 of the get of one object that is not there (SPEC-0011, "The states
-// that are not the happy one"), the requests of the modules of Freelens dev that Chromium refuses for lack
-// of resources (SPEC-0005, "Notes and deviations"), and the watches of the frame of a cluster that Chromium aborts as
-// the network of the machine changes under a session that expects it (SPEC-0008, "With the real project"), as pure data
-// and functions, which their unit test checks with no app. The error collector of the sessions, in
-// `extension-helpers.ts`, leaves out of the errors what a step expects, and counts every other. Its name does not match
-// `*.tests.ts`, so Vitest does not collect it as a session.
+// that are not the happy one"), that of the metrics of the host on a cluster that serves none (SPEC-0016, "Notes and
+// deviations"), the requests of the modules of Freelens dev that Chromium refuses for lack of resources (SPEC-0005,
+// "Notes and deviations"), and the watches of the frame of a cluster that Chromium aborts as the network of the machine
+// changes under a session that expects it (SPEC-0008, "With the real project"), as pure data and functions, which their
+// unit test checks with no app. The error collector of the sessions, in `extension-helpers.ts`, leaves out of the
+// errors what a step expects, and counts every other. Its name does not match `*.tests.ts`, so Vitest does not collect
+// it as a session.
 
 // The prefix under which a frame of a cluster sends the requests of the API of the cluster, on its own origin
 // (freelens:packages/core/src/common/vars.ts:16).
@@ -138,6 +139,30 @@ export function isExpectedNotFound(expected: readonly ExpectedNotFound[], respon
   );
 }
 
+// The group of the metrics of the pods and of the nodes, which the host alone reads: the details of a Deployment ask for
+// those of its pods as they open (freelens:packages/core/src/renderer/components/workloads-pods/pod-details-list.tsx:60),
+// and a cluster with no metrics server does not serve the group.
+const METRICS_PREFIX = `${API_KUBE_PREFIX}/apis/metrics.k8s.io/`;
+
+/** Whether an address is one of the metrics of a cluster, whose answer says nothing of what the host opened. */
+export function isMetricsOfHost(url: string): boolean {
+  return URL.canParse(url) && new URL(url).pathname.startsWith(METRICS_PREFIX);
+}
+
+/**
+ * Whether a failed response is the 404 of the metrics on a cluster that a session expects to serve none: that status, of
+ * requests that were all GETs, to that group alone, from the frame of one of the clusters that it named.
+ */
+export function isExpectedNoMetrics(frameHosts: readonly string[], response: FailedResponse): boolean {
+  return (
+    response.status === "404" &&
+    isMetricsOfHost(response.url) &&
+    response.methods.length > 0 &&
+    response.methods.every((method) => method === "GET") &&
+    frameHosts.includes(new URL(response.url).host)
+  );
+}
+
 /**
  * A throttling that a session expects: the 429 of a GET that another extension sends to the groups of its own kinds,
  * whose names end with `groupSuffix`, such as `.projectsveltos.io`, from the frame of one cluster.
@@ -196,6 +221,7 @@ export class ExpectedAnswers {
   readonly #refusals = new Set<readonly ExpectedRefusal[]>();
   readonly #throttling = new Set<readonly ExpectedThrottling[]>();
   readonly #notFound = new Set<readonly ExpectedNotFound[]>();
+  readonly #noMetrics = new Set<readonly string[]>();
   readonly #refusalsLeftOut: string[] = [];
   readonly #notFoundLeftOut: string[] = [];
 
@@ -211,14 +237,21 @@ export class ExpectedAnswers {
     return keptUntil(this.#notFound, expected);
   }
 
+  /** From the frame of a cluster with no metrics server, by its host. */
+  expectNoMetrics(frameHost: string): () => void {
+    return keptUntil(this.#noMetrics, [frameHost]);
+  }
+
   /** Whether a step expects a failed response now, which is then left out, by the address that its message gives. */
   leavesOut(response: FailedResponse, url: string): boolean {
-    const leftOut = isExpectedNotFound([...this.#notFound].flat(), response)
-      ? this.#notFoundLeftOut
-      : isExpectedRefusal([...this.#refusals].flat(), response) ||
-          isExpectedThrottling([...this.#throttling].flat(), response)
-        ? this.#refusalsLeftOut
-        : undefined;
+    const leftOut =
+      isExpectedNotFound([...this.#notFound].flat(), response) ||
+      isExpectedNoMetrics([...this.#noMetrics].flat(), response)
+        ? this.#notFoundLeftOut
+        : isExpectedRefusal([...this.#refusals].flat(), response) ||
+            isExpectedThrottling([...this.#throttling].flat(), response)
+          ? this.#refusalsLeftOut
+          : undefined;
 
     leftOut?.push(`${response.status} ${url}`);
     return leftOut !== undefined;

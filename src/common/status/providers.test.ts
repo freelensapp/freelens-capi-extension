@@ -3,8 +3,9 @@
 // IPAddressClaim with and without `Ready`; the kinds of the operator, the wait for the core provider, an upgrade that
 // failed or whose manifests cannot be fetched, and a `ProviderUpgraded` that is stale; the objects of a provider by
 // their role; and the kinds of the group with no status. The fixtures of SPEC-0002 have objects of the development
-// provider, which the cases read in each role, and no IPAddressClaim with a status nor any object of the operator,
-// since the test environment has no IPAM provider and installs with clusterctl: those are written from the schemas of
+// provider, which the cases read in each role, and no captured IPAddressClaim with a status nor any object of the
+// operator, since the IPAM provider of the test environment writes no condition on a claim (SPEC-0015, P16) and
+// clusterctl installs its providers: those are written from the schemas of
 // the release and of the operator, with the wait for the core provider before and after its threshold, the activity
 // and the tone of the health. And the wait of an IPAddressClaim for its address (SPEC-0015, P6): the activity, its
 // state for each reason, and its tone around its threshold and the floor of its Cluster.
