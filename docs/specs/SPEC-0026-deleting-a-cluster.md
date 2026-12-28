@@ -45,7 +45,9 @@ Excluded, and where it goes:
   force a deletion that waits: never (G9);
 - another propagation policy (F8), several Clusters at once (G11), the
   ClusterClass, the namespace, and what is left at the provider;
-- the entry of the workload cluster in Freelens: SPEC-0022.
+- the entry of the workload cluster in Freelens: SPEC-0022. It stays in the
+  catalog, and its kubeconfig on the disk, until the user removes it there or from
+  the section Access, and "What stays" of the confirmation says so.
 
 ## The host and the project, as read
 
@@ -275,7 +277,8 @@ readonly waiting?: string;
     Load balancers and volumes that its workloads asked for can stay at your
     provider, and cost. Delete them from inside the cluster first.
     The ClusterClass quick-start, and everything else in the namespace default.
-    Its entry in Freelens, if you added one, which opens nothing any more.
+    Its entry in Freelens, if you added one, which opens nothing any more, until
+    you remove it.
   What happens then
     The workers go first, then the control plane, then the infrastructure.
     What runs on them is not moved away first: it stops with its machine.

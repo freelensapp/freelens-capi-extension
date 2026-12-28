@@ -43,6 +43,7 @@ import {
 } from "../pages/page-ids";
 import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
+import { closeAction, openedAction } from "../writes/action-state";
 import styles from "./cluster-details.module.scss";
 import { ClusterPanel, ClusterView, IssuesRow, Lines, SubjectName, TopologyView } from "./cluster-details-v1beta2";
 import { DELETE_CLUSTER } from "./delete-cluster-button";
@@ -74,12 +75,14 @@ import type { ViewHost } from "./cluster-details-v1beta2";
 // Machines, while a reference to one pool keeps its node of the tree. And those of SPEC-0012 (P11, P12): the section
 // Topology, over the fixtures and from sections made by hand, with the rows of an upgrade that come and go with it. And
 // those of SPEC-0017 for these details (P1, P7): the section Events last, where the details have it; its cases are in
-// `events-section.test.tsx`.
+// `events-section.test.tsx`. And those of SPEC-0022 for them (P1, P2): where the section Access is, and what it is given;
+// its cases are in `access-section.test.tsx`.
 
 const SECTIONS = [
   "metadata",
   "status",
   "control-plane",
+  "access",
   "workers",
   "infrastructure",
   "topology",
@@ -217,6 +220,8 @@ describe("the sections of the details (SPEC-0004, The details)", () => {
       switch (name) {
         case "metadata":
         case "status":
+        // For every Cluster, whose buttons say why they are off (SPEC-0022, P1).
+        case "access":
           return true;
         case "control-plane":
           return spec.controlPlaneRef !== undefined || status !== undefined;
@@ -250,7 +255,15 @@ describe("the sections of the details (SPEC-0004, The details)", () => {
 
     viewOf(sourceOf(objects), clusterOf(objects));
 
-    expect(sections()).toEqual(["metadata", "status", "control-plane", "workers", "infrastructure", "conditions"]);
+    expect(sections()).toEqual([
+      "metadata",
+      "status",
+      "control-plane",
+      "access",
+      "workers",
+      "infrastructure",
+      "conditions",
+    ]);
   });
 
   it("show the metadata of the host in the details of the extension alone, not in the panel", () => {
@@ -1673,8 +1686,14 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       const opened = Object.values(doors);
       const cluster = clusterOf(objects);
       const { unmount } = viewOf(sourceOf(objects), cluster, { doors });
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>(`button.${styles.textButton}`)];
+      // Those of the section Access open no object, and say so by no attribute, so that no walk presses them (SPEC-0022).
+      const ofAccess = [...screen.getByTestId("capi-details-section-access").querySelectorAll("button")];
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>(`button.${styles.textButton}`)].filter(
+        (button) => !ofAccess.includes(button),
+      );
 
+      expect(ofAccess.length, state).toBeGreaterThan(1);
+      expect(ofAccess.filter((button) => button.hasAttribute("data-capi-opens"))).toEqual([]);
       expect(buttons.length, state).toBeGreaterThan(1);
       for (const button of buttons) {
         const opens = button.getAttribute("data-capi-opens") ?? "";
@@ -3134,7 +3153,14 @@ describe("a Cluster that is not there any more (The states that are not the happ
   const PROVISIONING = "freelens-capi-provisioning";
   const read = { loaded: [PROVISIONING, "freelens-capi-healthy"] };
   // What each section shows, by its name.
-  const shown = () => sections().map((name) => [name, screen.getByTestId(`capi-details-section-${name}`).textContent]);
+  const shown = () =>
+    sections().map((name) => {
+      const section = screen.getByTestId(`capi-details-section-${name}`).cloneNode(true) as HTMLElement;
+
+      // The buttons of Access go off with the Cluster, and say why where nobody sees it (SPEC-0022, P2).
+      if (name === "access") for (const why of section.querySelectorAll("[hidden]")) why.remove();
+      return [name, section.textContent];
+    });
 
   function view(source: ClusterSource, metadata = true, name = PROVISIONING) {
     return (
@@ -3440,6 +3466,144 @@ describe("the pause of a Cluster (SPEC-0019, P2, P6)", () => {
   });
 });
 
+describe("the section Access of a Cluster (SPEC-0022, P1, P2)", () => {
+  const button = (act: string) => screen.getByTestId(`capi-details-access-${act}`);
+  const whyOff = (act: string) =>
+    document.getElementById(button(act).getAttribute("aria-describedby") ?? "")?.textContent;
+
+  it.each([
+    ["the details of the extension", {}],
+    ["the panel in the details of the host", { metadata: false }],
+    ["the root of the tree", { inTree: true }],
+  ])("stands right after the Control plane in %s", (_place, place) => {
+    const objects = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects), place);
+
+    const [plane, access] = ["control-plane", "access"].map((name) =>
+      screen.getByTestId(`capi-details-section-${name}`),
+    );
+
+    expect(plane.nextElementSibling).toBe(access);
+    expect(valueOf(item("Freelens", access))).toBe("Not added from here Add to Freelens");
+    expect(button("add").getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("is there for a Cluster with no control plane yet, with its buttons off for the address that is missing", () => {
+    const objects = variantOf("healthy", (cluster) => {
+      delete cluster.status;
+      delete cluster.spec.controlPlaneRef;
+      delete cluster.spec.controlPlaneEndpoint;
+    }).filter((object) => object.kind === "Cluster");
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(sections()).not.toContain("control-plane");
+    expect(["add", "save"].map(whyOff)).toEqual(Array(2).fill("The control plane has no address yet."));
+  });
+
+  it("follows the rows of the Cluster: the endpoint, Initialized and the probe in the status model reach its confirmation", async () => {
+    const thenOf = async (change: (cluster: Fields) => void) => {
+      const objects = variantOf("healthy", change);
+      const { unmount } = viewOf(sourceOf(objects), clusterOf(objects));
+
+      await act(async () => button("add").click());
+
+      const plan = openedAction()?.action.plan(undefined);
+
+      act(() => closeAction());
+      unmount();
+      return plan?.then ?? [];
+    };
+    const set = (type: string, status: string) => (cluster: Fields) => {
+      cluster.status.conditions = [
+        ...cluster.status.conditions.filter((condition: Fields) => condition.type !== type),
+        { type, status, reason: "Example", lastTransitionTime: "2025-12-31T23:59:00Z" },
+      ];
+    };
+    const name = "freelens-capi-healthy";
+    const { host: address, port } = (clusterOf(objectsOfStates(["healthy"])) as unknown as Fields).spec
+      .controlPlaneEndpoint;
+
+    expect((await thenOf(() => undefined))[0]).toContain(`expected ${address}:${port}.`);
+    expect(await thenOf(set("ControlPlaneInitialized", "False"))).toContain(
+      `The control plane is not up yet: ${name} does not answer until it is.`,
+    );
+    expect(await thenOf(set("RemoteConnectionProbe", "False"))).toContain(
+      "Cluster API itself cannot reach this cluster now, so Freelens may not either.",
+    );
+    expect((await thenOf(set("RemoteConnectionProbe", "True"))).join(" ")).not.toContain("cannot reach");
+  });
+
+  it("stays for a Cluster that is not there any more, with what needs it off and what is of the entry on", () => {
+    const objects = variantOf("healthy", (cluster) => {
+      cluster.metadata.uid = "uid-healthy";
+    });
+    const read = { loaded: ["freelens-capi-healthy"] };
+    const view = (source: ClusterSource) => (
+      <ClusterView
+        source={source}
+        namespace="freelens-capi-healthy"
+        name="freelens-capi-healthy"
+        host={viewHostOfMocks()}
+        metadata={true}
+      />
+    );
+
+    runInAction(() =>
+      host.clusters.push({
+        id: "entry",
+        name: "freelens-capi-healthy",
+        status: "disconnected",
+        labels: { "cluster-api/uid": "uid-healthy", "cluster-api/credential": "token" },
+      }),
+    );
+
+    const { rerender } = render(view(sourceOf(objects, read)));
+
+    expect(["open", "update", "remove", "save"].map(whyOff)).toEqual(Array(4).fill(undefined));
+    rerender(view(sourceOf([], read)));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(["open", "update", "remove", "save"].map(whyOff)).toEqual([
+      undefined,
+      "The Cluster is not there any more.",
+      undefined,
+      "The Cluster is not there any more.",
+    ]);
+  });
+
+  it("fails alone, and is drawn again once the Cluster has a new resourceVersion", () => {
+    const at = (resourceVersion: string) => {
+      const objects = variantOf("healthy", (cluster) => {
+        cluster.metadata.resourceVersion = resourceVersion;
+      });
+
+      return (
+        <ClusterView
+          source={sourceOf(objects)}
+          namespace="freelens-capi-healthy"
+          name="freelens-capi-healthy"
+          host={viewHostOfMocks()}
+          metadata={true}
+        />
+      );
+    };
+    const clusters = vi.spyOn(Renderer.Catalog, "getAllClusters").mockImplementation(() => {
+      throw new TypeError("the catalog failed");
+    });
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { rerender } = render(at("1"));
+
+    expect(screen.getByText("TypeError: the catalog failed").className).toBe("ErrorBoundary");
+    expect(sections()).toEqual(SECTIONS.filter((name) => name !== "access"));
+    clusters.mockRestore();
+    rerender(at("2"));
+    expect(sections()).toEqual([...SECTIONS]);
+  });
+});
+
 describe("the panel in the details of the host (P16, P31)", () => {
   function panel(object: HostObject) {
     return render(<ClusterPanel object={object as unknown as Cluster} {...viewHostOfMocks()} />);
@@ -3463,6 +3627,7 @@ describe("the panel in the details of the host (P16, P31)", () => {
       expect(sections()).toEqual([
         "status",
         "control-plane",
+        "access",
         "workers",
         "infrastructure",
         "topology",

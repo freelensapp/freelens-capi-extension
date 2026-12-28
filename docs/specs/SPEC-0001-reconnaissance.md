@@ -4117,3 +4117,26 @@ healthy and rolling out, or unhealthy and provisioning.
     the new template. After the last Machine of an initialized kubeadm control
     plane a new one is made and never joins, since the cluster that it would
     join is gone (SPEC-0021, F5, F11; measured).
+- Amended by SPEC-0022, with what was tried on 2026-12-28 in Freelens 2.2.0:
+  - A1: saving a kubeconfig to a file that the user chooses runs in the main
+    process too, as adding a workload cluster to the catalog does. The Secret is
+    read there, and no renderer receives it.
+  - A3 and A14: "the content of a Secret" is never shown, and three facts that the
+    kubeconfig says are, none of which is a credential: the host and the port of
+    its server, the kind of its credential and the end of its client certificate
+    (SPEC-0022, P9). They are also in the catalog of Freelens, as labels.
+  - A14: "The two actions" are Add, with its Update, and Download, each after a
+    confirmation. Opening and removing a cluster that was added read no Secret.
+  - S3 holds: an entity of `addCatalogSource` connects, is found with its labels
+    from the frame of the management cluster, and comes back after a restart. It
+    goes away with the extension only because the extension calls
+    `removeCatalogSource`: the host removes nothing by itself.
+  - S4 holds for the read in the main process and for the copy of the extension:
+    with the log at its most verbose, no part of the key, of the certificate or of
+    the token was found outside of that copy. The write to a chosen file was not
+    tried by hand: the sessions of SPEC-0022 check it (D4, D6).
+  - R7.22: at 2.2.0 the main process writes a pasted kubeconfig, with mode 0600,
+    and no longer the renderer
+    (`freelens:packages/core/src/features/add-cluster/main/handle-add-pasted-kubeconfig.injectable.ts:21`).
+  - R3.26: at `v1.15.1` the contract of the Secret is at lines 836 to 855 of its
+    page (`docs/book/src/developer/providers/contracts/control-plane.md`).

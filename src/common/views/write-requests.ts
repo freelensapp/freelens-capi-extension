@@ -4,6 +4,9 @@
 import { fieldsOf, listOf, textOf } from "./objects";
 import { RESTART_WORDS } from "./words";
 
+import type { KubeconfigRequest } from "../kubeconfig/messages";
+import type { ToldAccess } from "./cluster-access";
+
 /** The object that a request writes. */
 export interface WriteTarget {
   readonly group: string;
@@ -79,15 +82,31 @@ export interface ObjectCreate {
   readonly body: ObjectBody;
 }
 
+/**
+ * What main does with the kubeconfig of a Cluster (SPEC-0022): it writes nothing to a cluster. Its target is the Secret
+ * that it reads, with the uid of the Cluster, since nobody knows that of the Secret before it is read.
+ */
+export interface KubeconfigWrite {
+  readonly verb: "kubeconfig";
+  readonly target: WriteTarget;
+  readonly message: KubeconfigRequest;
+  /** What is read and written, as the confirmation lists it. */
+  readonly lines: readonly string[];
+  /** The name of the entry in the catalog, or of the Cluster before there is one. */
+  readonly entry: string;
+  /** An entry was there: an Update. */
+  readonly updating: boolean;
+}
+
 // A later spec adds its verb here, and its line to `ALLOWED_WRITES`.
-export type WriteRequest = FieldPatch | DeleteRequest | AnnotationPatch | ObjectCreate;
+export type WriteRequest = FieldPatch | DeleteRequest | AnnotationPatch | ObjectCreate | KubeconfigWrite;
 
 /** What can be sent as a dry run: a DELETE with a body ignores `dryRun` in its query, and would delete (SPEC-0021, K1). */
 export type CheckRequest = FieldPatch | ObjectCreate;
 
 /** A question of G6 by itself: whether the user may do the verb on the resource, with a name only when it has one. */
 export interface AccessQuestion {
-  readonly verb: "patch" | "delete" | "create";
+  readonly verb: "patch" | "delete" | "create" | "get";
   readonly target: {
     readonly group: string;
     readonly resource: string;
@@ -104,6 +123,8 @@ export interface RefusalCause {
 }
 
 export type WriteOutcome =
+  /** Of a kubeconfig alone (SPEC-0022, "The outcomes"): its own words, and what becomes of the confirmation. */
+  | ({ readonly state: "told" } & ToldAccess)
   /**
    * `late`: the answer did not say it, the read after it did. Of a create and of its dry run alone: `warnings`, the texts
    * of the header `Warning`, and `answer`, the `spec` that came back, with no uid, since that of a dry run is of no object.
@@ -258,6 +279,7 @@ export function questionOf({ verb, target }: WriteRequest): AccessQuestion {
   const { group, resource, namespace, name } = target;
 
   if (verb === "create") return { verb, target: { group, resource, namespace } };
+  if (verb === "kubeconfig") return { verb: "get", target: { group, resource, namespace, name } };
   return { verb: verb === "annotate" ? "patch" : verb, target: { group, resource, namespace, name } };
 }
 
@@ -297,6 +319,9 @@ const METHODS = { patch: "PATCH", annotate: "PATCH", delete: "DELETE", create: "
 
 /** The line of a write in the confirmation (G4). */
 export function writeLineOf(request: WriteRequest): WriteLine {
+  // Its lines are those of its spec: a removal sends nothing to a cluster (SPEC-0022).
+  if (request.verb === "kubeconfig") return { request: request.lines[0] ?? "", field: request.lines[1] };
+
   const { kind, namespace, name } = request.target;
   const line = `${METHODS[request.verb]} ${kind} ${namespace}/${name}`;
 
@@ -389,6 +414,8 @@ export function outcomeWordsOf(
         return { words: `The ${shown.kind} changed meanwhile, and nothing was written. Send it again.` };
       }
       return { words: "The list in the topology changed meanwhile, and nothing was written. Send it again." };
+    case "told":
+      return withMessage(outcome.words, outcome.message ?? "");
     case "refused":
       return withMessage("The API server refused this. Nothing was written.", outcome.message);
     case "unknown":

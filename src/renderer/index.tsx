@@ -19,6 +19,7 @@ import { MachineDrainRule } from "./api/machine-drain-rule/machine-drain-rule-v1
 import { MachineHealthCheck } from "./api/machine-health-check/machine-health-check-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { MachineSet } from "./api/machine-set/machine-set-v1beta2";
+import { installCatalogMenu, tellDroppedClusters } from "./catalog-menu";
 import { ClusterClassPanel } from "./details/cluster-class-details";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { ClusterResourceSetPanel } from "./details/cluster-resource-set-details";
@@ -68,6 +69,7 @@ import { ProvidersPage } from "./pages/providers-page";
 import { RuntimeExtensionsPage } from "./pages/runtime-extensions-page-v1beta2";
 import { viewDoors } from "./pages/view-doors";
 import { ActionDialog } from "./writes/action-dialog";
+import { MainChannel } from "./writes/cluster-writes";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -407,4 +409,21 @@ export default class CapiRenderer extends Renderer.LensExtension {
   clusterFrameComponents: Renderer.LensExtension["clusterFrameComponents"] = [
     { id: "capi-action-dialog", Component: ActionDialog, shouldRender: computed(() => true) },
   ];
+
+  #takeMenuAway: (() => void) | undefined;
+
+  // The channel to main in every window, before anything asks for it; the menu of the catalog, and the word on the
+  // clusters that main dropped, in the root window alone (SPEC-0022, P8, P12, P13). A frame of a cluster has a parent.
+  // `getActiveCluster()` does not tell the two apart: the root window has a cluster too, while it shows one.
+  protected onActivate(): void {
+    MainChannel.createInstance(this);
+    if (window.parent !== window) return;
+    this.#takeMenuAway = installCatalogMenu();
+    void tellDroppedClusters();
+  }
+
+  protected onDeactivate(): void {
+    this.#takeMenuAway?.();
+    this.#takeMenuAway = undefined;
+  }
 }

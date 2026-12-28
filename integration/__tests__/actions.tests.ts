@@ -101,6 +101,7 @@ import {
   selectNamespaces,
   untilQuiet,
 } from "./extension-helpers";
+import { kubeconfigSteps } from "./kubeconfig-steps";
 import { machineDeletionCases } from "./machine-deletion-steps";
 import {
   MACHINE_DEPLOYMENT_LIST,
@@ -893,6 +894,8 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   deletionCases({ cluster, opened, named });
 
   machineDeletionCases({ opened, kubectl: cluster.kubectl, step, cluster });
+
+  kubeconfigSteps({ cluster, opened, step, told });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {
     const { session, recorder } = opened();

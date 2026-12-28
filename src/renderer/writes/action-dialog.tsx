@@ -31,10 +31,13 @@ import {
   isSentDate,
   lookedAgain,
   lostArrived,
+  NOT_UNDONE_TITLE,
   notSentWordsOf,
   OTHERS_TITLE,
   objectOf,
   openedAction,
+  PLACE_TITLE,
+  WRITES_TITLE,
   writeKeyOf,
   writesToSend,
 } from "./action-state";
@@ -111,6 +114,8 @@ interface Answered {
 interface LostWithPlan extends LostCreate {
   readonly plan: ActionPlan;
 }
+
+type ToldOutcome = Extract<WriteOutcome, { readonly state: "told" }>;
 
 type ByWrite<Value> = ReadonlyMap<string, Value>;
 
@@ -281,6 +286,28 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   };
   const logDefect = (error: unknown) => Common.logger.error(`[CAPI] ${action.title}: ${String(error)}`);
 
+  // The outcome of a kubeconfig says by itself what becomes of the dialog (SPEC-0022, "The outcomes").
+  const endTold = (request: WriteRequest, outcome: ToldOutcome) => {
+    const wasOpen = isOpen();
+
+    switch (outcome.end) {
+      case "back":
+        return;
+      case "kept":
+        if (wasOpen) setStanding({ request, outcome });
+        else Notifications.error([`${action.title}:`, outcome.words, outcome.message].filter(Boolean).join(" "));
+        return;
+      case "warned":
+        if (wasOpen) closeAction();
+        Notifications.error(outcome.words);
+        return;
+      case "done":
+        if (wasOpen) closeAction();
+        if (wasOpen) Notifications.ok(outcome.words);
+        else Notifications.info(outcome.words);
+    }
+  };
+
   // A write is accepted while others of its plan are not sent: its value is the one shown from here on.
   const settle = (request: WriteRequest) => {
     const key = writeKeyOf(request);
@@ -364,6 +391,10 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
         // The first of two sends arrived, and the second found it.
         if (outcome.state === "changed" && isSentDate(sentDates, request, outcome.now)) {
           end(confirmed, request, ARRIVED);
+          return;
+        }
+        if (outcome.state === "told") {
+          endTold(request, outcome);
           return;
         }
         if (!isOpen()) {
@@ -477,7 +508,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
         <div className={styles.content} data-testid="capi-action-content">
           {object.namespace === "" ? null : <DrawerItem name="Namespace">{object.namespace}</DrawerItem>}
           {object.cluster === undefined ? null : <DrawerItem name="Cluster">{object.cluster}</DrawerItem>}
-          <DrawerItem name="Written in">{Catalog.getActiveCluster()?.name}</DrawerItem>
+          <DrawerItem name={drawn.placeTitle ?? PLACE_TITLE}>{Catalog.getActiveCluster()?.name}</DrawerItem>
           {Aside === undefined ? (
             form
           ) : (
@@ -491,7 +522,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           <div className={Aside === undefined ? undefined : styles.parts}>
             <Part title="Written already" lines={written} />
             <Part
-              title="What is written"
+              title={drawn.writesTitle ?? WRITES_TITLE}
               lines={toSend.map((request) => {
                 const line = writeLineOf(request);
 
@@ -521,7 +552,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
             )}
             <Part title="What happens then" lines={drawn.then} />
             <Part title={drawn.othersTitle ?? OTHERS_TITLE} lines={drawn.others} />
-            <Part title="What is not undone" lines={drawn.notUndone} />
+            <Part title={drawn.notUndoneTitle ?? NOT_UNDONE_TITLE} lines={drawn.notUndone} />
           </div>
         </div>
         <div className={styles.footer}>

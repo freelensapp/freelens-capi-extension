@@ -371,7 +371,7 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
     expect(rows("versions")).toEqual(["Wanted: v1.37.0", "Reported: v1.37.0: 1 Machine"]);
     expect(rows("bootstrap")).toEqual([
       `Object: KubeadmConfig ${POOLS}-mp-0-p8zd8`,
-      `Data Secret: ${POOLS}-mp-0-p8zd8, not read: this extension never reads a Secret`,
+      `Data Secret: ${POOLS}-mp-0-p8zd8, not read: this extension never reads the Secret of the bootstrap data`,
       "Data Secret created: Yes",
     ]);
     expect(rows("infrastructure")).toEqual([
@@ -1314,7 +1314,7 @@ describe("the sections Bootstrap and Infrastructure (SPEC-0010, The details, 8 a
 
     expect(rows("bootstrap")).toEqual([
       `Object: No bootstrap config: its bootstrap data are in the Secret ${secret}, which the view does not read.`,
-      `Data Secret: ${secret}, not read: this extension never reads a Secret`,
+      `Data Secret: ${secret}, not read: this extension never reads the Secret of the bootstrap data`,
       "Data Secret created: Yes",
     ]);
     expect(targetsOf(screen.getByTestId(SECTIONS.bootstrap))).toEqual([]);

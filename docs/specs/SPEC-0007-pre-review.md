@@ -5367,6 +5367,10 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf` names it for the details of a Machine
   from its page and for those of its node in the tree. For P2, the catalog has no entry more: the places of those
   details show the icon already, and the entry of the confirmation is that of SPEC-0018. The walk never presses Delete.
+- Amended by SPEC-0022, for P2: the entries of the details of a Cluster, on the page, in the details of Freelens and at
+  the root of the tree, look at the section Access too. The walk presses no button of it: "Open" would leave the
+  management cluster, and the confirmation at rest is the one of Scale, which the catalog has. The keyboard path of these
+  three places judges the buttons of the section, each a stop of Tab also while it is off.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

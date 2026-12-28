@@ -20,7 +20,7 @@ const REFUSED = { refused: true, message: "forbidden" };
 const LOOK = "Look at this first";
 const AT_PROVIDER =
   "Load balancers and volumes that its workloads asked for can stay at your provider, and cost. Delete them from inside the cluster first.";
-const ENTRY = "Its entry in Freelens, if you added one, which opens nothing any more.";
+const ENTRY = "Its entry in Freelens, if you added one, which opens nothing any more, until you remove it.";
 const MADE_BY_KUBEADM =
   "What was made for it alone: health checks, templates, certificates and the Secret of its kubeconfig";
 const MADE_ELSEWHERE = "What was made for it alone: health checks, templates and what its control plane keeps";

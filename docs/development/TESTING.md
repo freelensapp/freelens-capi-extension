@@ -72,21 +72,25 @@ called by a computed name, on a call through `call` or `apply`, on a request
 other than a GET, on a request of the extension's own, and on what the host
 offers that writes: its menu of an object, a command for its terminal, its
 functions on any cluster and its stack of files. It fails too on the import of a
-package outside the list of the test, and on a change of the three lines of
-`src/main/index.ts`, which has Node. One module is left out of that by its path,
+package outside the list of the test, and in `src/main/`, which has Node, on a
+module that the test does not list, or that imports another package than those of
+its line there (SPEC-0022). One module is left out of that by its path,
 `src/renderer/writes/cluster-writes.ts`, and is held to rules of its own: what
 it may write is compared with a list written by hand in the test; it has one
 call each of `patch`, `del`, `get`, `post` and `getResponse`, the `get` that reads
 the header `Warning` of an answer left out, and one client; `post` goes to the
 review of access alone, and `getResponse` only sends a POST, a create or its dry
-run; the DELETE has its precondition in its body and no query, which would be
+run; the one `invoke` of the extension, to its main process, writes to no cluster
+(SPEC-0022); the DELETE has its precondition in its body and no query, which would be
 ignored there and would make of a dry run a deletion (SPEC-0021, K1); it exports
 nothing but what the test lists, and each of its functions that send asks the
 closed list first; and it names no `status`, no finalizer, no `force`, no
 annotation that turns off a check and no patch but a JSON patch. No other module
 calls `getResponse` or names `ALLOWED_WRITES`, so that nothing in the build can
-add a line to the list, and `action-dialog.tsx` alone imports the module. One
-other module asks the host for that client,
+add a line to the list. `action-dialog.tsx` alone imports what sends to a cluster;
+the menu of the catalog, the section Access and the entry of the renderer import
+what speaks with the main process, by the one line that the test has for each. One
+other module of the frame asks the host for that client,
 `src/renderer/reads/management-nodes-read.ts`, for the Nodes of the management
 cluster, and has rules of its own too: one client, one `get` of the one path
 `/api/v1/nodes`, no other method, no watch, no store and no Secret. No other
@@ -100,6 +104,26 @@ for it. The folders of the model, `src/common/status/` and
 `src/common/parsers/`, have a check of their own,
 `src/common/status/purity.test.ts`: they import nothing from outside the two and
 send no request.
+
+The kubeconfig of a workload cluster (SPEC-0022, "Unit") has the unit files of
+the main process, `src/main/kubeconfig/*.test.ts`. They run on a folder of the
+test and on the stub of the host: the one GET and each of its answers; what can
+be added and each reason of a refusal; the copies and the records, their modes,
+a failure at each step and each form of a record ever written; the file that the
+user saves; and what the main process refuses of a message.
+`no-credential.test.ts` beside them gives them a kubeconfig whose key and token
+are two known texts, makes every step fail in turn, and looks for both, as they
+are and in base64, in the outcomes, the records, the labels, the logger and the
+errors. `src/common/kubeconfig/messages.test.ts` has the guards of both sides;
+`src/common/views/cluster-access.test.ts` and
+`src/renderer/details/access-section.test.tsx` the rows, the words and the
+buttons of the section Access; `src/renderer/writes/kubeconfig-write.test.tsx`
+what the frame hands to the main process, and the confirmation;
+`src/renderer/catalog-menu.test.ts` the menu of an entry. The check of Safety
+above holds `src/main/` and `src/common/kubeconfig/` too, with a closed list of
+the modules that may name a Secret, the file system, `electron`, the logger and
+the channel. What the steps in Freelens decide with no app is tested by
+`test/kubeconfig-objects.test.ts` and `test/main-process.test.ts`.
 
 `pnpm test:integration` runs the integration tests, described in `AGENTS.md`,
 "Workflows", and in "What each session checks", below: the session of the
@@ -4114,6 +4138,56 @@ The keyboard path of the walk of the pass expects the icon Delete as a stop of
 Tab in the details of a Machine, on its page and at its node in the tree, on or
 off.
 
+### The steps of the kubeconfig of a workload cluster
+
+They are steps of the sessions of the actions and of the restricted session, in
+modules of their own that each session calls in one line (SPEC-0022, "Tests").
+
+- **On the definitions**, `integration/__tests__/kubeconfig-steps.ts`. The steps
+  make a Cluster of their own, a copy of that of `without-topology`, and the
+  Secret of its kubeconfig, which leads back to the same kind cluster with the
+  token of a ServiceAccount: so the entry connects with no controller. In order:
+  what Add refuses, a Secret that is not there, a command, which does not run, a
+  file and a missing `value`, with nothing kept (D3); Download, over a file that
+  others could read, with the dialog closed, into a folder with no right to
+  write and, on Linux, into `/dev/full` (D4); Add from the page by the keyboard
+  alone, and Open; Remove and Add from the node of the tree (D1); Update to a
+  certificate of 20 days, which `openssl` signs, then back to the token, with a
+  preference that is kept, and the extension turned off and on (D2, D5); the
+  search of the token (D6); and Settings and Remove in the menu of the catalog,
+  once the Cluster is gone (D5).
+- **As an identity that reads no Secret**,
+  `integration/__tests__/kubeconfig-restricted-steps.ts`: the confirmations of
+  Add and of Download name the missing permission and stay off, and nobody asks
+  for the Secret (D6).
+- **On the real project**, `integration/__tests__/kubeconfig-real-steps.ts`, on
+  Linux with Docker Engine alone, where the address of the workload cluster
+  answers, and skipped elsewhere: `freelens-capi-md` is added and opened, and
+  shows the Nodes that its Machines name (R1); its Secret is deleted, the
+  control plane writes it again, and Update brings the new certificate (R2); the
+  downloaded file has the bytes of the Secret, and `kubectl` lists the Nodes
+  with it (R3).
+
+**The main process.** No frame sends the GET of the Secret, so the steps count
+it in the log that `FREELENS_MAIN_LOG` names, where the client of the host
+writes each request at the level `debug`: Freelens dev must run with
+`LOG_LEVEL=debug`, started in the folder `freelens` of its checkout, since the
+script at the root of the checkout does not pass that variable on. In CI a log
+without that level fails the steps; elsewhere they count nothing. The dialog of
+the system is stood in for in the main process, through the inspector that
+Freelens dev opens and whose address its log holds, and the real one is put back
+after each use (`main-process.ts`). The profile must be on the machine of the
+tests, which read the files that Freelens keeps.
+
+**The search of a credential** reads every file of the profile, the log of the
+main process and the console of the frames. The copy is its control: it must be
+the one file found. The ends of a PEM and of a token are the same for many, so
+the search takes a piece of the middle, as it is and in base64
+(`kubeconfig-objects.ts`). It does not see a text that Chromium compressed in a
+file of its own. A comparison gives the names of the fields that differ and the
+paths of the files, never a value. `TEST_PLANT_KUBECONFIG` writes the token in
+the log of the main process, and that step fails.
+
 ### The code that the sessions share
 
 The code the sessions share is in `integration/__tests__/extension-helpers.ts`:
@@ -4806,7 +4880,10 @@ Freelens Dev"). The scripts keep each kubeconfig in their state folder, as
 `freelens-capi-definitions/kubeconfig`, and the same under `freelens-capi-bare`
 and `freelens-capi-management` ("Safety"). Start Freelens dev again after the
 folder is made, with `pnpm dev` in its checkout and its output in a file, which
-the sessions read for the errors of the main process.
+the sessions read for the errors of the main process. For the session of the
+actions and the restricted one start it as "The steps of the kubeconfig of a
+workload cluster" says, with `LOG_LEVEL=debug`: with `CI` set they fail without
+it.
 
 The sessions take the rest from variables, those that the workflows set. Without
 them they look for a kind cluster named `kind`. A session that does not find
@@ -6327,6 +6404,40 @@ The frame of these steps deletes Machines, and nothing else (SPEC-0021,
   steps wait for what takes their place. With `kubectl` they write the number of
   the control plane in the topology of `freelens-capi-md`, 3 and then 1 again,
   and a hook on the member that goes.
+
+### What the steps of the kubeconfig write, and where
+
+On the cluster of the definitions, through the scripts, with the target checked
+before every request, the steps make in the namespace of the session of the
+actions, `freelens-capi-actions`, a Cluster, a ServiceAccount and a Secret, all
+named after `freelens-capi-actions-access`; and, for the whole cluster, one
+ClusterRoleBinding of that name, which makes the ServiceAccount an administrator
+of that disposable cluster, as the user of a real kubeconfig is of its own. Its
+token lasts an hour, goes from `kubectl` into the Secret, and is in no message
+of the steps. The frame writes nothing to the cluster: it asks one question
+about a permission for each confirmation that reads the Secret, a
+SelfSubjectAccessReview, which stores nothing, and each step names its own.
+
+On the machine they write what the feature writes: the copy and the record of
+the entry, in `kubeconfigs/` in the folder of the extension in the profile of
+Freelens dev, and the files that they choose, in a folder of their own under the
+temporary directory, readable by the user alone. On Linux they open `/dev/full`
+too, which keeps nothing.
+
+Their end, also when a step failed, removes the entry with its files, the chosen
+files, the Cluster, the Secret, the ServiceAccount and the binding, and their
+start removes first what a run that was killed left. Until then such a run
+leaves in the profile a kubeconfig whose token ends within the hour, and on the
+cluster the binding, which `pnpm e2e:cluster:down` removes with the cluster. The
+host keeps the preferences of an entry for good, so the steps empty the one that
+they set.
+
+On the real project their one write to the management cluster is the deletion of
+the Secret `freelens-capi-md-kubeconfig`, by `kubectl`, which the control plane
+writes again. The entry, its files and the chosen file go at the end. While they
+are there they hold the administrator credential of that workload cluster: a run
+that was killed leaves the copy in the profile until the cluster is removed in
+the catalog. In the restricted session nothing is written.
 
 ### The second identity of the restricted session
 

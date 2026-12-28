@@ -69,7 +69,7 @@ export const MACHINE_DETAIL_WORDS = {
   taintsNote: "Reach the Node only while the feature gate MachineTaintPropagation is on",
   controlPlaneNameNote: "The label holds a hash of the name when the name is longer than 63 characters",
   dataSecret: "data Secret",
-  dataSecretNote: "not read: this extension never reads a Secret",
+  dataSecretNote: "not read: this extension never reads the Secret of the bootstrap data",
   // A KubeadmConfig whose Cluster the view does not know: the tree of that Cluster is the one view that opens it.
   configNoTree: "It opens in the tree of its Cluster, which the view does not know.",
   nodeLimitNote: "Cluster API v1.14 counts it from the start of the deletion, v1.15 from the start of this stage",
@@ -1647,7 +1647,7 @@ export const DELETION_WORDS = {
   // `name` has its namespace before it when that is another one.
   classAndElse: (name: string, namespace: string) =>
     `The ClusterClass ${name}, and everything else in the namespace ${namespace}.`,
-  entry: "Its entry in Freelens, if you added one, which opens nothing any more.",
+  entry: "Its entry in Freelens, if you added one, which opens nothing any more, until you remove it.",
   // What happens then.
   order: "The workers go first, then the control plane, then the infrastructure.",
   notMoved: "What runs on them is not moved away first: it stops with its machine.",

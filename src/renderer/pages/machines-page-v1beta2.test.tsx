@@ -970,7 +970,7 @@ describe("the references of the details of the extension (SPEC-0008, The details
     ]);
     // The data Secret is named, and never read; the two flags of its initialization.
     expect(screen.getByTestId("capi-machine-data-secret").textContent).toMatch(
-      /^Data Secret.+, not read: this extension never reads a Secret$/,
+      /^Data Secret.+, not read: this extension never reads the Secret of the bootstrap data$/,
     );
     expect(screen.getByTestId("capi-machine-bootstrap-flag").textContent).toBe("Data Secret createdYes");
     expect(screen.getByTestId("capi-machine-infrastructure-flag").textContent).toBe("ProvisionedYes");

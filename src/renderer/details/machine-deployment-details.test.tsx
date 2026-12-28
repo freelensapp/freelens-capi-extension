@@ -940,7 +940,7 @@ describe("the section Template (SPEC-0009, The details, 7; P11, P12)", () => {
     expect(rows("template").filter((row) => !/^(Labels|Node deletion|Infrastructure)/.test(row))).toEqual([
       "Machine names: {{ .machineSet.name }}-{{ .random }}",
       "Deletion order: Oldest",
-      "Bootstrap: data Secret user-data, not read: this extension never reads a Secret",
+      "Bootstrap: data Secret user-data, not read: this extension never reads the Secret of the bootstrap data",
     ]);
     expect(
       screen.getAllByTestId("capi-machine-deployment-template-change").map((element) => element.textContent),

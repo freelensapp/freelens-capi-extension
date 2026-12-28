@@ -141,6 +141,10 @@ export interface ActionPlan {
   };
   /** The lines of a refusal with causes, in the place of its message, when the form shows some at its fields. */
   readonly refusalLines?: (causes: readonly RefusalCause[]) => readonly string[];
+  /** The titles of three parts, for an action that writes nothing to the cluster (SPEC-0022). */
+  readonly writesTitle?: string;
+  readonly placeTitle?: string;
+  readonly notUndoneTitle?: string;
   /** The title of `others`: "Who else writes this number" when it is absent. */
   readonly othersTitle?: string;
   /**
@@ -358,6 +362,11 @@ export const CONTROL_PLANE_CHECK: CheckWords = {
   },
 };
 
+/** The titles of a write to the cluster, when the plan has none of its own. */
+export const WRITES_TITLE = "What is written";
+export const PLACE_TITLE = "Written in";
+export const NOT_UNDONE_TITLE = "What is not undone";
+
 export const OTHERS_TITLE = "Who else writes this number";
 
 /** The object that an action names for an input. */
@@ -448,6 +457,8 @@ export function writeKeyOf(request: WriteRequest): string {
       return JSON.stringify([group, resource, namespace, name, "annotate", request.key]);
     case "delete":
       return JSON.stringify([group, resource, namespace, name, "delete"]);
+    case "kubeconfig":
+      return JSON.stringify([group, resource, namespace, name, "kubeconfig", request.message.act]);
     // Its name follows what is typed.
     case "create":
       return JSON.stringify([group, resource, "create"]);
@@ -459,6 +470,9 @@ function isSameWrite(one: WriteRequest, other: WriteRequest): boolean {
 }
 
 export function notAllowedWordsOf({ verb, target }: AccessQuestion): string {
+  // The one question on one name of a kind that no view lists (SPEC-0022, P15).
+  if (verb === "get") return `Your account may not get the Secret ${target.name} in the namespace ${target.namespace}.`;
+
   return `Your account may not ${verb} ${target.resource} in the namespace ${target.namespace}.`;
 }
 
@@ -551,6 +565,8 @@ function statesOf(known: KnownOfAction): ConfirmationState[] {
   }
 
   if (outcome?.state === "refused") states.push({ name: "refused", ...wordsOf(standing, plan), on: true });
+  // Of a kubeconfig, in its own words (SPEC-0022, "The outcomes").
+  if (outcome?.state === "told") states.push({ name: "refused", ...wordsOf(standing, plan), on: true });
   if (outcome?.state === "moved") states.push({ name: "moved", ...wordsOf(standing, plan), on: true });
   if (outcome?.state === "unknown") states.push({ name: "not-known", ...wordsOf(standing, plan), on: true });
   if (checked?.name === "not-checked") states.push(checked);

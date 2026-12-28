@@ -350,6 +350,7 @@ import {
   readIPAddressSections,
   unclaimedNotice,
 } from "./ip-addresses-page";
+import { kubeconfigRestrictedSteps } from "./kubeconfig-restricted-steps";
 import { rowBySearch, rowsOfList, searchList } from "./list-page";
 import { LIST_HEAD, writeSearch } from "./list-search";
 import { STEP_MACHINES } from "./machine-deletion-checks";
@@ -6431,6 +6432,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     },
     stepTimeout,
   );
+
+  kubeconfigRestrictedSteps({ opened, openPage, closeDetails, settle, namespace: HEALTHY, name: HEALTHY_CLUSTER });
 
   it(
     "case 15: the read of the providers granted in the namespaces of healthy and of the Deployments alone, refused over the whole cluster, reads them with the filter and gives the mark, followed, and, with every namespace selected, gives none (SPEC-0006, P3, P20)",

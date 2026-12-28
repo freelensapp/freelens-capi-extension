@@ -2371,6 +2371,7 @@ const CLUSTER_TABLE_BOXES = ["control-plane-machines", "workers", "topology-part
 
 // The button Scale of the row Desired, on or off.
 const SCALE_CONTROL = `[data-testid="${SCALE_BUTTON}"]`;
+const ACCESS_CONTROLS = '[data-testid="capi-details-section-access"] button';
 
 // The button Restart rollout of the row Rollout after, on or off.
 const RESTART_CONTROL = '[data-testid="capi-restart-rollout"]';
@@ -2425,17 +2426,18 @@ const MACHINE_DELETE_CONTROL = `[data-testid="${MACHINE_DELETE}"]`;
 // MachineDeployment and of a KubeadmControlPlane, in the same places, the button Restart rollout (SPEC-0020, P1), each a
 // stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, and
 // of a Machine, on its page and at its node, the bin of the toolbar, a stop on or off, and in those of a Cluster its
-// icons Pause and Resume, none of which the panel has (SPEC-0026, P1, P2; SPEC-0021, P1; SPEC-0019, P2).
+// icons Pause and Resume, none of which the panel has (SPEC-0026, P1, P2; SPEC-0021, P1; SPEC-0019, P2). The buttons of
+// the section Access of a Cluster are in the three places, stops while they are off too (SPEC-0022, P1, P2).
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "host-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "node-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":

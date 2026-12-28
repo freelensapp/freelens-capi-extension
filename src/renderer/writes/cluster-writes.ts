@@ -4,6 +4,13 @@
 // `src/renderer/read-only.test.ts` holds it to that.
 
 import { Renderer } from "@freelensapp/extensions";
+import {
+  droppedAnswerOf,
+  KUBECONFIG_CHANNEL,
+  kubeconfigOutcomeOf,
+  secretNameOf,
+} from "../../common/kubeconfig/messages";
+import { toldOf } from "../../common/views/cluster-access";
 import { fieldsOf, textOf } from "../../common/views/objects";
 import {
   bodyProblemOf,
@@ -21,6 +28,12 @@ import {
 } from "../../common/views/write-requests";
 import { hearServerDate, serverNow } from "./server-clock";
 
+import type {
+  DroppedAnswer,
+  DroppedQuestion,
+  KubeconfigAct,
+  KubeconfigRequest,
+} from "../../common/kubeconfig/messages";
 import type { Fields } from "../../common/views/objects";
 import type {
   AccessQuestion,
@@ -29,6 +42,7 @@ import type {
   DeleteRequest,
   FieldPatch,
   JsonPatchOperation,
+  KubeconfigWrite,
   NewTarget,
   ObjectCreate,
   RefusalCause,
@@ -52,7 +66,13 @@ export type AllowedWrite =
       readonly to?: readonly FieldPatch["to"][];
     }
   | { readonly verb: "annotate"; readonly group: string; readonly resource: string; readonly key: string }
-  | { readonly verb: "delete" | "create"; readonly group: string; readonly resource: string };
+  | { readonly verb: "delete" | "create"; readonly group: string; readonly resource: string }
+  | {
+      readonly verb: "kubeconfig";
+      readonly group: string;
+      readonly resource: string;
+      readonly act: KubeconfigAct;
+    };
 
 /** What the extension may write, by verb, resource and field. The check of Safety holds it to a list of its own. */
 export const ALLOWED_WRITES: readonly AllowedWrite[] = [
@@ -80,11 +100,18 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
   // A Machine, by its uid (SPEC-0021, P3).
   { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
+  // What main does with the kubeconfig of a Cluster: none of them writes to a cluster (SPEC-0022).
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "add" },
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "remove" },
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "open" },
 ];
 
 // The client of the host has no limit of time of its own (H4).
 const WRITE_SECONDS = 30;
 const QUESTION_SECONDS = 5;
+// Main has 30 seconds of its own for the Secret (SPEC-0022, "The requests").
+const MAIN_SECONDS = 45;
 
 const ACCESS_REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
 
@@ -106,6 +133,8 @@ export function sendWrite(request: WriteRequest): Promise<WriteOutcome> {
       return outcomeOfDelete(request);
     case "create":
       return outcomeOfCreate(request);
+    case "kubeconfig":
+      return toldByMain(request);
   }
 }
 
@@ -146,6 +175,8 @@ export function checkWrite(request: CheckRequest, signal: AbortSignal): Promise<
  */
 export function mayWrite(request: WriteRequest, signal: AbortSignal): Promise<WritePermission> {
   assertAllowed(request);
+  // To remove a file of this computer and to open an entry ask nothing of a cluster (SPEC-0022, P12, P15).
+  if (request.verb === "kubeconfig" && !READING_ACTS.includes(request.message.act)) return Promise.resolve("allowed");
   return permissionOf(questionOf(request), signal);
 }
 
@@ -165,6 +196,77 @@ export function mayDo(question: AccessQuestion, signal: AbortSignal): Promise<Wr
 
   if (!allowed) throw new Error(`Not in ALLOWED_WRITES: ${verb} ${target.resource}.${target.group}`);
   return permissionOf(question, signal);
+}
+
+/** The channel of the extension to its main process, made as the extension starts (SPEC-0022, H7). */
+export class MainChannel extends Renderer.Ipc {}
+
+// The acts for which main reads the Secret.
+const READING_ACTS: readonly KubeconfigAct[] = ["add", "save"];
+
+/** What `sendWrite` hands to main for a message, with what its confirmation says (SPEC-0022, "The modules"). */
+export function kubeconfigWriteOf(
+  message: KubeconfigRequest,
+  { lines, entry, updating }: Pick<KubeconfigWrite, "lines" | "entry" | "updating">,
+): KubeconfigWrite {
+  const { namespace, name, uid } = message;
+
+  return {
+    verb: "kubeconfig",
+    target: { group: "", version: "v1", resource: "secrets", kind: "Secret", namespace, name: secretNameOf(name), uid },
+    message,
+    lines,
+    entry,
+    updating,
+  };
+}
+
+/**
+ * `sendWrite` for what only main does, where the confirmation of the extension is not: the menu of the catalog, which
+ * asks by the dialog of the host, and the button that opens an entry (SPEC-0022, P13, P15). It takes no write to a
+ * cluster.
+ */
+export function tellMain(request: KubeconfigWrite): Promise<WriteOutcome> {
+  assertAllowed(request);
+  return toldByMain(request);
+}
+
+/**
+ * Which clusters main dropped as it started (SPEC-0022, P8), or `undefined` when main does not answer. Its promise
+ * never rejects.
+ */
+export async function askDropped(): Promise<DroppedAnswer | undefined> {
+  return droppedAnswerOf(await answerOfMain({ verb: "kubeconfig", act: "dropped" }, MAIN_SECONDS));
+}
+
+// The outcome of main, in the words of its spec. The dialog of the system can stay open, so a save has no limit.
+async function toldByMain({ message, target, entry, updating }: KubeconfigWrite): Promise<WriteOutcome> {
+  const answer = await answerOfMain(message, message.act === "save" ? undefined : MAIN_SECONDS);
+  const outcome = kubeconfigOutcomeOf(answer) ?? { state: "no-answer", of: "freelens" };
+
+  return { state: "told", ...toldOf(outcome, { act: message.act, name: entry, secret: target.name, updating }) };
+}
+
+// Hands a message to main, once, and nothing of the write around it (P3): `undefined` when main refused it, whose words
+// Electron made and nobody passes on, or did not answer in time.
+async function answerOfMain(message: KubeconfigRequest | DroppedQuestion, seconds?: number): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    const answer = MainChannel.getInstance().invoke(KUBECONFIG_CHANNEL, message);
+
+    if (seconds === undefined) return await answer;
+
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), seconds * 1000);
+    });
+
+    return await Promise.race([answer, late]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // The lines of the list that have the write, for each field that it changes.
@@ -206,6 +308,7 @@ function wordsOf(request: WriteRequest): string {
 // The field or the annotation of a write; none of one on the whole object.
 function placeOf(write: WriteRequest | AllowedWrite): string {
   if (write.verb === "patch") return write.path;
+  if (write.verb === "kubeconfig") return "act" in write ? write.act : write.message.act;
   return write.verb === "annotate" ? write.key : "";
 }
 

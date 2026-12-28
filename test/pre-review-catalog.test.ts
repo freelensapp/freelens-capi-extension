@@ -2132,6 +2132,7 @@ describe("the parts of the details of a node (P9)", () => {
     expect(nodePartsOf("Cluster")).toEqual([
       { testId: "capi-details-section-metadata" },
       { testId: "capi-details-section-status" },
+      { testId: "capi-details-section-access" },
       { testId: "capi-details-section-events" },
     ]);
     expect(nodePartsOf("DevCluster")).toEqual([
@@ -3258,6 +3259,38 @@ describe("the entries of the page of the ClusterResourceSets (SPEC-0014, Pull re
     );
     expect(named).toEqual(expect.arrayContaining(SET_STATES.map((state) => `cluster-details ${state.name}`)));
     expect(named).toEqual(expect.arrayContaining(["cluster-details demo-md", "cluster-details demo-mp"]));
+  });
+
+  it("name the section Access in the details of every Cluster, over its page, in the panel of the host and at the root of its tree, and in no other entry, and press none of its buttons (SPEC-0022, P1)", () => {
+    const accessOf = (entry: Entry) => idsOf(entry.parts).filter((id) => id === "capi-details-section-access").length;
+    const isNodeOfACluster = ({ way, steps }: Entry) =>
+      ("details" in way && way.details !== undefined && nodeKindOf(way.details) === "Cluster") ||
+      steps.some((step) => "nodeOf" in step && step.nodeOf === "Cluster");
+    const isOfACluster = (entry: Entry) =>
+      (entry.place === "cluster-details" && !["not-found", "address-with-no-cluster"].includes(entry.state)) ||
+      (entry.place === "host-details" && viewName(entry.view).startsWith("kubeObjectDetailItems Cluster ")) ||
+      (entry.place === "node-details" && isNodeOfACluster(entry));
+    const expected = CATALOG.filter(isOfACluster);
+
+    expect(new Set(expected.map((entry) => entry.place))).toEqual(
+      new Set(["cluster-details", "host-details", "node-details"]),
+    );
+    expect(CATALOG.filter((entry) => accessOf(entry) > 0).map(entryName)).toEqual(expected.map(entryName));
+    expect(expected.filter((entry) => accessOf(entry) !== 1).map(entryName)).toEqual([]);
+
+    const pressed = CATALOG.flatMap(({ steps }) =>
+      steps.flatMap((step) => ("click" in step ? [JSON.stringify(step.click)] : [])),
+    );
+
+    expect(pressed.filter((click) => /access|Freelens|kubeconfig|Download|Remove|Update/i.test(click))).toEqual([]);
+  });
+
+  it("reach by the keyboard the buttons of the section Access, by the test id that its view writes (SPEC-0022, P1, P2)", () => {
+    const controls = keyboardControlsOf(CATALOG.find(({ place }) => place === "cluster-details") as Entry);
+    const view = readFileSync(join(repository, "src/renderer/details/access-section.tsx"), "utf8");
+    const [, section] = /section: "([^"]+)"/.exec(view) ?? [];
+
+    expect(controls.split(", ")).toContain(`[data-testid="${section}"] button`);
   });
 
   it("open on the demo cluster the entry of the sidebar, the page in its namespace and the details of the set of the network add-on, with the keyboard path on the page and on the details", () => {

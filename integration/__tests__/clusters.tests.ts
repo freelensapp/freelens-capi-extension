@@ -583,7 +583,8 @@ function conditionOf(cluster: KubeObject, type: string): Fields | undefined {
 // The sections of the details of a Cluster, in their order (SPEC-0004, "The details"), each shown when it has
 // something to show, from its fixture as written: the metadata, the row Tree, which opens the tree of the Cluster
 // before the status (SPEC-0005, P3), and the status always, the control plane and the infrastructure with their
-// reference or a status, the workers always, for their door to the IPAddressClaims (SPEC-0015, P13), the topology and
+// reference or a status, the access always, whose zero is an answer too (SPEC-0022, P1), the workers always, for their
+// door to the IPAddressClaims (SPEC-0015, P13), the topology and
 // the network with their fields of the spec, the add-ons always, whose zero is an answer (SPEC-0014, P3), and the
 // conditions with one; and last the events, always, whatever the
 // cluster keeps about the Cluster (SPEC-0017, P1, P6).
@@ -592,6 +593,7 @@ const SECTIONS = [
   "tree",
   "status",
   "control-plane",
+  "access",
   "workers",
   "infrastructure",
   "topology",
@@ -609,6 +611,7 @@ function sectionsOf({ cluster }: FixtureCluster): string[] {
     tree: true,
     status: true,
     "control-plane": spec?.controlPlaneRef !== undefined || status !== undefined,
+    access: true,
     workers: true,
     infrastructure: spec?.infrastructureRef !== undefined || status !== undefined,
     topology: spec?.topology !== undefined,

@@ -11,7 +11,7 @@
 //   of the host, without them, and without the events, which the host lists there itself (P16; SPEC-0017, P7).
 //
 // Both show the same content, each section hidden when it has nothing to show and inside an error boundary of its own:
-// the row Tree, Status, Control plane, Workers, Infrastructure, Topology, Network and Conditions. Around them the
+// the row Tree, Status, Control plane, Access, Workers, Infrastructure, Topology, Network and Conditions. Around them the
 // details of the extension, and not the panel, have the line of the newest Warning and the section Events (SPEC-0017,
 // P1). Every mark of state comes from the status model (SPEC-0003), through the pure functions of
 // `src/common/views/cluster-details.ts`. The same content is the details of the root of the tree of a Cluster, with no
@@ -45,6 +45,7 @@ import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
+import { probeOf } from "../../common/views/cluster-access";
 import { countIn } from "../../common/views/cluster-cells";
 import { deletionReadsOf } from "../../common/views/cluster-deletion";
 import {
@@ -72,6 +73,7 @@ import { Duration, Instant, MarkNote, MarkView, ReadOnce, TopologiesHeld } from 
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
+import { AccessSection } from "./access-section";
 import styles from "./cluster-details.module.scss";
 import { ObjectEvents } from "./events-section";
 import { PausedObjectsRow, ResumeButton } from "./pause-button";
@@ -2354,6 +2356,17 @@ const ClusterContent = observer((props: ContentProps) => {
           <ControlPlaneView section={details.controlPlane} openNode={openNode} machines={machines} />
         </Section>
       )}
+      {/* In the three places, and for a Cluster that has no control plane yet, whose buttons say why they are off
+          (SPEC-0022, P1, P2). */}
+      <Section resetKey={resetKey}>
+        <AccessSection
+          cluster={cluster}
+          endpoint={details.controlPlane?.endpoint}
+          initialized={details.controlPlane?.initialized.answer}
+          probe={probeOf(parts.row.conditions)}
+          gone={gone !== undefined}
+        />
+      </Section>
       {/* Always there for its doors (SPEC-0015, P13), but in the tree, which draws none. */}
       {machines === undefined && !hasWorkers(details.workers) ? null : (
         <Section resetKey={resetKey}>

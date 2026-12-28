@@ -1220,6 +1220,11 @@ const EVENTS_SECTION: Part = { testId: "capi-details-section-events" };
 // a cluster that serves them, also when no set selects it (SPEC-0014, P3).
 const ADD_ONS_SECTION: Part = { testId: "capi-details-section-add-ons" };
 
+// The section Access of a Cluster, in the three places that share its sections, for each Cluster, also with no control
+// plane (SPEC-0022, P1). The walk presses none of its buttons: they open no object and have no `data-capi-opens`, and one
+// of them would leave the management cluster. The confirmation that they open is that of Scale, which has its entry.
+const ACCESS_SECTION: Part = { testId: "capi-details-section-access" };
+
 // The details of the Cluster of a state, over the page of the Clusters, the namespace of the state alone in the filter,
 // with their section Add-ons, and their section Topology on the states of `TOPOLOGY_STATES`.
 function clusterDetails(state: string): Entry {
@@ -1235,6 +1240,7 @@ function clusterDetails(state: string): Entry {
       { text: `Cluster: ${clusterAddressOf(state).split("/")[1]}` },
       { role: "button", name: "Open the tree of this Cluster" },
       ...(TOPOLOGY_STATES.includes(state) ? [{ testId: "capi-details-section-topology" }] : []),
+      ACCESS_SECTION,
       ADD_ONS_SECTION,
       EVENTS_SECTION,
     ],
@@ -1275,7 +1281,7 @@ function hostDetails(state: string): Entry {
     way: { hostList: "clusters.cluster.x-k8s.io", details: clusterAddressOf(state) },
     namespaces: "of-state",
     steps: [],
-    parts: [{ role: "button", name: "Open the tree of this Cluster" }],
+    parts: [{ role: "button", name: "Open the tree of this Cluster" }, ACCESS_SECTION],
     rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
     window: true,
     expects: [],
@@ -1340,7 +1346,7 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 }
 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
-// in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
+// in the tree, with its metadata, its status and its section Access, and no row Tree (`ClusterView ... inTree` of
 // `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
 // metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane and that of a ClusterClass
 // also the sections of their page, of which the Members and the Template are there for every control plane, the second
@@ -1354,7 +1360,12 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
   if (kind === "Cluster") {
-    return [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION];
+    return [
+      { testId: "capi-details-section-metadata" },
+      { testId: "capi-details-section-status" },
+      ACCESS_SECTION,
+      EVENTS_SECTION,
+    ];
   }
   if (kind === "KubeadmControlPlane") {
     return [
@@ -3724,6 +3735,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       parts: [
         { text: `Cluster: ${address.split("/")[1]}` },
         { role: "button", name: "Open the tree of this Cluster" },
+        ACCESS_SECTION,
         ADD_ONS_SECTION,
         EVENTS_SECTION,
       ],
@@ -3748,7 +3760,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       way: { hostList: "clusters.cluster.x-k8s.io", details: address },
       namespaces: "of-state",
       steps: [],
-      parts: [{ role: "button", name: "Open the tree of this Cluster" }],
+      parts: [{ role: "button", name: "Open the tree of this Cluster" }, ACCESS_SECTION],
       rules: [
         "references",
         "nested-links",
