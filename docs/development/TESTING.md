@@ -4629,25 +4629,23 @@ restricted session, the session of the events, that of the providers, that of
 the IP addresses and of the runtime extensions, after an apply of their set
 alone, that of the ClusterResourceSets, that of the health checks and of the
 drain rules, that of the actions and that of the large management cluster. In a
-run of
-30.6 minutes, while the walk was in the step of the tests and before the
+run of 30.6 minutes, while the walk was in the step of the tests and before the
 sessions of the MachineDeployments and of the MachineSets, of the MachinePools,
 of the control planes, of the ClusterClasses, of the events, of the providers,
 of the IP addresses with the runtime extensions, of the ClusterResourceSets, of
-the health checks and of the actions came, the others took 19.3: the walk 5.6, the
-second apply 3.6, the restricted session 7.8 and the large management cluster
-2.3. That leaves about 11 minutes to the short scope, and about 8 in the runs
-whose every step was faster.
+the health checks and of the actions came, the others took 19.3: the walk 5.6,
+the second apply 3.6, the restricted session 7.8 and the large management
+cluster 2.3. That leaves about 11 minutes to the short scope, and about 8 in the
+runs whose every step was faster.
 
 The short scope stays within about ten minutes on the hosted runner. A new
 session, or new cases of one, that would take it past that go to the full scope,
 and the pull request that brings them says so: those of the MachineDeployments
 and of the MachineSets, of the MachinePools, of the control planes, of the
 ClusterClasses, of the events, of the providers, of the IP addresses with the
-runtime extensions, of the ClusterResourceSets, of the health checks and of
-the drain rules and of the actions
-went there, since the limits of the steps of
-the short scope already fill the window of its one apply. The case of the events
+runtime extensions, of the ClusterResourceSets, of the health checks and of the
+drain rules and of the actions went there, since the limits of the steps of the
+short scope already fill the window of its one apply. The case of the events
 of the session of the tree ("The large Cluster of the session of the tree") runs
 in both, where SPEC-0017 puts it: it took 3 to 5 seconds in CI, and 8 on a
 workstation with 16 CPUs, 4.6 of them for its Events. If a run takes the short
@@ -4693,12 +4691,12 @@ restricted session was cut at the 1380 seconds that it had then.
 | Run the session of the IP addresses and of the runtime extensions |    11 |      47 |      50 |   480 |
 | Run the session of the ClusterResourceSets                        |    10 |      26 |      44 |   300 |
 | Run the session of the health checks                              |    12 |      85 |     152 |   600 |
-| Run the session of the actions                                    |    13 |       - |       - |   600 |
+| Run the session of the actions                                    |    13 |      97 |      97 |   600 |
 | Run the session of the large management cluster                   |     4 |      88 |     149 |  2100 |
 
-The session of the actions came after those runs, so its row has dashes until a
-full run gives its seconds, and its limit was set with no measure. The case of
-the restricted session on the button Scale came after them too.
+The session of the actions came after those runs, so its row has the seconds of
+the one run that it had, 52340193072 on the same day, of that session with the
+case of the restricted session on the button Scale, which came after them too.
 
 The step of a session holds the start of Vitest and the opening of the cluster,
 and that of the walk its second apply. The apply of the fixtures of every state

@@ -816,8 +816,8 @@ jobs:
       # definitions, where no controller and no webhook of the project runs. It
       # makes its objects in a namespace of its own through the scripts, with a
       # policy that refuses one number there, and deletes them at its end, so it
-      # needs no apply and reads no state of the fixtures. No run has measured it: its limit holds until
-      # one does (docs/development/TESTING.md, "What the steps take").
+      # needs no apply and reads no state of the fixtures. Its first run took 97 s
+      # (docs/development/TESTING.md, "What the steps take").
       - name: Run the session of the actions
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 600 pnpm --color=always test:integration:actions --reporter=verbose --reporter=github-actions --includeTaskLocation

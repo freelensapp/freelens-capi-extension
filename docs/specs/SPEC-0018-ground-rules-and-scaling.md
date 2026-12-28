@@ -978,11 +978,11 @@ by the maintainer:
 - **A request held on its way** ("Tried before the code") is held by the Fetch
   domain of the DevTools protocol, on one path, and not by a route of Playwright,
   which holds a request before it leaves and no later, while a 500 after a write
-  that was applied needs the answer. It was not tried by hand: the first run of
-  the session tells.
+  that was applied needs the answer. The first run of the session showed both
+  (52340193072, on 2026-12-28).
 - **The session `actions`** runs after that of the health checks, with a limit of
-  600 seconds set before any run measured it, so the job of the full scope goes
-  from 265 to 275 minutes. The limit of the sessions of the real tier goes from 85
+  600 seconds, and its first run took 97, so the job of the full scope goes from
+  265 to 275 minutes. The limit of the sessions of the real tier goes from 85
   to 95 minutes, and its job from 135 to 145, for the 12 minutes that R2 takes at
   worst (TESTING.md, "The workflows").
 - **R2** gives each of its two objects a selector of its own, so that neither

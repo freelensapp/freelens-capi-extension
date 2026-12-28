@@ -8839,7 +8839,7 @@ const STEPS_TAKEN = new Map(
   ]),
 );
 // The steps that no full run has measured, the ones that the table may have with dashes.
-const NOT_MEASURED_YET = ["Run the session of the actions"];
+const NOT_MEASURED_YET: readonly string[] = [];
 const slowestOf = (name: string) => STEPS_TAKEN.get(name)?.slowest ?? Number.NaN;
 
 // The minutes that the job of the full scope has beside the limits of its sessions: its three applies of the fixtures of
