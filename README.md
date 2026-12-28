@@ -14,7 +14,8 @@ the clusters that a management cluster manages, with their machines, control
 planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It changes an object only when the
-user confirms an action. Its actions are scaling a MachineDeployment, a
+user confirms an action. Its actions are creating a Cluster from a ClusterClass,
+scaling a MachineDeployment, a
 MachineSet or a MachinePool whose number of replicas no topology sets,
 restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
 date of rollout no topology sets, upgrading the Kubernetes version of a Cluster
@@ -130,15 +131,33 @@ MachineDeployments or MachinePools use it; its variables and its patches, each a
 table; its conditions; and the events about it. Of a variable the table shows
 the name, whether it is required, its type, who defines it and whether its
 definitions conflict; of a patch the name, whether it is inline or external,
-whether a condition enables it and the parts that it applies to. No value,
-default or description of a variable is read, nor what a patch writes or the
-text of its condition; the message of a condition of the class shows as it was
+whether a condition enables it and the parts that it applies to. The details
+read no value, default or description of a variable, nor what a patch writes or
+the text of its condition; the message of a condition of the class shows as it was
 written. The same details, but for the events, which Freelens lists there
 itself, show in the details that Freelens opens for a ClusterClass, after its
 metadata. The node of the class in the tree of a Cluster has them too, with the
 events, and counts that Cluster alone. The class of a row of "Workload Clusters"
 opens them as well, whether or not the filter selects the namespace of the
 class.
+
+"Create Cluster" makes a Cluster from a ClusterClass, with a form: the round
+button of "Workload Clusters" opens it, and so does a button at the top of the
+details of a class, over the list of the classes, which is off, with the reason,
+while the class is being deleted or is not ready. At the left are the fields: the
+name, the namespace, the class, the Kubernetes version, the replicas of the
+control plane, the workers, the variables of the class, the labels that its
+add-ons look for, and the network. The form fills what it can, and draws each
+variable by its schema, with its description, its limits and what the class does
+when it is left empty; one whose schema no field can draw is written as JSON. At
+the right is the exact object that is sent, as YAML, to read and to copy. Once
+nothing is missing, the form asks the cluster to check that object without
+storing it, and shows each refusal under its field, in the words of Cluster API.
+The button sends it once, and never writes over a Cluster that exists; the
+details of the new Cluster then show how far it is. What such a form shows of a
+variable, and what the user writes there, is in no notification and in no log of
+the extension. A Cluster with no class, and the variables of one part of a
+topology, are not offered: the object can be copied and completed by hand.
 
 "Machine Health Checks" lists the MachineHealthChecks of the namespaces that the
 namespace filter selects, live. Each row shows the Cluster of the check, how
@@ -322,8 +341,8 @@ definitions holds the objects of every state that the views tell apart
 
 ## Permissions
 
-The extension changes an object of the cluster only when the user confirms an
-action, and only as the table "Write" says. It deletes two kinds of object, one
+The extension makes or changes an object of the cluster only when the user
+confirms an action, and only as the table "Write" says. It deletes two kinds of object, one
 object at a time and after its name was typed: a Machine, and a Cluster, after
 which Cluster API deletes everything that belongs to it. Cluster API deletes
 Machines too, or the infrastructure provider removes them, when the number that
@@ -335,19 +354,21 @@ Freelens that would write, such as the removal of the selected rows. It reads
 and writes through the connection of Freelens, with the permissions of the user
 of the cluster, and grants none.
 
-| Write                                        | Group                                                        | Resource                                                | Verb     | Field                                                                                        | When it is sent                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Scale a MachineDeployment                    | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"                                  |
-| Scale a MachineSet                           | `cluster.x-k8s.io`                                           | `machinesets`                                           | `patch`  | `spec.replicas`                                                                              | The same                                                                           |
-| Scale a MachinePool                          | `cluster.x-k8s.io`                                           | `machinepools`                                          | `patch`  | `spec.replicas`                                                                              | The same                                                                           |
-| Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout"                        |
-| Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io`                              | `kubeadmcontrolplanes`                                  | `patch`  | `spec.rollout.after`                                                                         | The same                                                                           |
-| Pause a Cluster                              | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"                                  |
-| Resume a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"                                 |
-| Delete a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"                         |
-| Delete a Machine                             | `cluster.x-k8s.io`                                           | `machines`                                              | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"                                 |
-| Upgrade a Cluster                            | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.topology.version`                                                                      | At the click, or the Enter, that confirms "Upgrade to v1.37.0"                     |
-| Check the upgrade with the control plane     | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.version`, as a dry run alone, which stores nothing                                     | While its confirmation is open, half a second after the last change of the version |
+| Write                                        | Group                                                        | Resource                                                | Verb     | Field                                                                                        | When it is sent                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Scale a MachineDeployment                    | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"                                          |
+| Scale a MachineSet                           | `cluster.x-k8s.io`                                           | `machinesets`                                           | `patch`  | `spec.replicas`                                                                              | The same                                                                                   |
+| Scale a MachinePool                          | `cluster.x-k8s.io`                                           | `machinepools`                                          | `patch`  | `spec.replicas`                                                                              | The same                                                                                   |
+| Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout"                                |
+| Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io`                              | `kubeadmcontrolplanes`                                  | `patch`  | `spec.rollout.after`                                                                         | The same                                                                                   |
+| Pause a Cluster                              | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"                                          |
+| Resume a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"                                         |
+| Delete a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"                                 |
+| Delete a Machine                             | `cluster.x-k8s.io`                                           | `machines`                                              | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"                                         |
+| Upgrade a Cluster                            | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.topology.version`                                                                      | At the click, or the Enter, that confirms "Upgrade to v1.37.0"                             |
+| Check the upgrade with the control plane     | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.version`, as a dry run alone, which stores nothing                                     | While its confirmation is open, half a second after the last change of the version         |
+| Create a Cluster from a ClusterClass         | `cluster.x-k8s.io`                                           | `clusters`                                              | `create` | The whole object, as the form shows it                                                       | At the click that confirms "Create Cluster"                                                |
+| Check a new Cluster                          | `cluster.x-k8s.io`                                           | `clusters`                                              | `create` | The same object, as a dry run alone, which stores nothing                                    | While its form is open, half a second after the last change of a form with nothing missing |
 
 Each is needed in the namespace of the object, and by who does it alone:
 without it every view works as before. The button "Scale" is in the section
@@ -471,6 +492,32 @@ did not read, as one in a namespace that the filter leaves out, is read once by
 its name as the confirmation opens, which takes `get` on `clusterclasses` of
 `cluster.x-k8s.io` in the namespace of the class; without it the steps are not
 known, and the confirmation says so.
+
+To create a Cluster, `create` on `clusters` is needed in the namespace of the
+new one, and only by who creates one: without it every view works as before, and
+the form says so, sends no dry run, and still gives the object to copy. Cluster
+API then makes the Machines of that Cluster through its infrastructure provider,
+which can cost money: the form says how many before the click.
+
+The form asks the API server for that permission once it has a namespace, and
+again when it changes. While it is open it also reads these, each with `list` and
+`watch`:
+
+| Read                                                                         | Group                     | Resources             | Where                                          |
+| ---------------------------------------------------------------------------- | ------------------------- | --------------------- | ---------------------------------------------- |
+| The ClusterClasses to choose from, with the schemas of their variables       | `cluster.x-k8s.io`        | `clusterclasses`      | The whole cluster, else namespace by namespace |
+| The Clusters, for a name that is taken and for the newest version of a class | `cluster.x-k8s.io`        | `clusters`            | The whole cluster, else namespace by namespace |
+| The ClusterResourceSets, for the labels that they look for                   | `addons.cluster.x-k8s.io` | `clusterresourcesets` | The namespace of the new Cluster               |
+
+Where a kind cannot be listed over the whole cluster, the form reads it in
+each namespace that Freelens knows, and follows it in ten of them at most, and in
+that of the new Cluster for the Clusters. It names the namespaces whose
+ClusterClasses it could not read, and offers those of the others; with none read
+there is no form, but that line. Without the ClusterResourceSets the labels are
+written by hand; without the Clusters a name that is taken shows at the check,
+and the version is filled only from the versions that the class lists. The list
+of the Clusters returns each one whole, with what its variables are set to: the
+form shows none of that.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when
@@ -900,7 +947,8 @@ above, and reads nothing of it. The details of a class that do not take the
 reads of the page, as those of a class in a namespace that the filter does not
 select, count the Clusters of the namespace of the class alone, and say so. The
 list of the ClusterClasses returns each class whole, the values of its variables
-and its patches included: the views read none of those.
+and its patches included: the views read none of those, and the form that creates
+a Cluster, above, reads of a variable its schema, and of a patch nothing.
 
 The page of the health checks reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace or

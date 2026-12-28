@@ -109,7 +109,9 @@ the dialog (H5, H6) and of the API server.
   that the ClusterClass has not is refused (measured;
   `internal/topology/check/compatibility.go:337-428`).
 - **F7.** The ranges of the network are checked one by one as ranges, and
-  nothing checks that they do not overlap (`W:209-214`).
+  nothing checks that they do not overlap (`W:209-214`). Of the service domain
+  the schema checks the length alone, 253 at most
+  (`api/core/v1beta2/cluster_types.go:1460-1464`).
 - **F8.** A ClusterResourceSet takes the Clusters of its own namespace whose
   labels match its selector, an empty one takes none
   (`core/reconcilers/clusterresourceset/clusterresourceset_controller.go:262-290`).
@@ -345,7 +347,9 @@ name a button that goes to its field.
 | 0 for a kubeadm control plane                                                | "A kubeadm control plane has at least one Machine."                                        | F4              |
 | A name of workers that is empty, wrong as above, or twice in its list        | "Each one needs a name of its own."                                                        | F6              |
 | A range that is none                                                         | "Write a range, such as 192.168.0.0/16."                                                   | F7              |
+| A service domain that is no DNS subdomain, or too long                       | "Small letters, digits, - and . alone, 253 at most, a letter or a digit at both ends."     | F7              |
 | A label that Kubernetes refuses                                              | "Not a valid key.", or "Not a valid value."                                                | -               |
+| A second label with the key of another                                       | "Another label has this key."                                                              | -               |
 | A variable that is required, with no default and no value; a member likewise | "The class requires it."                                                                   | F11             |
 | No number, no whole number, or a value out of its limits or of its length    | Those of the limit, as "From 10 to 250."                                                   | F12             |
 | A whole number past 9007199254740991, in a field or in JSON                  | "Too large to be written exactly here."                                                    | F12             |
@@ -421,7 +425,7 @@ is:
 | Asking             | As in SPEC-0018                                                                                                                                                                                                             | Off           |
 | Checking           | "Checking with the cluster. Nothing is written."                                                                                                                                                                            | Off           |
 | Refused by a check | "The cluster would refuse this. Nothing was written." and the list                                                                                                                                                          | Off           |
-| Unchecked          | "The cluster would create it without checking its variables:" and the warnings (P10)                                                                                                                                        | Off           |
+| Unchecked          | "The cluster would create it without checking its variables:" and the warnings, or the sentence alone (P10)                                                                                                                 | Off           |
 | Refused            | As in SPEC-0018, and the list                                                                                                                                                                                               | On            |
 | Not checked        | "Not checked with the cluster: <why>. It is checked when you create it."                                                                                                                                                    | On            |
 | Class changed      | "The ClusterClass changed while you were here: look at its variables again.", until the next change                                                                                                                         | On            |
@@ -709,9 +713,8 @@ under the delegation for milestone 3 and not by the maintainer:
   name as it does any other. One that does have causes keeps them.
 - **The false companions** of a variable that the class has not (F15) are not
   taken away by the module, which drops equal causes alone: only the form knows
-  which variable has a default. While a cause says that a variable is not
-  defined, the form leaves out "required" for those that have one. That is of
-  the second pull request.
+  which variable has a default. The form does not take them away either, for the
+  reason below.
 - **The look** after a lost answer finds a Cluster of that name that does not
   hold every value sent: it is another one, and the outcome is a refusal at the
   name. The same look goes before the next send, and a create that it finds
@@ -757,6 +760,130 @@ under the delegation for milestone 3 and not by the maintainer:
   with the message of the second when it has one. A condition that is `Unknown`
   accepts, as in the project.
 
-Not tried in Freelens yet, and left for the pull request of the form, as "Tried
-before the code" asks: the whole answer through `getResponse`, and a `pinned`
-dialog over a drawer. The unit tests stand in for both until then.
+Decided while implementing the form, under the delegation for milestone 3 and not
+by the maintainer:
+
+- **One pull request for the form and its variables.** Points 2 and 3 of "Pull
+  requests" are one: the variables are fields from the start, and "With 2" in the
+  tables of the tests has no meaning any more. The two minutes of "Success
+  criteria" are for the maintainer to time by hand, and were not timed here.
+- **`creation-class` is no set of fixtures.** The session makes it, in a namespace
+  of its own, from `integration/__tests__/creation-objects.ts`, and deletes it:
+  a folder of `integration/fixtures/` joins every run of all the sets, and would
+  change what the other sessions count.
+- **The input holds what was typed**, and nothing that the form filled, which is
+  computed at each render. So P3 and "The fields" need no copy that could be old:
+  a class or a namespace that changes fills again what was not typed. One thing is
+  kept beside it: a class that the form chose, as the only one that was ready,
+  stays chosen when it is not ready for a moment or is no more the only one, or
+  its variables would leave the form under the hands of the user.
+- **The button of a class** (P1) is in the drawer over the list of the classes
+  alone, not in the node of the tree nor in the panel of the details of the host.
+  The drawer learns the class from what its content shows, with no second read.
+- **What the form reads** (P14) is not bound to the filter of the page: the
+  ClusterClasses and the Clusters of the whole cluster and, when that list fails
+  for any reason, or the host reads no whole cluster, of each namespace that the
+  host knows, the accessible ones among them, so that the ones that could not be
+  read are named with no word of the cluster read. When the host knows none, the
+  line says "every namespace". The page under the form can hold most of the watches that the
+  browser gives the frame (SPEC-0004, P19), so namespace by namespace the first
+  ten of a kind are followed and the others read once; the Clusters of the
+  namespace of the form always are, since the new one arrives there.
+- **"as JSON"** can be taken back only when the field can draw the value that the
+  text holds: it never loses what was written.
+- **A number that is none** says "Write a number." or "Write a whole number."
+  before the words of its limits: "From 10 to 250." alone does not say why 12.5 is
+  refused.
+- **Words that the tables do not have.** "Choose one of its values." is said of
+  what was typed for a class that had another field of that name, "It stays JSON:
+  its fields cannot hold this value." when "as JSON" cannot be taken back. A field
+  that must be filled has no "Left empty", since the form refuses it empty. An
+  entry of an enum that reads as another value, as `"1"` or `"true"`, has its
+  quotes in the choice.
+- **An object with an `enum`** takes JSON: fields would ignore it.
+- **The workers and the numbers.** Of two workers of a list with one name, the
+  second is refused. A row whose class has the bounds of an autoscaler has no
+  number, also when one was typed. Replicas over 2147483647 are refused as no
+  whole number (K4 of SPEC-0018), and a sum of 0 reads "no worker Machines".
+- **A kubeadm control plane** is told by the `templateRef` of the class or by its
+  `template`, the form written in the class that `v1.15.1` has.
+- **While something is still to fill in**, or is refused, the pane shows the
+  object without the members that are missing, and with a refused value of a
+  variable as the text that was typed. Nothing is sent then.
+- **The list of the refusals** counts fields and not causes, in the order of the
+  form.
+- **The dry run is the request itself**, the same object, and there is none while
+  the class is not ready. It does not wait for the read of the Clusters: a name
+  that is taken shows at the check too.
+- **While the ClusterClasses load** the fields are drawn, with a spinner beside
+  the class, so that the name keeps the focus. The dialog has no line Cluster for
+  a Cluster that is not there yet.
+- **The hint of 1 Machine** is for a kubeadm control plane alone, as that of an
+  even number is: the replicas of another provider need not be Machines (F5).
+- **The YAML** has single quotes around every text that YAML would read as another
+  type, and long lines are not folded.
+- **An even number of control plane Machines is a hint, and 0 is refused**, as
+  "What the form refuses" says. The measures of 2026-12-28 speak for refusing both:
+  with either the Cluster is accepted, and its topology then fails for ever and
+  makes its objects again at each try. An even number is right with an external
+  etcd, which the form cannot see.
+- **The false companions** (F15) are not taken out of a refusal. They come with a
+  variable that the class has not, and the form sends none: when they appear, the
+  class changed under the form, and its fields are made again. No word of the
+  project is read to find them.
+- **"Unchecked"** (P10) turns the button off also where the definitions are
+  installed with no webhook: there nothing adds a default, so a variable that has
+  one and is left out shows that nobody checked. The sessions on that cluster
+  write every such variable.
+- **Where the tests are.** Scenario 5 is in the session with the restricted
+  identity, and scenario 7 with the others of the form; D3 works on copies of the
+  fixtures, in the namespace of the session. D4 holds the watch of the Clusters
+  and not their list: the form has read them, and does not see the one that is made
+  after. The restricted session takes the text of Copy in the frame, and leaves the clipboard
+  of the machine as it was.
+- **The walk of SPEC-0007** measures the round button as a control of the host and
+  not in its keyboard path, which judges the outline of the extension: the host
+  draws that focus as a shadow. The seconds of its entry are an estimate, until a
+  run measures them.
+- **A label** that is typed wins over the box of a ClusterResourceSet that has
+  the same key.
+- **The `Input` of the host** drops the `id` that it is given, which stands for a
+  tooltip on the element around it. The row of the form puts it on the control
+  itself, or its label would name nothing.
+- **The `Select` of the host** stops every Escape while it has the focus, with its
+  menu open or closed. From there the first Escape does not reach the
+  confirmation: the user leaves by Cancel, or from another field. It is not
+  worked around.
+- **The check goes again when the class changes** (P4), though its body is the
+  same: the plan has `checkOf`, a text that the confirmation joins to the body to
+  know the answer of now, and the form puts in it the uid of the class, its
+  generation and the definitions of its status, which a patch can change by
+  itself. Until the new answer the state is Checking and the button is off. A class
+  whose labels alone change, or that is not ready for a moment and comes back the
+  same, is not checked again.
+- **The pane of the object** (P2) shows what there is also while no class is
+  chosen. It is empty only where there is no form, with no class at all or none
+  that could be read; that line then stands in the place of the form and is not
+  said again over the buttons.
+- **The path of the field ClusterClass** is `spec.topology.classRef`, which the
+  webhook names when it cannot read the class (`W:306`), and which begins those of
+  its members.
+- **Two refusals that were not in the table.** A second label with the key of
+  another, since the object holds one of them alone; and a service domain that is
+  no DNS subdomain, of which the project checks the length alone.
+- **A number typed as -0** is a 0, also inside JSON: the request writes it so, and
+  the pane would show another.
+- **"Tried before the code"** was not done by hand. The whole answer through
+  `getResponse`, its causes and its `Warning`, is what D1, D4 and R1 stand on, in
+  the frame of a cluster. A `pinned` dialog over a drawer, with Escape and a click in
+  it, is held by the unit cases on the stub of the host.
+- **The two panes were looked at in Freelens**, at 1280 and at 1024 pixels, in a dark
+  and in a light theme. The headings stay inside their part, with less room around
+  them: those of the host reach out by the padding of a drawer, so that a part that
+  scrolls cut their first letter and scrolled sideways. The fields of a row of workers
+  are as narrow as their column: a field of text is by itself wider, and covered the
+  next one. D1 measures both.
+- **Tab stops at the words between the panes and the buttons** once they scroll,
+  since they hold no control (SPEC-0018), and goes on to the buttons from there.
+- **SPEC-0003 and SPEC-0018** have their amendments in the first pull request,
+  which needed them first.

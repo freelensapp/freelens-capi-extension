@@ -202,7 +202,9 @@ Rules that hold on top of the process:
     The GETs of SPEC-0023 are the one exception for another cluster.
   - **G11, G12.** An action is in the details, at the field that it writes, or in
     the toolbar of the drawer when it is on the whole object, and never in a cell
-    of a list or of the tree, or in the overview; it has the tests that G12 names.
+    of a list or of the tree, or in the overview; one that makes an object is on
+    the page of its kind, as the round button of the host, and in the details of
+    what it starts from. It has the tests that G12 names.
 - A new action begins from the scaling: who may do it, its writes and its words
   as pure functions in `src/common/views/`, as `scaling.ts`; its button beside a
   field as an `ActionButton` (`src/renderer/details/action-button.tsx`), as
@@ -479,6 +481,9 @@ src/
                                  #   the line of its newest Warning (events-section.tsx; SPEC-0017, P1, P4)
                                  #   The icon of an action in the toolbar of a drawer (toolbar-icon.tsx) and the bin of a
                                  #   Cluster, with the action that it opens (delete-cluster-button.tsx; SPEC-0026, P1, P2)
+                                 #   The form that creates a Cluster, as an `Action` with its two panes
+                                 #   (create-cluster-form.tsx), one row of it (creation-field.tsx) and the fields of the
+                                 #   variables (variable-fields.tsx; SPEC-0024, P1 to P9)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
@@ -502,11 +507,13 @@ src/
                                  #   panel of an ExtensionConfig (extension-configs-read.ts) and the namespaces that the
                                  #   host holds (host-namespaces.ts; SPEC-0015, "What the views read"); the read of one
                                  #   KubeadmControlPlaneTemplate by its name, one `get` with no store
-                                 #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of the events of one
+                                 #   (control-plane-template-read.ts; SPEC-0011, P15); the read of the events of one
                                  #   object, with the store of the Warning events of a tree
                                  #   (events-read.ts; SPEC-0017, P2, P8)
                                  #   The one list of the Nodes of the management cluster, for the confirmation of a
                                  #   deletion alone (management-nodes-read.ts; SPEC-0026, P5, P11)
+                                 #   The reads of the form that creates a Cluster, from its opening to its close
+                                 #   (creation-reads.ts; SPEC-0024, P14)
   renderer/writes/               # The one module that sends to the cluster, with the closed list of what it may write
                                  #   (cluster-writes.ts; SPEC-0018, G8), the one open action of the frame, with the
                                  #   states of its confirmation in their order (action-state.ts), that confirmation,
@@ -621,7 +628,11 @@ src/
                                  #   (provider-rows.ts), with the cells, the search and the details of that page
                                  #   (provider-cells.ts, provider-details.ts), the settings of an object of the operator
                                  #   (operator-settings.ts) and the page that lists a kind (kind-pages.ts; SPEC-0016,
-                                 #   P8, P9), the rows, the states and the words of the events of an object
+                                 #   P8, P9), the form that creates a Cluster, what fills it, what it refuses, its body
+                                 #   and the place of each refusal (cluster-creation.ts), the schemas of the variables
+                                 #   of a class, for that form alone (variable-schemas.ts), and its object as text, the
+                                 #   one import of js-yaml in the frame (yaml-text.ts; SPEC-0024, P2 to P10, P13), the
+                                 #   rows, the states and the words of the events of an object
                                  #   (events.ts; SPEC-0017, P3, P4, P6), and what the column Events of the tree says of
                                  #   each node and of the objects under it (tree-events.ts; SPEC-0017, P9, P10), and a
                                  #   write as plain data, a value, a mark, a deletion or a create, with what it sends,
@@ -1627,7 +1638,13 @@ A new kind, or a new version of a kind, takes the same set of files as
      condition, and what its selectors match. It reads no other member:
      `read-only.test.ts` holds the closed list of what the code of that module
      may name, so a default, a description, a value or a member that a later
-     release adds fails the check with no line for it. The check finds the
+     release adds fails the check with no line for it. A second module and the
+     last, `variable-schemas.ts`, reads the schemas of the variables of a
+     ClusterClass, from `unknown` and with a closed list of its own, for the form
+     that creates a Cluster alone: never for the details, never of a Cluster of a
+     store, and never into a log, a notification or an address (SPEC-0024, P13).
+     Any other module of the form takes the variables of the body from it, ready
+     to spread. The check finds the
      variables, the overrides and the patches nowhere else, read or declared, a
      comment and a text included: "overrides:" in either fails it (SPEC-0012,
      P1; SPEC-0005, "Notes and deviations", the names of the variables and of
@@ -2149,6 +2166,25 @@ mechanism; this is the list to check a change against.
   stub does the same, so a case that reads the rows fails. The host also drops a
   `data-testid` given to a `Table`: a session finds the table by an element
   around it.
+- **The `Select` of the host takes a text as its value, and an element around
+  it.** It finds the option of its `value` with `===`, so an object made again at
+  a render shows nothing chosen: give a text, as `<namespace>/<name>` of a class.
+  It drops a `data-testid`. A `fieldset` that is disabled does not reach it: give
+  it `isDisabled`. While it has the focus, its menu open or closed, it stops every
+  Escape, so a dialog around it hears none. It warns in the console when its first
+  option has no label. Its menu is a portal on the body, which the sheet of the
+  host raises over a dialog: add no `z-index` (SPEC-0024, "Notes and deviations").
+- **The `Input` of the host does not take an `id`.** It drops the one that it is
+  given and puts a random one on the element around the control, for its tooltip,
+  so a `label` with that `htmlFor` names nothing and no error says so. Set the
+  `id` on the control itself once it is mounted, as `CreationField` of
+  `src/renderer/details/creation-field.tsx` does.
+- **The `Checkbox` of the host is out of reach of the keyboard.** Its sheet gives
+  its input `display: none`, so neither Tab nor a screen reader finds it, and
+  jsdom, which loads no sheet, shows nothing wrong. Where one is used, a sheet of
+  the extension gives the input its box back, with `opacity: 0`, and draws the
+  outline of the focus on the icon beside it; in the form that creates a Cluster
+  the row of `CreationField` does it for every box inside it.
 - **A store-like object given to a list has `loadErrors`.**
   `KubeObjectListLayout` draws the mark of a load that failed, in the header of
   the list, from the `loadErrors` of the store and of the `dependentStores`

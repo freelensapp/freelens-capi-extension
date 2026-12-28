@@ -40,15 +40,22 @@ function isName(text: string): boolean {
   return text.length <= 63 && NAME.test(text);
 }
 
-function isKey(key: string): boolean {
+/** Whether a text is a DNS subdomain, as the name of an object is; its length is for the caller, since each field has its own. */
+export function isSubdomain(text: string): boolean {
+  return SUBDOMAIN.test(text);
+}
+
+/** Whether a text is the key of a label. */
+export function isLabelKey(key: string): boolean {
   const parts = key.split("/");
 
   if (parts.length > 2) return false;
-  if (parts.length === 2 && (parts[0].length > 253 || !SUBDOMAIN.test(parts[0]))) return false;
+  if (parts.length === 2 && (parts[0].length > 253 || !isSubdomain(parts[0]))) return false;
   return isName(parts[parts.length - 1]);
 }
 
-function isValue(value: string): boolean {
+/** Whether a text is the value of a label. */
+export function isLabelValue(value: string): boolean {
   return value === "" || isName(value);
 }
 
@@ -64,9 +71,9 @@ function requirementOf(value: unknown): Requirement | undefined {
   const written = fields?.values;
   const values = listOf(written);
 
-  if (key === undefined || operator === undefined || !isKey(key)) return undefined;
+  if (key === undefined || operator === undefined || !isLabelKey(key)) return undefined;
   if (written !== undefined && !Array.isArray(written)) return undefined;
-  if (values.some((entry) => typeof entry !== "string" || !isValue(entry))) return undefined;
+  if (values.some((entry) => typeof entry !== "string" || !isLabelValue(entry))) return undefined;
 
   const isHeld = (labels: Fields) => has(labels, key) && values.includes(labels[key]);
 
@@ -103,7 +110,8 @@ function requirementsOf(selector: unknown): Requirement[] | undefined {
 
   const labels = Object.entries(fieldsOf(matchLabels) ?? {});
 
-  if (labels.some(([key, value]) => typeof value !== "string" || !isKey(key) || !isValue(value))) return undefined;
+  if (labels.some(([key, value]) => typeof value !== "string" || !isLabelKey(key) || !isLabelValue(value)))
+    return undefined;
 
   const expressions = listOf(matchExpressions).map(requirementOf);
 

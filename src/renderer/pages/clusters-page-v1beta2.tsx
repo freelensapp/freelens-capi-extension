@@ -43,12 +43,14 @@ import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
+import { CREATE_CLUSTER, createClusterAction } from "../details/create-cluster-form";
 import { publishPageSource } from "../reads/cluster-source";
 import { DefinitionReads, kindsOfIds } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, clustersPageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
+import { openAction } from "../writes/action-state";
 import styles from "./clusters-page.module.scss";
 import { head as columnHead, headerWith, KindChip, SEARCH } from "./kind-list";
 import { viewDoors } from "./view-doors";
@@ -554,6 +556,15 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
   // Every way from the details to another view (`view-doors.ts`); a Cluster opens in the page itself.
   const host: ViewHost = { ...viewDoors(extension), openCluster: openDetails };
+  const openForm = () => {
+    // The namespace that the page shows, when it is one.
+    const [namespace, ...others] = frameContextOf(clusterStore.api as ClusterApi).contextNamespaces;
+
+    openAction(
+      createClusterAction({ ...(others.length === 0 ? { namespace } : {}), openCluster: openDetails }),
+      document.activeElement instanceof HTMLElement ? document.activeElement : document.body,
+    );
+  };
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0012, P4). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -664,10 +675,11 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
         // (SPEC-0001, A7; P19). The menu of each row is an empty cell, as the header always has one, so that the
         // columns of the rows line up with their heads; with no menu of the host registered, a right click opens
         // nothing. The own key `onRemove` holds undefined, which the layout spreads over its own. A click on a row
-        // opens the details of the extension, never those of the host (P13, P15).
+        // opens the details of the extension, never those of the host (P13, P15). The round button of the host creates a
+        // Cluster, alone there and always on: the form says what is missing (SPEC-0024, P1).
         isSelectable={false}
         renderItemMenu={() => null}
-        addRemoveButtons={{ onRemove: undefined }}
+        addRemoveButtons={{ onRemove: undefined, onAdd: openForm, addTooltip: CREATE_CLUSTER }}
         onDetails={(cluster: Cluster) => openDetails(cluster.getNs() ?? "", cluster.getName())}
         renderHeaderTitle={PAGE_TITLE}
         // The chip of the filter by ClusterClass, and the count of the rows that the list shows (SPEC-0012, P4; P25).

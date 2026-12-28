@@ -324,7 +324,7 @@ describe("the state of the confirmation (SPEC-0018, the table of its states)", (
 
 describe("the states that the other actions add (SPEC-0021, SPEC-0024, SPEC-0025, SPEC-0026)", () => {
   const WARNED = { state: "accepted", late: false, warnings: ["one", "two"], answer: { spec: {} } } as const;
-  const UNCHECKED = { is: () => true, words: "It would not check its variables:", accepted: "Not checked." };
+  const UNCHECKED = { is: () => true, words: "It would not check its variables", accepted: "Not checked." };
 
   it.each<[string, KnownOfAction, ReturnType<typeof confirmationOf>]>([
     [
@@ -416,7 +416,7 @@ describe("the states that the other actions add (SPEC-0021, SPEC-0024, SPEC-0025
     [
       "Unchecked with no warning",
       creation({ unchecked: UNCHECKED }, answered({ ...WARNED, warnings: [] })),
-      { name: "unchecked", words: "It would not check its variables:", on: false },
+      { name: "unchecked", words: "It would not check its variables.", on: false },
     ],
     [
       "Warned",

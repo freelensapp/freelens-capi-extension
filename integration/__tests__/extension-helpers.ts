@@ -1768,12 +1768,23 @@ export interface HeldRequest {
  * (`sent`), or once the server has answered it and before the frame knows (`answered`), so that a write that was
  * applied can get another answer (SPEC-0018, "Tests", D4, D5). It asks Chromium for the requests at that path alone,
  * through a session of CDP: the routes of Playwright hold a request before it leaves and no later, and take every
- * request of the window. Every other request at that path goes on, and so does the next one of the same method.
+ * request of the window. Every other request at that path goes on, and so does the next one of the same method. `when`
+ * tells by its query the one that is held, as a dry run from its create, or a list from its watch.
  */
 export async function holdRequest(
   { window }: AppSession,
   frame: Frame,
-  { method, path: held, at }: { readonly method: string; readonly path: string; readonly at: "sent" | "answered" },
+  {
+    method,
+    path: held,
+    at,
+    when = () => true,
+  }: {
+    readonly method: string;
+    readonly path: string;
+    readonly at: "sent" | "answered";
+    readonly when?: (query: URLSearchParams) => boolean;
+  },
 ): Promise<HeldRequest> {
   const context = window.context();
   // A frame that Chromium renders in the process of its page has no session of its own (`accessibilityTreeOf`).
@@ -1783,7 +1794,9 @@ export async function holdRequest(
   let taken = false;
 
   cdp.on("Fetch.requestPaused", (paused) => {
-    if (!taken && paused.request.method === method && new URL(paused.request.url).pathname.endsWith(held)) {
+    const { pathname, searchParams } = new URL(paused.request.url);
+
+    if (!taken && paused.request.method === method && pathname.endsWith(held) && when(searchParams)) {
       taken = true;
       requestId = paused.requestId;
       return;
@@ -1829,7 +1842,10 @@ export async function holdRequest(
       });
     },
     end: async () => {
-      // It also lets go on every request that it still holds.
+      // What it still holds goes on first: once the domain is off under it, Chromium can fail it (`net::ERR_FAILED`).
+      if (requestId !== undefined) {
+        await cdp.send("Fetch.continueRequest", { requestId: take() }).catch(() => undefined);
+      }
       await cdp.send("Fetch.disable").catch(() => undefined);
       await cdp.detach().catch(() => undefined);
     },

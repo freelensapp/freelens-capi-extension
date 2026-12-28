@@ -46,6 +46,9 @@
 // A part that scrolls and holds no control is a stop of Tab. The reset of the host takes the outline away from every
 // element.
 .content,
+.fields,
+.aside,
+.parts,
 .state {
   &:focus-visible {
     outline: 2px solid var(--primary);
@@ -100,6 +103,12 @@
     min-height: 0;
     max-height: 35vh;
     overflow: auto;
+  }
+
+  // The headings of the host reach out by the padding of a drawer: a part that scrolls would cut their first letter, and
+  // scroll sideways.
+  :global(.DrawerTitle) {
+    margin: 12px 0;
   }
 }
 

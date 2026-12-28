@@ -2041,9 +2041,11 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       RESTART,
       "button[data-capi-opens]",
     ]);
-    // The boxes of the tables of the details of a ClusterClass are stops of Tab too (SPEC-0012, P16).
+    // The boxes of the tables of the details of a ClusterClass are stops of Tab too (SPEC-0012, P16), and so is the
+    // button that creates a Cluster from it, on or off (SPEC-0024, P1).
     expect(controlsOf("cluster-class-details")).toEqual([
       '[data-testid="capi-class-details-table-box"]',
+      '[data-testid="capi-create-cluster"]',
       ...EVENTS,
       "button[data-capi-opens]",
     ]);

@@ -5380,6 +5380,16 @@ control plane in both trees, the same in two runs and in two themes; and the pla
 - Amended by the same, for P9, "No write": this dialog too asks the API server what the user may do as it opens, with the
   one POST that the walk leaves out and counts. With no version typed it makes no dry run and asks nothing of the
   control plane.
+- Amended by SPEC-0024 on 2026-12-28, as its "Changes to the approved specs" says,
+  for the catalog and for the rule that a walk sends no write: the round button of
+  the page of the Clusters has an entry, the form that creates a Cluster at rest.
+  The walk opens it, types nothing, never presses the button that confirms, and
+  closes it with Escape, which closes at once a form where nothing was typed. The
+  one request that is no GET is the question about the permission, a POST of a
+  `selfsubjectaccessreviews`, once for each opening while the page shows one
+  namespace; with more than one the form has no namespace and asks nothing. No dry
+  run leaves, since the name is missing. That question is the exception that
+  SPEC-0018, "Safety", makes, by its path.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

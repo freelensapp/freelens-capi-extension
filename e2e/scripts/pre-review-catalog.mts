@@ -370,7 +370,10 @@ export type Step =
   // walk types no name there and never confirms, and leaves with Escape too.
   | { readonly deletion: true }
   // The button Upgrade of the details of a Cluster, in the same way: no version is asked there (SPEC-0025, P2).
-  | { readonly upgrade: true };
+  | { readonly upgrade: true }
+  // The round button of the page of the Clusters, which opens the form that creates a Cluster, in the confirmation
+  // (SPEC-0024, P1). The walk types nothing there and never confirms: it leaves with Escape (`leaveEntry`).
+  | { readonly create: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -4552,6 +4555,30 @@ export const ACTION_ENTRIES: readonly Entry[] = [
     shots: [{ part: "upgrade", widths: BASE_WIDTH }],
     judgment: [WORDS],
   },
+  // That of the form that creates a Cluster, from the round button of the page of the Clusters, with the ClusterClass of
+  // the state, the one of its namespace, whose object it shows (SPEC-0024, P1, P2). Its parts are the form, that object
+  // and its two buttons, by their test ids: the title of the dialog is the word of its button too.
+  {
+    view: CLUSTERS_PAGE,
+    place: "action",
+    state: "healthy",
+    cluster: "definitions",
+    way: { page: "clusters" },
+    namespaces: "of-state",
+    steps: [{ create: true }],
+    parts: [
+      { testId: "capi-creation" },
+      { testId: "capi-creation-object" },
+      { testId: "capi-creation-yaml" },
+      { testId: "capi-action-cancel" },
+      { testId: "capi-action-confirm" },
+    ],
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ part: "create", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
 ];
 
 // Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the
@@ -4637,7 +4664,8 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // their details 3.2 for 7, the page of the IP addresses 17.2 for 4 and their details 23.0 for 5, and the page of the
 // runtime extensions 4.9 for 2 and their details 3.6 for 4. The confirmation of an action is not measured yet: it has
 // the seconds of the page of the MachineDeployments, which it opens, and three more for the details and the dialog.
-// They hold those of the page of the Clusters and of the details of one too, for the confirmation of an upgrade.
+// They hold those of the page of the Clusters and of the details of one too, for the confirmation of an upgrade,
+// and the seconds of the form that creates a Cluster and of its reads.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,

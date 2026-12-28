@@ -910,7 +910,7 @@ interface StubListLayoutProps {
   tableProps?: { noItems?: React.ReactNode; sortByDefault?: { sortBy?: string; orderBy?: string } };
   renderTableContents: (item: StubItem) => React.ReactNode[];
   renderItemMenu?: (item: StubItem) => React.ReactNode;
-  addRemoveButtons?: { onRemove?: () => void };
+  addRemoveButtons?: { onRemove?: () => void; onAdd?: () => void; addTooltip?: React.ReactNode };
   hasDetailsView?: boolean;
   onDetails?: (item: StubItem) => void;
 }
@@ -977,7 +977,7 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
       initial,
     );
   const selected = store.pickOnlySelected(rows);
-  const removal = {
+  const removal: NonNullable<StubListLayoutProps["addRemoveButtons"]> = {
     onRemove:
       isSelectable && (store.removeItems || store.removeSelectedItems) && selected.length > 0
         ? () => undefined
@@ -1035,6 +1035,14 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
           ),
         ),
     removal.onRemove === undefined ? null : React.createElement("button", { "data-testid": "host-remove" }, "Remove"),
+    removal.onAdd === undefined
+      ? null
+      : React.createElement(
+          "button",
+          { type: "button", "data-testid": "host-add", onClick: removal.onAdd },
+          React.createElement("i", { className: "material" }, "add"),
+          removal.addTooltip,
+        ),
   );
 });
 
@@ -1557,15 +1565,16 @@ function Radio(props: { className?: string; label: React.ReactNode; value: unkno
 
 // The field of the host (freelens:packages/core/src/renderer/components/input/input.tsx, at v2.2.0): it gives the value
 // before the event, leaves the focus at an Enter unless `blurOnEnter` is false, and selects what it holds as it takes the
-// focus with `autoSelectOnFocus`.
+// focus with `autoSelectOnFocus`. The id that it is given does not reach the field (input.tsx:404-462).
 function Input(props: {
   value?: string;
   blurOnEnter?: boolean;
   autoSelectOnFocus?: boolean;
   onChange?: (value: string, event: unknown) => void;
+  id?: string;
   [attribute: string]: unknown;
 }) {
-  const { value, blurOnEnter = true, autoSelectOnFocus = false, onChange, ...rest } = props;
+  const { value, blurOnEnter = true, autoSelectOnFocus = false, onChange, id: _id, ...rest } = props;
 
   return React.createElement("input", {
     ...rest,
@@ -1577,6 +1586,67 @@ function Input(props: {
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (blurOnEnter && event.key === "Enter") event.currentTarget.blur();
     },
+  });
+}
+
+interface StubOption {
+  value: unknown;
+  label: React.ReactNode;
+  isDisabled?: boolean;
+}
+
+// The choice of the host, which gives the option to `onChange`, null for none
+// (freelens:packages/core/src/renderer/components/select/select.tsx, at v2.2.0): here a `select` of the browser, whose
+// entries have the index of their option as their value, since that of an option can be of any type.
+function Select(props: {
+  id?: string;
+  value?: unknown;
+  options: readonly (StubOption | { label: string; options: readonly StubOption[] })[];
+  onChange?: (option: StubOption | null) => void;
+  isDisabled?: boolean;
+  placeholder?: React.ReactNode;
+  [attribute: string]: unknown;
+}) {
+  const { id, value, options, onChange, isDisabled, placeholder } = props;
+  const entries = options.flatMap((option) => ("options" in option ? option.options : [option]));
+  const attributes = Object.entries(props).filter(([name]) => name.startsWith("aria-") || name.startsWith("data-"));
+
+  return React.createElement(
+    "select",
+    {
+      ...Object.fromEntries(attributes),
+      id,
+      disabled: isDisabled,
+      value: String(entries.findIndex((option) => option.value === value)),
+      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+        onChange?.(entries[Number(event.target.value)] ?? null),
+    },
+    React.createElement("option", { value: "-1" }, placeholder ?? "Select..."),
+    entries.map((option, index) =>
+      React.createElement("option", { key: index, value: String(index), disabled: option.isDisabled }, option.label),
+    ),
+  );
+}
+
+// The choice of a namespace, whose options are the namespaces that the context of the frame holds
+// (freelens:packages/core/src/renderer/components/namespaces/namespace-select.tsx, at v2.2.0).
+const NamespaceSelect = observer((props: { [attribute: string]: unknown }) =>
+  React.createElement(Select, {
+    ...props,
+    options: host.context.allNamespaces.map((name) => ({ value: name, label: name })),
+  }),
+);
+
+// The icon of the host that copies a text, with its label
+// (freelens:packages/core/src/renderer/components/copy-to-clipboard/copy-to-clipboard-icon.tsx, at v2.2.0).
+function CopyToClipboardIcon(props: { getText: () => string; [attribute: string]: unknown }) {
+  const { getText, ...rest } = props;
+
+  return React.createElement("button", {
+    type: "button",
+    "aria-label": "Copy",
+    ...rest,
+    onClick: () => void navigator.clipboard?.writeText(getText()),
   });
 }
 
@@ -1957,6 +2027,7 @@ export const Renderer = {
     Badge,
     Button,
     Checkbox,
+    CopyToClipboardIcon,
     ConfirmDialog: { open: (params: (typeof host.confirmDialogs)[number]) => void host.confirmDialogs.push(params) },
     Dialog,
     Drawer,
@@ -1980,9 +2051,11 @@ export const Renderer = {
     NamespaceSelectFilter: vi.fn((props: { id: string }) =>
       React.createElement("div", { "data-testid": "host-namespace-filter", id: props.id }),
     ),
+    NamespaceSelect,
     Radio,
     RadioGroup,
     SearchInput,
+    Select,
     ReactiveDuration: (props: { timestamp?: string }) =>
       React.createElement("span", { "data-testid": "host-duration" }, props.timestamp),
     Spinner: (props: { "data-testid"?: string; className?: string }) =>

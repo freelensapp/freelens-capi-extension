@@ -101,6 +101,7 @@ import {
   controlPlanesAddress,
   openControlPlanesPage,
 } from "./control-planes-page";
+import { CREATION_IDS, ROUND_BUTTON } from "./creation-page";
 import { isMetricsOfHost } from "./expected-refusals";
 import {
   extensionPageAddress,
@@ -1054,7 +1055,7 @@ const ROW_ATTRIBUTES: Readonly<Partial<Record<Entry["place"], NameAttribute>>> =
 // health checks or of the drain rules and the details of an object of its kind over it, the page of the providers and
 // the details of a provider over it, the page of the ClusterResourceSets and the details of a set over it, the page of
 // the IP addresses and the details of a claim or of an address over it, in one drawer, the page of the runtime
-// extensions and the details of an ExtensionConfig over it, or the confirmation of an action over the details that opened
+// extensions and the details of an ExtensionConfig over it, or the confirmation of an action over the view that opened
 // it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0015; SPEC-0016; SPEC-0018).
 export function rootOf(frame: Frame, entry: Entry): Locator {
   switch (entry.place) {
@@ -1562,6 +1563,13 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       // Counted first, as that of the scaling.
       confirmations += 1;
       await bin.click();
+    } else if ("create" in step) {
+      const button = frame.getByTestId(CLUSTERS_PAGE_ID).locator(ROUND_BUTTON);
+
+      await button.waitFor({ state: "visible", timeout: 60 * 1000 });
+      // Counted first: a press whose confirmation does not show may have asked its question all the same.
+      confirmations += 1;
+      await button.click();
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
@@ -1676,7 +1684,8 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
 // came back in the list of the overview, which opened filtered to no row. An entry that searches clears its search as
 // it leaves, with Escape in the input, which the host clears at once, in the address and in what it keeps
 // (search-input.tsx:64-80; the three files at v2.2.0). An entry of a confirmation closes it with Escape, without
-// confirming, which leaves the details under it open (SPEC-0018, "The confirmation").
+// confirming, which leaves the view under it as it was (SPEC-0018, "The confirmation"); nothing was typed in it, so one
+// Escape is enough (SPEC-0024, "Keyboard").
 export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void> {
   if (entry.place === "action") return leaveAction(target.frame, entry);
   if (!entry.steps.some((step) => "search" in step)) return;
@@ -1692,17 +1701,30 @@ export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void
   );
 }
 
+// The page of the Clusters, over which the form that creates one opens.
+const CLUSTERS_PAGE_ID = "capi-clusters-page";
+
 async function leaveAction(frame: Frame, entry: Entry): Promise<void> {
   const root = rootOf(frame, entry);
-  // The details under the confirmation, those of the page that the entry opens.
-  const drawer = "page" in entry.way ? LIST_DRAWERS[entry.way.page] : undefined;
+  // What stands under the confirmation: the details of the page that the entry opens, or the page alone for the form that
+  // creates a Cluster, which it opens with no details.
+  const page = "page" in entry.way ? entry.way.page : undefined;
+  const hasDetails = "details" in entry.way && entry.way.details !== undefined;
+  const under =
+    page === undefined
+      ? undefined
+      : hasDetails
+        ? LIST_DRAWERS[page]
+        : page === "clusters"
+          ? CLUSTERS_PAGE_ID
+          : undefined;
 
-  if (drawer === undefined) throw new Error("no page with details opens the confirmation");
+  if (under === undefined) throw new Error("no view opens the confirmation");
   if ((await root.count()) === 0) throw new Error("no confirmation is open");
   await root.press("Escape");
   await until("the confirmation to close", async () => (await root.count()) === 0);
-  if ((await frame.getByTestId(drawer).count()) !== 1) {
-    throw new Error("Escape closed the details under the confirmation too");
+  if ((await frame.getByTestId(under).count()) !== 1) {
+    throw new Error("Escape closed the view under the confirmation too");
   }
 }
 
@@ -2443,7 +2465,9 @@ const UPGRADE_CONTROL = `[data-testid="${UPGRADE_BUTTON}"]`;
 // the section Access of a Cluster are in the three places, stops while they are off too (SPEC-0022, P1, P2). And in the
 // details of a Machine and of a MachinePool, in the same places, the button with the name of a Node (SPEC-0023, P1).
 // In the details of a Cluster, in the panel and at a node of the tree, which can be of a Cluster, the button Upgrade, a
-// stop also while it is off (SPEC-0025, P2).
+// stop also while it is off (SPEC-0025, P2). And in the details of a ClusterClass the button that creates a Cluster
+// from it, a stop also while it is off (SPEC-0024, P1); the round button of the page of the Clusters is a control of the
+// host, which draws its focus as a shadow of its own.
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
@@ -2479,7 +2503,7 @@ export function keyboardControlsOf(entry: Entry): string {
     case "cluster-classes":
       return '[data-testid="capi-class-name"] button, [data-testid="capi-class-clusters-link"]';
     case "cluster-class-details":
-      return `button[data-capi-opens], [data-testid="capi-class-details-table-box"], ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${CREATION_IDS.classButton}"], [data-testid="capi-class-details-table-box"], ${EVENTS_BUTTONS}`;
     case "machine-health-checks":
       return '[data-testid="capi-machine-health-check-name"] button, [data-testid="capi-machine-health-check-cluster-link"], [data-testid="capi-machine-health-checks-cluster-chip"]';
     case "machine-drain-rules":

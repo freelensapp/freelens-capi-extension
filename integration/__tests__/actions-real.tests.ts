@@ -48,6 +48,7 @@ import {
   untilState,
 } from "./actions-page";
 import { realRestartSteps } from "./actions-restart";
+import { realCreationSteps } from "./creation-steps";
 import { deletionRealCases } from "./deletion-real-steps";
 import {
   appReady,
@@ -312,6 +313,14 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   nodeVisitRealCases({ real, opened, named, use: (next) => (frame = next) });
 
   realUpgradeSteps({ opened, project: real, named: (writes) => named.push(...writes) });
+
+  realCreationSteps({
+    session: () => opened().session,
+    frame: () => opened().frame,
+    recorder: () => opened().recorder,
+    cluster: () => real,
+    named: (requests) => void named.push(...requests),
+  });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

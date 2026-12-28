@@ -264,6 +264,20 @@ click", below):
   never holds: the ClusterClasses, the Clusters and the templates of the
   providers that this class names, and no other kind (SPEC-0012, P14;
   `src/renderer/reads/cluster-namespace-read.ts`);
+- for the form that creates a Cluster, while it is open, through stores that the
+  host never holds: the ClusterClasses to choose from and the Clusters, for the
+  names that are taken and the newest version of a class, over the whole cluster,
+  or in each namespace that the host knows when the list of the whole fails or
+  the host reads no whole cluster; and the ClusterResourceSets of the namespace of
+  the form. Namespace by namespace the first ten of a kind are followed and the
+  others read once, since the page under the form holds watches of its own
+  (SPEC-0004, P19); the Clusters of the namespace of the form are always followed.
+  It reads no template of a class. A namespace whose ClusterClasses or
+  ClusterResourceSets could not be read is named, and the rest is offered. The
+  reads end as the form closes, but for that of the Clusters after a create that
+  was accepted, which waits 5 seconds at most for the new Cluster before its
+  details open. The form alone reads the schemas of the variables of a
+  class (SPEC-0024, P13, P14; `src/renderer/reads/creation-reads.ts`);
 - for the page of the health checks, through the stores of the host, in the
   namespaces of the filter, the MachineHealthChecks as the store of its list,
   and, as its dependent stores, the Clusters, for the pause of a check and for
@@ -863,6 +877,27 @@ whose one `broadcast` has no argument.
   `readClusterClass` reads one ClusterClass by its name, with one GET and no
   watch, when the view did not read it: a store of the host would tell its
   failure in a notification.
+- **The form that creates a Cluster** (SPEC-0024). It is an `Action` as any
+  other, which `createClusterAction` of
+  `src/renderer/details/create-cluster-form.tsx` makes for the two buttons that
+  open it, on the page of the Clusters and in the drawer of a ClusterClass, with
+  the reads of `src/renderer/reads/creation-reads.ts`. Its input holds what the
+  user typed and nothing else: what the form fills, what it refuses, the body,
+  the path of each field in it and the place of each refusal are pure functions
+  of that input and of what was read, in `src/common/views/cluster-creation.ts`,
+  so that a class or a namespace that changes needs no copy of anything. What a
+  variable is, how it is drawn, checked and sent, and whether the cluster looked
+  at it, is `src/common/views/variable-schemas.ts`, the one module that reads the
+  schemas of a class, from `unknown`: no model gains a field. The object that the
+  form shows is the body of the request, written as text by
+  `src/common/views/yaml-text.ts`, the one import of `js-yaml` in the frame, which
+  takes the writer alone from it. A row of the form is
+  `CreationField` of `src/renderer/details/creation-field.tsx`, for the fields of
+  the form and for those of the variables, which
+  `src/renderer/details/variable-fields.tsx` draws; the button of the drawer is
+  `ActionButton` of `src/renderer/details/action-button.tsx`. The form judges
+  only what it can judge as the project does: the rest is left to the dry run,
+  whose refusals it places by their path and never by their words.
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. Of the kubeconfig

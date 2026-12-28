@@ -58,6 +58,11 @@
 //    there, the class of `healthy` Not counted with the message of the answer, never 0, and so that of `paused` until the
 //    filter selects its namespace alone, since a load that failed in one namespace holds back each of its own (SPEC-0004,
 //    P25); and its DevClusterTemplates, the template of its infrastructure as text with why;
+// 68. the form that creates a Cluster (SPEC-0024, "What a restricted identity sees"), over the page of the Clusters, for
+//    who reads and may not create: with the ClusterClasses refused in the namespace of `paused`, and in every namespace
+//    that this identity never reads, and the ClusterResourceSets in that of `healthy`, the form filled with the class of
+//    `healthy`, a line for each of the two reads, the state Not allowed with no dry run, the button off, and the copy of
+//    the object, which works;
 // 30. the events of the namespace of `healthy` (SPEC-0017, "In Freelens", 4): `list` and `watch` refused, then `list`
 //    alone given: the section Events of a Machine says that they could not be read, never that there are none, then that
 //    they were read and are not followed, over the words of a section with none, since nothing writes an event there; and
@@ -179,7 +184,7 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 67 do, or after case 15, as 19, 24, 29 and 38 do; one
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 68 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
 // case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6,
 // and so does one that grants what the case before it refused and refuses what that frame never read, as 62 after 61.
@@ -305,6 +310,8 @@ import {
   staleCauseOf,
   statusProblems,
 } from "./controllers-deployments";
+import { creationRequestsOf, creationReviewOf, objectOfPane } from "./creation-checks";
+import { CREATION_IDS, cancelForm, controlOf, openFormOfPage, paneOf, ROWS, untilSaid, wordsOf } from "./creation-page";
 import { NODES_PATH } from "./deletion-objects";
 import { restrictedDeletionCase } from "./deletion-steps";
 import { eventRequestProblems, selectorOf, WARNINGS_SELECTOR } from "./events-checks";
@@ -601,6 +608,15 @@ const MACHINES_IN_BOTH: Access = {
   definitions: "list",
 };
 const OVER_THE_CLUSTER: Access = { scope: "cluster" };
+// That of the form that creates a Cluster (SPEC-0024, D5): no access of this session grants a write.
+const CREATION_READS_REFUSED: Access = {
+  scope: "namespaces",
+  refused: [
+    { plural: "clusterclasses", namespace: PAUSED },
+    { plural: "clusterresourcesets", namespace: HEALTHY },
+  ],
+  definitions: "list",
+};
 const DEFINITIONS_BY_NAME: Access = {
   scope: "namespaces",
   refused: [],
@@ -3378,6 +3394,100 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       ) as KubeObject,
     withRights: withUpgradeRights,
   });
+
+  it(
+    "case 68: an identity that may read and not create opens the form that creates a Cluster, which names what it could not read and says, before a dry run, that the account may not create Clusters in that namespace: its button stays off, nothing but the question is sent, and the object can be copied (SPEC-0024, scenario 5, P14)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const recorder = recordRequests(session.window);
+      const [name, version] = ["not-created", "v1.36.1"];
+      // The form reads the ClusterClasses and the Clusters of every namespace that the host knows, which this identity may
+      // list, and so also of those that no access grants: over the whole cluster first, then one by one.
+      const others = cluster
+        .kubectl(["get", "namespaces", "--output", "jsonpath={.items[*].metadata.name}"])
+        .split(" ")
+        .filter((namespace) => !NAMESPACES.includes(namespace));
+      const classesRefused = [...others, PAUSED].map((namespace) => listPath(CLUSTER_CLASSES, namespace));
+      const setsRefused = listPath(kindOf("clusterresourcesets"), HEALTHY);
+      const refused = [
+        listPath(CLUSTERS),
+        listPath(CLUSTER_CLASSES),
+        ...others.map((namespace) => listPath(CLUSTERS, namespace)),
+        ...classesRefused,
+        setsRefused,
+      ];
+      const stop = expectRefusals(refused);
+
+      try {
+        await startStep(CREATION_READS_REFUSED, { reload: true });
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const from = Date.now();
+        const dialog = await openFormOfPage(frame);
+
+        await controlOf(dialog, ROWS.name).fill(name);
+        await controlOf(dialog, ROWS.version).fill(version);
+        expect(await untilState(dialog, "not-allowed")).toBe(
+          `Your account may not create clusters in the namespace ${HEALTHY}. You can copy the object.`,
+        );
+        expect(await dialog.getByTestId(ACTION_CONFIRM).isEnabled(), "the button of who may not create").toBe(false);
+        await untilSaid(
+          dialog,
+          `The ClusterResourceSets of ${HEALTHY} could not be read: write the labels that your add-ons look for.`,
+        );
+        await untilSaid(dialog, "The ClusterClasses of ");
+
+        const [, unread = ""] = /The ClusterClasses of (.+?) could not be read\./.exec(await wordsOf(dialog)) ?? [];
+
+        expect(unread.split(", ").sort(), "the namespaces whose ClusterClasses were not read").toEqual(
+          [...others, PAUSED].sort(),
+        );
+
+        // The object, with the class of the one namespace that the page shows, as the copy gives it. The clipboard of the
+        // machine is left as it was, and one that the frame may not write tells nothing: what is copied is read here.
+        const shown = await paneOf(dialog);
+
+        expect(objectOfPane(shown)).toMatchObject({
+          metadata: { name, namespace: HEALTHY },
+          spec: { topology: { classRef: { name: clusterClassOf("healthy").name }, version } },
+        });
+        await frame.evaluate(() => {
+          const copied: string[] = [];
+
+          Object.assign(window, { capiCopied: copied });
+          Object.defineProperty(navigator.clipboard, "writeText", {
+            configurable: true,
+            value: async (text: string) => {
+              copied.push(text);
+            },
+          });
+        });
+        try {
+          const copy = dialog.getByTestId(CREATION_IDS.object).locator(".CopyToClipboardIcon");
+
+          await copy.click(viewTimeout);
+          await expect.poll(() => copy.getAttribute("aria-label"), viewTimeout).toBe("Copied!");
+          expect(await frame.evaluate(() => (window as unknown as { capiCopied: string[] }).capiCopied)).toEqual([
+            shown,
+          ]);
+        } finally {
+          await frame.evaluate(() => Reflect.deleteProperty(navigator.clipboard, "writeText"));
+        }
+
+        await untilQuiet(recorder, from);
+        expect(creationRequestsOf(requestsBetween(recorder.requests(), from))).toEqual([creationReviewOf(HEALTHY)]);
+        await cancelForm(dialog);
+        await settle(await openPage());
+        expectRefusalsSeen([listPath(CLUSTER_CLASSES), ...classesRefused, setsRefused], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        recorder.stop();
+        stop();
+      }
+    },
+    stepTimeout,
+  );
 
   it(
     "case 30: the events refused in the namespace of healthy, then listed and not watched: the section Events of a worker and the column Events of the tree say each, with the message of the answer and the permission, never that there are none for a refusal, and every other part of both stays as with the full identity, with one watch refused for each view and never asked again (SPEC-0017, P6, P12, P13, P14)",

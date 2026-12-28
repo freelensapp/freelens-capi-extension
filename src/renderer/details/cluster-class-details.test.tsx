@@ -1429,6 +1429,40 @@ describe("the states of a view of one ClusterClass (SPEC-0012, The states that a
   });
 });
 
+describe("the class that the view tells its drawer (SPEC-0024, P1)", () => {
+  it("is the one of its reads, again when it changes, and none once it is gone or the view closes", () => {
+    const onShown = vi.fn<(clusterClass: KubeObjectData | undefined) => void>();
+    const of = (source: ClusterClassSource) => (
+      <ClusterClassView
+        source={source}
+        namespace={SPACE}
+        name={FULL}
+        host={viewHostOfMocks()}
+        metadata={true}
+        onShown={onShown}
+      />
+    );
+    const generations = () => onShown.mock.calls.map(([shown]) => shown?.metadata?.generation);
+    const first = sourceWith((clusterClass) => Object.assign(clusterClass.metadata, { generation: 41 }));
+    const second = sourceWith((clusterClass) => Object.assign(clusterClass.metadata, { generation: 42 }));
+    const { rerender, unmount } = render(of(first));
+
+    expect(generations()).toEqual([41]);
+    // Drawn again with the same class, it has nothing to tell.
+    rerender(of(first));
+    expect(generations()).toEqual([41]);
+    rerender(of(second));
+    expect(generations().at(-1)).toBe(42);
+    rerender(of({ ...second, clusterClasses: () => ({ ...second.clusterClasses(), items: [] }) }));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(generations().at(-1)).toBeUndefined();
+    rerender(of(first));
+    expect(generations().at(-1)).toBe(41);
+    unmount();
+    expect(generations().at(-1)).toBeUndefined();
+  });
+});
+
 describe("the events of a ClusterClass (SPEC-0017, P1, P4, P7)", () => {
   const EVENTS = "capi-details-section-events";
   const UID = "the-class";
