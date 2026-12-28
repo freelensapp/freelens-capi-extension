@@ -864,3 +864,212 @@ describe("the keyboard and the focus (SPEC-0018)", () => {
     expect(field().value).toBe("3");
   });
 });
+
+// The two forms of the pause of a Cluster stand for any plan that rests on more than one value.
+describe("a plan with a basis (SPEC-0019, Changed)", () => {
+  type Forms = { field: boolean | null; annotation: string | null; uid: string; seen: "read" | "gone" | "not-read" };
+
+  const forms = observable<Forms>({ field: true, annotation: null, uid: "uid-md", seen: "read" });
+  const ANNOTATION = "/metadata/annotations/cluster.x-k8s.io~1paused";
+  const field = () => ({ path: "/spec/paused", label: "spec.paused", from: forms.field, to: null });
+  const annotation = () => ({ path: ANNOTATION, label: "the annotation", from: forms.annotation, to: null });
+  const base = () => ({
+    verb: "patch" as const,
+    target: { ...requestTo(5, "clusters", "Cluster").target, name: "md", uid: forms.uid },
+    guards: [],
+  });
+
+  function resumePlan(): ActionPlan {
+    const words = { then: [], others: ["Set by a-tool."], notUndone: [], confirm: "Resume" };
+    const told = { accepted: "Asked to resume.", acceptedLate: "It is not paused any more." };
+
+    if (forms.seen === "gone") {
+      return { ...words, ...told, writes: [], basis: "", changed: { words: "Never." }, gone: "It is gone." };
+    }
+    if (forms.seen === "not-read") {
+      return { ...words, ...told, writes: [], basis: "", changed: { words: "Never." }, problem: "It was not read." };
+    }
+
+    const over = { ...words, ...told, basis: JSON.stringify([forms.field, forms.annotation]) };
+
+    if (forms.field === null && forms.annotation === null) {
+      return {
+        ...over,
+        writes: [
+          { ...base(), ...field() },
+          { ...base(), ...annotation() },
+        ],
+        changed: { words: "Not paused any more." },
+      };
+    }
+    return {
+      ...over,
+      then: [`Takes away ${String(forms.field)} and ${String(forms.annotation)}.`],
+      typedName: forms.annotation === "typed" ? "md" : undefined,
+      writes: [
+        forms.field === null
+          ? { ...base(), ...annotation() }
+          : { ...base(), ...field(), ...(forms.annotation === null ? {} : { also: [annotation()] }) },
+      ],
+      changed: { words: "The pause changed.", button: "Show it as it is now" },
+      othersTitle: "Who else writes",
+    };
+  }
+
+  const RESUME: Action<string> = {
+    title: "Resume Cluster md",
+    object: { kind: "Cluster", namespace: "default", name: "md", cluster: undefined },
+    initial: "",
+    plan: resumePlan,
+  };
+  const set = (over: Partial<Forms>) => act(async () => runInAction(() => Object.assign(forms, over)));
+  const use = () => screen.queryByTestId("capi-action-use");
+  const text = () => dialog()?.textContent ?? "";
+  const lastSent = () => vi.mocked(sendWrite).mock.lastCall?.[0];
+
+  beforeEach(() => {
+    runInAction(() => Object.assign(forms, { field: true, annotation: null, uid: "uid-md", seen: "read" }));
+  });
+
+  it("draws every field of one request, and who else writes", async () => {
+    await set({ annotation: "true" });
+    await open(RESUME);
+
+    expect(text()).toContain("PATCH Cluster default/mdspec.paused: true -> not setthe annotation: true -> not set");
+    expect(screen.getByText("Who else writes")).toBeDefined();
+    expect(text()).not.toContain("this number");
+    await enter();
+    expect(lastSent()).toEqual({ ...base(), ...field(), also: [annotation()] });
+  });
+
+  it("keeps what it showed when a form comes, and takes the plan of now with its button", async () => {
+    await open(RESUME);
+    await set({ annotation: "typed" });
+
+    expect([stateName(), confirm().disabled]).toEqual(["changed", true]);
+    expect(said().textContent).toBe("The pause changed.");
+    expect(text()).toContain("Takes away true and null.");
+    expect(text()).not.toContain("the annotation");
+    expect(screen.queryByTestId("capi-action-name")).toBeNull();
+
+    await act(async () => fireEvent.click(use() as HTMLElement));
+    expect(text()).toContain("Takes away true and typed.");
+    expect([stateName(), use()]).toEqual(["name-to-type", null]);
+    await act(async () => fireEvent.change(screen.getByTestId("capi-action-name"), { target: { value: "md" } }));
+    await enter();
+    expect(lastSent()).toMatchObject({ also: [{ ...annotation(), from: "typed" }] });
+  });
+
+  it("follows a form that goes, and what it showed is good again when it is back", async () => {
+    await set({ annotation: "true" });
+    await open(RESUME);
+    await set({ field: null });
+    expect(stateName()).toBe("changed");
+    await set({ field: true });
+    expect([stateName(), confirm().disabled, use()]).toEqual(["ready", false, null]);
+
+    await set({ field: null });
+    await act(async () => fireEvent.click(use() as HTMLElement));
+    await enter();
+    expect(lastSent()).toEqual({ ...base(), ...annotation() });
+  });
+
+  it("offers nothing when nothing is left to do", async () => {
+    await open(RESUME);
+    await set({ field: null });
+
+    expect([stateName(), said().textContent, use(), confirm().disabled]).toEqual([
+      "changed",
+      "Not paused any more.",
+      null,
+      true,
+    ]);
+    expect(text()).toContain("spec.paused: true -> not set");
+  });
+
+  it.each([
+    ["gone", "gone", "It is gone."],
+    ["not-read", "input-refused", "It was not read."],
+  ] as const)("keeps what it showed when its object is %s", async (seen, state, words) => {
+    await open(RESUME);
+    await set({ seen });
+
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual([state, words, true]);
+    expect(text()).toContain("spec.paused: true -> not set");
+  });
+
+  it("is of the object that it showed: another one with its name is never taken, whatever form pauses it", async () => {
+    await open(RESUME);
+    await set({ uid: "uid-other", field: null, annotation: "true" });
+    // A second render, once the write of the other object was seen.
+    await set({ annotation: "false" });
+
+    expect([stateName(), use(), confirm().disabled]).toEqual(["gone", null, true]);
+  });
+
+  it("waits for the store after an answer that found another form, then offers what is there", async () => {
+    await open(RESUME);
+    vi.mocked(sendWrite).mockResolvedValue({ state: "changed", now: true });
+    await enter();
+
+    expect([stateName(), said().textContent, use(), confirm().disabled]).toEqual([
+      "changed",
+      "The pause changed.",
+      null,
+      true,
+    ]);
+    await set({ annotation: "true" });
+    expect(use()?.textContent).toBe("Show it as it is now");
+    await act(async () => fireEvent.click(use() as HTMLElement));
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+    // The form of before is what the user sees again, and no answer refutes it any more.
+    await set({ annotation: null });
+    await act(async () => fireEvent.click(use() as HTMLElement));
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+  });
+
+  it("ends a write that nobody could tell the end of when nothing is left of it: accepted, late", async () => {
+    await set({ annotation: "true" });
+    await open(RESUME);
+    vi.mocked(sendWrite).mockResolvedValue({ state: "unknown", message: "", read: true });
+    await enter();
+    expect(stateName()).toBe("not-known");
+    await set({ field: null, annotation: null });
+
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([{ kind: "info", message: "It is not paused any more." }]);
+  });
+
+  it("ends it too when what is gone was shown by itself before", async () => {
+    await set({ field: null, annotation: "true" });
+    await open(RESUME);
+    await set({ field: true });
+    await act(async () => fireEvent.click(use() as HTMLElement));
+    vi.mocked(sendWrite).mockResolvedValue({ state: "unknown", message: "", read: true });
+    await enter();
+    await set({ field: null, annotation: null });
+
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([{ kind: "info", message: "It is not paused any more." }]);
+  });
+
+  it("says in the notification that the pause changed, and never a number", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    await open(RESUME);
+    vi.mocked(sendWrite).mockReturnValue(answer.promise);
+    await enter();
+    fireEvent.click(cancel());
+    await answer.resolve({ state: "changed", now: true });
+    expect(host.notifications).toEqual([
+      { kind: "info", message: "Resume Cluster md: The pause changed. Nothing was written." },
+    ]);
+  });
+
+  it("holds in the strict mode of React", async () => {
+    await open(RESUME, true);
+    await set({ annotation: "true" });
+    await act(async () => fireEvent.click(use() as HTMLElement));
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+  });
+});

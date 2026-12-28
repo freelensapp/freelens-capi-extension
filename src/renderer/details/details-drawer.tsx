@@ -62,10 +62,21 @@ export interface DetailsDrawerProps {
   readonly close: () => void;
   // Gives the focus to the name of an object in the list, by its address.
   readonly focusName: (address: string) => void;
+  // The actions on the object as a whole, before the closing icon (SPEC-0018, G11).
+  readonly toolbar?: ReactElement;
   readonly children: ReactElement | null;
 }
 
-export function DetailsDrawer({ testId, open, title, address, close, focusName, children }: DetailsDrawerProps) {
+export function DetailsDrawer({
+  testId,
+  open,
+  title,
+  address,
+  close,
+  focusName,
+  toolbar,
+  children,
+}: DetailsDrawerProps) {
   // What cancels the focus still to give back, once the details of the host have closed too (SPEC-0028, P17).
   const again = useRef<(() => void) | undefined>(undefined);
 
@@ -82,7 +93,14 @@ export function DetailsDrawer({ testId, open, title, address, close, focusName, 
   });
 
   return (
-    <Drawer open={open} title={title} onClose={onClose} data-testid={testId} testIdForClose={`${testId}-close`}>
+    <Drawer
+      open={open}
+      title={title}
+      onClose={onClose}
+      toolbar={toolbar}
+      data-testid={testId}
+      testIdForClose={`${testId}-close`}
+    >
       {address === undefined ? children : <ErrorBoundary resetKey={address}>{children}</ErrorBoundary>}
     </Drawer>
   );

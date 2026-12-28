@@ -1045,8 +1045,8 @@ class Drawer extends React.Component<StubDrawerProps> {
       },
       React.createElement(
         "div",
-        { "data-testid": "host-drawer-title" },
-        this.props.title,
+        { className: "drawer-title" },
+        React.createElement("div", { "data-testid": "host-drawer-title" }, this.props.title),
         this.props.toolbar,
         React.createElement("i", {
           role: "button",

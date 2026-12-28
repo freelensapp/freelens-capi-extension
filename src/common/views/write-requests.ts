@@ -19,15 +19,18 @@ export interface WriteTarget {
 export interface FieldPatch {
   readonly verb: "patch";
   readonly target: WriteTarget;
-  /** What places the field, tested after the uid: the name of an item of a list. */
-  readonly guards: readonly { readonly path: string; readonly value: string }[];
+  /** What places the field, or must hold beside it, tested after the uid: null for a field that is not set. */
+  readonly guards: readonly { readonly path: string; readonly value: string | boolean | null }[];
   /** A JSON pointer. */
   readonly path: string;
   /** The field as the confirmation names it: `spec.topology.workers.machineDeployments[md-0].replicas`. */
   readonly label: string;
   /** The value shown, null for one that is not set. */
   readonly from: string | number | boolean | null;
-  readonly to: string | number | boolean;
+  /** Null takes the field away. */
+  readonly to: string | number | boolean | null;
+  /** More changes of the same object, in the same request. */
+  readonly also?: readonly Pick<FieldPatch, "path" | "label" | "from" | "to">[];
 }
 
 /** The deletion of an object, whose uid is the precondition (SPEC-0021, SPEC-0026). It has no dry run. */
@@ -128,15 +131,27 @@ export type JsonPatchOperation =
   | { readonly op: "test" | "add" | "replace"; readonly path: string; readonly value: unknown }
   | { readonly op: "remove"; readonly path: string };
 
-/** The operations of a write, in their order: the uid, each guard, the value shown, then the change (G2). */
+type FieldChange = Pick<FieldPatch, "path" | "label" | "from" | "to">;
+
+/** Every field that a write changes: its own, then those of `also`. */
+export function changesOf(request: FieldPatch): readonly FieldChange[] {
+  return [request, ...(request.also ?? [])];
+}
+
+/** The operations of a write: the uid, each guard, the value shown of each field, then every change (G2; SPEC-0019, P1). */
 export function jsonPatchOf(request: FieldPatch): readonly JsonPatchOperation[] {
   return [
     uidTestOf(request.target),
     ...request.guards.map(({ path, value }) => ({ op: "test", path, value }) as const),
     // A test with null passes on a field that is not set (K1).
-    { op: "test", path: request.path, value: request.from },
-    { op: request.from === null ? "add" : "replace", path: request.path, value: request.to },
+    ...changesOf(request).map(({ path, from }) => ({ op: "test", path, value: from }) as const),
+    ...changesOf(request).map(operationOf),
   ];
+}
+
+function operationOf({ path, from, to }: FieldChange): JsonPatchOperation {
+  if (to === null) return { op: "remove", path };
+  return { op: from === null ? "add" : "replace", path, value: to };
 }
 
 /** The operations of a dry run: the uid, then an `add` of the value, which also replaces one that is there (G10). */
@@ -270,6 +285,8 @@ export interface WriteLine {
   readonly request: string;
   /** `spec.topology.workers.machineDeployments[md-0].replicas: 3 -> 5`; none of a deletion or a create. */
   readonly field?: string;
+  /** The lines of the other fields of the same request. */
+  readonly also?: readonly string[];
 }
 
 const METHODS = { patch: "PATCH", annotate: "PATCH", delete: "DELETE", create: "POST" } as const;
@@ -280,10 +297,20 @@ export function writeLineOf(request: WriteRequest): WriteLine {
   const line = `${METHODS[request.verb]} ${kind} ${namespace}/${name}`;
 
   if (request.verb === "delete" || request.verb === "create") return { request: line };
+  if (request.verb === "annotate") {
+    const { key, from, to } = request;
 
-  const label = request.verb === "patch" ? request.label : `metadata.annotations[${request.key}]`;
+    return { request: line, field: fieldLineOf({ label: `metadata.annotations[${key}]`, from, to }) };
+  }
+  return {
+    request: line,
+    field: fieldLineOf(request),
+    ...(request.also === undefined ? {} : { also: request.also.map(fieldLineOf) }),
+  };
+}
 
-  return { request: line, field: `${label}: ${valueWordsOf(request.from)} -> ${valueWordsOf(request.to)}` };
+function fieldLineOf({ label, from, to }: Omit<FieldChange, "path">): string {
+  return `${label}: ${valueWordsOf(from)} -> ${valueWordsOf(to)}`;
 }
 
 /** The value of a field in a sentence or in the line of a write. */

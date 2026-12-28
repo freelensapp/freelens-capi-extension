@@ -52,6 +52,7 @@ import type { SourceOptions } from "../../../test/view-sources";
 import type { MessageLine } from "../../common/parsers/condition-message";
 import type { ClusterObject, KubeObjectData } from "../../common/status/index";
 import type { TopologyPart, TopologySection } from "../../common/views/cluster-topology";
+import type { PauseSource } from "../../common/views/pause";
 import type { ReadEvent } from "../../common/views/read-state";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -394,21 +395,25 @@ describe("the status (SPEC-0004, The details, 1)", () => {
   });
 
   it.each([
-    ["spec.paused", () => undefined, "Paused by spec.paused, which reaches the Cluster and every object of it"],
+    [
+      "spec.paused",
+      () => undefined,
+      "Paused by spec.paused, which reaches the Cluster and every object of it whose controller honours it",
+    ],
     [
       "the annotation",
       (cluster: Fields) => {
         delete cluster.spec.paused;
         cluster.metadata.annotations = { ...cluster.metadata.annotations, "cluster.x-k8s.io/paused": "" };
       },
-      "Paused by the annotation cluster.x-k8s.io/paused, which reaches the Cluster alone",
+      "Paused by the annotation cluster.x-k8s.io/paused, which reaches the Cluster, its topology and its claims of IP addresses, not its machines",
     ],
     [
       "both",
       (cluster: Fields) => {
         cluster.metadata.annotations = { ...cluster.metadata.annotations, "cluster.x-k8s.io/paused": "true" };
       },
-      "Paused by spec.paused, which reaches the Cluster and every object of it, and by the annotation cluster.x-k8s.io/paused",
+      "Paused by spec.paused, which reaches the Cluster and every object of it whose controller honours it, and by the annotation cluster.x-k8s.io/paused",
     ],
   ])("says the form of a pause, %s, and what it reaches", (_form, change, words) => {
     const objects = variantOf("paused", change);
@@ -416,6 +421,9 @@ describe("the status (SPEC-0004, The details, 1)", () => {
     viewOf(sourceOf(objects), clusterOf(objects));
 
     expect(screen.getByTestId("capi-details-pause").textContent).toBe(words);
+    // The button stands beside those words, on their line, and never in them (SPEC-0019).
+    expect(screen.getByTestId("capi-details-pause").parentElement?.textContent).toBe(`${words} Resume`);
+    expect(within(screen.getByTestId("capi-details-pause")).queryByRole("button")).toBeNull();
   });
 
   it("shows each mark of freshness with when it began, as an instant and a duration", () => {
@@ -3262,6 +3270,101 @@ describe("the events of a Cluster (SPEC-0017, P1, P4, P7)", () => {
     expect(screen.getByTestId("capi-details-loading")).toBeDefined();
     expect(screen.queryByTestId("capi-details-section-events")).toBeNull();
     expect(host.builtStores).toHaveLength(built);
+  });
+});
+
+// U3 of SPEC-0019: the button and the row, from what `pause.ts` says of the reads of the view.
+describe("the pause of a Cluster (SPEC-0019, P2, P6)", () => {
+  const PAUSED = "capi-details-paused-objects";
+  const annotated = (cluster: Fields) => {
+    delete cluster.spec.paused;
+    cluster.metadata.annotations = { ...cluster.metadata.annotations, "cluster.x-k8s.io/paused": "false" };
+  };
+
+  it("counts the paused objects in a row right after the activities", () => {
+    const objects = objectsOfStates(["paused"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const row = screen.getByTestId(PAUSED);
+
+    expect(valueOf(row)).toMatch(/^8 of 8 say that they are paused.*The tree counts every object\.$/);
+    expect(row.previousElementSibling?.querySelector("[data-drawer-item-name]")?.textContent).toBe("Activities");
+  });
+
+  it("has no row under the annotation alone, which stops none of them, and Resume whatever its value", () => {
+    const objects = variantOf("paused", annotated);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(screen.queryByTestId(PAUSED)).toBeNull();
+    expect(screen.getByTestId("capi-details-resume")).toBeDefined();
+  });
+
+  it("has neither for a Cluster that is not paused", () => {
+    const objects = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(screen.queryByTestId(PAUSED)).toBeNull();
+    expect(screen.queryByTestId("capi-details-resume")).toBeNull();
+  });
+
+  it("offers Resume in the panel of the host, and no icon, since its toolbar is of the host", () => {
+    const objects = objectsOfStates(["paused"]);
+    const unpublish = publishPageSource(sourceOf(objects));
+
+    onTestFinished(unpublish);
+    render(<ClusterPanel object={clusterOf(objects) as unknown as Cluster} {...viewHostOfMocks()} />);
+
+    expect(screen.getByTestId("capi-details-resume")).toBeDefined();
+    expect(valueOf(screen.getByTestId(PAUSED))).toMatch(/The tree counts every object\.$/);
+    expect(screen.queryByTestId("capi-pause")).toBeNull();
+    expect(screen.queryByTestId("capi-resume")).toBeNull();
+  });
+
+  it("hands what it reads of the pause to its drawer, and nothing once it goes", () => {
+    const objects = objectsOfStates(["paused"]);
+    const cluster = clusterOf(objects);
+    const onPause = vi.fn<(source: PauseSource | undefined) => void>();
+    const view = (
+      <ClusterView
+        source={sourceOf(objects)}
+        namespace={cluster.getNs() ?? ""}
+        name={cluster.getName()}
+        host={viewHostOfMocks()}
+        metadata
+        onPause={onPause}
+      />
+    );
+    const { rerender, unmount } = render(view);
+
+    rerender(view);
+    expect(onPause).toHaveBeenCalledTimes(1);
+    expect(onPause.mock.lastCall?.[0]?.()).toMatchObject({ state: "read", place: "list" });
+    unmount();
+    expect(onPause.mock.lastCall).toEqual([undefined]);
+  });
+
+  it("takes what the tree read of the pause in place of its own reads", () => {
+    const objects = objectsOfStates(["paused"]);
+    const cluster = clusterOf(objects);
+
+    render(
+      <ClusterView
+        source={sourceOf(objects)}
+        namespace={cluster.getNs() ?? ""}
+        name={cluster.getName()}
+        host={viewHostOfMocks()}
+        metadata
+        inTree
+        pause={() => ({ state: "not-read" })}
+      />,
+    );
+
+    expect(screen.getByTestId("capi-details-pause")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-resume")).toBeNull();
+    expect(screen.queryByTestId(PAUSED)).toBeNull();
   });
 });
 

@@ -26,7 +26,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openRealProject } from "../../e2e/scripts/commands.mts";
 import { apartFrom, namedWrites, resourceOf, reviewOf, scaleOf, specProblems } from "./actions-objects";
-import { ACTION_NAME, closeNotifications, confirm, notificationsOf, openScale, SCALE_FIELD } from "./actions-page";
+import {
+  ACTION_NAME,
+  cancel,
+  closeNotifications,
+  confirm,
+  notificationsOf,
+  openScale,
+  SCALE_FIELD,
+  untilState,
+} from "./actions-page";
 import {
   appReady,
   connectApp,
@@ -43,6 +52,7 @@ import {
   openMachineSetsPage,
   replicaDetailsOf,
 } from "./machine-deployments-page";
+import { pauseRealCases } from "./pause-real-steps";
 
 import type { Frame, Locator } from "playwright";
 
@@ -253,6 +263,20 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
     // Its two numbers, and what the view takes around them.
     2 * SCALED_MILLISECONDS + 60 * 1000,
   );
+
+  pauseRealCases({
+    opened,
+    kubectl: real.kubectl,
+    namespace: NAMESPACE,
+    cluster: MD,
+    machineDeployment: NAME,
+    wrote: console.log,
+    step: async (run) => {
+      named.push(...(await run()));
+      await closeNotifications(opened().frame);
+    },
+    dialog: { confirm, cancel, untilState, notificationsOf },
+  });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

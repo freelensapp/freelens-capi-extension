@@ -60,6 +60,16 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { LIST_HEAD, listedRows, waitForRow, writeSearch } from "./list-search";
+import {
+  countedObjects,
+  namesOf,
+  PAUSE_ICON,
+  PAUSED_ANNOTATION,
+  PAUSED_OBJECTS,
+  pausedRowOf,
+  RESUME_ICON,
+  RESUME_TEXT,
+} from "./pause-checks";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { TENANT_NOT_ENABLED } from "./tree-expectations";
 
@@ -611,13 +621,11 @@ function sectionsOf({ cluster }: FixtureCluster): string[] {
   return SECTIONS.filter((section) => shown[section]);
 }
 
-const PAUSED_ANNOTATION = "cluster.x-k8s.io/paused";
-
 // What the details say of the form of a pause (SPEC-0004, "The details", 1; SPEC-0003, P19).
 const PAUSE_WORDS = {
-  spec: "Paused by spec.paused, which reaches the Cluster and every object of it",
-  annotation: `Paused by the annotation ${PAUSED_ANNOTATION}, which reaches the Cluster alone`,
-  both: `Paused by spec.paused, which reaches the Cluster and every object of it, and by the annotation ${PAUSED_ANNOTATION}`,
+  spec: "Paused by spec.paused, which reaches the Cluster and every object of it whose controller honours it",
+  annotation: `Paused by the annotation ${PAUSED_ANNOTATION}, which reaches the Cluster, its topology and its claims of IP addresses, not its machines`,
+  both: `Paused by spec.paused, which reaches the Cluster and every object of it whose controller honours it, and by the annotation ${PAUSED_ANNOTATION}`,
 };
 
 // The words of the form of the pause of a Cluster of the fixtures, from `spec.paused` and the annotation.
@@ -1613,6 +1621,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await withAnnotation("healthy", PAUSED_ANNOTATION, async () => {
         await activityRow(panel, "Paused").waitFor(viewTimeout);
         expect(await panel.getByTestId("capi-details-pause").textContent()).toBe(PAUSE_WORDS.annotation);
+        // The button Resume at that line, and nothing of the extension in the toolbar of the host; no row of the paused
+        // objects, which the annotation does not reach (SPEC-0019, P2, P6).
+        expect(await panel.getByTestId(RESUME_TEXT).count()).toBe(1);
+        for (const each of [PAUSE_ICON, RESUME_ICON, PAUSED_OBJECTS]) {
+          expect(await hostDetails.getByTestId(each).count(), each).toBe(0);
+        }
         await annotation.first().waitFor(viewTimeout);
       });
       expect(await session?.errors()).toEqual([]);
@@ -1811,6 +1825,18 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
           expect(await paused.getByTestId("capi-details-pause").textContent()).toBe(pauseWordsOf(fixture.cluster));
           expect(await paused.getByTestId("capi-details-since").textContent()).toMatch(/^ since (?!N\/A)\S/);
+
+          // What a pause gives the details (SPEC-0019, P2, P6): Resume in the toolbar and at the line of the pause, no
+          // Pause, and the row that counts the objects that the list reads, each of which says that it is paused.
+          const all = namesOf(countedObjects(fixture.objects, fixture.name, "list"));
+
+          expect(all).toHaveLength(8);
+          await expect
+            .poll(async () => pausedRowOf((await drawer.getByTestId(PAUSED_OBJECTS).textContent()) ?? ""), viewTimeout)
+            .toEqual({ said: 8, all: 8, still: [], notYet: [], doNotSay: [], treeCounts: true });
+          expect(await drawer.getByTestId(RESUME_ICON).count()).toBe(1);
+          expect(await drawer.getByTestId(RESUME_TEXT).count()).toBe(1);
+          expect(await drawer.getByTestId(PAUSE_ICON).count()).toBe(0);
         }
 
         if (state === "deleting") {

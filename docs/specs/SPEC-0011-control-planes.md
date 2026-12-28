@@ -4273,3 +4273,11 @@ last manager, for the confirmation of a scaling: no other key leaves it, and it
 is asked for no kind of this spec. The section Replicas of a control plane, which
 the kinds of workers share, has no button, and its scale subresource is still
 never requested.
+
+Amended by SPEC-0019, in its first pull request, for P4: one function more reads
+`managedFields`, `managersOfPause` of `src/common/views/managed-fields.ts`. It
+follows the keys of a closed list of two paths, `PAUSE_FIELDS`: `f:spec`,
+`f:paused`, and `f:metadata`, `f:annotations`, `f:cluster.x-k8s.io/paused`. It
+gives the names of the managers that hold one, for the confirmation of a pause:
+no other key leaves it, and it is asked of a Cluster alone, never of a kind of
+this spec.

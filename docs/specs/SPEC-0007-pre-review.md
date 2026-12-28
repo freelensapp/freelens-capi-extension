@@ -5349,6 +5349,10 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   `/apis/authorization.k8s.io/v1/selfsubjectaccessreviews` that stores nothing. The walk leaves out that method on that
   path alone, and counts it: one at most for each time that the entry opens the dialog. The check of the other sessions
   has no such exception.
+- Amended by SPEC-0019, in its first pull request, for P11: the button Resume, at the line that says how a Cluster is
+  paused, is a stop of Tab that the extension gives, so `keyboardControlsOf` names it in the details of a Cluster, in the
+  panel in the details of the host and in the details of a node. It opens a confirmation, which the walk does not press,
+  and carries no `data-capi-opens`.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

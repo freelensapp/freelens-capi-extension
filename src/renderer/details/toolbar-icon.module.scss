@@ -1,0 +1,35 @@
+// The icon of an action on the whole object, in the toolbar of its drawer (SPEC-0018, G11; SPEC-0021, "Where the
+// controls are"): a button with the look of the interactive icons of the host beside it. Every color is a token of the
+// theme, or that of the title of the drawer.
+
+.toolbarIcon {
+  display: inline-flex;
+  flex: none;
+  margin: 0 var(--padding) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  &:not([aria-disabled="true"]):hover {
+    box-shadow: 0 0 0 2px var(--iconActiveBackground);
+    background: var(--iconActiveBackground);
+    color: var(--iconActiveColor);
+  }
+}
+
+// The outline of the focus of every button of the extension (kit, `docs/design.md`, "Interaction and performance"), and
+// around it the ring of the icons of the host, in the color that the drawer gives them on its title: the title is drawn
+// on `--blue`, which is the color of `--primary` in many themes, where the outline alone would not show.
+.toolbarIcon:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 2px var(--icon-focus-color, var(--blue));
+}

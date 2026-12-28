@@ -3775,3 +3775,16 @@ action, Scale, is in the details of a MachineDeployment, of a MachineSet and of 
 MachinePool, and not in those of a Cluster. The toolbar of the drawer is filled
 by the specs of an action on the object as a whole, and not by that one
 (SPEC-0018, G11).
+
+Amended by SPEC-0019, in its first pull request, for "The details" and P15: the
+toolbar of the drawer is no longer empty. It has the icon "Pause this Cluster",
+the icon "Resume this Cluster", or both under the annotation alone (SPEC-0019,
+P2). In the section Status, the line that says how the Cluster is paused ends
+with the button "Resume", and the row "Paused objects" follows the activities:
+how many objects say that they are paused, which do not yet, and which say
+nothing (SPEC-0019, P6). The panel in the details of the host has the button and
+the row, and no Pause, since its toolbar is of the host. Nothing more is read
+for them. That line says now what each form reaches as SPEC-0019, F2 and F3 have
+it: `spec.paused` "reaches the Cluster and every object of it whose controller
+honours it", and the annotation "reaches the Cluster, its topology and its claims
+of IP addresses, not its machines".

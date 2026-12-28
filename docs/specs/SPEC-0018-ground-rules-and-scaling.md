@@ -1044,3 +1044,25 @@ says:
   review. A write with no uid throws, as one off the list does, but a create,
   which has none. The `.get("warning")` of the headers is left out of the count:
   the type of the host gives them no other reader.
+
+Amended by SPEC-0019, in its first pull request, for "The modules", "The
+requests" and "The confirmation"; an action that uses none of it is as this spec
+says:
+
+- **`FieldPatch`**: `to` can be null, and the field is then taken away, by a
+  `remove`; the value of a guard can be null, for a field that is not set, or a
+  boolean; and `also` holds more changes of the same object in the same request.
+  Every `test` comes before every change.
+- **`ALLOWED_WRITES`** holds the values that a field may be given, beside its
+  path, where a spec closes them: `spec.paused` of a Cluster to `true` or taken
+  away, and its annotation `cluster.x-k8s.io/paused` taken away alone. A request
+  with another value throws before anything leaves, and so does one whose `also`
+  is not in the list.
+- **The read after a 422 or after no answer** looks at every field of a request:
+  it is done when each has its new value, as before when each has its old one,
+  and `changed` otherwise, also when a guard does not hold any more. A `false`
+  counts as taken away.
+- **"Changed"** can rest on more than one value: a plan gives them as text, its
+  `basis`, with the words and the button of "Changed". While the basis of now is
+  not the one shown, the confirmation keeps the plan that it showed, and the
+  button takes that of now.

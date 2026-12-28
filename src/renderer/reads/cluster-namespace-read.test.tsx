@@ -347,7 +347,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     await act(async () => undefined);
 
     expect(screen.getByTestId("capi-details-pause").textContent).toBe(
-      "Paused by the annotation cluster.x-k8s.io/paused, which reaches the Cluster alone",
+      "Paused by the annotation cluster.x-k8s.io/paused, which reaches the Cluster, its topology and its claims of IP addresses, not its machines",
     );
   });
 

@@ -8,7 +8,7 @@
 // (P2). Its title, `<Kind>: <name>`, the copy of the name, its width, which the details of the host share, and its
 // closing are those of the host: it closes on its icon, on Escape, through a listener on the window, and on a click
 // outside every drawer, which a click on a row does not reach, since the row stops the click as it handles it. Its
-// toolbar stays empty until the actions of M3. Its content is computed and rendered inside an error boundary of its
+// toolbar has Pause and Resume for the root alone (SPEC-0019). Its content is computed and rendered inside an error boundary of its
 // own, keyed by the node, so that an error in the details leaves the tree (P17, P19): the page hands it the function
 // that computes what it shows, and its title comes from the address alone.
 //
@@ -43,9 +43,11 @@ import styles from "./cluster-details.module.scss";
 import { ClusterView } from "./cluster-details-v1beta2";
 import { useDrawerClose } from "./drawer-focus";
 import { ObjectDetails } from "./object-details";
+import { PauseToolbar } from "./pause-button";
 
 import type { Unread } from "../../common/views/cluster-tree";
 import type { NodeDetails } from "../../common/views/node-details";
+import type { PauseSource } from "../../common/views/pause";
 import type { Notice } from "../../common/views/read-state";
 import type { NodeAddress } from "../../common/views/tree-address";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -86,6 +88,8 @@ export interface TreeDetailsDrawerProps {
   readonly host: ViewHost;
   readonly links: MessageLinks;
   readonly openNode: (node: string) => void;
+  // What the tree read for the pause of its Cluster, whose actions and whose row the root alone has (SPEC-0019, P2, P6).
+  readonly pause?: PauseSource;
   // Closes the details, with whether the focus goes back to the tree.
   readonly close: (focusBack: boolean) => void;
 }
@@ -113,7 +117,8 @@ type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
 // store of the TenantControlPlanes, which no index of the tree holds, so that the tree does not render again when they
 // change (SPEC-0028, P13, P17); that of the node of a control plane is in an observer of its own
 // (`NodeControlPlaneSections`).
-const DrawerBody = observer(({ address, contentOf, namespace, name, source, host, links, openNode }: BodyProps) => {
+const DrawerBody = observer((props: BodyProps) => {
+  const { address, contentOf, namespace, name, source, host, links, openNode, pause } = props;
   const content = contentOf();
 
   switch (content.state) {
@@ -156,7 +161,17 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       );
     }
     case "root":
-      return <ClusterView source={source} namespace={namespace} name={name} host={host} metadata={true} inTree />;
+      return (
+        <ClusterView
+          source={source}
+          namespace={namespace}
+          name={name}
+          host={host}
+          metadata={true}
+          inTree
+          pause={pause}
+        />
+      );
     case "node": {
       // The read of the providers of the frame, which the details of a node say after their notes (SPEC-0006, P20).
       const providers = providersObjects();
@@ -198,6 +213,13 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
   }
 });
 
+// The actions on the Cluster of the tree, at its root and at no other node (SPEC-0018, G11; SPEC-0019, P2).
+const RootToolbar = observer(({ contentOf, namespace, name, pause }: Omit<BodyProps, "address">) =>
+  pause !== undefined && contentOf().state === "root" ? (
+    <PauseToolbar cluster={{ namespace, name }} source={pause} />
+  ) : null,
+);
+
 export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
   const { address, close, ...body } = props;
   const open = address.state !== "closed";
@@ -208,6 +230,14 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
       open={open}
       title={titleOf(address)}
       onClose={onClose}
+      toolbar={
+        // No other node than the root is a Cluster: what those show is not computed twice.
+        address.state === "node" && address.kind === "Cluster" ? (
+          <ErrorBoundary resetKey={address.id}>
+            <RootToolbar {...body} />
+          </ErrorBoundary>
+        ) : undefined
+      }
       data-testid={DETAILS_TEST_ID}
       testIdForClose={`${DETAILS_TEST_ID}-close`}
     >

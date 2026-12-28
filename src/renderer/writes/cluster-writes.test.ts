@@ -130,11 +130,19 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of a MachineDeployment, of a MachineSet and of a MachinePool alone", () => {
+  it("holds the replicas of the workers that no topology sizes, and the two forms of the pause of a Cluster", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
+      { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/paused", to: [true, null] },
+      {
+        verb: "patch",
+        group: "cluster.x-k8s.io",
+        resource: "clusters",
+        path: "/metadata/annotations/cluster.x-k8s.io~1paused",
+        to: [null],
+      },
     ]);
   });
 
@@ -408,5 +416,117 @@ describe("the question about the permission", () => {
     await expect(asked).resolves.toBe("not-known");
     await expect(ask(stop.signal)).resolves.toBe("not-known");
     expect(sent()).toEqual([`POST ${REVIEWS}`]);
+  });
+});
+
+// U1 of SPEC-0019: the two forms of the pause of a Cluster, in one request.
+describe("the pause of a Cluster (SPEC-0019, P1)", () => {
+  const FIELD = "/spec/paused";
+  const ANNOTATION = "/metadata/annotations/cluster.x-k8s.io~1paused";
+  const CLUSTER = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/clusters/md";
+  const field = { path: FIELD, label: "spec.paused", from: true, to: null };
+  const annotation = { path: ANNOTATION, label: "the annotation", from: "true", to: null };
+  const base = {
+    verb: "patch",
+    target: { ...request.target, resource: "clusters", kind: "Cluster", name: "md", uid: "uid-md" },
+    guards: [],
+  } as const;
+  const pause: FieldPatch = { ...base, ...field, from: null, to: true };
+  const both: FieldPatch = { ...base, ...field, also: [annotation] };
+  const fieldAlone: FieldPatch = { ...base, ...field, guards: [{ path: ANNOTATION, value: null }] };
+  const annotationAlone: FieldPatch = { ...base, ...annotation, guards: [{ path: FIELD, value: null }] };
+
+  // The Cluster that the read finds: `undefined` for a form that is not there.
+  const cluster = (paused?: boolean, annotated?: string) => (): StubAnswer => ({
+    status: 200,
+    body: {
+      kind: "Cluster",
+      metadata: {
+        name: "md",
+        uid: "uid-md",
+        annotations: { other: "x", ...(annotated === undefined ? {} : { "cluster.x-k8s.io/paused": annotated }) },
+      },
+      spec: { ...(paused === undefined ? {} : { paused }) },
+    },
+  });
+
+  it("sends the two forms in one PATCH", async () => {
+    answers(cluster());
+
+    await expect(sendWrite(both)).resolves.toEqual({ state: "accepted", late: false });
+    expect(host.requests.map(({ method, url, body }) => [method, url, body])).toEqual([
+      [
+        "PATCH",
+        CLUSTER,
+        [
+          { op: "test", path: "/metadata/uid", value: "uid-md" },
+          { op: "test", path: FIELD, value: true },
+          { op: "test", path: ANNOTATION, value: "true" },
+          { op: "remove", path: FIELD },
+          { op: "remove", path: ANNOTATION },
+        ],
+      ],
+    ]);
+  });
+
+  it.each<[string, FieldPatch]>([
+    ["sets the annotation", { ...base, ...annotation, from: null, to: "true" }],
+    ["sets the annotation beside the field", { ...both, also: [{ ...annotation, from: null, to: "true" }] }],
+    ["writes false in the field", { ...pause, from: true, to: false }],
+    ["changes another field beside it", { ...both, also: [{ ...annotation, path: "/spec/topology" }] }],
+    ["pauses another kind", { ...pause, target: { ...pause.target, resource: "machinedeployments" } }],
+  ])("throws on a request that %s, and sends nothing", (_what, off) => {
+    expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
+    expect(() => mayWrite(off, new AbortController().signal)).toThrow("Not in ALLOWED_WRITES");
+    expect(sent()).toEqual([]);
+  });
+
+  const DONE = { state: "accepted", late: true };
+  const REFUSED = { state: "refused", code: 422, message: GENERIC };
+
+  it.each<[string, FieldPatch, () => StubAnswer, unknown]>([
+    ["both: both done", both, cluster(), DONE],
+    ["both: a field that is there with false counts as taken away", both, cluster(false), DONE],
+    ["both: both as before", both, cluster(true, "true"), REFUSED],
+    ["both: the field alone done", both, cluster(undefined, "true"), { state: "changed", now: null }],
+    ["both: the annotation alone done", both, cluster(true), { state: "changed", now: true }],
+    ["both: the annotation with another value", both, cluster(true, "false"), { state: "changed", now: true }],
+    ["the field: done", fieldAlone, cluster(), DONE],
+    ["the field: as before", fieldAlone, cluster(true), REFUSED],
+    ["the field: the annotation is there now", fieldAlone, cluster(true, ""), { state: "changed", now: true }],
+    [
+      "the field: done, but the annotation is there now",
+      fieldAlone,
+      cluster(undefined, ""),
+      { state: "changed", now: null },
+    ],
+    ["the annotation: done", annotationAlone, cluster(), DONE],
+    ["the annotation: as before", annotationAlone, cluster(undefined, "true"), REFUSED],
+    [
+      "the annotation: the field is there now",
+      annotationAlone,
+      cluster(true, "true"),
+      { state: "changed", now: "true" },
+    ],
+    [
+      "the annotation: the field is there now with false, which the test with null refuses",
+      annotationAlone,
+      cluster(false, "true"),
+      { state: "changed", now: "true" },
+    ],
+    ["the pause: done", pause, cluster(true), DONE],
+    ["the pause: as before", pause, cluster(), REFUSED],
+    ["the pause: a false that was not there", pause, cluster(false), { state: "changed", now: false }],
+  ])("after a 422, %s", async (_what, patch, read, outcome) => {
+    answers(() => failure(422, GENERIC), read);
+
+    await expect(sendWrite(patch)).resolves.toEqual(outcome);
+    expect(sent()).toEqual([`PATCH ${CLUSTER}`, `GET ${CLUSTER}`]);
+  });
+
+  it("does not know after a lost answer while both are as before", async () => {
+    answers(() => failure(504), cluster(true, "true"));
+
+    await expect(sendWrite(both)).resolves.toEqual({ state: "unknown", message: "message of 504", read: true });
   });
 });

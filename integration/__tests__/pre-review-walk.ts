@@ -152,6 +152,7 @@ import {
   openMachinePoolsPage,
 } from "./machine-pools-page";
 import { MACHINES_PAGE, machineRows, machinesAddress, openMachinesPage } from "./machines-page";
+import { RESUME_TEXT } from "./pause-checks";
 import {
   PROVIDER_DRAWER,
   PROVIDERS_LIST,
@@ -2355,7 +2356,8 @@ const SCALE_CONTROL = `[data-testid="${SCALE_BUTTON}"]`;
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
 // `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
-// of the tables of the details of a Cluster, which Tab reaches and the arrow keys scroll, and the element
+// of the tables of the details of a Cluster, which Tab reaches and the arrow keys scroll, and the button Resume at the
+// line of its pause, which opens a confirmation and says so by no `data-capi-opens` (SPEC-0019), and the element
 // of the tree, one stop, whose focus the row of its active node draws; on the page of the Machines the button of the
 // name of each row, the link of its Cluster and the chips of the filter by Cluster (SPEC-0008, "Keyboard and focus") and
 // of that by owner (SPEC-0009, P10), of that by a health check and of that by a drain rule (SPEC-0013, P8), and in the
@@ -2393,10 +2395,10 @@ export function keyboardControlsOf(entry: Entry): string {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
-      return `button[data-capi-opens], ${CLUSTER_TABLE_BOXES}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${EVENTS_BUTTONS}`;
     case "host-details":
     case "node-details":
-      return `button[data-capi-opens], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":

@@ -61,6 +61,7 @@ import { CLUSTERS_PERMISSION } from "../../common/views/cluster-view";
 import { poolsWithoutMachinesOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
+import { treePauseInputOf } from "../../common/views/pause-reads";
 import { readOnceAt, treeNotices } from "../../common/views/read-state";
 import { parseNodeAddress, parseTreeCluster } from "../../common/views/tree-address";
 import { COLUMN_TITLES, objectText, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
@@ -123,6 +124,7 @@ import type { Time } from "../../common/views/cluster-cells";
 import type { ClusterTree, NodeStatus, TreeIndex, TreeNode, TreeOutcome } from "../../common/views/cluster-tree";
 import type { ClusterViewState } from "../../common/views/cluster-view";
 import type { NodeDetails } from "../../common/views/node-details";
+import type { PauseSource } from "../../common/views/pause";
 import type { Notice } from "../../common/views/read-state";
 import type { NodeAddress } from "../../common/views/tree-address";
 import type {
@@ -1154,6 +1156,16 @@ const TreeContent = observer((props: TreeContentProps) => {
       }),
     );
 
+  // The same reads for the pause of the Cluster, again at each call: an open confirmation calls it later (SPEC-0019).
+  // The drawer that gives it is drawn once the first loads have ended, and they do not begin again.
+  const pause: PauseSource = () => {
+    const { index: indexNow, outcome: outcomeNow } = builds.treeOf(read.clusters(), read.objects(), namespace, name);
+    const statusesNow =
+      outcomeNow.state === "found" ? evaluateTree(outcomeNow.tree, indexNow, Date.now(), memo) : new Map();
+
+    return treePauseInputOf(outcomeNow, statusesNow, indexNow.context);
+  };
+
   return (
     <>
       {notices.length === 0 ? null : (
@@ -1209,6 +1221,7 @@ const TreeContent = observer((props: TreeContentProps) => {
           host={host}
           links={links}
           openNode={selectNode}
+          pause={pause}
           close={closeDetails}
         />
       )}

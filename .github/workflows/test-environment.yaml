@@ -67,6 +67,9 @@ on:
       - integration/__tests__/machines-page.ts
       - integration/__tests__/machines-real.tests.ts
       - integration/__tests__/overview-real.tests.ts
+      - integration/__tests__/pause-checks.ts
+      - integration/__tests__/pause-real-steps.ts
+      - integration/__tests__/pause-steps.ts
       - integration/__tests__/pre-review-real.tests.ts
       - integration/__tests__/pre-review-walk.ts
       - integration/__tests__/providers-page.ts

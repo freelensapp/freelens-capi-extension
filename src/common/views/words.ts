@@ -318,6 +318,94 @@ export const SCALE_WORDS = {
     `The cluster has the number: ${of} ${count === 1 ? "is" : "are"} asked for ${kind} ${name}.`,
 } as const;
 
+// The words of Pause and Resume of a Cluster, of their confirmation and of the row "Paused objects" (SPEC-0019, "What the
+// confirmation says", "After the write"; DESIGN.md, "Actions"). `names` is a list as the views write it, "Machine md-1-abc,
+// MachineDeployment md-0"; `kinds` the same with no name.
+export const PAUSE_ACTION_WORDS = {
+  // The two actions: in the toolbar of the drawer, at the line that says how the Cluster is paused, and as titles.
+  pauseTooltip: "Pause this Cluster",
+  resumeTooltip: "Resume this Cluster",
+  resumeText: "Resume",
+  // Not a member `resume`, which would read as a method that writes (SPEC-0018, G8).
+  confirmPause: "Pause",
+  confirmResume: "Resume",
+  pauseTitle: (name: string) => `Pause Cluster ${name}`,
+  resumeTitle: (name: string) => `Resume Cluster ${name}`,
+  // The two fields as the confirmation names them.
+  fieldLabel: "spec.paused",
+  annotationLabel: "metadata.annotations[cluster.x-k8s.io/paused]",
+  // The states of the confirmation that are of these actions.
+  gone: "The Cluster is not there any more.",
+  notRead: "The Cluster could not be read.",
+  changed: "The pause changed while you were here.",
+  showNow: "Show it as it is now",
+  pausedAlready: "This Cluster is paused already.",
+  notPausedAnyMore: "This Cluster is not paused any more.",
+  // Pause: what happens then, and what is not undone.
+  pauseStops:
+    "Cluster API stops working on this Cluster: no machine is created, replaced, repaired or deleted, and no upgrade goes on.",
+  pauseRuns: "The workload cluster, and what runs on it, keeps running.",
+  pauseWaits: "What is asked meanwhile, a deletion too, waits, and starts at the resume.",
+  stoppedHalfway: (activities: string) => `Stopped halfway: ${activities}.`,
+  machinesToo: "The Cluster alone is paused: this stops its machines too.",
+  deletionStops:
+    "Its deletion stops where it is, and goes on at the resume. What was already asked of the infrastructure goes on. The deletion is not cancelled, and nothing can cancel it.",
+  providers: "What a provider runs stops only if the provider honours the pause. The details say which objects do.",
+  addOns: "Its ClusterResourceSets go on applying.",
+  defaults: "The API server may also fill in defaults of its class that this Cluster does not have yet.",
+  token:
+    "A Machine that is still starting may never join: its token lasts 15 minutes by default, and nobody renews it.",
+  // Resume: what comes first.
+  move: (machines: string) =>
+    `clusterctl set this pause, as it does while it moves a Cluster to another management cluster. If a move is running, do not resume here: clusterctl resumes the Cluster by itself at its end. If a move stopped halfway, resume only in the management cluster where the Cluster is to stay, and only when all its Machines are there: ${machines} Resumed in both places, or with Machines missing, controllers can create and delete machines that are in use.`,
+  moveMachines: (count: number) => `${count} ${count === 1 ? "is" : "are"} here now.`,
+  moveMachinesNotRead: "its Machines could not be read here.",
+  deletionGoesOn: "This Cluster is being deleted: its deletion goes on at once, and takes its machines.",
+  // Resume: what happens then.
+  resumeStarts: "Cluster API works on this Cluster again. What waited starts at once, all together.",
+  topologyAgain:
+    "The topology of the Cluster works again. Its machines were not paused: the annotation does not stop them.",
+  clusterAgain: "Cluster API works on the Cluster object again. Its machines were not paused.",
+  claimsToo: "Its claims of IP addresses go on too.",
+  beingDeleted: (names: string) => `Being deleted: ${names}.`,
+  withMachines: (name: string, count: number) => `${name}, with its ${count === 1 ? "Machine" : `${count} Machines`}`,
+  goesOn: (activities: string) => `Goes on from where it stopped: ${activities}.`,
+  changedMeanwhile: (names: string) => `Changed meanwhile: ${names}.`,
+  changeNotKnown: (kinds: string) => `These do not say whether they changed: ${kinds}.`,
+  remediation: (names: string) => `Marked for remediation: ${names}.`,
+  rolloutDate: (names: string) => `Its date for a rollout has passed: ${names}.`,
+  notReadHere: (kinds: string) => `Not read here: ${kinds}. What waits there is not listed.`,
+  treeReadsMore: "The tree reads more.",
+  nothingWaits: "Nothing read here says that it waits. Other work can still start.",
+  topologyMore: "The topology may change more: what changed in the Cluster or in its class is not listed here.",
+  healthChecks:
+    "A health check counts the time spent paused: a Machine that was unhealthy for longer than its limit is replaced at once.",
+  stillPausedAfter: (names: string) => `Still paused after this, by their own annotation: ${names}.`,
+  resumeNotUndone: "A new pause stops what has started where it is, and brings nothing back.",
+  // More than five names of a kind.
+  more: (count: number) => `and ${count} more`,
+  // Who else writes the field (G3). A pause is no number.
+  othersTitle: "Who else writes",
+  canWriteAgain: (manager: string) => `${manager} wrote this field last, and can write it again.`,
+  setBy: (manager: string) => `Set by ${manager}.`,
+  setAgain: "It can set it again.",
+  // The kinds that the list and the details of the host do not read of a Cluster.
+  notReadInTheList: ["bootstrap configs", "infrastructure machines", "IPAddressClaims"],
+  // The notification (G7).
+  pauseAccepted: (name: string) => `Asked to pause Cluster ${name}. Its details say which objects have stopped.`,
+  resumeAccepted: (name: string) => `Asked to resume Cluster ${name}.`,
+  pauseAcceptedLate: (name: string) => `Cluster ${name} is paused.`,
+  resumeAcceptedLate: (name: string) => `Cluster ${name} is not paused any more.`,
+  // The row of the section Status (P6).
+  row: "Paused objects",
+  sayPaused: (said: number, all: number) => `${said} of ${all} say that they are paused.`,
+  notYet: (names: string) => `Not yet: ${names}.`,
+  doNotSay: (count: number, names: string) => `${count} ${count === 1 ? "does" : "do"} not say: ${names}.`,
+  stillSay: (said: number, all: number, names: string) => `${said} of ${all} still say that they are paused: ${names}.`,
+  treeCounts: "The tree counts every object.",
+  notCounted: (kinds: string) => `Not counted: ${kinds}, which could not be read.`,
+} as const;
+
 // The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
 // its class was not read, next to those of a class below; the versions that the class allows; the headline of an
 // upgrade that the model does not report, and an empty plan; the step and the concurrency; what a part says of its

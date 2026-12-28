@@ -308,7 +308,10 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   the source of its tone, and, for a Cluster, how many of its MachinePools
   are of unknown health; the activities, each with its state, its start, its
   duration, its tone and what the project writes of it, such as the stage of
-  a deletion or the form of a pause; each cause of freshness and when it
+  a deletion or the form of a pause, whose line ends with the button "Resume";
+  for a Cluster, how many of its objects say that they are paused, in the row
+  "Paused objects" ("Pausing and resuming a Cluster"); each cause of freshness
+  and when it
   began; the summary, with its message nested and the objects it names, as
   "Between the objects of a Cluster" shows them; the issues; the notes of the
   model; the phase; the parts of the object, each with its own status; and
@@ -3197,9 +3200,10 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 An action writes to the management cluster, after a confirmation that lists what
 it writes. The rules are G1 to G12 of
 [SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md), and bind the actions
-of every later spec. The first is "Scale", for a MachineDeployment, a MachineSet
-and a MachinePool. What follows is what the confirmation takes, and a part, a
-state or a box that an action does not give is not there.
+of every later spec. The first are "Scale", for a MachineDeployment, a
+MachineSet and a MachinePool, and "Pause" and "Resume", for a Cluster. What
+follows is what the confirmation takes, and a part, a state or a box that an
+action does not give is not there.
 
 - **Where an action is** (G11): at the field that it writes, in the details of
   the object, as a button of the extension; an action on the object as a whole is
@@ -3392,6 +3396,105 @@ own way:
   not say whether the Cluster default/demo is there now. Send again to look once
   more." The errors of a refusal go to their fields, and the lines of the state
   are those that no field shows.
+
+### Pausing and resuming a Cluster
+
+The rules are P1 to P6 of [SPEC-0019](../specs/SPEC-0019-pause-and-resume.md).
+Every word is in `PAUSE_ACTION_WORDS` of `src/common/views/words.ts`; the names
+and the numbers below are those of an example.
+
+- **In the toolbar** of the drawer of a Cluster, from its list and at the root
+  of its tree: the icon `pause`, "Pause this Cluster", while `spec.paused` is
+  not `true`, and the icon `play_arrow`, "Resume this Cluster", while the field
+  is `true` or the annotation `cluster.x-k8s.io/paused` is there, whatever its
+  value. So both are there under the annotation alone, which leaves the machines
+  running, and one in every other state. Each is an icon of the host inside a
+  button of the extension, `ToolbarIcon` of
+  `src/renderer/details/toolbar-icon.tsx`, with the size and the color of the
+  other icons there, and the tooltip of each is its accessible name. When the
+  icon that had the focus goes and the other takes its place, the other takes
+  the focus: an interactive icon of the host did not keep it there. Neither is
+  there while the Cluster is loading or was not read. The drawer of another
+  kind, or of another node of the tree, has an empty toolbar.
+- **At the line that says how the Cluster is paused**, the text button "Resume",
+  also in the panel in the details of the host. That panel has no Pause: its
+  toolbar is of the host.
+- **A Cluster that is being deleted keeps both**: only the pause holds a
+  deletion.
+- **What a Resume rests on** is two forms and not one value, and a Pause rests
+  on the field. The confirmation keeps the text and the writes that it showed
+  first; while the forms of now differ from those, its state is "Changed", with
+  "The pause changed while you were here." and the button "Show it as it is
+  now", which takes the plan of now. When nothing is left to do it reads "This
+  Cluster is paused already." or "This Cluster is not paused any more.", with no
+  button. When the API server found other forms than the store has, it reads
+  "Changed" with no button until the store has them.
+- **Who else writes** is the title of the part on the managers, since a pause is
+  no number. A Pause says "<manager> wrote this field last, and can write it
+  again."; a Resume says "Set by <manager>.", with "It can set it again." when
+  G3 names that manager.
+- **A Cluster that went or was not read** while the confirmation was open turns
+  the button off: "The Cluster is not there any more." or "The Cluster could not
+  be read."
+- **The name is typed** for a Resume when `clusterctl` set the field, or when
+  the Cluster is being deleted, and never for a Pause: it takes nothing away,
+  and one click ends it.
+
+"Pause Cluster md" says:
+
+| When                                                             | Its words                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Always                                                           | "Cluster API stops working on this Cluster: no machine is created, replaced, repaired or deleted, and no upgrade goes on.", "The workload cluster, and what runs on it, keeps running." and "What is asked meanwhile, a deletion too, waits, and starts at the resume." |
+| It has activities in progress, other than Deleting               | "Stopped halfway: Upgrading, Scaling up."                                                                                                                                                                                                                               |
+| The annotation alone is there                                    | "The Cluster alone is paused: this stops its machines too."                                                                                                                                                                                                             |
+| It is being deleted                                              | "Its deletion stops where it is, and goes on at the resume. What was already asked of the infrastructure goes on. The deletion is not cancelled, and nothing can cancel it."                                                                                            |
+| An object of a provider is among those read                      | "What a provider runs stops only if the provider honours the pause. The details say which objects do."                                                                                                                                                                  |
+| It has a ClusterResourceSet                                      | "Its ClusterResourceSets go on applying."                                                                                                                                                                                                                               |
+| It has a topology                                                | "The API server may also fill in defaults of its class that this Cluster does not have yet."                                                                                                                                                                            |
+| Not undone, while a Machine with a KubeadmConfig is Provisioning | "A Machine that is still starting may never join: its token lasts 15 minutes by default, and nobody renews it."                                                                                                                                                         |
+
+"Resume Cluster md" says, its two warnings first:
+
+| When                                                              | Its words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clusterctl` set the field                                        | "clusterctl set this pause, as it does while it moves a Cluster to another management cluster. If a move is running, do not resume here: clusterctl resumes the Cluster by itself at its end. If a move stopped halfway, resume only in the management cluster where the Cluster is to stay, and only when all its Machines are there: 3 are here now. Resumed in both places, or with Machines missing, controllers can create and delete machines that are in use."; when they were not read, "its Machines could not be read here." in the place of the number |
+| It is being deleted                                               | "This Cluster is being deleted: its deletion goes on at once, and takes its machines."                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| The field is there                                                | "Cluster API works on this Cluster again. What waited starts at once, all together."                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The annotation alone is there                                     | "The topology of the Cluster works again. Its machines were not paused: the annotation does not stop them.", or, with no topology, "Cluster API works on the Cluster object again. Its machines were not paused."; with an IPAddressClaim, "Its claims of IP addresses go on too."                                                                                                                                                                                                                                                                                |
+| What waits, of what the view reads                                | "Being deleted: Machine md-1-abc, MachineDeployment md-0, with its 3 Machines.", "Goes on from where it stopped: Upgrading, Rolling out.", "Changed meanwhile: MachineDeployment md-0.", "Marked for remediation: Machine md-0-abc.", "Its date for a rollout has passed: MachineDeployment md-0."                                                                                                                                                                                                                                                                |
+| What the view cannot tell                                         | "These do not say whether they changed: <kinds>.", "Not read here: bootstrap configs, infrastructure machines, IPAddressClaims. What waits there is not listed.", and outside the tree "The tree reads more."                                                                                                                                                                                                                                                                                                                                                     |
+| No line on what waits holds, and the Cluster is not being deleted | "Nothing read here says that it waits. Other work can still start.", and never that nothing waits                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| It has a topology                                                 | "The topology may change more: what changed in the Cluster or in its class is not listed here.", and the line of Pause on the defaults                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| It has a MachineHealthCheck, and the field is there               | "A health check counts the time spent paused: a Machine that was unhealthy for longer than its limit is replaced at once."                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Objects of it have their own annotation                           | "Still paused after this, by their own annotation: Machine md-0-def."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Not undone, always                                                | "A new pause stops what has started where it is, and brings nothing back."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+More than five names of a kind end in "and 3 more". What waits is listed only
+while the field is there: the annotation alone does not stop the machines, so
+what they do never stopped. For the same reason a Pause over the annotation
+alone names no activity that stops halfway: the conditions of the Cluster are
+those of when the annotation was set, and do not say what goes on now.
+
+The notification says "Asked to pause Cluster md. Its details say which objects
+have stopped." or "Asked to resume Cluster md."; for an answer that came late,
+"Cluster md is paused." or "Cluster md is not paused any more."
+
+**The row "Paused objects"** follows the activities in the section Status of a
+Cluster, while `spec.paused` is `true`, and after it while an object still says
+that it is paused and nothing asks it. An object counts as paused when its own
+condition `Paused` says it, and never because it was asked. There is no row
+under the annotation of the Cluster alone.
+
+| When                            | Its words                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| While the field is there        | "9 of 11 say that they are paused.", and "Not yet: Machine md-cp-1, Machine md-cp-2." |
+| Some have no condition `Paused` | "2 do not say: DevCluster md, DevMachine md-1.", which are in neither number          |
+| After the resume                | "2 of 11 still say that they are paused: Machine md-cp-1, Machine md-cp-2."           |
+| A kind could not be read        | "Not counted: MachinePools, which could not be read."                                 |
+| Outside the tree                | "The tree counts every object."                                                       |
+
+While the field is there and a kind that it counts is loading, the row shows that
+it loads.
 
 ## What the details never show
 

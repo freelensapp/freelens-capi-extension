@@ -401,6 +401,7 @@ src/
                                  #   SPEC-0016); how the drawers close and give the focus back, in one module
                                  #   (drawer-focus.ts); and the events of the object of a drawer, its last section and
                                  #   the line of its newest Warning (events-section.tsx; SPEC-0017, P1, P4)
+                                 #   The icon of an action in the toolbar of a drawer (toolbar-icon.tsx; SPEC-0019, P2)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
@@ -498,8 +499,11 @@ src/
                                  #   P8, P16), the certificates of a control plane Machine in certificates.ts
                                  #   (SPEC-0008, P5), who wrote an object that holds a kubeadm configuration in
                                  #   managed-fields.ts (SPEC-0011, P4), with who wrote the replicas last (SPEC-0018,
-                                 #   G3), whether an object may be scaled, what that writes and what its confirmation says in
-                                 #   scaling.ts (SPEC-0018, P1 to P8), the section Topology of a Cluster with the
+                                 #   G3) and the fields of a pause (SPEC-0019, P5), whether an object may be scaled, what
+                                 #   that writes and what its confirmation says in scaling.ts (SPEC-0018, P1 to P8), the
+                                 #   pause of a Cluster, what offers it, its requests and its words in pause.ts, over what
+                                 #   each view reads of it in pause-reads.ts (SPEC-0019), the section Topology of a
+                                 #   Cluster with the
                                  #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
                                  #   MachineDeployment, a MachineSet, a KubeadmControlPlane and a ClusterClass share in
@@ -1694,7 +1698,10 @@ address.
   `src/renderer/details/machine-set-details-drawer.tsx`, `src/renderer/details/machine-pool-details-drawer.tsx`,
   `src/renderer/details/cluster-class-details-drawer.tsx`), in one frame, `DetailsDrawer` of
   `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as "MachineSet: <name>", the error
-  boundary keyed by the address, the words of a value that names no object, and the focus given back. The drawers of the
+  boundary keyed by the address, the words of a value that names no object, the focus given back, and the property
+  `toolbar`, for the actions on the whole object (SPEC-0018, G11), which only the drawers of a Cluster fill, with
+  `PauseToolbar` of `src/renderer/details/pause-button.tsx` inside an error boundary of its own (SPEC-0019, P2).
+  The drawers of the
   MachineDeployments, of the MachineSets, of the MachineHealthChecks, of the MachineDrainRules and of the
   ClusterResourceSets are one, `ReplicaDetailsDrawer` of `src/renderer/details/replica-details-drawer.tsx`, which takes
   the kind, and hold the view of one object of theirs (SPEC-0009, P7; SPEC-0013, P6, P10; SPEC-0014, P4), that of the
@@ -1804,8 +1811,13 @@ address.
   configuration in the names of their fields, so `ManagedFieldsRow` says who wrote such an object and never the
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
   holds every view to that one row (SPEC-0011, P4). The confirmation of a scaling names the last manager of
-  `spec.replicas`, by `lastManagerOfReplicas` of the same module, from which no other key of `managedFields` leaves
-  (SPEC-0018, G3).
+  `spec.replicas`, by `lastManagerOfReplicas` of the same module, and that of a pause who wrote `spec.paused` or the
+  annotation, by `managersOfPause`: each follows the keys of its field alone, and no other key of `managedFields` leaves
+  that module (SPEC-0018, G3; SPEC-0019, P5).
+- An action that rests on more than one value gives its plan a `basis`, those values as text, and `changed`, what the
+  confirmation says when they are no longer those shown; what the view knows is a function that reads the stores again,
+  as `PauseSource`, never the value of an old render. No view says that an object is paused because it was asked: the
+  `PauseWord` of the model says both apart (SPEC-0019, P4, P6).
 - The Members of a KubeadmControlPlane (SPEC-0011, P10) are `MembersView` of
   `src/renderer/details/control-plane-members.tsx`, over `src/common/views/control-plane-members.ts`: the Machines that
   the control plane controls, by their owner references, each with the result of the status model and the cells of the

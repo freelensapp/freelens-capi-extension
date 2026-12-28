@@ -400,7 +400,8 @@ export interface ToneSource {
 }
 
 // The form that pauses a Cluster (SPEC-0003, P19; SPEC-0001, R4.56 to R4.58): `spec.paused`, which reaches the Cluster
-// and every object of it, the annotation, which reaches the Cluster alone, or both.
+// and every object of it whose controller honours it, the annotation, which reaches the Cluster, its topology and its
+// claims of IP addresses (SPEC-0019, F2), or both.
 export type PauseForm = "spec.paused" | "annotation" | "both";
 
 export const PAUSED_ANNOTATION = "cluster.x-k8s.io/paused";

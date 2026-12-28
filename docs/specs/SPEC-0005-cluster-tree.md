@@ -4326,3 +4326,11 @@ the tree, the row Desired of the node of a MachineDeployment, of a MachineSet or
 of a MachinePool ends with the button Scale, as in the page of its kind
 (SPEC-0018, P2). No cell of the tree has an action, and the toolbar of the drawer
 is as it was (SPEC-0018, G11).
+
+Amended by SPEC-0019, in its first pull request, for the drawer: its toolbar is
+no longer empty for the root of the tree, the Cluster, and for the root alone.
+It has the icons "Pause this Cluster" and "Resume this Cluster", as in the
+details from the list, and the section Status has the button "Resume" and the
+row "Paused objects", which counts there every object of the tree that the pause
+of the Cluster reaches (SPEC-0019, P2, P6). No cell of the tree has an action,
+and the drawer of any other node has none in its toolbar.

@@ -3121,3 +3121,19 @@ second, and reads `src/common/parsers/` too.
   webhook looks at it first: the message can be of the class before its last
   change. No health, activity, note or tone changes, and the mark
   Older generation stays as P8 has it.
+- Amended by SPEC-0019 on 2026-12-28, in its first pull request, for P19 and
+  "What it takes and returns": the result of an object has one member more,
+  `pause`, a `PauseWord` of `src/common/status/freshness.ts`. Its `asked` says
+  what asks the pause of the controllers of the object, as P19 reads it: its
+  Cluster, the object by its own annotation, both or none. Its `said` is the
+  condition `Paused`: `paused`, `not-paused`, or `nothing` when there is none.
+  Its `changed` says whether the spec changed since the controllers observed it:
+  `yes` for a `metadata.generation` over the generation observed, or for none
+  observed on a kind that Cluster API controls; `not-known` for none observed on
+  another, and for a generation that cannot be read; and always `no` for a
+  Cluster, whose generation the pause itself raises (SPEC-0019, F7). The
+  generation observed is the one that the freshness of the object reads: for a
+  kind of a provider with no `status.observedGeneration`, that of its summary
+  condition. The `observedGeneration` of the condition `Paused` is not read for
+  it: it goes on being refreshed while the object is paused (measured). No mark,
+  health, activity, note or tone changes.

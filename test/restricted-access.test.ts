@@ -225,7 +225,9 @@ describe("the cases of the restricted session", () => {
       join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
       "utf8",
     );
-    const cases = [...session.matchAll(/^ +"case (\d+)(, second part)?: /gm)];
+    // The case of the pause is one of `pause-steps.ts`, which the session registers with the others.
+    const steps = readFileSync(join(import.meta.dirname, "..", "integration", "__tests__", "pause-steps.ts"), "utf8");
+    const cases = [...`${session}\n${steps}`.matchAll(/^ +"case (\d+)(, second part)?: /gm)];
     const numbered = (second: boolean) =>
       cases
         .filter(([, , part]) => (part !== undefined) === second)

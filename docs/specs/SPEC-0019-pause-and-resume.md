@@ -450,8 +450,133 @@ Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Measured on 2026-12-28, for the first pull request, on the real project at
+`v1.15.1`, by hand and not from Freelens:
 
+- **A class that is not there** (F13): a PATCH of its Cluster, of a label and of
+  `spec.paused` alike, each sent as a dry run, is a 422 after 4 seconds, whose
+  cause is on `spec.topology.classRef`, with the reason `InternalError` and
+  "Internal error: ClusterClass <namespace>/<name> not found". So such a Cluster
+  can be neither paused nor resumed, and the message does not speak of the
+  pause.
+- **A deletion that waited** (F5) starts by itself at the resume. A Machine that
+  was deleted while its Cluster was paused was `Deleting` about a second after
+  the resume, and gone after about 4. A Cluster that was paused and then deleted
+  kept its phase `Provisioned` and all its Machines, none of them with a
+  deletion timestamp.
+- **What is refreshed while paused** (F7): the condition `Paused` alone had a
+  newer `observedGeneration`, and `status.observedGeneration` stayed behind
+  `metadata.generation`. So the first never tells that a change was carried out.
+- **A field that is not set** (F14) is tested with null: a `test` with `false`
+  fails on it, with the words of every failed `test`.
+
+Decided while implementing the first pull request, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **What the list and the panel count** ("After the write"): every object that
+  they read of the Cluster, each Machine and each MachineSet included, and not
+  only the parts that their sections show. The row and the confirmation so speak
+  of the same objects.
+- **The two warnings "First"** of a Resume are the first lines of "What happens
+  then": the confirmation has no part of its own for them.
+- **The title "Who else writes"** is the `othersTitle` of the plan (SPEC-0018),
+  since a pause is no number.
+- **An answer that found another form** than the one sent, before the store of
+  the view has it: "Changed" with no button, until the store follows and the
+  plan of now can be shown.
+- **A plan with nothing left to do** keeps writes that would change nothing,
+  which cannot be sent. By them the confirmation knows that a write with no
+  answer arrived, and says it as accepted, late, and not as "Changed".
+- **What the tree counts** ("After the write"): the row and the confirmation
+  leave out, beside the class, the templates, the ClusterResourceSets with their
+  bindings and the IPAddresses, and do not name them under "Not counted" or "Not
+  read here": no controller of theirs waits for the pause of a Cluster.
+- **While a kind is loading** the row "Paused objects" shows that it loads, but
+  after a resume, when there may be nothing to say, it waits without a word; and
+  the confirmation names that kind under "Not read here".
+- **"Nothing read here says that it waits"** is left out also when the Cluster
+  itself is being deleted, since its deletion waits. A MachineSet that goes with
+  its MachineDeployment is not named under "Changed meanwhile".
+- **"Not read here"** always names, in the list and in the panel, the bootstrap
+  configs, the infrastructure machines and the IPAddressClaims, which only the
+  tree reads.
+- **A `spec.paused` that is there with `false`** is part of the proof of a
+  Resume by the annotation, as it is, and counts as taken away in the read after
+  a write.
+- **With its class missing** a Cluster is offered both actions all the same: the
+  view does not foresee the refusal, and shows it whole.
+- **The focus** goes to the icon that takes the place of the one that had it.
+  Each icon is a button of the extension around the icon of the host,
+  `ToolbarIcon`: with the interactive icon of the host alone the other icon was
+  drawn and the focus did not go to it, in Freelens, though the unit cases saw
+  it go. When the text button "Resume" goes with the pause that it ended, no other
+  control takes its focus: the next Tab goes on from where the button stood, as
+  the walk of SPEC-0007 (F5) relies on, and the focus on the icon "Pause this
+  Cluster" would put the opposite action under the next Enter.
+- **The generation observed of a provider** (F7): a DevCluster, a DevMachine and
+  a KamajiControlPlane have no `status.observedGeneration`, but their condition
+  `Ready` or `Available` has one, which SPEC-0003 reads for their freshness.
+  `changed` reads it too, so that on the fixtures they say `no`, and `not-known`
+  is of an object with neither, or whose generation cannot be read. So the
+  DevMachine of the example in "What the confirmation says" is such an object only
+  before its controller has written its status.
+- **What goes with an owner that is being deleted**: a MachineSet that is being
+  deleted with its MachineDeployment is named with no number, so that a Machine
+  is counted once. A Machine that goes with its owner is named all the same under
+  "Still paused after this" when it has its own annotation.
+- **"Goes on from where it stopped"** is a line of the field, against its row in
+  "What the confirmation says": under the annotation alone the rollouts and the
+  scaling of the parts never stopped (F2), and the line before it says that the
+  machines were not paused. A Pause over the annotation alone does not say
+  "Stopped halfway" either, though what the machines do stops then: for the model
+  each activity of a paused Cluster is Blocked, those of the Cluster come from its
+  own conditions, which stopped with the annotation, and this line does not read
+  them from the parts. Its line "this stops its machines too" stands for it.
+- **"Leaves no `false` behind"** (P1) is true of what is written. A Resume by the
+  annotation leaves a `spec.paused` that was there with `false` as it was: it
+  pauses nothing.
+- **The words of the line that says how the Cluster is paused** (SPEC-0004, "The
+  details") follow F2 and F3 now: the field reaches every object "whose controller
+  honours it", and the annotation "the Cluster, its topology and its claims of IP
+  addresses, not its machines".
+- **The class after a move that stopped halfway** (F10): `clusterctl move` pauses
+  the ClusterClasses of the source too, by the annotation, after their Clusters
+  (`cmd/clusterctl/client/cluster/mover.go:356-365`; SPEC-0001, R4.96). A Resume of
+  the Cluster leaves its class paused, and once that class changes the topology
+  stops (`core/reconcilers/topology/cluster/cluster_controller.go:353`). The
+  confirmation does not say it: the class is of other Clusters too, and the list
+  may not read it. Its own details, and its node in the tree, say that it is
+  paused.
+- **The count of "Paused objects"** ends with a full stop also when all say it,
+  as the other lines of the row do.
+- **"Its date for a rollout has passed"** is said of a MachineDeployment and of a
+  KubeadmControlPlane alone.
+- **The name of a kind that was not read** is its plural, "MachinePools", when
+  the whole kind was not, and the kind, "KubeadmControlPlane", for the one object
+  that a reference names.
+- **A Cluster that went, or was not read**, while the confirmation is open: its
+  own words are said, and not "Changed", over the plan shown before. A Cluster
+  made again with the same name counts as gone, by its uid.
+- **Nothing left as the confirmation opens**, when the store moved between the
+  drawing of the icon and the click: the button is off, with the words of
+  "Changed" for nothing left, "This Cluster is paused already." or "This Cluster
+  is not paused any more."
+- **The confirmation has no row "Cluster"**: the object is the Cluster, which the
+  title names.
+- **The order of the tests** of a Resume by the field: that of the annotation, a
+  guard, comes before that of the field. Every one still comes before the change.
+- **The steps of the sessions**: R1 acts from the root of the tree, where every
+  kind is counted, and R2 from the list; R2 reads that the topology stopped from
+  the condition `TopologyReconciled`, `False` with the reason `Paused`; in D2 the
+  Cluster has another annotation when one is added while the PATCH is on its way,
+  since with none that case is left to the view ("The requests"); and the policy
+  of D5 names one Cluster alone, so that it cannot refuse the end of the steps.
+- **The property of the toolbar** is on the drawer of every kind (G11 of
+  SPEC-0018), and only those of a Cluster fill it: that of the list, and that of
+  the tree at its root.
+- **The walk of SPEC-0007** has no entry of its own for this confirmation, which
+  is the one of the scaling with other lines. The button "Resume" is among the
+  stops of Tab that it expects in the details of a Cluster.
 - **An annotation** is a `FieldPatch` here and an `AnnotationPatch` in SPEC-0021.
   Both stay: the pause is taken away alone and tests a second field, while a
   mark is set too, on an object that may have no annotations (SPEC-0018, "Notes
