@@ -5358,6 +5358,8 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   the page of the Clusters, presses "Delete this Cluster" and looks at the dialog at rest, with "What goes" and "What
   stays". It types nothing, never presses the confirming button, and closes the dialog with Escape. No request leaves for
   it but the access review, counted as above, and one GET of `/api/v1/nodes`, which writes nothing.
+- Amended by the same, for P10: a field to fill in, as that of the name in the dialog, has no text. The value of its row
+  is its name for a screen reader, and a field without one is an empty row.
 - Amended by the same, for P11: that icon, on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf`
   names it for the details of a Cluster and for the root of its tree.
 

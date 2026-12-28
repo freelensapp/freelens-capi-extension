@@ -53,11 +53,38 @@ function draw(rows: readonly HTMLElement[], head: readonly HTMLElement[] = cells
 const rowOf = (...cells: HTMLElement[]) => elementOf("TableRow", ...cells);
 const GOOD = ["Warning FailedCreate", "Created 1234567", "machine-controller", "1234567", "5m"];
 
-describe("the rows of the events that the walk reads in the details (P10)", () => {
-  afterEach(() => {
-    document.body.replaceChildren();
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe("the row of a field to fill in, in a confirmation (P10)", () => {
+  const field = (name?: string) => {
+    const input = document.createElement("input");
+
+    if (name !== undefined) input.setAttribute("aria-label", name);
+    document.body.append(elementOf("DrawerItem", elementOf("name", "Name"), elementOf("value", input)));
+  };
+
+  it("has the name of the field for a screen reader, and no text of its own", async () => {
+    field("Type demo to confirm");
+
+    const { rows, texts } = await readDetailsRows(ROOT);
+
+    expect(rows).toEqual([{ label: "Name", value: "Type demo to confirm" }]);
+    expect(texts).toEqual([{ where: "the row Name", text: "" }]);
+    expect(emptyRowProblems("here", rows)).toEqual([]);
   });
 
+  it("is a problem when the field has no name", async () => {
+    field();
+
+    expect(emptyRowProblems("here", (await readDetailsRows(ROOT)).rows)).toEqual([
+      "here: the row Name of the details has no value",
+    ]);
+  });
+});
+
+describe("the rows of the events that the walk reads in the details (P10)", () => {
   it("are read after the rows of the details, with no problem, the digits of a message and of a count among them", async () => {
     draw([rowOf(...cellsOf(GOOD))]);
 

@@ -640,7 +640,8 @@ export async function readHeaderParts(root: Locator): Promise<Box[][]> {
 // The section of the events, the one table of the details that it reads by its cells, gives the same for them: each as a
 // row by the title of its column, and the boxes of the cells of a row, with those of its head. Two of its cells are not
 // read for raw digits, the message, which is the text of the writer of the event, and the count, a number of times
-// (SPEC-0007, "Notes and deviations").
+// (SPEC-0007, "Notes and deviations"). A field to fill in, as that of the name in a confirmation, has no text: its row
+// has its name for a screen reader, and is empty without one.
 export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow[]; boxes: Box[][]; texts: Text[] }> {
   return root.evaluate((element, eventsSection) => {
     const items = [...element.querySelectorAll(".DrawerItem")].filter(
@@ -650,6 +651,12 @@ export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow
       const { left, top, right, bottom } = of.getBoundingClientRect();
 
       return { name, left, top, right, bottom };
+    };
+    const valueOf = (item: Element): string => {
+      const value = item.querySelector(":scope > .value");
+      const text = (value?.textContent ?? "").trim();
+
+      return text === "" ? (value?.querySelector("input, textarea")?.getAttribute("aria-label") ?? "") : text;
     };
     // The cells of the head of the table of the events and of each of its rows, by the title of their column.
     const cellsOf = (row: Element) => [...row.querySelectorAll(":scope > .TableCell")];
@@ -668,7 +675,7 @@ export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow
       rows: [
         ...items.map((item) => ({
           label: (item.querySelector(":scope > .name")?.textContent ?? "").trim(),
-          value: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
+          value: valueOf(item),
         })),
         ...events.flat().map(({ label, value }) => ({ label, value })),
       ],
