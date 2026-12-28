@@ -564,6 +564,12 @@ a group, at v2.2.0:
   (freelens:packages/core/src/renderer/routes/sibling-tabs.injectable.ts:18-23),
   so a group is one tab, active while one of its pages is open, and the pages of
   a group are not among the tabs: they are in the sidebar, under their group;
+- the host draws the tabs over a page when the first entry registered with that
+  page as its target stands under another
+  (freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:91-106).
+  The page of the Clusters is the target of two entries, its own and the root
+  one, so the root entry is registered last: before that, the page of the
+  Clusters was the only one with no tabs;
 - a click on a tab opens the target of its entry
   (freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:80-86),
   and does nothing when the entry has none. So the target of each group is the
@@ -1495,11 +1501,12 @@ milestone:
   controller, or the reverse. For a control plane with no Machine, as one of
   Kamaji, "0 Machines" opens a list with no row, where it opened the workers.
   The link of the workers keeps its count and its list, since several objects
-  control the workers. The tooltip of each says what opens, and its accessible
-  name says it after the words that the link shows, as "3 Machines: Open the
-  Machines of ...", so that the count is in the name too: "Open the Machines of <Kind> <name>", or "Open the Machines of Cluster
-  <name>, those of its control plane included", and "those of its workers
-  included" for the link of the control plane that opens the Cluster.
+  control the workers. The tooltip of each says what opens: "Open the Machines
+  of <Kind> <name>", or "Open the Machines of Cluster <name>, those of its
+  control plane included", and "those of its workers included" for the link of
+  the control plane that opens the Cluster. The accessible name of each is the
+  words that the link shows and then its tooltip, as "3 Machines: Open the
+  Machines of ...", so that the count is in the name too.
 - **What those buttons say that they open.** The attribute `data-capi-opens`
   of a button of the details (SPEC-0007, P10) gains two words beside
   `cluster`, `node`, `tree` and `page`, which SPEC-0007 lists and "Changes to

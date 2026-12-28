@@ -813,7 +813,9 @@ function ReasonsView({
           </TableHead>
           {shown.map((group) => (
             <TableRow key={group.id} onClick={() => open(group)} data-testid="capi-overview-why-row">
-              <TableCell className={styles.kind}>{group.kind}</TableCell>
+              <TableCell className={styles.kind}>
+                <Words text={group.kind} tooltip={undefined} testId="capi-overview-why-kind" />
+              </TableCell>
               <TableCell className={styles.health}>
                 <MarkView mark={{ word: group.group.words, tone: toneOfToken(group.group.token) }} />
               </TableCell>
@@ -961,9 +963,13 @@ function ChangesView({
               </TableCell>
               <TableCell className={styles.since}>
                 {row.since === undefined ? (
-                  "No start written"
+                  <Words text="No start written" tooltip={undefined} testId="capi-overview-change-since" />
                 ) : row.since.state === "written" ? (
-                  <LocaleDate date={row.since.text} />
+                  <Words
+                    text={<LocaleDate date={row.since.text} />}
+                    tooltip={undefined}
+                    testId="capi-overview-change-since"
+                  />
                 ) : (
                   // A start that the parser reads as Unavailable (DESIGN.md, "Time and duration"; SPEC-0003, P30).
                   <WithTooltip
@@ -1104,19 +1110,19 @@ function ProvidersView({
                   </button>
                 </TableCell>
                 <TableCell className={styles.type}>
-                  <Words {...typeWords(row)} />
+                  <Words {...typeWords(row)} testId="capi-overview-provider-type" />
                 </TableCell>
                 <TableCell className={styles.version}>
-                  <Words {...versionWords(row)} />
+                  <Words {...versionWords(row)} testId="capi-overview-provider-version" />
                 </TableCell>
                 <TableCell className={styles.namespace}>
-                  <Words {...namespaceWords(row)} />
+                  <Words {...namespaceWords(row)} testId="capi-overview-provider-namespace" />
                 </TableCell>
                 <TableCell className={styles.number}>
-                  <Words {...kindsWords(row)} />
+                  <Words {...kindsWords(row)} testId="capi-overview-provider-kinds" />
                 </TableCell>
                 <TableCell className={styles.contract}>
-                  <Words {...contractWords(row)} />
+                  <Words {...contractWords(row)} testId="capi-overview-provider-contract" />
                 </TableCell>
                 <TableCell className={styles.controller}>
                   <ControllerView row={row} testId="capi-overview-controller" />

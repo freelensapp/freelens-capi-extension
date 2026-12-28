@@ -354,8 +354,16 @@ export default class CapiRenderer extends Renderer.LensExtension {
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so that
   // the page says why a cluster has none (SPEC-0004, P4), and under it the entries of `SIDEBAR_ENTRIES`, text only: the
-  // pages that are opened every day and the groups, each group followed by its pages (SPEC-0008, P10; H8).
+  // pages that are opened every day and the groups, each group followed by its pages (SPEC-0008, P10; H8). The root
+  // entry comes last, and the sidebar shows no trace of it: the host draws the strip of tabs over a page when the first
+  // entry of this list with that page as its target stands under another, and the page of the Clusters is the target of
+  // the root entry too (freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:91-106,
+  // at v2.2.0).
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
+    ...SIDEBAR_ENTRIES.flatMap((entry) => [
+      menuOf(entry, ROOT_MENU),
+      ...(entry.pages ?? []).map((page) => menuOf(page, entry.id)),
+    ]),
     {
       id: ROOT_MENU,
       title: "Cluster API",
@@ -364,10 +372,6 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Icon: ClusterApiIcon,
       },
     },
-    ...SIDEBAR_ENTRIES.flatMap((entry) => [
-      menuOf(entry, ROOT_MENU),
-      ...(entry.pages ?? []).map((page) => menuOf(page, entry.id)),
-    ]),
   ];
 
   // The models of Cluster, of Machine, of MachineDeployment, of MachineSet, of MachinePool, of KubeadmControlPlane, of

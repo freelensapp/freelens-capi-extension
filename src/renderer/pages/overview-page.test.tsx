@@ -995,6 +995,31 @@ describe("the doors of the details over the overview (P11; SPEC-0010, The page a
   });
 });
 
+describe("the cells of the tables of the parts (P8, P9, P10)", () => {
+  it("draw words that can be cut in the badge of the host, which ends them with an ellipsis and shows them whole in its tooltip: the kind in Why, the start in What is changing, and the type, the version, the namespace, the kinds and the contract of a provider", async () => {
+    await opened(["remediation", "rolling-out"], param("all"));
+    await runSlices();
+
+    const cellsOf = (row: string, cells: readonly string[]) => {
+      for (const each of screen.getAllByTestId(row)) {
+        // The badge shows its own words in its tooltip where it is given none
+        // (freelens:packages/core/src/renderer/components/with-tooltip/with-tooltip.tsx:22-30, at v2.2.0).
+        for (const cell of cells) expect(within(each).getByTestId(cell).textContent, cell).not.toBe("");
+      }
+    };
+
+    cellsOf("capi-overview-why-row", ["capi-overview-why-kind"]);
+    cellsOf("capi-overview-change", ["capi-overview-change-since"]);
+    cellsOf("capi-overview-provider", [
+      "capi-overview-provider-type",
+      "capi-overview-provider-version",
+      "capi-overview-provider-namespace",
+      "capi-overview-provider-kinds",
+      "capi-overview-provider-contract",
+    ]);
+  });
+});
+
 describe("a row of What is changing (P9, P11)", () => {
   it("says N/A in Since for a start that is not valid, with the tooltip that the project wrote a time that is not valid", async () => {
     const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);

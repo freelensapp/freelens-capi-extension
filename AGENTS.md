@@ -593,31 +593,27 @@ e2e/environment/pins.json        # Versions and digests of what the scripts of t
 e2e/scripts/                     # The scripts of the test environment, run by Node as they are
 ```
 
-The extension registers the page of the Clusters of SPEC-0004, with its
-sidebar entry, the panel of the Clusters in the details of the host, the page
-of the tree of a Cluster of SPEC-0005, with no entry of its own, the overview
-of SPEC-0006, the first child of the root entry, the page of the Machines
-of SPEC-0008, its third child, with the panel of the Machines in the details of
-the host, the pages of the MachineDeployments and of the MachineSets of
-SPEC-0009, its children with the orders 40 and 50, with the panel of each in the
-details of the host, the page of the MachinePools of SPEC-0010, its child with
-the order 60, with the panel of the MachinePools in the details of the host, the
-page of the control planes of SPEC-0011, its child with the order 70, with the
-panel of the KubeadmControlPlanes in the details of the host, the page of the
-ClusterClasses of SPEC-0012, its child with the order 80, with the panel of the
-ClusterClasses in the details of the host, the page of the health checks of
-SPEC-0013, its child with the order 90, with the panel of the
+The extension registers the page of the Clusters of SPEC-0004, with its sidebar
+entry, the panel of the Clusters in the details of the host, the page of the
+tree of a Cluster of SPEC-0005, with no entry of its own, the overview of
+SPEC-0006, the page of the Machines of SPEC-0008, with the panel of the Machines
+in the details of the host, the pages of the MachineDeployments and of the
+MachineSets of SPEC-0009, with the panel of each in the details of the host, the
+page of the MachinePools of SPEC-0010, with the panel of the MachinePools in the
+details of the host, the page of the control planes of SPEC-0011, with the panel
+of the KubeadmControlPlanes in the details of the host, the page of the
+ClusterClasses of SPEC-0012, with the panel of the ClusterClasses in the details
+of the host, the page of the health checks of SPEC-0013, with the panel of the
 MachineHealthChecks in the details of the host, the page of the drain rules of
-SPEC-0013, its child with the order 100, with the panel of the
-MachineDrainRules in the details of the host, the page of the
-ClusterResourceSets of SPEC-0014, its child with the order 110, with the panel
-of the ClusterResourceSets in the details of the host, the page of the IP
-addresses of SPEC-0015, its child with the order 120, with the panels of the
-IPAddressClaims and of the IPAddresses in the details of the host, the page of
-the runtime extensions of SPEC-0015, its child with the order 130, with the
+SPEC-0013, with the panel of the MachineDrainRules in the details of the host,
+the page of the ClusterResourceSets of SPEC-0014, with the panel of the
+ClusterResourceSets in the details of the host, the page of the IP addresses of
+SPEC-0015, with the panels of the IPAddressClaims and of the IPAddresses in the
+details of the host, the page of the runtime extensions of SPEC-0015, with the
 panel of the ExtensionConfigs in the details of the host, and the page of the
-providers of SPEC-0016, its last child, with the order 140 and no panel; each
-feature adds its files with its spec.
+providers of SPEC-0016, with no panel; each feature adds its files with its
+spec. Where the entry of each page stands in the sidebar is `SIDEBAR_ENTRIES` of
+`src/renderer/pages/page-ids.ts` alone, below.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -1258,63 +1254,71 @@ page of a kind adds its line there, by the group and the kind, and its id to
 `KindPage`, and `src/renderer/index.test.tsx` holds the table against
 `customResources` and the pages registered (SPEC-0016, P8, P14).
 
-`src/renderer/index.tsx` registers the page of the Clusters (`clusterPages`)
-and its sidebar entries (`clusterPageMenus`), the page of the tree of a
-Cluster, with its parameters `cluster` and `details` and no sidebar entry,
-which the details of a Cluster open from their row Tree (SPEC-0005, P1, P3),
-the overview, with its parameters `details` and `show`, whose entry is the
-first child of the root entry, with the order 10, before that of the Clusters,
-with the order 20 (SPEC-0006, P1, P2), and the page of the Machines,
-`machines`, with its parameters `cluster`, the Cluster whose Machines alone it
-lists, `owner`, the object whose Machines alone it lists, a MachineDeployment,
-a MachineSet or a MachinePool of `cluster.x-k8s.io`, a KubeadmControlPlane, or a
-control plane of another provider that a Cluster read names (SPEC-0009, P10;
-SPEC-0010, P3; SPEC-0011, P11), where a kind joins with a row of `OWNER_KINDS` of
-`src/common/views/owner-address.ts` and never with a branch, `health-check`, the
-MachineHealthCheck whose targets alone it lists, a row of `OBJECT_FILTERS` of
-`src/common/views/object-filter.ts` (SPEC-0013, P8), `drain-rule`, the
-MachineDrainRule whose Machines alone it lists, another row of that table, and
-`details` (SPEC-0008, P2), whose entry is the third child,
-"Machines", text only, with the order 30; each kind that M2 gives a page takes
-the next child, by tens (SPEC-0008, P10). The pages of the MachineDeployments,
+`src/renderer/index.tsx` registers the page of the Clusters (`clusterPages`) and
+its sidebar entries (`clusterPageMenus`), the page of the tree of a Cluster,
+with its parameters `cluster` and `details` and no sidebar entry, which the
+details of a Cluster open from their row Tree (SPEC-0005, P1, P3), the overview,
+with its parameters `details` and `show` (SPEC-0006, P1, P2), and the page of
+the Machines, `machines`, with its parameters `cluster`, the Cluster whose
+Machines alone it lists, `owner`, the object whose Machines alone it lists, a
+MachineDeployment, a MachineSet or a MachinePool of `cluster.x-k8s.io`, a
+KubeadmControlPlane, or a control plane of another provider that a Cluster read
+names (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011, P11), where a kind joins with a
+row of `OWNER_KINDS` of `src/common/views/owner-address.ts` and never with a
+branch, `health-check`, the MachineHealthCheck whose targets alone it lists, a
+row of `OBJECT_FILTERS` of `src/common/views/object-filter.ts` (SPEC-0013, P8),
+`drain-rule`, the MachineDrainRule whose Machines alone it lists, another row of
+that table, and `details` (SPEC-0008, P2). The pages of the MachineDeployments,
 `machine-deployments`, and of the MachineSets, `machine-sets`, take the same two
-parameters, and their entries, "Machine Deployments" and "Machine Sets", text
-only, have the orders 40 and 50 (SPEC-0009, "The pages and their sidebar
-entries"). The page of the MachinePools,
-`machine-pools`, takes the same two parameters, and its entry, "Machine Pools",
-text only, has the order 60 (SPEC-0010, P10). The page of the control planes,
-`control-planes`, takes `cluster`, the Cluster whose control plane alone it
-lists, found by the reference of the Cluster and never by a label
-(`listedControlPlanesOfCluster` of `src/common/views/cluster-filter.ts`), and
-which no view opens it with, and `details`, whose value names the kind too,
-`<group>/<Kind>/<namespace>/<name>`, since its rows are of several kinds
-(SPEC-0011, P2). Its entry, "Control Planes", text only, has the order 70, after
-that of the MachinePools (SPEC-0011, P6, P7). The page of the ClusterClasses,
-`cluster-classes`, takes `details` alone, and its entry, "Cluster Classes", text
-only, has the order 80 (SPEC-0012, P2, P3). The page of the Clusters
-takes, beside `details`, `class`, `<namespace>/<name>` of the ClusterClass whose
-Clusters alone it lists (SPEC-0012, P4).
-The page of the health checks, `machine-health-checks`, takes `cluster` and
-`details`, the second `<namespace>/<name>` of a MachineHealthCheck, and its
-entry, "Machine Health Checks", text only, has the order 90 (SPEC-0013, P1, P3).
-The page of the drain rules, `machine-drain-rules`, takes `cluster` and
-`details`, the second `<namespace>/<name>` of a MachineDrainRule, and its entry,
-"Machine Drain Rules", text only, has the order 100 (SPEC-0013, P1, P3).
-The page of the ClusterResourceSets, `cluster-resource-sets`, takes `cluster`
-and `details`, the second `<namespace>/<name>` of a ClusterResourceSet, and its
-entry, "Cluster Resource Sets", text only, has the order 110 (SPEC-0014, P1,
-P3). The page of the IP addresses, `ip-addresses`, takes `cluster` and
-`details`, the second `<namespace>/<name>` of an IPAddressClaim or `address/<namespace>/<name>`
-of an IPAddress, which `parseIPAddressesAddress` tells apart by the number of
-the parts, and its entry,
-"IP Addresses", text only, has the order 120 (SPEC-0015, "Two pages"). The page
-of the runtime extensions, `runtime-extensions`, takes the parameter `details`
-alone, the `<name>` of an ExtensionConfig, which `parseExtensionConfigAddress`
-reads, and its entry, "Runtime Extensions", text only, has the order 130
-(SPEC-0015, "Two pages"). The page
-of the providers, `providers`, takes the parameter `details` alone, the manifest
-label of a provider, and its entry, "Providers", text only, has the order 140,
-the last (SPEC-0016, P12).
+parameters (SPEC-0009, "The pages and their sidebar entries"). The page of the
+MachinePools, `machine-pools`, takes the same two parameters (SPEC-0010, P10).
+The page of the control planes, `control-planes`, takes `cluster`, the Cluster
+whose control plane alone it lists, found by the reference of the Cluster and
+never by a label (`listedControlPlanesOfCluster` of
+`src/common/views/cluster-filter.ts`), and which no view opens it with, and
+`details`, whose value names the kind too, `<group>/<Kind>/<namespace>/<name>`,
+since its rows are of several kinds (SPEC-0011, P2, P7). The page of the
+ClusterClasses, `cluster-classes`, takes `details` alone (SPEC-0012, P2). The
+page of the Clusters takes, beside `details`, `class`, `<namespace>/<name>` of
+the ClusterClass whose Clusters alone it lists (SPEC-0012, P4). The page of the
+health checks, `machine-health-checks`, takes `cluster` and `details`, the
+second `<namespace>/<name>` of a MachineHealthCheck (SPEC-0013, P1, P3). The
+page of the drain rules, `machine-drain-rules`, takes `cluster` and `details`,
+the second `<namespace>/<name>` of a MachineDrainRule (SPEC-0013, P1, P3). The
+page of the ClusterResourceSets, `cluster-resource-sets`, takes `cluster` and
+`details`, the second `<namespace>/<name>` of a ClusterResourceSet (SPEC-0014,
+P1, P3). The page of the IP addresses, `ip-addresses`, takes `cluster` and
+`details`, the second `<namespace>/<name>` of an IPAddressClaim or
+`address/<namespace>/<name>` of an IPAddress, which `parseIPAddressesAddress`
+tells apart by the number of the parts (SPEC-0015, "Two pages"). The page of the
+runtime extensions, `runtime-extensions`, takes the parameter `details` alone,
+the `<name>` of an ExtensionConfig, which `parseExtensionConfigAddress` reads
+(SPEC-0015, "Two pages"). The page of the providers, `providers`, takes the
+parameter `details` alone, the manifest label of a provider (SPEC-0016, P12).
+
+The entries of the sidebar come from one table, `SIDEBAR_ENTRIES` of
+`src/renderer/pages/page-ids.ts`, from which `clusterPageMenus` makes the
+registrations (SPEC-0008, P10, as amended). Under the root entry stand the four
+pages of every day, "Management Cluster" (10), "Workload Clusters" (20),
+"Machines" (30) and "Control Planes" (40), then three groups: "Workers" (50),
+with "Machine Deployments", "Machine Sets" and "Machine Pools"; "Machine Rules"
+(60), with "Machine Health Checks" and "Machine Drain Rules"; and "Platform"
+(70), with "Cluster Classes", "Cluster Resource Sets", "IP Addresses", "Runtime
+Extensions" and "Providers"; the pages of each group by tens from 10. An entry
+has the id of its page, a group that of no page, and every one but the root
+entry is text only. The host opens nothing when a group is clicked in the
+sidebar, but goes to its target from its tab over a page, so the target of a
+group is the page of its first child. A new page adds its line to that table, in
+its group: `src/renderer/index.test.tsx` fails on a page with no entry, the tree
+of a Cluster alone excepted. The root entry is registered after the others,
+since the host draws its strip of tabs over a page only when the first entry
+with that page as its target stands under another, and the page of the Clusters
+is the target of the root entry too. A session or a walk that needs an entry in
+view calls `showEntry` of `integration/__tests__/pre-review-walk.ts`, or
+`showEntries` for all of them, which expand the root entry and the group first:
+the host draws the children of an entry only while it is expanded, and collapses
+them in a new profile.
+
 The details panel and the menu
 items of a kind are registered (`kubeObjectDetailItems`,
 `kubeObjectMenuItems`) with `Renderer.K8sApi.detailsFor` and

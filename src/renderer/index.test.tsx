@@ -959,12 +959,27 @@ describe("the registrations of the renderer", () => {
 
     expect(leaves.map(({ id }) => id).sort()).toEqual([...pages].sort());
     for (const leaf of leaves) expect(leaf.target?.pageId, leaf.id).toBe(leaf.id);
-    expect(groups).toEqual([ROOT_MENU, "workers", "machine-rules", "platform"]);
+    expect(groups).toEqual(["workers", "machine-rules", "platform", ROOT_MENU]);
     for (const group of groups) expect(pages, group).not.toContain(group);
   });
 
+  it("give the host, for every page of the sidebar, a first entry that stands under another, that of the Clusters too, which the root entry also opens, since it draws its strip of tabs over such a page alone (SPEC-0008, P10)", () => {
+    const menus = extension().clusterPageMenus;
+    // The entries of the strip over a page, as the host finds them when it registers the page
+    // (freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:91-106, at v2.2.0).
+    const siblingsOver = (page: string | undefined) => {
+      const first = menus.find((menu) => menu.target?.pageId === page);
+
+      return first?.parentId === undefined ? [] : menusUnder(menus, first.parentId);
+    };
+
+    for (const { id, target } of menus) expect(siblingsOver(target?.pageId).length, id).toBeGreaterThan(1);
+  });
+
   it("give the root entry alone an icon, and hide no entry (SPEC-0004, P4; SPEC-0008, P10)", () => {
-    const [root, ...others] = extension().clusterPageMenus;
+    const menus = extension().clusterPageMenus;
+    const [root] = menusUnder(menus, undefined);
+    const others = menus.filter((menu) => menu !== root);
 
     expect(root.id).toBe(ROOT_MENU);
     expect(root.components.Icon).toBeTypeOf("function");
@@ -1003,7 +1018,7 @@ describe("the registrations of the renderer", () => {
 
   it("give the sessions the root entry to wait for in the sidebar of a frame before they open a page, by the id that the host gives it, and no entry before another address", () => {
     const renderer = extension();
-    const [root] = renderer.clusterPageMenus;
+    const [root] = menusUnder(renderer.clusterPageMenus, undefined);
     const { name } = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { name: string };
     // The id of the root entry of an extension in the sidebar of a frame, as the host makes it from the name of its
     // package and the id of the entry (freelens:packages/core/src/extensions/lens-extension.ts:128-142;
