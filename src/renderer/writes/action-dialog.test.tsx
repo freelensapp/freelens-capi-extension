@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { Common } from "@freelensapp/extensions";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
-import { StrictMode } from "react";
+import { StrictMode, useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
 import { ActionDialog } from "./action-dialog";
@@ -58,7 +58,17 @@ function planOf(typed: string): ActionPlan {
   };
 }
 
+// What happens in the instant after the next render, before the effects of the dialog.
+let afterRender: (() => void) | undefined;
+
 function Form({ input, change, problem, hint }: ActionFormProps<string>) {
+  useLayoutEffect(() => {
+    const run = afterRender;
+
+    afterRender = undefined;
+    run?.();
+  });
+
   return (
     <>
       <input data-testid="field" value={input} onChange={(event) => change(event.target.value)} />
@@ -133,6 +143,7 @@ async function sendFive(outcome: WriteOutcome) {
 
 beforeEach(() => {
   host.reset();
+  afterRender = undefined;
   runInAction(() => Object.assign(store, { replicas: 3, uid: "uid-1", there: true, name: "md-0" }));
   vi.mocked(sendWrite).mockReset().mockResolvedValue(ACCEPTED);
   vi.mocked(checkWrite).mockReset().mockResolvedValue(ACCEPTED);
@@ -430,6 +441,21 @@ describe("the live value (SPEC-0018, G2)", () => {
     expect(host.notifications).toEqual([{ kind: "info", message: "The cluster has the number: 5." }]);
     expect(sendWrite).toHaveBeenCalledTimes(1);
   });
+
+  it("gives no notification of a write that nobody could tell the end of when the dialog closes as it arrives", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    await open();
+    vi.mocked(sendWrite).mockReturnValue(answer.promise);
+    await type("5");
+    await enter();
+    await change({ replicas: 5 });
+    afterRender = closeAction;
+    await answer.resolve({ state: "unknown", message: "", read: true });
+    expect(afterRender).toBeUndefined();
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([]);
+  });
 });
 
 describe("the dry run (SPEC-0018, G10)", () => {
@@ -671,6 +697,26 @@ describe("an action of several writes (SPEC-0018, G1)", () => {
       "machinedeployments",
       "machinesets",
     ]);
+  });
+
+  it("keeps the answer to a write that comes while the one before it leaves for the value of the store", async () => {
+    const first = Promise.withResolvers<WriteOutcome>();
+    const second = Promise.withResolvers<WriteOutcome>();
+
+    await open(withPlan((_plan, typed) => ({ ...TWO.plan(typed), problem: undefined })));
+    await type("5");
+    vi.mocked(sendWrite).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    await enter();
+    await act(async () =>
+      runInAction(() => {
+        store.replicas = 5;
+      }),
+    );
+    // Outside `act`, which would run the effects of a render before anything else can come.
+    afterRender = () => second.resolve({ state: "changed", now: 2 });
+    first.resolve(ACCEPTED);
+    await waitFor(() => expect(stateName()).not.toBe("sending"));
+    expect(said().textContent).toBe("This number changed while you were here: it was 1 and is now 2.");
   });
 
   it("says in the notification what was written before the one that was refused", async () => {

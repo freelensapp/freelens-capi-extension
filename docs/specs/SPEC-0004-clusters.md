@@ -3754,5 +3754,5 @@ reads and writes does not change, and nothing of it opens an action yet. The
 check of the writes lets one module send them,
 `src/renderer/writes/cluster-writes.ts`, which it holds to a closed list and to
 rules of its own, and still fails on a write in every other module; it reads
-`src/main/` too, and finds the other spellings of a write and what the host
+the whole of `src/`, and finds the other spellings of a write and what the host
 offers that writes (SPEC-0018, G8, G9, "Notes and deviations").

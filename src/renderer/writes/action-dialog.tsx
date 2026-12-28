@@ -134,27 +134,27 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   useCheck(checkToSend(known), (key, outcome) => setChecked({ key, outcome }));
   useFocus(root, sending);
 
-  // The first value of each write is the one shown, and an answer goes once the store has moved.
+  // The first value of each write is the one shown, and an answer goes once the store has moved. An answer can come
+  // between the render and this effect: it adds to the maps of then, and takes away only what it has seen.
   useEffect(() => {
     const unseen = plan.writes.filter((request) => !shown.has(writeKeyOf(request)));
-    const followed = plan.writes.filter((request) => {
+    const followed = plan.writes.flatMap((request) => {
       const answer = answered.get(writeKeyOf(request));
 
-      return answer !== undefined && answer.stored !== request.from;
+      return answer !== undefined && answer.stored !== request.from ? [answer] : [];
     });
 
     if (unseen.length > 0) {
       setShown(
-        new Map([
-          ...shown,
-          ...unseen.map((write) => [writeKeyOf(write), { uid: write.target.uid, value: write.from }] as const),
-        ]),
+        (map) =>
+          new Map([
+            ...unseen.map((write) => [writeKeyOf(write), { uid: write.target.uid, value: write.from }] as const),
+            ...map,
+          ]),
       );
     }
     if (followed.length > 0) {
-      const gone = new Set(followed.map(writeKeyOf));
-
-      setAnswered(new Map([...answered].filter(([key]) => !gone.has(key))));
+      setAnswered((map) => new Map([...map].filter(([, answer]) => !followed.includes(answer))));
     }
   });
 
@@ -254,12 +254,13 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
 
   const useLive = () =>
     setShown(
-      new Map([
-        ...shown,
-        ...known.writes.map(
-          ({ request, live }) => [writeKeyOf(request), { uid: request.target.uid, value: live }] as const,
-        ),
-      ]),
+      (map) =>
+        new Map([
+          ...map,
+          ...known.writes.map(
+            ({ request, live }) => [writeKeyOf(request), { uid: request.target.uid, value: live }] as const,
+          ),
+        ]),
     );
 
   return (

@@ -827,7 +827,19 @@ by the maintainer:
   host offers that writes without one: its `KubeObjectMenu`, the `sendCommand` of
   its terminal, its functions of `K8s`, which write to any cluster of the catalog
   (`freelens:core/extensions/common-api/k8s-functions.ts:141-225`), and
-  `createResourceStack`. `src/main/` joins its folders.
+  `createResourceStack`. It looks for a write in the whole of `src/`, the model
+  and `src/main/` included.
+- **What the review of that check added.** Among the methods that write are those
+  that the host has on the APIs of its own kinds: `scale`, `restart`, `evict`,
+  `suspend`, `resume`, `setAsDefault`, `forceDelete` and `deleteWithFinalizers`
+  (`freelens:packages/utility-features/kube-api/src/endpoints/`). No method is
+  called by a computed name, `api[request.verb](...)`, and `sendBeacon`, which is
+  a POST, is a request of the extension's own. No module imports a package but
+  the four that the extension runs with, and `src/main/`, which has Node, is its
+  three lines. `cluster-writes.ts` exports what the test lists and nothing else,
+  each of its three functions asks the closed list first, and `action-dialog.tsx`
+  alone imports it, so that no view sends what nobody confirmed (G4). A method
+  that a computed name takes out of its object, to be called later, is not found.
 - **The module of the writes** may not name a merge patch or an apply either, nor
   `forRemoteCluster`, the client of the host for another cluster (G9). Of the
   annotations it may not name the two that turn off a check of the webhook of a
@@ -863,7 +875,8 @@ by the maintainer:
   the field was not set and still is not, "Not known" says "and the field is
   still not set" in the place of "and the object still has 3".
 - **A frame with no cluster** sends nothing: the outcome is `unknown`, and the
-  permission `not-known`. A review of access that says no is a denial, also when
+  permission `not-known`. It has no words of its own, since the host mounts the
+  dialog in the frame of a cluster alone. A review of access that says no is a denial, also when
   it carries an error of its evaluation.
 - **The walk of SPEC-0007** knows the field `clusterFrameComponents` of the
   registrations as one with nothing to open: the dialog enters its catalog with
