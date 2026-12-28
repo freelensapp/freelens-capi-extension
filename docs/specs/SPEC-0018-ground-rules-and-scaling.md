@@ -838,8 +838,11 @@ by the maintainer:
   the four that the extension runs with, and `src/main/`, which has Node, is its
   three lines. `cluster-writes.ts` exports what the test lists and nothing else,
   each of its three functions asks the closed list first, and `action-dialog.tsx`
-  alone imports it, so that no view sends what nobody confirmed (G4). A method
-  that a computed name takes out of its object, to be called later, is not found.
+  alone imports it, so that no view sends what nobody confirmed (G4). That module
+  exports the confirmation and nothing else, and names the three functions in
+  their import and in their calls alone, so that it hands none of them on. A
+  method that a computed name takes out of its object, to be called later, is not
+  found.
 - **The module of the writes** may not name a merge patch or an apply either, nor
   `forRemoteCluster`, the client of the host for another cluster (G9). Of the
   annotations it may not name the two that turn off a check of the webhook of a

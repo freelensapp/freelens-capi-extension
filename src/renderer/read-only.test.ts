@@ -225,6 +225,24 @@ function brokenRulesOf(source: string): string[] {
   return WRITES_RULES.filter(([, breaks]) => breaks(code)).map(([rule]) => rule);
 }
 
+// What the confirmation exports, and the one line by which it imports the functions that send: it calls them, and hands
+// none of them to another module, which would write with no confirmation (G4).
+const DIALOG_EXPORTS = ["ActionDialog"];
+const DIALOG_IMPORT = `import { ${[...SENDERS].sort().join(", ")} } from "./cluster-writes";`;
+const DIALOG_RULES: readonly (readonly [string, (code: string) => boolean])[] = [
+  ["no export but the confirmation", (code) => exportsOf(code).join() !== DIALOG_EXPORTS.join()],
+  [
+    "each function that sends named in its import and in its calls alone",
+    (code) =>
+      !code.includes(DIALOG_IMPORT) ||
+      new RegExp(`\\bcluster-writes\\b|\\b(?:${SENDERS.join("|")})\\b(?!\\()`).test(code.replace(DIALOG_IMPORT, "")),
+  ],
+];
+
+function brokenDialogRulesOf(source: string): string[] {
+  return DIALOG_RULES.filter(([, breaks]) => breaks(codeOf(source))).map(([rule]) => rule);
+}
+
 // The fields of R3.36 lie under these names in the spec of a KubeadmConfig, of a KubeadmControlPlane and of their
 // templates, matched wherever they are read or declared, as SPEC-0003 matches them. One module names all but the last,
 // `kubeadm-config-summary.ts`, and gives their numbers and no text of them; the last, the configuration of a
@@ -1205,6 +1223,33 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
         .filter((module) => importsOf(module.source).some((name) => /\bcluster-writes\b/.test(name)))
         .map((module) => module.name),
     ).toEqual([DIALOG_MODULE]);
+  });
+
+  it("is handed on by the confirmation to no other module (G4)", () => {
+    expect(brokenDialogRulesOf(modules.find((module) => module.name === DIALOG_MODULE)?.source ?? "")).toEqual([]);
+  });
+
+  it.each([
+    ["no export but the confirmation", "export const sendNow = (request: WriteRequest) => sendWrite(request);"],
+    ["no export but the confirmation", "export default ActionDialog;"],
+    ["each function that sends named in its import and in its calls alone", "const sendNow = sendWrite;"],
+    [
+      "each function that sends named in its import and in its calls alone",
+      "Object.assign(ActionDialog, { mayWrite });",
+    ],
+    [
+      "each function that sends named in its import and in its calls alone",
+      'import { sendWrite as sendNow } from "./cluster-writes";',
+    ],
+    [
+      "each function that sends named in its import and in its calls alone",
+      'import * as writes from "./cluster-writes";',
+    ],
+  ])("is handed on, by the rule %s, in a confirmation with the line %s", (rule, line) => {
+    const sound = `${DIALOG_IMPORT}\nexport const ActionDialog = observer(() => void sendWrite(request));`;
+
+    expect(brokenDialogRulesOf(sound)).toEqual([]);
+    expect(brokenDialogRulesOf(`${sound}\n${line}`)).toEqual([rule]);
   });
 
   it("breaks no rule in a module written to keep them", () => {
