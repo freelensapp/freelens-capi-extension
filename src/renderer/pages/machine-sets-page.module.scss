@@ -38,8 +38,8 @@
   // The measure had the Activity at 6.5em, which cut "Provisioning" at 1280 px: it took the room of that word from the
   // Namespace, from the Name and from the MachineDeployment, cut at that width either way. By the rules of a flex line
   // the columns now have, in their order and beside a scrollbar, 77, 46, 84, 112, 74, 70, 70, 119, 102, 70 and 63 px at
-  // 1280 px, and 56, 35, 52, 56, 46, 42, 66, 73, 88, 52 and 63 px at 1024 px. These widths are computed, and not measured
-  // in the app yet.
+  // 1280 px, and 56, 35, 52, 56, 46, 42, 66, 73, 88, 52 and 63 px at 1024 px, as measured in Freelens 2.2.0, to the pixel
+  // at 1280 px and within one at 1024 px.
   //
   // At 1280 px every title is whole but "Namespace" and "MachineDeployment"; at 1024 px "Namespace", "Cluster",
   // "MachineDeployment", "Revision", "Replicas" and "Status" are cut.

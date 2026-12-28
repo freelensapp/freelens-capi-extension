@@ -709,15 +709,17 @@ together, by a container query on the element of the tree. At 1024 px it took 79
 px of the row to say "None" on nearly every row, while the name showed two
 letters at the fourth level and the version was cut to "v1...". Its room makes
 the version whole, with the minimum of the lists, 4.75em, at every width, and
-gives the name 188 px in the place of 135. The events of a node are in the
-section Events of its details, and the notices of the events stay over the tree
-(P12); the counts below a row, and the word that the search for "Warning"
-matches, are not in sight there, and the search still finds the rows. Nothing
-sorts by the column, since the tree has no sort (SPEC-0005, "Not the list
-layout"). The smallest widths of the eight columns add up to 733.6 px now, for
-the 793 px of a row in a window 1100 px wide, and those of the seven to 654.5
-px. The widths are computed by the rules of a flex line, which give those
-measured above, and not measured in the app yet.
+gives the name 205 px, 194 beside a scrollbar, in the place of 135. The events
+of a node are in the section Events of its details, and the notices of the
+events stay over the tree (P12); the counts below a row, and the word that the
+search for "Warning" matches, are not in sight there, and the search still finds
+the rows. Nothing sorts by the column, since the tree has no sort (SPEC-0005,
+"Not the list layout"). The smallest widths of the eight columns add up to 733.6
+px now, for the 793 px of a row in a window 1100 px wide, and those of the seven
+to 654.5 px. Those sums are worked out; the widths of the name and of the
+version are measured in Freelens 2.2.0, on the trees of three Clusters, where
+nothing scrolls sideways at 1280, 1120, 1080 and 1024 px: the column Events has
+79 px in a window 1120 px wide and is not drawn in one of 1080.
 
 The second pull request takes `eventsStoreOf` as the first left it. It does not
 use `isAbout`, which compares an event with one object: the warnings of the tree

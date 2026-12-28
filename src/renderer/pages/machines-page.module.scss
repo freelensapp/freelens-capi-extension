@@ -42,8 +42,9 @@
   // The widths were measured while the Activity had 7.25em, 100 px, which cut "Provisioning" at 1280 px: it took the
   // room of that word from the Namespace, from the Node, which repeats the name, and from the Name. By the rules of a
   // flex line, which give the measured widths to the pixel, the columns now have, in their order, 105, 49, 137, 63, 119,
-  // 70, 119, 102, 60 and 63 px at 1280 px, and 70, 38, 68, 49, 56, 66, 74, 89, 56 and 63 px at 1024 px. These, and the
-  // pixels of the comments below for the columns that changed, are computed, and not measured in the app yet.
+  // 70, 119, 102, 60 and 63 px at 1280 px, and 70, 38, 68, 49, 56, 66, 74, 89, 56 and 63 px at 1024 px. Measured in
+  // Freelens 2.2.0 with 11 rows, which leave the list no scrollbar, they are 108, 50, 139, 64, 121, 71, 120, 103, 63 and
+  // 63 px, and 70, 39, 76, 49, 56, 67, 80, 91, 56 and 63 px.
   //
   // The columns of state shrink less than those of the domain, down to a minimum that keeps the first word of their
   // first mark, so that the state of every row stays in view (SPEC-0004, P7). Those of the domain give their room in

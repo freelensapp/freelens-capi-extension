@@ -43,7 +43,8 @@
   // The measure had the Activity at 7.25em, 103 px, which holds no "Provisioning": it took the room of that word from the
   // Namespace, and the rest, a quarter of an em, from the Status. By the rules of a flex line the columns now have, in
   // their order and beside a scrollbar, 119, 49, 133, 81, 60, 70, 119, 102, 91 and 63 px at 1280 px, and 70, 38, 67, 49,
-  // 42, 66, 75, 89, 70 and 63 px at 1024 px. These widths are computed, and not measured in the app yet.
+  // 42, 66, 75, 89, 70 and 63 px at 1024 px. Measured in Freelens 2.2.0 with 13 rows, which leave the list no scrollbar,
+  // they are 123, 50, 136, 81, 60, 71, 120, 103, 95 and 63 px, and 70, 39, 75, 49, 42, 67, 81, 91, 70 and 63 px.
   //
   // The Replicas and the Nodes have the bases of their titles while the list is not sorted by them, whole from 69 px
   // and 57 px; sorted by one, its title leaves the arrow of the sort 23 px (`column-head.module.scss`) and is cut

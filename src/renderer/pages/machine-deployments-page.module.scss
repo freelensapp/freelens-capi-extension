@@ -38,8 +38,8 @@
   //
   // The measure had the Activity at 7.25em, 102 px, which cut "Provisioning" at 1280 px: it took the room of that word
   // from the Namespace, and the rest, a quarter of an em, from the Name. By the rules of a flex line the columns now
-  // have, in their order, 109, 49, 126, 81, 88, 70, 119, 102, 81 and 63 px at 1280 px, and at 1024 px what they had. These
-  // widths are computed, and not measured in the app yet.
+  // have, in their order, 109, 49, 126, 81, 88, 70, 119, 102, 81 and 63 px at 1280 px, as measured in Freelens 2.2.0, and
+  // at 1024 px what they had.
   //
   // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
   // the start of what they show (SPEC-0004, P7). The Replicas and the Up to date, whose values are short, have the

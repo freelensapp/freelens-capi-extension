@@ -54,8 +54,8 @@
   // ellipsis of its duration about 117 px: the Activity took its room from the Namespace, then from the Version, whose
   // values are still whole, from the Condition and from the Status, and the sum is the same. By the rules of a flex line,
   // which give the widths measured, the columns now have, in their order, 161, 84, 63, 99, 73, 112, 119, 103, 81 and
-  // 63 px at 1280 px, and 101, 66, 35, 66, 42, 83, 97, 91, 56 and 63 px at 1024 px. These are computed, and not measured in
-  // the app yet.
+  // 63 px at 1280 px, and 101, 66, 35, 66, 42, 83, 97, 91, 56 and 63 px at 1024 px, as measured in Freelens 2.2.0, within
+  // one.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;

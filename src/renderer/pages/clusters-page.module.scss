@@ -34,9 +34,9 @@
   // A row has for its ten columns 886 px in a window 1280 px wide and 630 px in one 1024 px wide, beside its scrollbar,
   // its padding and the menu cell of the host, as measured on the list of the Machines (`machines-page.module.scss`).
   // The bases add up to 73em, 1022 px, and the minimums to 55.75em, 780.5 px: in a window narrower than about 1175 px
-  // the list scrolls sideways, as it did, by 150 px at 1024 px. By the rules of a flex line, in the order of the
-  // columns, they have 158, 65, 69, 57, 68, 63, 119, 140, 84 and 63 px at 1280 px, and 84, 56, 56, 56, 66, 56, 119, 140,
-  // 84 and 63 px at 1024 px. These widths are computed, and not measured in the app yet.
+  // the list scrolls sideways, as it did, by 143 px at 1024 px. Measured in Freelens 2.2.0 with the tabs over the page,
+  // the columns have, in their order, 157, 64, 70, 59, 68, 63, 119, 140, 84 and 63 px at 1280 px, and 84, 56, 56, 56, 67,
+  // 56, 119, 140, 84 and 63 px at 1024 px.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;

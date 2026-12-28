@@ -3673,11 +3673,11 @@ and not by the maintainer:
   "v1.3...", so that `v1.36.4` and `v1.37.0` read the same. Now the namespace
   gives its room first, then the class, then the counters, and the name last;
   the version is never cut, with the numbers of the other lists, `0.5 0.25 5em`
-  and `4.75em`. The columns of state do not change. By the rules of a flex line
-  the ten columns have, in their order, 158, 65, 69, 57, 68, 63, 119, 140, 84 and
-  63 px at 1280 px. At 1024 px the version has 66.5 px, whole, and the list still
-  scrolls sideways, by 150 px in the place of 154, since its columns of state never
-  shrink; no other list does. These are computed, and not measured in the app yet.
+  and `4.75em`. The columns of state do not change. Measured in Freelens 2.2.0,
+  under the tabs of the page and beside a scrollbar, the ten columns have, in
+  their order, 157, 64, 70, 59, 68, 63, 119, 140, 84 and 63 px at 1280 px. At 1024
+  px the version has 67 px, whole, and the list still scrolls sideways, by 143 px,
+  since its columns of state never shrink; no other list does.
 - **"Provisioning" is whole at 1280 px in every list whose kind can read it.** It
   was cut in those of the Machines, of the MachineDeployments, of the
   MachineSets, of the MachinePools, of the control planes and of the providers.
@@ -3688,5 +3688,6 @@ and not by the maintainer:
   of the room in that of the providers. The room comes from the namespace first,
   then from the text that is cut already. The widths that SPEC-0008 to SPEC-0011
   and SPEC-0016 write are those of their measure; those of now are in the
-  stylesheet of each page, computed, and `src/renderer/styles.test.ts` holds
-  them. At 1024 px the Activity still shows the start of its first word.
+  stylesheet of each page, worked out and then measured in Freelens 2.2.0, and
+  `src/renderer/styles.test.ts` holds them. At 1024 px the Activity still shows
+  the start of its first word.

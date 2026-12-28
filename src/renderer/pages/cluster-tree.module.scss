@@ -95,17 +95,17 @@
 // does, down to the word "Warning" (SPEC-0017, P10), and Condition gives the start of its counts, down to its two marks,
 // so that the state of every row stays in view, as the list of the Clusters does.
 //
-// By the rules of a flex line, which give the widths measured of the eight columns, the seven have, in their order, 188,
-// 41, 66, 119, 155, 84 and 63 px at 1024 px. These are computed, and not measured in the app yet.
+// Measured in Freelens 2.2.0 on the trees of three Clusters, the seven columns have, in their order, 205, 41, 67, 119,
+// 155, 84 and 63 px at 1024 px, the name 194 beside a scrollbar.
 .table :global(.TableCell) {
   white-space: nowrap;
   overflow: hidden;
 
   // 18em holds the indentation of a few levels, the button that expands and a kind and a name of about 25 characters;
-  // a deeper or longer name is cut, whole in its tooltip. At 1024 px it has what the others leave it, 188 px, 53 more
-  // than while the column Events was drawn there: the padding, the button and 16 px for each level leave 88 px of them,
-  // about 12 letters, to a row at the fourth level under the Cluster, such as the Machine of a worker, and 72 px to one
-  // at the fifth. It is never narrower than 9em, 126 px.
+  // a deeper or longer name is cut, whole in its tooltip. At 1024 px it has what the others leave it, 194 px beside a
+  // scrollbar, 59 more than while the column Events was drawn there: the padding, the button and 16 px for each level
+  // leave 94 px of them, about 13 letters, to a row at the fourth level under the Cluster, such as the Machine of a
+  // worker, and 78 px to one at the fifth. It is never narrower than 9em, 126 px.
   &.name {
     flex: 3 0.5 18em;
     min-width: 9em;

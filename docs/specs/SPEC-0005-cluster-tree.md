@@ -4313,9 +4313,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   and not by the maintainer, for P9, "A narrow window": in a table narrower than
   what a window 1100 px wide gives it, the column Events is not drawn, its head
   and its cells together, and the tree has seven columns there. Its room goes to
-  the name, which has 188 px at 1024 px in the place of 135, and to the version,
-  which is whole at every width: its minimum is 4.75em, that of the lists, and it
-  shrinks the least of the columns that shrink, where it shrank the most with
-  Replicas (SPEC-0017, "Notes and deviations", the widths of the tree).
-  Computed, and not measured in the app yet; step 1 of the session reads it at
-  1024 px.
+  the name, which has 205 px at 1024 px, 194 beside a scrollbar, in the place of
+  135, and to the version, which is whole at every width: its minimum is 4.75em,
+  that of the lists, and it shrinks the least of the columns that shrink, where
+  it shrank the most with Replicas (SPEC-0017, "Notes and deviations", the widths
+  of the tree). Measured in Freelens 2.2.0; step 1 of the session reads the
+  version and the seven columns at 1024 px.
