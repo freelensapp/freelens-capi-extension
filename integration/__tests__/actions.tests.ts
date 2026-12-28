@@ -558,7 +558,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
         {
           target: AUTOSCALED,
           typed: 6,
-          words: ["An autoscaler that runs can change it again.", "6 is outside its bounds."],
+          words: ["Autoscaler bounds: 1 to 5. An autoscaler that runs can change it again. 6 is outside its bounds."],
         },
         {
           target: UNSET_POOL,

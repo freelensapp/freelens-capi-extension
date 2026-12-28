@@ -231,7 +231,7 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   }, 600 * 1000);
 
   it.each(TARGETS.map((target) => ({ ...target })))(
-    "R2: scales a $kind of a Cluster with a topology that says nothing of it from 0 to 1 and back to 0, the project follows, and nothing puts the number back (scenarios 1 and 3)",
+    "R2: scales a $kind of a Cluster with a topology that says nothing of it from 0 to 1 and back to 0, the project follows, and nothing puts the number back (scenario 2; G12, P3)",
     async (target) => {
       const { session, frame } = opened();
       const leftOutBefore = session.networkChangesLeftOut().length;

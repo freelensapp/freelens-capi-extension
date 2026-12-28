@@ -304,7 +304,8 @@ export const SCALE_WORDS = {
     `The ${kind} is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.`,
   rollingOut: "A rollout is on, and goes on with the new number.",
   rolloutPaused: "Its rollout is paused. Its scaling is not.",
-  notUndone: "A higher number later makes new Machines: one that is being deleted does not come back.",
+  notUndone: (units: string) =>
+    `A higher number later makes new ${units}: one that is being deleted does not come back.`,
   // The notification (G7).
   accepted: (of: string, kind: string, name: string) =>
     `Asked for ${of} for ${kind} ${name}. Its details show how far it is.`,

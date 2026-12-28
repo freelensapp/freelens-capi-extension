@@ -37,7 +37,6 @@ const OFFERED: OfferedScaling = {
     paused: false,
     rollingOut: false,
     rolloutPaused: false,
-    onDelete: false,
     controlPlane: undefined,
     nodeDrainSeconds: undefined,
     deletionOrder: "Random",
@@ -240,13 +239,22 @@ describe("the form (SPEC-0018, P5)", () => {
     expect([confirm().textContent, confirm().disabled]).toEqual(["Scale to 5", false]);
   });
 
-  it("asks the name of the object to go to 0", async () => {
+  it("asks the name of the object to go to 0, and then writes 0", async () => {
     show(OFFERED);
     await press();
     await type("0");
     expect([stateName(), confirm().disabled]).toEqual(["name-to-type", true]);
     await act(async () => fireEvent.change(screen.getByTestId("capi-action-name"), { target: { value: "md-0" } }));
     expect(confirm().disabled).toBe(false);
+    await enter();
+    expect(host.requests.at(-1)).toMatchObject({
+      method: "PATCH",
+      body: [
+        { op: "test", path: "/metadata/uid", value: "uid-md-0" },
+        { op: "test", path: "/spec/replicas", value: 3 },
+        { op: "replace", path: "/spec/replicas", value: 0 },
+      ],
+    });
   });
 });
 
@@ -378,15 +386,19 @@ describe("an open confirmation follows the object (SPEC-0018, G2)", () => {
     expect(confirm().disabled).toBe(true);
   });
 
-  it("never passes to the object that the same place shows next", async () => {
+  it.each<[string, Partial<OfferedScaling["object"]>]>([
+    ["of another name", { name: "md-1" }],
+    ["of its name in another namespace", { namespace: "other" }],
+    ["of its name and of another kind", { kind: "MachineSet" }],
+  ])("never passes to the object %s that the same place shows next", async (_, other) => {
     const { becomes } = show(OFFERED);
 
     await press();
     await type("5");
     await becomes({
       ...OFFERED,
-      object: { ...OBJECT, name: "md-1" },
-      target: { ...OFFERED.target, name: "md-1", uid: "uid-md-1" },
+      object: { ...OBJECT, ...other },
+      target: { ...OFFERED.target, ...other, uid: "uid-of-another" },
       from: 1,
     });
     expect(words()).toContain("PATCH MachineDeployment default/md-0spec.replicas: 3 -> 5");

@@ -937,9 +937,17 @@ by the maintainer:
   read is added for the page and the panel.
 - **What holds the number**, a pause, a rollout or the control plane, is said in
   "What happens then"; "Who else writes this number" has the writers alone.
-- **The lines of a rollout** are for the MachineDeployment alone, and that of
-  `maxUnavailable` not for the strategy OnDelete, which has none. A MachinePool
-  says nothing of a drain.
+- **The lines of a rollout** are for the MachineDeployment alone. The strategy
+  OnDelete, which has no `maxUnavailable`, gives none: the status model reports no
+  rollout under it (SPEC-0003, P4), and nothing here reads the strategy. A
+  MachinePool says nothing of a drain.
+- **Paused, and a rollout on or paused**: the table of "What the confirmation
+  says" has a row for each and does not say what holds when both do. The pause of
+  the object or of its Cluster silences "A rollout is on, and goes on with the new
+  number." and "Its rollout is paused. Its scaling is not.", since it stops both
+  (F13). The line on `maxUnavailable` stays: it holds once the pause ends.
+- **What is not undone** is said in the word of what the object counts too: "makes
+  new replicas" for a MachinePool that counts replicas.
 - **The limit of a drain** is said in whole minutes when it is one, "10 minutes",
   else in seconds. Not set and 0 are both "with no limit of time.", as the project
   reads them.

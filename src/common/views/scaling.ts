@@ -48,10 +48,9 @@ export interface ScaledObject {
 export interface ScaleFacts {
   readonly unit: CountedUnit;
   readonly paused: boolean;
+  /** Never under the strategy OnDelete, for which the model reports no rollout (SPEC-0003, P4). */
   readonly rollingOut: boolean;
   readonly rolloutPaused: boolean;
-  /** `spec.rollout.strategy.type` is OnDelete, which has no `maxUnavailable`. */
-  readonly onDelete: boolean;
   /** The word of the control plane that holds new Machines back (F12). */
   readonly controlPlane: "provisioning" | "upgrading" | undefined;
   /** Undefined and 0 are no limit (F14). */
@@ -160,7 +159,6 @@ function factsOf(object: KubeObjectData, { kind, status, setBy, unit, controlPla
     paused: isDoing(status, "Paused"),
     rollingOut: isDoing(status, "Rolling out"),
     rolloutPaused: isDoing(status, "Rollout paused"),
-    onDelete: fieldsOf(fieldsOf(spec?.rollout)?.strategy)?.type === "OnDelete",
     controlPlane: isDoing(controlPlane, "Provisioning")
       ? "provisioning"
       : isDoing(controlPlane, "Upgrading")
@@ -231,7 +229,7 @@ export function scalePlanOf(scaling: Scaling, typed: string): ScalePlan {
     writes: [{ verb: "patch", target, guards: [], path: "/spec/replicas", label: "spec.replicas", from, to }],
     then: isAccepted ? thenOf(object.kind, from, to, facts) : [],
     others: othersOf(facts, isAccepted ? to : undefined),
-    notUndone: shrinks ? [SCALE_WORDS.notUndone] : [],
+    notUndone: shrinks ? [SCALE_WORDS.notUndone(facts.unit)] : [],
     ...(shrinks && to === 0 ? { typedName: object.name } : {}),
     confirm: isAccepted ? SCALE_WORDS.confirm(to) : SCALE_WORDS.button,
     accepted: SCALE_WORDS.accepted(countIn(to, facts.unit), object.kind, object.name),
@@ -263,13 +261,12 @@ function thenOf(kind: ScaledKind, from: number | null, to: number, facts: ScaleF
     if (more < 0) lines.push(SCALE_WORDS.deleted(count, unit, facts.deletionOrder), drainWords(facts.nodeDrainSeconds));
     if (more > 0 && facts.controlPlane !== undefined) lines.push(SCALE_WORDS.controlPlaneHolds(facts.controlPlane));
   }
-  // The rollout is that of a MachineDeployment alone, and one with OnDelete has no `maxUnavailable`.
-  if (kind === "MachineDeployment" && more < 0 && facts.rollingOut && !facts.onDelete) {
-    lines.push(SCALE_WORDS.underMaxUnavailable);
-  }
+  // The rollout is that of a MachineDeployment alone.
+  if (kind === "MachineDeployment" && more < 0 && facts.rollingOut) lines.push(SCALE_WORDS.underMaxUnavailable);
   if (to === 0) lines.push(SCALE_WORDS.nothingLeft(kind));
+  // This pause stops the scaling and the rollout, so what the rollout does meanwhile is not said beside it (F13).
   if (facts.paused) lines.push(SCALE_WORDS.paused(kind));
-  if (kind === "MachineDeployment") {
+  else if (kind === "MachineDeployment") {
     if (facts.rolloutPaused) lines.push(SCALE_WORDS.rolloutPaused);
     else if (facts.rollingOut) lines.push(SCALE_WORDS.rollingOut);
   }

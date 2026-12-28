@@ -3212,8 +3212,9 @@ and a MachinePool.
   the object; Namespace, Cluster and "Written in", the management cluster by its
   name in the catalog; the form; "What is written", each write as its verb and
   its object and, for a PATCH, its field with the value before and after, "not
-  set" for none; "What happens then"; who else writes the field, and what holds
-  it; and what is not undone. A part with no line is not drawn.
+  set" for none; "What happens then", with what holds the write, as a pause; who
+  else writes the field; and what is not undone. A part with no line is not
+  drawn.
 - **The confirming button** is the primary one, with no red and no icon, and its
   label says what it does, as "Scale to 5": the words carry the weight.
 - **The name of the object is typed** for what takes away a workload cluster, a
@@ -3255,6 +3256,39 @@ and a MachinePool.
   now." The confirming button is off from the start, since nothing would change
   yet. When the button of the action goes off while its confirmation is open, its
   reason is said there at once.
+
+The words of "Scale" are those of `SCALE_WORDS` in `src/common/views/words.ts`,
+below with the numbers and the names of an example. "Machines" is "replicas" for a
+MachinePool that counts them, and one is said in the singular.
+
+| Where                       | When                                                                                                 | The words                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The button that is off      | A MachineDeployment controls the MachineSet                                                          | "Its MachineDeployment sets this number back. Scale the MachineDeployment."                                                                              |
+| The same                    | The object, or its Cluster, is being deleted                                                         | "The MachineSet is being deleted.", "Its Cluster is being deleted."                                                                                      |
+| The same                    | The Cluster of an object of a topology is loading, or was not read                                   | "Its Cluster is still loading.", "Its Cluster was not read, so who sets this number is not known."                                                       |
+| The same                    | The topology has no entry for the object                                                             | "The topology of its Cluster has no entry for it."                                                                                                       |
+| The same                    | The details still show an object that went                                                           | "The MachineSet is not there any more."                                                                                                                  |
+| Under the field             | The topology began to set the number while the confirmation was open                                 | "The topology of the Cluster sets this number now."                                                                                                      |
+| Who else writes this number | The topology leaves the number unset                                                                 | "The topology of the Cluster leaves this number unset, and does not put it back."                                                                        |
+| The same                    | The annotation `replicas-managed-by` of a MachinePool, with a value or empty                         | "It is marked as set outside Cluster API: a-tool, which can write it again.", or "and what sets it can write it again."                                  |
+| The same                    | Another tool wrote it last                                                                           | "a-tool wrote this number last, and can write it again."                                                                                                 |
+| The same                    | The bounds of an autoscaler, and a number outside them                                               | "Autoscaler bounds: 1 to 5. An autoscaler that runs can change it again.", then "6 is outside its bounds."                                               |
+| What happens then           | Up; MachineDeployment, MachineSet                                                                    | "2 more Machines are created, all together."                                                                                                             |
+| The same                    | Down; MachineDeployment, MachineSet                                                                  | "2 Machines are deleted, all together: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order Random." |
+| The same                    | The same, for the drain                                                                              | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time."                                                                |
+| The same                    | Up; MachineDeployment, MachineSet, in the tree, while the control plane is provisioning or upgrading | "The control plane is upgrading: new Machines can wait until it is done."                                                                                |
+| The same                    | MachinePool, up and down                                                                             | "The infrastructure provider adds 2 Machines.", "The infrastructure provider removes 2 Machines, and chooses which."                                     |
+| The same                    | Down, while a MachineDeployment rolls out                                                            | "This can leave fewer Machines available than maxUnavailable allows."                                                                                    |
+| The same                    | To 0                                                                                                 | "Nothing is left of this MachineDeployment: its workloads have no Node of it to run on."                                                                 |
+| The same                    | Paused, by itself or with its Cluster                                                                | "The MachineDeployment is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends."                         |
+| The same                    | A MachineDeployment rolls out, or its rollout is paused                                              | "A rollout is on, and goes on with the new number.", "Its rollout is paused. Its scaling is not."                                                        |
+| What is not undone          | Down                                                                                                 | "A higher number later makes new Machines: one that is being deleted does not come back."                                                                |
+| The notification            | Accepted                                                                                             | "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its details show how far it is."                                                              |
+| The same                    | Accepted, found by the read after the write                                                          | "The cluster has the number: 5 Machines are asked for MachineDeployment md-md-0-x7k2p."                                                                  |
+
+The two sentences on a rollout, on or paused, are left out while the object is
+paused by itself or with its Cluster, since that pause stops the rollout and the
+scaling (SPEC-0018, F13).
 
 One line over the buttons says the state, in a live region. When several hold,
 the first of the table is said, and the button is off while one of them turns it

@@ -300,7 +300,6 @@ describe("the facts of the confirmation (P7)", () => {
     paused: false,
     rollingOut: false,
     rolloutPaused: false,
-    onDelete: false,
     controlPlane: undefined,
     nodeDrainSeconds: undefined,
     deletionOrder: "Random",
@@ -322,10 +321,8 @@ describe("the facts of the confirmation (P7)", () => {
       ...PLAIN,
       rolloutPaused: true,
     });
-    expect(factsIn(rollouts, "MachineDeployment", "freelens-capi-rollout-states-on-delete")).toEqual({
-      ...PLAIN,
-      onDelete: true,
-    });
+    // Its `RollingOut` is True, and the model reports no rollout under OnDelete.
+    expect(factsIn(rollouts, "MachineDeployment", "freelens-capi-rollout-states-on-delete")).toEqual(PLAIN);
     expect(factsIn(rollouts, "MachineDeployment", "freelens-capi-rollout-states-percentages")).toEqual({
       ...PLAIN,
       bounds: { text: "Autoscaler bounds: 1 to 5", min: 1, max: 5 },
@@ -423,7 +420,6 @@ describe("the plan of a scaling", () => {
     paused: false,
     rollingOut: false,
     rolloutPaused: false,
-    onDelete: false,
     controlPlane: undefined,
     nodeDrainSeconds: undefined,
     deletionOrder: "Random",
@@ -565,7 +561,6 @@ describe("the plan of a scaling", () => {
   it("says what a rollout has to do with it, for a MachineDeployment alone", () => {
     expect(plan("MachineDeployment", 1, 2, { rollingOut: true }).then).toEqual(["1 more Machine is created.", ROLLOUT]);
     expect(plan("MachineDeployment", 2, 1, { rollingOut: true }).then.slice(2)).toEqual([FEWER, ROLLOUT]);
-    expect(plan("MachineDeployment", 2, 1, { rollingOut: true, onDelete: true }).then.slice(2)).toEqual([ROLLOUT]);
     expect(plan("MachineDeployment", 1, 2, { rolloutPaused: true }).then.slice(1)).toEqual([
       "Its rollout is paused. Its scaling is not.",
     ]);
@@ -577,6 +572,7 @@ describe("the plan of a scaling", () => {
   it.each(KINDS)("says of a %s that goes to 0 what is left, and asks for its name (P8)", (kind) => {
     const toNone = plan(kind, 2, 0);
 
+    expect(toNone.writes).toMatchObject([{ from: 2, to: 0 }]);
     expect(toNone.then.at(-1)).toBe(NOTHING_LEFT(kind));
     expect(toNone.typedName).toBe(OFFERED[kind][2]);
     expect(plan(kind, 2, 1).then).not.toContain(NOTHING_LEFT(kind));
@@ -589,22 +585,32 @@ describe("the plan of a scaling", () => {
     expect(plan(kind, 2, 1, { paused: true }).then.at(-1)).toBe(PAUSED(kind));
   });
 
-  it("keeps the order of the lines when all hold", () => {
-    const all = { rollingOut: true, paused: true, nodeDrainSeconds: 120, controlPlane: "upgrading" } as const;
+  it("says nothing of what a rollout does while the object or its Cluster is paused, which stops both (F13)", () => {
+    for (const rollout of [{ rollingOut: true }, { rolloutPaused: true }]) {
+      expect(plan("MachineDeployment", 1, 2, { paused: true, ...rollout }).then).toEqual([
+        "1 more Machine is created.",
+        PAUSED("MachineDeployment"),
+      ]);
+    }
+  });
+
+  it.each([
+    ["paused", { paused: true }, PAUSED("MachineDeployment")],
+    ["not paused", {}, ROLLOUT],
+  ])("keeps the order of the lines when all the others hold, %s", (_, more, last) => {
+    const all = { rollingOut: true, nodeDrainSeconds: 120, controlPlane: "upgrading", ...more } as const;
 
     expect(plan("MachineDeployment", 2, 0, all).then).toEqual([
       deletedWords("2 Machines are deleted, all together"),
       "The Node of each is drained first, for 2 minutes at most.",
       FEWER,
       NOTHING_LEFT("MachineDeployment"),
-      PAUSED("MachineDeployment"),
-      ROLLOUT,
+      last,
     ]);
     expect(plan("MachineDeployment", 0, 2, all).then).toEqual([
       "2 more Machines are created, all together.",
       "The control plane is upgrading: new Machines can wait until it is done.",
-      PAUSED("MachineDeployment"),
-      ROLLOUT,
+      last,
     ]);
   });
 
@@ -635,6 +641,10 @@ describe("the plan of a scaling", () => {
   it.each(KINDS)("says what is not undone of a %s, going down alone", (kind) => {
     expect(plan(kind, 3, 2).notUndone).toEqual([
       "A higher number later makes new Machines: one that is being deleted does not come back.",
+    ]);
+    // In the word of what the object counts (SPEC-0010, P4).
+    expect(plan(kind, 3, 2, { unit: "replicas" }).notUndone).toEqual([
+      "A higher number later makes new replicas: one that is being deleted does not come back.",
     ]);
     expect(plan(kind, 2, 3).notUndone).toEqual([]);
   });
