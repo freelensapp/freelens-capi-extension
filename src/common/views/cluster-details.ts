@@ -27,12 +27,12 @@
 //
 // The Machines have the page of their kind (SPEC-0008, "Changes to the approved specs"): the Control plane and the
 // Workers each say how many Machines of the Cluster the view read, for the link that opens that page with the filter
-// by the control plane or by the Cluster (SPEC-0008, P2; `ownerOf`), and a reference to a Machine, a row of the parts or a name in a message, says that
-// it is one, so that the view opens it at its details on that page, where it is not the tree. The MachineDeployments,
-// the MachineSets and the MachinePools have theirs (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the
-// Workers say how many of each the view read, for the door to the page of the kind, by the rule that its filter by the
-// Cluster follows (`cluster-filter.ts`), while a reference to one of them keeps opening its node in the tree
-// (SPEC-0009, P11; SPEC-0010, P14).
+// by the control plane or by the Cluster (SPEC-0008, P2; `ownerOf`), and a reference to a Machine, a row of the parts
+// or a name in a message, says that it is one, so that the view opens it at its details on that page, where it is not
+// the tree. The MachineDeployments, the MachineSets and the MachinePools have theirs (SPEC-0009, P5; SPEC-0010, "The
+// page and its sidebar entry"): the Workers say how many of each the view read, for the door to the page of the kind,
+// by the rule that its filter by the Cluster follows (`cluster-filter.ts`), while a reference to one of them keeps
+// opening its node in the tree (SPEC-0009, P11; SPEC-0010, P14).
 
 import { clusterAddOnsOf } from "./cluster-add-ons";
 import {

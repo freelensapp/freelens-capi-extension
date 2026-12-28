@@ -575,8 +575,10 @@ reads the whole tree and fails when a page has no entry, and the sessions read
 the entries against it. The sessions and the walks of SPEC-0007 expand the group
 of an entry before they read it or click it, and the walks expand every group at
 their start, as they did the root entry alone, so that a screenshot shows the
-entry of its page (SPEC-0007, P12). The catalog of the walks has an entry more
-on the demo cluster for each group (SPEC-0007, P5).
+entry of its page (SPEC-0007, P12): `showEntries` of `pre-review-walk.ts`, in
+the place of the `expandRootEntry` that the notes of SPEC-0007 name. The catalog
+of the walks has an entry more on the demo cluster for each group (SPEC-0007,
+P5).
 
 **P2.** Proposed: the page takes a second parameter, `cluster`,
 `<namespace>/<name>` of a Cluster, and shows the Machines of that Cluster
@@ -592,6 +594,9 @@ in trouble; the search of the layout matches the Cluster column too (P3), so
 the chip is the shape of the address, not the only way. A view that opens the
 page passes no parameter with an empty value (SPEC-0006, P2). This is the
 filter by Cluster that the exit of M2 asks of every list (ROADMAP.md, M2).
+Amended on 2026-12-28: the link of the control plane opens the page by the owner
+of its Machines ("Notes and deviations", "The rows of the details of a
+Cluster").
 
 ### The list
 
@@ -1413,9 +1418,10 @@ milestone:
   three kinds of that table, the MachineSets, the MachineDeployments and the
   MachinePools, as the page does; no section of a Machine reads a
   MachineDeployment, whose list and watch per namespace is a question for the
-  review of M2. Until then the notice of that kind held back says the
-  permission and names no section, where the notice of a MachineSet or of a
-  MachinePool names the section Place (`src/common/views/read-state.ts`). The
+  review of M2, which left it open (ROADMAP.md, "Review of M2"). Until it is
+  answered the notice of that kind held back says the permission and names no
+  section, where the notice of a MachineSet or of a MachinePool names the
+  section Place (`src/common/views/read-state.ts`). The
   stores of what the Machine and its Cluster name count
   among the first loads of the read, as those of the tree do. When the Machine
   is deleted, the read stops and forgets the stores of the kinds that it named,
@@ -1483,13 +1489,16 @@ milestone:
   `owner:<address>` in `data-capi-opens`; its list then holds the Machines that
   the link counts. It opens those of the whole Cluster, as before, where that
   list would hold others: for a Cluster that names no control plane, for one
-  that names an object that is not there, of which the page shows no row, and while a
-  Machine is of the control plane by its label and not by its controller, or the
-  reverse. The link of the workers keeps its count and its list, since several
-  objects control the workers. The tooltip and the accessible name of each say
-  what opens: "Open the Machines of <Kind> <name>", or "Open the Machines of
-  Cluster <name>, those of its control plane included", and "those of its
-  workers included" for the link of the control plane that opens the Cluster.
+  that names an object that is not there, of which the page shows no row, or an
+  object of the group `cluster.x-k8s.io`, which the page takes for no control
+  plane, and while a Machine is of the control plane by its label and not by its
+  controller, or the reverse. For a control plane with no Machine, as one of
+  Kamaji, "0 Machines" opens a list with no row, where it opened the workers.
+  The link of the workers keeps its count and its list, since several objects
+  control the workers. The tooltip and the accessible name of each say what
+  opens: "Open the Machines of <Kind> <name>", or "Open the Machines of Cluster
+  <name>, those of its control plane included", and "those of its workers
+  included" for the link of the control plane that opens the Cluster.
 - **What those buttons say that they open.** The attribute `data-capi-opens`
   of a button of the details (SPEC-0007, P10) gains two words beside
   `cluster`, `node`, `tree` and `page`, which SPEC-0007 lists and "Changes to

@@ -10,12 +10,12 @@
 //
 // 1. the entry and the page: the entries under the root entry and under each group, text only, in the order of the table
 //    of the extension (SPEC-0008, P10), the overview first, marked active with the root entry, and the tabs of the host
-//    over the page, those of the entries under the root entry; the title and the namespace filter of the host in the header, whose choice loads the list again
-//    and brings the Cluster of the namespace that it adds, read from the requests of the frame and from the filter of
-//    the page; no watch of the frame waiting with no answer once it is quiet, each kind of the list with one watch
-//    over the whole cluster, the namespaces of every state being past the budget of the watches of a page (SPEC-0004,
-//    P19); and no row of the list drawn while the counts of the filter show the spinner of the host, which an observer
-//    of the DOM records from the click on the entry (P1, P12);
+//    over the page, those of the entries under the root entry; the title and the namespace filter of the host in the
+//    header, whose choice loads the list again and brings the Cluster of the namespace that it adds, read from the
+//    requests of the frame and from the filter of the page; no watch of the frame waiting with no answer once it is
+//    quiet, each kind of the list with one watch over the whole cluster, the namespaces of every state being past the
+//    budget of the watches of a page (SPEC-0004, P19); and no row of the list drawn while the counts of the filter show
+//    the spinner of the host, which an observer of the DOM records from the click on the entry (P1, P12);
 // 2. the numbers as charts, the legend of each ring with its counts and the color of the token of each group, its
 //    title a button with the noun and the total; then as cards, picked in the preferences of the root frame with no
 //    load of the frame, each card one button with its title, its total, its share healthy, its count failing and its

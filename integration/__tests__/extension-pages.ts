@@ -68,8 +68,8 @@ export function parentsOf(id: string): readonly string[] {
 /**
  * The test id of the entry of the sidebar of the frame that a session waits
  * for before it opens an address there: for a page of the extension, the root
- * entry of the extension (`ROOT_MENU`; SPEC-0004, P4), which the host shows under the condition that enables the pages of the
- * extension in the frame
+ * entry of the extension (`ROOT_MENU`; SPEC-0004, P4), which the host shows
+ * under the condition that enables the pages of the extension in the frame
  * (freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:77;
  * freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:45-55,
  * at v2.2.0); none for any other address, such as a list of the host or a page

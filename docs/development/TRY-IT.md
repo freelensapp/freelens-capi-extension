@@ -222,11 +222,12 @@ each part shows is in [DESIGN.md](DESIGN.md).
    Clusters that hold an object of its kind that needs a look, and moves the
    focus to the button of the filter that it pressed; the count of the Clusters
    of a row of "Why" or of a provider shows those of its group or of its
-   provider; Back gives the list of before. A click on a row of the list, or on
-   a name, opens the details of the Cluster over the page, and Escape closes
-   them. A click on a row of "Providers", or on the name of the provider, opens
-   its details on the page of the providers, and the title "Providers" opens
-   that page.
+   provider; Back gives the list of before. "Open the list", under each card or
+   ring, opens the page of its kind. A click on a row of the list, or on a name,
+   opens the details of the Cluster over the page, and Escape closes them. A
+   click on a row of "Providers", or on the name of the provider, opens its
+   details on the page of the providers, and the title "Providers" opens that
+   page.
 <!-- pre-review: overview every-state -->
 3. **Every state.** On the cluster of the definitions, as in step 5 of the walk
    of the Clusters, with the namespaces of the states selected: the groups of
@@ -374,10 +375,13 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    close icon, or a click outside closes them, with the focus back on the name.
 <!-- pre-review: machines demo-md -->
 3. **The Machines of a Cluster.** In the details of `freelens-capi-md`, on the
-   page of the Clusters, the row List of the control plane and that of the
-   workers open the page of the Machines with the Machines of that Cluster
-   alone, and the chip "Cluster freelens-capi-md" in its header. A click on
-   the chip, or Enter or Space on it, removes the filter; Back brings it back.
+   page of the Clusters, the row List of the workers opens the page of the
+   Machines with the Machines of that Cluster alone, those of its control plane
+   included, and the chip "Cluster freelens-capi-md" in its header; that of the
+   control plane opens it with the Machines of the KubeadmControlPlane alone,
+   under the chip "KubeadmControlPlane `<name>`". The tooltip of each button
+   says which. A click on a chip, or Enter or Space on it, removes the filter;
+   Back brings it back.
 <!-- pre-review: host-details demo-md -->
 4. **The details of Freelens.** Freelens keeps its own list and details of the
    Machines, which open from the definition `machines.cluster.x-k8s.io`, under

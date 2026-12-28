@@ -113,18 +113,19 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   since `v1.36.4` and `v1.37.0` read the same once they are cut, through the
   classes of their cells, whose stylesheet gives the columns of state a minimum
   width, as small as cells of one line allow, and no shrink (SPEC-0004, P7,
-  "Notes and deviations"). In a window 1280 px wide the Activity of every list whose kind
-  can read Provisioning, the widest word of the closed set, holds it whole
-  before the ellipsis of its duration, its room from the namespace first, then
-  from the text that is cut already; at 1024 px the start of the word is enough
-  (SPEC-0004, "Notes and deviations"). The list of the Machines, which has ten
-  columns, departs from the minimum widths and from that order, by what was
-  measured in the app: every column but the Age shrinks, the columns of state less than those of the domain and down to a minimum that
-  keeps the first word of their first mark, so that nothing scrolls sideways
-  down to a window about 1010 px wide, and the domain gives its room in an
-  order of its own, the namespace first, then the Node, then the name, the
-  Cluster and the role together, and the version last, since a version says
-  nothing once cut (SPEC-0008, "Notes and deviations"). The list of the
+  "Notes and deviations"). In a window 1280 px wide the Activity of every list
+  whose kind can read Provisioning, the widest word of the closed set, holds it
+  whole before the ellipsis of its duration, its room from the namespace first,
+  then from the text that is cut already; at 1024 px the start of the word is
+  enough (SPEC-0004, "Notes and deviations"). The list of the Machines, which
+  has ten columns, departs from the minimum widths and from that order, by what
+  was measured in the app: every column but the Age shrinks, the columns of
+  state less than those of the domain and down to a minimum that keeps the first
+  word of their first mark, so that nothing scrolls sideways down to a window
+  about 1010 px wide, and the domain gives its room in an order of its own, the
+  namespace first, then the Node, then the name, the Cluster and the role
+  together, and the version last, since a version says nothing once cut
+  (SPEC-0008, "Notes and deviations"). The list of the
   MachinePools, of ten columns too, departs from both the same way, by a
   measure of its own in the app, and nothing scrolls sideways from a window
   1016 px wide up; its Replicas and its Nodes have the bases of their titles,
@@ -1745,11 +1746,17 @@ variable (SPEC-0006, P4, P16).
 - The Machines of a Cluster, in its details: the row "List" of its control
   plane and of its workers holds a button, "1 Machine", "<n> Machines", or
   "Machines" while the view cannot count them, which opens the page of the
-  Machines with the filter by that Cluster; a Machine among the parts opens its
-  details on that page from its name, and a button "tree" beside it, labelled
-  "The node of <name> in the tree", keeps its node. On the page, the filter
-  shows as a chip, "Cluster <name>", a button labelled "Remove the filter by
-  Cluster <name>" (SPEC-0008, P2).
+  Machines: that of the workers with the filter by that Cluster, labelled "Open
+  the Machines of Cluster <name>, those of its control plane included"; that of
+  the control plane with the filter by owner, "Open the Machines of <Kind>
+  <name>", or, where that list would not hold the Machines counted, with the
+  filter by that Cluster, "Open the Machines of Cluster <name>, those of its
+  workers included" (SPEC-0008, "Notes and deviations"). The label is the
+  tooltip too. A Machine among the parts opens its details on that page from its
+  name, and a button "tree" beside it, labelled "The node of <name> in the
+  tree", keeps its node. On the page, the filter shows as a chip, "Cluster
+  <name>", a button labelled "Remove the filter by Cluster <name>" (SPEC-0008,
+  P2).
 - The MachineDeployments, the MachineSets, the MachinePools and the
   MachineHealthChecks of a Cluster, in its details: the row "List" of its
   workers holds, after the button of the Machines, a button for each of the four
@@ -2452,10 +2459,12 @@ variable (SPEC-0006, P4, P16).
   goes to the search of the list. The filter is in the address, so the history
   of the frame keeps it, as it keeps the filter of the overview; it changes no
   store of the layout; and a view that opens the page passes no parameter with
-  an empty value. The details of a Cluster open the page with it from their row
-  "List"; the tree does not, since it shows the Machines of its Cluster. The
-  search of the list matches the Cluster column too, so the chip is the shape
-  of the address, not the only way (SPEC-0008, P2, P3). The pages of the
+  an empty value. The details of a Cluster open the page with it from the row
+  "List" of their workers, and from that of their control plane where the filter
+  by owner would not hold the Machines counted; the tree does not, since it
+  shows the Machines of its Cluster. The search of the list matches the Cluster
+  column too, so the chip is the shape of the address, not the only way
+  (SPEC-0008, P2, P3). The pages of the
   MachineDeployments and of the MachineSets take the same parameter by the same
   rules, each for the objects of its kind of one Cluster, with the same chip;
   the details of a Cluster open each from the row "List" of its workers, and
@@ -3131,7 +3140,11 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   look, and the Clusters of each health have the buttons of the filter of the
   list. A door above the list moves the focus alone, to the button of the filter
   that it pressed, which the browser brings into view above the list, and
-  scrolls the page no further (SPEC-0006, P4, P7, P11, P14).
+  scrolls the page no further (SPEC-0006, P4, P7, P11, P14). Under each card and
+  each ring a text button, "Open the list", labelled "Open the list of the
+  <kinds>", opens the page of the kind with no parameter; it is there while the
+  kind is counted, also at 0 (SPEC-0006, "Notes and deviations", "The doors of
+  the cards").
 - **The filter of the list.** Buttons over the list, each with the number of the
   Clusters that it keeps, toggles with `aria-pressed`, the one of the Clusters
   that need a look first and pressed at first; the search of the host keeps
@@ -3381,7 +3394,7 @@ day (SPEC-0016, P10).
 | Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a node of the tree are words of its cell Condition, and no control: the row is the door, which opens its details or expands it                                                                                                                                                     | A count that opened something else would be a second target inside a row; the search of the tree keeps the nodes whose health is the word searched                                                                                                                                                                                                                 | SPEC-0005, P11                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The tenant of a KamajiControlPlane, which the Kamaji extension of the organization shows, is text while that extension is not enabled                                                                                                                                                            | Its view is the panel of the Kamaji extension in the details of the host; without it, nothing of this extension needs the tenant, and no permission on a kind of Kamaji is asked                                                                                                                                                                                   | SPEC-0028, P17                               |
 | A form the project has deprecated is shown with a label that says so ("Status")                                                                                                                  | The version that a control plane reports in `status.version` has the label "deprecated" in the details and in the tooltip of the cell of a list, not in the cell                                                                                                                                 | In a cell of one line the label would read as a word on the version, which is the version that the control plane runs                                                                                                                                                                                                                                              | SPEC-0028, P11                               |
-| Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a card or of a ring of the overview are words of it: the card, or the title of the ring, opens the Clusters that hold an object of its kind that needs a look, and the Clusters of each health have the buttons of the filter of the list                                          | The card of the host is one button and its legend no control, and a ring is a canvas that the keyboard does not reach; the lists of each kind, which a count of them would open, come in M2                                                                                                                                                                        | SPEC-0006, P4                                |
+| Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a card or of a ring of the overview are words of it: the card, or the title of the ring, opens the Clusters that hold an object of its kind that needs a look, and the Clusters of each health have the buttons of the filter of the list; a button under each opens its list      | The card of the host is one button and its legend no control, and a ring is a canvas that the keyboard does not reach; and no page of a kind filters by health, which a count would open                                                                                                                                                                           | SPEC-0006, P4, "Notes and deviations"        |
 | Live data are polled at an interval that the panel shows, with a manual refresh ("Interaction and performance")                                                                                  | The overview follows the watches of its list, and those of the read of the providers where that read is followed, with no interval and no refresh                                                                                                                                                | Its reads are those of a list, through the subscription of the host, which reloads a watch that expired, and stores of its own that the host watches; the adapters of the stores report a refresh that failed, and the page says it; an interval would read the same objects again                                                                                 | SPEC-0006, P13                               |
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the control planes of every provider, the KubeadmControlPlanes and the kinds of the other providers that the Clusters name, with the Clusters as the store of its list                                                                                                | The kinds of the other providers are known only at run time, so that no page can be registered for each, and the question of the list, which control planes need a look, crosses the providers                                                                                                                                                                     | SPEC-0011, P1                                |
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the IPAddressClaims and the IPAddresses: the address of a claim is in its row, and those with no claim are in a notice over the list                                                                                                                                  | A claim and its address are a request and its answer, so one row answers who holds an address and who waits for one; the IPAddress, with no page, stays in the Custom Resources tree of the host                                                                                                                                                                   | SPEC-0015, P1                                |

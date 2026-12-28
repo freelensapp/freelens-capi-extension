@@ -111,8 +111,9 @@
 
     // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
     // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
-    // deviations", the widths of the two lists); the tooltip carries the marks of the cell all. It shrinks half as fast as the name: at 1024 px,
-    // 70 px, over its minimum, 4.75em, "Idle" is whole, and a longer mark shows its first 3 to 5 characters.
+    // deviations", the widths of the two lists); the tooltip carries the marks of the cell all. It shrinks half as fast
+    // as the name: at 1024 px, 70 px, over its minimum, 4.75em, "Idle" is whole, and a longer mark shows its first 3 to
+    // 5 characters.
     &.activity {
       flex: 1 0.5 8.5em;
       min-width: 4.75em;

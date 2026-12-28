@@ -967,9 +967,10 @@ describe.skipIf(definitions === undefined)("the page of the Machines", () => {
 
       await link.waitFor(viewTimeout);
       expect(await link.getAttribute("data-capi-opens")).toBe(`machines:${address}`);
-      // The row of the control plane carries a link of its own, to the Machines of the object that the Cluster names, by the
-      // filter by owner, and each says in its accessible name what it opens (SPEC-0008, "Notes and deviations"). With TEST_PLANT_LINK_TARGET the session writes another target on that link in the page, and the
-      // comparison fails with it.
+      // The row of the control plane carries a link of its own, to the Machines of the object that the Cluster names,
+      // by the filter by owner, and each says in its accessible name what it opens (SPEC-0008, "Notes and deviations").
+      // With TEST_PLANT_LINK_TARGET the session writes another target on that link in the page, and the comparison
+      // fails with it.
       if (process.env.TEST_PLANT_LINK_TARGET) {
         await clusterDrawer
           .getByTestId("capi-details-control-plane-machines-link")

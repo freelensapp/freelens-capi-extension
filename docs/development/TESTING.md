@@ -2772,12 +2772,14 @@ those of "Safety" what it writes; here is what each one checks.
   which it records; the buttons of the filter with their counts, each press an
   entry of the history; the doors of the parts, each moving the focus to the
   button of the filter, by the mouse and by the keyboard, and whether the header
-  of the list could come into view, which it records; what is changing, the
-  details at 480 px with Escape and the focus back, and the tree at the node of
-  a part; the providers, the inventory of `no-status` read whatever the filter
-  selects; a status of a worker of `healthy` that it writes through the status
-  subresource and undoes, which the numbers, the list and "Why" follow with no
-  load of the frame; the details over it, opening the tree and never the
+  of the list could come into view, which it records; the button "Open the list"
+  under each panel, with what each says that it opens, and that of the Machines
+  pressed; what is changing, the details at 480 px with Escape and the focus
+  back, and the tree at the node of a part; the providers, the inventory of
+  `no-status` read whatever the filter selects; a status of a worker of
+  `healthy` that it writes through the status subresource and undoes, which the
+  numbers, the list and "Why" follow with no load of the frame; the details over
+  it, opening the tree and never the
   details of the host for an object of Cluster API; its check of "Safety", every
   request of the frame to the groups that it reads a GET and every object of the
   fixtures at its version or at that of a write of the session; and last the
@@ -2895,10 +2897,11 @@ those of "Safety" what it writes; here is what each one checks.
   frame to another page, the tree, which reads them, among those, no request
   for the KubeadmConfigs or for their definition (`kubeadmConfigRequests` and
   `requestsWithin`; SPEC-0008, "Safety"). The case of the filter also reads
-  the target of the link of the Machines of the control plane, and opens two
-  addresses that cross the namespace of `healthy` or of `machine-states` with
-  the Cluster of the other, each with no row and "No Machines of <cluster> in
-  <namespace>"; the case of the links asserts that the parameter
+  the target of the link of the Machines of the control plane, their owner, and
+  the accessible names of both links, and opens two addresses that cross the
+  namespace of `healthy` or of `machine-states` with the Cluster of the other,
+  each with no row and "No Machines of <cluster> in <namespace>"; the case of
+  the links asserts that the parameter
   `kube-details` stays empty as the tree opens; and the cases of the details
   compare the Node and the version of each Machine with its file, and the Pods
   of the drain by their names. Five planted runs are branches inside their

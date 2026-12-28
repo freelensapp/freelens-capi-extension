@@ -1228,8 +1228,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   async function shot(name: string) {
     if (screenshotsFolder() === undefined) return;
     makeScreenshotsFolder();
-    // "Cluster API" and its groups expanded, as the walks expand them, so that the screenshot shows the entry of the page that is open:
-    // the storage of the sidebar is one for each cluster, and the cluster of the identity has its own (SPEC-0007, P12).
+    // "Cluster API" and its groups expanded, as the walks expand them, so that the screenshot shows the entry of the
+    // page that is open: the storage of the sidebar is one for each cluster, and the cluster of the identity has its
+    // own (SPEC-0007, P12).
     await showEntries(opened().frame);
 
     // The element that tells the state of the name, away from the top of the page, scrolled into view: to the top of the
