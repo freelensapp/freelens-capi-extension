@@ -1,0 +1,605 @@
+# SPEC-0021: The actions on a Machine
+
+- **Status:** Approved
+- **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
+- **Reviewed project:** Cluster API `v1.15.1`, commit
+  `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
+  `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, for what differs
+- **Freelens:** 2.2.0, tag `v2.2.0`, commit `29ebe74`
+- **Dependencies:** [SPEC-0018](SPEC-0018-ground-rules-and-scaling.md) (G1 to
+  G12, the module, the confirmation), [SPEC-0001](SPEC-0001-reconnaissance.md)
+  (R4.80 to R4.94), [SPEC-0003](SPEC-0003-status-model.md),
+  [SPEC-0008](SPEC-0008-machines.md), [SPEC-0011](SPEC-0011-control-planes.md),
+  [SPEC-0013](SPEC-0013-health-checks-and-drain-rules.md)
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0019 to SPEC-0021 together, with what was measured the same
+  day
+
+This feature writes to the cluster. G1 to G12 are those of SPEC-0018: only what
+is added to them is here.
+
+## Goal
+
+One Machine is replaced, spared or chosen from its details, by who knows before
+the click whether a new one comes and what can hold the deletion.
+
+| Who needs it                    | When                                                                          | Action            |
+| ------------------------------- | ----------------------------------------------------------------------------- | ----------------- |
+| Who runs the workers            | A Node misbehaves, or its host must be emptied                                | Delete            |
+| Who is about to scale down      | One Machine should go rather than another                                     | Mark to go first  |
+| Who runs a control plane        | A member is broken, or is to be replaced with the checks of its control plane | Force remediation |
+| Who looks into a broken machine | A health check would delete the evidence                                      | Skip remediation  |
+
+## Upstream reference
+
+A functional reference only: no code, style or text is copied. `clusterctl` has
+no command for any of the four. The book deletes with `kubectl delete machine`
+(`docs/book/src/user/guide/lifecycle/machine_deletions.md:7`) and marks with an
+annotation (`docs/book/src/user/guide/lifecycle/scaling.md:63`).
+
+## Scope
+
+Included: deleting one Machine; setting and taking off three annotations on it:
+`cluster.x-k8s.io/delete-machine`, `cluster.x-k8s.io/remediate-machine`,
+`cluster.x-k8s.io/skip-remediation`; a row that says which are set; why a
+control plane holds the deletion of its Machine.
+
+Excluded, and where it goes:
+
+- the number of replicas: SPEC-0018; the pause: SPEC-0019; deleting a Cluster:
+  SPEC-0026;
+- the hooks of a deletion, which who set them takes off, and the two annotations
+  that skip its drain and its wait for the volumes;
+- the time limits of a deletion, an edit of its owner; the retries of a
+  remediation (R4.93); a mark in the template of an owner.
+
+## The host and the project, as read
+
+With the conventions of SPEC-0018; `reconcilers/` is `core/reconcilers/`, `kcp/`
+is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
+"Measured" was measured on a real project on 2026-12-28.
+
+### The host and the API server
+
+- **H1.** `del` of the client of SPEC-0018, H1 takes a body, so a DELETE carries
+  `preconditions.uid` (`freelens:utility/json-api/src/json-api.ts:383-405`).
+  Measured: a 409 for another uid, a 404 for a Machine that is gone, and a 200
+  that changes nothing for one that is going already.
+- **H2.** `Drawer` draws its `toolbar` between the title and its closing icon
+  (`freelens:core/renderer/components/drawer/drawer.tsx:216-226`). It closes on
+  Escape, and on a click outside every drawer (`:138-168`).
+- **H3.** `Menu` in a portal is outside the drawer, so a click on an item would
+  close it; `usePortal={false}` keeps it inside. It hears Escape on the window
+  as the key goes down to its target, closes itself and lets the key go on to
+  the drawer, which hears it on the way up. A click on an item closes it, unless
+  its handler prevents the default. A `disabled` `MenuItem` is out of reach of
+  the keyboard
+  (`freelens:core/renderer/components/menu/menu.tsx:132,297-303,508-529,550`;
+  `menu-actions.tsx:198-207`; `drawer.tsx:93`).
+- **K1.** Measured: a DELETE with a body **ignores its query**: with
+  `dryRun=All` only there, the Machine was deleted for real.
+- **K2.** Measured: in a JSON patch a `test` with null passes on an annotation
+  that is not there, and fails with the 422 of SPEC-0018, K1 when the object has
+  no annotations at all, as the Machines of a MachineSet had; `remove` takes one
+  off.
+
+### Deleting
+
+- **F1.** No webhook of the project sees the DELETE of a Machine, whatever the
+  Machine is: every refusal has to be the extension's. An annotation is an
+  update, and meets the webhooks, whose `failurePolicy` is `fail`
+  (`core/webhooks/admission/machine.go:47-48`).
+- **F2.** The order: hooks before the drain, drain, volumes, hooks before the
+  end, infrastructure, bootstrap, Node (SPEC-0008, fact 9). The Node is not
+  touched when the Machine has none, when its Cluster or its control plane is
+  deleting, or when no other control plane Machine is active; the hooks before
+  the end are waited for even then
+  (`reconcilers/machine/machine_controller.go:600-621,797-885`).
+- **F3.** With the workload cluster not answering, the drain and the wait for
+  the volumes each end in an error and are tried again (`:895-898,997-1000`).
+  Each has no limit of time unless `spec.deletion` sets one (`:741-765`).
+- **F4.** A pause of the Machine or `spec.paused` of its Cluster stops the
+  controller before anything else (`:225-227`). Measured: the DELETE is accepted
+  and waits, and on resume it goes on by itself.
+- **F5.** A MachineSet makes a new Machine when it has fewer than its number,
+  those being deleted included, so only once the old one is gone, and none with
+  `cluster.x-k8s.io/disable-machine-create` "true", which an old MachineSet has
+  under `OnDelete`: the current MachineSet then makes it, from the new template
+  (`reconcilers/machinedeployment/mdutil/rollout_planner.go:73-84`;
+  `machinedeployment_rollout_planner.go:246-254`;
+  `machinedeployment_rollout_ondelete.go:82-147`). Measured: created 1 second
+  after the old one was gone.
+- **F6.** Nothing makes again a Machine that no controller owns.
+- **F7.** For a Machine of a MachinePool the provider decides, and some
+  providers cannot delete one
+  (`docs/proposals/20220209-machinepool-machines.md:177-185,231-233`). So does
+  the provider of another control plane.
+
+### Deleting a member of a KubeadmControlPlane
+
+- **F8.** Each of its Machines has the hook
+  `pre-terminate.delete.hook.machine.cluster.x-k8s.io/kcp-cleanup`
+  (`controlplane/kubeadm/pkg/desiredstate/desired_state.go:125-127`). With the
+  drain done the control plane, one Machine at a time, asks: that one Machine
+  that stays has its API server, controller manager, scheduler and etcd Pods
+  healthy; and that etcd keeps its quorum. Then it removes the etcd member and
+  its hook (`kcp/kubeadmcontrolplane_controller.go:1488-1646`;
+  `kcp/remediation.go:914-936`).
+- **F9.** The quorum: with V members left, those whose `EtcdMemberHealthy` is
+  True must be V / 2, rounded down, plus 1. One that is Unknown counts as
+  unhealthy, and a member still joining makes the answer no
+  (`kcp/remediation.go:836-853`). With an external etcd, or a Machine that has
+  no member that can be told, this is not asked.
+- **F10.** When the answer is no the Machine waits, and only the log of the
+  controller says why
+  (`kcp/kubeadmcontrolplane_controller.go:1556-1559,1607-1610`). By then its
+  Node is empty.
+- **F11.** The last member goes with no check at all (`:1530-1538`), its etcd
+  with it. Measured: a new Machine is made 6 seconds after the DELETE and never
+  joins, while `EtcdClusterHealthy` stays True: it tries to join the cluster
+  that is gone, since the Cluster stays `ControlPlaneInitialized`
+  (`bootstrap/kubeadm/reconcilers/kubeadmconfig/kubeadmconfig_controller.go:358-372,1344-1350`).
+  Before the first initialization it initializes instead. That condition, once
+  True, stays; before, it is False, or Unknown with `ControlPlaneDoesNotExist`
+  or `InternalError`
+  (`core/reconcilers/cluster/cluster_controller_status.go:551-660`).
+- **F12.** While one is being deleted the control plane neither scales nor
+  remediates (`kcp/preflight.go:100-111`; `kcp/remediation.go:249-261`).
+
+### The three marks
+
+- **F13.** Each is read by its presence, whatever its value, and no controller
+  of the project sets or removes one by itself; the owner applies those of its
+  template (`reconcilers/machineset/machineset_controller.go:1503-1507`).
+- **F14.** `delete-machine`: a MachineSet takes it first when it scales down,
+  after those already deleting
+  (`reconcilers/machineset/machineset_deletion_order.go:48-57,78-87`); its
+  MachineDeployment chooses the MachineSet first, and can pass it by (R4.88). A
+  KubeadmControlPlane takes it first when it scales down, and at the next step
+  of a rollout, up to date or not (`kcp/scale.go:213-243`). A provider of
+  MachinePools should read it, and need not. Nobody reads it on a Machine that
+  no controller owns.
+- **F15.** `remediate-machine`: a MachineHealthCheck that selects the Machine
+  declares it unhealthy, healthy or not, `HealthCheckSucceeded` False with
+  `HasRemediateAnnotation`
+  (`reconcilers/machinehealthcheck/machinehealthcheck_targets.go:84-95`), at its
+  next pass, up to half a minute later. It counts then among the unhealthy ones,
+  so it can close the remediation of all, itself included
+  (`machinehealthcheck_controller.go:300-384`).
+- **F16.** Then the owner deletes it, with limits of its own that it says in
+  `OwnerRemediated` (SPEC-0003, P21). Only a MachineSet of the current revision
+  and a KubeadmControlPlane do; that one never with a single Machine once
+  initialized, and it asks F8 and F9 **before** the drain
+  (`reconcilers/machineset/machineset_controller.go:1810-1828`;
+  `kcp/remediation.go:221-233,293-304`). With a `templateRef` an external
+  controller is asked instead (R4.91). At `v1.14.4` a control plane with an
+  external etcd always waits (its `kcp/remediation.go:275`; inference).
+  Measured, on the only Machine of a control plane, healthy:
+  `CannotBeRemediated`, not deleted, and `Ready` and `Available` False, until 20
+  seconds after the mark was off.
+- **F17.** Taken off before the deletion begins, the health check judges again,
+  and the owner drops the request once it is healthy
+  (`machinehealthcheck_targets.go:435-447`).
+- **F18.** `skip-remediation`: the health check leaves the Machine out, and wins
+  over F15 (`:334-340,493-502`). A remediation that its owner already began goes
+  on (R4.92), and it protects from no scale down, rollout or deletion. Taken
+  off, a time already passed can make the Machine unhealthy at once (inference).
+
+## User scenarios
+
+1. **A bad worker.** Given a worker of a MachineSet, when the user presses the
+   delete icon of its details, reads that a new Machine is made once this one is
+   gone, types its name and presses Enter, then one DELETE leaves, a
+   notification says so, and the open details show its stages.
+2. **The only control plane Machine.** Given a Cluster with one, when the user
+   reaches Delete, then it is off, and says that the workload cluster would be
+   lost with it.
+3. **A member that etcd cannot lose.** Given three members, one with its etcd
+   False, when the user reaches Delete on a healthy one, then it is off and
+   names the member that is not healthy; on the unhealthy one it is on.
+4. **It turns unsafe meanwhile.** Given the confirmation open on a member, when
+   the etcd of another turns False, then the button turns off with the words of
+   scenario 3.
+5. **Choosing who goes.** Given two workers, when the user marks one to go first
+   and then scales their MachineDeployment to one, then the marked one is the
+   one deleted.
+6. **Forcing with no health check.** Given a Machine that none watches, when the
+   user opens the menu, then "Force remediation" is off and says so.
+7. **No permission.** Given a user who may only read, when they press Delete,
+   then the confirmation says which permission is missing, and nothing is sent.
+8. **Another Machine of the same name.** Given a confirmation open, when another
+   Machine takes the name, then the button turns off and the confirmation says
+   that the Machine is gone; a DELETE that has left already is not carried out.
+
+## Requirements
+
+| ID     | Contract                                                                                                                                                                                                                                                                                                  | Check                    |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| **P1** | The four actions are in the toolbar of the drawer of a Machine, on the page of the Machines and at its node in the tree, and nowhere else: a delete icon, and a menu of the three marks                                                                                                                   | U3, D1                   |
+| **P2** | A mark that is set turns its item into the one that takes it off: the table "The menu"                                                                                                                                                                                                                    | U3, D3                   |
+| **P3** | Delete sends one DELETE with `preconditions.uid`, the uid of the Machine as the action opened; a mark one JSON patch: "What is written". None sends a dry run: a DELETE meets no check of the project (F1), and a refused mark writes nothing (G10)                                                       | U1, D1, D3               |
+| **P4** | An action that cannot work, that would stop halfway, or that would lose the workload cluster is off and says why: "When an action is off". It is computed again from the live objects at each render of the confirmation and at the click                                                                 | U2, U3, D2               |
+| **P5** | What the loss of a control plane Machine does is one function of the status model, `memberRemovalOf` ("What the control plane loses"). It refuses what the conditions prove, and warns of what rests on one that is Unknown                                                                               | U2, D2, R4               |
+| **P6** | The confirmation says what comes back, what happens before, what can hold it and that it cannot be stopped: "What the confirmations say". The name is typed (G4) for Delete, for Force remediation, which ends in the same deletion, and for a Mark to go first that a control plane would act on at once | U3, D1, D4               |
+| **P7** | After it: the notification of G7, then what the model already says; a row Marks in the section Place; and, on a deletion that its control plane holds, why (F10)                                                                                                                                          | U2, U3, D2, D3, R1 to R4 |
+| **P8** | The permissions: `delete` and `patch` on `machines` of `cluster.x-k8s.io`, asked for as G6 says. They go in the table "Write" of the README                                                                                                                                                               | D5                       |
+
+## Design
+
+### Where the controls are
+
+Delete is an icon, "Delete" in its tooltip, with the sign that the host gives
+it: it needs no explanation, and is looked for in a hurry. The marks are in a
+menu beside it, "More actions": they are rarer, and no sign would tell one from
+another. The panel in the details of the host has none: the Delete there is the
+host's, and says none of this.
+
+`MachineDetailsDrawer` and `TreeDetailsDrawer` take a `toolbar` (G11). The icon
+is a button of our own around the host's `Icon`, so that it keeps its stop of
+Tab while off, with `aria-disabled` and its reason as its description
+(SPEC-0018, "Where the button is"). The menu is the `MenuActions` of the host
+with `usePortal={false}`, its icon and its items in a wrapper of ours. The
+Escape that closed the menu stops at the wrapper, which remembers it, since the
+menu is closed by then: so the drawer stays open (H3). An item that is off has
+`aria-disabled` and never `disabled`, its reason in a second line, and a handler
+that only prevents the default of the click, so the menu stays open.
+
+### The menu
+
+| Mark                | Not set           | Set                       |
+| ------------------- | ----------------- | ------------------------- |
+| `delete-machine`    | Mark to go first  | Unmark as first to go     |
+| `remediate-machine` | Force remediation | Withdraw the remediation  |
+| `skip-remediation`  | Skip remediation  | Stop skipping remediation |
+
+### What is written
+
+```text
+DELETE /apis/cluster.x-k8s.io/v1beta2/namespaces/<ns>/machines/<name>
+content-type: application/json
+{ "kind": "DeleteOptions", "apiVersion": "v1",
+  "propagationPolicy": "Background", "preconditions": { "uid": "<uid>" } }
+
+PATCH /apis/cluster.x-k8s.io/v1beta2/namespaces/<ns>/machines/<name>
+content-type: application/json-patch+json
+```
+
+| Mark                                  | Operations after the `test` of `/metadata/uid`                               |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| Set                                   | `test` of the key with null, `add` of the key with `""`                      |
+| Set, on a Machine with no annotations | `test` of `/metadata/annotations` with null, `add` of it with that key alone |
+| Taken off                             | `test` of the key with the value shown, `remove` of the key                  |
+
+The key is `/metadata/annotations/cluster.x-k8s.io~1delete-machine`, and so on.
+In the confirmation a mark is the line
+`metadata.annotations[cluster.x-k8s.io/delete-machine]: not set -> set`, or
+back. The second row is the usual one for a worker, which has no annotations.
+Measured on 2026-12-28 with a dry run on the real project: it is accepted there,
+and is a 422 on a Machine that has some; the first row, sent to a Machine with
+none, is a 422.
+
+In both, `<uid>` is that of the Machine as the action opened: another one under
+that name in the store is never taken, and the state is Gone, the button off.
+`Action.object` gains `uid?: string` for it, the member of SPEC-0026.
+
+SPEC-0018's `WriteRequest` gains two members, and `ALLOWED_WRITES` a line for
+the DELETE of `machines` and one PATCH of `machines` for each of the three keys,
+the second row of the table included; any other key throws. `checkWrite` takes
+no DELETE, and throws on one: `dryRun` in the query would delete (K1):
+
+```typescript
+export interface DeleteRequest {
+  readonly verb: "delete";
+  readonly target: WriteTarget; // its uid is the precondition
+}
+
+export interface AnnotationPatch {
+  readonly verb: "annotate";
+  readonly target: WriteTarget;
+  readonly key: string;
+  readonly from: string | null; // null: not there
+  readonly to: string | null; // null: taken off
+  readonly bare: boolean; // the object had no annotations when the plan was made
+}
+```
+
+The read of the outcome (SPEC-0018, "The modules") finds:
+
+| It finds                                                        | After a DELETE                                     | After a mark                          |
+| --------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------- |
+| No object, or another uid                                       | `gone` after a 404 or a 409; else `accepted`, late | `gone`                                |
+| `deletionTimestamp`                                             | `accepted`, late                                   | As the rows below                     |
+| What was asked: the key there, whatever its value, or not there |                                                    | `accepted`, late                      |
+| The key with another value than `from`, to be taken off         |                                                    | `changed`                             |
+| `from`, but the annotations came or went as a whole (`bare`)    |                                                    | `moved` after a 422, else `unknown`   |
+| None of these, or the read failed                               | `refused` after a 4xx, else `unknown`              | `refused` after a 422, else `unknown` |
+
+A DELETE is read after a 409 too, which for the mark is `refused`. The words:
+`moved`, "The Machine changed meanwhile, and nothing was written. Send it
+again."; `changed`, "Somebody set this mark again meanwhile.", with the button
+"Use it"; `unknown`, "The cluster did not say whether it was done, and the
+Machine is as it was. The request may still arrive: look at it before you send
+it again." A second DELETE of the same uid changes nothing, and a second mark
+fails its `test`.
+
+### What the control plane loses
+
+Proposed as a change of SPEC-0003, in `src/common/status/control-plane.ts`:
+`memberRemovalOf(machine, input)`, from the Cluster, its control plane and its
+Machines, all of which the views of a Machine read (`MACHINE_VIEW_KINDS`). For a
+control plane Machine, the first that holds:
+
+| Answer                                                | When                                                                                                                                                                  | Fact    |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `free`                                                | Its Cluster or its control plane is deleting; or `ControlPlaneInitialized` of the Cluster is False, or Unknown with `ControlPlaneDoesNotExist`                        | F2, F11 |
+| `not-known`                                           | The Cluster, its control plane or its Machines were not read, or are held back after a failed refresh; or that condition is not there, or Unknown with another reason | F11     |
+| `last`                                                | No other control plane Machine of the Cluster is without a `deletionTimestamp`                                                                                        | F11     |
+| `another-going`, with its name                        | Its owner is a KubeadmControlPlane and another of its Machines is deleting                                                                                            | F12     |
+| `components`, proven or not                           | No other Machine of that owner has the four Pod conditions of F8 True, three when etcd is not managed                                                                 | F8      |
+| `etcd`, proven or not, with the numbers and the names | F9 says no for the others of that owner, when etcd is managed and the Machine has a `nodeRef`                                                                         | F9      |
+| `free`                                                | None of these, so also for a member of another provider that is not the last                                                                                          |         |
+
+"Proven" is that the answer stays no with every condition that is Unknown or
+missing, and every member still joining (no `nodeRef`), taken as healthy. etcd
+is managed or not by the rule of SPEC-0011, P10, which moves to the model. The
+members that etcd itself counts are not read: the Machines stand for them.
+
+The same function answers for a Machine that is already deleting, on the others,
+without its row `another-going`: while the reason of `Deleting` is
+`WaitingForPreTerminateHook` and `kcp-cleanup` is its only hook of that kind,
+`components` and `etcd` are `heldByControlPlane`, a cause beside the activity
+Deleting. The activity keeps its state and its tone: the project names no stop
+(SPEC-0003, D4), and past 15 minutes it warns already.
+
+### When an action is off
+
+For each action the first line that holds is the tooltip of the icon, or the
+second line of the item, and, while a confirmation is open, its state line. A
+health check watches a Machine that is in one of the three groups of SPEC-0013,
+P4, so also one that `cluster.x-k8s.io/paused` leaves out: there the
+confirmation warns, as for every pause. A `problem` of an `ActionPlan` with no
+form takes that line, with the button off.
+
+| Action                                                | When                                                                                   | Words                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All four                                              | The Machine is being deleted                                                           | "It is already being deleted."                                                                                                                                                                                                                                                          |
+| Delete, of a control plane Machine; Force remediation | Its Cluster, its Machines or its owner; for Force the health checks; are still loading | "Still loading what this rests on."                                                                                                                                                                                                                                                     |
+| Delete                                                | `not-known`                                                                            | "What would be left of its control plane is not known: it was not read.", or ": its Cluster does not say whether it ever started."                                                                                                                                                      |
+| Delete                                                | `last`                                                                                 | "It is the last control plane Machine: the workload cluster would be lost with it. To remove the cluster, delete the Cluster."                                                                                                                                                          |
+| Delete                                                | `another-going`                                                                        | "<name>, of the same control plane, is being deleted. Wait until it is replaced: one at a time."                                                                                                                                                                                        |
+| Delete                                                | `etcd` or `components`, proven (F10)                                                   | "The deletion would stop halfway, with its Pods already moved: ", then for `etcd` "etcd, the database of the control plane, would have <h> healthy of <v> members, and needs <q>. Not healthy: <names>.", for `components` "no other Machine of the control plane is healthy: <names>." |
+| Force remediation                                     | `skip-remediation` is set                                                              | "Remediation is skipped for this Machine. Stop skipping it first."                                                                                                                                                                                                                      |
+| Force remediation                                     | The health checks were not read                                                        | "The health checks were not read, so who would act on it is not known."                                                                                                                                                                                                                 |
+| Force remediation                                     | No health check watches it                                                             | "No health check watches this Machine, so nothing would act on it."                                                                                                                                                                                                                     |
+| Force remediation, by its owner                       | A MachinePool, another control plane or nobody owns it                                 | "Its <kind> does not remediate its Machines.", or "Nothing owns this Machine, so nothing remediates it."                                                                                                                                                                                |
+| Force remediation, by its owner                       | It is the only Machine of an initialized KubeadmControlPlane                           | "It is the only Machine of its control plane, which cannot replace it."                                                                                                                                                                                                                 |
+| Force remediation, by its owner                       | Its MachineSet is not the current one (SPEC-0009, P9)                                  | "Its MachineDeployment is replacing it already, or will when its rollouts are resumed."                                                                                                                                                                                                 |
+| Force remediation, by its owner (F16)                 | `etcd` or `components`, proven                                                         | "Its control plane would refuse: ", then the words of Delete from "etcd" or "no other" on                                                                                                                                                                                               |
+| Mark to go first                                      | No controller owns it                                                                  | "Nothing scales it down."                                                                                                                                                                                                                                                               |
+
+Taking a mark off is off only on a Machine that is being deleted. While its
+confirmation is open, a mark that is there already reads "Somebody marked it
+meanwhile.", and one that went "Somebody took the mark off meanwhile."
+
+### What the confirmations say
+
+The dialog of SPEC-0018. Title and button: "Delete Machine <name>" and "Delete";
+for a mark, "<item>: Machine <name>" and "<item>".
+
+```text
+ Delete Machine md-md-0-x7k2p-9tqlz
+ Namespace  default
+ Cluster    md
+ Written in management
+ What is written
+   DELETE Machine default/md-md-0-x7k2p-9tqlz
+ What happens then
+   Its Pods are moved to other Nodes. Then its Node and its machine go away.
+   Once it is gone, its MachineSet makes a new one.
+ What can hold it
+   Moving the Pods has no limit of time: one that may not be moved holds it.
+ What is not undone
+   A deletion cannot be stopped once it has begun.
+ Type md-md-0-x7k2p-9tqlz to confirm.
+ [                        ]          [ Cancel ]  [ Delete ]
+```
+
+"What can hold it" is the title of `others` for these actions. Each line is
+there only while its case holds.
+
+**Delete, what happens then.** Of the first six, on its Node, the first that
+holds, by the rule that tells the stages of a deletion (SPEC-0008, fact 9), the
+Machine itself counted as deleting; of the others, each.
+
+| Case                                                                                                        | Words                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It has no Node                                                                                              | "Its machine goes away."                                                                                                                              |
+| Its Cluster or its control plane is deleting (F2)                                                           | "Its machine goes away, and its Pods are not moved first: its <kind> is being deleted."                                                               |
+| Its Cluster has no other active control plane Machine, and its control plane is not externally managed (F2) | "Its machine goes away. Its Pods are not moved first and its Node is not removed: the Cluster has no other control plane Machine."                    |
+| What this takes was not read                                                                                | "Its machine goes away. Whether its Pods are moved first is not known: <what> was not read."                                                          |
+| `exclude-node-draining` is set                                                                              | "Its Pods are not moved first: it is marked not to be drained. Its Node and its machine go away."                                                     |
+| None of these                                                                                               | "Its Pods are moved to other Nodes. Then its Node and its machine go away."                                                                           |
+| Its MachineSet has no more Machines than it wants                                                           | "Once it is gone, its MachineSet makes a new one."                                                                                                    |
+| The same, a MachineSet that makes none (F5)                                                                 | "Once it is gone, a new one is made from the new template of its MachineDeployment."                                                                  |
+| Its MachineSet, or its KubeadmControlPlane, has more Machines than it wants                                 | "No new one is made: its <kind> has more Machines than it wants."                                                                                     |
+| A KubeadmControlPlane                                                                                       | "Its etcd member is removed.", when etcd is managed; "Once it is gone, its control plane makes a new one. Until then it has one member less."         |
+| Another control plane; a MachinePool                                                                        | "Its <kind> decides whether a new one is made.", "Its infrastructure provider decides whether a new one is made. The MachinePool still asks for <n>." |
+| The owner is deleting, or nobody owns it                                                                    | "No new one is made.", with ": nothing owns this Machine." in the second case                                                                         |
+| The owner was not read                                                                                      | "Its <kind> was not read, so whether a new one is made is not known."                                                                                 |
+
+**Delete, what can hold it.**
+
+| Case                                                                     | Words                                                                                                               |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| It is drained, with no limit                                             | "Moving the Pods has no limit of time: one that may not be moved holds it."                                         |
+| It is drained, with a limit                                              | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
+| The workload cluster is unreachable (SPEC-0003, P25), and it is drained  | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
+| Hooks but `kcp-cleanup`                                                  | "It waits until somebody takes off: <keys>."                                                                        |
+| Paused, the Machine or its Cluster                                       | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
+| Its KubeadmControlPlane alone is paused                                  | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
+| Its MachineSet alone is paused                                           | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
+| The control plane is Provisioning or Upgrading, and a MachineSet owns it | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
+| `etcd` or `components`, not proven                                       | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
+| A KubeadmControlPlane owns it, and Force remediation is on               | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
+
+**The marks.** "What is not undone" is there for Force remediation alone: "Until
+the deletion begins you can withdraw it. After that it cannot be stopped."
+
+| Action                    | What happens then                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What can hold it, or what else                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mark to go first          | "Nothing is deleted now. When its <MachineSet> scales down, this Machine goes first." For a MachinePool or another control plane: "Its <kind> may follow the mark, and need not." While its KubeadmControlPlane is Upgrading, Rolling out or Scaling down, in place of all this and with the name to type: "Its control plane is removing Machines now: its next step can delete this one, up to date or not."                                                                                                             | In a MachineDeployment: "Its MachineDeployment can take a Machine of an older MachineSet before it." A KubeadmControlPlane: "A rollout takes it first too."                                                                                                                                                                                                                                                                                                             |
+| Unmark as first to go     | "When its <MachineSet> scales down, it goes by the usual order."                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Force remediation         | "The health check <name> declares it unhealthy, and its <MachineSet> deletes it, as with Delete: its Pods are moved first, and a new one is made." For a KubeadmControlPlane, first: "Its control plane checks that it can do without it. If it cannot, nothing is deleted, and the details say why." Always: "From then on it counts as not ready and not available, until it is deleted or you withdraw this." With a `templateRef`: "The health check <name> asks an external controller to repair it, in its own way." | "It can wait behind other remediations: the details say so." Each cause of the row Held back of the check (SPEC-0013, P5), in its words: the check is paused, the workload cluster cannot be reached, and the others. At 0 more allowed, and it healthy: "With this one too many Machines are unhealthy: <name> then starts no remediation at all, this one included, until fewer are." The lines on the drain, the hooks, the pauses and the not proven, as for Delete |
+| Withdraw the remediation  | "The health check judges it again. A Machine that is healthy stays."                                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Skip remediation          | "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion." With none that watches it: "No health check watches it now. The mark counts if one does later."                                                                                                                                                                                                                                                                                    | While it is Remediating: "A remediation has begun already, and goes on."                                                                                                                                                                                                                                                                                                                                                                                                |
+| Stop skipping remediation | "Its health checks look at it again, and can replace it at once if it is unhealthy."                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+The case below, for a mark to take off: when a manager that G3 names set it,
+"<manager> set this mark, and can set it again."; when it is one of the project,
+which writes a mark only from a template (F13), "The template of its <kind> sets
+this mark, and puts it back." It is the last manager of
+`f:metadata.f:annotations.f:<key>`, read by the function of SPEC-0018 on
+`managed-fields.ts`, for these three keys alone.
+
+**The notifications.** "Asked to delete Machine <name>. Its details show how far
+it is."; "Asked to remediate Machine <name>. Its details show how far it is.";
+"Machine <name> is marked to go first."; "Remediation is skipped for Machine
+<name>."; "The mark is off Machine <name>." Late: "Machine <name> is being
+deleted, or is gone already."; "Machine <name> is marked to be remediated."; the
+others the same.
+
+### What the user sees afterwards
+
+| After             | Where                                                 | What, from the model that exists but for the two marked                                                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Delete            | The Machine                                           | The activity Deleting; the section Deletion with its stages, limits and Pods (SPEC-0008, P6)                                                                                                                                               |
+|                   | The same, `heldByControlPlane` (**new**)              | On the stage of the hooks before the end: "Its control plane holds it: ", then "etcd, its database, has <h> healthy of the <v> members that stay, and needs <q>. Not healthy: <names>." or "no other of its Machines is healthy: <names>." |
+|                   | Its owner                                             | Replacing, then Provisioning (SPEC-0003, D3)                                                                                                                                                                                               |
+|                   | The Machine gone                                      | "not there any more", as today (SPEC-0008)                                                                                                                                                                                                 |
+| Force remediation | The Machine                                           | Unhealthy with the message of `HealthCheckSucceeded`; Remediating, Blocked when its owner cannot, with its message (SPEC-0003, P21); then as after Delete                                                                                  |
+|                   | Its health check                                      | Its unhealthy targets and what holds remediation back (SPEC-0013, P6)                                                                                                                                                                      |
+| A mark            | The Machine, row Marks (**new**), under Health checks | A line for each, its annotation in the tooltip: "Goes first at a scale down"; "To be remediated", with ", and no health check has acted on it yet" until the reason of F15 is there; "Left out by its health checks"                       |
+
+`marksOf(machine)`, of the status model, gives the marks and whether F15 is
+there. The row has no control: the menu is the one way to change it.
+
+### The refusals
+
+A mark meets the webhook of the Machine, which can refuse another field that is
+not valid: "Refused", in its words. When the webhooks do not answer, a mark gets
+a 500, "Not known", while a DELETE still passes (F1; inference).
+
+### Safety, processes, themes
+
+All in the renderer (A1), through `cluster-writes.ts` (G8). The check of Safety
+allows there one `.del(` and the four lines of `ALLOWED_WRITES`. No key turns
+off a webhook or a preflight check (A3): `skip-remediation` is read by the
+MachineHealthCheck alone. No new page; only the button around the icon and the
+wrapper of the menu are ours. The toolbar and the menu are checked in a dark and
+in a light theme. DESIGN.md gains, in "Actions", what is an icon and what is in
+the menu, and these words.
+
+## Tests
+
+### Unit
+
+| Check | File                                                                                                                         | Rules              | Cases                                                                                                                                                                                                                                                                                                                                                                     |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U1    | `cluster-writes.test.ts`, `write-requests.test.ts`, `read-only.test.ts`                                                      | P3, G1, G2, G8     | The DELETE whole, with nothing in its query, and each PATCH whole, the Machine with no annotations included; each cell of the table of the read; a key that is not one of the three, and a DELETE of another resource, throw; so does `checkWrite` on a DELETE; a second `.del(` planted                                                                                  |
+| U2    | `src/common/status/control-plane.test.ts`, `machines.test.ts`                                                                | P5, P7             | Each row of `memberRemovalOf`, in its order: 1, 2, 3 and 5 members with one True, False, Unknown, missing, joining; `ControlPlaneInitialized` missing, Unknown with each reason, False; each of the four Pod conditions; etcd not managed; another provider; what is held back; `heldByControlPlane` with another hook beside, with none, and at another stage; `marksOf` |
+| U3    | `src/common/views/machine-actions.test.ts`, `machine-details.test.tsx`, `machine-toolbar.test.tsx`, `action-dialog.test.tsx` | P1, P2, P4, P6, P7 | Each line of the tables of words, with what makes it go; the order when several hold; the plan computed again as an object changes; the Machine replaced under its name while the dialog is open: Gone, nothing sent; the icon and the items by the keyboard, off and on; an Escape that leaves the wrapper only with the menu closed; the row Marks                      |
+
+### In Freelens, on the definitions
+
+In the session `actions` of SPEC-0018, on `healthy`, `without-topology`,
+`machine-pools`, `control-plane-single`, `control-plane-remediating`,
+`health-check-states` and `kamaji-healthy`. No controller answers, so a deleted
+Machine keeps its finalizer: its `deletionTimestamp` is the proof, and the
+session takes the finalizers off with `kubectl` as it cleans up.
+
+| Check | Rules      | Scenario and evidence                                                                                                                                                                                                                                                                                                                                                                     |
+| ----- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1    | P1, P3, P6 | Scenario 1 from the page and from the tree, by the keyboard alone once: one wrong letter keeps the button off; then one DELETE with its body whole, `deletionTimestamp` read back, Deleting in the drawer, which stayed open; the four actions off. The words for a MachineSet, a MachinePool and a Machine with no owner                                                                 |
+| D2    | P4, P5, P7 | Scenario 2 on `control-plane-single`; scenario 3 on `control-plane-remediating`; scenario 4, `kubectl` writing the status of the third member while the dialog is open, once to False and once to Unknown, which warns and leaves the button on. Then, with that third member deleted, its `Deleting` written as at its last hook, and another turned False: "Its control plane holds it" |
+| D3    | P2, P3, P7 | Each mark set and taken off, the annotations read back, those that were there unchanged; on a Machine whose annotations `kubectl` removed; one set by `kubectl --field-manager=another-tool`, named; Escape in the open menu leaves the drawer open; the row Marks in the drawer, the tree and the panel                                                                                  |
+| D4    | P4, P6     | Scenario 6; "Force remediation" on the Machine that skips it, on that of a MachinePool, and with its name typed on a target of a check, one PATCH; Enter on the item while it is off sends nothing and leaves the menu open                                                                                                                                                               |
+| D5    | P8, G6, G7 | Scenario 7 with the restricted identity, on a DELETE and on a mark; a policy of the session refuses a DELETE with a sentence of its own, shown whole with the typed name kept; scenario 8, the Machine made again with its name while the dialog is open, where no DELETE leaves, and while the DELETE is held on its way: the new one is there, untouched                                |
+
+### With the real project
+
+In `actions-real` of SPEC-0018, on `freelens-capi-md` and `freelens-capi-mp`,
+read back with `kubectl`. It takes every mark off, and leaves the numbers as
+they were.
+
+| Check | Rules      | Scenario and evidence                                                                                                                                                                                                                                                                                                                                               |
+| ----- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1    | P3, P6, P7 | Scenario 1 on a worker: its uid gone, a new Machine of the same MachineSet Running after it, never two at once; Replacing on the MachineSet meanwhile. The Machine of a MachinePool likewise, whatever its provider then does written here as a fact                                                                                                                |
+| R2    | P2, P7     | Scenario 5: the mark on the worker that the order would not take first, 2 to 1 through the topology, that one gone; back to 2                                                                                                                                                                                                                                       |
+| R3    | P2, P6, P7 | A worker with the pre-drain hook of the scripts: Force remediation gives `HasRemediateAnnotation` with `Ready` and `Available` False, then `OwnerRemediated` with `MachineDeleting`, both shown; the hook off, it is replaced. Skip remediation on another: its name leaves `status.targets`, and comes back after "Stop skipping". A force on a skipped one is off |
+| R4    | P5, P7     | With the control plane at 1: Delete off, and Force remediation from pull request 4 on. In the step of SPEC-0018, R3 that has it at 3: one member deleted, three again, `EtcdClusterHealthy` True. While it is being deleted the two others are off                                                                                                                  |
+
+Not tried there: a quorum that is lost, which would break the cluster of the
+session (D2 and U2 hold it), and the last member, which is refused.
+
+## Pull requests
+
+Each can be merged alone, with its documents and its checks seen failing, once
+the pull request of SPEC-0018 that it names is there.
+
+1. **Delete a worker**, after its 2, which brings the two sessions.
+   `DeleteRequest`, the `uid` of the action and the `toolbar` of the two
+   drawers, if no spec brought them, `machine-actions.ts`; a control plane
+   Machine has no icon yet. U1, U3 for it, D1, D5, R1.
+2. **Delete a member of a control plane**, after its 4, whose R3 has the step of
+   R4. `memberRemovalOf` and `heldByControlPlane` with the change of SPEC-0003.
+   U2, D2, R4 for Delete.
+3. **Mark to go first, skip remediation**, after its 3, by which R2 scales.
+   `AnnotationPatch`, the menu without Force remediation, the row Marks. D3, R2,
+   R3 for skipping.
+4. **Force remediation**, after 2 and 3 here. D4, R3, R4 for it. The roadmap row
+   becomes Done.
+
+## Success criteria
+
+- From the open details of a worker: one click, its name and Enter.
+- It fails if a DELETE reaches a Machine of another uid, if "a new one is made"
+  is said where none is, or if a mark takes away another annotation.
+
+## Changes to the approved specs
+
+- **SPEC-0003**: `memberRemovalOf`, `heldByControlPlane` and `marksOf`, three
+  outputs more; no health, activity or tone changes.
+- **SPEC-0004**, **SPEC-0005**, **SPEC-0008**: the toolbar of the drawer, for a
+  Machine. **SPEC-0008**: the row Marks in Place; the line of the held deletion
+  in P6. "It writes nothing" gains a pointer here.
+- **SPEC-0011**, P4 and P10: `managedFields` is read for three annotations more;
+  whether etcd is managed moves to the model, with the same rule.
+- **SPEC-0018**: in G7, the notification of a write whose whole effect is there
+  when it is accepted, as a mark, says so and not "Asked to"; two members of `WriteRequest`, `Action.object.uid`, the read
+  after a 409 of a DELETE, a `problem` with no form, the title "What can hold
+  it", and the state words above.
+- **SPEC-0001**, "Notes and deviations": R4.86, the new Machine comes only after
+  the old one is gone, from the new template under `OnDelete`, and not for the
+  last member (F5, F11); R4.84, the hooks before the end are not skipped.
+- **SPEC-0007**: the toolbar and the open menu in the catalog. **ROADMAP.md**:
+  the row of this spec.
+
+## Assumptions and decisions
+
+Decided while drafting:
+
+- The `uid` does not prove that a member is still safe to delete, and a
+  `resourceVersion` fails at every write of a status: P4 computes it again.
+- Force remediation is off only for what makes it useless for certain. What an
+  owner or a pause can defer is a line of the confirmation, with what the mark
+  costs meanwhile (F16).
+
+Answered on 2026-12-28, each as this spec proposed, under the delegation for M3: the last control plane
+Machine is refused, but for the row `free`; a deletion that breaks etcd is
+refused when proven, else warned; Force remediation asks for the name; the
+Machine of a MachinePool can be deleted, the one way to replace a bad instance.
+
+## Notes and deviations
+
+Filled during implementation.
