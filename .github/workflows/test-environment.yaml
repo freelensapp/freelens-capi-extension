@@ -41,6 +41,9 @@ on:
       - integration/__tests__/control-planes-page.ts
       - integration/__tests__/control-planes-real.tests.ts
       - integration/__tests__/definition-fields.ts
+      - integration/__tests__/deletion-objects.ts
+      - integration/__tests__/deletion-real-steps.ts
+      - integration/__tests__/deletion-steps.ts
       - integration/__tests__/events-checks.ts
       - integration/__tests__/events-objects.ts
       - integration/__tests__/events-page.ts
@@ -79,6 +82,7 @@ on:
       - integration/__tests__/real-project-checks.ts
       - integration/__tests__/reported-errors.ts
       - integration/__tests__/request-checks.ts
+      - integration/__tests__/restricted-access.ts
       - integration/__tests__/runtime-extensions-page.ts
       - integration/__tests__/theme-shots.ts
       - integration/__tests__/tree-checks.ts

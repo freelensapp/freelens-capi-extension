@@ -91,6 +91,24 @@ export function managersOfField(object: KubeObjectData, field: ManagedField): re
   return [...new Set(last.map(({ manager }) => manager))];
 }
 
+// The managers that wrote the spec of a Cluster, each once, in the order of the object, but for those that write no field
+// again and `clusterctl`, which moves a Cluster and applies nothing again: the confirmation of its deletion says that
+// they can create it again (SPEC-0026, "What can hold it"). It looks at no key under `f:spec`, and at no entry of a
+// subresource.
+export function managersOfSpec(object: KubeObjectData): readonly string[] {
+  const managers = listOf(fieldsOf(object.metadata)?.managedFields).flatMap((item) => {
+    const entry = fieldsOf(item);
+    const fields = fieldsOf(entry?.fieldsV1);
+    const manager = textOf(entry?.manager);
+
+    // Go leaves an empty text out, and an entry of the object itself has none.
+    if (!manager || textOf(entry?.subresource) || fields === undefined || !Object.hasOwn(fields, "f:spec")) return [];
+    return canWriteAgain(manager) && manager !== "clusterctl" ? [manager] : [];
+  });
+
+  return [...new Set(managers)];
+}
+
 // Two instants, either of which can be infinite, whose difference is then no number.
 function compareInstants(one: number, other: number): number {
   return one < other ? -1 : one > other ? 1 : 0;

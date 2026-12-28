@@ -4085,3 +4085,23 @@ healthy and rolling out, or unhealthy and provisioning.
     topology sets none stays, also after the topology has written that object
     again (SPEC-0020, F7), so the restart writes the object there, as A11 says.
   - S10 stays open.
+- Amended by SPEC-0026, in the pull request of its action: A2, the first way,
+  gains the Nodes of the management cluster, at `v1`, for the confirmation of
+  the deletion of a Cluster alone, which lists them once as it opens to keep the
+  user from deleting the cluster that they are in. The extension keeps of a Node
+  its name, `spec.providerID` and the annotations
+  `cluster.x-k8s.io/cluster-name` and `cluster.x-k8s.io/cluster-namespace`; it
+  stores and watches none, and a user who may not list them can still delete. It
+  is an exception for one kind of Kubernetes, as that of SPEC-0006 for the
+  Deployments, and no rule for another; no Node of a workload cluster is read
+  for it (SPEC-0026, P5, P10, P11, and point 4 of "For the maintainer").
+- Corrected by SPEC-0026, from the sources at `v1.15.1`, with no rule changed:
+  - R4.77: the hooks before the termination of a Machine are not skipped: a
+    Machine that has one waits for it, also while its Cluster is being deleted
+    (`core/reconcilers/machine/machine_controller.go:600-621`). A MachinePool
+    still tries to delete its Nodes, until the `nodeDeletionTimeoutSeconds` of
+    its template passes, when that is set and not 0
+    (`core/reconcilers/machinepool/machinepool_controller.go:266-318`).
+  - R4.78: a MachineDeployment of a topology no longer has a finalizer of its
+    topology: its controller takes away one that an earlier release left
+    (`core/reconcilers/machinedeployment/machinedeployment_controller.go:234-236,531`).

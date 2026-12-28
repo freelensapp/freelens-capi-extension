@@ -809,6 +809,38 @@ describe("the keyboard and the focus (SPEC-0018)", () => {
     expect(document.activeElement).toBe(field());
   });
 
+  it("stops at what scrolls and holds no control, as the browser does, so that the keyboard reaches the last words", async () => {
+    await open();
+    await act(async () => openAction({ ...ACTION, Form: undefined, initial: "5" }, opener));
+
+    const content = screen.getByTestId("capi-action-content");
+
+    confirm().focus();
+    expect(tab()).toBe(false);
+    expect(document.activeElement, "while it all fits").toBe(cancel());
+
+    // jsdom lays nothing out, and gives no focus to what has no `tabindex`.
+    Object.defineProperties(content, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+    content.style.overflowY = "auto";
+    content.tabIndex = -1;
+    expect(tab(true), "back from Cancel").toBe(true);
+    confirm().focus();
+    expect(tab()).toBe(false);
+    expect(document.activeElement).toBe(content);
+    expect(tab(), "on to Cancel").toBe(true);
+    expect(tab(true)).toBe(false);
+    expect(document.activeElement).toBe(confirm());
+  });
+
+  it("leaves Tab to the browser on what is no stop, while one is left that way", async () => {
+    await open();
+    dialog()?.focus();
+    expect(document.activeElement).toBe(dialog());
+    expect(tab()).toBe(true);
+    expect(tab(true)).toBe(false);
+    expect(document.activeElement).toBe(cancel());
+  });
+
   it("submits through the button of the form, and ignores an Enter that is held", async () => {
     await open();
     await type("5");

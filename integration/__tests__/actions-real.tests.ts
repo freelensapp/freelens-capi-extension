@@ -16,8 +16,9 @@
 //
 // Then, on the objects that the topology of `freelens-capi-md` owns, the restart of a rollout (SPEC-0020, "Tests", R1 and
 // R3, `actions-restart.ts`), followed to its end; and the pause and the resume of that Cluster (SPEC-0019, "Tests",
-// `pause-real-steps.ts`). The last case is the check of "Safety": every request of the frame that is no GET is one that a
-// step names.
+// `pause-real-steps.ts`). Then two Clusters that the session makes are deleted from their details, to their end
+// (SPEC-0026, "Tests", R1 and R2, `deletion-real-steps.ts`). The last case is the check of "Safety": every request of the
+// frame that is no GET is one that a step names.
 //
 // The end of the session, also when a step failed, deletes the two objects and waits until nothing of them is left; its
 // start deletes first what a run that was killed left.
@@ -41,6 +42,7 @@ import {
   untilState,
 } from "./actions-page";
 import { realRestartSteps } from "./actions-restart";
+import { deletionRealCases } from "./deletion-real-steps";
 import {
   appReady,
   connectApp,
@@ -290,6 +292,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
     },
     dialog: { confirm, cancel, untilState, notificationsOf },
   });
+
+  deletionRealCases({ project: real, opened, named });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

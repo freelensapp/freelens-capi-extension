@@ -36,6 +36,9 @@
 //    that tree (SPEC-0014, P10, P11): of the KubeadmConfig of a worker, not read, the words with the message of the
 //    answer and neither of its two sections; and of the KubeadmConfigTemplate of its MachineDeployment, which the
 //    identity may read, the summary of its configuration;
+// 66. the deletion of the Cluster of `healthy` (SPEC-0026, "Tests", D6), with the Machines refused in its namespace and the
+//    Nodes, which no access grants: the confirmation says that the identity may not delete it, that its Nodes and its
+//    Machines were not read, and counts the rest; no list of the Nodes but one, and no DELETE;
 // 16. and 17. the page of the Machines (SPEC-0008, "Tests", the restricted identity): the Machines refused in the
 //    namespace of `healthy`, said once, over the Machines of `paused` and in the place of the rows; the owners of a
 //    Machine and the MachineHealthChecks refused there, then its Clusters too: each row with its Role and its Condition
@@ -167,7 +170,7 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 63 do, or after case 15, as 19, 24, 29 and 38 do; one
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 66 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
 // case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6,
 // and so does one that grants what the case before it refused and refuses what that frame never read, as 62 after 61.
@@ -293,6 +296,8 @@ import {
   staleCauseOf,
   statusProblems,
 } from "./controllers-deployments";
+import { NODES_PATH } from "./deletion-objects";
+import { restrictedDeletionCase } from "./deletion-steps";
 import { eventRequestProblems, selectorOf, WARNINGS_SELECTOR } from "./events-checks";
 import { endedUnanswered, readEventsSection, recordEventRequests } from "./events-page";
 import { refusalsNotSeen, selectedListsNotRefused } from "./expected-refusals";
@@ -2369,6 +2374,31 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       }
     },
     stepTimeout,
+  );
+
+  restrictedDeletionCase(
+    "case 66: an identity that reads neither the Machines of a Cluster nor the Nodes, and may not delete it: the confirmation says the three, the button stays off with the name typed, the host notifies nothing, and nothing is deleted (SPEC-0026, scenario 5; P4, P5, P10; SPEC-0018, G6)",
+    {
+      cluster,
+      opened,
+      withoutMachines: async (run) => {
+        const { session, frame } = opened();
+        const leftOutBefore = session.refusalsLeftOut().length;
+        const refused = [...refusedLists(MACHINES_IN_HEALTHY, [HEALTHY], CLUSTERS_PAGE_KINDS), NODES_PATH];
+        const stop = expectRefusals(refused);
+
+        try {
+          await startStep(MACHINES_IN_HEALTHY, { reload: true });
+          await selectNamespaces(frame, [HEALTHY]);
+          await run();
+          await settle(await openPage());
+          expectRefusalsSeen(refused, leftOutBefore);
+          expect(await session.newErrors()).toEqual([]);
+        } finally {
+          stop();
+        }
+      },
+    },
   );
 
   it(

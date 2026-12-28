@@ -693,7 +693,7 @@ describe("what never leaves", () => {
   });
 
   it.each<[string, WriteRequest]>([
-    ["a deletion of another resource", { ...deletion, target: { ...machine, resource: "clusters" } }],
+    ["a deletion of another resource", { ...deletion, target: { ...machine, resource: "machinesets" } }],
     ["a deletion of another group", { ...deletion, target: { ...machine, group: "apps" } }],
     ["another annotation", { ...marked, key: "cluster.x-k8s.io/paused" }],
     ["the mark of another resource", { ...marked, target: { ...machine, resource: "machinesets" } }],
@@ -766,7 +766,7 @@ describe("the question about the permission", () => {
   });
 
   it.each<[string, AccessQuestion]>([
-    ["another verb", { verb: "delete", target }],
+    ["another verb", { verb: "delete", target: { ...target, resource: "machinedeployments" } }],
     ["another group", { ...question, target: { ...target, group: "apps" } }],
     ["another resource", { ...question, target: { ...target, resource: "machines" } }],
   ])("throws on %s, and sends nothing", (_what, off) => {

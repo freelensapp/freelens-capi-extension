@@ -20,6 +20,7 @@ export const SCALE_PROBLEM = "capi-scale-problem";
 
 /** The confirmation of the frame, the line of its state, which carries `data-state`, and its controls. */
 export const ACTION = "capi-action";
+export const ACTION_CONTENT = "capi-action-content";
 export const ACTION_STATE = "capi-action-state";
 export const ACTION_NAME = "capi-action-name";
 export const ACTION_USE = "capi-action-use";

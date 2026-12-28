@@ -22,13 +22,15 @@ import {
   TREE_APIS,
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
+import { deletionOf } from "../../common/views/cluster-deletion";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { indexContext } from "../../common/views/context";
 import { pauseVerbsOf } from "../../common/views/pause";
 import markStyles from "../components/marks.module.scss";
+import { DELETE_CLUSTER } from "../details/delete-cluster-button";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ActionDialog } from "../writes/action-dialog";
-import { closeAction } from "../writes/action-state";
+import { closeAction, openedAction } from "../writes/action-state";
 import styles from "./clusters-page.module.scss";
 import { ClustersPage, COLUMNS, TABLE_ID } from "./clusters-page-v1beta2";
 
@@ -36,6 +38,7 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
+import type * as Deletion from "../../common/views/cluster-deletion";
 import type * as View from "../../common/views/cluster-view";
 import type * as Context from "../../common/views/context";
 import type * as Pause from "../../common/views/pause";
@@ -59,6 +62,13 @@ vi.mock("../../common/views/pause", async (importOriginal) => {
   const actual = await importOriginal<typeof Pause>();
 
   return { ...actual, pauseVerbsOf: vi.fn(actual.pauseVerbsOf) };
+});
+
+// Whether a Cluster may be deleted, which a case makes throw (SPEC-0026, P1).
+vi.mock("../../common/views/cluster-deletion", async (importOriginal) => {
+  const actual = await importOriginal<typeof Deletion>();
+
+  return { ...actual, deletionOf: vi.fn(actual.deletionOf) };
 });
 
 // The cases of SPEC-0004, "Tests", "Unit", `clusters-page-v1beta2.test.tsx`: the props that the layout of the host
@@ -1627,6 +1637,157 @@ describe("Pause and Resume in the details of a Cluster (SPEC-0019)", () => {
     expect(screen.getByText("TypeError: the pause failed")).toBeDefined();
     expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
     expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+  });
+});
+
+describe("the bin in the toolbar of the details (SPEC-0026, P1, P2, P8)", () => {
+  const HEALTHY = "freelens-capi-healthy";
+  const PAUSED = "freelens-capi-paused";
+  const ADDRESS = `${HEALTHY}/${HEALTHY}`;
+  const bin = () => screen.queryByTestId<HTMLButtonElement>(DELETE_CLUSTER);
+  const why = () => document.getElementById(bin()?.getAttribute("aria-describedby") ?? "")?.textContent;
+
+  // The page with the Clusters of healthy and paused read, the parameter of its details and its store of the Clusters.
+  async function opened(value = "") {
+    const stores = serve();
+    const param = detailsParam(value);
+
+    hold(stores, ["healthy", "paused"]);
+    select([HEALTHY, PAUSED]);
+    render(pageOf(param));
+    await loadEvery([HEALTHY, PAUSED]);
+    return { param, store: stores.clusters as FakeStore };
+  }
+
+  // The Cluster of healthy as a watch brings it, the same object with a change of its spec, or none.
+  function watched(store: FakeStore, change?: (cluster: Record<string, any>) => void) {
+    const others = store.items.filter((item) => item.getNs() !== HEALTHY);
+    const cluster = store.items.find((item) => item.getNs() === HEALTHY);
+
+    if (change === undefined) return act(() => store.set(others));
+
+    const copy = structuredClone(JSON.parse(JSON.stringify(cluster)));
+
+    change(copy);
+    copy.metadata.resourceVersion = "2";
+    return act(() => store.set([hostObject(copy), ...others]));
+  }
+
+  afterEach(() => act(() => closeAction()));
+
+  it("is there and on for a Cluster that can go, before the icon that closes the details", async () => {
+    await opened(ADDRESS);
+
+    const drawer = screen.getByTestId("capi-cluster-details");
+    const controls = [...drawer.querySelectorAll("[data-testid]")].map((element) =>
+      element.getAttribute("data-testid"),
+    );
+
+    expect(within(drawer).getByRole("button", { name: "Delete this Cluster" })).toBe(bin());
+    expect(bin()?.hasAttribute("aria-disabled")).toBe(false);
+    expect(controls.indexOf(DELETE_CLUSTER)).toBeLessThan(controls.indexOf("capi-cluster-details-close"));
+    expect(controls.indexOf(DELETE_CLUSTER)).toBeLessThan(controls.indexOf("capi-cluster-details-view"));
+    expect(screen.getAllByTestId(DELETE_CLUSTER)).toHaveLength(1);
+  });
+
+  it("is off, with why, for a Cluster that is paused, and follows the details to another one", async () => {
+    const { param } = await opened(`${PAUSED}/${PAUSED}`);
+
+    expect(bin()?.getAttribute("aria-disabled")).toBe("true");
+    expect(why()).toMatch(/^This Cluster is paused: /);
+    act(() => bin()?.focus());
+    expect(document.activeElement).toBe(bin());
+    act(() => param.set(ADDRESS));
+    expect(bin()?.hasAttribute("aria-disabled")).toBe(false);
+    fireEvent.click(bin() as HTMLElement);
+    expect(openedAction()?.action.title).toBe(`Delete Cluster ${HEALTHY}`);
+  });
+
+  it("is off, with why, once a refresh of the Clusters failed, and on again once one works", async () => {
+    const { store } = await opened(ADDRESS);
+
+    lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    // The reload after a 410 fails, and the store tries it again.
+    act(() => store.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    expect(why()).toMatch(/^This Cluster could not be read again: /);
+    act(() => store.recoverReload());
+    expect(bin()?.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it.each([
+    ["a Cluster that is not in its namespace, which was read", `${HEALTHY}/another`],
+    ["a value that names no Cluster", "nothing"],
+    ["no details", ""],
+  ])("is not there for %s", async (_what, value) => {
+    await opened(value);
+    expect(bin()).toBeNull();
+  });
+
+  it("is not there while the Cluster is loading", async () => {
+    const stores = serve();
+
+    hold(stores, ["healthy"]);
+    select([HEALTHY]);
+    render(pageOf(detailsParam(ADDRESS)));
+    expect(screen.getByTestId("capi-cluster-details")).toBeDefined();
+    expect(bin()).toBeNull();
+    await loadEvery([HEALTHY]);
+    expect(bin()).not.toBeNull();
+  });
+
+  it("goes with its Cluster, whose details keep what they showed, and the confirmation that it opened reads that it is gone", async () => {
+    const { store } = await opened(ADDRESS);
+
+    fireEvent.click(bin() as HTMLElement);
+    watched(store);
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(bin()).toBeNull();
+    expect(openedAction()?.action.plan(undefined).gone).toBe("The Cluster is not there any more.");
+  });
+
+  it("opens the action on its Cluster, whose plan reads the stores of the page at each render", async () => {
+    const { store } = await opened(ADDRESS);
+    const uid = store.items.find((item) => item.getNs() === HEALTHY)?.metadata?.uid;
+
+    fireEvent.click(bin() as HTMLElement);
+
+    const { action, opener } = openedAction() ?? {};
+
+    expect(opener).toBe(bin());
+    expect(action?.object).toEqual({ kind: "Cluster", namespace: HEALTHY, name: HEALTHY, cluster: undefined, uid });
+    expect(action?.plan(undefined).problem).toBeUndefined();
+    expect(action?.plan(undefined).lists?.map(({ title }) => title)).toContain("What goes");
+
+    watched(store, (cluster) => {
+      cluster.spec.paused = true;
+    });
+    expect(action?.plan(undefined).problem).toMatch(/^This Cluster is paused: /);
+    expect(why()).toMatch(/^This Cluster is paused: /);
+    // The click in the toolbar left the details open.
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+  });
+
+  it("shows the error view of the host in its own place when it throws, leaves the details, and is drawn for the next Cluster", async () => {
+    const offer = vi.mocked(deletionOf);
+    const real = offer.getMockImplementation() as typeof deletionOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    offer.mockImplementation((reads) => {
+      if (reads.state === "read" && reads.cluster.metadata?.name === HEALTHY) throw new TypeError("the bin failed");
+      return real(reads);
+    });
+    onTestFinished(() => {
+      offer.mockImplementation(real);
+    });
+
+    const { param } = await opened(ADDRESS);
+    const drawer = () => within(screen.getByTestId("capi-cluster-details"));
+
+    expect(drawer().getByText("TypeError: the bin failed").className).toBe("ErrorBoundary");
+    expect(drawer().getByTestId("capi-details-section-status")).toBeDefined();
+    act(() => param.set(`${PAUSED}/${PAUSED}`));
+    expect(drawer().queryByText("TypeError: the bin failed")).toBeNull();
+    expect(bin()?.getAttribute("aria-disabled")).toBe("true");
   });
 });
 

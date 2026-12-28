@@ -83,14 +83,19 @@ run; the DELETE has its precondition in its body and no query, which would be
 ignored there and would make of a dry run a deletion (SPEC-0021, K1); it exports
 nothing but what the test lists, and each of its functions that send asks the
 closed list first; and it names no `status`, no finalizer, no `force`, no
-annotation that turns off a check and no patch but a JSON patch. No
-other module asks the host for that client, calls `getResponse` or names
-`ALLOWED_WRITES`, so that nothing in the build can add a line to the list, and
-`action-dialog.tsx` alone imports the module. The module takes no other list, for
-a test either: the cases of a verb that no action uses yet, in
+annotation that turns off a check and no patch but a JSON patch. No other module
+calls `getResponse` or names `ALLOWED_WRITES`, so that nothing in the build can
+add a line to the list, and `action-dialog.tsx` alone imports the module. One
+other module asks the host for that client,
+`src/renderer/reads/management-nodes-read.ts`, for the Nodes of the management
+cluster, and has rules of its own too: one client, one `get` of the one path
+`/api/v1/nodes`, no other method, no watch, no store and no Secret. No other
+module names the Nodes, and only that of the bin asks for that read (SPEC-0026,
+"Permissions, Safety, themes"). The module of the writes takes no other list,
+for a test either: the cases of a verb that no action uses yet, in
 `src/renderer/writes/cluster-writes-verbs.test.ts`, put their lines in the array
-before each case and take them out after it, where they check that the list is as
-long as before. Each pattern and each rule is seen failing on a line planted
+before each case and take them out after it, where they check that the list is
+as long as before. Each pattern and each rule is seen failing on a line planted
 for it. The folders of the model, `src/common/status/` and
 `src/common/parsers/`, have a check of their own,
 `src/common/status/purity.test.ts`: they import nothing from outside the two and
@@ -3979,6 +3984,75 @@ those that it names, whole, and `kubectl` reads the object back.
     end. The Cluster can read as not available meanwhile, with its API server
     answering, so the step does not compare it before.
 
+### The steps of the deletion of a Cluster
+
+The deletion of a Cluster has steps in the two sessions of the actions and one
+in the restricted session (SPEC-0026, "Tests"). They are in modules of their
+own, which those sessions call: `deletion-steps.ts` for the cluster of the
+definitions, `deletion-real-steps.ts` for the real project, and
+`deletion-objects.ts`, the objects that they make, the requests that they name
+and the reading of a stage, which `test/deletion-objects.test.ts` proves without
+a cluster. Each step names every request of the frame that is no GET, the DELETE
+by its path, its empty query and its body, with the policy and the uid, and
+`kubectl` reads the object back; on the definitions it names the lists of the
+Nodes too, one for each confirmation.
+
+On the definitions, where no controller and no webhook of the project runs, a
+Cluster with its finalizer stays, being deleted, until the step takes the
+finalizer away. The garbage collector of Kubernetes does run, so each step that
+deletes one has a Cluster of its own:
+
+- from the page by the mouse, with every line of the confirmation and one wrong
+  letter that keeps the button off, and from the root of the tree by the
+  keyboard alone, after which the focus is on the bin: one DELETE each, "none
+  written yet" as the stage while the finalizer is there, and no row once it is
+  gone (D1);
+- the bin off, with why, for each form of the pause and for a Cluster that is
+  being deleted, whose stage the details show; a press opens nothing (D2);
+- the management cluster: the Node of the run marked as a machine of the Cluster
+  warns, a Machine with the provider ID of that Node beside the mark refuses,
+  with no field for the name, and the Machine alone warns (D3);
+- another tool that also wrote the Cluster; what can hold it, a class that is
+  not there, a part that is paused and a hook of a Machine; and a Cluster with
+  no finalizer, which the DELETE removes at once (D4);
+- a Cluster made again under its name, while the confirmation is open and while
+  the DELETE is on its way, which stays; one that somebody pauses while the
+  confirmation is open; the sentence of a policy that refuses the DELETE; and a
+  DELETE that was applied and whose answer was a 500, which is told as accepted
+  and sent once (D5).
+
+Case 66 of the restricted session, after its case 7, opens the confirmation as
+an identity that lists the Clusters and may not delete them, nor list the Nodes
+or the Machines: it says each of the two reads that failed, and why the button
+is off (D6).
+
+On the real project each step makes a Cluster of its own, of the class of
+`freelens-capi-md`, with one control plane Machine and one worker, and waits
+until both run:
+
+- the stages that the details show, read twice a second beside those of
+  `kubectl`, come in the order of the project; at the end no object with the
+  label of the Cluster, no Secret and no container of it is left, and the class
+  and the Clusters of the environment are as they were (R1);
+- the confirmation names a hook that the step put on the worker, the deletion
+  waits for it and the details name the Machine; without the hook it goes on
+  (R2).
+
+The order is checked for every stage that was seen, and the first two must be
+seen: the last ones can be shorter than the time between two reads. Each of the
+two steps ends within 19.5 minutes: 8 to make its Cluster, 4 for its deletion
+and 4 for that of its end after a failure, 1.5 for the garbage collector and 2
+for the views. The step of the workflow that runs them needs 39 minutes of its
+limit for both.
+
+The walk of the pass opens the confirmation too, from the details of the Cluster
+of `without-topology`, types nothing there and leaves it with Escape; its
+keyboard path judges the focus of the bin in the details over the page and at
+the root of the tree.
+
+What no session tries: the deletion of the management cluster itself, after a
+`clusterctl move`, which D3 stands for with the marks that such a move leaves.
+
 ### The code that the sessions share
 
 The code the sessions share is in `integration/__tests__/extension-helpers.ts`:
@@ -4862,11 +4936,12 @@ the 5100 that it had, before the session of the actions.
   the control planes and the details of a control plane and of a template
   (SPEC-0011, "Tests"), in its cases 51 to 55, the pages of the health checks
   and of the drain rules and the details of a check, of a rule and of a Machine
-  (SPEC-0013, "Tests"), in its cases 63 to 65, for who may not patch, the
-  buttons of the scaling, of the pause and of the restart with their
-  confirmations (SPEC-0018, SPEC-0019 and SPEC-0020, "Tests"), and, in its cases
-  44 to 46, with steps of its cases 10, 11 and 14, the page of the providers
-  (SPEC-0016, "Tests"), and deletes it at its end ("Safety"). The session of the controllers,
+  (SPEC-0013, "Tests"), in its cases 63 to 66, for who may not do them,
+  the scaling, the pause, the restart of a rollout and the deletion of a Cluster,
+  each with its confirmation (SPEC-0018, SPEC-0019, SPEC-0020 and SPEC-0026,
+  "Tests"), and, in its cases 44 to 46, with steps of its cases 10, 11 and 14, the
+  page of the providers (SPEC-0016, "Tests"), and deletes it at its end
+  ("Safety"). The session of the controllers,
   `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a
   namespace of its own, `freelens-capi-controllers`, three Deployments that pull
   no image, one of `cluster-api` whose Pod no node takes, one of
@@ -6139,6 +6214,35 @@ writes an annotation, `freelens-capi-actions-restart`, on the entry of that
 MachineDeployment in the topology of the Cluster, and takes it away, also when a
 check failed. A run that is killed inside a rollout leaves it running, and the
 controllers bring it to its end.
+
+### The writes of the steps of the deletion of a Cluster
+
+These steps are among the few whose frame writes: the DELETE of one Cluster, and
+the question about the permission, a POST that stores nothing, as each
+confirmation opens. They delete only Clusters that the run made (SPEC-0026,
+"Tests"):
+
+- on the definitions, Clusters in the namespace `freelens-capi-deletion`, which
+  goes at the end with what is left in it, its finalizers first, also after a
+  failure. Two writes are over the whole cluster, and each step takes its own
+  back, also after a failure: the policy `freelens-capi-actions-deletion` with
+  its binding, which refuses the deletion of one Cluster of that namespace
+  alone, and which the next run removes before its first step; and two
+  annotations on the Node of the run, `cluster.x-k8s.io/cluster-name` and
+  `cluster.x-k8s.io/cluster-namespace`, which the step expects not to find
+  before it writes them: a run that was killed between the two leaves them, and
+  the next one on that cluster fails at this step until somebody removes them;
+- on the real project, the Clusters `freelens-capi-gone` and
+  `freelens-capi-hooked`, in `default`. The end of each step removes the hook
+  and deletes what is left, also after a failure, and its start deletes first
+  what a run that was killed left. The Clusters of the environment are never
+  written.
+
+The restricted session deletes nothing: the identity may not, and the step reads
+that the Cluster kept its version.
+
+`kubectl` makes the changes that stand for somebody else, on the cluster of the
+run and never on the current context.
 
 ### The second identity of the restricted session
 

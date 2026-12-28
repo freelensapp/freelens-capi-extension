@@ -23,6 +23,7 @@ import { changeRows } from "../../common/views/overview-changes";
 import { OVERVIEW_GROUPS } from "../../common/views/overview-counts";
 import { filterButtons, filteredClusters } from "../../common/views/overview-filter";
 import { reasonsOf } from "../../common/views/overview-reasons";
+import { DELETE_CLUSTER } from "../details/delete-cluster-button";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ClustersPage } from "./clusters-page-v1beta2";
@@ -1334,6 +1335,14 @@ describe("the details over the page (P11)", () => {
     fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
     expect(details.get()).toBe("");
     expect(document.activeElement).toBe(name);
+  });
+
+  it("have no bin, since no action is in the overview (SPEC-0018, G11; SPEC-0026, P1)", async () => {
+    await opened(["healthy"], param(), param("freelens-capi-healthy/freelens-capi-healthy"));
+    await runSlices();
+
+    expect(within(screen.getByTestId("capi-cluster-details")).getByTestId("capi-details-section-status")).toBeDefined();
+    expect(screen.queryByTestId(DELETE_CLUSTER)).toBeNull();
   });
 
   it("open the page of the MachineDeployments with the filter by the Cluster from the number of its workers (SPEC-0009, P5)", async () => {

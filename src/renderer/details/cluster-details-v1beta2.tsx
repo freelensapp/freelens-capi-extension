@@ -46,6 +46,7 @@ import { observer } from "mobx-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { countIn } from "../../common/views/cluster-cells";
+import { deletionReadsOf } from "../../common/views/cluster-deletion";
 import {
   clusterDetailsOf,
   hasWorkers,
@@ -82,6 +83,7 @@ import type { ClusterObject, KubeObjectData, ObjectStatus } from "../../common/s
 import type { ShownAnnotations } from "../../common/views/annotations";
 import type { ClusterAddOns } from "../../common/views/cluster-add-ons";
 import type { ActivityCell, CountedUnit, HealthCell, Time, Tone } from "../../common/views/cluster-cells";
+import type { DeletionSource } from "../../common/views/cluster-deletion";
 import type {
   Answer,
   ClusterDetails,
@@ -2175,6 +2177,9 @@ export interface ClusterViewProps {
   readonly pause?: PauseSource;
   // Hands the toolbar of the drawer what the view reads for the pause, and nothing once the view goes (SPEC-0019, P2).
   readonly onPause?: (source: PauseSource | undefined) => void;
+  // Hands the toolbar of the drawer what the deletion of the Cluster reads, and nothing once the view goes or its Cluster
+  // is not there any more (SPEC-0026, P1, P4).
+  readonly onDeletion?: (source: DeletionSource | undefined) => void;
 }
 
 // What a view showed of its Cluster, kept for one that is not there any more.
@@ -2244,7 +2249,7 @@ function TreeRowView({ namespace, name, host }: { namespace: string; name: strin
 
 // The sections of the details of a Cluster that the view found, each inside an error boundary of its own.
 const ClusterContent = observer((props: ContentProps) => {
-  const { source, namespace, name, cluster, host, metadata, inTree, kept, gone, pause, onPause } = props;
+  const { source, namespace, name, cluster, host, metadata, inTree, pause, onPause, onDeletion, kept, gone } = props;
   const [memo] = useState(() => new StatusMemo());
   const [, setTick] = useState(0);
   const now = Date.now();
@@ -2299,6 +2304,25 @@ const ClusterContent = observer((props: ContentProps) => {
 
     return () => clearTimeout(timer);
   }, [next]);
+
+  // What the deletion of this Cluster reads, one as long as the view shows this Cluster of this source, with a memo of
+  // its own, since the render sweeps the other. A confirmation that is open keeps it after the view has gone.
+  const deletion = useMemo<DeletionSource>(() => {
+    const own = new StatusMemo();
+
+    return () => {
+      own.sweep();
+      return deletionReadsOf(source, namespace, name, Date.now(), own);
+    };
+  }, [source, namespace, name]);
+  const there = gone === undefined;
+
+  useEffect(() => {
+    if (onDeletion === undefined || !there) return undefined;
+
+    onDeletion(deletion);
+    return () => onDeletion(undefined);
+  }, [onDeletion, deletion, there]);
 
   return (
     <>

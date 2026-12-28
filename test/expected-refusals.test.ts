@@ -587,6 +587,48 @@ describe("the answer to a write that is no success, which a step expects (SPEC-0
   });
 });
 
+describe("an answer to a DELETE that a step expects (SPEC-0026, F2)", () => {
+  const CLUSTER = "/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-deletion/clusters/again";
+  const CONFLICT: ExpectedWriteAnswer = { frameHost: FRAME, method: "DELETE", path: CLUSTER, status: "409" };
+  const conflict = (change: Partial<FailedResponse> = {}): FailedResponse => ({
+    status: "409",
+    url: `https://${FRAME}/api-kube${CLUSTER}`,
+    methods: ["DELETE"],
+    page: PAGE,
+    ...change,
+  });
+
+  it("is left out at the path of its object, also where the frame reads the same object", () => {
+    expect(isExpectedWriteAnswer([CONFLICT], conflict())).toBe(true);
+    expect(isExpectedWriteAnswer([CONFLICT], conflict({ methods: ["GET", "DELETE"] }))).toBe(true);
+    expect(isExpectedWriteAnswer([], conflict())).toBe(false);
+  });
+
+  it.each<[string, Partial<FailedResponse>]>([
+    ["another status", { status: "500" }],
+    ["another object", { url: `https://${FRAME}/api-kube${CLUSTER}-2` }],
+    ["a path with a query, which no DELETE of the extension has", { url: `https://${FRAME}/api-kube${CLUSTER}?x=1` }],
+    ["another frame", { url: `https://ffff0000.renderer.freelens.app:9081/api-kube${CLUSTER}` }],
+    ["a GET alone", { methods: ["GET"] }],
+    ["a PATCH of the same object", { methods: ["PATCH"] }],
+    ["a DELETE beside a PATCH, one of which nobody expects", { methods: ["DELETE", "PATCH"] }],
+    ["no address", { url: "not an address" }],
+  ])("is counted for %s", (_what, change) => {
+    expect(isExpectedWriteAnswer([CONFLICT], conflict(change))).toBe(false);
+  });
+
+  it("is kept apart from the refusals and from the 404s, and no more once the step ended", () => {
+    const answers = new ExpectedAnswers();
+    const ends = answers.expectWriteAnswers([CONFLICT]);
+
+    expect(answers.leavesOut(conflict(), conflict().url)).toBe(true);
+    ends();
+    expect(answers.leavesOut(conflict(), conflict().url)).toBe(false);
+    expect(answers.writeAnswersLeftOut).toEqual([`409 ${conflict().url}`]);
+    expect([...answers.refusalsLeftOut, ...answers.notFoundLeftOut]).toEqual([]);
+  });
+});
+
 describe("the answers that the steps of a session expect, as the error collector takes them", () => {
   const MISSING =
     "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/kubeadmcontrolplanetemplates/not-there";

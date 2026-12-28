@@ -1521,3 +1521,89 @@ export const BOOTSTRAP_FAILURE_WORDS: Readonly<Partial<Record<DeprecatedReason, 
   CertificatesGenerationFailed: "The certificates of the Cluster could not be read or made",
   CertificatesCorrupted: "The certificates of the Cluster could not be read or made",
 };
+
+// The words of the deletion of a Cluster (SPEC-0026): "The button", "The management cluster itself", "The confirmation"
+// and "The states of the confirmation".
+export const DELETION_WORDS = {
+  button: "Delete this Cluster",
+  title: (name: string) => `Delete Cluster ${name}`,
+  confirm: "Delete Cluster",
+  accepted: (name: string) => `Asked to delete Cluster ${name}. Its details show how far it is.`,
+  acceptedLate: (name: string) => `Cluster ${name} is being deleted.`,
+  gone: "The Cluster is not there any more.",
+  // Why it is off (P2).
+  deleting: "It is already being deleted.",
+  paused:
+    "This Cluster is paused: its deletion would wait, and start by itself when somebody resumes it. Resume it first, in the toolbar of its details.",
+  stale: "This Cluster could not be read again: whether it is paused or being deleted now is not known.",
+  // What is read before the user can confirm.
+  readingParts: "Reading what goes with this Cluster.",
+  readingNodes: "Looking whether this is the cluster that you are in.",
+  // The management cluster itself (P5).
+  selfManaged: (node: string) =>
+    `You are in this cluster: the Node ${node} is one of its machines. What deletes a Cluster runs here, and would stop halfway, leaving the rest at your provider. Move the management to another cluster first.`,
+  markedNode: (node: string) =>
+    `This may be the cluster that you are in: the Node ${node} is marked as a machine of it. If it is, the deletion stops halfway and leaves the rest at your provider.`,
+  sameMachine: (node: string, machine: string) =>
+    `This may be the cluster that you are in: the Node ${node} has the same machine as ${machine}. If it is, the deletion stops halfway and leaves the rest at your provider.`,
+  machinesNotCompared: "Not checked whether this is the cluster that you are in: its Machines could not be read.",
+  nodesNotRead: (message: string) =>
+    `Not checked whether this is the cluster that you are in: its Nodes could not be read.${message === "" ? "" : ` ${message}`}`,
+  // Look at this first.
+  look: "Look at this first",
+  createsAgain: (manager: string) => `${manager} also wrote this Cluster, and can create it again, new and empty.`,
+  notRead: (kinds: string) => `The ${kinds} could not be read: more can go than this list says.`,
+  // What goes (P4).
+  goes: "What goes",
+  machineDeployments: (count: number, machines: string) =>
+    `${count} MachineDeployment${count === 1 ? "" : "s"}, ${machines}`,
+  machineSets: (count: number, machines: string) => `${count} MachineSet${count === 1 ? "" : "s"}, ${machines}`,
+  machinePools: (count: number, machines: string) => `${count} MachinePool${count === 1 ? "" : "s"}, ${machines}`,
+  withMachines: (count: number) => `with ${count} Machine${count === 1 ? "" : "s"}`,
+  withReplicas: (count: number) => `with ${count} replica${count === 1 ? "" : "s"}`,
+  // Those of a MachinePool are not always Machines.
+  withPoolMachines: (count: number) => `with ${count} machine${count === 1 ? "" : "s"}`,
+  notCounted: "Machines not counted",
+  poolNotCounted: "machines not counted",
+  workerMachines: (count: number) => (count === 1 ? "1 Machine on its own" : `${count} Machines on their own`),
+  controlPlaneMachines: (count: number) => `${count} control plane Machine${count === 1 ? "" : "s"}`,
+  infrastructure: (kind: string, name: string) => `${kind} ${name}, the infrastructure of the cluster`,
+  madeForIt: "What was made for it alone: health checks, templates, certificates and the Secret of its kubeconfig",
+  madeForItElsewhere: "What was made for it alone: health checks, templates and what its control plane keeps",
+  // What stays.
+  stays: "What stays",
+  atProvider:
+    "Load balancers and volumes that its workloads asked for can stay at your provider, and cost. Delete them from inside the cluster first.",
+  everythingElse: (namespace: string) => `Everything else in the namespace ${namespace}.`,
+  // `name` has its namespace before it when that is another one.
+  classAndElse: (name: string, namespace: string) =>
+    `The ClusterClass ${name}, and everything else in the namespace ${namespace}.`,
+  entry: "Its entry in Freelens, if you added one, which opens nothing any more.",
+  // What happens then.
+  order: "The workers go first, then the control plane, then the infrastructure.",
+  notMoved: "What runs on them is not moved away first: it stops with its machine.",
+  nothingHolds: "Nothing holds this Cluster: it goes at once, and what it owns after it.",
+  // Finalizers that are not of the project, with none of the project beside them.
+  heldByOthers: (names: string, many: boolean) =>
+    many
+      ? `The finalizers ${names} hold this Cluster until their owners take them away.`
+      : `The finalizer ${names} holds this Cluster until its owner takes it away.`,
+  // What can hold it (P6).
+  holds: "What can hold it",
+  classGone: (name: string) =>
+    `Its ClusterClass ${name} is not there: the deletion can wait until it is back, and then starts by itself.`,
+  partPaused: (names: string, many: boolean) =>
+    many
+      ? `${names} are paused: the deletion waits there until they are resumed.`
+      : `${names} is paused: the deletion waits there until it is resumed.`,
+  hook: (name: string, hook: string) => `Machine ${name} has the hook ${hook}: the deletion waits until it is done.`,
+  // Several objects can have one controller or more.
+  controllerGone: (names: string, many: boolean) =>
+    many
+      ? `${names} have a controller that is not available: the deletion waits there for it.`
+      : `The controller of ${names} is not available: the deletion waits there for it.`,
+  more: (count: number) => `and ${count} more`,
+  // What is not undone.
+  notUndone:
+    "A deletion cannot be taken back once it is asked: a pause only holds what is left. The state of the cluster, and what is stored only on its machines, are lost.",
+} as const;

@@ -748,6 +748,7 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
         host={host}
         close={() => details?.clear()}
         focusName={focusName}
+        deletes
       />
     </div>
   );

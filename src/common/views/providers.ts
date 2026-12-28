@@ -15,6 +15,7 @@
 // whole cluster; and the notice of SPEC-0004, P34 over a list and a tree for a read that is not followed. A refusal
 // gives no notice over a list or a tree: it takes no row, and the model notes the controllers that it does not know.
 
+import { inSentence } from "./objects";
 import { heldFailures, isNotFollowed, readOnceAt, readOnceWords, TIME } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
@@ -142,9 +143,7 @@ export function resourcesOf(sources: readonly ProviderSource[]): string {
 }
 
 function nounsOf(sources: readonly ProviderSource[]): string {
-  const nouns = sources.map((source) => source.noun);
-
-  return nouns.length < 2 ? (nouns[0] ?? "") : `${nouns.slice(0, -1).join(", ")} and ${nouns[nouns.length - 1]}`;
+  return inSentence(sources.map((source) => source.noun));
 }
 
 function permissionLine(sources: readonly ProviderSource[], what: string): string {

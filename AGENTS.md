@@ -172,8 +172,10 @@ Rules that hold on top of the process:
     `src/renderer/writes/cluster-writes.ts`, with the spec that asks for it,
     and the same line in the list of `src/renderer/read-only.test.ts`. That
     module sends every write, dry run and question about a permission, and no
-    other asks the host for a client or names that list. A line comes with the
-    action that uses it, never before; one with `checkOnly` is never written.
+    other asks the host for a client, but
+    `src/renderer/reads/management-nodes-read.ts` for its one GET of the Nodes
+    (SPEC-0026, P11), or names that list. A line comes with the action that uses
+    it, never before; one with `checkOnly` is never written.
   - **G4.** A view describes an `Action` and gives it to `openAction`; the one
     dialog of the frame shows it and calls `sendWrite`. Never a
     `ConfirmDialog` of the host, which closes on a failure too and hides the
@@ -213,6 +215,10 @@ Rules that hold on top of the process:
   (`src/renderer/writes/server-clock.ts`; SPEC-0020, P3). A sentence that holds the
   date of an object goes through `DatedText` of
   `src/renderer/components/marks.tsx`, and the message of the API server never does.
+- An action on a whole object has its icon in the toolbar of its drawer,
+  `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx`, off with its reason
+  as `ScaleButton` is, and takes a function that reads the stores again, as
+  `DeletionSource`, never the value of an old render (SPEC-0026).
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -410,7 +416,8 @@ src/
                                  #   SPEC-0016); how the drawers close and give the focus back, in one module
                                  #   (drawer-focus.ts); and the events of the object of a drawer, its last section and
                                  #   the line of its newest Warning (events-section.tsx; SPEC-0017, P1, P4)
-                                 #   The icon of an action in the toolbar of a drawer (toolbar-icon.tsx; SPEC-0019, P2)
+                                 #   The icon of an action in the toolbar of a drawer (toolbar-icon.tsx) and the bin of a
+                                 #   Cluster, with the action that it opens (delete-cluster-button.tsx; SPEC-0026, P1, P2)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
@@ -437,6 +444,8 @@ src/
                                  #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of the events of one
                                  #   object, with the store of the Warning events of a tree
                                  #   (events-read.ts; SPEC-0017, P2, P8)
+                                 #   The one list of the Nodes of the management cluster, for the confirmation of a
+                                 #   deletion alone (management-nodes-read.ts; SPEC-0026, P5, P11)
   renderer/writes/               # The one module that sends to the cluster, with the closed list of what it may write
                                  #   (cluster-writes.ts; SPEC-0018, G8), the one open action of the frame, with the
                                  #   states of its confirmation in their order (action-state.ts), that confirmation,
@@ -540,7 +549,10 @@ src/
                                  #   each node and of the objects under it (tree-events.ts; SPEC-0017, P9, P10), and a
                                  #   write as plain data, a value, a mark, a deletion or a create, with what it sends,
                                  #   its line in the confirmation and the words of its outcomes
-                                 #   (write-requests.ts; SPEC-0018, G2, G4, G7; SPEC-0021, SPEC-0024), each tested
+                                 #   (write-requests.ts; SPEC-0018, G2, G4, G7; SPEC-0021, SPEC-0024), each tested.
+                                 #   The deletion of a Cluster, whether it is offered and what its confirmation says
+                                 #   (cluster-deletion.ts; SPEC-0026, P2, P4, P6, P8), and whether the Cluster is the
+                                 #   management cluster itself (self-managed.ts; P5), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
                                  #   does not allow it, by what React writes in the console
@@ -1710,8 +1722,9 @@ address.
   `src/renderer/details/cluster-class-details-drawer.tsx`), in one frame, `DetailsDrawer` of
   `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as "MachineSet: <name>", the error
   boundary keyed by the address, the words of a value that names no object, the focus given back, and the property
-  `toolbar`, for the actions on the whole object (SPEC-0018, G11), which only the drawers of a Cluster fill, with
-  `PauseToolbar` of `src/renderer/details/pause-button.tsx` inside an error boundary of its own (SPEC-0019, P2).
+  `toolbar`, for the actions on the whole object (SPEC-0018, G11), which only the drawers of a Cluster fill, with the bin
+  first (below), then `PauseToolbar` of `src/renderer/details/pause-button.tsx`, each inside an error boundary of its own
+  (SPEC-0019, P2).
   The drawers of the
   MachineDeployments, of the MachineSets, of the MachineHealthChecks, of the MachineDrainRules and of the
   ClusterResourceSets are one, `ReplicaDetailsDrawer` of `src/renderer/details/replica-details-drawer.tsx`, which takes
@@ -1831,6 +1844,14 @@ address.
   confirmation says when they are no longer those shown; what the view knows is a function that reads the stores again,
   as `PauseSource`, never the value of an old render. No view says that an object is paused because it was asked: the
   `PauseWord` of the model says both apart (SPEC-0019, P4, P6).
+- The toolbar of the two drawers that show a Cluster, `ClusterDetailsDrawer` with its property `deletes`, which the
+  page of the Clusters gives and the overview does not, and `TreeDetailsDrawer` for the root alone, holds
+  `DeleteClusterButton` of `src/renderer/details/delete-cluster-button.tsx`, inside an error boundary of its own. The
+  view of the Cluster hands them its `DeletionSource` by `onDeletion`, and takes it back as it goes. `useDeletion` of
+  the same module keeps it for the two, in an object with the address of the drawer: a bare source would be called by
+  `setState`, being a function, and one without its address would draw the Cluster before. The confirmation names the
+  managers that wrote the `spec`, by `managersOfSpec` of `src/common/views/managed-fields.ts`, which looks at no key
+  under `f:spec` (SPEC-0026, P1, P6).
 - The Members of a KubeadmControlPlane (SPEC-0011, P10) are `MembersView` of
   `src/renderer/details/control-plane-members.tsx`, over `src/common/views/control-plane-members.ts`: the Machines that
   the control plane controls, by their owner references, each with the result of the status model and the cells of the
@@ -2055,6 +2076,12 @@ mechanism; this is the list to check a change against.
   `__dirname` and `__filename`. Without either, the package throws when
   Freelens evaluates `dist/main.js`, and the extension does not activate;
   `pnpm build` and `pnpm type:check` pass ("Process-specific settings").
+- **The finalizer of a Cluster before its namespace.** Where no controller
+  runs, as on the cluster of the definitions, a Cluster that has the finalizer
+  `cluster.cluster.x-k8s.io` never goes, and the deletion of its namespace
+  hangs. A session that deletes such a Cluster takes the finalizer away with
+  `kubectl` first, in its `afterAll` too, then deletes the namespace. No code of
+  the extension does (SPEC-0026, "In Freelens, on the definitions").
 
 Neither `pnpm build` nor `pnpm dev` runs the type check, so a Node global in
 renderer code passes them; `pnpm type:check` and `type-check.yaml` catch it.

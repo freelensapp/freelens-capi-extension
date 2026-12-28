@@ -6,7 +6,7 @@
 // How the list of the ClusterClasses and the details of one count the Clusters of a class, and the words that both say
 // (SPEC-0012, P4, P6, "The details of a ClusterClass", 3), in one place.
 
-import { nameOf } from "./objects";
+import { inSentence, nameOf } from "./objects";
 import { refusalLine } from "./read-state";
 import { countsOfObjects } from "./tree-rows";
 import { CLUSTER_CLASS_WORDS } from "./words";
@@ -27,10 +27,7 @@ export function countOfNoun(count: number, one: string, more: string): string {
 
 // The first names of a list, then how many more: "a", "a and b", "a, b and c", "a, b, c and 2 more".
 export function firstNames(names: readonly string[]): string {
-  const parts = names.length > NAMED ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : [...names];
-  const last = parts.pop() ?? "";
-
-  return parts.length === 0 ? last : `${parts.join(", ")} and ${last}`;
+  return inSentence(names.length > NAMED ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : names);
 }
 
 // Where the Clusters were counted (P4): in every namespace only when the load read the whole cluster, else by the names

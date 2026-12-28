@@ -550,3 +550,102 @@ delegation for M3 and not by the maintainer:
   adds no session: no fixture holds a Cluster that is deleted with no stage.
   Until then the unit tests alone (U5) prove the line, and nobody saw it in
   Freelens.
+
+Measured on 2026-12-28 on the real project at `v1.15.1`, with its Docker
+provider, by hand and not from Freelens:
+
+- **The two proofs** ("Tried before the code", P5) hold on each of the 5 Nodes of
+  two workload clusters, those of a control plane, of a MachineDeployment and of
+  a MachinePool among them: both annotations, with the name and the namespace of
+  the Cluster, and a `providerID` equal, letter by letter, to that of the Machine.
+  That of the Node of the MachinePool is in `spec.providerIDList` of the pool
+  too. The name of a Machine is not always that of its Node, so names prove
+  nothing. The Node of the management cluster, made by kind, has none of the
+  annotations, and no Machine has its `providerID`. So P5 stays as it is. Not
+  tried: a Cluster that manages itself, after a `clusterctl move`.
+- **F1**: the message of the first stage names the MachineSets and the worker
+  Machines too, and not the MachineDeployments alone. The last stage,
+  `DeletionCompleted`, lasted 0.04 seconds: a view can miss it.
+- **F7**: a third DELETE, while the deletion runs, answers 200 too and changes
+  nothing. A DELETE with a body ignores its query for `dryRun` as well: one with
+  `?dryRun=All` and no `dryRun` in the body deleted the object.
+
+Decided while implementing the action, under the delegation for M3 and not by
+the maintainer:
+
+- **The overview** (P1): the details that it opens are the same drawer and do
+  not have the button, since P1 names two places and G11 of SPEC-0018 leaves the
+  overview out.
+- **A Cluster that went** (P1): its button goes, though the details keep what
+  they showed, and an open confirmation reads Gone.
+- **`deletionOf`** takes what is read of the Cluster and not the Cluster alone,
+  since P2 needs its last refresh; `deletionPlanOf` takes the Cluster of the
+  opening too, whose `uid` it compares with that of now and gives to the request.
+- **The two proofs on two different Nodes** refuse, as both on one do.
+- **Nodes that are late and Nodes that failed** have the same words, and a
+  failure adds its message.
+- **"Look at this first"** is a list as the others, so it stands after "What is
+  written", as in the sketch.
+- **`waiting`** does not wait for the health checks nor for the class, which no
+  line counts: the lines that rest on them appear as they are read.
+- **A reference that was not read** is named by its kind in "could not be read".
+- **The controller of the Cluster itself**, when it is not available, is said in
+  "What can hold it" too, beside those of its parts.
+- **A Cluster without its finalizer** has no "What can hold it". That nothing
+  holds it is said only when it has no finalizer at all: the API server keeps an
+  object while it has any, so with those of other owners alone "What happens
+  then" has another line, "The finalizer example.com/a holds this Cluster until
+  its owner takes it away.", with three names at most. Beside the finalizer of
+  F4 they are not named: who set them takes them away in the ordinary course.
+- **A control plane that is named and not found** has no line of its own, and
+  the Machines with the label of a control plane are then counted from it, "n
+  control plane Machines", as for a Cluster that names none.
+- **The hook before a termination** is looked for as the project does, by the
+  beginning of the key and with no slash after it
+  (`core/reconcilers/machine/machine_controller.go:602-605`): with nothing after
+  the slash, or no slash, the whole key is its name.
+- **Several objects without their controller** share one line, "a, b and c have
+  a controller that is not available: the deletion waits there for it.", since
+  their controllers can be one or more.
+- **The focus of the bin** has the outline in `--primary` that the walk of
+  SPEC-0007 looks for (P11), and around it the ring of the icons of the host:
+  many themes give the title of the drawer the color of `--primary`, where the
+  outline alone would not show.
+- **The steps D1 to D5** have a namespace of their own and not that of the
+  scaling, where the same sets are already, under the same names. The set
+  `deleting` is made there too.
+- **The pause and the deletion** (P2, P8) are read from the activities of the
+  status model alone, and no field by hand: the model gives both forms of the
+  pause, the condition `Paused`, and the deletion time, also for a Cluster that
+  has no status.
+- **A ClusterClass that is not found** is not named in "What stays", which then
+  has the line of a Cluster with no topology: "What can hold it" says that it is
+  not there.
+- **"its Machines could not be read"** (P5) is not said while they are only being
+  read, which the state Reading says. The Nodes that answered meanwhile are
+  compared with what is there.
+- **The kinds that were not read** (P4) count too the MachineSets and the
+  Machines of the whole Cluster, which the proof by machine and "What can hold
+  it" need.
+- **What can hold it** (P6) looks at every MachineSet and every Machine of the
+  Cluster, and not at those alone that "What goes" counts by themselves: each
+  holds what owns it. Several names of one line are joined as in the other views,
+  "a and b", "a, b, c and 2 more"; of the hooks, three have a line each, then
+  "and 2 more".
+- **A Cluster that is not read any more** while the confirmation is open has the
+  third words of P2, and none of the lists.
+- **`waiting`** is given beside a `problem` too: the order of the states puts the
+  problem first.
+- **The source and the address** of a drawer are kept together, by the one hook
+  of the two drawers: a drawer that goes from one Cluster to another never has
+  the bin of the one before.
+- **The check of Safety** leaves out one text, the key of the annotation of the
+  hook, which holds ".delete" and calls nothing.
+- **D3** adds the Machine while the first confirmation is open, which also shows
+  that the Machines are live; the Machine alone is a second opening. **D6** is
+  case 66 of the restricted session. **R1 and R2** check the order of every stage
+  that they saw, and must see those of the workers and of the control plane: the
+  others can be shorter than the half second between two reads.
+- **One stage more than F1** has: on the real project a Cluster with a topology
+  first says `WaitingForBeforeDeleteHook` (R4.72), for an instant, though no
+  extension serves the hook. The details show it as they show the others.

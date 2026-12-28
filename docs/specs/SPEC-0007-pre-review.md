@@ -5353,6 +5353,15 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   paused, is a stop of Tab that the extension gives, so `keyboardControlsOf` names it in the details of a Cluster, in the
   panel in the details of the host and in the details of a node. It opens a confirmation, which the walk does not press,
   and carries no `data-capi-opens`.
+- Amended by SPEC-0026, in the pull request of its action, for P2 and P17: the catalog has one more entry of the place of
+  the confirmations, on the cluster of the definitions. It opens the details of the Cluster of `without-topology` from
+  the page of the Clusters, presses "Delete this Cluster" and looks at the dialog at rest, with "What goes" and "What
+  stays". It types nothing, never presses the confirming button, and closes the dialog with Escape. No request leaves for
+  it but the access review, counted as above, and one GET of `/api/v1/nodes`, which writes nothing.
+- Amended by the same, for P10: a field to fill in, as that of the name in the dialog, has no text. The value of its row
+  is its name for a screen reader, and a field without one is an empty row.
+- Amended by the same, for P11: that icon, on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf`
+  names it for the details of a Cluster and for the root of its tree.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

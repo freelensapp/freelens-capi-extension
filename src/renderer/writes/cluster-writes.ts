@@ -76,6 +76,8 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
     resource: "kubeadmcontrolplanes",
     path: "/spec/rollout/after",
   },
+  // A Cluster, with what the project deletes after it (SPEC-0026, P3).
+  { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
 ];
 
 // The client of the host has no limit of time of its own (H4).

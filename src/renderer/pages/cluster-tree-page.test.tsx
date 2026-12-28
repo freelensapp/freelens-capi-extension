@@ -27,6 +27,7 @@ import { eventsCellOf } from "../../common/views/tree-events";
 import { rowDomId } from "../../common/views/tree-keys";
 import { ROW_HEIGHT } from "../../common/views/tree-rows";
 import { ClusterPanel } from "../details/cluster-details-v1beta2";
+import { DELETE_CLUSTER } from "../details/delete-cluster-button";
 import { mountedPageSource } from "../reads/cluster-source";
 import { ActionDialog } from "../writes/action-dialog";
 import { closeAction, openedAction } from "../writes/action-state";
@@ -1952,6 +1953,71 @@ describe("Pause and Resume at the root of the tree (SPEC-0019, P2, P6)", () => {
     expect(openedAction()).toBeUndefined();
     expect(icons()).toEqual(["capi-resume"]);
     expect(document.activeElement).toBe(screen.getByTestId("capi-resume"));
+  });
+});
+
+describe("the bin in the toolbar of the details of the root (SPEC-0026, P1, P2)", () => {
+  const bin = () => screen.queryByTestId<HTMLButtonElement>(DELETE_CLUSTER);
+
+  afterEach(() => act(() => closeAction()));
+
+  it("is there for the root, and opens the action on the Cluster of the tree with what the tree read", async () => {
+    await opened(ROOT);
+
+    const drawer = screen.getByTestId("capi-tree-details");
+
+    expect(within(drawer).getByRole("button", { name: "Delete this Cluster" })).toBe(bin());
+    expect(bin()?.hasAttribute("aria-disabled")).toBe(false);
+    fireEvent.click(bin() as HTMLElement);
+
+    const action = openedAction()?.action;
+
+    expect(action?.title).toBe(`Delete Cluster ${HEALTHY}`);
+    expect(action?.object).toMatchObject({ kind: "Cluster", namespace: HEALTHY, name: HEALTHY });
+    expect(action?.plan(undefined).lists?.find(({ title }) => title === "What goes")?.lines).toContain(
+      "1 MachineDeployment, with 2 Machines",
+    );
+    expect(drawerTitle()).toBe(`Cluster: ${HEALTHY}`);
+  });
+
+  it("is off, with why, once the Cluster is paused", async () => {
+    const { built } = await opened(ROOT);
+    const store = ownStore("Cluster", built);
+
+    act(() =>
+      runInAction(() =>
+        store.items.replace([
+          changed("Cluster", HEALTHY, (cluster) => {
+            cluster.spec.paused = true;
+          }),
+        ]),
+      ),
+    );
+    expect(bin()?.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(bin()?.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(
+      /^This Cluster is paused: /,
+    );
+  });
+
+  it.each([
+    ["a control plane", CONTROL_PLANE],
+    ["a Machine", MACHINE],
+    ["a node that the tree does not hold", "cluster.x-k8s.io/Machine/another"],
+    ["a value that names no node", "nothing"],
+  ])("is not there for %s", async (_what, id) => {
+    await opened(id);
+    expect(screen.getByTestId("capi-tree-details")).toBeDefined();
+    expect(bin()).toBeNull();
+  });
+
+  it("goes as the details show another node, and is back with the root", async () => {
+    const { params } = await opened(ROOT);
+
+    act(() => params.details.set(MACHINE));
+    expect(drawerTitle()).toMatch(/^Machine: /);
+    expect(bin()).toBeNull();
+    act(() => params.details.set(ROOT));
+    expect(bin()).not.toBeNull();
   });
 });
 

@@ -22,7 +22,9 @@
 // 6. the restart of a rollout (SPEC-0020, "Tests", D1 to D4), whose cases are those of `actions-restart.ts`;
 // 7. the pause and the resume of a Cluster (SPEC-0019, "Tests"), whose cases are those of `pause-steps.ts`, in a namespace
 //    of their own;
-// 8. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
+// 8. the deletion of a Cluster, whose steps are in `deletion-steps.ts`, with objects in a namespace of their own (SPEC-0026,
+//    D1 to D5);
+// 9. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
 //    is at `v1beta1`, and none is for a subresource `scale`.
 //
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
@@ -83,6 +85,7 @@ import {
   untilState,
 } from "./actions-page";
 import { restartSteps } from "./actions-restart";
+import { deletionCases } from "./deletion-steps";
 import {
   appReady,
   connectApp,
@@ -883,6 +886,8 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
     remove: (namespace) => removeObjects(cluster, namespace),
     hold: (path) => holdRequest(opened().session, opened().frame, { method: "PATCH", path, at: "sent" }),
   });
+
+  deletionCases({ cluster, opened, named });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {
     const { session, recorder } = opened();

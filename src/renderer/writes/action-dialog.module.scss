@@ -43,6 +43,16 @@
   padding: 0 24px 16px;
 }
 
+// A part that scrolls and holds no control is a stop of Tab. The reset of the host takes the outline away from every
+// element.
+.content,
+.state {
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+}
+
 .lines {
   margin: 0;
   padding: 0;

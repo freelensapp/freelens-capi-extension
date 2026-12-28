@@ -640,7 +640,8 @@ export async function readHeaderParts(root: Locator): Promise<Box[][]> {
 // The section of the events, the one table of the details that it reads by its cells, gives the same for them: each as a
 // row by the title of its column, and the boxes of the cells of a row, with those of its head. Two of its cells are not
 // read for raw digits, the message, which is the text of the writer of the event, and the count, a number of times
-// (SPEC-0007, "Notes and deviations").
+// (SPEC-0007, "Notes and deviations"). A field to fill in, as that of the name in a confirmation, has no text: its row
+// has its name for a screen reader, and is empty without one.
 export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow[]; boxes: Box[][]; texts: Text[] }> {
   return root.evaluate((element, eventsSection) => {
     const items = [...element.querySelectorAll(".DrawerItem")].filter(
@@ -650,6 +651,12 @@ export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow
       const { left, top, right, bottom } = of.getBoundingClientRect();
 
       return { name, left, top, right, bottom };
+    };
+    const valueOf = (item: Element): string => {
+      const value = item.querySelector(":scope > .value");
+      const text = (value?.textContent ?? "").trim();
+
+      return text === "" ? (value?.querySelector("input, textarea")?.getAttribute("aria-label") ?? "") : text;
     };
     // The cells of the head of the table of the events and of each of its rows, by the title of their column.
     const cellsOf = (row: Element) => [...row.querySelectorAll(":scope > .TableCell")];
@@ -668,7 +675,7 @@ export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow
       rows: [
         ...items.map((item) => ({
           label: (item.querySelector(":scope > .name")?.textContent ?? "").trim(),
-          value: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
+          value: valueOf(item),
         })),
         ...events.flat().map(({ label, value }) => ({ label, value })),
       ],
@@ -1540,6 +1547,14 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       // Counted first: a press whose confirmation does not show may have asked its question all the same.
       confirmations += 1;
       await button.click();
+    } else if ("deletion" in step) {
+      const bin = frame.getByTestId("capi-cluster-details").getByTestId(DELETE_CLUSTER);
+
+      await bin.waitFor({ state: "visible", timeout: 60 * 1000 });
+      await slid(frame);
+      // Counted first, as that of the scaling.
+      confirmations += 1;
+      await bin.click();
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
@@ -1672,11 +1687,14 @@ export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void
 
 async function leaveAction(frame: Frame, entry: Entry): Promise<void> {
   const root = rootOf(frame, entry);
+  // The details under the confirmation, those of the page that the entry opens.
+  const drawer = "page" in entry.way ? LIST_DRAWERS[entry.way.page] : undefined;
 
+  if (drawer === undefined) throw new Error("no page with details opens the confirmation");
   if ((await root.count()) === 0) throw new Error("no confirmation is open");
   await root.press("Escape");
   await until("the confirmation to close", async () => (await root.count()) === 0);
-  if ((await frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).count()) !== 1) {
+  if ((await frame.getByTestId(drawer).count()) !== 1) {
     throw new Error("Escape closed the details under the confirmation too");
   }
 }
@@ -2356,6 +2374,11 @@ const SCALE_CONTROL = `[data-testid="${SCALE_BUTTON}"]`;
 // The button Restart rollout of the row Rollout after, on or off.
 const RESTART_CONTROL = '[data-testid="capi-restart-rollout"]';
 
+// The bin in the toolbar of a Cluster, on or off, by the test id of the view. Not taken from `deletion-objects.ts`: what
+// the walk imports starts the test environment of the real project on a pull request (`test-environment.yaml`).
+const DELETE_CLUSTER = "capi-delete-cluster";
+const DELETE_CONTROL = `[data-testid="${DELETE_CLUSTER}"]`;
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
 // `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
@@ -2391,18 +2414,20 @@ const RESTART_CONTROL = '[data-testid="capi-restart-rollout"]';
 // extensions the button of the name of each row, and in the details of an ExtensionConfig the buttons that say what they
 // open, the copies of the names of its handlers and the box of their table; in the details of any object the buttons
 // of its events, each a button of the extension; in those of a MachineDeployment, of a MachineSet and of a MachinePool, on
-// their pages, in the panel and at a node of the tree, the button Scale (SPEC-0018, P2); and in those of a
+// their pages, in the panel and at a node of the tree, the button Scale (SPEC-0018, P2); in those of a
 // MachineDeployment and of a KubeadmControlPlane, in the same places, the button Restart rollout (SPEC-0020, P1), each a
-// stop also while it is off (P4 of both).
+// stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, the
+// bin of the toolbar, a stop on or off, which neither the panel nor any other node has (SPEC-0026, P1, P2).
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "host-details":
-    case "node-details":
       return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+    case "node-details":
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":

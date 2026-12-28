@@ -4334,3 +4334,8 @@ details from the list, and the section Status has the button "Resume" and the
 row "Paused objects", which counts there every object of the tree that the pause
 of the Cluster reaches (SPEC-0019, P2, P6). No cell of the tree has an action,
 and the drawer of any other node has none in its toolbar.
+
+Amended by SPEC-0026, in the pull request of its action, for the drawer: for the
+root of the tree, the Cluster, and for the root alone, its toolbar has the icon
+"Delete this Cluster", as in the details from the list (SPEC-0026, P1). No cell
+of the tree has an action.

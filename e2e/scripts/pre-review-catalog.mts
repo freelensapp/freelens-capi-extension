@@ -358,7 +358,10 @@ export type Step =
   | { readonly expandParent: true }
   // The button Scale of the details that the way of the entry opens, which opens the confirmation (SPEC-0018, P2). The
   // walk types nothing there and never confirms: it leaves with Escape (`leaveEntry`).
-  | { readonly scale: true };
+  | { readonly scale: true }
+  // The bin in the toolbar of the details of a Cluster, which opens the confirmation of its deletion (SPEC-0026, P1): the
+  // walk types no name there and never confirms, and leaves with Escape too.
+  | { readonly deletion: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -4478,6 +4481,31 @@ export const ACTION_ENTRIES: readonly Entry[] = [
     window: false,
     expects: [],
     shots: [{ part: "scale", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  // That of the bin in the details of the Cluster of `without-topology`, over the page of the Clusters (SPEC-0026, "The
+  // confirmation"): its title, what goes and what stays, the field for its name, which is there while nothing refuses the
+  // deletion, and its two buttons.
+  {
+    view: CLUSTERS_PAGE,
+    place: "action",
+    state: "without-topology",
+    cluster: "definitions",
+    way: { page: "clusters", details: clusterAddressOf("without-topology") },
+    namespaces: "of-state",
+    steps: [{ deletion: true }],
+    parts: [
+      { text: `Delete Cluster ${clusterAddressOf("without-topology").split("/")[1]}` },
+      { text: "What goes" },
+      { text: "What stays" },
+      { testId: "capi-action-name" },
+      { testId: "capi-action-cancel" },
+      { testId: "capi-action-confirm" },
+    ],
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ part: "deletion", widths: BASE_WIDTH }],
     judgment: [WORDS],
   },
 ];

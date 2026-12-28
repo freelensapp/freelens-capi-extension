@@ -474,7 +474,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
       </h2>
       {/* The checks of the browser would stop a submit with words of their own. */}
       <form noValidate onSubmit={submit} className={styles.form}>
-        <div className={styles.content}>
+        <div className={styles.content} data-testid="capi-action-content">
           {object.namespace === "" ? null : <DrawerItem name="Namespace">{object.namespace}</DrawerItem>}
           {object.cluster === undefined ? null : <DrawerItem name="Cluster">{object.cluster}</DrawerItem>}
           <DrawerItem name="Written in">{Catalog.getActiveCluster()?.name}</DrawerItem>
@@ -870,6 +870,17 @@ function isOff(element: Element): boolean {
   return element.matches(":disabled") || element.closest("fieldset:disabled") !== null;
 }
 
+const isStop = (element: HTMLElement) => element.matches(CONTROLS) && element.tabIndex >= 0 && !isOff(element);
+
+// What is longer than its room and holds no control: the browser makes it a stop by itself, for the keyboard to scroll it.
+function isScroller(element: HTMLElement): boolean {
+  return (
+    element.scrollHeight > element.clientHeight &&
+    ["auto", "scroll"].includes(getComputedStyle(element).overflowY) &&
+    ![...element.querySelectorAll<HTMLElement>(CONTROLS)].some(isStop)
+  );
+}
+
 // "Keyboard and focus" of SPEC-0018: the first field has the focus, else Cancel, and Tab stays in the dialog, from
 // wherever the focus is. The host does neither (H6). The box to tick is no field: it comes after what it is about.
 function useFocus(root: RefObject<HTMLDivElement | null>, sending: boolean): void {
@@ -887,16 +898,20 @@ function useFocus(root: RefObject<HTMLDivElement | null>, sending: boolean): voi
     const onTab = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Tab" || dialog === null) return;
 
-      const stops = [...dialog.querySelectorAll<HTMLElement>(CONTROLS)].filter(
-        (element) => element.tabIndex >= 0 && !isOff(element),
+      const stops = [...dialog.querySelectorAll<HTMLElement>("*")].filter(
+        (element) => isStop(element) || isScroller(element),
       );
-      const held = stops.indexOf(document.activeElement as HTMLElement);
-      const last = stops.length - 1;
-      const inside = event.shiftKey ? held > 0 : held !== -1 && held < last;
+      const held = document.activeElement;
 
-      if (inside) return;
+      // By the order in the document, since what has the focus can be no stop, as the dialog itself. As long as a stop is
+      // left that way, the browser goes on.
+      if (held !== null && dialog.contains(held)) {
+        const way = event.shiftKey ? held.DOCUMENT_POSITION_PRECEDING : held.DOCUMENT_POSITION_FOLLOWING;
+
+        if (stops.some((stop) => (held.compareDocumentPosition(stop) & way) !== 0)) return;
+      }
       event.preventDefault();
-      stops[event.shiftKey ? last : 0]?.focus();
+      stops[event.shiftKey ? stops.length - 1 : 0]?.focus();
     };
 
     document.addEventListener("keydown", onTab, true);

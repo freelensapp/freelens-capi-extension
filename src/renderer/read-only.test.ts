@@ -32,6 +32,8 @@
 // hand. A write is looked for in the whole of src/, the model included; the dialog alone imports that module, which alone
 // names the list; no module imports a package but those of a list; and the entry of src/main/, which has Node, is its
 // three lines. The test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
+// And the Nodes of the management cluster (SPEC-0026, P5, P11): one module lists them, `management-nodes-read.ts`, by one
+// GET of one path, and one asks for that read, `delete-cluster-button.tsx`.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -118,8 +120,12 @@ const WRITES: readonly (readonly [string, RegExp])[] = [
   ...OTHER_WAYS,
 ];
 
+// The key of an annotation of a Machine that `cluster-deletion.ts` looks for, whose text holds a name of those methods: it
+// is left out as it is written there, in its quotes, where nothing is called (SPEC-0026, P6).
+const HOOK_KEY = '"pre-terminate.delete.hook.machine.cluster.x-k8s.io"';
+
 function writesIn(source: string): string[] {
-  return WRITES.filter(([, pattern]) => pattern.test(source)).map(([name]) => name);
+  return WRITES.filter(([, pattern]) => pattern.test(source.replaceAll(HOOK_KEY, '""'))).map(([name]) => name);
 }
 
 // The one line of the model that a pattern takes for a write: the third number of a version of Kubernetes.
@@ -155,6 +161,8 @@ const MAIN_ENTRY = [
 // The one module that writes (SPEC-0018, G8), and what it may send, by verb, group, resource and field: written here by
 // hand, so that a line more in the module fails until somebody writes it here too, with the spec that asks for it.
 const WRITES_MODULE = join("renderer", "writes", "cluster-writes.ts");
+// The second module with a client of any path, for one GET (SPEC-0026, "Permissions, Safety, themes").
+const NODES_MODULE = join("renderer", "reads", "management-nodes-read.ts");
 const LISTED_WRITES = [
   // SPEC-0018, P1: the replicas of a MachineDeployment, of a MachineSet and of a MachinePool that no topology sets.
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
@@ -177,10 +185,12 @@ const LISTED_WRITES = [
     resource: "kubeadmcontrolplanes",
     path: "/spec/rollout/after",
   },
+  // SPEC-0026, P3: a Cluster, with what the project deletes after it.
+  { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;
-// The client of any path, which one module may ask of the host (H1): `forCluster`, and `forRemoteCluster` beside it,
+// The client of any path, which two modules may ask of the host (H1): `forCluster`, and `forRemoteCluster` beside it,
 // which takes an address and a token, and which none may name.
 const HOST_CLIENT = /\b(?:KubeJsonApi|forCluster|forRemoteCluster)\b/;
 // The one module that imports it: the confirmation, before which nothing is written (G4).
@@ -1245,6 +1255,16 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect(main.map((module) => codeOf(module.source).trim())).toEqual([MAIN_ENTRY]);
   });
 
+  it("leaves out the key of the hook of a Machine alone, and no call beside it (SPEC-0026, P6)", () => {
+    expect(writesIn(`const HOOK = ${HOOK_KEY};`)).toEqual([]);
+    expect(writesIn(`store.delete(${HOOK_KEY});`)).toEqual(["a method that writes"]);
+    expect(writesIn("const HOOK = pre-terminate.delete.hook;")).toEqual(["a method that writes"]);
+  });
+
+  it("finds a DELETE sent by another module, as the deletion of a Cluster would be (SPEC-0026, P3, Safety)", () => {
+    expect(writesIn("await client.del(path, { data: options });")).toEqual(["a method that writes"]);
+  });
+
   it("finds a field of R3.36 in kubeadm-config-summary.ts alone, and the configuration of a control plane not even there (SPEC-0014, Safety, 2)", () => {
     expect(modules.filter((module) => SECRET_FIELD.test(module.source)).map((module) => module.name)).toEqual([
       SUMMARY_MODULE,
@@ -1299,10 +1319,13 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     expect(brokenRulesOf(modules.find((module) => module.name === WRITES_MODULE)?.source ?? "")).toEqual([]);
   });
 
-  it("is the one that asks the host for the client of any path", () => {
-    expect(modules.filter((module) => HOST_CLIENT.test(codeOf(module.source))).map((module) => module.name)).toEqual([
-      WRITES_MODULE,
-    ]);
+  it("asks the host for the client of any path, as the read of the Nodes does and no other module", () => {
+    expect(
+      modules
+        .filter((module) => HOST_CLIENT.test(codeOf(module.source)))
+        .map((module) => module.name)
+        .sort(),
+    ).toEqual([NODES_MODULE, WRITES_MODULE]);
   });
 
   it("is imported by the confirmation alone, so that nothing is written before it (G4)", () => {
@@ -1430,6 +1453,115 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     ["const api = Renderer.K8sApi.forRemoteCluster(config, KubeObject);"],
   ])("is found by the client that it asks for in %s", (line) => {
     expect(codeOf(line)).toMatch(HOST_CLIENT);
+  });
+});
+
+describe("the Nodes of the management cluster, listed once by one read for one confirmation (SPEC-0026, P5, P11, Safety)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+  const ASKING_MODULE = join("renderer", "details", "delete-cluster-button.tsx");
+  const PATH = "/api/v1/nodes";
+  // The path, and what the host has for the kind: its API, its store and its class.
+  const NODES = /\/api\/v1\/nodes\b|\b(?:nodesApi|nodesStore|NodeApi|NodesStore)\b|\bK8sApi\s*\.\s*Node\b/;
+  const NODES_READ = /["'`][^"'`\n]*\bmanagement-nodes-read\b[^"'`\n]*["'`]/;
+  // A module that keeps every rule, on which each of them is seen broken.
+  const SOUND = [
+    'import { Renderer } from "@freelensapp/extensions";',
+    `const NODES_PATH = "${PATH}";`,
+    "const list = await Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id).get<unknown>(NODES_PATH, {}, { signal });",
+    'signal.removeEventListener("abort", stop);',
+  ].join("\n");
+
+  // Whether the first argument of the one GET is the path, or the constant that holds it.
+  function getsTheNodes(code: string): boolean {
+    const [get] = code.matchAll(callOf("get"));
+    const first = get === undefined ? "" : code.slice(get.index + get[0].length).trimStart();
+    const name = /^[A-Za-z_$][\w$]*(?=\s*[,)])/.exec(first)?.[0];
+    const path = name === undefined ? first : (code.split(new RegExp(`\\bconst ${name}\\s*=\\s*`))[1] ?? "");
+
+    return new RegExp(`^"${PATH}"\\s*[,;)]`).test(path);
+  }
+
+  const RULES: readonly (readonly [string, (code: string) => boolean])[] = [
+    [
+      "one client, that of the frame",
+      (code) => countOf(code, /\bforCluster\b/g) !== 1 || /\bforRemoteCluster\b/.test(code),
+    ],
+    ["one GET, of the Nodes", (code) => countOf(code, callOf("get")) !== 1 || !getsTheNodes(code)],
+    ["no other path", (code) => countOf(code, /["'`]\/?apis?\//g) !== 1],
+    // `getResponse` sends any method, and a client writes with the others.
+    ["no other method of the client", (code) => /\bgetResponse\b/.test(code) || countOf(code, WRITE_MEMBER) > 0],
+    ["no other way to write", (code) => OTHER_WAYS.some(([, pattern]) => pattern.test(code))],
+    ["no watch and no store", (code) => /\bwatch\b|\b\w*(?:Store|KubeApi|apiManager)\b/.test(code)],
+    ["no Secret", (code) => /secrets?\b/i.test(code)],
+  ];
+  const brokenBy = (source: string) =>
+    RULES.filter(([, breaks]) => breaks(codeOf(source).replace(/\bfrom\s*["'][^"'\n]*["']/g, ""))).map(
+      ([rule]) => rule,
+    );
+  const namesOf = (pattern: RegExp) =>
+    modules.filter((module) => pattern.test(codeOf(module.source))).map((module) => module.name);
+
+  it("are listed by a module that keeps the rules of its own", () => {
+    expect(brokenBy(modules.find((module) => module.name === NODES_MODULE)?.source ?? "")).toEqual([]);
+  });
+
+  it("are named by no other module, by their path or by what the host has for them", () => {
+    expect(namesOf(NODES)).toEqual([NODES_MODULE]);
+  });
+
+  it("are asked for by the action that deletes a Cluster alone", () => {
+    expect(namesOf(NODES_READ)).toEqual([ASKING_MODULE]);
+  });
+
+  it("break no rule in a module written to keep them", () => {
+    expect(brokenBy(SOUND)).toEqual([]);
+    expect(brokenBy(SOUND.replace("(NODES_PATH,", `("${PATH}",`).replace(/^const NODES_PATH.*$/m, ""))).toEqual([]);
+  });
+
+  it.each([
+    [["one client, that of the frame"], "const other = Renderer.K8sApi.KubeJsonApi.forCluster(another);"],
+    [["one client, that of the frame"], "const other = Renderer.K8sApi.forRemoteCluster(config, KubeObject);"],
+    [["one GET, of the Nodes"], "const again = await client.get(NODES_PATH);"],
+    [["one GET, of the Nodes", "no other path"], 'const pods = await client.get("/api/v1/pods");'],
+    [["no other path"], 'const path = "/apis/cluster.x-k8s.io/v1beta2/clusters";'],
+    [["no other method of the client"], "await client.del(NODES_PATH);"],
+    [["no other method of the client"], "const send = client.patch;"],
+    [["no other method of the client"], "await client.getResponse(NODES_PATH, {}, { signal });"],
+    [["no other way to write"], 'await client["del"](NODES_PATH);'],
+    [["no other way to write"], "await fetch(NODES_PATH);"],
+    [["no watch and no store"], "const query = { watch: true };"],
+    [["no watch and no store"], "const store = Renderer.K8sApi.apiManager;"],
+    [["no Secret"], 'const plural = "secrets";'],
+  ])("break the rules %j with the line %s", (rules, line) => {
+    expect(brokenBy(`${SOUND}\n${line}`)).toEqual(rules);
+  });
+
+  it.each([
+    [["one client, that of the frame"], "KubeJsonApi.forCluster(cluster.id)", "clientOf(cluster.id)"],
+    [["one GET, of the Nodes"], ".get<unknown>(", ".read("],
+    [["one GET, of the Nodes"], `"${PATH}"`, `"${PATH}/one"`],
+    [["one GET, of the Nodes"], "(NODES_PATH,", "(`${NODES_PATH}/one`,"],
+    [["one GET, of the Nodes"], "(NODES_PATH,", "(NODES_PATH + name,"],
+  ])("break the rules %j with %s changed to %s", (rules, from, to) => {
+    expect(SOUND).toContain(from);
+    expect(brokenBy(SOUND.replace(from, to))).toEqual(rules);
+  });
+
+  it.each([
+    'const list = await client.get("/api/v1/nodes");',
+    "const list = await client.get(`/api/v1/nodes/${name}`);",
+    "const { nodesApi } = Renderer.K8sApi;",
+    "Renderer.K8sApi.nodesStore.loadAll();",
+    "const store = Renderer.K8sApi.apiManager.getStore(Renderer.K8sApi.Node.apiBase);",
+  ])("are found in another module by the line %s", (line) => {
+    expect(codeOf(line)).toMatch(NODES);
+  });
+
+  it.each([
+    'import { managementNodesRead } from "../reads/management-nodes-read";',
+    'const { managementNodesRead } = await import("../reads/management-nodes-read");',
+  ])("are found asked for by the line %s", (line) => {
+    expect(codeOf(line)).toMatch(NODES_READ);
   });
 });
 
