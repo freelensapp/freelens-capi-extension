@@ -273,6 +273,23 @@ describe("the stage of a deletion (SPEC-0004, The details, 1; SPEC-0026, P9, U5)
     expect(stagesOf(detailsOf(["upgrading"])).find(([word]) => word === "Upgrading")?.[2]).toBe("ClusterUpgrading");
   });
 
+  it("is of Deleting alone: an Upgrading with no condition, which the model gives to no Cluster today, has no stage", () => {
+    const source = sourceOf(objectsOfStates(["upgrading"]));
+    const index = indexContext(source.objects());
+    const [cluster] = source.clusters().items;
+    const parts = clusterPartsOf(index, cluster, CAPTURE, new StatusMemo());
+    const { activities } = parts.row.status;
+
+    if (activities.state !== "read") throw new Error("The activities of the Cluster were not read");
+
+    const bare = activities.activities.map((activity) => ({ ...activity, condition: undefined }));
+    const status = { ...parts.row.status, activities: { ...activities, activities: bare } };
+    const details = clusterDetailsOf({ ...parts, row: { ...parts.row, status } }, index, [], []);
+
+    expect(parts.row.conditions.state).toBe("read");
+    expect(stagesOf(details)).toContainEqual(["Upgrading", undefined, undefined]);
+  });
+
   it("is not said of conditions that could not be read, which say nothing of what is written", () => {
     const details = detailsOf(["healthy"], (cluster) => {
       deleted(cluster);
