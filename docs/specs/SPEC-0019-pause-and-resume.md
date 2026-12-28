@@ -1,0 +1,453 @@
+# SPEC-0019: Pausing and resuming a Cluster
+
+- **Status:** Approved
+- **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
+- **Reviewed project:** Cluster API `v1.15.1`, commit
+  `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
+  `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, for what differs
+- **Freelens:** 2.2.0, tag `v2.2.0`, commit `29ebe74`
+- **Dependencies:** [SPEC-0018](SPEC-0018-ground-rules-and-scaling.md),
+  [SPEC-0001](SPEC-0001-reconnaissance.md) (R4.44, R4.57 to R4.63, A3),
+  [SPEC-0003](SPEC-0003-status-model.md) (P19, P33),
+  [SPEC-0004](SPEC-0004-clusters.md), [SPEC-0005](SPEC-0005-cluster-tree.md),
+  [SPEC-0009](SPEC-0009-machine-deployments-and-machine-sets.md)
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0019 to SPEC-0021 together, with what was measured the same
+  day
+
+This feature writes to the cluster. The rules G1 to G12 of SPEC-0018 bind it, and
+are not repeated.
+
+## Goal
+
+Who has to keep Cluster API from touching a Cluster, during a repair by hand or
+a deletion started by mistake, does it in two clicks, and sees which objects say
+that they stopped. Who ends the pause knows first what starts with it.
+
+## Upstream reference
+
+A functional reference only: no code, style or text is copied. No command of
+`clusterctl` pauses a Cluster but its `move` (F10); `clusterctl alpha rollout
+pause` and `resume` write `spec.paused` of a MachineDeployment (R4.63).
+
+## Scope
+
+Included: **Pause** and **Resume** of one Cluster, with the row that says how
+many of its objects say that they are paused; **Pause rollouts** and **Resume
+rollouts** of one MachineDeployment, in a pull request of their own.
+
+Excluded, and why:
+
+- the annotation `cluster.x-k8s.io/paused` on any object but the Cluster, a
+  MachineSet and a control plane included (F11). The views go on saying how such
+  an object is paused;
+- the annotation as a way to pause a Cluster: its machines would not stop (F2);
+- a pause that ends by itself: no field of the project holds an end.
+
+## The project, as read
+
+Read in the sources at `v1.15.1`, the same at `v1.14.4`. "Measured" says what a
+real project at `v1.15.1` answered on 2026-12-28, "inference" what no line says.
+Paths that begin with the name of a kind are under `core/reconcilers/`, and
+`contracts/` is `docs/book/src/developer/providers/contracts/`.
+
+- **F1. The field.** `Cluster.spec.paused` stops the controllers of the Cluster,
+  the MachineDeployments, the MachineSets, the Machines, the MachinePools, the
+  MachineHealthChecks, the KubeadmControlPlane, the KubeadmConfigs and the
+  topology (`util/paused/paused.go:94-115`;
+  `topology/cluster/cluster_controller.go:314-317`). Not set means `false`.
+- **F2. The annotation on the Cluster**, by its presence, stops the controller
+  of the Cluster and its topology (the same lines;
+  `util/annotations/helpers.go:43-46`) and, by their contract, the IP address
+  providers (`contracts/ipam.md:34-38`). Nothing else: the Machines go on being
+  created, repaired and deleted.
+- **F3. What does not stop.** A ClusterResourceSet goes on applying to a paused
+  Cluster (`clusterresourceset/clusterresourceset_controller.go:147,281-288`).
+  The contracts say that a provider SHOULD stop, and do not oblige it
+  (`contracts/infra-cluster.md:58,517-519`, and the others alike). The workload
+  cluster runs without any of these controllers (inference).
+- **F4. What says it.** Each controller of F1 writes the condition `Paused`,
+  `True` or `False`, on its object, and then nothing else while it is paused
+  (`util/paused/paused.go:45-123`). A provider SHOULD write it too
+  (`contracts/infra-cluster.md:519`); that of Kamaji takes it away at the resume
+  (`cluster-api-control-plane-provider-kamaji:controllers/kamajicontrolplane_controller.go:132`).
+- **F5. A deletion.** The controllers look at the pause before the deletion
+  (R4.60). So a DELETE is accepted and nothing follows until the resume: a
+  Machine kept its phase `Running` and its `Deleting` `False`, with the deletion
+  timestamp alone to tell it (measured), and the Machines of a deleted
+  MachineDeployment have no timestamp yet
+  (`machinedeployment/machinedeployment_controller.go:189,226`). Inference,
+  until R2 measures it: a pause also holds a deletion that has begun, at the
+  step that it had reached, but not what was already asked of the
+  infrastructure. Nothing takes a deletion back (inference).
+- **F6. When they notice.** The objects of F1 and those of the development
+  provider said `Paused` `True` within a second of the pause, and `False` within
+  a second of the resume, the MachineHealthChecks after 7 (measured, with no
+  MachinePool). Another provider can take longer, or never say it.
+- **F7. What waits starts at the resume, together**: deletions, rollouts,
+  scaling, and what the topology would write (a deletion and a scale up:
+  measured; the others: inference). No object lists it, so no view can say that
+  nothing waits. An object tells its deletion timestamp, and a
+  `metadata.generation` over the `status.observedGeneration` that the pause
+  froze (measured), which a DevCluster and a DevMachine do not have. Two things
+  that wait raise no generation: the annotation
+  `cluster.x-k8s.io/remediate-machine` of a Machine
+  (`machinehealthcheck/machinehealthcheck_targets.go:84`), and a
+  `spec.rollout.after` that passes meanwhile
+  (`machinedeployment/mdutil/util.go:456,473`;
+  `controlplane/kubeadm/pkg/filters.go:89`). Of the Cluster the generation tells
+  nothing, since writing `spec.paused` raises it; what its topology will change
+  no view knows.
+- **F8. A health check counts the time spent paused**, from the instant of a
+  condition or from the creation of the Machine
+  (`machinehealthcheck/machinehealthcheck_targets.go:205,250-275`).
+- **F9. The token** with which a Machine joins lasts 15 minutes by default, and
+  the paused controller of its KubeadmConfig does not renew it
+  (`bootstrap/kubeadm/reconcilers/kubeadmconfig/kubeadmconfig_controller.go:71-72,217,341-352`).
+  A Machine that boots later cannot join (inference).
+- **F10. `clusterctl move`** sets the field on the source, creates the objects
+  on the target group by group, the Cluster first and paused, its Machines
+  later, deletes the source, and only then drops the field on the target
+  (`cmd/clusterctl/client/cluster/mover.go:356-419,594-620,1003-1050`). So until
+  its last step the target is paused and incomplete, and a Resume there can
+  create machines that the source has already (inference). An interrupted move
+  leaves the Cluster paused, in one management cluster or in both, and resuming
+  both sets two groups of controllers on the same machines (inference; R4.96,
+  R4.97). The API server records its manager as `clusterctl` (measured, with
+  another command of it). No topology writes the field, on a Cluster or on a
+  MachineDeployment (looked for, not found).
+- **F11. The annotation on a part.** A MachineDeployment does not read that of
+  its MachineSet, and waits for it without a word (inference: no reader in
+  `machinedeployment/`). A control plane Machine that is being deleted waits for
+  its KubeadmControlPlane
+  (`api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:62-66`;
+  `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:517-521`).
+- **F12. `MachineDeployment.spec.paused`** is another thing: the project makes
+  no new MachineSet and moves no Machine between two, while scaling and the
+  deletion go on (`machinedeployment/machinedeployment_controller.go:226,355`;
+  `machinedeployment/machinedeployment_sync.go:44-61,114-165`). `Paused` stays
+  `False`; a scale down went on, and a change that asked for a rollout made no
+  MachineSet (measured). Repairs go on only in the MachineSet whose revision is
+  that of the MachineDeployment
+  (`machineset/machineset_controller.go:1813-1832`). So a rollout stopped
+  halfway leaves the Machines of the old one with no repair; and while a change
+  waits that has no MachineSet, the revision of the MachineDeployment is empty
+  (measured; `machinedeployment/machinedeployment_controller.go:486-487`) and no
+  Machine of it is repaired (inference, until R3 measures it). In an upgrade the
+  MachineDeployments whose turn comes after can wait too (inference:
+  `exp/topology/desiredstate/desired_state.go:1156-1160`).
+- **F13. The webhooks.** None has a rule on the pause. That of a Cluster with a
+  topology validates it whole at each update, so a pause and a resume are both
+  refused while its ClusterClass is not there, or a variable set earlier is not
+  valid any more (`core/webhooks/admission/cluster.go:136-141,325-335`). The
+  object can come back with the defaults of new variables (`:138`).
+- **F14. The proof.** A `test` with null passes on a field that is not set, one
+  with `false` does not; with null it fails when the parent is not there either.
+  A failed `test`, and a `remove` of what is not there, give the same 422.
+  Writing the value of now changes nothing, the manager included (all measured).
+
+## User scenarios
+
+1. **Pause.** Given a Cluster `md` that nothing pauses, when the user presses
+   Pause in the toolbar of its details and confirms, then one PATCH sets
+   `spec.paused`, a notification says that it was asked, the activity Paused
+   appears, and the row "Paused objects" counts those that say it.
+2. **Resume.** Given that Cluster, with a MachineDeployment scaled and a Machine
+   deleted meanwhile, when the user presses Resume, then the confirmation names
+   both; after it the Machine goes and the new ones come.
+3. **A pause of `clusterctl`.** Given a Cluster whose field `clusterctl` set,
+   when the user opens Resume, then the warning on a move comes first, and the
+   button stays off until the name is typed.
+4. **A deletion by mistake.** Given a Cluster that is being deleted, when the
+   user pauses it, then the confirmation says that the deletion stops and is not
+   cancelled; a Resume asks for the name.
+5. **No permission.** Given a user who may only read, when they press Pause,
+   then the confirmation says what is missing, with its button off.
+6. **Changed meanwhile.** Given Resume open on both forms, when somebody takes
+   the annotation away, or on the field alone when somebody adds it, then the
+   button turns off, and "Show it as it is now" lists what is there now.
+7. **Rollouts.** Given a MachineDeployment that is rolling out, when the user
+   confirms "Pause rollouts", then no other Machine is replaced, and scaling
+   still works.
+
+## Requirements
+
+| ID     | Contract                                                                                                                                                                                                                                                                                         | Check                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| **P1** | Pause writes the field, never the annotation. Resume takes away each form that pauses the Cluster, in one PATCH, and leaves no `false` behind: "The requests"                                                                                                                                    | U1, U2, D1, D2, R1, R2 |
+| **P2** | Resume is offered while either form is there, and Pause while the field is not `true`: so both under the annotation alone, which leaves the machines running (F2), and one in every other state. Where: "Where the actions are". Nothing is offered while the Cluster is loading or was not read | U3, D1                 |
+| **P3** | A Cluster that is being deleted keeps both, against the common case of G11: only the pause holds a deletion (F5)                                                                                                                                                                                 | U3, D3                 |
+| **P4** | The confirmation says the words of "What the confirmation says", each line only while its case holds                                                                                                                                                                                             | U2, D1 to D3           |
+| **P5** | The name of the Cluster is typed for a Resume when an entry of `managedFields` whose manager is `clusterctl` holds `spec.paused`, or when the Cluster is being deleted. Pause never asks for it: it takes nothing away, and one click ends it                                                    | U2, D3                 |
+| **P6** | The row "Paused objects" says how many objects say that they are paused, which do not yet, and which say nothing: "After the write"                                                                                                                                                              | U3, U4, D1, R1         |
+| **P7** | Pause rollouts and Resume rollouts write `spec.paused` of the MachineDeployment itself, also under a topology, which does not set it (F10). The word "Pause" alone is never used for them                                                                                                        | U1, U2, D4, R3         |
+| **P8** | The permissions: `patch` on `clusters`, and on `machinedeployments`, of `cluster.x-k8s.io`, in the namespace. The README adds the two lines to its table "Write"                                                                                                                                 | D5                     |
+
+## Design
+
+### The requests
+
+Each is one PATCH with `content-type: application/json-patch+json`, sent by
+`sendWrite`, of `/apis/cluster.x-k8s.io/v1beta2/namespaces/<namespace>/` and
+`clusters/<name>` or `machinedeployments/<name>`. Each begins with
+`{"op": "test", "path": "/metadata/uid", "value": "<uid>"}`; then:
+
+| Action                    | The operations after the uid                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause; Pause rollouts     | `test /spec/paused null`, `add /spec/paused true`; when the field is there with `false`, `test false` and `replace`                                 |
+| Resume, by the field      | `test /spec/paused true`; `test` null of the annotation, when `metadata.annotations` is there; `remove /spec/paused`                                |
+| Resume rollouts           | `test /spec/paused true`, `remove /spec/paused`                                                                                                     |
+| Resume, by the annotation | `test /metadata/annotations/cluster.x-k8s.io~1paused "<its value>"`; `test /spec/paused` with null or `false`, as shown; `remove` of the annotation |
+| Resume, by both           | The two tests, then the two removals                                                                                                                |
+
+Removed, and not `false`, as `clusterctl move` does: nobody owns the field
+afterwards, and a manifest that does not name it leaves it alone. The form that
+is not there is tested too, or a Resume could be told as done over one still
+paused; with no annotations at all, one added on the way is left to the view,
+which shows the pause. No dry run: a refusal writes nothing (G10).
+
+The types of SPEC-0018 gain:
+
+```typescript
+// FieldPatch: `to` can be null, the field is taken away; the value of a guard can be null or a boolean.
+readonly also?: readonly Pick<FieldPatch, "path" | "label" | "from" | "to">[]; // more changes of the same object
+// ActionPlan
+readonly basis?: string; // the values of the forms that the plan rests on, as text
+readonly changed?: { readonly words: string; readonly button?: string }; // no button: nothing is left to do
+```
+
+The dialog keeps the `basis` and the writes first shown. While the plan of now
+has another basis, one form more included, the state is "Changed", with the
+words and the button of the plan of now, which that button takes.
+
+`ALLOWED_WRITES` gains, of `cluster.x-k8s.io`: `/spec/paused` of `clusters`, and
+of `machinedeployments` with pull request 2, to `true` or taken away;
+`/metadata/annotations/cluster.x-k8s.io~1paused` of `clusters`, taken away
+alone. The module holds these values too: a request that would set the
+annotation throws. Every `test` comes before every change. In the read of
+SPEC-0018 after a 422 or no answer, a request of two fields has its `to` or its
+`from` when both fields do, and is `changed` otherwise, as when the other form
+is there now; a `spec.paused` found `false` counts as taken away.
+
+`src/common/views/pause.ts`, pure, says which action is offered, builds the four
+plans and the row of P6. `src/renderer/details/pause-button.tsx` has the icon of
+the toolbar and the text button, over the same `Action`. The function of
+`managed-fields.ts` (G3) takes two paths more, `f:spec`, `f:paused` and
+`f:metadata`, `f:annotations`, `f:cluster.x-k8s.io/paused`.
+
+### Where the actions are
+
+- **The toolbar** of the drawer of a Cluster, from its list and at the root of
+  its tree: the icon `pause`, "Pause this Cluster", and the icon `play_arrow`,
+  "Resume this Cluster", each while P2 offers it, as Edit is in the details of
+  the host. The tooltip is the accessible name, and it takes the keyboard
+  (`freelens:packages/core/src/renderer/components/drawer/drawer.tsx:44,224`).
+- **The line that says how the Cluster is paused**, under the activity Paused of
+  the section Status, ends with the text button "Resume", also in the panel in
+  the details of the host. That panel has no Pause: its toolbar is of the host.
+- **The row "Rollouts"** of the section Rollout of a MachineDeployment, in its
+  three places. It is there always now: "not paused", with "Pause rollouts", or
+  "paused by spec.paused" and the words of today, with "Resume rollouts", and,
+  while a rollout is paused with no current MachineSet, "No unhealthy Machine is
+  replaced until the resume." (F12). The button is off, with "It is being
+  deleted.", while the MachineDeployment or its Cluster is.
+
+### What the confirmation says
+
+The frame, the states and the refusals are those of SPEC-0018. A field that is
+absent or taken away reads "not set" under "What is written", as in
+`spec.paused: true -> not set`. The button says what the action is called. All
+but Resume Cluster say of a manager that G3 names, under "Who else writes":
+"<manager> wrote this field last, and can write it again."
+
+**Pause Cluster md**
+
+| Part       | Case                                                        | Words                                                                                                                                                                                                                                                                |
+| ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Then       | Always                                                      | "Cluster API stops working on this Cluster: no machine is created, replaced, repaired or deleted, and no upgrade goes on.", "The workload cluster, and what runs on it, keeps running.", "What is asked meanwhile, a deletion too, waits, and starts at the resume." |
+| Then       | The Cluster has activities in progress, other than Deleting | "Stopped halfway: <Upgrading, Scaling up>."                                                                                                                                                                                                                          |
+| Then       | The annotation alone is there                               | "The Cluster alone is paused: this stops its machines too."                                                                                                                                                                                                          |
+| Then       | It is being deleted                                         | "Its deletion stops where it is, and goes on at the resume. What was already asked of the infrastructure goes on. The deletion is not cancelled, and nothing can cancel it."                                                                                         |
+| Then       | An object that a provider controls is among those read      | "What a provider runs stops only if the provider honours the pause. The details say which objects do."                                                                                                                                                               |
+| Then       | The section Add-ons counts a ClusterResourceSet             | "Its ClusterResourceSets go on applying."                                                                                                                                                                                                                            |
+| Then       | It has a topology                                           | "The API server may also fill in defaults of its class that this Cluster does not have yet."                                                                                                                                                                         |
+| Not undone | A Machine that reads a KubeadmConfig is Provisioning        | "A Machine that is still starting may never join: its token lasts 15 minutes by default, and nobody renews it."                                                                                                                                                      |
+
+**Resume Cluster md**. What waited is what the status model says of the objects
+that the view reads; more than five names of a kind end in "and 3 more". "Field"
+is a line of "What happens then" that is said only while the field is there.
+
+| Part       | Case                                                                                                                                     | Words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| First, P5  | `clusterctl` holds the field                                                                                                             | "clusterctl set this pause, as it does while it moves a Cluster to another management cluster. If a move is running, do not resume here: clusterctl resumes the Cluster by itself at its end. If a move stopped halfway, resume only in the management cluster where the Cluster is to stay, and only when all its Machines are there: 3 are here now. Resumed in both places, or with Machines missing, controllers can create and delete machines that are in use." When the Machines were not read: "its Machines could not be read here." in the place of the number |
+| First, P5  | The Cluster is being deleted                                                                                                             | "This Cluster is being deleted: its deletion goes on at once, and takes its machines."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Then       | The field is there                                                                                                                       | "Cluster API works on this Cluster again. What waited starts at once, all together."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Then       | The annotation alone                                                                                                                     | "The topology of the Cluster works again. Its machines were not paused: the annotation does not stop them." Without a topology: "Cluster API works on the Cluster object again. Its machines were not paused." With an IPAddressClaim among those read: "Its claims of IP addresses go on too."                                                                                                                                                                                                                                                                          |
+| Field      | Objects of it are being deleted                                                                                                          | "Being deleted: Machine md-1-abc, MachineDeployment md-0, with its 3 Machines.": a MachineDeployment, a MachineSet, a MachinePool and a control plane with the Machines that it owns, which are not named again                                                                                                                                                                                                                                                                                                                                                          |
+| Then       | The Cluster has other activities, Blocked by the pause                                                                                   | "Goes on from where it stopped: <Upgrading, Rolling out>."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Field      | `changed` of an object that is not being deleted                                                                                         | "Changed meanwhile: MachineDeployment md-0, KubeadmControlPlane md."; for a kind of `not-known`: "These do not say whether they changed: DevMachine."                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Field      | A Machine has the annotation `remediate-machine`, and is not being deleted                                                               | "Marked for remediation: Machine md-0-abc."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Field      | A `spec.rollout.after` passed since the object is paused                                                                                 | "Its date for a rollout has passed: MachineDeployment md-0."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Field      | A kind of its objects could not be read, or is not read in this place, as the KubeadmConfigs and the infrastructure machines in the list | "Not read here: <kinds>. What waits there is not listed.", and in the list and the panel of the host "The tree reads more."                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Field      | None of the rows on what waits holds                                                                                                     | "Nothing read here says that it waits. Other work can still start."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Then       | It has a topology                                                                                                                        | "The topology may change more: what changed in the Cluster or in its class is not listed here." and the sentence of Pause on the defaults                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Field      | It has a MachineHealthCheck                                                                                                              | "A health check counts the time spent paused: a Machine that was unhealthy for longer than its limit is replaced at once."                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Then       | Objects of it have their own annotation                                                                                                  | "Still paused after this, by their own annotation: Machine md-0-def."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Others     | A manager of the field, or of the annotation, is known                                                                                   | "Set by <manager>.", with "It can set it again." when G3 names it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Not undone | Always                                                                                                                                   | "A new pause stops what has started where it is, and brings nothing back."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+**The rollouts of MachineDeployment md-0**
+
+| Action | Case                                          | Words                                                                                                                                                                                                 |
+| ------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause  | Always                                        | "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume." |
+| Pause  | Rolling out                                   | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                                                       |
+| Pause  | Its Cluster is Upgrading                      | "The upgrade of the Cluster waits for it."                                                                                                                                                            |
+| Resume | Not all its Machines are up to date           | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                                                      |
+| Resume | All are                                       | "All its Machines are as its template asks."                                                                                                                                                          |
+| Both   | Its strategy is `OnDelete`                    | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of "The rollout stops halfway" and of "Its rollout starts at once"                                     |
+| Both   | Its Cluster, or its own annotation, pauses it | "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends."                                                                                                         |
+
+**Changed**: "The pause changed while you were here." and the button "Show it as
+it is now"; when nothing is left to do, "This Cluster is paused already." or
+"This Cluster is not paused any more.", or the same of "Its rollouts".
+
+**The notification**: "Asked to pause Cluster md. Its details say which objects
+have stopped.", "Asked to resume Cluster md.", "Asked to pause the rollouts of
+MachineDeployment md-0.", or "to resume" them. Late: "Cluster md is paused.",
+"Cluster md is not paused any more.", "The rollouts of MachineDeployment md-0
+are paused.", or "are not paused any more."
+
+### After the write
+
+The activities are those of today: Paused from the request at once, and every
+other one Blocked (P19, P33). There is no limit of time.
+
+The row **Paused objects** stands under Activities in the section Status of a
+Cluster, while `spec.paused` is true, and after it while an object still says
+that it is paused and nothing asks it. It counts the objects of the Cluster that
+the view reads and whose controllers are asked to stop (P19): all of them at the
+root of the tree, those of the sections in the other two places.
+
+| Case                                      | Words                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| All that say anything say it              | "11 of 11 say that they are paused"                                            |
+| Some do not yet                           | "9 of 11 say that they are paused. Not yet: Machine md-cp-1, Machine md-cp-2." |
+| Some have no condition `Paused`           | They are left out of the count: "2 do not say: <kind> <name>, <kind> <name>."  |
+| After the resume                          | "2 of 11 still say that they are paused: Machine md-cp-1, Machine md-cp-2."    |
+| In the list, and in the panel of the host | It ends in "The tree counts every object."                                     |
+| A kind was not read                       | "Not counted: <kinds>, which could not be read."                               |
+
+An object that its own annotation pauses is counted as paused, and not as still
+paused after the resume. Under the annotation of the Cluster alone there is no
+row (F2).
+
+### The refusals and the words
+
+Each refusal is shown whole (G7): F13 for a Cluster with a topology, also while
+the gate ClusterTopology is off; a MachineDeployment when another field of it is
+not valid any more (`core/webhooks/admission/machinedeployment.go:58-59`); both
+by a policy of the cluster. The words above go to DESIGN.md, "Actions" and "The
+status model in lists and details". The rest is as SPEC-0018 says.
+
+## Tests
+
+### Unit
+
+| Check | File                                                                         | Rules          | Cases                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----- | ---------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U1    | `cluster-writes.test.ts`, `write-requests.test.ts`, `action-dialog.test.tsx` | P1, P7         | The body of each row of "The requests", whole; every `test` before every change; a request that sets the annotation throws; the dialog with a basis that loses a form, gains one, has nothing left; the read after a 422 with two fields: both done, both as before, one of the two, `false` for taken away, the other form there now                                                                             |
+| U2    | `src/common/views/pause.test.ts`                                             | P1, P4, P5, P7 | Each row of the three tables of words, alone and absent; an annotation with the value `"false"` still offers Resume; `clusterctl` beside another manager of the same field; no `managedFields` at all; a deleted owner with its Machines, named once and not as changed; the two signals that raise no generation; a kind not read, and a place that does not read it, are named; no case says that nothing waits |
+| U3    | `pause.test.ts`, the tests of the details and of the drawers                 | P2, P3, P6, P7 | The actions by the state, both under the annotation alone, in each place; the panel of the host without Pause; the row in each case of its table; a deleting Cluster and a deleting MachineDeployment                                                                                                                                                                                                             |
+| U4    | `src/common/status/freshness.test.ts`                                        | P6             | What `PauseWord` says for each kind of P19: the condition `True`, `False`, absent; the field, the annotation, both; `changed` with a generation not observed, with no `observedGeneration` on a kind of F1 and on a DevMachine; on the objects of `paused` and `kamaji-paused`                                                                                                                                    |
+
+### In Freelens, on the definitions
+
+Steps of the session `actions`, on `healthy`, `paused`, `deleting` and
+`rollout-states`, as SPEC-0018 says.
+
+| Check | Rules          | Scenario and evidence                                                                                                                                                                                                                                                                                                                                        |
+| ----- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1    | P1, P2, P4, P6 | Scenario 1 from the list and, by the keyboard alone, from the root of the tree. `kubectl` reads `spec.paused` `true` and the rest of the spec as it was, since no webhook runs there; the toolbar turns to Resume; every object reads "Not yet", since no controller runs; then `kubectl` writes `Paused` `True` in the status of one, and the row counts it |
+| D2    | P1, P4         | Resume over both forms, from the text button of the panel of the host: one PATCH, and neither is there after it. Scenario 6 both ways, with the change made while the dialog is open and while its PATCH is held on its way                                                                                                                                  |
+| D3    | P3, P4, P5     | Scenario 3, with the field written by `kubectl patch --field-manager=clusterctl`; scenario 4; one wrong letter of the name keeps the button off, read back unchanged                                                                                                                                                                                         |
+| D4    | P7             | Pause rollouts of a MachineDeployment under a topology, and Resume rollouts of the paused one of `rollout-states`: the object changes, the Cluster does not                                                                                                                                                                                                  |
+| D5    | P8             | Scenario 5 in the restricted session, for the Cluster and for a MachineDeployment; a policy of the session refuses the pause, and its sentence stays in the dialog, with nothing written                                                                                                                                                                     |
+
+### With the real project
+
+Steps of the session `actions-real`, read back with `kubectl` until each holds.
+They end with nothing paused, also after a failure.
+
+| Check | Rules      | Scenario and evidence                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1    | P1, P4, P6 | Scenarios 1 and 2 on `freelens-capi-md`: `Paused` turns `True` on every kind of F1 and on the objects of the development provider, and the row counts them all; a MachineDeployment outside the topology is scaled from 1 to 2 and makes no Machine for a minute; one of its Machines is deleted, keeps its infrastructure, and is still there. Resume names both; then the Machine goes, and 2 run                                                  |
+| R2    | P1 to P3   | The annotation alone: the topology stops, a Machine that is deleted goes all the same. Pause beside it, then one Resume: `Paused` is `False`, and the Cluster has neither. For F5, a MachineDeployment made for this, with one Machine, is deleted while a hook, an annotation `pre-drain.delete.hook.machine.cluster.x-k8s.io/<name>`, holds that Machine; Pause, the hook is taken away, and nothing goes for a minute; Resume, and all of it goes |
+| R3    | P7         | On that MachineDeployment: Pause rollouts, a change of its template makes no MachineSet and `RollingOut` is `True`, a scale from 1 to 2 makes a Machine; a Machine marked with `remediate-machine`, under a MachineHealthCheck of the session, is there a minute later with `OwnerRemediated` `False` (F12); Resume rollouts replaces them all                                                                                                       |
+
+Not tried there: a resume in the middle of a `clusterctl move`, which needs two
+management clusters, and a class that is gone.
+
+## Pull requests
+
+Each can be merged alone, with its documents and its checks seen failing, after
+the second of SPEC-0018, which brings the function of `managed-fields.ts`, the
+two sessions and their MachineDeployment outside the topology.
+
+1. **The pause of a Cluster**: the types above and the state "Changed" by
+   `basis`, the `toolbar` of the drawers (G11) if no spec brought it yet,
+   `PauseWord` in the model, the row "Paused objects", Pause and Resume; U1 to
+   U4, D1 to D3, D5, R1, R2.
+2. **The rollouts of a MachineDeployment**: the row Rollouts, its two actions;
+   the cases of U1 to U3 for them, D4, D5, R3. The roadmap row becomes Done.
+
+## Success criteria
+
+From open details to a paused Cluster: two clicks, one write. It fails if an
+object is said to be paused that does not say it, if a Resume over a pause of
+`clusterctl` needs no name, or if a confirmation says that nothing waits.
+
+## Changes to the approved specs
+
+- **SPEC-0003**, P19 and "What it takes and returns": the model returns, beside
+  the pause, a `PauseWord`: `asked`, by the Cluster, the object, both or none;
+  `said`, `paused`, `not-paused`, or `nothing` with no condition `Paused`; and
+  `changed`, `yes`, `no` or `not-known`: `yes` for a `metadata.generation` over
+  the generation observed, or for none observed on a kind of F1; `not-known` for
+  none observed on another; always `no` for a Cluster (F7). No mark, health or
+  tone changes.
+- **SPEC-0004**, "The details": the button at the line of the pause, the row
+  "Paused objects", the toolbar. **SPEC-0005**: the toolbar, at the root alone.
+- **SPEC-0009**, P9: the row "Rollouts" is always there. Its "Excluded": the
+  rollouts are here, and the annotation is not offered.
+- **SPEC-0011**, P4: the closed list of paths of `managedFields` (G3).
+- **SPEC-0018**: the types of "The requests", the values that `ALLOWED_WRITES`
+  holds, `basis` in the state "Changed".
+- **SPEC-0001**, a note at R4.58 and R4.60: at `v1.15.1` the topology
+  controllers of the two kinds are merged into their main ones, with the same
+  reach (`machinedeployment/machinedeployment_controller.go:230-236`).
+- **ROADMAP.md**: the row of SPEC-0019 names the rollouts too.
+
+## Assumptions and decisions
+
+Decided while drafting:
+
+- Two icons under the annotation alone, a rare state: with Resume alone, who has
+  to stop the machines would first start the topology.
+- The manager `clusterctl` is looked for in every entry that holds the field,
+  not in the last alone: writing the value of now leaves its manager (F14).
+- The other deletions that a Resume sets going are named with no typed name:
+  they were confirmed when they were asked.
+
+Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
+
+1. The rollouts of a MachineDeployment come in, which the roadmap does not name.
+2. A Resume over a pause of `clusterctl` is warned and confirmed by name, not
+   refused: an interrupted move leaves this state behind, and nothing in the
+   cluster tells it from a move that is running.
+3. A MachineSet and a control plane are never paused by the extension.
+
+## Notes and deviations
+
+Filled during implementation.
