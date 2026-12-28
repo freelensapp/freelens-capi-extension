@@ -609,13 +609,14 @@ actions, under the delegation for milestone 3 and not by the maintainer:
   SPEC-0019. Both stay: the pause is taken away alone and tests a second field,
   while a mark is set too, on an object that may have no annotations (SPEC-0018,
   "Notes and deviations").
-- **The patch of a mark on a Machine with no annotations** was not measured as
-  "What is written" gives it, a `test` of `/metadata/annotations` with null and
-  an `add` of the whole. It is an inference from what was measured: a `test` with
-  null passes on a field that is not there, and an `add` under the absent parent
-  is a 422. A Machine of a MachineSet had no annotations at all, so that this is
-  the usual path of a mark: it is measured with the right uid, with a wrong one
-  and with annotations that appeared meanwhile before the action uses it.
+- **The patch of a mark on a Machine with no annotations**, which is the usual
+  path of a mark, since a Machine of a MachineSet has none, was measured as "What
+  is written" gives it, on the real project on 2026-12-28: a `test` of
+  `/metadata/annotations` with null and an `add` of the whole are a 200, and the
+  same patch is a 422 with a wrong uid, and with an annotation that came
+  meanwhile, which stays as it was. The `remove` of the last annotation leaves the
+  Machine with none, so that the next mark takes the same path. On annotations
+  that are an empty object the `test` with null is a 422.
 - **A write with no uid** throws before anything leaves, a deletion as well as a
   mark: a DELETE would have no precondition, and delete whatever has the name.
 - **The lines of `ALLOWED_WRITES`** and of the README come with the actions, and
