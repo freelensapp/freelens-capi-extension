@@ -147,7 +147,7 @@ export function isExpectedNotFound(expected: readonly ExpectedNotFound[], respon
 export interface ExpectedWriteAnswer {
   /** The host of the frame of the cluster, `<id>.renderer.freelens.app` with its port. */
   readonly frameHost: string;
-  readonly method: "PATCH" | "POST";
+  readonly method: "PATCH" | "POST" | "DELETE";
   /** The path of the request in the API of the cluster. */
   readonly path: string;
   /** The status of the answer, such as `422`. */

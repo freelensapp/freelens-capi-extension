@@ -26,7 +26,7 @@
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { conditionsOf, statusOf } from "../status/index";
-import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
+import { countOf, fieldsOf, inSentence, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { operatorSettingsOf } from "./operator-settings";
 import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
 import { readOnceWords, TIME } from "./read-state";
@@ -760,7 +760,7 @@ function recordedByOf(
   const otherNotRead = (others: readonly ProviderSource[]) => {
     const nouns = others.filter((source) => !readWhole(source)).map((source) => source.noun);
 
-    return nouns.length === 0 ? [] : [PROVIDER_WORDS.otherNotRead(listed(nouns))];
+    return nouns.length === 0 ? [] : [PROVIDER_WORDS.otherNotRead(inSentence(nouns))];
   };
 
   if (entries.length > 0 && operators.length > 0) {
@@ -835,8 +835,8 @@ function notCoveredWhyOf(sources: readonly ProviderSource[]): NotCoveredWhy | un
 // The sentence of the sources that were not read whole, the same for Version and for Recorded by (SPEC-0016, P3, P11).
 function unreadWords(why: NotReadWhy | NotCoveredWhy): string {
   return why.why === "not-read"
-    ? `The ${listed(why.sources)} could not be read over the whole cluster${why.permission === undefined ? "." : `: reading them takes ${why.permission}.`}`
-    : `The ${listed(why.sources)} were read ${whereRead(why.namespaces)}, and not over the whole cluster: reading the rest takes ${why.permission}.`;
+    ? `The ${inSentence(why.sources)} could not be read over the whole cluster${why.permission === undefined ? "." : `: reading them takes ${why.permission}.`}`
+    : `The ${inSentence(why.sources)} were read ${whereRead(why.namespaces)}, and not over the whole cluster: reading the rest takes ${why.permission}.`;
 }
 
 // Why some sources could hold an object that is not known (SPEC-0016, P3, P11): the read does not start, one of them was
@@ -1142,7 +1142,7 @@ export function controllerWhy(controller: ProviderController): string | undefine
       const answer =
         message === undefined ? "" : `, the cluster answering: ${/[.!?]$/.test(message) ? message : `${message}.`}`;
 
-      return `The ${listed(controller.sources)} could not be read${answer === "" ? "." : answer}${controller.permission === undefined ? "" : ` Reading them takes ${controller.permission}.`}`;
+      return `The ${inSentence(controller.sources)} could not be read${answer === "" ? "." : answer}${controller.permission === undefined ? "" : ` Reading them takes ${controller.permission}.`}`;
     }
     case "no-condition":
       return controller.status === undefined
@@ -1159,11 +1159,6 @@ export function controllerWhy(controller: ProviderController): string | undefine
     case "not-covered":
       return `The controllers were read ${whereRead(controller.namespaces)}: reading the rest takes ${controller.permission}.`;
   }
-}
-
-// Nouns joined as a sentence says them, the last after "and".
-function listed(nouns: readonly string[]): string {
-  return nouns.length < 2 ? (nouns[0] ?? "") : `${nouns.slice(0, -1).join(", ")} and ${nouns[nouns.length - 1]}`;
 }
 
 // A notice over the table of the providers, for a source of the read (P3, P15): one that could not be
@@ -1266,9 +1261,9 @@ export function providersNoneWords(definitions: ProviderDefinitions, providers: 
     .map((source) => source.noun);
   const unread = [
     ...(definitions.state === "not-listed" ? ["the definitions could not be listed"] : []),
-    ...(held.length > 0 ? [`the ${listed(held)} could not be read`] : []),
+    ...(held.length > 0 ? [`the ${inSentence(held)} could not be read`] : []),
     ...(afterRefusal.length > 0
-      ? [`the ${listed(afterRefusal)} were read in some namespaces alone, after a refusal over the whole cluster`]
+      ? [`the ${inSentence(afterRefusal)} were read in some namespaces alone, after a refusal over the whole cluster`]
       : []),
   ];
 

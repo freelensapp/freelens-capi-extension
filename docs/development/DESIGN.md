@@ -3365,6 +3365,34 @@ The two sentences on a rollout, on or paused, are left out while the object is
 paused by itself or with its Cluster, since that pause stops the rollout and the
 scaling (SPEC-0018, F13).
 
+- **The icon of an action on the whole object**, in the toolbar of the drawer
+  (SPEC-0018, G11; SPEC-0026, P1, P2), is an icon of the host inside a button of
+  the extension, `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx`, with
+  the size and the color of the other icons there. Its accessible name is its
+  tooltip, "Delete this Cluster" for the icon `delete`, which is the leftmost.
+  Its focus is the outline of the other buttons, with the ring of the icons of
+  the host around it, which shows on the title where the outline does not.
+  Off, it keeps its place and its stop of Tab, with `aria-disabled`, and its
+  tooltip and its description say why. The bin is not there while the Cluster is
+  loading, was not found or was never read, and goes when the Cluster went.
+- **What a deletion says** (SPEC-0026, "The confirmation"), after "What is
+  written": "Look at this first", the one list that warns, with the management
+  cluster itself, or that it was not checked, the kinds that could not be read
+  and another manager that can create the Cluster again; "What goes", one line
+  for each kind, in the order in which it goes; "What stays"; then "What happens
+  then", "What can hold it", with three names at most and "and 2 more", and "What
+  is not undone". A list with no line is not drawn. Its words are in
+  `DELETION_WORDS` of `src/common/views/words.ts`.
+
+The bin is off for the first of these that holds, and an open confirmation then
+says the same words on its line of the state, with its button off:
+
+| When                                    | Its words                                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The Cluster is being deleted            | "It is already being deleted."                                                                                                                   |
+| The status model says that it is paused | "This Cluster is paused: its deletion would wait, and start by itself when somebody resumes it. Resume it first, in the toolbar of its details." |
+| Its last refresh failed                 | "This Cluster could not be read again: whether it is paused or being deleted now is not known."                                                  |
+
 One line over the buttons says the state, in a live region. When several hold,
 the first of the table is said, and the button is off while one of them turns it
 off. It is off too, with no words, while the input would change nothing (G1). The

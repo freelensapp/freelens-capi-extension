@@ -1086,3 +1086,21 @@ confirmation" and the list of allowed writes:
   under 500 to `cluster-writes.ts` (SPEC-0020, P3).
 - By G3 a date that `clusterctl` wrote last names it among who else writes the
   field, though it is a tool of the project: a user restarts with it by hand.
+
+Amended by SPEC-0026, in the pull request of its action, for "Safety", G8 and
+G11:
+
+- **A second module of the renderer calls `KubeJsonApi.forCluster`**,
+  `src/renderer/reads/management-nodes-read.ts`, for the cluster of the frame.
+  `read-only.test.ts` names the two, and holds this one to one `.get(` of
+  `/api/v1/nodes` and to no other method. Every write, dry run and question
+  about a permission still leaves from `cluster-writes.ts` alone.
+- **`ALLOWED_WRITES`** has one line more, its first DELETE, of `clusters` of
+  `cluster.x-k8s.io`.
+- **What scrolls in the confirmation is a stop of Tab** when it holds no control,
+  as its content is once it is longer than the window. The browser makes it one by
+  itself, for the keyboard to scroll it; the dialog counted its controls alone, so
+  that Tab went past it, and only a pointer reached the last words.
+- **An action on the whole object** has its icon in the toolbar of the drawer,
+  `ToolbarIcon`, which is off as the button of a field is: `aria-disabled`, with
+  its stop of Tab and its reason.

@@ -131,7 +131,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, and the date of a restart", () => {
+  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, and the deletion of a Cluster", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -151,6 +151,7 @@ describe("the closed list", () => {
         resource: "kubeadmcontrolplanes",
         path: "/spec/rollout/after",
       },
+      { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
     ]);
   });
 

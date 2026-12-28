@@ -45,12 +45,14 @@ import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterPanel, ClusterView, IssuesRow, Lines, SubjectName, TopologyView } from "./cluster-details-v1beta2";
+import { DELETE_CLUSTER } from "./delete-cluster-button";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
 import type { SourceOptions } from "../../../test/view-sources";
 import type { MessageLine } from "../../common/parsers/condition-message";
 import type { ClusterObject, KubeObjectData } from "../../common/status/index";
+import type { DeletionSource } from "../../common/views/cluster-deletion";
 import type { TopologyPart, TopologySection } from "../../common/views/cluster-topology";
 import type { PauseSource } from "../../common/views/pause";
 import type { ReadEvent } from "../../common/views/read-state";
@@ -3212,6 +3214,76 @@ describe("a Cluster that is not there any more (The states that are not the happ
   });
 });
 
+describe("what the deletion of a Cluster reads (SPEC-0026, P1, P4)", () => {
+  const HEALTHY = "freelens-capi-healthy";
+  const read = { loaded: [HEALTHY] };
+  const objects = objectsOfStates(["healthy"]);
+  const onDeletion = vi.fn<(source: DeletionSource | undefined) => void>();
+  const handed = () => onDeletion.mock.calls.map(([source]) => source);
+
+  function view(source: ClusterSource, name = HEALTHY) {
+    return (
+      <ClusterView
+        source={source}
+        namespace={HEALTHY}
+        name={name}
+        host={viewHostOfMocks()}
+        metadata={true}
+        onDeletion={onDeletion}
+      />
+    );
+  }
+
+  beforeEach(() => onDeletion.mockClear());
+
+  it("is handed over once while the view shows the Cluster, whatever draws it again, and taken back as it goes", () => {
+    const source = sourceOf(objects, read);
+    const { rerender, unmount } = render(view(source));
+
+    vi.setSystemTime(CAPTURE + 60_000);
+    rerender(view(source));
+    expect(handed()).toEqual([expect.any(Function)]);
+
+    const reads = handed()[0]?.();
+
+    expect(reads).toMatchObject({ state: "read", stale: false });
+    expect(reads?.state === "read" && reads.cluster).toBe(clusterOf(objects));
+    unmount();
+    expect(handed()).toEqual([expect.any(Function), undefined]);
+  });
+
+  it("is another one for the reads of another source, the first taken back before", () => {
+    const { rerender } = render(view(sourceOf(objects, read)));
+
+    rerender(view(sourceOf(objects, { ...read, refreshes: { clusters: { refused: false, message: "timeout" } } })));
+    expect(handed()).toEqual([expect.any(Function), undefined, expect.any(Function)]);
+    expect(handed()[2]).not.toBe(handed()[0]);
+    expect(handed()[2]?.()).toMatchObject({ state: "read", stale: true });
+  });
+
+  it("is taken back once the Cluster is not there any more, though the view keeps what it showed", () => {
+    const { rerender } = render(view(sourceOf(objects, read)));
+
+    onDeletion.mockClear();
+    rerender(view(sourceOf([], read)));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(handed()).toEqual([undefined]);
+  });
+
+  it.each<[string, () => ClusterSource, string]>([
+    ["loading", () => sourceOf([], { ...read, pending: ["clusters"] }), HEALTHY],
+    ["not found", () => sourceOf(objects, read), "another"],
+    [
+      "not read",
+      () => sourceOf([], { ...read, failures: { clusters: [{ refused: true, message: "forbidden" }] } }),
+      HEALTHY,
+    ],
+  ])("is not handed over for a Cluster that is %s", (_state, source, name) => {
+    render(view(source(), name));
+    expect(onDeletion).not.toHaveBeenCalled();
+  });
+});
+
 describe("the events of a Cluster (SPEC-0017, P1, P4, P7)", () => {
   // The view of the Cluster of healthy, with a Warning about it, by what the details show with it.
   async function shown(metadata: boolean, inTree: boolean, options: SourceOptions = {}) {
@@ -3398,6 +3470,8 @@ describe("the panel in the details of the host (P16, P31)", () => {
         "conditions",
       ]);
       expect(host.builtStores.length).toBe(built);
+      // The host has its own Delete there (SPEC-0026, "The button").
+      expect(screen.queryByTestId(DELETE_CLUSTER)).toBeNull();
     } finally {
       unpublish();
     }

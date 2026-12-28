@@ -8,7 +8,8 @@
 // (P2). Its title, `<Kind>: <name>`, the copy of the name, its width, which the details of the host share, and its
 // closing are those of the host: it closes on its icon, on Escape, through a listener on the window, and on a click
 // outside every drawer, which a click on a row does not reach, since the row stops the click as it handles it. Its
-// toolbar has Pause and Resume for the root alone (SPEC-0019). Its content is computed and rendered inside an error boundary of its
+// toolbar has, for the root alone, the bin of the Cluster (SPEC-0026, P1), then Pause and Resume (SPEC-0019). Its content
+// is computed and rendered inside an error boundary of its
 // own, keyed by the node, so that an error in the details leaves the tree (P17, P19): the page hands it the function
 // that computes what it shows, and its title comes from the address alone.
 //
@@ -35,12 +36,14 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { reasonWords } from "../../common/views/cluster-tree";
+import { detailsAddressOf } from "../../common/views/details-address";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { NoticeView } from "../components/notice";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterView } from "./cluster-details-v1beta2";
+import { useDeletion } from "./delete-cluster-button";
 import { useDrawerClose } from "./drawer-focus";
 import { ObjectDetails } from "./object-details";
 import { PauseToolbar } from "./pause-button";
@@ -52,6 +55,7 @@ import type { Notice } from "../../common/views/read-state";
 import type { NodeAddress } from "../../common/views/tree-address";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
+import type { DrawerDeletion } from "./delete-cluster-button";
 
 const {
   Component: { Drawer, ErrorBoundary, Spinner },
@@ -109,6 +113,7 @@ function objectOf(address: Extract<NodeAddress, { readonly state: "node" }>): st
 
 type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
   readonly address: Extract<NodeAddress, { readonly state: "node" }>;
+  readonly onDeletion: DrawerDeletion["onDeletion"];
 };
 
 // What the drawer shows of the node of the address, computed here, inside the error boundary of the drawer: the
@@ -118,7 +123,7 @@ type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
 // change (SPEC-0028, P13, P17); that of the node of a control plane is in an observer of its own
 // (`NodeControlPlaneSections`).
 const DrawerBody = observer((props: BodyProps) => {
-  const { address, contentOf, namespace, name, source, host, links, openNode, pause } = props;
+  const { address, contentOf, namespace, name, source, host, links, openNode, pause, onDeletion } = props;
   const content = contentOf();
 
   switch (content.state) {
@@ -170,6 +175,7 @@ const DrawerBody = observer((props: BodyProps) => {
           metadata={true}
           inTree
           pause={pause}
+          onDeletion={onDeletion}
         />
       );
     case "node": {
@@ -214,7 +220,7 @@ const DrawerBody = observer((props: BodyProps) => {
 });
 
 // The actions on the Cluster of the tree, at its root and at no other node (SPEC-0018, G11; SPEC-0019, P2).
-const RootToolbar = observer(({ contentOf, namespace, name, pause }: Omit<BodyProps, "address">) =>
+const RootToolbar = observer(({ contentOf, namespace, name, pause }: Omit<BodyProps, "address" | "onDeletion">) =>
   pause !== undefined && contentOf().state === "root" ? (
     <PauseToolbar cluster={{ namespace, name }} source={pause} />
   ) : null,
@@ -224,6 +230,9 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
   const { address, close, ...body } = props;
   const open = address.state !== "closed";
   const onClose = useDrawerClose(open, DETAILS_TEST_ID, ({ back }) => close(back));
+  const deletion = useDeletion(
+    address.state === "node" ? `${detailsAddressOf(props.namespace, props.name)} ${address.id}` : "",
+  );
 
   return (
     <Drawer
@@ -233,9 +242,12 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
       toolbar={
         // No other node than the root is a Cluster: what those show is not computed twice.
         address.state === "node" && address.kind === "Cluster" ? (
-          <ErrorBoundary resetKey={address.id}>
-            <RootToolbar {...body} />
-          </ErrorBoundary>
+          <>
+            {deletion.toolbar}
+            <ErrorBoundary resetKey={address.id}>
+              <RootToolbar {...body} />
+            </ErrorBoundary>
+          </>
         ) : undefined
       }
       data-testid={DETAILS_TEST_ID}
@@ -247,7 +259,7 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
         </div>
       ) : address.state === "closed" ? null : (
         <ErrorBoundary resetKey={address.id}>
-          <DrawerBody {...body} address={address} />
+          <DrawerBody {...body} address={address} onDeletion={deletion.onDeletion} />
         </ErrorBoundary>
       )}
     </Drawer>

@@ -97,6 +97,7 @@ import { SET_STATES } from "../e2e/scripts/sets.mts";
 import {
   ACTION_CANCEL,
   ACTION_CONFIRM,
+  ACTION_NAME,
   SCALE_BUTTON,
   SCALE_FIELD,
   SCALE_NOW,
@@ -1571,23 +1572,31 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
   const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
   const session = readFileSync(join(repository, "integration/__tests__/pre-review.tests.ts"), "utf8");
   const address = "freelens-capi-without-topology/freelens-capi-without-topology-md-0";
+  const cluster = "freelens-capi-without-topology/freelens-capi-without-topology";
 
-  it("is one, that of the MachineDeployment of without-topology, opened from its details on the page of its kind, in the second lap", () => {
-    expect(actions.map(entryName)).toEqual(["action without-topology scale"]);
+  it("is one of the MachineDeployment and one of the Cluster of without-topology, each opened from its details on the page of its kind, in the second lap", () => {
+    expect(actions.map(entryName)).toEqual(["action without-topology scale", "action without-topology deletion"]);
     expect(actions.map(({ cluster, way }) => ({ cluster, way }))).toEqual([
       { cluster: "definitions", way: { page: "machine-deployments", details: address } },
+      { cluster: "definitions", way: { page: "clusters", details: cluster } },
     ]);
-    expect(lapsOf(CATALOG.filter((entry) => entry.cluster === "definitions"))[1]).toContain(actions[0]);
+
+    const second = lapsOf(CATALOG.filter((entry) => entry.cluster === "definitions"))[1];
+
+    for (const action of actions) expect(second, entryName(action)).toContain(action);
     expect(actions.flatMap((entry) => entry.shots.map((shot) => shotName(entry, shot, 1280)))).toEqual([
       "action-without-topology-scale.png",
+      "action-without-topology-deletion.png",
     ]);
   });
 
-  it("is opened by the button Scale alone, and nothing is typed or confirmed there", () => {
-    expect(actions.flatMap((entry) => entry.steps)).toEqual([{ scale: true }]);
-    expect(CATALOG.filter((entry) => entry.steps.some((step) => "scale" in step)).map((entry) => entry.place)).toEqual([
-      "action",
-    ]);
+  it("is opened by the button Scale or by the bin alone, and nothing is typed or confirmed there", () => {
+    expect(actions.map((entry) => entry.steps)).toEqual([[{ scale: true }], [{ deletion: true }]]);
+    expect(
+      CATALOG.filter((entry) => entry.steps.some((step) => "scale" in step || "deletion" in step)).map(
+        (entry) => entry.place,
+      ),
+    ).toEqual(["action", "action"]);
   });
 
   it("holds the title of the action, the field with the number of now, and the two buttons, by the test ids of the view", () => {
@@ -1595,6 +1604,15 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
       { text: `Scale MachineDeployment ${address.split("/")[1]}` },
       { testId: SCALE_FIELD },
       { testId: SCALE_NOW },
+      { testId: ACTION_CANCEL },
+      { testId: ACTION_CONFIRM },
+    ]);
+    // Of the deletion the two lists, whose words are of the view (SPEC-0026, P3), and the field of the name.
+    expect(actions[1]?.parts).toEqual([
+      { text: `Delete Cluster ${cluster.split("/")[1]}` },
+      { text: "What goes" },
+      { text: "What stays" },
+      { testId: ACTION_NAME },
       { testId: ACTION_CANCEL },
       { testId: ACTION_CONFIRM },
     ]);
@@ -1607,9 +1625,15 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
     expect(bodyOf("leaveEntry")).toContain('if (entry.place === "action") return leaveAction(target.frame, entry);');
     expect(bodyOf("leaveAction")).toContain('await root.press("Escape");');
     expect(bodyOf("leaveAction")).toContain("(await root.count()) === 0");
-    expect(bodyOf("leaveAction")).toContain("(await frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).count()) !== 1");
-    expect(walk.split("confirmations += 1;")).toHaveLength(2);
-    expect(walk.indexOf("confirmations += 1;")).toBeLessThan(walk.indexOf("await button.click();"));
+    expect(bodyOf("leaveAction")).toContain("LIST_DRAWERS[entry.way.page]");
+    expect(bodyOf("leaveAction")).toContain("(await frame.getByTestId(drawer).count()) !== 1");
+
+    // Each press is counted, and counted first: that of Scale, then that of the bin.
+    const [, scale, deletion, ...others] = walk.split("confirmations += 1;\n");
+
+    expect(others).toEqual([]);
+    expect(scale?.trimStart().startsWith("await button.click();")).toBe(true);
+    expect(deletion?.trimStart().startsWith("await bin.click();")).toBe(true);
     expect(session).toContain("writesOfTheWalk(requests, confirmationsOpened())");
     expect(session).not.toContain("writesOfAnyGroup");
   });

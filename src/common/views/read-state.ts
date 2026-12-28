@@ -18,6 +18,8 @@
 // failure: the message of each answer, shown as the cluster wrote it, says where, and the page counts the failures of
 // a load against its namespaces.
 
+import { inSentence } from "./objects";
+
 import type { ProviderSource, ProvidersObjects } from "./providers";
 
 // How many watches one page may hold open (P19). The browser holds 256 streams open on the one session over which the
@@ -1168,9 +1170,7 @@ export function treeNotices(
 
 // Nouns joined as a sentence that starts with them says them, each with its article, the last after "and".
 function eachWithArticle(nouns: readonly string[]): string {
-  const named = nouns.map((noun, index) => `${index === 0 ? "The" : "the"} ${noun}`);
-
-  return named.length < 2 ? (named[0] ?? "") : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+  return inSentence(nouns.map((noun, index) => `${index === 0 ? "The" : "the"} ${noun}`));
 }
 
 // The notice of what a page reads once, namespace by namespace, and does not follow, since the watches of its kinds

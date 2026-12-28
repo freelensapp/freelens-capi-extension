@@ -435,7 +435,17 @@ else:
   nor counted. The details of a node, open over the tree, read the events of
   their object by the requests of the point above (SPEC-0017, P8, P9, P12;
   `src/renderer/reads/cluster-namespace-read.ts`,
-  `src/common/views/tree-events.ts`).
+  `src/common/views/tree-events.ts`);
+- for the confirmation of the deletion of a Cluster, and for nothing else, the
+  Nodes of the management cluster, at `v1`: one list as it opens, over the whole
+  cluster, with no watch and no store, through a client that
+  `KubeJsonApi.forCluster` gives for the cluster of the frame. Of each Node it
+  keeps the name, `spec.providerID` and the annotations
+  `cluster.x-k8s.io/cluster-name` and `cluster.x-k8s.io/cluster-namespace`. The
+  request ends with the confirmation. After 5 seconds with no answer, or after a
+  refusal, the confirmation says that it was not checked, and lets the user go
+  on; an answer that comes later still counts (SPEC-0026, P5, P10, P11;
+  `src/renderer/reads/management-nodes-read.ts`).
 
 It never reads a workload cluster, and never a Secret outside the two
 kubeconfig actions, which hand it only to the user who asked.
@@ -728,6 +738,26 @@ kubeconfig actions, which hand it only to the user who asked.
   question about the permission, sent as the confirmation opens, brings the first.
   The row and the button compare a date with now by the same difference
   (SPEC-0020, P3, "The clock").
+- **The deletion of a Cluster.** It is one DELETE of the Cluster: its controller
+  deletes the rest, in its order. Two pure modules decide what the view says.
+  `src/common/views/cluster-deletion.ts` takes what the details of the Cluster
+  read, `deletionReadsOf`, and gives whether the deletion is offered, off with
+  why, or not there, `deletionOf`, and the whole confirmation, `deletionPlanOf`;
+  its numbers and its states are those that the details show, from the same
+  functions. `src/common/views/self-managed.ts` says whether the Cluster is the
+  management cluster itself, by two proofs, `selfManagedOf`: a Node with the two
+  annotations of this Cluster, and a Node whose provider ID is that of one of
+  its Machines or of its MachinePools. Both refuse the deletion, and one alone
+  warns, since an annotation can be old. The Nodes come from
+  `src/renderer/reads/management-nodes-read.ts`, the second module, beside
+  `cluster-writes.ts`, that may call `KubeJsonApi.forCluster`: the check of
+  Safety holds it to one `get` of the one path `/api/v1/nodes`, and every other
+  module to no read of the Nodes. The button, `DeleteClusterButton` of
+  `src/renderer/details/delete-cluster-button.tsx`, is in the toolbar of the two
+  drawers that show a Cluster. What it is given is a function that reads the
+  stores again, a `DeletionSource`, so that an open confirmation follows the
+  cluster; only the uid of the opening never changes, and it is the precondition
+  of the request (SPEC-0026, P1 to P8, P11).
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. What the tree says

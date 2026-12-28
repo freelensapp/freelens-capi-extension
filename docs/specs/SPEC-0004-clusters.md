@@ -3788,3 +3788,13 @@ for them. That line says now what each form reaches as SPEC-0019, F2 and F3 have
 it: `spec.paused` "reaches the Cluster and every object of it whose controller
 honours it", and the annotation "reaches the Cluster, its topology and its claims
 of IP addresses, not its machines".
+
+Amended by SPEC-0026, in the pull request of its action, for "Goal" and P15: the
+toolbar of the drawer of a Cluster has the icon "Delete this Cluster", the first
+of them, on the page of the Clusters. It is off, with its reason, while the Cluster is being
+deleted, while it is paused and while its last refresh failed, and it is not
+there while the Cluster is loading, was not found or was never read (SPEC-0026,
+P1, P2). The details that the overview opens, and the panel in the details of
+the host, do not have it. Its confirmation takes what goes from the reads that
+the details show, and adds one of its own, the list of the Nodes of the
+management cluster (SPEC-0026, P4, P5).

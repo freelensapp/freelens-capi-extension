@@ -1967,13 +1967,17 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const EVENTS = ['[data-testid="capi-events-more"]', '[data-testid="capi-events-newest-warning"]'];
   const RESTART = '[data-testid="capi-restart-rollout"]';
   const SCALE = '[data-testid="capi-scale"]';
+  const DELETE = '[data-testid="capi-delete-cluster"]';
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
     // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
     // and at the root of its tree (SPEC-0004, "Notes and deviations").
     // The panel and a node of the tree can be of a kind with the button Scale, a stop of Tab on or off (SPEC-0018, P4).
+    // The bin is in the toolbar of a Cluster, on its page and at the root of its tree: the panel of the host has none
+    // (SPEC-0026, P1, P2).
     for (const place of ["cluster-details", "host-details", "node-details"] as const) {
       expect(controlsOf(place), place).toEqual([
+        ...(place === "host-details" ? [] : [DELETE]),
         '[data-testid="capi-details-control-plane-machines"]',
         // The button at the line of the pause, which is there while the Cluster is paused (SPEC-0019, P2).
         '[data-testid="capi-details-resume"]',

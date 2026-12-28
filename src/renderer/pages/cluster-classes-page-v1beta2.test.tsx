@@ -1946,7 +1946,11 @@ describe("the page as the session of the ClusterClasses reads it (SPEC-0012, Tes
       locator: (selector: string) =>
         selector.startsWith("input")
           ? ({
-              fill: async (text: string) => writes.push(text),
+              // The host writes the search in the address too, and the session waits for it.
+              fill: async (text: string) => {
+                writes.push(text);
+                history.replaceState(null, "", `?search=${encodeURIComponent(text)}`);
+              },
               inputValue: async () => writes.at(-1) ?? "",
             } as unknown as Locator)
           : page.locator(selector),

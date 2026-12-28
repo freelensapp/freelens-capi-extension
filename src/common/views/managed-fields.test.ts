@@ -6,6 +6,7 @@ import {
   lastManagerOf,
   managersOf,
   managersOfField,
+  managersOfSpec,
 } from "./managed-fields";
 
 import type { KubeObjectData } from "../status/index";
@@ -202,4 +203,48 @@ describe("the managers of a pause (SPEC-0019, SPEC-0018, G3)", () => {
       expect(canWriteAgain(manager)).toBe(true);
     },
   );
+});
+
+describe("the managers of the spec of a Cluster (SPEC-0026, P6)", () => {
+  const SPEC = { "f:spec": { "f:topology": {} } };
+  const entry = (manager: string, fields: Record<string, unknown> = {}) => ({ manager, fieldsV1: SPEC, ...fields });
+  const of = (managedFields?: unknown) => managersOfSpec(objectOf("cluster.x-k8s.io", "Cluster", managedFields));
+
+  it("are those that hold a field of the spec, each once, in the order of the object", () => {
+    expect(of([entry("second-tool"), entry("another-tool"), entry("second-tool", { operation: "Apply" })])).toEqual([
+      "second-tool",
+      "another-tool",
+    ]);
+  });
+
+  it.each(["manager", "capi-topology", "Freelens", "kubectl", "kubectl-client-side-apply", "clusterctl"])(
+    "leave %s out",
+    (manager) => {
+      expect(of([entry(manager), entry("another-tool")])).toEqual(["another-tool"]);
+    },
+  );
+
+  it("leave out an entry of a subresource, and take one whose subresource is empty", () => {
+    expect(of([entry("status-tool", { subresource: "status" }), entry("another-tool", { subresource: "" })])).toEqual([
+      "another-tool",
+    ]);
+  });
+
+  it.each([
+    ["the status alone", { "f:status": { "f:spec": {} } }],
+    ["the metadata alone", { "f:metadata": { "f:annotations": { "f:spec": {} } } }],
+    ["no field", undefined],
+  ])("leave out an entry that holds %s", (_, fieldsV1) => {
+    expect(of([entry("another-tool", { fieldsV1 })])).toEqual([]);
+  });
+
+  it("are none for an object with no managed fields, or with none that a cluster writes", () => {
+    expect(of()).toEqual([]);
+    expect(of("another-tool")).toEqual([]);
+    expect(of([null, "another-tool", { fieldsV1: SPEC }, entry("")])).toEqual([]);
+  });
+
+  it("look at no key under the spec", () => {
+    expect(of([entry("another-tool", { fieldsV1: { "f:spec": {} } })])).toEqual(["another-tool"]);
+  });
 });

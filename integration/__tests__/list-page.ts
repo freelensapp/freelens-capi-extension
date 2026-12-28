@@ -346,9 +346,18 @@ export function listBoxesIn(page: Element): ReadListBoxes {
   };
 }
 
-/** Writes a text in the search of the layout of a page and leaves its input holding that text alone. */
+/**
+ * Writes a text in the search of the layout of a page and leaves its input holding that text alone, and the address too.
+ * The host writes it there 250 ms later (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41),
+ * and closes each open dialog at every change of the address
+ * (freelens:packages/core/src/renderer/components/dialog/dialog.tsx:84-89): a step that opened one before would lose it.
+ */
 export async function searchList(page: Locator, text: string): Promise<void> {
   await writeSearch(page.locator(SEARCH), text);
+  await until(
+    `the address to hold the search "${text}"`,
+    async () => (await page.evaluate(() => new URLSearchParams(location.search).get("search") ?? "")) === text,
+  );
 }
 
 /**
