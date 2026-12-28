@@ -703,7 +703,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
               [...document.querySelectorAll(`[data-testid="${parent}"] [data-parent-id-test="${parent}"]`)].map(
                 (child) => ({
                   id: child.getAttribute("data-testid") ?? "",
-                  text: (child.querySelector(":scope > a")?.textContent ?? "").trim(),
+                  // Its title, which the host draws in a span of its own
+                  // (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:97, at v2.2.0): the text of
+                  // the whole link of a group holds the name of its arrow too, a ligature of the font of the icons.
+                  text: (child.querySelector(":scope > a > span")?.textContent ?? "").trim(),
                   // The icons of the entry, but those that the host gives it: the pin of the favorites on a page, the
                   // arrow on a group.
                   icons: [...child.querySelectorAll(":scope > a .Icon, :scope > a svg")].filter(
