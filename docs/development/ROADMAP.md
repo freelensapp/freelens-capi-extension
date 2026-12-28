@@ -99,9 +99,9 @@ stay proposals for later, none of them blocking.
 | Machines: deleting one, marking one to go first, forcing or skipping a remediation                                                                                                   | SPEC-0021                                                   | Planned  |
 | The kubeconfig of a workload cluster: adding the cluster to Freelens, and downloading the file                                                                                       | [SPEC-0022](../specs/SPEC-0022-workload-kubeconfig.md)      | Draft    |
 | From a Machine to its Node in the workload cluster, and back, once that cluster is in Freelens                                                                                       | [SPEC-0023](../specs/SPEC-0023-machine-and-node.md)         | Draft    |
-| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | SPEC-0024                                                   | Planned  |
-| Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | SPEC-0025                                                   | Planned  |
-| Deleting a Cluster, saying what goes with it                                                                                                                                         | SPEC-0026                                                   | Planned  |
+| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | [SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)       | Draft    |
+| Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | [SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md)      | Draft    |
+| Deleting a Cluster, saying what goes with it                                                                                                                                         | [SPEC-0026](../specs/SPEC-0026-deleting-a-cluster.md)       | Draft    |
 
 The first write spec sets the ground rules of every action of the milestone.
 Nothing in it ships without a test that reads the result back from the
