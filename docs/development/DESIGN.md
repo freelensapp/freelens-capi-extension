@@ -3230,13 +3230,18 @@ and the status model calls it where it reads a condition, of any object and
 before anything is made of the message, so that no view and no search has the
 rest (SPEC-0014, P12).
 
-These two cuts are the only ones that a condition has for a kubeadm
-configuration. The `TopologyReconciled` of a Cluster can repeat the refusal of a
+The `TopologyReconciled` of a Cluster can repeat the refusal of a
 KubeadmConfigTemplate, or of another object of the kubeadm kinds, that the
 patches of its class made not valid, with a whole entry of `files` or of `users`
-in it, and what sums that condition up can repeat it too: the views show that
-message as written, since no row of P12 names it and a new one is for the
-maintainer to decide (SPEC-0014, "Notes and deviations").
+in it, and what sums that condition up can repeat it too. The same function takes
+the refused value out of the message of any condition, for an entry of `files`, of
+`users` or of `bootstrapTokens` and for a field of `joinConfiguration.discovery`:
+"(not shown: it can hold a file, a password or a token)" stands in its place,
+after the path of the field and before why it was refused, which show as written.
+Where the end of the value is not found, "(the rest is not shown: it can hold a
+file, a password or a token)" stands in the place of the rest of the line
+(SPEC-0014, P12, and its "Notes and deviations", "A refusal that a topology
+repeats").
 
 The message of a condition of a kind of the Cluster API Operator shows each
 address in it, from its scheme to the quote that closes it or to the next space,

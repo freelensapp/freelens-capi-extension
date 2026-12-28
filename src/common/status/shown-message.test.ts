@@ -229,17 +229,94 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
   );
 });
 
-// The limit of the rule that SPEC-0014 ("Notes and deviations", "A refusal that a topology repeats is not cut"), the
-// README and DESIGN.md declare: a row of P12 that cuts it changes what they say. The message is composed from the sources
-// and was not seen on a cluster (cluster-api-v1.15.1:core/reconcilers/topology/cluster/reconcile_state.go:1321-1343).
-describe("the refusal of a kubeadm configuration in the condition of a topology (SPEC-0014, P12)", () => {
-  it("shows as written, with the file that it holds", () => {
-    const refusal =
-      "failed to create KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io: FieldValueInvalid: " +
-      'spec.template.spec.files[1].path: Invalid value: {"path":"/etc/demo","content":"made-up"}: ' +
-      "path property must be unique among all files";
+// The refusal of a kubeadm configuration, as the topology controller writes its causes in the `TopologyReconciled` of a
+// Cluster (cluster-api-v1.15.1:core/reconcilers/topology/cluster/reconcile_state.go:1321-1343) and as the API server gives
+// it to the other controllers (`NewInvalid` of k8s.io/apimachinery v0.37.3, pkg/api/errors/errors.go). The messages are
+// composed from the sources, and were not seen on a cluster.
+describe("the refusal of a kubeadm configuration in a condition (SPEC-0014, P12)", () => {
+  const shown = (message: string) => shownMessage({ of: "condition" }, message);
+  const NOT_SHOWN = "(not shown: it can hold a file, a password or a token)";
+  const REST = "(the rest is not shown: it can hold a file, a password or a token)";
+  const SOURCE = "only one of content or contentFrom may be specified for a single file";
+  const UNIQUE = "path property must be unique among all files";
+  const PASSWORD = "only one of passwd or passwdFrom may be specified for a single user";
+  // A content with every sign that ends a value, and with the words that open one.
+  const FILE = JSON.stringify({
+    path: "/etc/made-up",
+    content: 'made-up "}]\\"\n: files[7]: Invalid value: {"made-up":',
+  });
+  const USER = JSON.stringify({ name: "made-up", passwd: "made-up", sshAuthorizedKeys: ["made-up ]}"] });
 
-    expect(shownMessage({ of: "condition" }, refusal)).toBe(refusal);
+  it.each([
+    [
+      "an entry of the files, in the words of the topology controller",
+      `failed to create KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io: FieldValueInvalid: spec.template.spec.files[1].path: Invalid value: ${FILE}: ${UNIQUE}`,
+      `failed to create KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io: FieldValueInvalid: spec.template.spec.files[1].path: Invalid value: ${NOT_SHOWN}: ${UNIQUE}`,
+    ],
+    [
+      "each of two entries",
+      `FieldValueInvalid: spec.template.spec.files[0]: Invalid value: ${FILE}: ${SOURCE} FieldValueInvalid: spec.template.spec.users[10]: Invalid value: ${USER}: ${PASSWORD}`,
+      `FieldValueInvalid: spec.template.spec.files[0]: Invalid value: ${NOT_SHOWN}: ${SOURCE} FieldValueInvalid: spec.template.spec.users[10]: Invalid value: ${NOT_SHOWN}: ${PASSWORD}`,
+    ],
+    [
+      "the entries of a list, in the words of the API server, one of them of a discovery",
+      `admission webhook "made.example" denied the request: KubeadmConfig.bootstrap.cluster.x-k8s.io "demo" is invalid: [spec.files[0]: Invalid value: ${FILE}: ${SOURCE}, spec.joinConfiguration.discovery.file.kubeconfig.user: Invalid value: {"exec":{"env":[{"name":"A","value":"made-up"}]}}: only one of authProvider or exec must be defined]`,
+      `admission webhook "made.example" denied the request: KubeadmConfig.bootstrap.cluster.x-k8s.io "demo" is invalid: [spec.files[0]: Invalid value: ${NOT_SHOWN}: ${SOURCE}, spec.joinConfiguration.discovery.file.kubeconfig.user: Invalid value: ${NOT_SHOWN}: only one of authProvider or exec must be defined]`,
+    ],
+    [
+      "a user of a control plane, in the summary of a condition, with the line after it",
+      `* TopologyReconciled: spec.template.spec.kubeadmConfigSpec.users[0]: Invalid value: ${USER}: ${PASSWORD}\n* RemoteConnectionProbe: waiting`,
+      `* TopologyReconciled: spec.template.spec.kubeadmConfigSpec.users[0]: Invalid value: ${NOT_SHOWN}: ${PASSWORD}\n* RemoteConnectionProbe: waiting`,
+    ],
+    [
+      "a text, under each of the words that a value follows",
+      String.raw`spec.files[0].content: Invalid value: "made \"up\\": no, spec.users[0].name: Duplicate value: "made-up", spec.files[0].encoding: Unsupported value: "made-up": supported values: "base64", spec.initConfiguration.bootstrapTokens[0].token: Not found: "made-up"`,
+      `spec.files[0].content: Invalid value: ${NOT_SHOWN}: no, spec.users[0].name: Duplicate value: ${NOT_SHOWN}, spec.files[0].encoding: Unsupported value: ${NOT_SHOWN}: supported values: "base64", spec.initConfiguration.bootstrapTokens[0].token: Not found: ${NOT_SHOWN}`,
+    ],
+    [
+      "a token that the project cannot read",
+      'the bootstrap token "made-up" was not of the form "x"',
+      `the bootstrap token ${NOT_SHOWN} was not of the form "x"`,
+    ],
+  ])("shows the field and why, and not the value: %s", (_what, message, cut) => {
+    expect(shown(message)).toBe(cut);
+  });
+
+  it.each([
+    ["a value cut before its end", FILE.slice(0, -2)],
+    ["an object that is not JSON", 'v1beta2.File{Path:"/etc/made-up", Content:"made-up"}: no'],
+    ["JSON inside a text that escapes its quotes", `${JSON.stringify(FILE).slice(1, -1)}: no" after`],
+  ])("shows nothing more of the line where the value has no end that it knows: %s", (_what, value) => {
+    expect(shown(`A: spec.files[0]: Invalid value: ${value}\nB: waiting`)).toBe(
+      `A: spec.files[0]: Invalid value: ${REST}\nB: waiting`,
+    );
+  });
+
+  it.each([
+    "spec.files[0].contentFrom.secret.name: Required value: secret file source must specify non-empty secret name",
+    "spec.files: Too many: 201: must have at most 200 items",
+    'spec.version: Invalid value: "v1": must be a valid semantic version',
+    'spec.topology.variables[files]: Invalid value: "demo": must be of type integer',
+    'spec.template.spec.joinConfiguration.nodeRegistration.name: Invalid value: "demo"',
+    "the bootstrap token of this Machine has expired",
+  ])("shows as written a refusal that holds none of those values: %s", (message) => {
+    expect(shown(message)).toBe(message);
+  });
+
+  it("shows nothing more of the line after a token whose quotes are escaped", () => {
+    expect(shown(String.raw`error "the bootstrap token \"made-up\" was not of the form"`)).toBe(
+      `error "the bootstrap token ${REST}`,
+    );
+  });
+
+  it.each([
+    { of: "deprecated-condition", reason: "BootstrapTemplateCloningFailed" },
+    { of: "operator" },
+    { of: "extension-config" },
+  ] as const)("is cut in every condition, for $of too", (source) => {
+    expect(shownMessage(source, `spec.files[0]: Invalid value: ${FILE}: ${SOURCE}`)).toBe(
+      `spec.files[0]: Invalid value: ${NOT_SHOWN}: ${SOURCE}`,
+    );
   });
 });
 

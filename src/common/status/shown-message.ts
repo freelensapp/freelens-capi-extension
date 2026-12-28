@@ -14,8 +14,8 @@
 // Operator, whose error can repeat an address of its `fetchConfig` (SPEC-0016, P7, fact 9); or a condition of an
 // ExtensionConfig, whose `Discovered` repeats the URL that the discovery called, with its user, its path and its query
 // (SPEC-0015, P14, fact 9); a condition of any other object, a line of which can repeat the error of a file of a kubeadm
-// configuration; or a deprecated condition of `status.deprecated.v1beta1`, with its reason, whose message can be that
-// error alone (SPEC-0014, fact 16).
+// configuration, or the refusal of such a configuration with a value of it; or a deprecated condition of
+// `status.deprecated.v1beta1`, with its reason, whose message can be that error alone (SPEC-0014, fact 16).
 export type MessageSource =
   | { readonly of: "event"; readonly reason: string | undefined }
   | { readonly of: "operator" }
@@ -51,6 +51,12 @@ function matchAt(pattern: RegExp, text: string, at: number): string | undefined 
   return pattern.exec(text)?.[0];
 }
 
+function endOfLine(text: string, at: number): number {
+  const newline = text.indexOf("\n", at);
+
+  return newline < 0 ? text.length : newline;
+}
+
 function backslashesBefore(text: string, at: number): number {
   let count = 0;
 
@@ -69,8 +75,7 @@ function closes(backslashes: number, opened: number): boolean {
 // Where the text that the quote at `open` opens ends, and where what follows its closing quote starts: at the matching
 // quote that is not escaped, else at the end of the line.
 function quoted(text: string, open: number): { readonly end: number; readonly next: number } {
-  const newline = text.indexOf("\n", open);
-  const lineEnd = newline < 0 ? text.length : newline;
+  const lineEnd = endOfLine(text, open);
   const opened = backslashesBefore(text, open);
 
   for (let at = text.indexOf(text[open], open + 1); at >= 0 && at < lineEnd; at = text.indexOf(text[open], at + 1)) {
@@ -146,9 +151,6 @@ function withAddressesCut(message: string): string {
 
 // The words under which the bootstrap provider writes the error of a file of a kubeadm configuration, which holds the path
 // of the file, the names of its Secret or a word of its content, and what stands in the place of that error.
-// No row of the table is about the refusal of an object of the kubeadm kinds, which the `TopologyReconciled` of a Cluster
-// can repeat with a whole file or a whole user in it: that one shows as written (SPEC-0014, "Notes and deviations", "A
-// refusal that a topology repeats is not cut").
 const FILE_ERROR = "Failed to prepare spec.files:";
 const FILE_REST = " (the rest is not shown: it can quote a file)";
 
@@ -200,6 +202,69 @@ function withFilesCut(message: string): string {
   return shown.join("\n");
 }
 
+// What stands before a refused value of a kubeadm configuration that no view may show (SPEC-0001, R3.36): the path of its
+// field, an entry of the files, of the users or of the bootstrap tokens, or a part of the discovery of a join, then the
+// words of the library of Kubernetes, which writes the whole entry after them, as JSON
+// (cluster-api-v1.15.1:bootstrap/kubeadm/webhooks/admission/kubeadmconfig.go:98-104, 147-157, 181-190, 202-212;
+// `ErrorBody` of k8s.io/apimachinery, pkg/util/validation/field/errors.go, at the versions of the two releases, v0.36.3
+// and v0.37.3). A token that the project cannot read has words of its own
+// (cluster-api-v1.15.1:api/bootstrap/kubeadm/v1beta2/kubeadm_types.go:1026).
+const REFUSED =
+  /(?:\b(?:files|users|bootstrapTokens)\[\d+\]|\bjoinConfiguration\.discovery\b)[\w.[\]-]*: (?:Invalid value|Unsupported value|Duplicate value|Not found): |\bthe bootstrap token (?=\\*")/g;
+const VALUE_NOT_SHOWN = "(not shown: it can hold a file, a password or a token)";
+const VALUE_REST = "(the rest is not shown: it can hold a file, a password or a token)";
+
+// Where a value that the library writes ends: the JSON of an object or of a list, on one line since JSON escapes a new
+// line, or a text in quotes. None for what is neither, as an object that is not JSON, and for a value cut before its end,
+// or inside a text that escapes its quotes, where no quote of it closes.
+function endOfValue(text: string, start: number): number | undefined {
+  const lineEnd = endOfLine(text, start);
+  let depth = 0;
+  let inText = false;
+
+  for (let at = start; at < lineEnd; at++) {
+    const sign = text[at];
+
+    if (inText) {
+      if (sign === "\\") at++;
+      else if (sign === '"') inText = false;
+    } else if (sign === '"') {
+      inText = true;
+    } else if (sign === "{" || sign === "[") {
+      depth++;
+    } else if (sign === "}" || sign === "]") {
+      depth--;
+    } else if (depth === 0) {
+      return undefined;
+    }
+    if (depth === 0 && !inText) return at + 1;
+  }
+  return undefined;
+}
+
+// The message with none of the refused values of a kubeadm configuration (SPEC-0014, P12): the path of the field stays,
+// and so does why it was refused, after the value. Where the end of a value is not found, the rest of its line goes.
+function withRefusedValuesCut(message: string): string {
+  let shown = "";
+  let from = 0;
+
+  for (const match of message.matchAll(REFUSED)) {
+    if (match.index < from) continue;
+
+    const start = match.index + match[0].length;
+    const end = endOfValue(message, start);
+
+    shown += `${message.slice(from, start)}${end === undefined ? VALUE_REST : VALUE_NOT_SHOWN}`;
+    from = end ?? endOfLine(message, start);
+  }
+  return shown + message.slice(from);
+}
+
+// What a condition of any object can repeat of a kubeadm configuration: the error of one of its files, and its refusal.
+function withKubeadmCut(message: string): string {
+  return withRefusedValuesCut(withFilesCut(message));
+}
+
 // The message as a view shows it: as written, cut where it can repeat a text that a user wrote, or the words that say why
 // it is not shown.
 export function shownMessage(source: MessageSource, message: string): string {
@@ -208,10 +273,10 @@ export function shownMessage(source: MessageSource, message: string): string {
       return source.reason !== undefined && KUBEADM_REASONS.includes(source.reason) ? KUBEADM_NOT_SHOWN : message;
     case "operator":
     case "extension-config":
-      return withAddressesCut(withFilesCut(message));
+      return withAddressesCut(withKubeadmCut(message));
     case "condition":
-      return withFilesCut(message);
+      return withKubeadmCut(message);
     case "deprecated-condition":
-      return source.reason === FILE_REASON ? FILE_NOT_SHOWN : withFilesCut(message);
+      return source.reason === FILE_REASON ? FILE_NOT_SHOWN : withKubeadmCut(message);
   }
 }
