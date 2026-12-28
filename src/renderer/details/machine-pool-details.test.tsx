@@ -41,6 +41,7 @@ import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machinePoolsKind, machinesKind } from "../reads/page-stores";
+import { closeAction, openedAction } from "../writes/action-state";
 import { MachinePoolPanel, MachinePoolSections, MachinePoolView, SourcedMachinePoolView } from "./machine-pool-details";
 import { ObjectDetails } from "./object-details";
 
@@ -425,7 +426,7 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
     expect(screen.getByTestId("capi-details-rests-on").querySelector("[hidden]")?.textContent).toBe("not written yet");
     expect(rows("place")).toEqual(["Cluster: freelens-capi-no-status", "Topology: Not managed by a topology"]);
     expect(rows("replicas")).toEqual([
-      "Desired: 1 replica",
+      "Desired: 1 replica Scale",
       "Current: N/A, not written yet",
       "Ready: N/A, not written yet",
       "Available: N/A, not written yet",
@@ -472,6 +473,7 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
         details={details}
         row={row}
         links={linksOf()}
+        unit="Machines"
         place={false}
         providers={{ lines: [], readOnce: undefined }}
       />,
@@ -716,6 +718,7 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
         details={details}
         row={row}
         links={linksOf()}
+        unit="Machines"
         place={true}
         providers={{ lines: [line], readOnce: undefined }}
       />,
@@ -867,7 +870,7 @@ describe("the sections Place and Replicas (SPEC-0010, The details, 3 and 4; P7)"
     expect(targetsOf(screen.getByTestId(SECTIONS.place))).toEqual([]);
     // The owner of the metadata is text too, and who sets the replicas is not known.
     expect(targetsOf(screen.getByTestId(SECTIONS.metadata))).toEqual([]);
-    expect(rows("replicas")[0]).toBe("Desired: 1 Machine, Not read.");
+    expect(rows("replicas")[0]).toBe("Desired: 1 Machine, Not read. Scale");
     refused.unmount();
 
     const missing = page(
@@ -882,13 +885,13 @@ describe("the sections Place and Replicas (SPEC-0010, The details, 3 and 4; P7)"
 
     page(viewOf(WITH_MACHINES, undefined, { pending: [`${CORE}/Cluster`] }));
     expect(rows("place")[0]).toBe(`Cluster: ${POOLS} (spinner)`);
-    expect(rows("replicas")[0]).toBe("Desired: 1 Machine (spinner)");
+    expect(rows("replicas")[0]).toBe("Desired: 1 Machine (spinner) Scale");
   });
 
   it.each([
     ["scalingUp", "Desired: 5 replicas, set by the topology of its Cluster", 1],
-    ["twoVersions", "Desired: 2 replicas, not set by the topology", 0],
-    ["deleting", "Desired: 2 replicas, no entry of the topology found", 0],
+    ["twoVersions", "Desired: 2 replicas, not set by the topology Scale", 0],
+    ["deleting", "Desired: 2 replicas, no entry of the topology found Scale", 0],
   ] as const)(
     "show the answer of the topology for the pool %s of machine-pool-states, a button where the topology sets the replicas alone",
     (pool, desired, links) => {
@@ -1595,6 +1598,94 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(kinds).not.toContain("KubeadmConfig");
     expect(targetsOf(screen.getByTestId(SECTIONS.bootstrap))).toEqual([`node:${CONFIG_NODE}`]);
     expect(screen.queryByTestId("capi-machine-pool-bootstrap-health")).toBeNull();
+  });
+});
+
+// The button Scale of the view, "on", or why it is off, which is its description; undefined where there is none.
+function scaleSays(): string | undefined {
+  const button = screen.queryByTestId("capi-scale");
+
+  if (button === null) return undefined;
+  if (button.getAttribute("aria-disabled") !== "true") return "on";
+  return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+}
+
+// What the confirmation that the button opens says that happens then, for a number typed.
+function thenOf(typed: string): readonly string[] | undefined {
+  fireEvent.click(screen.getByTestId("capi-scale"));
+  onTestFinished(() => act(() => closeAction()));
+  return openedAction()?.action.plan(typed).then;
+}
+
+describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
+  // The pool of the fixtures, whose provider keeps Machines, as one that no topology owns.
+  const free = () =>
+    viewOf(WITH_MACHINES, (_objects, pool) => {
+      delete pool.metadata.labels["topology.cluster.x-k8s.io/owned"];
+    });
+
+  it.each([
+    ["on for one that no topology sizes", free, "on"],
+    ["on for one whose topology leaves the number unset", () => stateView("twoVersions"), "on"],
+    ["not there for one whose number the topology sets", () => viewOf(WITH_MACHINES), undefined],
+    [
+      "off for one with no entry in the topology",
+      () => stateView("deleting"),
+      "The topology of its Cluster has no entry for it.",
+    ],
+  ])("ends the row Desired of the page, of the panel and of the tree: %s", async (_what, viewOfCase, says) => {
+    const view = viewOfCase();
+    // The panel takes the first pool that the host holds.
+    const ofPanel = { ...view, held: view.held.filter(({ metadata }) => metadata.name === view.name) };
+
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(ofPanel, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+      expect(scaleSays()).toBe(says);
+      if (says !== undefined) {
+        const button = screen.getByRole("button", { name: `Scale MachinePool ${view.name}` });
+        const row = button.closest('[data-testid="capi-machine-pool-counter-desired"] .value');
+
+        // Nothing that is seen comes after it.
+        expect([...(row?.children ?? [])].filter((element) => !element.hasAttribute("hidden")).at(-1)).toBe(button);
+      }
+      unmount();
+    }
+  });
+
+  it.each([
+    ["Machines where the provider keeps them", free, "8 Machines"],
+    ["replicas where it keeps none", () => stateView("twoVersions"), "7 replicas"],
+  ])("counts what the counters of the pool count: %s, on the page and in the tree", (_what, viewOfCase, added) => {
+    const view = viewOfCase();
+
+    for (const show of [() => page(view), () => inTree(view)]) {
+      const { unmount } = show();
+
+      expect(thenOf("9")).toContain(`The infrastructure provider adds ${added}.`);
+      unmount();
+    }
+  });
+
+  it("goes off once the MachinePool is not there any more", () => {
+    const view = free();
+    const source = sourceOf(view);
+    const of = (reads: MachinePoolSource) => (
+      <MachinePoolView
+        source={reads}
+        namespace={view.namespace}
+        name={view.name}
+        host={viewHostOfMocks()}
+        metadata={true}
+      />
+    );
+    const { rerender } = render(of(source));
+
+    expect(scaleSays()).toBe("on");
+    rerender(of({ ...source, machinePools: () => ({ ...source.machinePools(), items: [] }) }));
+    expect(scaleSays()).toBe("The MachinePool is not there any more.");
   });
 });
 

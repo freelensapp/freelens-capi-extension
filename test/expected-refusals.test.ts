@@ -3,7 +3,8 @@
 // and never saw, those of the lists of the events that the details of the host send among them; which refusals of a
 // request for lack of resources are of a module of Freelens dev (SPEC-0005, "Notes and deviations"); and which watches
 // that a change of the network aborts a session leaves out (SPEC-0008, "With the real project"). And the 404 of the one
-// `get` of a template that is not there, which a step expects by its path (SPEC-0011, P13).
+// `get` of a template that is not there, which a step expects by its path (SPEC-0011, P13); and the answer to a write
+// that a step makes and that is no success (SPEC-0018, "Tests").
 
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +14,7 @@ import {
   isExpectedNotFound,
   isExpectedRefusal,
   isExpectedThrottling,
+  isExpectedWriteAnswer,
   isMetricsOfHost,
   isRefusedModuleLoad,
   refusalsNotSeen,
@@ -24,6 +26,7 @@ import type {
   ExpectedNotFound,
   ExpectedRefusal,
   ExpectedThrottling,
+  ExpectedWriteAnswer,
   FailedRequest,
   FailedResponse,
 } from "../integration/__tests__/expected-refusals";
@@ -533,6 +536,54 @@ describe("the 404 of the metrics of the host, which a session expects of a clust
     expect(isMetricsOfHost(METRICS)).toBe(true);
     expect(isMetricsOfHost(METRICS.replace("metrics.k8s.io", "apps"))).toBe(false);
     expect(isMetricsOfHost("not an address")).toBe(false);
+  });
+});
+
+// A MachineDeployment that a step scales, and the refusals of its PATCH that a step can expect.
+const WRITTEN = "/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-actions/machinedeployments/workers";
+const WRITES: ExpectedWriteAnswer[] = [{ frameHost: FRAME, method: "PATCH", path: WRITTEN, status: "422" }];
+
+function unwritten(change: Partial<FailedResponse> = {}): FailedResponse {
+  return { status: "422", url: `https://${FRAME}/api-kube${WRITTEN}`, methods: ["PATCH"], page: PAGE, ...change };
+}
+
+describe("the answer to a write that is no success, which a step expects (SPEC-0018, Tests)", () => {
+  it("is left out by its method, its path and its status, on any page, also with the GET that the module of the writes sends after it", () => {
+    expect(isExpectedWriteAnswer(WRITES, unwritten())).toBe(true);
+    expect(isExpectedWriteAnswer(WRITES, unwritten({ page: undefined }))).toBe(true);
+    expect(isExpectedWriteAnswer(WRITES, unwritten({ methods: ["GET", "PATCH", "GET"] }))).toBe(true);
+  });
+
+  it.each<[string, Partial<FailedResponse>]>([
+    ["another status", { status: "500" }],
+    ["another method", { methods: ["POST"] }],
+    ["a GET alone", { methods: ["GET"] }],
+    ["another verb beside it", { methods: ["PATCH", "DELETE"] }],
+    ["a request that the renderer was not seen to send", { methods: [] }],
+    ["another object", { url: `https://${FRAME}/api-kube${WRITTEN}-2` }],
+    ["a subresource of the object", { url: `https://${FRAME}/api-kube${WRITTEN}/scale` }],
+    ["a query", { url: `https://${FRAME}/api-kube${WRITTEN}?dryRun=All` }],
+    ["another frame", { url: `https://ffff0000.renderer.freelens.app:9081/api-kube${WRITTEN}` }],
+    ["an address outside the API of the cluster", { url: `https://${FRAME}${WRITTEN}` }],
+    ["no address", { url: "not an address" }],
+  ])("is counted for %s", (_what, change) => {
+    expect(isExpectedWriteAnswer(WRITES, unwritten(change))).toBe(false);
+  });
+
+  it("is left out while its step runs alone, in a list apart from that of the refusals", () => {
+    const answers = new ExpectedAnswers();
+    const response = unwritten();
+
+    expect(answers.leavesOut(response, response.url)).toBe(false);
+
+    const end = answers.expectWriteAnswers(WRITES);
+
+    expect(answers.leavesOut(response, response.url)).toBe(true);
+    end();
+    expect(answers.leavesOut(response, response.url)).toBe(false);
+    expect(answers.writeAnswersLeftOut).toEqual([`422 ${response.url}`]);
+    expect(answers.refusalsLeftOut).toEqual([]);
+    expect(answers.notFoundLeftOut).toEqual([]);
   });
 });
 

@@ -130,9 +130,11 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of a MachineDeployment alone", () => {
+  it("holds the replicas of a MachineDeployment, of a MachineSet and of a MachinePool alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
+      { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
+      { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
     ]);
   });
 

@@ -41,7 +41,7 @@ export const RULE_SENTENCES: Readonly<Record<string, string>> = {
   requests: "no failed request that an entry does not expect",
   parts: "the parts that its spec gives it are there",
   theme: "the walk is in the theme that it was given, in both frames",
-  writes: "no frame sends a request that is not a GET",
+  writes: "no frame sends a request that is not a GET, but the question of a confirmation about a permission",
   references: "a reference to an object is a link, or text when its target does not exist, and every link navigates",
   "nested-links": "no link is nested in a link",
   "empty-cells": "no cell of a column of the list is empty",
@@ -89,6 +89,7 @@ export const PLACE_TITLES: Readonly<Record<Place, string>> = {
   "ip-address-details": "The details of an IPAddressClaim or of an IPAddress",
   "runtime-extensions": "The page of the runtime extensions",
   "extension-config-details": "The details of an ExtensionConfig",
+  action: "The confirmation of an action",
 };
 
 // A line of the records of a walk (P13): the outcome of one check of one entry, a measure, a screenshot, a check that

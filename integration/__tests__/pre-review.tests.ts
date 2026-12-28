@@ -22,8 +22,9 @@
 //    with the records of the walk: in the integration workflow, whose full scope runs the walk (SPEC-0007, "Notes and
 //    deviations"), it takes none, in the theme of its profile, at 1280 by 900 (P4, P10, P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
-//    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`), and every object of the fixtures at the version that
-//    it had before its lap.
+//    of the frame, but `POST /api/metrics` and, for each time that the walk opened the confirmation of an action, the one
+//    question that it asks about a permission (`writesOfTheWalk`), and every object of the fixtures at the version that
+//    it had before its lap. The walk never confirms an action (SPEC-0018, "The confirmation").
 //
 // It writes nothing, through Freelens or through kubectl, but the fixtures between its laps, which the scripts apply in
 // a process of their own (`applyEveryState`) while the frame of the cluster is closed: every read of the cluster goes
@@ -58,6 +59,7 @@ import {
 import {
   checkEntry,
   checkResize,
+  confirmationsOpened,
   followReferences,
   leaveEntry,
   openEntry,
@@ -70,7 +72,7 @@ import {
 } from "./pre-review-walk";
 import { requestLines } from "./request-checks";
 import { checkTheme } from "./theme-shots";
-import { writesOfAnyGroup } from "./tree-checks";
+import { writesOfTheWalk } from "./tree-checks";
 
 import type { Frame } from "playwright";
 
@@ -235,7 +237,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   // lap, which every entry of it records (P14).
   function safetyOf(group: readonly Entry[]): { read: number; objects: number; problems: string[] } {
     const requests = recorder?.requests() ?? [];
-    const writes = writesOfAnyGroup(requests);
+    const writes = writesOfTheWalk(requests, confirmationsOpened());
     const after = versionsOfFixtures();
     const changed = [...(before ?? new Map<string, string>())]
       .filter(([key, version]) => after.get(key) !== version)
@@ -562,12 +564,13 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 recordNotRun(entry, `the environment failed: ${environmentFailure}`, recorded);
               } else recordThrown(entry, running, recorded, problem);
             }
-            // An entry that searches clears its search, which the host would give back to the next list.
+            // An entry that searches clears its search, which the host would give back to the next list, and one of a
+            // confirmation closes it.
             try {
               await leaveEntry(target(), entry);
             } catch (error) {
               problems.push(
-                `${where}: its search was not cleared: ${error instanceof Error ? error.message : String(error)}`,
+                `${where}: the entry was not left as it was opened: ${error instanceof Error ? error.message : String(error)}`,
               );
             }
           }
@@ -664,7 +667,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
     }
   }
 
-  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host, and leaves every object of the fixtures at the version that it had before its lap (4; Safety)", async () => {
+  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host and the question of a confirmation, and leaves every object of the fixtures at the version that it had before its lap (4; Safety)", async () => {
     await driving;
 
     const { read, objects, problems } = safetyOf(entries);

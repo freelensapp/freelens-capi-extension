@@ -316,6 +316,8 @@ export interface ReplicaViewSpec<Data extends KubeObjectData, Source extends Rep
     readonly links: Links;
     readonly providers: ProvidersOfNode;
     readonly reads: readonly ReadFailureView[];
+    // The namespace no longer holds the object, and the view keeps what it showed.
+    readonly gone: boolean;
   }>;
 }
 
@@ -426,6 +428,7 @@ export function replicaViewsOf<Data extends KubeObjectData, Source extends Repli
             links={links}
             providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
             reads={reads}
+            gone={object === undefined}
           />
         </>
       );

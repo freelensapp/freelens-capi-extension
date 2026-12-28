@@ -4048,3 +4048,18 @@ healthy and rolling out, or unhealthy and provisioning.
   and the second is left to the external controller
   (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:363-365). So a condition
   that is left there does not say that a remediation runs (SPEC-0003, P21).
+- Corrected by SPEC-0018, in its second pull request, from the sources at
+  `v1.15.1`, with no rule changed:
+  - R4.42 and R4.47: a PATCH of `spec.replicas` and one of the `scale`
+    subresource do not meet the same webhooks. On `scale` the
+    KubeadmControlPlane alone has one, which skips the rule on `maxSurge`; the
+    other kinds have none (SPEC-0018, F1). Seen on 2026-12-28 on the real
+    project: an even number is a 422 with its causes on the KubeadmControlPlane,
+    and a 403 with no details on its `scale`. The extension writes the object.
+  - R4.45: Machines of equal priority go by their name, which is how `Random`
+    chooses (`core/reconcilers/machineset/machineset_deletion_order.go:131-136`).
+  - R4.48: of the failure domain with most Machines, the oldest goes
+    (`controlplane/kubeadm/pkg/control_plane.go:207-215`).
+  - R7.24: a write goes, as the reads do, through the renderer to the cluster of
+    the frame, by the client that `KubeJsonApi.forCluster` of the host gives for
+    it (SPEC-0018, H1); the main process has no part in it.

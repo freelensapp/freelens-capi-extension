@@ -3192,8 +3192,8 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 An action writes to the management cluster, after a confirmation that lists what
 it writes. The rules are G1 to G12 of
 [SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md), and bind the actions
-of every later spec. No view has one yet: what follows is what the first will
-take.
+of every later spec. The first is "Scale", for a MachineDeployment, a MachineSet
+and a MachinePool.
 
 - **Where an action is** (G11): at the field that it writes, in the details of
   the object, as a button of the extension; an action on the object as a whole is
@@ -3234,6 +3234,24 @@ take.
   outside close the dialog and leave the drawer open, also while the request is
   on its way, which goes on. As it closes, the button that opened it has the
   focus again.
+- **The button of an action**, as "Scale" is (SPEC-0018, P2, P4), ends the row of
+  the field that it writes, after its value and who sets it: for "Scale" the row
+  Desired of the section Replicas, in the drawer of the page, in the panel of the
+  details of Freelens and in the node of the tree. It is a text button as those
+  beside it, and its accessible name says the kind and the object, "Scale
+  MachineDeployment md-md-0-x7k2p". It has three states:
+  - **on**, when the object is what is written;
+  - **off**, when the user can do something else or wait: it keeps its place and
+    its stop of Tab, with `aria-disabled`, and its reason is its tooltip, on hover
+    and on focus, and its description for a screen reader, as "Its
+    MachineDeployment sets this number back. Scale the MachineDeployment.";
+  - **not there**, when the topology of the Cluster sets the number: the row says
+    so already, and its link opens the Cluster.
+- **The form of a number** (SPEC-0018, P5) is one field, focused and selected as
+  it opens, which starts at the number of now, with "3 now" beside it, or "not
+  set now". What it refuses is said under the field, tied to it, from the first
+  change on: "Write a whole number, 0 or more.", "It is the number of now." The
+  confirming button is off from the start, since nothing would change yet.
 
 One line over the buttons says the state, in a live region. When several hold,
 the first of the table is said, and the button is off while one of them turns it

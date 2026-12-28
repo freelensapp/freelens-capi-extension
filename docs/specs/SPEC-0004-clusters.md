@@ -3756,3 +3756,10 @@ check of the writes lets one module send them,
 rules of its own, and still fails on a write in every other module; it reads
 the whole of `src/`, and finds the other spellings of a write and what the host
 offers that writes (SPEC-0018, G8, G9, "Notes and deviations").
+
+Amended by SPEC-0018, in its second pull request, for "Goal", "Scope" and P15:
+that the view only reads stays true of what this spec specifies. The first
+action, Scale, is in the details of a MachineDeployment, of a MachineSet and of a
+MachinePool, and not in those of a Cluster. The toolbar of the drawer is filled
+by the specs of an action on the object as a whole, and not by that one
+(SPEC-0018, G11).

@@ -192,6 +192,15 @@ Rules that hold on top of the process:
   - **G11, G12.** An action is in the details, at the field that it writes, or in
     the toolbar of the drawer when it is on the whole object, and never in a cell
     of a list or of the tree, or in the overview; it has the tests that G12 names.
+- A new action begins from the scaling: who may do it, its writes and its words
+  as pure functions in `src/common/views/`, as `scaling.ts`; its button, with the
+  reason when it is off (`aria-disabled`, never `disabled`), as `ScaleButton` of
+  `src/renderer/details/scale-button.tsx`; the two lines of G8; a row of the table
+  "Write" of the README; its steps in the session `actions`, each with every
+  request that is no GET; its dialog in the walk of SPEC-0007, which opens it and
+  closes it without confirming, and its button in `keyboardControlsOf` of that
+  walk. Every session but `actions`, `actions-real`, the restricted one and the
+  walk still allows no request but GET.
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -258,6 +267,7 @@ pnpm test:integration:machine-pools # vitest, the session of the MachinePools, a
 pnpm test:integration:control-planes # vitest, the session of the control planes, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
 pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
+pnpm test:integration:actions # vitest, the session of the actions, which write, against Freelens dev (its step of CI alone)
 pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (its step of CI alone)
 pnpm test:integration:ip-addresses # vitest, the session of the IP addresses and of the runtime extensions, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (its step of CI alone)
@@ -346,8 +356,10 @@ src/
                                  #   content too (machine-pool-details.tsx) for the same three places (P1), and those of
                                  #   a MachineDeployment and of a MachineSet (machine-deployment-details.tsx,
                                  #   machine-set-details.tsx; SPEC-0009, P7), with what the two share, the view of one
-                                 #   object among it (replica-details.tsx), and one drawer (replica-details-drawer.tsx),
-                                 #   both of which serve those of a MachineHealthCheck too
+                                 #   object among it (replica-details.tsx), the button Scale of their row Desired and of
+                                 #   that of a MachinePool, with its form (scale-button.tsx; SPEC-0018, P2, P4, P5), and
+                                 #   one drawer (replica-details-drawer.tsx); that view and that drawer serve those of a
+                                 #   MachineHealthCheck too
                                  #   (machine-health-check-details.tsx; SPEC-0013, P6), those of a ClusterResourceSet
                                  #   (cluster-resource-set-details.tsx; SPEC-0014, P4 to P8) and of a MachineDrainRule,
                                  #   which no node of the tree shows (machine-drain-rule-details.tsx; SPEC-0013, P10),
@@ -480,7 +492,9 @@ src/
                                  #   of a template that it names or holds, in cluster-class-details.ts (SPEC-0012, P7,
                                  #   P8, P16), the certificates of a control plane Machine in certificates.ts
                                  #   (SPEC-0008, P5), who wrote an object that holds a kubeadm configuration in
-                                 #   managed-fields.ts (SPEC-0011, P4), the section Topology of a Cluster with the
+                                 #   managed-fields.ts (SPEC-0011, P4), with who wrote the replicas last (SPEC-0018,
+                                 #   G3), whether an object may be scaled, what that writes and what its confirmation says in
+                                 #   scaling.ts (SPEC-0018, P1 to P8), the section Topology of a Cluster with the
                                  #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
                                  #   MachineDeployment, a MachineSet, a KubeadmControlPlane and a ClusterClass share in
@@ -1746,9 +1760,10 @@ address.
   counters, who sets its replicas, its versions, whether a topology owns it, its Machines counted by their health
   (`src/common/views/machine-counts.ts`) and its template, in `replica-sections.tsx`, over
   `src/common/views/replica-sections.ts`, which takes data and no object of a kind, and holds the words of the template
-  that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing (SPEC-0010, P2). Its `rolloutAfterOf`
-  says whether `spec.rollout.after` has passed, a field that a KubeadmControlPlane, its template and a MachineDeployment
-  have (SPEC-0011, P12, P13; SPEC-0009, P9).
+  that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing (SPEC-0010, P2). A kind that can be
+  scaled gives its section Replicas the answer of `scalingOf` (`src/common/views/scaling.ts`), and the row Desired ends
+  with the button (SPEC-0018, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` has passed, a field that a
+  KubeadmControlPlane, its template and a MachineDeployment have (SPEC-0011, P12, P13; SPEC-0009, P9).
 - The sections of a KubeadmControlPlane follow it too (SPEC-0011, P5): `KubeadmControlPlaneSections` of
   `src/renderer/details/control-plane-details.tsx`, over `src/common/views/control-plane-details.ts`, for the drawer of
   its page, and `NodeControlPlaneSections` for the details of its node in the tree, in the place of the facts of the
@@ -1782,7 +1797,9 @@ address.
   fields of a KubeadmConfig, of a KubeadmControlPlane and of the template of each can hold values of the kubeadm
   configuration in the names of their fields, so `ManagedFieldsRow` says who wrote such an object and never the
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
-  holds every view to that one row (SPEC-0011, P4).
+  holds every view to that one row (SPEC-0011, P4). The confirmation of a scaling names the last manager of
+  `spec.replicas`, by `lastManagerOfReplicas` of the same module, from which no other key of `managedFields` leaves
+  (SPEC-0018, G3).
 - The Members of a KubeadmControlPlane (SPEC-0011, P10) are `MembersView` of
   `src/renderer/details/control-plane-members.tsx`, over `src/common/views/control-plane-members.ts`: the Machines that
   the control plane controls, by their owner references, each with the result of the status model and the cells of the

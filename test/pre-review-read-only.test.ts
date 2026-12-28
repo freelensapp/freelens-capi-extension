@@ -58,6 +58,11 @@ const WRITES: readonly (readonly [string, RegExp])[] = [
   ],
   ["a request other than a GET", /\bmethod\s*:\s*["'`](?:POST|PUT|PATCH|DELETE)["'`]/i],
   ["a request of its own", /\b(?:fetch|XMLHttpRequest|WebSocket)\b/],
+  // The walk opens a confirmation and never confirms it (SPEC-0018; SPEC-0007, "Safety").
+  [
+    "a press of the button that confirms an action",
+    /(?:ACTION_CONFIRM|["'`]capi-action-confirm["'`])\s*\)+\s*\.\s*(?:click|dblclick|press|tap|focus|dispatchEvent)\b/,
+  ],
 ];
 
 function codeOf(source: string): string {
@@ -114,6 +119,11 @@ describe("the walk of the pass only reads (SPEC-0007, Safety)", () => {
       ["a call of a method that writes", 'await api.patch({ name }, {}, "merge");'],
       ["a request other than a GET", 'await request(url, { method: "DELETE" });'],
       ["a request of its own", 'await fetch("/api-kube/api/v1/namespaces");'],
+      ["a press of the button that confirms an action", "await frame.getByTestId(ACTION_CONFIRM).click();"],
+      [
+        "a press of the button that confirms an action",
+        'await root.getByTestId("capi-action-confirm").press("Enter");',
+      ],
     ];
 
     for (const [name, line] of lines) expect(writesIn(line), line).toContain(name);

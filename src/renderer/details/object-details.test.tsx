@@ -718,6 +718,8 @@ describe("the details of a node (P17)", () => {
     press("capi-control-plane-set-by");
     expect(openNode).toHaveBeenLastCalledWith(`cluster.x-k8s.io/Cluster/${HEALTHY}`);
     expect(within(screen.getByTestId("capi-control-plane-place-made-from")).queryByRole("button")).toBeNull();
+    // Its row Desired holds no button that scales it.
+    expect(screen.queryByTestId("capi-scale")).toBeNull();
     expect(screen.queryByTestId("capi-control-plane-section-place")).toBeNull();
     expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
     expect(screen.queryByTestId("capi-node-section-status")).toBeNull();

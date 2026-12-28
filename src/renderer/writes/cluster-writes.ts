@@ -24,6 +24,8 @@ export interface AllowedWrite {
 /** What the extension may write, by verb, resource and field. The check of Safety holds it to a list of its own. */
 export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
 ];
 
 // The client of the host has no limit of time of its own (H4).

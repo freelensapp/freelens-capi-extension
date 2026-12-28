@@ -1,0 +1,35 @@
+// The button Scale and the form of its confirmation (SPEC-0018, "Where the button is", "What the form refuses"). Every
+// color is a token of the theme.
+
+// After the words of the row Desired, as what stands beside a name: it is never broken in two lines.
+.scale {
+  margin-left: 0.25em;
+  white-space: nowrap;
+
+  &[aria-disabled="true"] {
+    color: var(--textColorSecondary);
+    text-decoration: none;
+    cursor: default;
+  }
+}
+
+.number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+
+  // The words of the check of the host, "Invalid number", stand under its field: those of the form say it (P5).
+  :global(.input-info) {
+    display: none;
+  }
+}
+
+.field {
+  flex: none;
+  width: 10em;
+}
+
+.problem {
+  margin: 0.25em 0 0;
+}

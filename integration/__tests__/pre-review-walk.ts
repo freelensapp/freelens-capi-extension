@@ -78,6 +78,7 @@ import { cleanLine } from "../../e2e/scripts/pre-review-report.mts";
 import { SET_STATES } from "../../e2e/scripts/sets.mts";
 import { PROVIDERS_PAGE_WORDS } from "../../src/common/views/words";
 import { ROOT_MENU, SIDEBAR_ENTRIES } from "../../src/renderer/pages/page-ids";
+import { ACTION, SCALE_BUTTON } from "./actions-page";
 import {
   CLUSTER_CLASS_DRAWER,
   CLUSTER_CLASS_LIST,
@@ -945,6 +946,14 @@ export interface WalkTarget {
   readonly theme: string;
 }
 
+// How many times the walk pressed the button that opens a confirmation, each of which may ask the API server one question
+// (`writesOfTheWalk`; SPEC-0018, G6).
+let confirmations = 0;
+
+export function confirmationsOpened(): number {
+  return confirmations;
+}
+
 // The namespaces of the filter for an entry: those of every state, the one that holds no Cluster, that of the Cluster,
 // of the ClusterClass, of the owner, of the MachineHealthCheck or of the MachineDrainRule that its way names, or, for a
 // page of the state of the entry that names none, that of the state.
@@ -1032,9 +1041,9 @@ const ROW_ATTRIBUTES: Readonly<Partial<Record<Entry["place"], NameAttribute>>> =
 // plane or of its template over it, the page of the ClusterClasses and the details of a class over it, the page of the
 // health checks or of the drain rules and the details of an object of its kind over it, the page of the providers and
 // the details of a provider over it, the page of the ClusterResourceSets and the details of a set over it, the page of
-// the IP addresses and the details of a claim or of an address over it, in one drawer, or the page of the runtime
-// extensions and the details of an ExtensionConfig over it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012;
-// SPEC-0013; SPEC-0014; SPEC-0015; SPEC-0016).
+// the IP addresses and the details of a claim or of an address over it, in one drawer, the page of the runtime
+// extensions and the details of an ExtensionConfig over it, or the confirmation of an action over the details that opened
+// it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0015; SPEC-0016; SPEC-0018).
 export function rootOf(frame: Frame, entry: Entry): Locator {
   switch (entry.place) {
     case "clusters":
@@ -1103,6 +1112,8 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
       return frame.getByTestId(`${EXTENSION_CONFIG_LIST.pageTestId}-page`);
     case "extension-config-details":
       return frame.getByTestId(EXTENSION_CONFIG_DRAWER);
+    case "action":
+      return frame.getByTestId(ACTION);
   }
 }
 
@@ -1520,6 +1531,14 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       await navigateCluster(frame, healthChecksAddress(HEALTH_CHECK_LIST, { details: `${row.namespace}/${row.name}` }));
     } else if ("expandParent" in step) {
       await showEntry(frame, (entry.view as { readonly id?: string }).id ?? "");
+    } else if ("scale" in step) {
+      const button = frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).getByTestId(SCALE_BUTTON);
+
+      await button.waitFor({ state: "visible", timeout: 60 * 1000 });
+      await slid(frame);
+      // Counted first: a press whose confirmation does not show may have asked its question all the same.
+      confirmations += 1;
+      await button.click();
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
@@ -1633,8 +1652,10 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
 // persistent-search-store.injectable.ts:12-38): the words of the entry of the page of the Clusters that matches nothing
 // came back in the list of the overview, which opened filtered to no row. An entry that searches clears its search as
 // it leaves, with Escape in the input, which the host clears at once, in the address and in what it keeps
-// (search-input.tsx:64-80; the three files at v2.2.0).
+// (search-input.tsx:64-80; the three files at v2.2.0). An entry of a confirmation closes it with Escape, without
+// confirming, which leaves the details under it open (SPEC-0018, "The confirmation").
 export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void> {
+  if (entry.place === "action") return leaveAction(target.frame, entry);
   if (!entry.steps.some((step) => "search" in step)) return;
 
   const { frame } = target;
@@ -1646,6 +1667,17 @@ export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void
     "the search of the list to be empty",
     async () => (await input.inputValue()) === "" && (await searched()) === "",
   );
+}
+
+async function leaveAction(frame: Frame, entry: Entry): Promise<void> {
+  const root = rootOf(frame, entry);
+
+  if ((await root.count()) === 0) throw new Error("no confirmation is open");
+  await root.press("Escape");
+  await until("the confirmation to close", async () => (await root.count()) === 0);
+  if ((await frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).count()) !== 1) {
+    throw new Error("Escape closed the details under the confirmation too");
+  }
 }
 
 // Waits until the frame holds no drawer, before the address that opens the details of an entry, once the address before
@@ -2317,6 +2349,9 @@ const CLUSTER_TABLE_BOXES = ["control-plane-machines", "workers", "topology-part
   .map((section) => `[data-testid="capi-details-${section}"]`)
   .join(", ");
 
+// The button Scale of the row Desired, on or off.
+const SCALE_CONTROL = `[data-testid="${SCALE_BUTTON}"]`;
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
 // `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
@@ -2349,16 +2384,19 @@ const CLUSTER_TABLE_BOXES = ["control-plane-machines", "workers", "topology-part
 // the buttons of the notice of the addresses with no claim (SPEC-0015, "Theme, keyboard, words"), and in the details of a
 // claim or of an address the buttons that say what they open and the copy of the address; on the page of the runtime
 // extensions the button of the name of each row, and in the details of an ExtensionConfig the buttons that say what they
-// open, the copies of the names of its handlers and the box of their table; and in the details of any object the buttons
-// of its events, each a button of the extension.
+// open, the copies of the names of its handlers and the box of their table; in the details of any object the buttons
+// of its events, each a button of the extension; and in those of a MachineDeployment, of a MachineSet and of a
+// MachinePool, on their pages, in the panel and at a node of the tree, the button Scale, which is a stop also while it is
+// off (SPEC-0018, P2, P4).
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
+      return `button[data-capi-opens], ${CLUSTER_TABLE_BOXES}, ${EVENTS_BUTTONS}`;
     case "host-details":
     case "node-details":
-      return `button[data-capi-opens], ${CLUSTER_TABLE_BOXES}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
@@ -2368,13 +2406,15 @@ export function keyboardControlsOf(entry: Entry): string {
     case "machine-deployments":
       return '[data-testid="capi-machine-deployment-name"] button, [data-testid="capi-machine-deployment-cluster-link"], [data-testid="capi-machine-deployments-cluster-chip"]';
     case "machine-deployment-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-deployment-table-box"], ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-deployment-table-box"], ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
+    case "machine-set-details":
+      return `button[data-capi-opens], ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "machine-sets":
       return '[data-testid="capi-machine-set-name"] button, [data-testid="capi-machine-set-cluster-link"], [data-testid="capi-machine-set-machine-deployment-link"], [data-testid="capi-machine-sets-cluster-chip"]';
     case "machine-pools":
       return '[data-testid="capi-machine-pool-name"] button, [data-testid="capi-machine-pool-cluster-link"], [data-testid="capi-machine-pools-cluster-chip"]';
     case "machine-pool-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-pool-node-names-copy"], [data-testid="capi-machine-pool-node-names-more"], [data-testid="capi-machine-pool-show-provider-ids"], ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-pool-node-names-copy"], [data-testid="capi-machine-pool-node-names-more"], [data-testid="capi-machine-pool-show-provider-ids"], ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "control-planes":
       return '[data-testid="capi-control-plane-name"] button, [data-testid="capi-control-plane-cluster-link"], [data-testid="capi-control-planes-cluster-chip"]';
     case "control-plane-details":

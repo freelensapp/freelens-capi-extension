@@ -28,6 +28,7 @@ import { detailsAddressOf } from "../../common/views/details-address";
 import { machineSetDetailsOf, setSubjectTarget } from "../../common/views/machine-set-details";
 import { versionOf } from "../../common/views/objects";
 import { clusterCell } from "../../common/views/replica-cells";
+import { scalingOf } from "../../common/views/scaling";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_SET_DETAIL_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
@@ -44,7 +45,13 @@ import {
   replicaViewsOf,
   SelectorItem,
 } from "./replica-details";
-import { ReplicasSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
+import {
+  controlPlaneStatusOf,
+  ReplicasSectionView,
+  TopologyItem,
+  VersionsSectionView,
+  Words,
+} from "./replica-sections";
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -238,6 +245,10 @@ export interface MachineSetSectionsProps {
   readonly providers: ProvidersOfNode;
   // The refresh of the MachineSets that failed and left this one as it was last read (SPEC-0004, P25, P26).
   readonly reads?: readonly ReadFailureView[];
+  // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, and whether
+  // the namespace no longer holds the object: both for its button Scale (SPEC-0018, P4, P7).
+  readonly controlPlane?: ObjectStatus;
+  readonly gone?: boolean;
 }
 
 // The key of the boundaries of the sections: the version of the object, which a watch changes with it, and that of the
@@ -256,6 +267,8 @@ export function MachineSetSections({
   place,
   providers,
   reads,
+  controlPlane,
+  gone = false,
 }: MachineSetSectionsProps): ReactElement {
   const { replicas, remediation, conditions } = details;
   const { machineDeployment } = details.place;
@@ -263,6 +276,11 @@ export function MachineSetSections({
   // The MachineDeployment of the Remediation is that of a label, which may be another than the controller (fact 8): the
   // section starts again when what it says does.
   const remediationKey = `${resetKey} ${JSON.stringify(remediation)}`;
+  const scale = scalingOf(
+    row.set,
+    { kind: "MachineSet", status: row.status, setBy: replicas.setBy, unit: "Machines", controlPlane, gone },
+    row.cluster,
+  );
   const section = (children: ReactElement, key = resetKey) => <Section resetKey={key}>{children}</Section>;
 
   return (
@@ -283,6 +301,7 @@ export function MachineSetSections({
           setBy={replicas.setBy}
           // The topology of its Cluster never sets them: the MachineDeployment stands between the two (P8).
           targets={{ controller: controllerDoorOf(machineDeployment, links) }}
+          scale={scale}
           testIds={TEST_IDS}
         />,
       )}
@@ -363,7 +382,14 @@ export const NodeMachineSetSections = observer(
         <Section resetKey={resetKeyOf(row)}>
           <OwnPlaceRows place={details.place} />
         </Section>
-        <MachineSetSections details={details} row={row} links={nodeLinks} place={false} providers={providers} />
+        <MachineSetSections
+          details={details}
+          row={row}
+          links={nodeLinks}
+          place={false}
+          providers={providers}
+          controlPlane={controlPlaneStatusOf(row.cluster, statusOf)}
+        />
       </>
     );
   },

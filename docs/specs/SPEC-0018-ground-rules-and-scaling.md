@@ -896,3 +896,60 @@ by the maintainer:
   its line of `ALLOWED_WRITES`, in the fourth pull request, and the lookup of an
   item of a list by its name with its own, in the third, with the outcome `moved`
   and the words for an entry of the topology that is gone.
+
+Measured on 2026-12-28, for the second pull request, on the same project and by
+hand too:
+
+- **"Scaling up" is short** (P9): the condition of a MachineDeployment is True
+  only until the Machine object exists, about 3 seconds, and the Machine is
+  Available about 55 seconds after the write. Until then the counters and
+  `Available` say that it is not done. "Scaling down" lasts until the Machine is
+  gone, about 16 seconds. The session R2 waits for the counters.
+- **A number written on an object whose topology sets it** (F8) is put back in 1
+  to 3 seconds, and not without harm: from 1 to 0, the one worker was deleted all
+  the same, and its Cluster had none for 40 seconds.
+- **`managedFields`** (G3): a write through `scale` leaves an entry with the
+  subresource `scale` and no `time`; the controller of a MachineDeployment writes
+  its MachineSets as `capi-machinedeployment`, and the topology as
+  `capi-topology`. The API server names a manager after the `User-Agent` up to
+  its first `/`, and the proxy of the host sends that of the renderer as
+  `Freelens` (`freelens:core/main/freelens-proxy/user-agent.ts:13-29`), so a
+  write of this extension is not named as another writer.
+- **Nothing looks at the bounds of an autoscaler** on a MachineDeployment with no
+  topology: with 1 to 3 asked for, 7 is accepted by a dry run. The line "7 is
+  outside its bounds." is the only word of it.
+
+Decided while implementing the second pull request, under the delegation and not
+by the maintainer:
+
+- **An object whose topology sets the number has no button**, not one that is
+  off: the row says who sets it, and its link opens the Cluster. One that its
+  topology leaves unset has the button.
+- **Words that this spec does not give**, for a button that is off: "The
+  <kind> is being deleted.", "Its Cluster is being deleted.", "Its Cluster is
+  still loading." and, for an object that the details still show after it went,
+  "The <kind> is not there any more."
+- **The control plane that holds new Machines back** ("What the confirmation
+  says") is named in the tree alone, the one of the three places that reads it. No
+  read is added for the page and the panel.
+- **What holds the number**, a pause, a rollout or the control plane, is said in
+  "What happens then"; "Who else writes this number" has the writers alone.
+- **The lines of a rollout** are for the MachineDeployment alone, and that of
+  `maxUnavailable` not for the strategy OnDelete, which has none. A MachinePool
+  says nothing of a drain.
+- **The limit of a drain** is said in whole minutes when it is one, "10 minutes",
+  else in seconds. Not set and 0 are both "with no limit of time.", as the project
+  reads them.
+- **`replicas-managed-by` with an empty value** reads "It is marked as set outside
+  Cluster API, and what sets it can write it again."
+- **An entry of `managedFields` with no time** counts as older than any that has
+  one; among several with none, the last of the list counts.
+- **The open confirmation follows the object** through its button, which hands it
+  the object of each render. When the view goes away the last value stays, and the
+  `test` of the uid and of the value decides.
+- **The words under the field** (P5) appear after the first change: the form
+  starts at the number of now, and the confirming button is off from the start.
+- **The walk of SPEC-0007** presses Scale and Escape and nothing else, and allows
+  the POST of the access review in its own check alone, where it counts it.
+- **D5 is in the restricted session**, which has the identity that reads alone,
+  and not in the session `actions`.

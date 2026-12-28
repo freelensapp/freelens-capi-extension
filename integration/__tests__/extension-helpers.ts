@@ -29,7 +29,7 @@ import { attemptWithin, SharedMemoryWatch, untilHostAnswers } from "./frame-reco
 import { errorsOf, ReportedOnce } from "./reported-errors";
 import { isQuiet, requestLines, requestsBetween, waitingWatches } from "./request-checks";
 
-import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
+import type { Browser, CDPSession, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
 import type { HostView, PrinterFields } from "./definition-fields";
 import type {
@@ -37,6 +37,7 @@ import type {
   ExpectedNotFound,
   ExpectedRefusal,
   ExpectedThrottling,
+  ExpectedWriteAnswer,
   FailedResponse,
 } from "./expected-refusals";
 
@@ -183,6 +184,14 @@ export interface AppSession {
   expectNoMetrics(frameHost: string): () => void;
   /** The 404s left out so far, each as its status and its address. */
   notFoundLeftOut(): string[];
+  /**
+   * Leaves out of the errors the answer to a write that is no success, which one step of a session expects, from now
+   * until the returned function is called at the end of that step (`isExpectedWriteAnswer` of `expected-refusals.ts`);
+   * each one left out is kept, apart from the refusals of the reads, which `writeAnswersLeftOut` gives.
+   */
+  expectWriteAnswers(expected: readonly ExpectedWriteAnswer[]): () => void;
+  /** The answers to a write left out so far, each as its status and its address. */
+  writeAnswersLeftOut(): string[];
   /**
    * Leaves out of the errors the watches of the frame of a cluster that Chromium aborts as the network of the machine
    * changes, `net::ERR_NETWORK_CHANGED`, which the client of the host connects again, logged from now until the returned
@@ -568,6 +577,8 @@ function collectErrors(window: Page) {
     expectNotFound: (expected: readonly ExpectedNotFound[]) => expectedAnswers.expectNotFound(expected),
     expectNoMetrics: (frameHost: string) => expectedAnswers.expectNoMetrics(frameHost),
     notFoundLeftOut: () => [...expectedAnswers.notFoundLeftOut],
+    expectWriteAnswers: (expected: readonly ExpectedWriteAnswer[]) => expectedAnswers.expectWriteAnswers(expected),
+    writeAnswersLeftOut: () => [...expectedAnswers.writeAnswersLeftOut],
     expectNetworkChange: (frameHost: string) => {
       const index = expectedNetworkChanges.push({ frameHost, from: Date.now() }) - 1;
 
@@ -647,6 +658,8 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
       expectNotFound: collector.expectNotFound,
       expectNoMetrics: collector.expectNoMetrics,
       notFoundLeftOut: collector.notFoundLeftOut,
+      expectWriteAnswers: collector.expectWriteAnswers,
+      writeAnswersLeftOut: collector.writeAnswersLeftOut,
       expectNetworkChange: collector.expectNetworkChange,
       networkChangesLeftOut: collector.networkChangesLeftOut,
       stopCollecting,
@@ -1667,6 +1680,8 @@ export async function selectNamespaces(frame: Frame, namespaces: readonly string
 export interface SentRequest {
   method: string;
   url: string;
+  /** The body of a request that is no GET, as it was sent, for the checks of the writes (SPEC-0018, "Tests"). */
+  body?: string;
   /** The time at which Playwright reported it, in milliseconds since the epoch. */
   at: number;
   /**
@@ -1691,8 +1706,14 @@ export interface SentRequest {
 export function recordRequests(window: Page): { requests(): SentRequest[]; stop(): void } {
   const sent: SentRequest[] = [];
   const records = new WeakMap<object, SentRequest>();
-  const onRequest = (request: { method(): string; url(): string }) => {
-    const record: SentRequest = { method: request.method(), url: request.url(), at: Date.now() };
+  const onRequest = (request: { method(): string; url(): string; postData(): string | null }) => {
+    const body = request.method() === "GET" ? null : request.postData();
+    const record: SentRequest = {
+      method: request.method(),
+      url: request.url(),
+      ...(body === null ? {} : { body }),
+      at: Date.now(),
+    };
 
     records.set(request, record);
     sent.push(record);
@@ -1726,6 +1747,91 @@ export function recordRequests(window: Page): { requests(): SentRequest[]; stop(
       window.off("response", onResponse);
       window.off("requestfailed", onFailed);
       window.off("requestfinished", onFinished);
+    },
+  };
+}
+
+/** One request of the frame of a cluster that a step of a session holds on its way (`holdRequest`). */
+export interface HeldRequest {
+  /** Waits until the request is held. */
+  arrived(): Promise<void>;
+  /** Lets it go on, unless the frame has aborted it meanwhile. */
+  letGo(): Promise<void>;
+  /** Answers it in the place of the server, with a status and a text. */
+  answer(status: number, text: string): Promise<void>;
+  /** Holds nothing any more, and lets go on what is still held. */
+  end(): Promise<void>;
+}
+
+/**
+ * Holds the next request of the frame of a cluster of one method at one path of the API of the cluster, before it leaves
+ * (`sent`), or once the server has answered it and before the frame knows (`answered`), so that a write that was
+ * applied can get another answer (SPEC-0018, "Tests", D4, D5). It asks Chromium for the requests at that path alone,
+ * through a session of CDP: the routes of Playwright hold a request before it leaves and no later, and take every
+ * request of the window. Every other request at that path goes on, and so does the next one of the same method.
+ */
+export async function holdRequest(
+  { window }: AppSession,
+  frame: Frame,
+  { method, path: held, at }: { readonly method: string; readonly path: string; readonly at: "sent" | "answered" },
+): Promise<HeldRequest> {
+  const context = window.context();
+  // A frame that Chromium renders in the process of its page has no session of its own (`accessibilityTreeOf`).
+  const cdp: CDPSession = await context.newCDPSession(frame).catch(() => context.newCDPSession(window));
+  const { host } = new URL(frame.url());
+  let requestId: string | undefined;
+  let taken = false;
+
+  cdp.on("Fetch.requestPaused", (paused) => {
+    if (!taken && paused.request.method === method && new URL(paused.request.url).pathname.endsWith(held)) {
+      taken = true;
+      requestId = paused.requestId;
+      return;
+    }
+    cdp.send("Fetch.continueRequest", { requestId: paused.requestId }).catch(() => undefined);
+  });
+  await cdp.send("Fetch.enable", {
+    patterns: [
+      { urlPattern: `*://${host}${API_KUBE_PREFIX}${held}*`, requestStage: at === "sent" ? "Request" : "Response" },
+    ],
+  });
+
+  // The request that is held, once.
+  const take = (): string => {
+    const id = requestId;
+
+    if (id === undefined) throw new Error(`No ${method} of ${held} is held`);
+    requestId = undefined;
+    return id;
+  };
+
+  return {
+    arrived: async () => {
+      const limit = Date.now() + viewTimeout.timeout;
+
+      while (requestId === undefined) {
+        if (Date.now() > limit) {
+          throw new Error(`The frame sent no ${method} of ${held} within ${viewTimeout.timeout / 1000} s`);
+        }
+        await pause(50);
+      }
+    },
+    letGo: async () => {
+      // An error here is that of a request that the frame aborted while it was held: the checks read what came of it.
+      await cdp.send("Fetch.continueRequest", { requestId: take() }).catch(() => undefined);
+    },
+    answer: async (status, text) => {
+      await cdp.send("Fetch.fulfillRequest", {
+        requestId: take(),
+        responseCode: status,
+        responseHeaders: [{ name: "content-type", value: "text/plain" }],
+        body: Buffer.from(text).toString("base64"),
+      });
+    },
+    end: async () => {
+      // It also lets go on every request that it still holds.
+      await cdp.send("Fetch.disable").catch(() => undefined);
+      await cdp.detach().catch(() => undefined);
     },
   };
 }

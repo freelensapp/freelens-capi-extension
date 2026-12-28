@@ -42,13 +42,19 @@ import { messageLines, readFailuresOf } from "../../common/views/cluster-details
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { machinePoolRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
-import { clusterCell, infrastructurePoolReads } from "../../common/views/machine-pool-cells";
+import {
+  clusterCell,
+  countersWordOf,
+  infrastructurePoolReads,
+  machineKindOf,
+} from "../../common/views/machine-pool-cells";
 import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
 import { nextChangeOf } from "../../common/views/next-change";
 import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { templateRows } from "../../common/views/replica-sections";
+import { scalingOf } from "../../common/views/scaling";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_POOL_DETAIL_WORDS } from "../../common/views/words";
 import { MarkView } from "../components/marks";
@@ -94,9 +100,10 @@ import {
 import type { ReactElement } from "react";
 
 import type { MachinePoolObject } from "../../common/status/index";
+import type { CountedUnit } from "../../common/views/cluster-cells";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { KindObjects, MachinePoolRow, ProviderKindObjects } from "../../common/views/context";
-import type { ReadyNodesRow } from "../../common/views/machine-pool-cells";
+import type { InfrastructurePoolRead, ReadyNodesRow } from "../../common/views/machine-pool-cells";
 import type {
   MachinePoolDetails,
   MachinePoolMachines,
@@ -466,6 +473,8 @@ export interface MachinePoolSectionsProps {
   // The row of the MachinePool, with what the status model computed for it.
   readonly row: MachinePoolRow;
   readonly links: MachinePoolLinks;
+  // What the counters of the pool count, by what its infrastructure pool says of its Machines (SPEC-0010, P4).
+  readonly unit: CountedUnit;
   // The section Place of the pool, which the tree leaves to the place of its node (SPEC-0005, P17).
   readonly place: boolean;
   // The lines of the read of the providers, after the notes, and the time of a read of it that is not followed
@@ -474,16 +483,33 @@ export interface MachinePoolSectionsProps {
   // The refresh of the MachinePools that failed and left this one as it was last read, which the Status says
   // (SPEC-0004, P25, P26): none in the tree, which says it in its notices.
   readonly reads?: readonly ReadFailureView[];
+  // The namespace no longer holds the pool, and the view keeps what it showed: its button Scale is off (SPEC-0018, P4).
+  readonly gone?: boolean;
 }
 
 // The sections of the details of a MachinePool that are the pool's, one content wherever its details open (P1), each
 // left out when it has nothing to show and inside an error boundary of its own, keyed by the version of the pool, which
 // a watch changes with it.
-export function MachinePoolSections({ details, row, links, place, providers, reads }: MachinePoolSectionsProps) {
+export function MachinePoolSections({
+  details,
+  row,
+  links,
+  unit,
+  place,
+  providers,
+  reads,
+  gone = false,
+}: MachinePoolSectionsProps) {
   const { pool, replicas, template } = details;
   const { cluster } = details.place;
   const name = pool.metadata?.name ?? "";
   const resetKey = versionOf(pool);
+  const scale = scalingOf(
+    pool,
+    // The control plane holds back no Machine of a pool, which its provider adds.
+    { kind: "MachinePool", status: row.status, setBy: replicas.setBy, unit, controlPlane: undefined, gone },
+    row.cluster,
+  );
   const section = (children: ReactElement) => <Section resetKey={resetKey}>{children}</Section>;
   // A Machine among the issues of the health, a button that opens it (P9).
   const machineName = (machine: string) => {
@@ -510,6 +536,7 @@ export function MachinePoolSections({ details, row, links, place, providers, rea
           counters={replicas.counters}
           setBy={replicas.setBy}
           targets={{ cluster: links.cluster(cluster.namespace, cluster.name) }}
+          scale={scale}
           testIds={TEST_IDS}
         >
           {replicas.readyNodes === undefined ? null : <ReadyNodesItem readyNodes={replicas.readyNodes} />}
@@ -547,6 +574,13 @@ export function MachinePoolSections({ details, row, links, place, providers, rea
         : section(<ConditionsView conditions={details.conditions} links={links.messages} />)}
     </>
   );
+}
+
+// What a scaling of the pool counts, in the word of its counters: replicas while its infrastructure pool still loads.
+function unitOf(infrastructure: InfrastructurePoolRead): CountedUnit {
+  const word = countersWordOf(machineKindOf(infrastructure));
+
+  return word === "pending" ? "replicas" : word;
 }
 
 // The results of the model that the view shows: that of the pool, and those of the two objects that it names.
@@ -608,7 +642,14 @@ export const NodeMachinePoolSections = observer(
         <Section resetKey={versionOf(row.pool)}>
           <TopologyItem topology={details.place.topology} testIds={TEST_IDS} />
         </Section>
-        <MachinePoolSections details={details} row={row} links={poolLinks} place={false} providers={providers} />
+        <MachinePoolSections
+          details={details}
+          row={row}
+          links={poolLinks}
+          unit={unitOf(infrastructure)}
+          place={false}
+          providers={providers}
+        />
       </>
     );
   },
@@ -639,6 +680,7 @@ interface Shown {
   readonly key: string;
   readonly row: MachinePoolRow;
   readonly details: MachinePoolDetails;
+  readonly unit: CountedUnit;
 }
 
 // The view of one MachinePool: its state, or its sections, from the reads of a source. Its states are those of a view
@@ -666,7 +708,12 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
     const kinds = source.providerObjects();
     const infrastructure = infrastructurePoolReads(source.reads, kinds)(pool);
 
-    kept.current = { key, row, details: machinePoolDetailsOf({ index, row, now, memo, kinds, infrastructure }) };
+    kept.current = {
+      key,
+      row,
+      details: machinePoolDetailsOf({ index, row, now, memo, kinds, infrastructure }),
+      unit: unitOf(infrastructure),
+    };
   } else if (kept.current?.key !== key) {
     kept.current = undefined;
   }
@@ -687,7 +734,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
     );
   }
 
-  const { row, details } = shown;
+  const { row, details, unit } = shown;
   const { cluster } = details.place;
   const resetKey = versionOf(row.pool);
   // The MachinePools alone: the kinds of the context of this one are said in the sections that need them.
@@ -738,9 +785,11 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
         details={details}
         row={row}
         links={links}
+        unit={unit}
         place={true}
         providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
         reads={reads}
+        gone={pool === undefined}
       />
     </>
   );

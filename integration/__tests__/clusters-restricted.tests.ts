@@ -69,6 +69,10 @@
 //    its conditions for that of `paused`, the sections Rollout and Machines saying what they could not read, and its row
 //    under the filter by its Cluster; and the Clusters refused there, the Cluster as text on both pages, the row Desired
 //    "Not read." and the KubeadmConfigTemplate as text with why, and that filter on the page of the MachineSets;
+// 63. after them, nothing refused: the button Scale of the MachineDeployment of `without-topology`, for who reads and may
+//    not patch (SPEC-0018, "Tests", D5): the confirmation says so and stays off; and with the question about the
+//    permission held past its five seconds, the one PATCH that the cluster refuses, with its message once and the object
+//    as it was. It is the one case whose frame sends a write;
 // 39. to 42. the page of the control planes (SPEC-0011, "Tests", the restricted identity): the Clusters refused in the
 //    namespace of `healthy`, said once, its KubeadmControlPlane staying with its Cluster as text and why; the
 //    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
@@ -159,7 +163,7 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 62 do, or after case 15, as 19, 24, 29 and 38 do; one
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 63 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
 // case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6,
 // and so does one that grants what the case before it refused and refuses what that frame never read, as 62 after 61.
@@ -226,6 +230,18 @@ import { FIXTURES_FOLDER, readExtensionConfigs, readFixtureSet } from "../../e2e
 import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
+import { namedWrites, pathOf, reviewOf, scaleOf } from "./actions-objects";
+import {
+  ACCESS_REVIEWS,
+  ACTION_CONFIRM,
+  cancel,
+  confirm,
+  notificationsOf,
+  openScale,
+  SCALE_BUTTON,
+  SCALE_FIELD,
+  untilState,
+} from "./actions-page";
 import { bootstrapNodeOf, bootstrapNodeProblems, expectedBootstrapNodes, readBootstrapNode } from "./bootstrap-nodes";
 import { EXPECTED_CLUSTER_CLASSES } from "./cluster-class-expectations";
 import { definitionRequestsByName, kubeadmTemplateRequests } from "./cluster-classes-checks";
@@ -285,6 +301,7 @@ import {
   environmentStep,
   expectNoKamajiExtension,
   extensionPageAddress,
+  holdRequest,
   installExtension,
   navigate,
   navigateCluster,
@@ -371,6 +388,7 @@ import {
   kubeadmConfigRequests,
   openWatches,
   requestLines,
+  requestsBetween,
   requestsWithin,
   waitingWatches,
   watchedNamespaces,
@@ -741,6 +759,10 @@ function replicasOfFiles(kind: "MachineDeployment" | "MachineSet", state: string
 // The objects of the cases of the pages of the MachineDeployments and of the MachineSets.
 const HEALTHY_DEPLOYMENT = replicasOfFiles("MachineDeployment", "healthy");
 const PAUSED_DEPLOYMENT = replicasOfFiles("MachineDeployment", "paused");
+// The one of a Cluster with no topology, whose number its confirmation may write (SPEC-0018, D5).
+const PLAIN_DEPLOYMENT = replicasOfFiles("MachineDeployment", "without-topology");
+// Why the button Scale is off where the Cluster was not read, which may have a topology that sets the number.
+const SCALE_OFF_CLUSTER_NOT_READ = "Its Cluster was not read, so who sets this number is not known.";
 const HEALTHY_MACHINE_SET = replicasOfFiles("MachineSet", "healthy");
 const HEALTHY_FILES = readFixtureSet(path.join(repository, FIXTURES_FOLDER, "healthy"));
 
@@ -2902,6 +2924,24 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
+  // The value of the row Desired without the button Scale after it, and why that button is off, which a view that could
+  // not read the Cluster says (SPEC-0018, P4); no reason of a button that is on.
+  function desiredBesideButton(row: Locator): Promise<{ words: string; why: string | undefined }> {
+    return row.locator(".value").evaluate((value, scale) => {
+      const button = value.querySelector(`[data-testid="${scale}"]`);
+      const why = button?.getAttribute("aria-describedby");
+      const reason = why ? document.getElementById(why) : null;
+      const off = button?.getAttribute("aria-disabled") === "true";
+      const rest = value.cloneNode(true) as Element;
+
+      for (const each of rest.querySelectorAll(`[data-testid="${scale}"], [hidden]`)) each.remove();
+      return {
+        words: (rest.textContent ?? "").trim(),
+        why: off ? (reason?.textContent ?? "") : undefined,
+      };
+    }, SCALE_BUTTON);
+  }
+
   it(
     "case 22: the Clusters refused in the namespace of machine-pools, its MachinePool shows its Cluster as text and the row Desired says Not read., and its details show the KubeadmConfig as text, with why, the message of the answer and the permission (SPEC-0010, P7, P11)",
     async () => {
@@ -2938,9 +2978,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         const reference = view.getByTestId("capi-machine-pool-bootstrap-reference");
         const bootstrap = view.getByTestId("capi-machine-pool-section-bootstrap");
 
-        expect(
-          (await view.getByTestId("capi-machine-pool-counter-desired").locator(".value").textContent())?.trim(),
-        ).toBe("1 Machine, Not read.");
+        expect(await desiredBesideButton(view.getByTestId("capi-machine-pool-counter-desired"))).toEqual({
+          words: "1 Machine, Not read.",
+          why: SCALE_OFF_CLUSTER_NOT_READ,
+        });
         expect((await reference.textContent())?.trim()).toBe(`KubeadmConfig ${POOL.config}`);
         expect(await bootstrap.locator("a, [data-capi-opens]").count(), "the links of the section Bootstrap").toBe(0);
         expect((await view.getByTestId("capi-machine-pool-bootstrap-reference-unread").textContent())?.trim()).toMatch(
@@ -3911,9 +3952,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         const reference = view.getByTestId("capi-machine-deployment-bootstrap-reference");
         const template = (await view.getByTestId("capi-machine-deployment-section-template").textContent()) ?? "";
 
-        expect(
-          (await view.getByTestId("capi-machine-deployment-counter-desired").locator(".value").textContent())?.trim(),
-        ).toBe(`${desired} Machines, Not read.`);
+        expect(await desiredBesideButton(view.getByTestId("capi-machine-deployment-counter-desired"))).toEqual({
+          words: `${desired} Machines, Not read.`,
+          why: SCALE_OFF_CLUSTER_NOT_READ,
+        });
         expect((await reference.textContent())?.trim()).toBe(`KubeadmConfigTemplate ${bootstrap}`);
         expect(await reference.locator("a, [data-capi-opens]").count(), "the links of the bootstrap template").toBe(0);
         expect(
@@ -3938,6 +3980,86 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await expectFilteredByCluster(MACHINE_SET_LIST, HEALTHY_MACHINE_SET, "capi-notice-kind-Cluster");
         return { page: await openMachineSetsPage(frame), list: MACHINE_SET_LIST };
       });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 63: an identity that reads everything and may patch nothing: the confirmation of Scale says so before a request and its button stays off; and when the question about the permission has no answer, the one PATCH is refused, its message is shown once, and the object is as it was (SPEC-0018, scenario 5, G6, G7)",
+    async () => {
+      const { session, frame } = opened();
+      const recorder = recordRequests(session.window);
+      const { namespace, name, desired } = PLAIN_DEPLOYMENT;
+      const target = { kind: "MachineDeployment", namespace, name } as const;
+      const object = () =>
+        JSON.parse(
+          cluster.kubectl([
+            ...["get", "machinedeployments.v1beta2.cluster.x-k8s.io", name],
+            ...["--namespace", namespace, "--output", "json"],
+          ]),
+        ) as KubeObject;
+      const before = object();
+      const readsAlone = grantedWhole(MACHINE_DEPLOYMENTS_ACCESSES.clustersRefused, MACHINE_DEPLOYMENT_NAMESPACES);
+
+      try {
+        await withReplicasAccess(readsAlone, async () => {
+          const page = await openMachineDeploymentsPage(frame);
+
+          await selectNamespaces(frame, [namespace]);
+          await replicaRow(page, MACHINE_DEPLOYMENT_LIST, name);
+
+          const view = await replicaDetailsByAddress(MACHINE_DEPLOYMENT_LIST, PLAIN_DEPLOYMENT);
+          const from = Date.now();
+          const asked = await openScale(frame, view);
+
+          await asked.getByTestId(SCALE_FIELD).fill(String(desired + 1));
+          expect(await untilState(asked, "not-allowed")).toBe(
+            `Your account may not patch machinedeployments in the namespace ${namespace}.`,
+          );
+          expect(await asked.getByTestId(ACTION_CONFIRM).isEnabled(), "the button of who may not patch").toBe(false);
+          await cancel(asked);
+          await untilQuiet(recorder, from);
+          expect(namedWrites(requestsBetween(recorder.requests(), from))).toEqual([reviewOf(target)]);
+
+          // The question held past its five seconds: nobody knows, and the button is on, since the cluster decides.
+          const second = Date.now();
+          const held = await holdRequest(session, frame, { method: "POST", path: ACCESS_REVIEWS, at: "sent" });
+          const answered = session.writeAnswersLeftOut().length;
+          const end = session.expectWriteAnswers([
+            { frameHost: new URL(frame.url()).host, method: "PATCH", path: pathOf(target), status: "403" },
+          ]);
+
+          try {
+            const dialog = await openScale(frame, view);
+
+            await held.arrived();
+            await dialog.getByTestId(SCALE_FIELD).fill(String(desired + 1));
+            await untilState(dialog, "ready");
+            await confirm(dialog, `Scale to ${desired + 1}`);
+
+            const said = await untilState(dialog, "refused");
+
+            expect(said).toContain("The API server refused this. Nothing was written.");
+            expect(said.split('cannot patch resource "machinedeployments"').length - 1, "the message, once").toBe(1);
+            expect(await notificationsOf(frame), "the notifications of a refusal").toEqual([]);
+            await cancel(dialog);
+            await untilQuiet(recorder, second);
+            expect(namedWrites(requestsBetween(recorder.requests(), second))).toEqual([
+              reviewOf(target),
+              scaleOf(target, String(before.metadata.uid), desired, desired + 1),
+            ]);
+            expect(session.writeAnswersLeftOut().length - answered, "the refusals left out of the errors").toBe(1);
+          } finally {
+            await held.end();
+            end();
+          }
+          expect(object().metadata.resourceVersion, "the version of the object").toBe(before.metadata.resourceVersion);
+          await closeReplicaDetails(frame, MACHINE_DEPLOYMENT_LIST);
+          return { page, list: MACHINE_DEPLOYMENT_LIST };
+        });
+      } finally {
+        recorder.stop();
+      }
     },
     stepTimeout,
   );

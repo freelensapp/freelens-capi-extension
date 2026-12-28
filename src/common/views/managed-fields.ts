@@ -44,3 +44,34 @@ export function managersOf(object: KubeObjectData): readonly string[] | undefine
     return by && how ? [`${by}: ${how}${part ? ` (${part})` : ""}`] : [];
   });
 }
+
+// The manager that wrote `spec.replicas` last, when it is neither of the project, nor this host, nor kubectl, which the
+// confirmation of a scaling names (SPEC-0018, G3): the one key of `managedFields` that a name leaves by.
+// It follows the keys to `f:replicas` alone, and no word elsewhere in an entry counts. The last is the last by its time:
+// the API server writes no time for a write of the scale subresource, whose entry counts as older than any with one, and
+// among entries of one time, or of none, the last of the list is taken.
+export function lastManagerOfReplicas(object: KubeObjectData): string | undefined {
+  let last: { readonly manager: string; readonly time: number } | undefined;
+
+  for (const item of listOf(fieldsOf(object.metadata)?.managedFields)) {
+    const entry = fieldsOf(item);
+    const spec = fieldsOf(fieldsOf(entry?.fieldsV1)?.["f:spec"]);
+    const manager = textOf(entry?.manager);
+
+    if (!manager || spec === undefined || !Object.hasOwn(spec, "f:replicas")) continue;
+
+    const parsed = Date.parse(textOf(entry?.time) ?? "");
+    const time = Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+
+    if (last === undefined || time >= last.time) last = { manager, time };
+  }
+  return last === undefined || isExpectedManager(last.manager) ? undefined : last.manager;
+}
+
+// The controllers of the project (`manager`, or a name that starts with `capi-`), this host and kubectl, which the
+// confirmation of a scaling does not name (SPEC-0018, G3).
+function isExpectedManager(manager: string): boolean {
+  return (
+    manager === "manager" || manager === "Freelens" || manager.startsWith("capi-") || manager.startsWith("kubectl")
+  );
+}

@@ -24,7 +24,9 @@ import {
   rowsLost,
   waitingReads,
   wholeInView,
+  writesOfAnyGroup,
   writesOfTheFrame,
+  writesOfTheWalk,
 } from "../integration/__tests__/tree-checks";
 import { EXPECTED_MARKS, FIRST_EXPANSIONS, TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
@@ -756,6 +758,34 @@ describe("what the sessions of the tree decide", () => {
     expect(writesOfTheFrame(requests).map((request) => request.method)).toEqual(["PATCH", "DELETE", "POST", "PUT"]);
     expect(readsAGroupOfTheTree(`${api}/apis/addons.cluster.x-k8s.io/v1beta2/clusterresourcesets`)).toBe(true);
     expect(readsAGroupOfTheTree(`${api}/apis/cluster.x-k8s.io.example/v1/x`)).toBe(false);
+  });
+
+  it("leave out, for the walk of the pass alone, the question that each opened confirmation asks about a permission, and no other request (SPEC-0018, G6; SPEC-0007, Safety)", () => {
+    const api = "https://f.renderer.freelens.app/api-kube";
+    const ask = { method: "POST", url: `${api}/apis/authorization.k8s.io/v1/selfsubjectaccessreviews` };
+    const metrics = { method: "POST", url: "https://f.renderer.freelens.app/api/metrics?step=60" };
+    const get = { method: "GET", url: `${api}/apis/cluster.x-k8s.io/v1beta2/machinedeployments` };
+
+    expect(writesOfTheWalk([get, metrics, ask], 1)).toEqual([]);
+    // The other sessions count it.
+    expect(writesOfAnyGroup([get, metrics, ask])).toEqual([ask]);
+    // One question for each confirmation, and none without one.
+    expect(writesOfTheWalk([ask, ask], 2)).toEqual([]);
+    expect(writesOfTheWalk([ask, get, ask], 1)).toEqual([ask]);
+    expect(writesOfTheWalk([ask], 0)).toEqual([ask]);
+
+    for (const other of [
+      { ...ask, method: "PUT" },
+      { ...ask, method: "PATCH" },
+      { ...ask, url: `${api}/apis/authorization.k8s.io/v1/subjectaccessreviews` },
+      { ...ask, url: `${api}/apis/authorization.k8s.io/v1/namespaces/a/localsubjectaccessreviews` },
+      { ...ask, url: `${ask.url}/one` },
+      { ...ask, url: "https://f.renderer.freelens.app/apis/authorization.k8s.io/v1/selfsubjectaccessreviews" },
+      { method: "PATCH", url: `${api}/apis/cluster.x-k8s.io/v1beta2/namespaces/a/machinedeployments/m` },
+    ]) {
+      expect(writesOfTheWalk([other, ask], 1), `${other.method} ${other.url}`).toEqual([other]);
+      expect(writesOfAnyGroup([other])).toEqual([other]);
+    }
   });
 
   it("the group of the TenantControlPlanes of Kamaji is among those that the tree reads, so that a write to it is found (SPEC-0028, P16, Safety)", () => {

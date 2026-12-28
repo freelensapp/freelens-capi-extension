@@ -4319,3 +4319,10 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   it shrank the most with Replicas (SPEC-0017, "Notes and deviations", the widths
   of the tree). Measured in Freelens 2.2.0; step 1 of the session reads the
   version and the seven columns at 1024 px.
+
+Amended by SPEC-0018, in its second pull request, for "Goal" and the drawer: that
+the view only reads stays true of what this spec specifies. In the drawer over
+the tree, the row Desired of the node of a MachineDeployment, of a MachineSet or
+of a MachinePool ends with the button Scale, as in the page of its kind
+(SPEC-0018, P2). No cell of the tree has an action, and the toolbar of the drawer
+is as it was (SPEC-0018, G11).

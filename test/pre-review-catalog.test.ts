@@ -94,6 +94,13 @@ import {
   walkedControlPlaneOf,
 } from "../e2e/scripts/pre-review-catalog.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
+import {
+  ACTION_CANCEL,
+  ACTION_CONFIRM,
+  SCALE_BUTTON,
+  SCALE_FIELD,
+  SCALE_NOW,
+} from "../integration/__tests__/actions-page";
 import { BOOTSTRAP_STATE, bootstrapNodeOf, expectedBootstrapNodes } from "../integration/__tests__/bootstrap-nodes";
 import {
   ONE_CLASS_STATES,
@@ -874,6 +881,8 @@ function rulesOf(entry: Entry): string[] {
       add("colors", "contrast");
     }
   }
+  // The confirmation of an action, whose rows are those of the details and which draws no mark (SPEC-0018).
+  if (entry.place === "action") add("empty-rows", "raw-digits");
   if (entry.place === "node-details" && ofState) {
     add("empty-rows", "raw-digits");
     const step = entry.steps.find((each) => "nodeOf" in each);
@@ -1466,6 +1475,7 @@ describe("the MachinePools in the walk (SPEC-0010, The pass of SPEC-0007)", () =
       "capi-machine-pool-node-names-copy",
       "capi-machine-pool-node-names-more",
       "capi-machine-pool-show-provider-ids",
+      SCALE_BUTTON,
       // Those of its events, which `events-section.tsx` writes, as in the details of every object (SPEC-0017, P4).
       "capi-events-newest-warning",
       "capi-events-more",
@@ -1538,8 +1548,8 @@ describe("the MachineDeployments and the MachineSets in the walk (SPEC-0009, Pul
       "capi-machine-sets-cluster-chip",
     ]);
     // The box of the table of the Rollout, which a MachineSet does not have, is a stop of Tab too.
-    expect(idsOf("machine-deployment-details")).toEqual(["capi-machine-deployment-table-box", ...events]);
-    expect(idsOf("machine-set-details")).toEqual(events);
+    expect(idsOf("machine-deployment-details")).toEqual(["capi-machine-deployment-table-box", SCALE_BUTTON, ...events]);
+    expect(idsOf("machine-set-details")).toEqual([SCALE_BUTTON, ...events]);
     for (const place of ["machine-deployment-details", "machine-set-details"] as const) {
       expect(controlsOf(place).startsWith("button[data-capi-opens], "), place).toBe(true);
     }
@@ -1547,6 +1557,55 @@ describe("the MachineDeployments and the MachineSets in the walk (SPEC-0009, Pul
       '<TableBox label="MachineSets" testIds={TEST_IDS}>',
     );
     expect(readOf("src/renderer/details/table-box.tsx")).toContain("data-testid={testId ?? `${testIds}-table-box`}");
+  });
+});
+
+describe("the confirmation of an action in the walk (SPEC-0018, The confirmation; SPEC-0007, P17)", () => {
+  const actions = CATALOG.filter((entry) => entry.place === "action");
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const session = readFileSync(join(repository, "integration/__tests__/pre-review.tests.ts"), "utf8");
+  const address = "freelens-capi-without-topology/freelens-capi-without-topology-md-0";
+
+  it("is one, that of the MachineDeployment of without-topology, opened from its details on the page of its kind, in the second lap", () => {
+    expect(actions.map(entryName)).toEqual(["action without-topology scale"]);
+    expect(actions.map(({ cluster, way }) => ({ cluster, way }))).toEqual([
+      { cluster: "definitions", way: { page: "machine-deployments", details: address } },
+    ]);
+    expect(lapsOf(CATALOG.filter((entry) => entry.cluster === "definitions"))[1]).toContain(actions[0]);
+    expect(actions.flatMap((entry) => entry.shots.map((shot) => shotName(entry, shot, 1280)))).toEqual([
+      "action-without-topology-scale.png",
+    ]);
+  });
+
+  it("is opened by the button Scale alone, and nothing is typed or confirmed there", () => {
+    expect(actions.flatMap((entry) => entry.steps)).toEqual([{ scale: true }]);
+    expect(CATALOG.filter((entry) => entry.steps.some((step) => "scale" in step)).map((entry) => entry.place)).toEqual([
+      "action",
+    ]);
+  });
+
+  it("holds the title of the action, the field with the number of now, and the two buttons, by the test ids of the view", () => {
+    expect(actions[0]?.parts).toEqual([
+      { text: `Scale MachineDeployment ${address.split("/")[1]}` },
+      { testId: SCALE_FIELD },
+      { testId: SCALE_NOW },
+      { testId: ACTION_CANCEL },
+      { testId: ACTION_CONFIRM },
+    ]);
+  });
+
+  it("is left with Escape, the details under it open, and its one question is counted by the number of times that it opened", () => {
+    const bodyOf = (name: string) =>
+      walk.slice(walk.indexOf(`function ${name}(`), walk.indexOf("\n}\n", walk.indexOf(`function ${name}(`)));
+
+    expect(bodyOf("leaveEntry")).toContain('if (entry.place === "action") return leaveAction(target.frame, entry);');
+    expect(bodyOf("leaveAction")).toContain('await root.press("Escape");');
+    expect(bodyOf("leaveAction")).toContain("(await root.count()) === 0");
+    expect(bodyOf("leaveAction")).toContain("(await frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).count()) !== 1");
+    expect(walk.split("confirmations += 1;")).toHaveLength(2);
+    expect(walk.indexOf("confirmations += 1;")).toBeLessThan(walk.indexOf("await button.click();"));
+    expect(session).toContain("writesOfTheWalk(requests, confirmationsOpened())");
+    expect(session).not.toContain("writesOfAnyGroup");
   });
 });
 

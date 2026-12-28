@@ -1027,9 +1027,9 @@ describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P
   it("lead from their controls to the other views of the extension, each to its page with the one parameter that it sets: the details of the Cluster, those of the MachineDeployment that controls it, from the metadata, the Place, the Replicas and the Template, the node of the KubeadmConfigTemplate in the tree, and the Machines that it controls (P10, P11, P12)", async () => {
     await opened({ states: ["rolling-out"], details: `${ROLLING}/${ROLLED_NEW}` });
 
-    const press = (element: HTMLElement) => {
+    const press = (element: HTMLElement, name?: string) => {
       host.navigateExtension.mockClear();
-      fireEvent.click(within(element).getByRole("button"));
+      fireEvent.click(within(element).getByRole("button", name === undefined ? {} : { name }));
       return host.navigateExtension.mock.calls;
     };
     const deployment = [["machine-deployments", { details: `${ROLLING}/${ROLLED}` }]];
@@ -1039,7 +1039,10 @@ describe("the details of the extension (SPEC-0009, The details, P7; SPEC-0004, P
     ]);
     expect(press(screen.getByTestId("capi-details-owners"))).toEqual(deployment);
     expect(press(screen.getByTestId("capi-machine-set-place-machine-deployment"))).toEqual(deployment);
-    expect(press(screen.getByTestId("capi-machine-set-section-replicas"))).toEqual(deployment);
+    // Beside the button that scales it.
+    expect(press(screen.getByTestId("capi-machine-set-section-replicas"), "set by its MachineDeployment")).toEqual(
+      deployment,
+    );
     expect(press(screen.getByTestId("capi-machine-set-template-written-by"))).toEqual(deployment);
     expect(press(screen.getByTestId("capi-machine-set-bootstrap-reference"))).toEqual([
       [

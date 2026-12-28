@@ -42,7 +42,7 @@ import type { CountersWord, ReplicaClusterCell, ReplicasSetBy, ReplicaVersionCel
 
 // The annotation that says that something outside Cluster API sets the replicas of a MachinePool, unless its value is
 // "false" (SPEC-0010, P7, fact 5; SPEC-0003, P20).
-const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
+export const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
 
 // The field of P6
 
