@@ -157,6 +157,195 @@ export async function everyRow<Row extends NamedRow>(
   return [...seen.values()];
 }
 
+/**
+ * Every row of a list as `everyRow` reads them, or none once the list says why it has none, in the place of its rows: the
+ * words of its Empty state, those of the host for a search that keeps none, or a notice of the reads. `everyRow` alone
+ * waits for a first row, which a list with none by design never draws.
+ */
+export async function everyRowOrNone<Row extends NamedRow>(
+  page: Locator,
+  list: ListKind,
+  drawn: (page: Locator) => Promise<Row[]>,
+): Promise<Row[]> {
+  const none = [".NoItems", `[data-testid="${list.pageTestId}-empty"]`, '[data-testid^="capi-notice-"]'].map(
+    (selector) => `.ItemListLayout ${selector}`,
+  );
+  let rows = 0;
+
+  await until(`the page of the ${list.plural} to show a row, or why it has none`, async () => {
+    rows = await rowsOfList(page, list).count();
+    return rows > 0 || (await page.locator(none.join(", ")).count()) > 0;
+  });
+  return rows === 0 ? [] : everyRow(page, list, drawn);
+}
+
+/** The column of a cell of a list, by the test id of the cell with no kind before it, and the texts that it may cut. */
+export interface CutCell {
+  readonly address: string;
+  readonly cell: string;
+  readonly text: string;
+}
+
+/**
+ * The cells of a list that its widths keep, by the end of their test ids: `whole`, all that the cell says; `word`, the
+ * word of its first mark, whose duration and whose "stale" can be cut.
+ */
+export interface KeptCells {
+  readonly whole: readonly string[];
+  readonly word: readonly string[];
+}
+
+/**
+ * The cells of rows of a list that do not show what the widths keep, each by the object of its row: a cell of
+ * `whole` with an element between it and the cell of the host around it, or inside it, that holds more than it shows; and
+ * a cell of `word` whose first mark does not show its whole word, which ends before the ellipsis of a mark that cuts what
+ * it holds. A cell of `word` with no mark is read as one of `whole`. It runs in the frame, where its text goes alone: it
+ * names nothing of this module.
+ */
+export function cutCellsIn(
+  rows: readonly Element[],
+  { cellTestId, nameAttribute, whole, word }: Pick<ListKind, "cellTestId" | "nameAttribute"> & KeptCells,
+): CutCell[] {
+  // A part with no width is one that the host hides, as the text for a screen reader. A pixel is the rounding of the two.
+  const cuts = (element: Element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
+  // Where the content of an element ends, before its padding and its border.
+  const endOf = (element: Element) => {
+    const { borderRightWidth, paddingRight } = getComputedStyle(element);
+
+    return (
+      element.getBoundingClientRect().right - (parseFloat(borderRightWidth) || 0) - (parseFloat(paddingRight) || 0)
+    );
+  };
+  const ellipsisOf = (element: Element) => {
+    const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(element);
+    const drawing = document.createElement("canvas").getContext("2d");
+
+    if (drawing === null) throw new Error("The frame gives no canvas to measure the ellipsis with");
+    drawing.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+    return drawing.measureText("\u2026").width;
+  };
+  // The word of a mark is its first text; its state and its duration are texts of their own after it.
+  const wordIsCut = (mark: Element, around: Element) => {
+    const first = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT).nextNode();
+
+    if (first === null) return true;
+
+    const range = document.createRange();
+
+    range.selectNodeContents(first);
+
+    const { right } = range.getBoundingClientRect();
+
+    return (cuts(mark) && right > endOf(mark) - ellipsisOf(mark)) || right > endOf(around) + 1;
+  };
+
+  return rows.flatMap((row) => {
+    const address = row.querySelector(`[${nameAttribute}]`)?.getAttribute(nameAttribute) ?? "";
+
+    return [...whole, ...word].flatMap((cell) => {
+      const found = row.querySelector(`[data-testid="${cellTestId}-${cell}"]`);
+
+      if (found === null) return [{ address, cell, text: "no such cell" }];
+
+      const around = found.closest(".TableCell") ?? found;
+      // The test id of a health is that of its mark, and that of the activities of the cell around their marks.
+      const mark = word.includes(cell) ? around.querySelector("[data-word]") : null;
+
+      if (mark !== null) {
+        return wordIsCut(mark, around) ? [{ address, cell, text: mark.getAttribute("data-word") ?? "" }] : [];
+      }
+      return [around, ...around.querySelectorAll("*")].some(cuts)
+        ? [{ address, cell, text: (found.textContent ?? "").replace(/\s+/g, " ").trim() }]
+        : [];
+    });
+  });
+}
+
+/** The cells of the rows that a list draws now that do not show what its widths keep (`cutCellsIn`). */
+export function cutCells(page: Locator, list: ListKind, { whole, word }: KeptCells): Promise<CutCell[]> {
+  const { cellTestId, nameAttribute } = list;
+
+  return rowsOfList(page, list).evaluateAll(cutCellsIn, { cellTestId, nameAttribute, whole, word });
+}
+
+/** The width of a column of a list, in CSS pixels, and what the cells of the column cut, at the width of the window. */
+export interface ReadColumnBox {
+  // The title, whole, also when the column cuts it.
+  readonly title: string;
+  readonly width: number;
+  // The rows whose cell cuts a text, with an ellipsis and with none, the head as "the head".
+  readonly cut: readonly string[];
+  readonly cutWithNoEllipsis: readonly string[];
+}
+
+/** The columns of a list, and whether something of it scrolls sideways. */
+export interface ReadListBoxes {
+  readonly columns: readonly ReadColumnBox[];
+  readonly scrolls: boolean;
+}
+
+/**
+ * The boxes of the columns of a list, from the element of its page. The sessions run it in the frame, which gets it as its
+ * text: it names nothing of this module. What has no width or no height is left out: the host draws an empty block after
+ * the text of a badge with a tooltip. So is the header over the list, of the host: its namespace filter scrolls a name
+ * that it does not hold, whatever the columns.
+ */
+export function listBoxesIn(page: Element): ReadListBoxes {
+  const layout = page.querySelector(".ItemListLayout");
+  const visible = (element: Element) => {
+    const { width, height } = element.getBoundingClientRect();
+
+    return width > 0 && height > 0;
+  };
+  // An element cuts its text when it hides what is wider than itself. A pixel is the rounding of the two widths.
+  const cuts = (element: Element) =>
+    visible(element) &&
+    element.scrollWidth > element.clientWidth + 1 &&
+    ["hidden", "clip"].includes(getComputedStyle(element).overflowX);
+  // The text of a head cell without the arrow of its sort, whose name is a text beside the title.
+  const titleOf = (cell: Element) => {
+    const copy = cell.cloneNode(true) as Element;
+
+    for (const icon of copy.querySelectorAll(".Icon")) icon.remove();
+    return (copy.textContent ?? "").trim();
+  };
+  const rows = [...(layout?.querySelectorAll(".TableHead, .TableRow") ?? [])];
+  const head = rows.find((row) => row.classList.contains("TableHead"));
+  // The last cell of the head and of each row is that of the menu, which holds no text.
+  const titles = [...(head?.querySelectorAll(".TableCell") ?? [])].filter((cell) => titleOf(cell) !== "");
+  const columns = titles.map((title) => ({
+    title: titleOf(title),
+    width: Math.round(title.getBoundingClientRect().width),
+    cut: [] as string[],
+    cutWithNoEllipsis: [] as string[],
+  }));
+
+  for (const row of rows) {
+    const cells = [...row.querySelectorAll(".TableCell")];
+    const name = row === head ? "the head" : (cells[0]?.textContent ?? "").trim();
+
+    columns.forEach((column, index) => {
+      const cell = cells[index];
+      const cutters = cell === undefined ? [] : [cell, ...cell.querySelectorAll("*")].filter(cuts);
+
+      if (cutters.length > 0) column.cut.push(name);
+      if (cutters.some((element) => getComputedStyle(element).textOverflow !== "ellipsis")) {
+        column.cutWithNoEllipsis.push(name);
+      }
+    });
+  }
+  return {
+    columns,
+    scrolls: [page, ...page.querySelectorAll(".ItemListLayout, .ItemListLayout *")].some(
+      (element) =>
+        element.closest(".ItemListLayout > .header") === null &&
+        visible(element) &&
+        element.scrollWidth > element.clientWidth + 1 &&
+        ["auto", "scroll"].includes(getComputedStyle(element).overflowX),
+    ),
+  };
+}
+
 /** Writes a text in the search of the layout of a page and leaves its input holding that text alone. */
 export async function searchList(page: Locator, text: string): Promise<void> {
   await writeSearch(page.locator(SEARCH), text);

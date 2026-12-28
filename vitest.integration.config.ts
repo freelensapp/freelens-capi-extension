@@ -132,6 +132,12 @@ export const HEALTH_CHECKS_SESSIONS = ["integration/__tests__/health-checks.test
 // of `no-status` and the Clusters.
 export const PROVIDERS_SESSIONS = ["integration/__tests__/providers.tests.ts"];
 
+// The session of the IP addresses and of the runtime extensions (SPEC-0015, "Tests", "In Freelens"), which runs on the
+// cluster of the definitions in a step of its own of the full scope of the integration workflow, right after that of the
+// providers and an apply of the fixtures of `ip-addresses` alone, through vitest.integration-ip-addresses.config.ts: a
+// claim that names no Cluster changes its tone ten minutes after its creation.
+export const IP_ADDRESSES_SESSIONS = ["integration/__tests__/ip-addresses.tests.ts"];
+
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
 // it runs first, in the order that Vitest gives the others (SPEC-0006, "Notes and deviations", the fourth pull request).
@@ -163,6 +169,7 @@ export default defineConfig({
       ...CLUSTER_RESOURCE_SETS_SESSIONS,
       ...HEALTH_CHECKS_SESSIONS,
       ...PROVIDERS_SESSIONS,
+      ...IP_ADDRESSES_SESSIONS,
     ],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.

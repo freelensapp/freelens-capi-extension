@@ -234,6 +234,7 @@ pnpm test:integration:control-planes # vitest, the session of the control planes
 pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
 pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
 pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (its step of CI alone)
+pnpm test:integration:ip-addresses # vitest, the session of the IP addresses and of the runtime extensions, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (its step of CI alone)
 pnpm test:integration:health-checks # vitest, the session of the health checks and of the drain rules, against Freelens dev (its step of CI alone)
 
@@ -531,6 +532,13 @@ test/provider-objects.test.ts    # Unit tests of the objects that the session of
 test/provider-expectations.test.ts # Unit tests of what that session expects of each provider, against the rows and the
                                  #   sections that the views make of the same objects (SPEC-0016, P2, P7)
 test/providers-checks.test.ts    # Unit tests of what that session decides of what it reads (SPEC-0016, "Tests")
+test/ip-address-expectations.test.ts # Unit tests of what the session of the IP addresses and of the runtime extensions
+                                 #   expects of the claims and of the addresses of the fixtures, against their files and
+                                 #   the cells of the views (SPEC-0015)
+test/extension-config-expectations.test.ts # Unit tests of what that session expects of the ExtensionConfigs of the
+                                 #   fixtures, against their file and the cells of the views (SPEC-0015)
+test/ip-addresses-checks.test.ts # Unit tests of what that session decides of what it reads (SPEC-0015, "Tests")
+test/ip-addresses-page.test.ts   # Unit tests of what the readers of the two pages give (SPEC-0015)
 test/cluster-resource-sets-page.test.ts # Unit tests of what its readers give of the details that the extension draws
                                  #   (SPEC-0014)
 test/health-checks-checks.test.ts # Unit tests of what the session of the health checks and of the drain rules decides of
@@ -2895,6 +2903,21 @@ logged by either process:
   the refusals of the Clusters and of the Machines alone (`PROVIDERS_PAGE_KINDS`
   of `restricted-access.ts`). With `TEST_PLANT_PROVIDERS_GRANTED` the three take
   their access with nothing refused, so that their first check fails.
+  Cases 58 to 62 (SPEC-0015, "Tests") run after case 55, before case 10, and
+  open the pages of the IP addresses and of the runtime extensions, with the
+  readers of `ip-addresses-page.ts` and of `runtime-extensions-page.ts`: 58 the
+  IPAddressClaims refused in the namespace of `ip-addresses`, Partial with the
+  claim of `no-status`, then Restricted; 59 the IPAddresses, the Address N/A
+  "Not read." and no notice of the addresses with no claim; 60 the pools and the
+  Machines, text with why; 61 the ExtensionConfigs, whose refusal stands in the
+  place of the rows and in the details that a ClusterClass opens; and 62 the
+  ExtensionConfigs granted and the ClusterClasses refused in one namespace,
+  which "Used by" says. The ExtensionConfigs have no namespace, so an access of
+  some namespaces reads them only when it says so (`extensionConfigs` of
+  `restricted-access.ts`), by a role over the whole cluster. With
+  `TEST_PLANT_IP_ADDRESSES_GRANTED` the first three, and with
+  `TEST_PLANT_RUNTIME_EXTENSIONS_GRANTED` the last two, take their access with
+  nothing refused, so that their first check fails.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -3389,6 +3412,41 @@ logged by either process:
   `TEST_PLANT_V1BETA1_READ` and `TEST_PLANT_CONFIG_READ` are branches of the
   case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes the screenshots of the
   list and of the details of three providers.
+- `ip-addresses.tests.ts` is the session of the IP addresses and of the runtime
+  extensions (SPEC-0015, "Tests", "In Freelens"), which `pnpm test:integration`
+  leaves out and `pnpm test:integration:ip-addresses` runs, through
+  `vitest.integration-ip-addresses.config.ts`, in a step of its own of the
+  workflow after that of the providers, in the full scope alone. A step right
+  before it applies the set `ip-addresses` alone, which brings the
+  ExtensionConfigs: a claim that waits and names no Cluster turns to a warning
+  600 seconds after its creation, and the session fails at its start, with the
+  command to run, when less than three minutes of them are left, or one right
+  before it reads the rows, or when the
+  namespace `freelens-capi-healthy` is missing. The API server gives an object of
+  the fixtures the time of the apply as its creation, so what a session expects
+  of a mark that rests on the creation is that of a new object, never that of the
+  times of its file. Against
+  `ip-address-expectations.ts` and `extension-config-expectations.ts`, written by
+  hand, it checks the rows of the two pages, cell by cell and in their order,
+  and their columns at three widths; the details of five claims, of an address
+  and of each ExtensionConfig; the pool opened in the host; the door of a
+  Cluster and its chip; the notice of the addresses with no claim; the sections
+  shared with the node of a claim in the tree; the panels in the details of the
+  host; the doors with the ClusterClasses; and last "Safety": no request but a
+  GET to any group, none for a Secret or a Service, nothing of Cluster API at
+  `v1beta1`. No page and no details that it opens hold, in a text or in an
+  attribute, a value `never-shown-<letters>` of the fixtures or the base64 of
+  one, and neither does any tooltip of the two pages, of the details of an
+  ExtensionConfig or of a panel: the host draws a tooltip only while the pointer
+  is over its target, so `tooltipsIn` tells every target that it is. It writes
+  nothing but the label of its planted write. Its planted runs: `TEST_PLANT_IP_ADDRESSES_ROW`, `_DETAILS`,
+  `_NOTICE` and `_TREE`, `TEST_PLANT_RUNTIME_EXTENSIONS_ROW` and `_DETAILS`
+  expect something else in the case of each, `TEST_PLANT_NEVER_SHOWN` writes such
+  a value into an attribute of the page of the claims and
+  `TEST_PLANT_NEVER_SHOWN_TOOLTIP` into a tooltip of that of the runtime
+  extensions, and `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`,
+  `TEST_PLANT_SERVICE_READ` and `TEST_PLANT_V1BETA1_READ` are branches of the
+  case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes screenshots.
 - `cluster-resource-sets.tests.ts` is the session of the ClusterResourceSets
   (SPEC-0014, "Tests", "In Freelens", 1, 2, 4), which `pnpm test:integration`
   leaves out and `pnpm test:integration:cluster-resource-sets` runs, through
@@ -3497,11 +3555,12 @@ logged by either process:
   theme of both frames, which it checks
   when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
   place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
-  the places, twenty-six with the page and the details of the Machines of
+  the places, thirty with the page and the details of the Machines of
   SPEC-0008, of the MachineDeployments and of the MachineSets of SPEC-0009, of
   the MachinePools of SPEC-0010, of the control planes of SPEC-0011, of the
   ClusterClasses of SPEC-0012, of the health checks and of the drain rules of
-  SPEC-0013, of the ClusterResourceSets of SPEC-0014 and of
+  SPEC-0013, of the ClusterResourceSets of SPEC-0014, of the IP addresses and of
+  the runtime extensions of SPEC-0015 and of
   the providers of SPEC-0016, in two laps, those before the place
   `SECOND_LAP_FROM` of the catalog sharing 900 seconds and the others 950, each
   lap on an apply of the fixtures of its own: between the two a case of the
@@ -3562,7 +3621,14 @@ logged by either process:
   pages with every state and under the chip of a Cluster; the details of checks
   of `health-check-states`, `paused`, `provisioning` and `remediation` and of
   each rule; the panel of an object of each kind; a check as a node of the tree;
-  and the page of the Machines under each of the two filters of P8. It
+  and the page of the Machines under each of the two filters of P8. The
+  entries of the IP addresses and of the runtime extensions
+  (`IP_ADDRESSES_ENTRIES` and `RUNTIME_EXTENSIONS_ENTRIES`; SPEC-0015) are the two
+  pages with their objects and with a search that matches nothing, the first also
+  with none and under the chip of a Cluster; the details of the claims
+  `exhausted` and `fulfilled`, of the address `other`, of `not-discovered` and of
+  `discovered`, of what is not found and of an address that names none; and a
+  panel in the details of the host for each of the three kinds. It
   records every problem and fails the case at its end, and checks last that the
   frames sent no request but a GET, to any
   group, but `POST /api/metrics` (`writesOfAnyGroup` of `tree-checks.ts`), and
@@ -3672,7 +3738,8 @@ kubeconfig of the scripts for that cluster alone:
   namespace and its controller Available; and the details of
   `infrastructure-docker` with the plan and with the Deployments, the entry of
   the inventory and the Clusters that kubectl lists; each side read again until
-  they agree. It writes nothing, and
+  they agree. It also opens the pages of the IP addresses and of the runtime
+  extensions, each in its Empty state there (SPEC-0015). It writes nothing, and
   checks last that the frame sent no write, which `TEST_PLANT_WRITE` shows
   failing.
 - `pre-review-real.tests.ts` is the walk of the pass before a milestone review
@@ -3901,6 +3968,8 @@ another, `timeout 600`, an estimate until a run in CI measures it, the session
 of the ClusterClasses, in another, `timeout 600`, the restricted session, in
 another, `timeout 1380`, the session of the events, in another, `timeout 600`,
 that of the providers, in another, `timeout 420`, an estimate too, that of the
+IP addresses and of the runtime extensions, in another after an apply of the set
+`ip-addresses` alone, `timeout 480`, an estimate too, that of the
 ClusterResourceSets, in another, `timeout 300`, which took 17 seconds in CI with
 the cases of the list alone, that of the health checks and of the drain rules,
 in another, `timeout 600`, an estimate until a run in CI measures it, and the
@@ -4107,6 +4176,12 @@ health checks and of the drain rules, one module for the two kinds, is shared by
 their session, which decides with `health-checks-checks.ts` and expects what
 `health-check-expectations.ts` writes by hand (SPEC-0013, P14), by the
 restricted session, by that of the real project and by the walk.
+`ip-address-expectations.ts` and `extension-config-expectations.ts` hold what the
+session of the IP addresses and of the runtime extensions expects, and
+`ip-addresses-checks.ts` decides of what it reads. The readers of its pages,
+`ip-addresses-page.ts` and `runtime-extensions-page.ts`, over `list-page.ts`, are
+shared with the restricted session, the session of the providers on the real
+project and the walk, and the first with the session of the events.
 `provider-objects.ts` makes the objects of the session of the providers,
 `provider-expectations.ts` what it expects of them, with the list of the
 providers of the definitions that the sessions of the overview and of the
@@ -4263,10 +4338,15 @@ the same apply, in this order. The session of the events,
 `pnpm test:integration:events`, needs the cluster of the definitions and no
 fixtures, and makes and deletes `freelens-capi-events`, through the scripts;
 that of the providers, `pnpm test:integration:providers`, needs the fixtures of
-every state, of any age, and makes and deletes `freelens-capi-providers`; so
-does that of the ClusterResourceSets,
-`pnpm test:integration:cluster-resource-sets`, with
-`freelens-capi-add-on-states`. That of the health checks and of the drain rules,
+every state, of any age, and makes and deletes `freelens-capi-providers`; that
+of the IP addresses and of the runtime extensions,
+`pnpm test:integration:ip-addresses`, needs the fixtures of every state and the
+set `ip-addresses` applied again less than seven minutes before,
+`pnpm e2e:fixtures:up ip-addresses`, and writes nothing;
+that of the ClusterResourceSets,
+`pnpm test:integration:cluster-resource-sets`, needs those of every state too,
+and makes and deletes `freelens-capi-add-on-states`. That of the health checks
+and of the drain rules,
 `pnpm test:integration:health-checks`, needs the fixtures of every state, of any
 age, and the cluster with no Cluster API for one of its cases, and writes
 nothing. The

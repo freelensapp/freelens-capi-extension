@@ -23,14 +23,13 @@
 // and the page of the Clusters under the chip of a class, which that of its sessions adds (SPEC-0012, "The pass of
 // SPEC-0007"), those of the page of the providers of SPEC-0016 and of its details, which that of its sessions adds, and
 // those of the page of the ClusterResourceSets of SPEC-0014, its details, its panel and its node of the tree, which the
-// pull request of its details adds (SPEC-0014, "Pull requests", 3), and those of the pages of the health checks and of
-// the drain rules of SPEC-0013, their details, their panels, the node of a check in the tree and the page of the
-// Machines under the chip of each kind, which that of their sessions adds (SPEC-0013, "In Freelens, on the definitions
-// and the fixtures"). A view that no entry opens yet is listed as pending, with the pull request that brings it
-// (`PENDING_VIEWS`): the page of the IP addresses and that of the runtime extensions of SPEC-0015, the entry of the
-// sidebar of each, and the panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details
-// of the host, until the pull request of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to
-// `main` before this part, its entries on the cluster of the
+// pull request of its details adds (SPEC-0014, "Pull requests", 3), those of the pages of the health checks and of the
+// drain rules of SPEC-0013, their details, their panels, the node of a check in the tree and the page of the Machines
+// under the chip of each kind, which that of their sessions adds (SPEC-0013, "In Freelens, on the definitions and the
+// fixtures"), and those of the pages of the IP addresses and of the runtime extensions of SPEC-0015, their details and
+// the panels of their three kinds, which that of their sessions adds (SPEC-0015, "Pull requests", 5). A view that no
+// entry opens yet is listed as pending, with the pull request that brings it (`PENDING_VIEWS`): none is. None
+// of M1 is: the page of the overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the
 // definitions with the pull request of its sessions, which landed after it, and its entries on the demo cluster, the
 // page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
@@ -66,7 +65,11 @@ export type Place =
   | "providers"
   | "provider-details"
   | "cluster-resource-sets"
-  | "cluster-resource-set-details";
+  | "cluster-resource-set-details"
+  | "ip-addresses"
+  | "ip-address-details"
+  | "runtime-extensions"
+  | "extension-config-details";
 
 // The cluster that an entry is opened on: the demo cluster of `pnpm demo:up`, or the cluster of the definitions with
 // the fixtures of every state (P7).
@@ -206,6 +209,10 @@ export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
   ["sidebar-demo-providers.png", "providers-demo.png"],
   // The page of the ClusterResourceSets in `default` as its entry of the sidebar opens it (SPEC-0014, P1).
   ["sidebar-demo-cluster-resource-sets.png", "cluster-resource-sets-demo.png"],
+  // The page of the IP addresses and that of the runtime extensions, each as its entry of the sidebar opens it
+  // (SPEC-0015, "Two pages").
+  ["sidebar-demo-ip-addresses.png", "ip-addresses-demo.png"],
+  ["sidebar-demo-runtime-extensions.png", "runtime-extensions-demo.png"],
 ];
 
 // Whether two files of the screenshots of a theme are of entries that show one view by design (P12, P14).
@@ -239,14 +246,16 @@ export const POOL_NODE_COUNT = '[data-testid="capi-machine-pool-node-count"]';
 // and the object whose details are open (SPEC-0013, P1); the page of the providers, with the manifest label of the
 // provider whose details are open
 // (SPEC-0016, P12); the page of the ClusterResourceSets, with the Cluster of its filter and the set whose details are
-// open (SPEC-0014, P3); or the list of the host for the Clusters, for the Machines, for the MachineDeployments, for the
-// MachineSets, for the MachinePools, for the KubeadmControlPlanes, for the ClusterClasses, for the MachineHealthChecks,
-// for the MachineDrainRules or for the ClusterResourceSets, with the details of the host of an object of the kind,
-// `<namespace>/<name>`, where the panel of
-// the extension opens (P7). A parameter is written as the address holds it. The details of a Machine, of a
-// MachineDeployment, of a MachineSet, of a MachinePool, of a control plane or of a health check of the demo, whose
-// names are random, are named by a step, `machineOf`, `replicasOf`, `machinePoolOf`, `controlPlaneOf` or
-// `healthCheckOf`, and not by the way.
+// open (SPEC-0014, P3); the page of the IP addresses, with the Cluster of its filter and the claim whose details are
+// open, or the address, `address/<namespace>/<name>`, and that of the runtime extensions, with the name of the
+// ExtensionConfig whose details are open (SPEC-0015, "Two pages"); or the list of the host for the Clusters, for the
+// Machines, for the MachineDeployments, for the MachineSets, for the MachinePools, for the KubeadmControlPlanes, for the
+// ClusterClasses, for the MachineHealthChecks, for the MachineDrainRules, for the ClusterResourceSets, for the
+// IPAddressClaims, for the IPAddresses or for the ExtensionConfigs, with the details of the host of an object of the
+// kind, `<namespace>/<name>`, or the name alone for a kind with no namespace, where the panel of the extension opens
+// (P7). A parameter is written as the address holds it. The details of a Machine, of a MachineDeployment, of a
+// MachineSet, of a MachinePool, of a control plane or of a health check of the demo, whose names are random, are named by
+// a step, `machineOf`, `replicasOf`, `machinePoolOf`, `controlPlaneOf` or `healthCheckOf`, and not by the way.
 export type Way =
   | { readonly page: "clusters"; readonly details?: string; readonly class?: string }
   | { readonly page: "cluster-tree"; readonly cluster?: string; readonly details?: string }
@@ -274,6 +283,8 @@ export type Way =
     }
   | { readonly page: "providers"; readonly details?: string }
   | { readonly page: "cluster-resource-sets"; readonly cluster?: string; readonly details?: string }
+  | { readonly page: "ip-addresses"; readonly cluster?: string; readonly details?: string }
+  | { readonly page: "runtime-extensions"; readonly details?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string }
   | { readonly hostList: "machines.cluster.x-k8s.io"; readonly details?: string }
   | {
@@ -287,7 +298,12 @@ export type Way =
       readonly hostList: "machinehealthchecks.cluster.x-k8s.io" | "machinedrainrules.cluster.x-k8s.io";
       readonly details: string;
     }
-  | { readonly hostList: "clusterresourcesets.addons.cluster.x-k8s.io"; readonly details: string };
+  | { readonly hostList: "clusterresourcesets.addons.cluster.x-k8s.io"; readonly details: string }
+  | {
+      readonly hostList: "ipaddressclaims.ipam.cluster.x-k8s.io" | "ipaddresses.ipam.cluster.x-k8s.io";
+      readonly details: string;
+    }
+  | { readonly hostList: "extensionconfigs.runtime.cluster.x-k8s.io"; readonly details: string };
 
 // The role of a Machine as the column Role of the page of the Machines writes it (SPEC-0008, "The list").
 export type MachineRole = "Control plane" | "Worker";
@@ -705,10 +721,65 @@ export const CLUSTER_RESOURCE_SETS_COLUMN_IDS = [
   "age",
 ] as const;
 
+// The titles of the columns of the page of the IP addresses, in their order, as its session reads them (SPEC-0015, P1;
+// `IP_ADDRESS_COLUMNS` of `integration/__tests__/ip-addresses-page.ts`, which a unit case compares).
+export const IP_ADDRESSES_COLUMNS = [
+  "Name",
+  "Namespace",
+  "Cluster",
+  "Machine",
+  "Pool",
+  "Address",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+// The ids of the heads of the columns of the page of the IP addresses, whose cells the rule of the empty cells reads:
+// every column, never the cell of the menu, as on the page of the Machines (P10).
+export const IP_ADDRESSES_COLUMN_IDS = [
+  "name",
+  "namespace",
+  "cluster",
+  "machine",
+  "pool",
+  "address",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
+// Those of the page of the runtime extensions (SPEC-0015, P10; `EXTENSION_CONFIG_COLUMNS` of
+// `integration/__tests__/runtime-extensions-page.ts`), whose kind has no namespace.
+export const RUNTIME_EXTENSIONS_COLUMNS = [
+  "Name",
+  "Endpoint",
+  "Handlers",
+  "Namespaces",
+  "Activity",
+  "Condition",
+  "Status",
+  "Age",
+] as const;
+
+export const RUNTIME_EXTENSIONS_COLUMN_IDS = [
+  "name",
+  "endpoint",
+  "handlers",
+  "namespaces",
+  "activity",
+  "condition",
+  "status",
+  "age",
+] as const;
+
 // The registrations of M1 (R7), those of the Machines of SPEC-0008, those of the MachineDeployments and of the
 // MachineSets of SPEC-0009, those of the MachinePools of SPEC-0010, those of the control planes of SPEC-0011, those of
 // the ClusterClasses of SPEC-0012, those of the health checks and of the drain rules of SPEC-0013, those of the
-// providers of SPEC-0016 and those of the ClusterResourceSets of SPEC-0014, as the entries name them.
+// providers of SPEC-0016, those of the ClusterResourceSets of SPEC-0014 and those of the IP addresses and of the runtime
+// extensions of SPEC-0015, as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
 const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
@@ -771,6 +842,24 @@ const CLUSTER_RESOURCE_SET_PANEL: ViewRef = {
   field: "kubeObjectDetailItems",
   kind: "ClusterResourceSet",
   apiVersions: ["addons.cluster.x-k8s.io/v1beta2"],
+};
+
+const IP_ADDRESSES_PAGE: ViewRef = { field: "clusterPages", id: "ip-addresses" };
+const IP_ADDRESS_CLAIM_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "IPAddressClaim",
+  apiVersions: ["ipam.cluster.x-k8s.io/v1beta2"],
+};
+const IP_ADDRESS_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "IPAddress",
+  apiVersions: ["ipam.cluster.x-k8s.io/v1beta2"],
+};
+const RUNTIME_EXTENSIONS_PAGE: ViewRef = { field: "clusterPages", id: "runtime-extensions" };
+const EXTENSION_CONFIG_PANEL: ViewRef = {
+  field: "kubeObjectDetailItems",
+  kind: "ExtensionConfig",
+  apiVersions: ["runtime.cluster.x-k8s.io/v1beta2"],
 };
 
 // The address of the Cluster of a state, `<namespace>/<name>`: each state is a namespace of the same name as its
@@ -1042,6 +1131,33 @@ export const BOOTSTRAP_NODES = {
   "kubeadmconfig-waiting": { kind: "KubeadmConfig", name: "freelens-capi-bootstrap-content-worker-1" },
   kubeadmconfigtemplate: { kind: "KubeadmConfigTemplate", name: "bootstrap-content-worker" },
 } as const;
+
+// The state of the fixtures that holds the IPAddressClaims, the IPAddresses and the pools of SPEC-0015 (P15), with which
+// the seven ExtensionConfigs are applied.
+export const IP_ADDRESSES_STATE = "ip-addresses";
+
+// The claims and the address of that state whose details the walk opens over the page of the IP addresses: the claim
+// that SPEC-0015 names ("In Freelens, and with the real project"), one with its address, whose references the walk
+// follows, and the address of no claim that the notice of the page names, whose references it follows too. The names are
+// those of the files of the set: a unit case finds each there.
+export const WALKED_IP_ADDRESSES = {
+  exhausted: { kind: "IPAddressClaim", name: "exhausted" },
+  fulfilled: { kind: "IPAddressClaim", name: "fulfilled" },
+  other: { kind: "IPAddress", name: "other" },
+} as const;
+
+// The value of the parameter of the details of a claim, `<namespace>/<name>`, or of an address,
+// `address/<namespace>/<name>`, of `WALKED_IP_ADDRESSES` (SPEC-0015, "Two pages").
+export function ipAddressDetailsOf(which: keyof typeof WALKED_IP_ADDRESSES): string {
+  const { kind, name } = WALKED_IP_ADDRESSES[which];
+  const address = `${clusterAddressOf(IP_ADDRESSES_STATE).split("/")[0]}/${name}`;
+
+  return kind === "IPAddress" ? `address/${address}` : address;
+}
+
+// The ExtensionConfigs whose details the walk opens: that whose last discovery failed, which SPEC-0015 names, and that
+// whose handler a ClusterClass names, whose references the walk follows. Their kind has no namespace.
+export const WALKED_EXTENSION_CONFIGS = ["not-discovered", "discovered"] as const;
 
 // The states whose Cluster the walk opens for the section Topology of its details, a part of their entry: that of
 // `upgrading`, and those of the sets of P15 (SPEC-0012, "The pass of SPEC-0007"). The Clusters of other states have a
@@ -1606,7 +1722,8 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
 
 // The rules of the list of the page of the Machines, of that of the MachineDeployments, of that of the MachineSets, of
 // that of the MachinePools, of that of the control planes, of that of the ClusterClasses, of that of the
-// ClusterResourceSets, and of that of the Clusters under the chip of a class: those of the list of the page of the
+// ClusterResourceSets, of those of the IP addresses and of the runtime extensions, and of that of the Clusters
+// under the chip of a class: those of the list of the page of the
 // Clusters but the resize of a column, which runs on one entry of the page of the Clusters alone (P10).
 const MACHINE_LIST_RULES: readonly Rule[] = [
   "nested-links",
@@ -3168,6 +3285,280 @@ export const CLUSTER_RESOURCE_SETS_ENTRIES: readonly Entry[] = [
   bootstrapNodeDetails("kubeadmconfigtemplate"),
 ];
 
+// The rules of the details of an IPAddressClaim, of an IPAddress or of an ExtensionConfig, over the page or in the panel,
+// as those of the details of a Machine; the references are followed where the entry says so, since the one state that
+// holds these objects is none of those of `REFERENCE_STATES`.
+function ipamDetailsRules(references: boolean): readonly Rule[] {
+  return [...(references ? (["references"] as const) : []), ...machineDetailsRules(IP_ADDRESSES_STATE)];
+}
+
+// The sections of the details of a claim, and those of an address, which has no Status unless it is being deleted
+// (SPEC-0015, P7).
+const IP_ADDRESS_CLAIM_PARTS: readonly Part[] = [
+  { testId: "capi-details-section-status" },
+  { testId: "capi-ip-address-claim-section-place" },
+  { testId: "capi-ip-address-claim-section-pool" },
+  { testId: "capi-ip-address-claim-section-address" },
+];
+const IP_ADDRESS_PARTS: readonly Part[] = [
+  { testId: "capi-ip-address-section-place" },
+  { testId: "capi-ip-address-section-address" },
+];
+
+// The details of a claim or of an address that the walk opens, over the page of the IP addresses with no filter by a
+// Cluster, the namespace of its state alone in the filter of the host: the title of the one drawer of the page, which
+// names the kind, its sections and the events (SPEC-0017, P1), each found once.
+function ipAddressDetails(which: keyof typeof WALKED_IP_ADDRESSES, references: boolean): Entry {
+  const { kind, name } = WALKED_IP_ADDRESSES[which];
+
+  return {
+    view: IP_ADDRESSES_PAGE,
+    place: "ip-address-details",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { page: "ip-addresses", details: ipAddressDetailsOf(which) },
+    namespaces: "of-state",
+    steps: [],
+    parts: [
+      { text: `${kind}: ${name}` },
+      ...(kind === "IPAddress" ? IP_ADDRESS_PARTS : IP_ADDRESS_CLAIM_PARTS),
+      EVENTS_SECTION,
+    ],
+    rules: ipamDetailsRules(references),
+    window: true,
+    expects: [],
+    shots: [{ part: which, widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+const MISSING_IP_ADDRESS_CLAIM = "freelens-capi-healthy/pre-review-not-found";
+
+// The entries of the page of the IP addresses of SPEC-0015 on the cluster of the definitions, which the pull request of
+// its sessions adds (SPEC-0015, "Pull requests", 5), in the order of those of the ClusterResourceSets and for the same
+// reasons: the page with no claim, its words those of the page (`capi-ip-addresses-empty`), in a namespace with no
+// Cluster; the search of the page that matches nothing; the page with every claim of every state, under the notice of
+// the addresses with no claim (P9); the page under the chip of the Cluster of `ip-addresses`, as the details of a
+// Cluster open it; the details of a claim not found and of an address that names none; the details of
+// `WALKED_IP_ADDRESSES`; and the panels of a claim and of an address in the details of the host, whose references their
+// details over the page have followed. No rule reads the tone of a mark as one word or another, so that a claim that
+// waits, whose tone changes ten minutes after its creation when it names no Cluster, is read the same before and after.
+export const IP_ADDRESSES_ENTRIES: readonly Entry[] = [
+  {
+    view: IP_ADDRESSES_PAGE,
+    place: "ip-addresses",
+    state: "empty",
+    cluster: "definitions",
+    way: { page: "ip-addresses" },
+    namespaces: "with-no-cluster",
+    steps: [],
+    parts: [{ columns: IP_ADDRESSES_COLUMNS }, { testId: "capi-ip-addresses-empty" }],
+    // No `a` and no `button`: no row, no notice and no filter.
+    rules: ["overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: IP_ADDRESSES_PAGE,
+    place: "ip-addresses",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "ip-addresses" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ columns: IP_ADDRESSES_COLUMNS }],
+    // The links of the host for the filter of the search, as on the page of the Machines.
+    rules: ["empty-state", "nested-links", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: IP_ADDRESSES_PAGE,
+    place: "ip-addresses",
+    state: "every-state",
+    cluster: "definitions",
+    way: { page: "ip-addresses" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ testId: "capi-unclaimed-addresses" }, { columns: IP_ADDRESSES_COLUMNS }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  {
+    view: IP_ADDRESSES_PAGE,
+    place: "ip-addresses",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { page: "ip-addresses", cluster: clusterAddressOf(IP_ADDRESSES_STATE) },
+    namespaces: "of-state",
+    steps: [],
+    parts: [{ columns: IP_ADDRESSES_COLUMNS }, { testId: "capi-ip-addresses-cluster-chip" }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ part: "filter", widths: BASE_WIDTH }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  notHappy(
+    IP_ADDRESSES_PAGE,
+    "ip-address-details",
+    "not-found",
+    { page: "ip-addresses", details: MISSING_IP_ADDRESS_CLAIM },
+    [{ text: "IPAddressClaim: pre-review-not-found" }, { testId: "capi-details-not-found" }],
+    false,
+  ),
+  notHappy(
+    IP_ADDRESSES_PAGE,
+    "ip-address-details",
+    "address-with-no-claim",
+    { page: "ip-addresses", details: "pre-review" },
+    [{ testId: "capi-details-invalid" }],
+    false,
+  ),
+  ipAddressDetails("exhausted", false),
+  ipAddressDetails("fulfilled", true),
+  ipAddressDetails("other", true),
+  {
+    view: IP_ADDRESS_CLAIM_PANEL,
+    place: "host-details",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { hostList: "ipaddressclaims.ipam.cluster.x-k8s.io", details: ipAddressDetailsOf("fulfilled") },
+    namespaces: "of-state",
+    steps: [],
+    parts: IP_ADDRESS_CLAIM_PARTS,
+    rules: ipamDetailsRules(false),
+    window: true,
+    expects: [],
+    shots: [{ part: "ip-address-claim", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  // The address of the claim, which has its name.
+  {
+    view: IP_ADDRESS_PANEL,
+    place: "host-details",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { hostList: "ipaddresses.ipam.cluster.x-k8s.io", details: ipAddressDetailsOf("fulfilled") },
+    namespaces: "of-state",
+    steps: [],
+    parts: IP_ADDRESS_PARTS,
+    rules: ipamDetailsRules(false),
+    window: true,
+    expects: [],
+    shots: [{ part: "ip-address", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+];
+
+// The sections of the details of an ExtensionConfig that are there for each, over the page and in the panel (SPEC-0015,
+// P11).
+const EXTENSION_CONFIG_PARTS: readonly Part[] = [
+  { testId: "capi-details-section-status" },
+  { testId: "capi-extension-config-section-endpoint" },
+  { testId: "capi-extension-config-section-handlers" },
+  { testId: "capi-extension-config-section-namespaces" },
+];
+
+// The details of an ExtensionConfig that the walk opens, by its name. The namespaces of every state are in the filter of
+// the host, since the kind has none and the classes of its upgrade plan are read in those of the filter.
+function extensionConfigDetails(name: (typeof WALKED_EXTENSION_CONFIGS)[number], references: boolean): Entry {
+  return {
+    view: RUNTIME_EXTENSIONS_PAGE,
+    place: "extension-config-details",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { page: "runtime-extensions", details: name },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ text: `ExtensionConfig: ${name}` }, ...EXTENSION_CONFIG_PARTS, EVENTS_SECTION],
+    rules: ipamDetailsRules(references),
+    window: true,
+    expects: [],
+    shots: [{ part: name, widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  };
+}
+
+// The entries of the page of the runtime extensions of SPEC-0015 on the cluster of the definitions, with those of the page
+// of the IP addresses: the seven ExtensionConfigs, which `ip-addresses` brings and which no namespace of the filter
+// leaves out, so that the page is opened once and is none of `EVERY_STATE_PLACES`; the search that matches nothing; the
+// details of one not found and of an address that names none; the details of `WALKED_EXTENSION_CONFIGS`; and the panel
+// in the details of the host. The page with no ExtensionConfig is that of the demo cluster.
+export const RUNTIME_EXTENSIONS_ENTRIES: readonly Entry[] = [
+  {
+    view: RUNTIME_EXTENSIONS_PAGE,
+    place: "runtime-extensions",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { page: "runtime-extensions" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [{ columns: RUNTIME_EXTENSIONS_COLUMNS }],
+    rules: MACHINE_LIST_RULES,
+    window: true,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+  },
+  {
+    view: RUNTIME_EXTENSIONS_PAGE,
+    place: "runtime-extensions",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "runtime-extensions" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ columns: RUNTIME_EXTENSIONS_COLUMNS }],
+    // The links of the host for the filter of the search, as on the page of the Machines.
+    rules: ["empty-state", "nested-links", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  notHappy(
+    RUNTIME_EXTENSIONS_PAGE,
+    "extension-config-details",
+    "not-found",
+    { page: "runtime-extensions", details: "pre-review-not-found" },
+    [{ text: "ExtensionConfig: pre-review-not-found" }, { testId: "capi-details-not-found" }],
+    false,
+  ),
+  notHappy(
+    RUNTIME_EXTENSIONS_PAGE,
+    "extension-config-details",
+    "address-with-no-extension",
+    { page: "runtime-extensions", details: "pre-review/no-extension" },
+    [{ testId: "capi-details-invalid" }],
+    false,
+  ),
+  extensionConfigDetails("not-discovered", false),
+  extensionConfigDetails("discovered", true),
+  {
+    view: EXTENSION_CONFIG_PANEL,
+    place: "host-details",
+    state: IP_ADDRESSES_STATE,
+    cluster: "definitions",
+    way: { hostList: "extensionconfigs.runtime.cluster.x-k8s.io", details: "discovered" },
+    namespaces: "every-state",
+    steps: [],
+    parts: EXTENSION_CONFIG_PARTS,
+    rules: ipamDetailsRules(false),
+    window: true,
+    expects: [],
+    shots: [{ part: "extension-config", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+];
+
 // The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
 // (P7; TRY-IT.md).
 export const DEMO_NAMESPACE = "default";
@@ -3958,9 +4349,68 @@ export const CLUSTER_RESOURCE_SETS_DEMO_ENTRIES: readonly Entry[] = [
   }),
 ];
 
+// The entries of the pages of the IP addresses and of the runtime extensions of SPEC-0015 on the demo cluster (P7), which
+// the pull request of their sessions adds: the entry of the sidebar of each, its parent expanded, opened here alone as
+// that of the other pages is, and the page, which says that it is empty: the demo runs no IPAM provider, and the gate of
+// the runtime extensions is off there (SPEC-0015, "In Freelens, and with the real project"). A page with no row draws no
+// control, so the keyboard path has nothing to read there.
+function emptyDemoEntries(of: {
+  readonly page: "ip-addresses" | "runtime-extensions";
+  readonly view: ViewRef;
+  readonly title: string;
+  readonly columns: readonly string[];
+  readonly walkthrough: string;
+}): readonly Entry[] {
+  return [
+    demo({
+      view: { field: "clusterPageMenus", id: of.page, parentId: "cluster-api" },
+      place: "sidebar",
+      state: "demo",
+      way: { page: of.page },
+      namespaces: "demo",
+      steps: [{ expandParent: true }],
+      parts: [{ text: of.title }],
+      rules: [],
+      shots: [{ part: of.page, widths: BASE_WIDTH }],
+      judgment: [],
+      walkthrough: `${of.walkthrough} 1`,
+    }),
+    demo({
+      view: of.view,
+      place: of.page,
+      state: "demo",
+      way: { page: of.page },
+      namespaces: "demo",
+      steps: [],
+      parts: [{ columns: of.columns }, { testId: `capi-${of.page}-empty` }],
+      rules: ["overlap"],
+      shots: [{ widths: PAGE_WIDTHS }],
+      judgment: [WORDS],
+      walkthrough: `${of.walkthrough} 2`,
+    }),
+  ];
+}
+
+export const IP_ADDRESSES_DEMO_ENTRIES: readonly Entry[] = emptyDemoEntries({
+  page: "ip-addresses",
+  view: IP_ADDRESSES_PAGE,
+  title: "IP Addresses",
+  columns: IP_ADDRESSES_COLUMNS,
+  walkthrough: "Walk through the IP addresses",
+});
+
+export const RUNTIME_EXTENSIONS_DEMO_ENTRIES: readonly Entry[] = emptyDemoEntries({
+  page: "runtime-extensions",
+  view: RUNTIME_EXTENSIONS_PAGE,
+  title: "Runtime Extensions",
+  columns: RUNTIME_EXTENSIONS_COLUMNS,
+  walkthrough: "Walk through the runtime extensions",
+});
+
 // Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the
 // MachineDeployments, the MachineSets, the MachinePools, the control planes, the ClusterClasses, the health checks, the
-// drain rules, the providers and the ClusterResourceSets among them, then those of the demo cluster (P7).
+// drain rules, the providers, the ClusterResourceSets, the IP addresses and the runtime extensions among them, then those
+// of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
@@ -3974,6 +4424,8 @@ export const CATALOG: readonly Entry[] = [
   ...DRAIN_RULES_ENTRIES,
   ...PROVIDERS_ENTRIES,
   ...CLUSTER_RESOURCE_SETS_ENTRIES,
+  ...IP_ADDRESSES_ENTRIES,
+  ...RUNTIME_EXTENSIONS_ENTRIES,
   ...DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
   ...MACHINE_DEPLOYMENTS_DEMO_ENTRIES,
@@ -3984,14 +4436,16 @@ export const CATALOG: readonly Entry[] = [
   ...HEALTH_CHECKS_DEMO_ENTRIES,
   ...PROVIDERS_DEMO_ENTRIES,
   ...CLUSTER_RESOURCE_SETS_DEMO_ENTRIES,
+  ...IP_ADDRESSES_DEMO_ENTRIES,
+  ...RUNTIME_EXTENSIONS_DEMO_ENTRIES,
 ];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, that of the Machines, that of the
 // MachineDeployments, that of the MachineSets, that of the MachinePools, that of the control planes, that of the
-// ClusterClasses, that of the health checks, that of the drain rules and that of the ClusterResourceSets, each through
-// its one entry `every-state`, the details of a Cluster and the tree (P5, P7). Not the page of the providers, whose
-// rows are the providers of the cluster and no
-// object of a state.
+// ClusterClasses, that of the health checks, that of the drain rules, that of the ClusterResourceSets and that of the IP
+// addresses, each through its one entry `every-state`, the details of a Cluster and the tree (P5, P7). Not the page of
+// the providers, whose rows are the providers of the cluster and no object of a state, nor that of the runtime
+// extensions, whose kind has no namespace.
 export const EVERY_STATE_PLACES: readonly Place[] = [
   "clusters",
   "cluster-details",
@@ -4005,6 +4459,7 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
   "machine-health-checks",
   "machine-drain-rules",
   "cluster-resource-sets",
+  "ip-addresses",
 ];
 
 // The seconds that an entry of each place of the walk on the cluster of the definitions takes at most: what the place
@@ -4015,25 +4470,26 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // their details 10.4 for 13, and the page of the ClusterClasses 20.7 for 3 and their details 14.5 for 12 (SPEC-0012,
 // "Notes and deviations"). The page of the Clusters took 29.7 for 5 there, less for each than the 28 for 3 of a run
 // before it, whose three were not those of a chip: 6.6 holds those 28 and a second and a half for each of the other
-// two. What SPEC-0009, SPEC-0011 and SPEC-0016 add are estimates, until a full run in CI measures them ("Notes and
-// deviations" of each). The page of the Machines has two entries more, 5 seconds for each: that under the chip of a
+// two. The page of the Machines has two entries more, 5 seconds for each: that under the chip of a
 // MachineDeployment, which draws three rows, and that under the chip of a control plane, which draws one; and the
 // panel, which took 61.4 seconds for 7, has three more, those of a MachineDeployment, of a MachineSet and of a
 // KubeadmControlPlane, each with its references to follow, 10 for each, what an entry of it took in a run before with
-// 5. The four places of the pages of the MachineDeployments and of the MachineSets take what those of the MachinePools
-// do, whose views are built the same way, and more: for each page, since its entry with every state scrolls through
-// about 40 rows at three widths and not through a dozen, and for the details, two of which follow their references. The
-// page of the control planes takes what that of the ClusterClasses does, and their details, whose references the walk
-// follows on `healthy` and on `deleting`, what those of a Machine do, which it follows on the same two states. The page
-// of the providers takes what that of the ClusterClasses does, which draws more rows, and their details what those of a
-// Cluster do. The page of the ClusterResourceSets and their details take what those of the ClusterClasses do, whose
-// page has one column more and whose details have more sections, and their panel and their node in the tree what the
-// other entries of the panel and of the details of a node do, estimates too (SPEC-0014, "Notes and deviations"). The
-// four nodes of the bootstrap kinds count as the other details of a node, 2.2 seconds each, where the 15 that the full
-// run of the evening of 27 December 2026 opened took 1.9: a tree of 20 rows and one drawer. The two pages of SPEC-0013
-// and their details take what those of the ClusterResourceSets do, estimates until a full run in CI measures them, and
-// their entries of the panel, of the tree and of the Machines what the others of those places do (SPEC-0013, "Notes and
-// deviations").
+// 5. The ten places of the MachineDeployments, of the MachineSets, of the control planes, of the providers and of the
+// ClusterResourceSets are measured by a full run in CI of 27 December 2026, which was a quick one: the twelve places
+// that had their seconds before took 0.68 of them there, so each of the ten has what an entry of it took divided by
+// 0.68, rounded up. The page of the MachineDeployments took 19.0 seconds for 4 entries and their details 25.5 for 14,
+// the page of the MachineSets 26.6 for 4 and their details 3.4 for 6, the page of the control planes 21.3 for 4 and
+// their details 24.8 for 12, the page of the providers 2.5 for 2 and their details 0.6 for 2, and the page of the
+// ClusterResourceSets 8.2 for 4 and their details 4.1 for 5. The four nodes of the bootstrap kinds count as the other
+// details of a node, 2.2 seconds each, where the 15 that the full run of the evening of 27 December 2026 opened took
+// 1.9: a tree of 20 rows and one drawer. The four places of SPEC-0015 are estimates, until a full
+// run in CI measures them ("Notes and deviations"): the page of the IP addresses takes what that of the
+// MachineDeployments does, whose rows link as much, and their details what those of a MachineDeployment do, two of which
+// follow their references too; the page of the runtime extensions, with seven rows, and their details, one of which
+// follows its references, what those of the ClusterResourceSets do, and more for the details. The four places of SPEC-0013
+// are estimates too, the page of each kind at what that of the ClusterClasses takes and their details at what those of a
+// ClusterClass do, and their entries of the panel, of the tree and of the Machines what the others of those places do
+// (SPEC-0013, "Notes and deviations").
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,
@@ -4044,23 +4500,27 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
   machines: 12,
   "machine-details": 3.2,
   "machine-deployments": 7,
-  "machine-deployment-details": 1.2,
-  "machine-sets": 7,
-  "machine-set-details": 1.2,
+  "machine-deployment-details": 2.7,
+  "machine-sets": 9.8,
+  "machine-set-details": 0.9,
   "machine-pools": 4.7,
   "machine-pool-details": 0.9,
-  "control-planes": 6.9,
-  "control-plane-details": 3.2,
+  "control-planes": 7.9,
+  "control-plane-details": 3.1,
   "cluster-classes": 6.9,
   "cluster-class-details": 1.3,
   "machine-health-checks": 6.9,
   "machine-health-check-details": 1.3,
   "machine-drain-rules": 6.9,
   "machine-drain-rule-details": 1.3,
-  providers: 6.9,
-  "provider-details": 3.4,
-  "cluster-resource-sets": 6.9,
+  providers: 1.9,
+  "provider-details": 0.5,
+  "cluster-resource-sets": 3,
   "cluster-resource-set-details": 1.3,
+  "ip-addresses": 7,
+  "ip-address-details": 2.7,
+  "runtime-extensions": 3,
+  "extension-config-details": 2,
 };
 
 // The place that begins the second lap of the walk on the cluster of the definitions: the places from it on open after
@@ -4143,23 +4603,15 @@ export function placeEnds(
 // of the providers, the fourth of SPEC-0016, for their page and its entry of the sidebar (SPEC-0016, P12), which have
 // no panel, and so does that of the details of the ClusterResourceSets, the third of SPEC-0014, for their page, its
 // entry of the sidebar and their panel in the details of the host, the panel on the cluster of the definitions alone
-// too. The page of the IP addresses and that of the runtime extensions, the entry of the sidebar of each and the panels
-// of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details of the host (SPEC-0015, P7,
-// P11) are pending until the fifth pull request of SPEC-0015, which brings theirs (SPEC-0015, "Pull requests", 2, 3, 4,
-// 5).
+// too, and so do that of the sessions of the health checks and of the drain rules, the fifth of SPEC-0013, for the page of
+// each, the entry of the sidebar of each and the panel of each in the details of the host (SPEC-0013, P1, P6, P10), and
+// that of the sessions of the IP addresses and of the runtime extensions, the fifth of SPEC-0015, for the page of each,
+// the entry of the sidebar of each and the panels of the IPAddressClaims, of the IPAddresses and of the ExtensionConfigs
+// in the details of the host (SPEC-0015, P7, P11), the panels of both on the cluster of the definitions alone too. No view
+// is pending.
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-const SPEC_0015_PENDING = "the fifth pull request of SPEC-0015, the sessions of the two pages";
-
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {
-  "clusterPages ip-addresses": SPEC_0015_PENDING,
-  "clusterPageMenus ip-addresses under cluster-api": SPEC_0015_PENDING,
-  "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,
-  "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,
-  "clusterPages runtime-extensions": SPEC_0015_PENDING,
-  "clusterPageMenus runtime-extensions under cluster-api": SPEC_0015_PENDING,
-  "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2": SPEC_0015_PENDING,
-};
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).

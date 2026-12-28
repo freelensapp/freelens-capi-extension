@@ -24,6 +24,7 @@ import {
   CONTROL_PLANES_COLUMN_IDS,
   DEMO_NAMESPACE,
   entryName,
+  IP_ADDRESSES_COLUMN_IDS,
   MACHINE_DEPLOYMENTS_COLUMN_IDS,
   MACHINE_DRAIN_RULES_COLUMN_IDS,
   MACHINE_HEALTH_CHECKS_COLUMN_IDS,
@@ -34,6 +35,7 @@ import {
   nodeKindOf,
   OVERVIEW_COLUMN_IDS,
   PROVIDERS_COLUMNS,
+  RUNTIME_EXTENSIONS_COLUMN_IDS,
   shotName,
   TREE_COLUMNS,
 } from "../../e2e/scripts/pre-review-catalog.mts";
@@ -116,6 +118,14 @@ import {
   healthChecksAddress,
   openHealthChecksPage,
 } from "./health-checks-page";
+import {
+  IP_ADDRESS_CLAIM_VIEW,
+  IP_ADDRESS_DRAWER,
+  IP_ADDRESS_LIST,
+  IP_ADDRESS_VIEW,
+  IP_ADDRESSES_PAGE,
+  ipAddressesAddress,
+} from "./ip-addresses-page";
 import { writeSearch } from "./list-search";
 import {
   MACHINE_DEPLOYMENT_DRAWER,
@@ -147,6 +157,13 @@ import {
   providersAddress,
   providersCount,
 } from "./providers-page";
+import {
+  EXTENSION_CONFIG_DRAWER,
+  EXTENSION_CONFIG_LIST,
+  EXTENSION_CONFIG_VIEW,
+  RUNTIME_EXTENSIONS_PAGE,
+  runtimeExtensionsAddress,
+} from "./runtime-extensions-page";
 import { settle, shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
@@ -292,9 +309,11 @@ export interface ReadCutCell extends CutCell {
 // carries in `data-capi-control-plane` (SPEC-0011, P9), by that of its ClusterClass, which the page of the
 // ClusterClasses carries in `data-capi-cluster-class` (SPEC-0012, "The list"), by that of its MachineHealthCheck or of
 // its MachineDrainRule, which their pages carry in `data-capi-machine-health-check` and in
-// `data-capi-machine-drain-rule` (SPEC-0013, P2, P9), by that of its ClusterResourceSet, which
-// their page carries in `data-capi-cluster-resource-set` (SPEC-0014, P2), by the label of its provider, which the page
-// of the providers carries in `data-capi-provider` (SPEC-0016, P12), by the name of its Cluster, which the page of the
+// `data-capi-machine-drain-rule` (SPEC-0013, P2, P9), by that of its ClusterResourceSet, which their page carries in
+// `data-capi-cluster-resource-set` (SPEC-0014, P2), by that of its IPAddressClaim and by the name of its
+// ExtensionConfig, which their pages carry in `data-capi-ip-address-claim` and in `data-capi-extension-config`
+// (SPEC-0015, P2, P10), by the label of its provider, which the page of the providers carries in `data-capi-provider`
+// (SPEC-0016, P12), by the name of its Cluster, which the page of the
 // Clusters carries in `data-capi-cluster` (R13), or by its place: a row of the page of the Machines, of the
 // MachineDeployments, of the MachineSets or of the MachinePools is told by its own object first, since several share a
 // Cluster.
@@ -328,6 +347,8 @@ export async function readListRows(list: Locator): Promise<ListRead> {
         row.querySelector("[data-capi-machine-drain-rule]")?.getAttribute("data-capi-machine-drain-rule") ??
         row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
         row.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
+        row.querySelector("[data-capi-ip-address-claim]")?.getAttribute("data-capi-ip-address-claim") ??
+        row.querySelector("[data-capi-extension-config]")?.getAttribute("data-capi-extension-config") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
         (row.id === "" ? `row ${index + 1}` : row.id);
       const boxes: Box[] = [];
@@ -466,6 +487,8 @@ export async function readEveryRow(
       row?.querySelector("[data-capi-machine-drain-rule]")?.getAttribute("data-capi-machine-drain-rule") ??
       row?.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
       row?.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
+      row?.querySelector("[data-capi-ip-address-claim]")?.getAttribute("data-capi-ip-address-claim") ??
+      row?.querySelector("[data-capi-extension-config]")?.getAttribute("data-capi-extension-config") ??
       row?.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
       row?.id ??
       ""
@@ -498,6 +521,8 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
         row.querySelector("[data-capi-machine-drain-rule]")?.getAttribute("data-capi-machine-drain-rule") ??
         row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
         row.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
+        row.querySelector("[data-capi-ip-address-claim]")?.getAttribute("data-capi-ip-address-claim") ??
+        row.querySelector("[data-capi-extension-config]")?.getAttribute("data-capi-extension-config") ??
         row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
         (row.id || `row ${index + 1}`);
 
@@ -695,8 +720,9 @@ export interface ReadMark {
 // Each is told by its row: the Machine of a row of the page of the Machines, the MachineDeployment or the MachineSet of
 // a row of the page of its kind, the MachinePool of a row of the page of the MachinePools, the control plane of a row
 // of the page of the control planes, the ClusterClass of a row of the page of the ClusterClasses, the
-// MachineHealthCheck or the MachineDrainRule of a row of the page of its kind, the
-// ClusterResourceSet of a row of the page of the ClusterResourceSets, the provider of a row of the page of the
+// MachineHealthCheck or the MachineDrainRule of a row of the page of its kind, the ClusterResourceSet of a row of the
+// page of the ClusterResourceSets, the IPAddressClaim of a row of the page of the IP addresses, the ExtensionConfig of a
+// row of the page of the runtime extensions, the provider of a row of the page of the
 // providers, the Cluster of a row of the page of the Clusters, the id of a row of the tree, or the label of a row of
 // the details.
 export async function readMarks(root: Locator): Promise<ReadMark[]> {
@@ -746,6 +772,8 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
             row.querySelector("[data-capi-machine-drain-rule]")?.getAttribute("data-capi-machine-drain-rule") ??
             row.querySelector("[data-capi-provider]")?.getAttribute("data-capi-provider") ??
             row.querySelector("[data-capi-cluster-resource-set]")?.getAttribute("data-capi-cluster-resource-set") ??
+            row.querySelector("[data-capi-ip-address-claim]")?.getAttribute("data-capi-ip-address-claim") ??
+            row.querySelector("[data-capi-extension-config]")?.getAttribute("data-capi-extension-config") ??
             row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
             (row.id ||
               (row.querySelector(":scope > .name")?.textContent ?? "").trim() ||
@@ -939,13 +967,16 @@ export function namespacesOf(entry: Entry, target: Pick<WalkTarget, "everyState"
             : undefined;
   const parts = address?.split("/") ?? [];
   // `<namespace>/<name>`, or the four parts of the address of a control plane or of its template, whose third is its
-  // namespace (SPEC-0011, P7).
+  // namespace (SPEC-0011, P7), or the three of the address of an IPAddress, `address/<namespace>/<name>` (SPEC-0015,
+  // "Two pages"). A name alone is that of an object with no namespace, or names none.
   const namespace =
     parts.length === 4
       ? parts[2]
-      : parts.length > 1
-        ? parts[0]
-        : SET_STATES.find((state) => address === undefined && state.name === entry.state)?.namespace;
+      : parts.length === 3
+        ? parts[1]
+        : parts.length === 2
+          ? parts[0]
+          : SET_STATES.find((state) => address === undefined && state.name === entry.state)?.namespace;
 
   return namespace === undefined ? [...target.everyState] : [namespace];
 }
@@ -963,6 +994,9 @@ const HOST_PANELS: Readonly<Record<Extract<Entry["way"], { hostList: string }>["
   "machinehealthchecks.cluster.x-k8s.io": "capi-machine-health-check-details-view",
   "machinedrainrules.cluster.x-k8s.io": "capi-machine-drain-rule-details-view",
   "clusterresourcesets.addons.cluster.x-k8s.io": "capi-cluster-resource-set-details-view",
+  "ipaddressclaims.ipam.cluster.x-k8s.io": IP_ADDRESS_CLAIM_VIEW,
+  "ipaddresses.ipam.cluster.x-k8s.io": IP_ADDRESS_VIEW,
+  "extensionconfigs.runtime.cluster.x-k8s.io": EXTENSION_CONFIG_VIEW,
 };
 
 // The attribute with which the name of a row carries the address of its object, by the place of its list, as
@@ -980,19 +1014,23 @@ const ROW_ATTRIBUTES: Readonly<Partial<Record<Entry["place"], NameAttribute>>> =
   "machine-drain-rules": DRAIN_RULE_LIST.nameAttribute,
   providers: "data-capi-provider",
   "cluster-resource-sets": CLUSTER_RESOURCE_SET_LIST.nameAttribute,
+  "ip-addresses": IP_ADDRESS_LIST.nameAttribute,
+  "runtime-extensions": EXTENSION_CONFIG_LIST.nameAttribute,
 };
 
 // The subtree of the frame that the readers of an entry read: the page of the Clusters, the details of the extension
 // over it, the panel in the details of the host alone, that of a Cluster, of a Machine, of a MachineDeployment, of a
 // MachineSet, of a MachinePool, of a KubeadmControlPlane, of a ClusterClass, of a MachineHealthCheck, of a
-// MachineDrainRule or of a ClusterResourceSet, the page of the
+// MachineDrainRule, of a ClusterResourceSet, of an IPAddressClaim, of an IPAddress or of an ExtensionConfig, the page of the
 // tree, the details of a node over it, the page of the Machines and the details of a Machine over it, the page of the
 // MachineDeployments or of the MachineSets and the details of an object of its kind over it, the page of the
 // MachinePools and the details of a MachinePool over it, the page of the control planes and the details of a control
 // plane or of its template over it, the page of the ClusterClasses and the details of a class over it, the page of the
-// health checks or of the drain rules and the details of an object of its kind over it, the page of the
-// providers and the details of a provider over it, or the page of the ClusterResourceSets and the details of a set over
-// it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0016).
+// health checks or of the drain rules and the details of an object of its kind over it, the page of the providers and
+// the details of a provider over it, the page of the ClusterResourceSets and the details of a set over it, the page of
+// the IP addresses and the details of a claim or of an address over it, in one drawer, or the page of the runtime
+// extensions and the details of an ExtensionConfig over it (P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012;
+// SPEC-0013; SPEC-0014; SPEC-0015; SPEC-0016).
 export function rootOf(frame: Frame, entry: Entry): Locator {
   switch (entry.place) {
     case "clusters":
@@ -1053,6 +1091,14 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
       return frame.getByTestId(`${CLUSTER_RESOURCE_SET_LIST.pageTestId}-page`);
     case "cluster-resource-set-details":
       return frame.getByTestId(CLUSTER_RESOURCE_SET_DRAWER);
+    case "ip-addresses":
+      return frame.getByTestId(`${IP_ADDRESS_LIST.pageTestId}-page`);
+    case "ip-address-details":
+      return frame.getByTestId(IP_ADDRESS_DRAWER);
+    case "runtime-extensions":
+      return frame.getByTestId(`${EXTENSION_CONFIG_LIST.pageTestId}-page`);
+    case "extension-config-details":
+      return frame.getByTestId(EXTENSION_CONFIG_DRAWER);
   }
 }
 
@@ -1086,21 +1132,33 @@ export function hostKindOf(hostList: string): { readonly group: string; readonly
 }
 
 // The address of the details of the host of an object of Cluster API, by the list of its kind and its address,
-// `<namespace>/<name>`, as the panel of the extension opens in them (P7). The version is the one of every group of
-// Cluster API that the extension reads.
+// `<namespace>/<name>`, or its name alone for a kind with no namespace (SPEC-0015, "Two pages"), as the panel of the
+// extension opens in them (P7). The version is the one of every group of Cluster API that the extension reads.
 export function hostDetailsAddress(hostList: string, address: string): string {
   const { group, plural } = hostKindOf(hostList);
   const [namespace, name] = address.split("/");
 
+  if (name === undefined) return `?kube-details=${encodeURIComponent(`/apis/${group}/v1beta2/${plural}/${address}`)}`;
   return `?kube-details=${encodeURIComponent(`/apis/${group}/v1beta2/namespaces/${namespace}/${plural}/${name}`)}`;
 }
 
 // Opens the details of the host of an object of Cluster API from the list of the host for its kind, the namespace of
-// the object alone in the filter of that list and its row drawn, once the drawers before it have left.
+// the object alone in the filter of that list and its row drawn, once the drawers before it have left. The list of a kind
+// with no namespace draws no filter (freelens:packages/core/src/renderer/components/kube-object-list-layout/
+// kube-object-list-layout.tsx:267-269), so nothing is selected there.
 async function openHostDetails(frame: Frame, hostList: string, address: string): Promise<void> {
   const [namespace, name] = address.split("/");
 
-  await hostLists(frame, hostKindOf(hostList), namespace, [name]);
+  if (name === undefined) {
+    const { group, plural } = hostKindOf(hostList);
+
+    await navigateCluster(frame, `/crd/${group}/${plural}`);
+    await frame
+      .locator(".TableRow .TableCell.name")
+      .getByText(address, { exact: true })
+      .first()
+      .waitFor({ state: "visible", timeout: 60 * 1000 });
+  } else await hostLists(frame, hostKindOf(hostList), namespace, [name]);
   await left(frame);
   await navigateCluster(frame, hostDetailsAddress(hostList, address));
 }
@@ -1234,6 +1292,25 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     if (cluster !== undefined || details !== undefined) {
       await left(frame);
       await navigateCluster(frame, clusterResourceSetsAddress({ cluster, details }));
+    }
+  } else if (entry.way.page === "ip-addresses") {
+    // The page of the IP addresses, then its parameters, the same way: the Cluster of its filter and the claim, or the
+    // address, whose details are open (SPEC-0015, "Two pages").
+    const { cluster, details } = entry.way;
+
+    await openExtensionPage(frame, IP_ADDRESSES_PAGE);
+    if (cluster !== undefined || details !== undefined) {
+      await left(frame);
+      await navigateCluster(frame, ipAddressesAddress({ cluster, details }));
+    }
+  } else if (entry.way.page === "runtime-extensions") {
+    // The page of the runtime extensions, then its one parameter, the ExtensionConfig whose details are open.
+    const { details } = entry.way;
+
+    await openExtensionPage(frame, RUNTIME_EXTENSIONS_PAGE);
+    if (details !== undefined) {
+      await left(frame);
+      await navigateCluster(frame, runtimeExtensionsAddress(details));
     }
   } else if (entry.way.page === "overview") {
     await openExtensionPage(frame, "overview");
@@ -1461,6 +1538,19 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   return entryDrawn(frame, entry);
 }
 
+// Whether a view draws its rows, or its sections, with a spinner in the place of what it still reads.
+export function readsAfterItsRows(entry: Entry): boolean {
+  if ("hostList" in entry.way) return /\.(ipam|runtime)\.cluster\.x-k8s\.io$/.test(entry.way.hostList);
+  return [
+    "providers",
+    "provider-details",
+    "ip-addresses",
+    "ip-address-details",
+    "runtime-extensions",
+    "extension-config-details",
+  ].includes(entry.place);
+}
+
 // The subtree of an entry once it shows what its checks read and its photograph takes: the parts of the entry, and the
 // empty state of its list where a rule judges it, or a row where a rule reads the cells. A list draws its head before it
 // is loaded and its rows or its empty state only after, so that the wait for the columns let the walk read the list too
@@ -1498,8 +1588,10 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
     );
     // The page of the providers draws its rows before the Clusters and the Machines are read, with the spinner in the cells
     // that count them, and so does the section Clusters of the details (SPEC-0016, "The states that are not the happy
-    // one"): an empty cell for the checks and a spinner in the screenshots.
-    if (entry.place === "providers" || entry.place === "provider-details") {
+    // one"): an empty cell for the checks and a spinner in the screenshots. So do the pages of the IP addresses and of
+    // the runtime extensions, their details and their panels, for what they join: the pools, the addresses, the Machines
+    // and the classes of the upgrade plan (SPEC-0015, P2, P4, P11).
+    if (readsAfterItsRows(entry)) {
       await until(
         `the reads of ${entry.place} ${entry.state} to end`,
         async () => (await root.locator(".Spinner").count()) === 0,
@@ -1678,11 +1770,10 @@ export async function checkEntry(
 
   // The list of the page of the Clusters, of the tree, of the overview, of the page of the Machines, of that of the
   // MachineDeployments, of that of the MachineSets, of that of the MachinePools, of that of the control planes, of that
-  // of the ClusterClasses, of that of the health checks, of that of the drain rules, of that of the
-  // ClusterResourceSets, or of that of the providers, whose
-  // parts above it its readers leave out; each but the tree
-  // and the last, a plain table of the host in an element of the
-  // page, is a list of the host.
+  // of the ClusterClasses, of that of the health checks, of that of the drain rules, of that of the ClusterResourceSets,
+  // of that of the IP addresses, of that of the runtime extensions, or of that of the providers, whose parts above it its
+  // readers leave out, as the notice of the IP addresses; each but the tree and the last, a plain table of the host in an
+  // element of the page, is a list of the host.
   const ofHost =
     entry.place === "clusters" ||
     entry.place === "overview" ||
@@ -1694,7 +1785,9 @@ export async function checkEntry(
     entry.place === "cluster-classes" ||
     entry.place === "machine-health-checks" ||
     entry.place === "machine-drain-rules" ||
-    entry.place === "cluster-resource-sets";
+    entry.place === "cluster-resource-sets" ||
+    entry.place === "ip-addresses" ||
+    entry.place === "runtime-extensions";
   const ofProviders = entry.place === "providers";
   const isList = ofHost || ofProviders || entry.place === "cluster-tree";
   const list = ofHost
@@ -1755,19 +1848,23 @@ export async function checkEntry(
                           ? MACHINE_DRAIN_RULES_COLUMN_IDS
                           : entry.place === "cluster-resource-sets"
                             ? CLUSTER_RESOURCE_SETS_COLUMN_IDS
-                            : ofProviders
-                              ? PROVIDERS_COLUMNS
-                              : TREE_COLUMNS;
+                            : entry.place === "ip-addresses"
+                              ? IP_ADDRESSES_COLUMN_IDS
+                              : entry.place === "runtime-extensions"
+                                ? RUNTIME_EXTENSIONS_COLUMN_IDS
+                                : ofProviders
+                                  ? PROVIDERS_COLUMNS
+                                  : TREE_COLUMNS;
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
       push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       // Every row read, against the count of the header of the list, on the pages of the Clusters, of the Machines, of
-      // the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses,
-      // of the health checks, of the drain rules and of the ClusterResourceSets, whose header counts the rows that the
-      // list shows (SPEC-0004, P25; SPEC-0008, P2; SPEC-0009, "The lists"; SPEC-0010, SPEC-0011 and SPEC-0012, "The
-      // list"; SPEC-0013, P2, P9; SPEC-0014, P2); and on that of the
-      // providers, whose header is its own (SPEC-0016, P12).
+      // the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of
+      // the health checks, of the drain rules, of the ClusterResourceSets, of the IP addresses and of the runtime
+      // extensions, whose header counts the rows that the list shows (SPEC-0004, P25; SPEC-0008, P2; SPEC-0009, "The
+      // lists"; SPEC-0010, SPEC-0011 and SPEC-0012, "The list"; SPEC-0013, P2, P9; SPEC-0014, P2; SPEC-0015, P2, P10); and
+      // on that of the providers, whose header is its own (SPEC-0016, P12).
       if (ofHost && entry.place !== "overview")
         push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
       else if (ofProviders) push("empty-cells", rowCountProblems(where, rows.rows.length, await providersCount(root)));
@@ -2198,6 +2295,8 @@ const LIST_DRAWERS: Readonly<Partial<Record<Entry["place"], string>>> = {
   "machine-drain-rules": DRAIN_RULE_DRAWER,
   providers: PROVIDER_DRAWER,
   "cluster-resource-sets": CLUSTER_RESOURCE_SET_DRAWER,
+  "ip-addresses": IP_ADDRESS_DRAWER,
+  "runtime-extensions": EXTENSION_CONFIG_DRAWER,
 };
 
 // The boxes of the tables in the details of a provider, one for each section that holds a table, by the test ids that the
@@ -2232,8 +2331,13 @@ const PROVIDER_TABLE_BOXES = ["deployments", "inventory", "kinds", "clusters"]
 // details of a provider the buttons that say what they open, the copies of the names that no link opens and the boxes
 // of its tables (SPEC-0016, "The theme, keyboard and focus, words"); on the page of the ClusterResourceSets the button
 // of the name of each row and the chip of the filter by Cluster, and in the details of a set the buttons that say what
-// they open and the box of its table (SPEC-0014, P2, P3, P5); and in the details of any object the buttons of its
-// events, each a button of the extension.
+// they open and the box of its table (SPEC-0014, P2, P3, P5); on the page of the IP addresses the button of the name of
+// each row, the links of its Cluster and of its Machine, the button of its address, the chip of the filter by Cluster and
+// the buttons of the notice of the addresses with no claim (SPEC-0015, "Theme, keyboard, words"), and in the details of a
+// claim or of an address the buttons that say what they open and the copy of the address; on the page of the runtime
+// extensions the button of the name of each row, and in the details of an ExtensionConfig the buttons that say what they
+// open, the copies of the names of its handlers and the box of their table; and in the details of any object the buttons
+// of its events, each a button of the extension.
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
@@ -2274,6 +2378,14 @@ export function keyboardControlsOf(entry: Entry): string {
       return '[data-testid="capi-cluster-resource-set-name"] button, [data-testid="capi-cluster-resource-sets-cluster-chip"]';
     case "cluster-resource-set-details":
       return `button[data-capi-opens], [data-testid="capi-cluster-resource-set-table-box"], ${EVENTS_BUTTONS}`;
+    case "ip-addresses":
+      return '[data-testid="capi-ip-address-claim-name"] button, [data-testid="capi-ip-address-claim-cluster-link"], [data-testid="capi-ip-address-claim-machine-link"], [data-testid="capi-ip-address-claim-address-link"], [data-testid="capi-ip-addresses-cluster-chip"], [data-testid="capi-unclaimed-addresses-entry"] button, [data-testid="capi-unclaimed-addresses-all"]';
+    case "ip-address-details":
+      return `button[data-capi-opens], [data-testid="capi-ip-address-claim-address-copy"], [data-testid="capi-ip-address-address-copy"], ${EVENTS_BUTTONS}`;
+    case "runtime-extensions":
+      return '[data-testid="capi-extension-name"] button';
+    case "extension-config-details":
+      return `button[data-capi-opens], [data-testid="capi-extension-config-handler-copy"], [data-testid="capi-extension-config-table-box"], ${EVENTS_BUTTONS}`;
     case "sidebar":
       throw new Error(`${entryName(entry)}: the sidebar draws no control of the extension for the keyboard path`);
     default:
@@ -2360,6 +2472,8 @@ export async function checkKeyboard(
           each.getAttribute("data-capi-machine-drain-rule") ??
           each.getAttribute("data-capi-provider") ??
           each.getAttribute("data-capi-cluster-resource-set") ??
+          each.getAttribute("data-capi-ip-address-claim") ??
+          each.getAttribute("data-capi-extension-config") ??
           each.getAttribute("data-capi-cluster") ??
           (each.matches(events) ? each.getAttribute("data-testid") : null) ??
           each.getAttribute("aria-label");
@@ -2462,6 +2576,8 @@ export async function checkKeyboard(
               control.getAttribute("data-capi-machine-drain-rule") ??
               control.getAttribute("data-capi-provider") ??
               control.getAttribute("data-capi-cluster-resource-set") ??
+              control.getAttribute("data-capi-ip-address-claim") ??
+              control.getAttribute("data-capi-extension-config") ??
               control.getAttribute("data-capi-cluster") ??
               (control.matches(events) ? control.getAttribute("data-testid") : null) ??
               control.getAttribute("aria-label") ??
@@ -2517,8 +2633,8 @@ export async function checkKeyboard(
   // focus"), of a MachineDeployment or of a MachineSet (SPEC-0009, "Keyboard and focus"), of a MachinePool (SPEC-0010,
   // "Keyboard and focus"), of a control plane (SPEC-0011, "Keyboard and focus"), of a ClusterClass (SPEC-0012,
   // "Keyboard and focus"), of a health check or of a drain rule (SPEC-0013, P6, P10), of a provider (SPEC-0016, "The
-  // theme, keyboard and focus, words"), or of a
-  // ClusterResourceSet (SPEC-0014, P5).
+  // theme, keyboard and focus, words"), of a ClusterResourceSet (SPEC-0014, P5), of an IPAddressClaim or of an
+  // ExtensionConfig (SPEC-0015, "Theme, keyboard, words").
   const drawer = LIST_DRAWERS[entry.place];
 
   if (drawer !== undefined && controls.length > 0) {

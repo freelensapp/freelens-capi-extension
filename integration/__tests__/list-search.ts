@@ -84,7 +84,9 @@ export type NameAttribute =
   | "data-capi-control-plane"
   | "data-capi-machine-health-check"
   | "data-capi-machine-drain-rule"
-  | "data-capi-provider";
+  | "data-capi-provider"
+  | "data-capi-ip-address-claim"
+  | "data-capi-extension-config";
 
 /**
  * The head of the list of a page, and of no other table. The drawer of the details of an object opens inside the element

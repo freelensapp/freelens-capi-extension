@@ -38,7 +38,8 @@
   // order of the columns 101, 57, 93, 93, 107, 114, 92, 102, 80 and 63 px at 1280 px, and 60, 35, 56, 56, 59, 100, 72,
   // 90, 56 and 63 px at 1024 px, the 902 px and the 647 px of a list with no scrollbar, and nothing scrolled sideways.
   // At 1280 px they cut "Provisioning", the state of a claim that waits: the Activity took the room of that word from
-  // the Cluster and from the Machine, and the sum is the same.
+  // the Cluster and from the Machine. A second measure found its last letter under the ellipsis of the duration that
+  // follows it: the Activity took the room of the ellipsis from the Condition and from the Pool. The sum is the same.
   //
   // Every column but the Age shrinks: the namespace first; the columns of state less than those of the domain, down to
   // a minimum that keeps the start of what they show; and the Address, which says nothing once its last digits are cut,
@@ -71,7 +72,7 @@
 
     // The kind and the start of the name of a pool, such as `AddressPool r`, whole in the tooltip with its group.
     &.pool {
-      flex: 2 1 7.5em;
+      flex: 2 1 7.3em;
       min-width: 4em;
     }
 
@@ -82,17 +83,17 @@
       min-width: 6em;
     }
 
-    // The first mark of the cell: "Provisioning", which takes about 108 px, 78 of its letters, 14 of its badge and 16 of
-    // the cell, whole at 1280 px, "Idle" at both widths; the tooltip carries what comes after it.
+    // The first mark of the cell: "Provisioning" before the ellipsis of its duration, whole at 1280 px, which takes about
+    // 117 px, 77 of its letters, 9 of the ellipsis, 15 of its badge and 16 of the cell, and "Idle" at both widths; the
+    // tooltip carries what comes after it.
     &.activity {
-      flex: 1 0.5 7.8em;
+      flex: 1 0.5 8.5em;
       min-width: 4.75em;
     }
 
-    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, as in the list of the control
-    // planes.
+    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, which takes about 93 px.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 1 0.25 6.75em;
       min-width: 6.25em;
     }
 

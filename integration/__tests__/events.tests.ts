@@ -80,6 +80,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { IP_ADDRESS_DRAWER, IP_ADDRESS_LIST, IP_ADDRESSES_PAGE } from "./ip-addresses-page";
 import { movedTo } from "./large-cluster";
 import { expandRootEntry } from "./pre-review-walk";
 import {
@@ -178,9 +179,9 @@ const CLUSTER_RESOURCE_SETS: ListOf = {
   drawer: "capi-cluster-resource-set-details",
 };
 const IP_ADDRESSES: ListOf = {
-  page: "ip-addresses",
-  name: "capi-ip-address-claim-name",
-  drawer: "capi-ip-address-claim-details",
+  page: IP_ADDRESSES_PAGE,
+  name: `${IP_ADDRESS_LIST.cellTestId}-name`,
+  drawer: IP_ADDRESS_DRAWER,
 };
 
 // The objects of the session whose kind has a page with a list: every one but the KubeadmConfigs, which only the tree

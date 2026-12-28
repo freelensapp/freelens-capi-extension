@@ -8,7 +8,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   countedDrainRules,
-  cutCellsIn,
   DRAIN_RULE_COLUMNS,
   DRAIN_RULE_LIST,
   DRAIN_RULE_SECTIONS,
@@ -25,6 +24,7 @@ import {
   readNextLines,
   settledCheckView,
 } from "../integration/__tests__/health-checks-page";
+import { cutCellsIn } from "../integration/__tests__/list-page";
 import { machinesAddress } from "../integration/__tests__/machines-page";
 import { COLUMNS as DRAIN_RULE_PAGE_COLUMNS } from "../src/renderer/pages/machine-drain-rules-page-v1beta2";
 import { COLUMNS as HEALTH_CHECK_PAGE_COLUMNS } from "../src/renderer/pages/machine-health-checks-page-v1beta2";
@@ -241,7 +241,7 @@ describe("the measures of the two views", () => {
       <div class="TableCell"><div class="narrow"><span data-testid="capi-machine-health-check-unhealthy">1</span></div></div>
       <div class="TableCell"><span data-testid="capi-machine-health-check-remediation">Allowed <i></i></span></div>`);
     const cells = ["targets", "unhealthy", "remediation"];
-    const read = (whole = cells) => cutCellsIn([row], { cellTestId: "capi-machine-health-check", whole, word: [] });
+    const read = (whole = cells) => cutCellsIn([row], { ...HEALTH_CHECK_LIST, whole, word: [] });
 
     sized(row.querySelector(".badge"), 60, 61);
     sized(row.querySelector("i"), 0, 40);
@@ -286,7 +286,7 @@ describe("the measures of the two views", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       measureText: () => ({ width: 10 }),
     } as unknown as null);
-    expect(cutCellsIn([row], { cellTestId: "capi-machine-health-check", whole: [], word: ["activities"] })).toEqual(
+    expect(cutCellsIn([row], { ...HEALTH_CHECK_LIST, whole: [], word: ["activities"] })).toEqual(
       cut.map((text) => ({ address: "one/two", cell: "activities", text })),
     );
     expect(measured.map((node) => node?.textContent)).toEqual(["Paused "]);
@@ -307,18 +307,16 @@ describe("the measures of the two views", () => {
     vi.spyOn(document, "createRange").mockImplementation(
       () => ({ selectNodeContents: vi.fn(), getBoundingClientRect: () => ({ right: 63 }) }) as unknown as Range,
     );
-    expect(
-      cutCellsIn([row], { cellTestId: "capi-machine-health-check", whole: [], word: ["health"] }).map(
-        ({ text }) => text,
-      ),
-    ).toEqual([]);
+    expect(cutCellsIn([row], { ...HEALTH_CHECK_LIST, whole: [], word: ["health"] }).map(({ text }) => text)).toEqual(
+      [],
+    );
   });
 
   it("read whole a cell with no mark, such as N/A, also when its word alone is asked for", () => {
     const row = elementOf(`
       <button data-capi-machine-health-check="one/two">two</button>
       <div class="TableCell"><div class="narrow"><span data-testid="capi-machine-health-check-health">N/A</span></div></div>`);
-    const read = () => cutCellsIn([row], { cellTestId: "capi-machine-health-check", whole: [], word: ["health"] });
+    const read = () => cutCellsIn([row], { ...HEALTH_CHECK_LIST, whole: [], word: ["health"] });
 
     expect(read()).toEqual([]);
     sized(row.querySelector(".narrow"), 20, 24);

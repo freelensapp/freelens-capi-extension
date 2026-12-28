@@ -12,9 +12,12 @@
 // What an identity may read is said as an access: in `default` and in the namespaces of the fixtures, every kind that
 // the page of the Clusters, the tree of a Cluster, the page of the Machines (SPEC-0008), those of the
 // MachineDeployments and of the MachineSets (SPEC-0009), that of the MachinePools (SPEC-0010), that of the
-// ClusterClasses (SPEC-0012) and that of the control planes (SPEC-0011) read, and the events, which the details of an
+// ClusterClasses (SPEC-0012), that of the control planes (SPEC-0011) and that of the IP addresses (SPEC-0015) read, and
+// the events, which the details of an
 // object and the tree of a Cluster read in its namespace (SPEC-0017, P2, P8), but those that the access refuses there,
-// or every such kind over the whole cluster; the definitions, listed, or read by their names alone; the kinds of the
+// or every such kind over the whole cluster; the ExtensionConfigs, which have no namespace, over the whole cluster in an
+// access that says so alone (SPEC-0015, "The states that are not the happy one"); the definitions,
+// listed, or read by their names alone; the kinds of the
 // read of the providers, which every view makes over the whole cluster (SPEC-0006, P3, P20), granted apart, over the
 // whole cluster or in some namespaces, and by default nowhere but what the start page of the host reads; and in every
 // access, the namespaces over the whole cluster, as the frame of a cluster lists them, and what the start page of the
@@ -51,6 +54,8 @@ export interface Kind {
   readonly group: string;
   readonly version: string;
   readonly plural: string;
+  // Set for a kind that has no namespace, which is listed over the whole cluster whatever the filter selects.
+  readonly scope?: "cluster";
 }
 
 const CORE = "cluster.x-k8s.io";
@@ -163,7 +168,26 @@ export const CONTROL_PLANE_TEMPLATE: Kind = {
   plural: "kubeadmcontrolplanetemplates",
 };
 
-// Every kind that an access grants or refuses.
+// The two kinds of pool of the test environment, which the IPAddressClaims and the IPAddresses of the fixtures name and the
+// page of the IP addresses reads, each at the version that its definition gives: the AddressPool by its contract label,
+// the PrefixPool, which has none, by its storage version, which is served (SPEC-0015, P4, P15).
+export const POOL_KINDS: readonly Kind[] = ["addresspools", "prefixpools"].map((plural) => ({
+  group: "ipam.test-environment.freelens.app",
+  version: "v1alpha1",
+  plural,
+}));
+
+// The ExtensionConfigs, which have no namespace: a role of the cluster alone grants them, so an access that reads them
+// says it apart (`Access.extensionConfigs`), and no page but that of the runtime extensions, with the panel of one in the
+// details of the host, reads them (SPEC-0015, P10, P14).
+export const EXTENSION_CONFIGS: Kind = {
+  group: "runtime.cluster.x-k8s.io",
+  version: "v1beta2",
+  plural: "extensionconfigs",
+  scope: "cluster",
+};
+
+// Every kind that an access grants or refuses in a namespace.
 export const READ_KINDS: readonly Kind[] = [
   ...PAGE_KINDS,
   MACHINE_DRAIN_RULES,
@@ -171,6 +195,7 @@ export const READ_KINDS: readonly Kind[] = [
   ...PROVIDER_KINDS,
   ...CLASS_TEMPLATE_KINDS,
   CONTROL_PLANE_TEMPLATE,
+  ...POOL_KINDS,
   EVENTS,
 ];
 
@@ -305,6 +330,24 @@ export const DRAIN_RULES_PAGE_KINDS: readonly Kind[] = [
   MACHINE_DRAIN_RULES,
 ];
 
+// What the page of the IP addresses reads (SPEC-0015, "What the views read"): the IPAddressClaims, the IPAddresses, the
+// Clusters, the Machines, one of which names the owner of a claim, and the two kinds of pool that the claims of the
+// fixtures name. Never a DevMachine, the owner of a claim, whose definition alone it reads, nor a definition by its name
+// while the host lists them. Its cases leave out the refusals of these alone, as those of the page of the Machines do.
+export const IP_ADDRESSES_PAGE_KINDS: readonly Kind[] = [
+  ...TREE_KINDS.filter((kind) => ["ipaddressclaims", "ipaddresses"].includes(kind.plural)),
+  ...PAGE_KINDS.filter((kind) => ["clusters", "machines"].includes(kind.plural)),
+  ...POOL_KINDS,
+];
+
+// What the page of the runtime extensions reads (SPEC-0015, "What the views read"): the ExtensionConfigs, and the
+// ClusterClasses, for "Used by" alone. Never the Secret that the annotation of the CA names, nor the Service of an
+// endpoint. Its cases leave out the refusals of these alone.
+export const RUNTIME_EXTENSIONS_PAGE_KINDS: readonly Kind[] = [
+  EXTENSION_CONFIGS,
+  ...PAGE_KINDS.filter((kind) => kind.plural === "clusterclasses"),
+];
+
 // What the pages of the MachineDeployments and of the MachineSets read (SPEC-0009, "What the view reads"), the same
 // kinds for both: the two kinds, their Clusters, their Machines, the MachineHealthChecks, and the DevMachineTemplates
 // that the templates of the fixtures name; and, by its name, the definition of the DevMachineTemplates. Never the
@@ -381,15 +424,20 @@ export type Access = (
   readonly providers?: ProvidersGrant;
   // Whether the identity may list the namespaces; true by default.
   readonly namespaces?: boolean;
+  // Whether the identity may read the ExtensionConfigs, which have no namespace (SPEC-0015); false by default, but in an
+  // access over the whole cluster, which reads every kind.
+  readonly extensionConfigs?: boolean;
   // The namespaces where the identity may read what the start page of the host reads; `default` by default, and the
   // namespace of the context of its kubeconfig too where it may not list the namespaces, since a frame that knows that
   // namespace alone shows the start page there (case 14; H13).
   readonly startPage?: readonly string[];
 };
 
-// Whether an access lets the identity list a kind, in a namespace, or over the whole cluster with none.
+// Whether an access lets the identity list a kind, in a namespace, or over the whole cluster with none. A kind that has no
+// namespace is the ExtensionConfig alone, whose answer is the same in every namespace.
 export function allows(access: Access, kind: Kind, namespace: string | undefined): boolean {
   if (access.scope === "cluster") return true;
+  if (kind.scope === "cluster") return access.extensionConfigs === true;
   if (namespace === undefined || !NAMESPACES.includes(namespace)) return false;
   return !access.refused.some((refusal) => refusal.plural === kind.plural && refusal.namespace === namespace);
 }
@@ -716,19 +764,74 @@ export const CONTROL_PLANES_ACCESSES: Readonly<
   definitionGiven: { scope: "namespaces", refused: [], definitions: [...NAMED_DEFINITIONS] },
 };
 
+// The namespaces of the cases of the pages of the IP addresses and of the runtime extensions: that of `ip-addresses`, the
+// claims of which name the pools, the Machine and the addresses, and which holds the class whose upgrade plan names an
+// extension, and that of `no-status`, whose one claim stands beside them (SPEC-0015, "Tests", the restricted identity).
+export const IP_ADDRESS_NAMESPACES: readonly string[] = statesOf(["ip-addresses", "no-status"]).map(
+  (state) => state.namespace,
+);
+
+function refusedToAddresses(kinds: readonly string[], namespaces: readonly string[]): Refusal[] {
+  return namespaces.flatMap((namespace) => kinds.map((plural) => ({ plural, namespace })));
+}
+
+// The accesses of the cases of the page of the IP addresses, in the namespace of `ip-addresses`: case 58, the
+// IPAddressClaims there, then in both namespaces; case 59, the IPAddresses; and case 60, the two kinds of pool and the
+// Machines.
+export const IP_ADDRESSES_ACCESSES: Readonly<
+  Record<"claimsRefused" | "claimsRefusedInBoth" | "addressesRefused" | "poolsAndMachinesRefused", Access>
+> = {
+  claimsRefused: {
+    scope: "namespaces",
+    refused: refusedToAddresses(["ipaddressclaims"], IP_ADDRESS_NAMESPACES.slice(0, 1)),
+    definitions: "list",
+  },
+  claimsRefusedInBoth: {
+    scope: "namespaces",
+    refused: refusedToAddresses(["ipaddressclaims"], IP_ADDRESS_NAMESPACES),
+    definitions: "list",
+  },
+  addressesRefused: {
+    scope: "namespaces",
+    refused: refusedToAddresses(["ipaddresses"], IP_ADDRESS_NAMESPACES.slice(0, 1)),
+    definitions: "list",
+  },
+  poolsAndMachinesRefused: {
+    scope: "namespaces",
+    refused: refusedToAddresses(
+      [...POOL_KINDS.map((kind) => kind.plural), "machines"],
+      IP_ADDRESS_NAMESPACES.slice(0, 1),
+    ),
+    definitions: "list",
+  },
+};
+
+// The accesses of the cases of the page of the runtime extensions: case 61, the ExtensionConfigs, as every access of some
+// namespaces that does not grant them; and case 62, those granted, and the ClusterClasses refused in the namespace of
+// `no-status`, which the frame of case 61 never reads, so that case 62 needs no load of its own.
+export const RUNTIME_EXTENSIONS_ACCESSES: Readonly<Record<"extensionConfigsRefused" | "classesRefused", Access>> = {
+  extensionConfigsRefused: { scope: "namespaces", refused: [], definitions: "list" },
+  classesRefused: {
+    scope: "namespaces",
+    refused: refusedToAddresses(["clusterclasses"], IP_ADDRESS_NAMESPACES.slice(1)),
+    definitions: "list",
+    extensionConfigs: true,
+  },
+};
+
 // An access of a case of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses, of that
 // of the ClusterResourceSets, of that of the control planes, of those of the MachineDeployments and of the MachineSets,
-// of those of the health checks and of the drain rules or of the events with nothing that the case counts on refused:
-// no kind, the definitions listed when it lists them and every one that a view reads by its name otherwise, so that a
-// frame that may not list them stays so, and the read of the providers granted in the namespaces that the case reads,
-// that of `healthy` unless they are given. With TEST_PLANT_MACHINES_GRANTED each case of the first page takes it in the
-// place of its own, with TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, with
-// TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the third that refuses something, with
+// of those of the health checks and of the drain rules, of that of the IP addresses or of the events with nothing that
+// the case counts on refused: no kind, the definitions listed when it lists them and every one that a view reads by its
+// name otherwise, so that a frame that may not list them stays so, and the read of the providers granted in the
+// namespaces that the case reads, that of `healthy` unless they are given. With TEST_PLANT_MACHINES_GRANTED each case
+// of the first page takes it in the place of its own, with TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second,
+// with TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the third that refuses something, with
 // TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each case of the fourth, with TEST_PLANT_CONTROL_PLANES_GRANTED each case of
 // the fifth, with TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each case of the sixth and of the seventh, with
-// TEST_PLANT_HEALTH_CHECKS_GRANTED each case of the eighth and of the ninth, and with TEST_PLANT_EVENTS_GRANTED that of
-// the events, so that its first check of what a refusal shows fails with its words: the planted run of the checks of
-// those cases.
+// TEST_PLANT_HEALTH_CHECKS_GRANTED each case of the eighth and of the ninth, with TEST_PLANT_IP_ADDRESSES_GRANTED each
+// case of the tenth, and with TEST_PLANT_EVENTS_GRANTED that of the events, so that its first check of what a refusal
+// shows fails with its words: the planted run of the checks of those cases.
 export function grantedWhole(access: Access, namespaces: readonly string[] = [HEALTHY_NAMESPACE]): Access {
   return {
     scope: "namespaces",
@@ -743,6 +846,12 @@ export function grantedWhole(access: Access, namespaces: readonly string[] = [HE
 // (SPEC-0016, P11). With TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 takes it in the place of its own access.
 export function grantedToProviders(access: Access): Access {
   return { ...grantedWhole(access), providers: { scope: "cluster" } };
+}
+
+// The same for a case of the page of the runtime extensions, with the ExtensionConfigs. With
+// TEST_PLANT_RUNTIME_EXTENSIONS_GRANTED each of cases 61 and 62 takes it in the place of its own access.
+export function grantedToExtensions(access: Access): Access {
+  return { ...grantedWhole(access, IP_ADDRESS_NAMESPACES), extensionConfigs: true };
 }
 
 type Manifest = Record<string, unknown>;
@@ -833,6 +942,13 @@ export function accessObjects(access: Access): Manifest[] {
     ),
     ...(access.startPage ?? ["default"]).map((namespace) => binding(`${PREFIX}-start-page`, namespace)),
     ...providersObjects(access.providers),
+    // The ExtensionConfigs, by a role of their own over the whole cluster, the one grant of a kind with no namespace.
+    ...(allows(access, EXTENSION_CONFIGS, undefined)
+      ? [
+          clusterRole(`${PREFIX}-extension-configs`, readRules([EXTENSION_CONFIGS])),
+          binding(`${PREFIX}-extension-configs`),
+        ]
+      : []),
   ];
 
   if (access.scope === "cluster") {
@@ -944,6 +1060,13 @@ export function permissionsOf(access: Access): Permission[] {
         }),
       ),
     ),
+    // One permission of the ExtensionConfigs, which have no namespace.
+    {
+      verb: "list",
+      group: EXTENSION_CONFIGS.group,
+      resource: EXTENSION_CONFIGS.plural,
+      allowed: allows(access, EXTENSION_CONFIGS, undefined),
+    },
     // The watch that an access refuses beside a list that it allows, asked too: the binding of the access before it,
     // which allowed that watch, may still count (SPEC-0017, "In Freelens", 4).
     ...(access.scope === "namespaces" ? (access.unwatched ?? []) : []).flatMap(({ plural, namespace }) =>
@@ -1016,14 +1139,14 @@ export function listPath(kind: Kind, namespace?: string): string {
 
 // The refusals that a page expects when it reads its kinds, every kind that an access grants or refuses unless they are
 // given, in these namespaces, or over the whole cluster with every namespace selected: the list of each kind that the
-// access refuses there.
+// access refuses there, that of a kind with no namespace once, whatever the namespaces.
 export function refusedLists(
   access: Access,
   namespaces: readonly string[] | "every",
   kinds: readonly Kind[] = READ_KINDS,
 ): string[] {
   return kinds.flatMap((kind) =>
-    namespaces === "every"
+    namespaces === "every" || kind.scope === "cluster"
       ? allows(access, kind, undefined)
         ? []
         : [listPath(kind)]

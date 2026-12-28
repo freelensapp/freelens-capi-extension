@@ -29,7 +29,12 @@
   // (`control-planes-page.module.scss`). A row has for its eight columns 886 px, 63.3em, in a window 1280 px wide, 630 px,
   // 45em, in one 1024 px wide, and 622 px in one 1016 px wide. The bases add up to 63.25em, so that each column is at its
   // basis at 1280 px, where every title is whole; the minimums add up to 44em, 616 px, so that nothing scrolls sideways
-  // from 1016 px up. The widths are computed, and wait for their own measure in Freelens.
+  // from 1016 px up.
+  //
+  // The widths were measured in Freelens 2.2.0 while the Activity had 6em and the Condition 8.25em: in the order of the
+  // columns 137, 173, 82, 110, 85, 117, 137 and 63 px at 1280 px, and 91, 91, 77, 80, 73, 108, 63 and 63 px at 1024 px,
+  // and nothing scrolled sideways. At 1280 px they cut the last letters of "Unknown" and of "Paused": the Activity took
+  // their room from the Condition, and the sum is the same.
   //
   // Every column but the Age shrinks: the name, the endpoint and the Status, which hold free text, first, and those of
   // state less.
@@ -61,17 +66,17 @@
       min-width: 5.5em;
     }
 
-    // The first mark of the cell: "Deleting", the longest, and "Idle" at both widths; the tooltip carries what comes
-    // after it.
+    // The first mark of the cell: "Unknown" and, before the ellipsis of their duration, "Paused" and "Deleting", the
+    // longest, whole at 1280 px, and "Idle" at both widths; the tooltip carries what comes after it.
     &.activity {
-      flex: 1 0.5 6em;
+      flex: 1 0.5 6.6em;
       min-width: 4.75em;
     }
 
-    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, as in the list of the control
-    // planes, with the start of "stale" after a shorter one.
+    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, with the ellipsis of "stale" after
+    // it.
     &.condition {
-      flex: 1 0.25 8.25em;
+      flex: 1 0.25 7.65em;
       min-width: 6.25em;
     }
 

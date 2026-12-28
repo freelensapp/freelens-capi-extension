@@ -1008,6 +1008,67 @@ and no ConfigMap; what each part shows is in [DESIGN.md](DESIGN.md).
    the panel of the extension follows the metadata of Freelens, without the
    events, which Freelens lists there itself.
 
+## Walk through the IP addresses
+
+The page of the IP addresses
+([SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)) reads
+and writes nothing: it lists the IPAddressClaims, the requests that an IPAM
+provider answers with an IPAddress. The demo runs no IPAM provider, so nothing
+there makes a claim; what each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+1. **The entry.** In the sidebar of the cluster, "Cluster API", then "IP
+   Addresses", after the ClusterResourceSets.
+<!-- pre-review: ip-addresses demo -->
+2. **The page.** Select `default` in the namespace filter: the page says "No
+   IPAddressClaims in the selected namespaces", and no notice stands over it.
+<!-- pre-review: ip-addresses every-state -->
+<!-- pre-review: ip-address-details ip-addresses -->
+3. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespace `freelens-capi-ip-addresses` selected: a
+   claim in each state. Look at:
+   - the claims that wait first, the oldest first, with Provisioning and since
+     when; `exhausted` with the reason that its provider gives;
+   - the Status of `cluster-gone`, of `no-pool` and of `pool-not-ready`, which
+     says why each still waits;
+   - `fulfilled`: its Machine, its pool, a link to the details of Freelens, and
+     its address, a button that opens the details of the IPAddress;
+   - over the list, the addresses with no claim, `orphan` and `other`, each with
+     why;
+   - the search, which finds a claim by its address, by its pool or by a word of
+     its state.
+
+## Walk through the runtime extensions
+
+The page of the runtime extensions
+([SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)) reads
+and writes nothing, and calls no extension: it lists the ExtensionConfigs, which
+register with Cluster API a server that answers its hooks. Cluster API takes one
+only while its feature gate `RuntimeSDK` is on, and the demo leaves it off, so
+none is there.
+
+<!-- pre-review: sidebar demo -->
+1. **The entry.** In the sidebar of the cluster, "Cluster API", then "Runtime
+   Extensions", after the IP addresses.
+<!-- pre-review: runtime-extensions demo -->
+2. **The page.** It says "No ExtensionConfigs in this cluster", whatever the
+   namespace filter selects, since the kind has no namespace.
+<!-- pre-review: runtime-extensions ip-addresses -->
+<!-- pre-review: extension-config-details ip-addresses -->
+3. **Every state.** On the cluster of the definitions, where the fixtures of
+   `ip-addresses` bring the ExtensionConfigs with them. Look at:
+   - the Endpoint, the service or the host of the URL with its port, and never a
+     path, a user or a query;
+   - `not-discovered`: why its discovery fails, and in its details the handlers
+     of the last discovery that worked;
+   - `ca-pending`, with the mark CA not injected, which `paused` does not have;
+   - `selected`, with the count of the namespaces that its selector matches;
+   - in the details of `with-settings` the keys of its settings, and never a
+     value;
+   - in those of `discovered`, under Used by, the ClusterClass
+     `freelens-capi-plan-discovered`, a link to its details, while the namespace
+     filter selects its namespace; the handler there leads back.
+
 ## Walk through the Clusters of another control plane
 
 The demo runs no Kamaji. The Clusters whose control plane is a

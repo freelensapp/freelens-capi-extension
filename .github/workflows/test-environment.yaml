@@ -43,6 +43,7 @@ on:
       - integration/__tests__/extension-pages.ts
       - integration/__tests__/frame-recovery.ts
       - integration/__tests__/health-checks-page.ts
+      - integration/__tests__/ip-addresses-page.ts
       - integration/__tests__/list-page.ts
       - integration/__tests__/list-search.ts
       - integration/__tests__/machine-deployment-expectations.ts
@@ -62,6 +63,7 @@ on:
       - integration/__tests__/real-project-checks.ts
       - integration/__tests__/reported-errors.ts
       - integration/__tests__/request-checks.ts
+      - integration/__tests__/runtime-extensions-page.ts
       - integration/__tests__/theme-shots.ts
       - integration/__tests__/tree-checks.ts
       - integration/__tests__/tree-expectations.ts

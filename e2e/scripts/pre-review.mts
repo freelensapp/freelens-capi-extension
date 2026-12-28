@@ -128,10 +128,11 @@ const MACHINE = {
 // on the cluster of the definitions 50 minutes since the walk applies the fixtures again between its two laps (P6;
 // SPEC-0013, "Notes and deviations"). In the full run of the integration tests of the evening of 2026-12-27 the places
 // of the walk took 604 seconds and the restricted session 638, with the 35 of the session of the two extensions; the
-// four nodes of the bootstrap kinds add about 9 to the walk (SPEC-0014, "Notes and deviations") and the entries of
-// SPEC-0013 about 100, the apply between its laps 306, as those of that run and the slowest before it, and the
-// restricted session has about 63 more for its cases 51 to 56, estimates until a full run measures them: 1755 seconds,
-// one and a half times which are 44 minutes. The rest is for the entries and the cases of SPEC-0015.
+// four nodes of the bootstrap kinds add about 9 to the walk (SPEC-0014, "Notes and deviations"), the entries of
+// SPEC-0013 about 100 and those of SPEC-0015 about 56, the apply between its laps 306, as those of that run and the
+// slowest before it, and the restricted session has about 63 more for its cases 51 to 56 and about 65 for its cases 58
+// to 62. With these estimates, until a full run measures them, the sessions take 1876 seconds, one and a half times
+// which are 47 minutes.
 const START_LIMIT = 15 * 60 * 1000;
 const BUILD_LIMIT = 5 * 60 * 1000;
 const APPLY_LIMIT = 10 * 60 * 1000;

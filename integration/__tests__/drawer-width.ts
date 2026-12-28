@@ -29,7 +29,9 @@ const handleOf = (drawer: Locator) => drawer.locator(".ResizingAnchor.horizontal
 
 /**
  * Drags the handle of a drawer until the drawer has a width: a turn puts the pointer on the handle, where it is, and the
- * next one where the handle has to be, and each reads the width again, so that no turn rests on a time.
+ * next one where the handle has to be, and each reads the width again, so that no turn rests on a time. A drawer slides in
+ * as it opens, and a press where its handle was a moment before misses it: the pointer goes over the handle first, which
+ * waits until it stands still.
  */
 export async function setDrawerWidth({ mouse }: Page, drawer: Locator, width: number): Promise<void> {
   const middleOfHandle = async () => {
@@ -38,6 +40,9 @@ export async function setDrawerWidth({ mouse }: Page, drawer: Locator, width: nu
     if (handle === null) throw new Error("The drawer of the details shows no handle to resize it");
     return { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
   };
+
+  await handleOf(drawer).hover(viewTimeout);
+
   const { x, y } = await middleOfHandle();
   // The right side of the drawer, which no drag of its handle moves.
   const right = x + (await widthOf(drawer));

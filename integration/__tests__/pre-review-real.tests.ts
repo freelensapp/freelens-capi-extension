@@ -78,8 +78,8 @@ import type { WalkTarget } from "./pre-review-walk";
 const VIEWPORT = { width: 1280, height: 900 };
 
 // The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier 4200
-// seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 1500 and the case of every
-// node 300, 2580 seconds at most, which leaves 1620 to the other sessions of the real tier, the four that took 86
+// seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 1600 and the case of every
+// node 300, 2680 seconds at most, which leaves 1520 to the other sessions of the real tier, the four that took 86
 // seconds in the run of `main` at `f4104c3` and the sessions of the control planes, of the ClusterClasses, of the
 // providers, of the health checks, of the MachineDeployments, of the MachinePools and of the Machines on the real
 // project.
@@ -88,10 +88,11 @@ const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 
 // The seconds that the places of the walk share, by their number of entries, each with what the places before it left
-// (`placeEnds` of the catalog), less the 30 that the last entry may take, within which the walk opens no other: 1500
-// since those of the health checks and of the drain rules of SPEC-0013, the page of each and the details of one check,
-// 46.5 for each, one and a half times the most that any other place took, 1360 since those of the ClusterResourceSets
-// of SPEC-0014, one on their page and one of their details, 1280 since those of
+// (`placeEnds` of the catalog), less the 30 that the last entry may take, within which the walk opens no other: 1600
+// since those of the IP addresses and of the runtime extensions of SPEC-0015, one on the page of each, 1500 since those
+// of the health checks and of the drain rules of SPEC-0013, the page of each and the details of one check, 46.5 for
+// each, one and a half times the most that any other place took, 1360 since those of the ClusterResourceSets of
+// SPEC-0014, one on their page and one of their details, 1280 since those of
 // the MachineDeployments and of the MachineSets of SPEC-0009, a page and the details of one object for each kind, 1080
 // since those of the control planes of SPEC-0011 and of the providers of SPEC-0016, for each one on their page and one
 // of their details, and 1020 since those of the MachinePools of SPEC-0010, whose first run took 290 seconds for the
@@ -99,8 +100,9 @@ const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 // unit case holds one and a half times the most that each place took on the entries of the catalog, those of the
 // ClusterClasses of SPEC-0012 among them, one on their page and one of their details, which took 7 seconds together at
 // most in the first two runs, and gives each place that no run has measured yet, such as those of the
-// health checks, of the ClusterResourceSets and of the MachineDeployments, the most that any other place took.
-const PLACES_SECONDS = 1500;
+// health checks, of the ClusterResourceSets, of the MachineDeployments and of the IP addresses, the most that any other
+// place took.
+const PLACES_SECONDS = 1600;
 const LAST_ENTRY_SECONDS = 30;
 // The seconds of the case of every node of both trees, with a deadline of its own as a place has.
 const EVERY_NODE_SECONDS = 5 * 60;
