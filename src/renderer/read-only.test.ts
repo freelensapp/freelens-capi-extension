@@ -29,7 +29,8 @@
 // (SPEC-0014, P10, "Safety", 2): one module names its members, `kubeadm-config-summary.ts`, whose code names none that
 // holds a text. And the "Safety" of SPEC-0018 (G8, G9): one module sends the writes, `cluster-writes.ts`, which alone is
 // left out of the patterns of a write and is held to rules of its own, and what it may send is a list written here by
-// hand. A write is looked for in the whole of src/, the model included; the dialog alone imports that module; no module
+// hand. A write is looked for in the whole of src/, the model included; the dialog alone imports that module, which alone names
+// the list; no module
 // imports a package but those of a list; and the entry of src/main/, which has Node, is its three lines. The test reads
 // the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
 
@@ -109,8 +110,12 @@ const OTHER_WAYS: readonly (readonly [string, RegExp])[] = [
   ["a command for the terminal of the host", /\bsendCommand\b/],
   ["a function of the host on any cluster", /\bK8s\b|\b(?:apply|patch|delete)OnCluster\b|\bcreateResourceStack\b/],
 ];
+// The answer itself of any request that its caller writes, its method among it: one module asks for one, that of the
+// writes (SPEC-0024, H1).
+const OWN_ANSWER = /\bgetResponse\b/g;
 const WRITES: readonly (readonly [string, RegExp])[] = [
   ["a method that writes", new RegExp(WRITE_MEMBER.source)],
+  ["a request whose method is that of the caller", new RegExp(OWN_ANSWER.source)],
   ...OTHER_WAYS,
 ];
 
@@ -157,14 +162,18 @@ const LISTED_WRITES = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
 ];
+// The list, which no other module names, so that none adds a line to it while the extension runs.
+const LIST = /\bALLOWED_WRITES\b/;
 // The client of any path, which one module may ask of the host (H1): `forCluster`, and `forRemoteCluster` beside it,
 // which takes an address and a token, and which none may name.
 const HOST_CLIENT = /\b(?:KubeJsonApi|forCluster|forRemoteCluster)\b/;
 // The one module that imports it: the confirmation, before which nothing is written (G4).
 const DIALOG_MODULE = join("renderer", "writes", "action-dialog.tsx");
-// What it exports, in the order of the module, and which of it sends.
-const WRITES_EXPORTS = ["AllowedWrite", "ALLOWED_WRITES", "sendWrite", "checkWrite", "mayWrite"];
-const SENDERS = ["sendWrite", "checkWrite", "mayWrite"];
+// What it exports, in the order of the module; which of it sends a request about a write; and, with the one that asks for a
+// verb of a resource before there is a write, what the confirmation calls.
+const WRITES_EXPORTS = ["AllowedWrite", "ALLOWED_WRITES", "sendWrite", "lookFor", "checkWrite", "mayWrite", "mayDo"];
+const SENDERS = ["sendWrite", "lookFor", "checkWrite", "mayWrite"];
+const CALLED = [...SENDERS, "mayDo"];
 const REVIEW_PATH = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
 
 // Whether the one POST goes to the review of access: its path is the first argument, or the constant that this names.
@@ -184,10 +193,51 @@ function exportsOf(code: string): string[] {
   );
 }
 
-// Whether each function that sends begins by asking the closed list.
+// Whether each function that sends begins by asking the closed list, by the write or, for the last, by its verb and its
+// resource.
 function asksTheList(code: string): boolean {
-  return SENDERS.every((name) =>
-    new RegExp(`\\bexport function ${name}\\([^{}]*\\{\\s*assertAllowed\\(request\\);`).test(code),
+  return (
+    SENDERS.every((name) =>
+      new RegExp(`\\bexport function ${name}\\([^{}]*\\{\\s*(?:if \\()?assertAllowed\\(request\\)`).test(code),
+    ) &&
+    /\bexport function mayDo\([^{}]*\{(?:(?!\bpermissionOf\b)[^])*\bALLOWED_WRITES\.some\((?:(?!\bpermissionOf\b)[^])*\bif \(!allowed\) throw\b/.test(
+      code,
+    )
+  );
+}
+
+// What a call of a method is given, from its parenthesis to the one that closes it, for each call.
+function argumentsOf(code: string, name: string): string[] {
+  return [...code.matchAll(callOf(name))].map((call) => {
+    const start = call.index + call[0].length;
+    let depth = 1;
+    let end = start;
+
+    for (; end < code.length && depth > 0; end++) {
+      if (code[end] === "(") depth++;
+      if (code[end] === ")") depth--;
+    }
+    return code.slice(start, end - 1);
+  });
+}
+
+// Whether the one DELETE has its options in its body, with the uid as a precondition, and nothing in its query, which the
+// API server ignores beside a body: with a `dryRun` there it would delete (SPEC-0021, K1).
+function deletesByItsOptions(code: string): boolean {
+  return argumentsOf(code, "del").every(
+    (given) => /\bdata\s*:\s*deleteOptionsOf\(/.test(given) && !/\bquery\b|\bdryRun\b|\?/.test(given),
+  );
+}
+
+// Whether the one request whose method its caller writes is a POST, and no other method is written anywhere.
+function createsAlone(code: string): boolean {
+  const given = argumentsOf(code, "getResponse");
+
+  return (
+    given.length === 1 &&
+    countOf(code, OWN_ANSWER) === 1 &&
+    countOf(code, /\bmethod\b/g) === 1 &&
+    /\bmethod\s*:\s*"POST"/.test(given[0] ?? "")
   );
 }
 
@@ -197,13 +247,23 @@ const WRITES_RULES: readonly (readonly [string, (code: string) => boolean])[] = 
   ["no export but those of its list", (code) => exportsOf(code).join() !== WRITES_EXPORTS.join()],
   ["the closed list asked first by each function that sends", (code) => !asksTheList(code)],
   ["one call of patch", (code) => countOf(code, callOf("patch")) !== 1],
-  ["one call of get", (code) => countOf(code, callOf("get")) !== 1],
+  // Beside it, the one that reads the header of the warnings of an answer, which sends nothing.
+  ["one call of get", (code) => countOf(code.replace('.headers.get("warning")', ""), callOf("get")) !== 1],
+  ["one call of del", (code) => countOf(code, callOf("del")) !== 1],
+  ["a DELETE with its options in the body and no query", (code) => !deletesByItsOptions(code)],
+  ["one call of getResponse, a POST", (code) => !createsAlone(code)],
   ["one call of post, to the review of access", (code) => countOf(code, callOf("post")) !== 1 || !postsTheReview(code)],
   [
     "no other method that writes",
-    (code) => countOf(code, WRITE_MEMBER) > countOf(code, callOf("patch")) + countOf(code, callOf("post")),
+    (code) =>
+      countOf(code, WRITE_MEMBER) >
+      ["patch", "post", "del"].map((name) => countOf(code, callOf(name))).reduce((sum, count) => sum + count, 0),
   ],
-  ["no other way to write", (code) => OTHER_WAYS.some(([, pattern]) => pattern.test(code))],
+  // But for the method of a request, which the rule of `getResponse` holds.
+  [
+    "no other way to write",
+    (code) => OTHER_WAYS.some(([way, pattern]) => way !== "a request other than a GET" && pattern.test(code)),
+  ],
   [
     "one client, that of the frame",
     (code) => countOf(code, callOf("forCluster")) !== 1 || /\bforRemoteCluster\b/.test(code),
@@ -230,14 +290,14 @@ function brokenRulesOf(source: string): string[] {
 // What the confirmation exports, and the one line by which it imports the functions that send: it calls them, and hands
 // none of them to another module, which would write with no confirmation (G4).
 const DIALOG_EXPORTS = ["ActionDialog"];
-const DIALOG_IMPORT = `import { ${[...SENDERS].sort().join(", ")} } from "./cluster-writes";`;
+const DIALOG_IMPORT = `import { ${[...CALLED].sort().join(", ")} } from "./cluster-writes";`;
 const DIALOG_RULES: readonly (readonly [string, (code: string) => boolean])[] = [
   ["no export but the confirmation", (code) => exportsOf(code).join() !== DIALOG_EXPORTS.join()],
   [
     "each function that sends named in its import and in its calls alone",
     (code) =>
       !code.includes(DIALOG_IMPORT) ||
-      new RegExp(`\\bcluster-writes\\b|\\b(?:${SENDERS.join("|")})\\b(?!\\()`).test(code.replace(DIALOG_IMPORT, "")),
+      new RegExp(`\\bcluster-writes\\b|\\b(?:${CALLED.join("|")})\\b(?!\\()`).test(code.replace(DIALOG_IMPORT, "")),
   ],
 ];
 
@@ -1199,10 +1259,20 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     "const answer = await client.patch(pathOf(target), { data, query }, { headers, signal });",
     "const found = await client.get<KubeObjectData>(pathOf(target), undefined, { signal });",
     "const review = await client.post(REVIEW, { data: question }, { signal });",
+    "const erased = await client.del(pathOf(target), { data: deleteOptionsOf(request) }, { signal });",
+    'const made = await client.getResponse(listPathOf(target), { query }, { method: "POST", headers, body, signal });',
+    'const warnings = warningsOf(made.headers.get("warning"));',
     "return review.status?.allowed;",
     "export interface AllowedWrite {}",
     "export const ALLOWED_WRITES: readonly AllowedWrite[] = [];",
-    ...SENDERS.map((name) => `export function ${name}(request: WriteRequest) {\n  assertAllowed(request);\n}`),
+    "export function sendWrite(request: WriteRequest) {\n  assertAllowed(request);\n}",
+    "export function lookFor(request: WriteRequest) {\n  assertAllowed(request);\n}",
+    "export function checkWrite(request: WriteRequest) {\n  assertAllowed(request);\n}",
+    "export function mayWrite(request: WriteRequest) {\n  assertAllowed(request);\n}",
+    "export function mayDo(question: AccessQuestion) {",
+    "  const allowed = ALLOWED_WRITES.some((line) => isOf(line, question));",
+    '  if (!allowed) throw new Error("");',
+    "  return permissionOf(question);\n}",
   ].join("\n");
 
   it("may send what the list written here holds, and nothing else", () => {
@@ -1254,6 +1324,13 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     expect(brokenDialogRulesOf(`${sound}\n${line}`)).toEqual([rule]);
   });
 
+  it("is the one that names the list, so that no other adds a line to it", () => {
+    const named = modulesOf(SOURCES).filter((module) => LIST.test(codeOf(module.source)));
+
+    expect(named.map((module) => module.name)).toEqual([WRITES_MODULE]);
+    expect(codeOf("(ALLOWED_WRITES as AllowedWrite[]).push(line);")).toMatch(LIST);
+  });
+
   it("breaks no rule in a module written to keep them", () => {
     expect(brokenRulesOf(SOUND)).toEqual([]);
     expect(brokenRulesOf(SOUND.replace("post(REVIEW,", `post("${REVIEW_PATH}",`))).toEqual([]);
@@ -1269,7 +1346,13 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     ["one call of patch", "await client.patch?.<KubeObjectData>(path, { data });"],
     ["one call of get", "const list = await client.get(listOf(target));"],
     ["one call of post, to the review of access", "await client.post(REVIEW, { data });"],
-    ["no other method that writes", "await client.del(path);"],
+    ["one call of get", 'const again = made.headers.get("warning");'],
+    ["one call of del", "await client.del(pathOf(target), { data: deleteOptionsOf(request) });"],
+    ["one call of getResponse, a POST", 'await client.getResponse(path, {}, { "method": "POST" });'],
+    ["one call of getResponse, a POST", "const send = client.getResponse;"],
+    ["one call of getResponse, a POST", 'const init = { method: "DELETE" };'],
+    ["one call of getResponse, a POST", "const init = { method };"],
+    ["no other method that writes", "const erase = client.del;"],
     ["no other method that writes", "await client.put(path, { data });"],
     ["no other method that writes", "const send = client.patch;"],
     ["no other way to write", 'await client["del"](path);'],
@@ -1304,6 +1387,22 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
       `export function ${name}(request: WriteRequest) {\n  assertAllowed(request);`,
       `export function ${name}(request: WriteRequest) {\n  void request;`,
     ]),
+    ["the closed list asked first by each function that sends", 'if (!allowed) throw new Error("");', "void allowed;"],
+    ["one call of del", "client.del(", "erase("],
+    ["a DELETE with its options in the body and no query", "{ data: deleteOptionsOf(request) }", "{}"],
+    [
+      "a DELETE with its options in the body and no query",
+      "deleteOptionsOf(request) }",
+      'deleteOptionsOf(request), query: { propagationPolicy: "Background" } }',
+    ],
+    [
+      "a DELETE with its options in the body and no query",
+      "client.del(pathOf(target),",
+      'client.del(pathOf(target) + "?dryRun=All",',
+    ],
+    ["one call of getResponse, a POST", 'method: "POST"', 'method: "PUT"'],
+    ["one call of getResponse, a POST", 'method: "POST", ', ""],
+    ["one call of getResponse, a POST", "client.getResponse(", "answerOf("],
   ])("breaks the rule %s with %s changed to %s", (rule, from, to) => {
     expect(SOUND).toContain(from);
     expect(brokenRulesOf(SOUND.replace(from, to))).toEqual([rule]);
@@ -2246,6 +2345,9 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["await store.patch(cluster, { metadata: { labels } }, 'merge');"],
     ["await Renderer.K8sApi.crdApi.update({ name }, data);"],
     ["await client.post(url, { data });"],
+    ["await client.del(path, { data: options });"],
+    ["const answer = await client.getResponse(path, { query }, init);"],
+    ["const { getResponse } = client;"],
     ["await request(url, { method: 'PATCH' });"],
     ['const answer = await fetch("/apis");'],
     ["await api.patch?.({ name, namespace }, data);"],

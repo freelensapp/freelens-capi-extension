@@ -602,4 +602,33 @@ Machine of a MachinePool can be deleted, the one way to replace a bad instance.
 
 ## Notes and deviations
 
-Filled during implementation.
+Decided while implementing the requests and the confirmation, before the
+actions, under the delegation for milestone 3 and not by the maintainer:
+
+- **An annotation** is an `AnnotationPatch` here and a `FieldPatch` in
+  SPEC-0019. Both stay: the pause is taken away alone and tests a second field,
+  while a mark is set too, on an object that may have no annotations (SPEC-0018,
+  "Notes and deviations").
+- **The lines of `ALLOWED_WRITES`** and of the README come with the actions, and
+  not with the requests.
+- **A DELETE that is accepted** is a 2xx with the Machine, by its uid, or a
+  `Status` of success, which the API server answers for an object with no
+  finalizer (measured).
+- **The read of a DELETE** comes after a 409, a 422, a 5xx or no answer. A 404
+  is `gone` with no read, and any other 4xx is `refused` with none. When the
+  read finds no object, or another uid, a 409 is `gone` and the others are
+  `accepted`, late.
+- **The read of a mark** comes after a 422, a 5xx or no answer, and the rows of
+  "What is written" hold in their order.
+- **A deletion that is seen in the store** after an answer that did not say it:
+  the plan says it as `deleting`, when the object has its `deletionTimestamp`.
+  An object that left the store after such an answer is a deletion that arrived,
+  and not "Gone".
+- **"Changed" of a mark** has three sentences: "Somebody set this mark again
+  meanwhile." for one to be taken off, "Somebody marked it meanwhile." and
+  "Somebody took the mark off meanwhile.", which this spec does not give. "Use
+  it" is not there when the live state is already the one asked for: nothing is
+  left to do.
+- **The line of a mark** shows its empty value as `""`:
+  `metadata.annotations[cluster.x-k8s.io/delete-machine]: not set -> ""`.
+- **The title "What can hold it"** is `othersTitle` of the plan.

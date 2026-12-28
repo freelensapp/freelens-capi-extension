@@ -3193,7 +3193,8 @@ An action writes to the management cluster, after a confirmation that lists what
 it writes. The rules are G1 to G12 of
 [SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md), and bind the actions
 of every later spec. The first is "Scale", for a MachineDeployment, a MachineSet
-and a MachinePool.
+and a MachinePool. What follows is what the confirmation takes, and a part, a
+state or a box that an action does not give is not there.
 
 - **Where an action is** (G11): at the field that it writes, in the details of
   the object, as a button of the extension; an action on the object as a whole is
@@ -3201,25 +3202,42 @@ and a MachinePool.
   in the overview, or on many objects. An object that is being deleted offers
   none, but one that the spec of the action keeps, with its reason.
 - **One confirmation for the frame**, in the `Dialog` of the host, 560 px wide,
-  with the rows of the details and the color of their values; its middle scrolls,
-  and the line of its state, the field of the name to type and its buttons stay
-  in view.
-  The form of an action is its own confirmation: what is written follows what is
-  typed, and there is no second dialog. Neither the `ConfirmDialog` of the host,
-  which closes on a failure too and shows a refusal as "Unknown error", nor its
+  or 1120 px when the action has a pane beside its form, with the rows of the
+  details and the color of their values; its middle scrolls, and the line of its
+  state, the field of the name to type and its buttons stay in view. The form of
+  an action is its own confirmation: what is written follows what is typed, and
+  there is no second dialog. Neither the `ConfirmDialog` of the host, which
+  closes on a failure too and shows a refusal as "Unknown error", nor its
   `Wizard`, which submits on Enter while its button is off.
 - **What it says** (G3, G4), in this order: its title, which names the kind and
   the object; Namespace, Cluster and "Written in", the management cluster by its
-  name in the catalog; the form; "What is written", each write as its verb and
-  its object and, for a PATCH, its field with the value before and after, "not
-  set" for none; "What happens then", with what holds the write, as a pause; who
-  else writes the field; and what is not undone. A part with no line is not
-  drawn.
+  name in the catalog; the form; "Written already", when an action of several
+  writes stopped halfway; "What is written", each write as its verb and its
+  object and, for a PATCH, its field with the value before and after, "not set"
+  for none and `""` for an empty text; the lists that the action gives, each
+  under a title of its own; its preview, whose failure leaves the rest of the
+  confirmation as it is; "What happens then", with what holds the write, as a
+  pause; who else writes the field, under "Who else writes this number" or the
+  title that the action gives; what is not undone; and the name to type. A part
+  with no line is not drawn, nor is the row Namespace while the namespace is still
+  to be chosen.
+- **A list that warns** has the border and the icon of a warning, as a notice
+  has, and its words keep the color of the text.
 - **The confirming button** is the primary one, with no red and no icon, and its
   label says what it does, as "Scale to 5": the words carry the weight.
 - **The name of the object is typed** for what takes away a workload cluster, a
   Machine that the user picked, the last instances of a part, or a member of a
-  control plane (G4). Blanks around it are forgiven, its case is not (P8).
+  control plane (G4). Blanks around it are forgiven, its case is not (P8). The
+  field is not drawn while a `problem` says that the action cannot be done.
+- **A box to tick** stands over the buttons, under the state, for what the user
+  has to acknowledge and no name can say (SPEC-0025). It is the `Checkbox` of
+  the host, whose sheet takes its input away from Tab and from a screen reader:
+  ours gives it back, with an outline when it has the focus. It is never the
+  first focus. The tick is for the text that was there: another text clears it.
+- **A form of two panes** (SPEC-0024) has the fields at the left and what comes
+  of them at the right, each with a scroll of its own; under 900 px the pane
+  goes below. Namespace, Cluster, what is written and the rest stay in view
+  under both.
 - **The permission** is asked of the API server as the confirmation opens, and
   not before; no answer in 5 seconds leaves the button on (G6).
 - **After the write** (G7) no view changes by itself: it shows what the cluster
@@ -3229,7 +3247,12 @@ and a MachinePool.
   server as it came, and gives no notification; when the user closed the
   confirmation meanwhile, it is the notification: an error for a refusal, an
   information for the others, and both stay until they are closed. "Nothing was
-  written" is said only of a refusal.
+  written" is said only of a refusal. An acceptance that came with a warning is
+  an information, and adds "The cluster answered with a warning."
+- **A quiet action** is one whose refusal can repeat a value that the user typed
+  (SPEC-0024, P13). Its message stays in the confirmation: the notification
+  after a close says "The Cluster default/demo was refused, and nothing was
+  written." or the words of the other outcome, with nothing of the API server.
 - **Keyboard and focus.** The first field has the focus, else Cancel; Tab stays
   in the dialog; Enter is ignored while the button is off. Escape and a click
   outside close the dialog and leave the drawer open, also while the request is
@@ -3257,6 +3280,13 @@ and a MachinePool.
   now." The confirming button is off from the start, since nothing would change
   yet. When the button of the action goes off while its confirmation is open, its
   reason is said there at once.
+- **A guarded form** is a long one, and departs from that in two ways
+  (SPEC-0024, "The confirmation"). Enter in a field sends nothing. A click
+  outside does nothing, and Escape closes at once only while nothing was typed:
+  after that the first says "Press Escape again, or Cancel, to lose what you
+  wrote." and the second closes, also while the request is on its way. A change
+  between the two starts again from the first, and an Escape that closes a menu
+  of the form does not count.
 
 The words of "Scale" are those of `SCALE_WORDS` in `src/common/views/words.ts`,
 below with the numbers and the names of an example. "Machines" is "replicas" for a
@@ -3298,28 +3328,55 @@ numbers and the names are those of an example; the words of an outcome
 are functions of `src/common/views/write-requests.ts`, so that the dialog and the
 notification say the same.
 
-| State              | When                                                               | Its words                                                                                                                                                                        | Confirming button |
-| ------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Sending            | The write is in flight                                             | "Sent, waiting for the answer." The fields are off, and Cancel reads "Close"                                                                                                     | Off               |
-| Gone               | An outcome `gone`, or the object left the store                    | "The MachineDeployment is not there any more.", or the Cluster, or its entry in the topology                                                                                     | Off               |
-| Not allowed        | Denied                                                             | "Your account may not patch machinedeployments in the namespace default."                                                                                                        | Off               |
-| Changed            | The live value differs from the one shown, or an outcome `changed` | "This number changed while you were here: it was 3 and is now 4." and the button "Use 4"                                                                                         | Off               |
-| Input refused      | `problem` is there                                                 | Under the field, those of the form                                                                                                                                               | Off               |
-| Asking             | The question of G6 is in flight, 5 seconds at most                 | "Asking the cluster whether you may do this."                                                                                                                                    | Off               |
-| Checking           | From the change of the input to the end of the check               | "Checking the number with the control plane. Nothing is written."                                                                                                                | Off               |
-| Refused by a check | The refusals of G10                                                | "The control plane would refuse this. Nothing was written." and the message                                                                                                      | Off               |
-| Name to type       | `typedName`, not matched yet                                       | "Type md-md-0-x7k2p to confirm."                                                                                                                                                 | Off               |
-| Refused            | An outcome `refused`                                               | "The API server refused this. Nothing was written." and the message as it came                                                                                                   | On                |
-| Moved              | An outcome `moved`                                                 | "The list in the topology changed meanwhile, and nothing was written. Send it again."                                                                                            | On                |
-| Not known          | An outcome `unknown`                                               | "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again." and the message, if any | On                |
-| Not checked        | G10                                                                | "Not checked with the control plane:" and why. "If it refuses the number, the topology of the Cluster stops, its workers included."                                              | On                |
-| Hint               | `hint` is there, beside any other state                            | Under the field, those of the form                                                                                                                                               | On                |
-| Ready              | None of the others                                                 | None                                                                                                                                                                             | On                |
+| State              | When                                                                                                     | Its words                                                                                                                                                                        | Confirming button |
+| ------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Sending            | The write is in flight                                                                                   | "Sent, waiting for the answer." The fields are off, and Cancel reads "Close"                                                                                                     | Off               |
+| Gone               | An outcome `gone`, or the object left the store                                                          | "The MachineDeployment is not there any more.", or the Cluster, or its entry in the topology                                                                                     | Off               |
+| Not allowed        | Denied                                                                                                   | "Your account may not patch machinedeployments in the namespace default."                                                                                                        | Off               |
+| Not ready          | `notReady` is there: nothing can be sent, whatever the input                                             | Those of the action                                                                                                                                                              | Off               |
+| Changed            | The live value differs from the one shown, or an outcome `changed`; never for a DELETE or a create       | "This number changed while you were here: it was 3 and is now 4." and the button "Use 4"                                                                                         | Off               |
+| Input refused      | `problem` is there, or `missing` has a field                                                             | Under the field, those of the form; on this line those of an action with no form, and "Still to fill in: region, zones.", each a button that goes to its field                   | Off               |
+| Reading            | `waiting` is there: something is read before the user can confirm                                        | Those of the action, as "Reading what goes with this Cluster."                                                                                                                   | Off               |
+| Asking             | The question of G6 is in flight, 5 seconds at most                                                       | "Asking the cluster whether you may do this."                                                                                                                                    | Off               |
+| Checking           | From the change of the input to the end of the check                                                     | "Checking the number with the control plane. Nothing is written."                                                                                                                | Off               |
+| Refused by a check | The refusals of G10                                                                                      | "The control plane would refuse this. Nothing was written." and the message                                                                                                      | Off               |
+| Unchecked          | A check of a create was accepted, and its answer shows that the project did not look at the whole object | Those of the action, and the warnings                                                                                                                                            | Off               |
+| Name to type       | `typedName`, not matched yet                                                                             | "Type md-md-0-x7k2p to confirm."                                                                                                                                                 | Off               |
+| To acknowledge     | `acknowledge` is there, and its box is not ticked                                                        | "Tick the box to go on."                                                                                                                                                         | Off               |
+| Refused            | An outcome `refused`                                                                                     | "The API server refused this. Nothing was written." and the message as it came                                                                                                   | On                |
+| Moved              | An outcome `moved`                                                                                       | "The list in the topology changed meanwhile, and nothing was written. Send it again."                                                                                            | On                |
+| Not known          | An outcome `unknown`                                                                                     | "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again." and the message, if any | On                |
+| Not checked        | G10                                                                                                      | "Not checked with the control plane:" and why. "If it refuses the number, the topology of the Cluster stops, its workers included."                                              | On                |
+| Look again         | `notice` is there: something changed around the input                                                    | Those of the action, until the next change                                                                                                                                       | On                |
+| Warned             | A check of a create was accepted with a warning                                                          | "The cluster warns:" and the warnings                                                                                                                                            | On                |
+| Hint               | `hint` is there, beside any other state                                                                  | Under the field, those of the form                                                                                                                                               | On                |
+| Ready              | None of the others                                                                                       | None                                                                                                                                                                             | On                |
 
 "Refused", "Moved" and "Not known" go away at the next change of the input. While
 "Not known" stands, a live value equal to the one asked for is accepted, late,
 and not "Changed". "Use 4" takes the live value as the one shown, and keeps what
 was typed (SPEC-0018, "The confirmation").
+
+What the table says of a number on a control plane, another action says in its
+own way:
+
+- **The check.** An action can give the words of "Checking", "Refused by a
+  check" and "Not checked", as "Checking the version with the control plane.
+  Nothing is written."
+- **A mark**, an annotation that is there or not (SPEC-0021). "Changed" reads
+  "Somebody set this mark again meanwhile.", "Somebody marked it meanwhile." or
+  "Somebody took the mark off meanwhile.", with the button "Use it", and with no
+  button when nothing is left to do.
+- **A deletion.** "Not known" reads "The cluster did not say whether it was
+  done, and the Machine is as it was. The request may still arrive: look at it
+  before you send it again." An object of the same name with another uid is
+  "Gone": the confirmation never goes over to it.
+- **A create.** "Not known" is not a state but a line beside the state: it
+  leaves the button as it is, and stays over the changes of the input until the
+  confirmation closes, since the object may be there under the name of before.
+  Before the next send the module looks for that object once. The errors of a
+  refusal go to their fields, and the lines of the state are those that no field
+  shows.
 
 ## What the details never show
 

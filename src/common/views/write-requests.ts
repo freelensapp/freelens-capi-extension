@@ -1,6 +1,8 @@
 // What an action asks to write, and what came of it (SPEC-0018, G1, G2, G7): plain data, with the words that a view
 // shows of them. `src/renderer/writes/cluster-writes.ts` alone sends one.
 
+import { fieldsOf, listOf, textOf } from "./objects";
+
 /** The object that a request writes. */
 export interface WriteTarget {
   readonly group: string;
@@ -28,13 +30,90 @@ export interface FieldPatch {
   readonly to: string | number | boolean;
 }
 
+/** The deletion of an object, whose uid is the precondition (SPEC-0021, SPEC-0026). It has no dry run. */
+export interface DeleteRequest {
+  readonly verb: "delete";
+  readonly target: WriteTarget;
+}
+
+/** One annotation of an object, set or taken off (SPEC-0021). */
+export interface AnnotationPatch {
+  readonly verb: "annotate";
+  readonly target: WriteTarget;
+  /** The key as the object has it, with its slash. */
+  readonly key: string;
+  /** Null for one that is not there. */
+  readonly from: string | null;
+  /** Null for one to take off. */
+  readonly to: string | null;
+  /** The object had no annotations at all when the plan was made. */
+  readonly bare: boolean;
+}
+
+/** The object that a create names: it has no uid yet. */
+export type NewTarget = Omit<WriteTarget, "uid">;
+
+/** The body of a create, which holds these members and no other (SPEC-0024, "The requests"; G9). */
+export interface ObjectBody {
+  readonly apiVersion: string;
+  readonly kind: string;
+  readonly metadata: {
+    readonly name: string;
+    readonly namespace: string;
+    readonly labels?: Readonly<Record<string, string>>;
+  };
+  readonly spec: Readonly<Record<string, unknown>>;
+}
+
+/** A new object, never written over one that is there (SPEC-0024, P11). */
+export interface ObjectCreate {
+  readonly verb: "create";
+  readonly target: NewTarget;
+  readonly body: ObjectBody;
+}
+
 // A later spec adds its verb here, and its line to `ALLOWED_WRITES`.
-export type WriteRequest = FieldPatch;
+export type WriteRequest = FieldPatch | DeleteRequest | AnnotationPatch | ObjectCreate;
+
+/** What can be sent as a dry run: a DELETE with a body ignores `dryRun` in its query, and would delete (SPEC-0021, K1). */
+export type CheckRequest = FieldPatch | ObjectCreate;
+
+/** A question of G6 by itself: whether the user may do the verb on the resource, with a name only when it has one. */
+export interface AccessQuestion {
+  readonly verb: "patch" | "delete" | "create";
+  readonly target: {
+    readonly group: string;
+    readonly resource: string;
+    readonly namespace: string;
+    readonly name?: string;
+  };
+}
+
+/** One error of a refusal. */
+export interface RefusalCause {
+  /** The path of the field as the API server writes it; empty when it gives none. */
+  readonly field: string;
+  readonly message: string;
+}
 
 export type WriteOutcome =
-  /** `late`: the answer did not say it, the read after it did. */
-  | { readonly state: "accepted"; readonly late: boolean }
-  | { readonly state: "refused"; readonly code: number; readonly message: string }
+  /**
+   * `late`: the answer did not say it, the read after it did. Of a create and of its dry run alone: `warnings`, the texts
+   * of the header `Warning`, and `answer`, the `spec` that came back, with no uid, since that of a dry run is of no object.
+   */
+  | {
+      readonly state: "accepted";
+      readonly late: boolean;
+      readonly warnings?: readonly string[];
+      readonly answer?: { readonly spec: unknown };
+    }
+  /** `causes`: of a create and of its dry run alone, equal ones once. */
+  | {
+      readonly state: "refused";
+      readonly code: number;
+      readonly message: string;
+      readonly causes?: readonly RefusalCause[];
+    }
   | { readonly state: "changed"; readonly now: unknown }
   /** The same value, at another index of its list. */
   | { readonly state: "moved" }
@@ -45,11 +124,9 @@ export type WriteOutcome =
 
 export type WritePermission = "allowed" | "denied" | "not-known";
 
-export interface JsonPatchOperation {
-  readonly op: "test" | "add" | "replace";
-  readonly path: string;
-  readonly value: unknown;
-}
+export type JsonPatchOperation =
+  | { readonly op: "test" | "add" | "replace"; readonly path: string; readonly value: unknown }
+  | { readonly op: "remove"; readonly path: string };
 
 /** The operations of a write, in their order: the uid, each guard, the value shown, then the change (G2). */
 export function jsonPatchOf(request: FieldPatch): readonly JsonPatchOperation[] {
@@ -67,6 +144,122 @@ export function jsonPatchOfCheck(request: FieldPatch): readonly JsonPatchOperati
   return [uidTestOf(request.target), { op: "add", path: request.path, value: request.to }];
 }
 
+/** The operations of a mark: the uid, the key or the whole of the annotations as it was, then the change (SPEC-0021). */
+export function jsonPatchOfAnnotation(request: AnnotationPatch): readonly JsonPatchOperation[] {
+  const { target, key, from, to, bare } = request;
+  const annotations = "/metadata/annotations";
+  const path = `${annotations}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
+
+  if (to === null) return [uidTestOf(target), { op: "test", path, value: from }, { op: "remove", path }];
+  // Under annotations that are not there a test fails, with null too, and so does an add (SPEC-0021, K2).
+  if (bare) {
+    return [
+      uidTestOf(target),
+      { op: "test", path: annotations, value: null },
+      { op: "add", path: annotations, value: { [key]: to } },
+    ];
+  }
+  return [uidTestOf(target), { op: "test", path, value: from }, { op: "add", path, value: to }];
+}
+
+/** The body of a DELETE: its policy and its precondition are in it, since a query beside a body is ignored. */
+export function deleteOptionsOf({ target }: DeleteRequest): Readonly<Record<string, unknown>> {
+  return {
+    kind: "DeleteOptions",
+    apiVersion: "v1",
+    propagationPolicy: "Background",
+    preconditions: { uid: target.uid },
+  };
+}
+
+const BODY_MEMBERS: readonly string[] = ["apiVersion", "kind", "metadata", "spec"];
+const METADATA_MEMBERS: readonly string[] = ["name", "namespace", "labels"];
+
+/** Why the body of a create may not be sent: off its target, or with a member that `ObjectBody` has not (G9). */
+export function bodyProblemOf({ target, body }: ObjectCreate): string | undefined {
+  // Read as what it may be when it is sent, whatever its type says.
+  const sent = fieldsOf(body) ?? {};
+  const metadata = fieldsOf(sent.metadata) ?? {};
+  const strays = [
+    ...Object.keys(sent).filter((member) => !BODY_MEMBERS.includes(member)),
+    ...Object.keys(metadata)
+      .filter((member) => !METADATA_MEMBERS.includes(member))
+      .map((member) => `metadata.${member}`),
+  ];
+
+  if (strays.length > 0) return `a new object may not hold ${strays.join(", ")}`;
+
+  const off = [
+    { member: "apiVersion", has: sent.apiVersion, wanted: `${target.group}/${target.version}` },
+    { member: "kind", has: sent.kind, wanted: target.kind },
+    { member: "metadata.name", has: metadata.name, wanted: target.name },
+    { member: "metadata.namespace", has: metadata.namespace, wanted: target.namespace },
+  ].filter(({ has, wanted }) => has !== wanted);
+
+  if (off.length > 0) return `not that of the target: ${off.map(({ member }) => member).join(", ")}`;
+  return fieldsOf(sent.spec) === undefined ? "it has no spec" : undefined;
+}
+
+/** Whether an object has every value that was sent: a member more, or an item more at the end of a list, is a default. */
+export function holdsEveryValue(sent: unknown, found: unknown): boolean {
+  if (Array.isArray(sent)) {
+    return Array.isArray(found) && sent.every((item, index) => holdsEveryValue(item, found[index]));
+  }
+  if (typeof sent !== "object" || sent === null) return sent === found;
+  if (typeof found !== "object" || found === null || Array.isArray(found)) return false;
+  return Object.entries(sent).every(
+    ([key, value]) => Object.hasOwn(found, key) && holdsEveryValue(value, (found as Record<string, unknown>)[key]),
+  );
+}
+
+/** The texts of a header `Warning`, one for each: `299 - "<text>"`, joined with a comma (SPEC-0024, F14). */
+export function warningsOf(header: string | null): readonly string[] {
+  // The text ends at the first quote that no backslash escapes, so that a comma inside it separates nothing.
+  const texts = (header ?? "").matchAll(/\b\d{3}\s+\S+\s+"((?:[^"\\]|\\.)*)"/g);
+
+  return Array.from(texts, ([, text = ""]) => text.replace(/\\(.)/g, "$1"));
+}
+
+/** The causes of a refusal, from the `Status` in its body, equal ones once (SPEC-0024, F15, P9). */
+export function causesOf(status: unknown): readonly RefusalCause[] {
+  const causes = listOf(fieldsOf(fieldsOf(status)?.details)?.causes).map((entry) => ({
+    field: textOf(fieldsOf(entry)?.field) ?? "",
+    message: textOf(fieldsOf(entry)?.message) ?? "",
+  }));
+
+  return causes.filter(
+    ({ field, message }, index) =>
+      (field !== "" || message !== "") &&
+      causes.findIndex((other) => other.field === field && other.message === message) === index,
+  );
+}
+
+/** What G6 asks for a write: a mark is a patch, and a create has no name (SPEC-0024, P14). */
+export function questionOf({ verb, target }: WriteRequest): AccessQuestion {
+  const { group, resource, namespace, name } = target;
+
+  if (verb === "create") return { verb, target: { group, resource, namespace } };
+  return { verb: verb === "annotate" ? "patch" : verb, target: { group, resource, namespace, name } };
+}
+
+/** The value of before of a write, null for one that has none: a deletion or a create. */
+export function fromOf(request: WriteRequest): FieldPatch["from"] {
+  return request.verb === "patch" || request.verb === "annotate" ? request.from : null;
+}
+
+/** Whether a write would leave the object as it is when its value is `value` (G1): never so of a deletion or a create. */
+export function changesNothing(request: WriteRequest, value: FieldPatch["from"]): boolean {
+  switch (request.verb) {
+    case "patch":
+      return request.to === value;
+    case "annotate":
+      // The project looks at whether the key is there, and at no value (SPEC-0021, "What is written").
+      return (request.to === null) === (value === null);
+    default:
+      return false;
+  }
+}
+
 // The same name can be another object by now: its uid cannot.
 function uidTestOf(target: WriteTarget): JsonPatchOperation {
   return { op: "test", path: "/metadata/uid", value: target.uid };
@@ -75,23 +268,29 @@ function uidTestOf(target: WriteTarget): JsonPatchOperation {
 export interface WriteLine {
   /** `PATCH Cluster default/md`. */
   readonly request: string;
-  /** `spec.topology.workers.machineDeployments[md-0].replicas: 3 -> 5`. */
-  readonly field: string;
+  /** `spec.topology.workers.machineDeployments[md-0].replicas: 3 -> 5`; none of a deletion or a create. */
+  readonly field?: string;
 }
+
+const METHODS = { patch: "PATCH", annotate: "PATCH", delete: "DELETE", create: "POST" } as const;
 
 /** The line of a write in the confirmation (G4). */
 export function writeLineOf(request: WriteRequest): WriteLine {
   const { kind, namespace, name } = request.target;
+  const line = `${METHODS[request.verb]} ${kind} ${namespace}/${name}`;
 
-  return {
-    request: `${request.verb.toUpperCase()} ${kind} ${namespace}/${name}`,
-    field: `${request.label}: ${valueWordsOf(request.from)} -> ${valueWordsOf(request.to)}`,
-  };
+  if (request.verb === "delete" || request.verb === "create") return { request: line };
+
+  const label = request.verb === "patch" ? request.label : `metadata.annotations[${request.key}]`;
+
+  return { request: line, field: `${label}: ${valueWordsOf(request.from)} -> ${valueWordsOf(request.to)}` };
 }
 
 /** The value of a field in a sentence or in the line of a write. */
 export function valueWordsOf(value: unknown): string {
   if (value === null || value === undefined) return "not set";
+  // A mark is set with an empty text, which is not "not set" (SPEC-0021).
+  if (value === "") return '""';
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
@@ -101,30 +300,82 @@ export interface OutcomeWords {
   readonly message?: string;
 }
 
+/** What the confirmation shows of a write, by which its outcome is said. */
+export interface ShownOfWrite {
+  readonly kind: string;
+  /** The value of before. */
+  readonly from: FieldPatch["from"];
+  /** A patch of a field when it is absent. */
+  readonly verb?: WriteRequest["verb"];
+  /** `default/demo`. */
+  readonly address?: string;
+  /** Of a mark: whether it is taken off. */
+  readonly takenOff?: boolean;
+}
+
+export function shownOf(request: WriteRequest): ShownOfWrite {
+  const { kind, namespace, name } = request.target;
+
+  return {
+    kind,
+    from: fromOf(request),
+    verb: request.verb,
+    address: `${namespace}/${name}`,
+    takenOff: request.verb === "annotate" && request.to === null,
+  };
+}
+
+/** The words of a refusal told after a close by an action that repeats no message (SPEC-0024, "The notification"). */
+export function quietRefusalOf(request: WriteRequest): string {
+  const { kind, namespace, name } = request.target;
+
+  return `The ${kind} ${namespace}/${name} was refused, and nothing was written.`;
+}
+
 /**
  * The words of each outcome but an accepted one, whose words are those of the action (SPEC-0018, "The confirmation").
  * `shown` is what the confirmation shows: the kind of the object, and the value of before.
  */
 export function outcomeWordsOf(
   outcome: Exclude<WriteOutcome, { readonly state: "accepted" }>,
-  shown: { readonly kind: string; readonly from: FieldPatch["from"] },
+  shown: ShownOfWrite,
 ): OutcomeWords {
   switch (outcome.state) {
     case "gone":
       return { words: `The ${shown.kind} is not there any more.` };
     case "changed":
+      if (shown.verb === "annotate") return { words: changedMarkWordsOf(outcome.now, shown) };
       return {
         words: `This number changed while you were here: it was ${valueWordsOf(shown.from)} and is now ${valueWordsOf(outcome.now)}.`,
       };
     case "moved":
+      if (shown.verb === "annotate") {
+        return { words: `The ${shown.kind} changed meanwhile, and nothing was written. Send it again.` };
+      }
       return { words: "The list in the topology changed meanwhile, and nothing was written. Send it again." };
     case "refused":
       return withMessage("The API server refused this. Nothing was written.", outcome.message);
     case "unknown":
-      return withMessage(
-        `The cluster did not say whether it was written${outcome.read ? stillWordsOf(shown.from) : ""}. The request may still arrive: look at the object before you send it again.`,
-        outcome.message,
-      );
+      return withMessage(unknownWordsOf(outcome.read, shown), outcome.message);
+  }
+}
+
+// A mark is there or not, whatever its value (SPEC-0021, "What is written").
+function changedMarkWordsOf(now: unknown, { takenOff }: ShownOfWrite): string {
+  if (now === null || now === undefined) return "Somebody took the mark off meanwhile.";
+  return takenOff === true ? "Somebody set this mark again meanwhile." : "Somebody marked it meanwhile.";
+}
+
+// `read`: the read after it found the object as it was, or nothing in the place of a new one.
+function unknownWordsOf(read: boolean, { kind, from, verb, address }: ShownOfWrite): string {
+  switch (verb) {
+    case "delete":
+    case "annotate":
+      return `The cluster did not say whether it was done${read ? `, and the ${kind} is as it was` : ""}. The request may still arrive: look at it before you send it again.`;
+    case "create":
+      return `The cluster did not say whether it was created${read ? `, and there is no ${kind} ${address} now` : ""}. The request may still arrive: look at the list before you send again, under another name too.`;
+    default:
+      return `The cluster did not say whether it was written${read ? stillWordsOf(from) : ""}. The request may still arrive: look at the object before you send it again.`;
   }
 }
 

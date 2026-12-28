@@ -5,6 +5,14 @@ declare const classNames: {
   readonly content: "content";
   readonly lines: "lines";
   readonly write: "write";
+  readonly wide: "wide";
+  readonly panes: "panes";
+  readonly parts: "parts";
+  readonly fields: "fields";
+  readonly aside: "aside";
+  readonly warning: "warning";
+  readonly missing: "missing";
+  readonly acknowledge: "acknowledge";
   readonly footer: "footer";
   readonly state: "state";
   readonly message: "message";

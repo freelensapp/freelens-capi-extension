@@ -67,6 +67,7 @@ import type { Tone } from "./tone";
 import type { KubeObjectData, StatusContext } from "./types";
 
 export { appliedToClustersOf } from "./add-ons";
+export { acceptsClusters } from "./cluster-class";
 export { readContractReady, readyFieldsOf } from "./contract";
 export { deprecatedConditionsOf } from "./health";
 export { checksOf, triggerOf } from "./health-checks";
@@ -74,6 +75,7 @@ export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address
 export { CONTROL_PLANE_LABEL } from "./machines";
 
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
+export type { ClassAcceptance } from "./cluster-class";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
 export type { ContractReady } from "./contract";
 export type { DeprecatedReason, DeprecatedReasonType } from "./deprecated-reason";

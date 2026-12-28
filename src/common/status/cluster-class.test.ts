@@ -18,7 +18,7 @@ import {
   withStatus,
   withThirdPartyCondition,
 } from "../../../test/status-objects";
-import { conditionsOf, statusOf } from "./index";
+import { acceptsClusters, conditionsOf, statusOf } from "./index";
 
 import type { KubeObjectData } from "./index";
 
@@ -250,5 +250,69 @@ describe("the mark CA not injected of an ExtensionConfig (SPEC-0015, P12)", () =
 
   it("is of an ExtensionConfig alone: a ClusterClass with the same annotation has none", () => {
     expect(marksOf(withMetadata(healthy.clusterClass, { annotations: { [INJECT_CA]: SECRET } }))).toEqual([]);
+  });
+});
+
+// SPEC-0024, F9: what the webhook of Cluster asks of a class before it checks a new Cluster against it.
+describe("whether a class accepts Clusters that are checked against it", () => {
+  const { clusterClass } = healthy;
+  const ready = (changes: Record<string, unknown>) => withCondition(clusterClass, "VariablesReady", changes);
+
+  it("does with VariablesReady True, and the status of its generation", () => {
+    expect(acceptsClusters(clusterClass)).toEqual({ accepts: true });
+  });
+
+  it("does with VariablesReady Unknown, as the webhook does", () => {
+    expect(acceptsClusters(ready({ status: "Unknown" }))).toEqual({ accepts: true });
+  });
+
+  it("looks at no other condition", () => {
+    expect(acceptsClusters(withCondition(clusterClass, "RefVersionsUpToDate", { status: "False" }))).toEqual({
+      accepts: true,
+    });
+    expect(acceptsClusters(withThirdPartyCondition(clusterClass))).toEqual({ accepts: true });
+  });
+
+  it("does not with VariablesReady False, with the message when it has one", () => {
+    const failed = { status: "False", reason: "VariableDiscoveryFailed" };
+
+    expect(acceptsClusters(ready({ ...failed, message: "the extension did not answer" }))).toStrictEqual({
+      accepts: false,
+      cause: "not-ready",
+      message: "the extension did not answer",
+    });
+    expect(acceptsClusters(ready({ ...failed, message: "" }))).toStrictEqual({ accepts: false, cause: "not-ready" });
+    expect(acceptsClusters(ready({ ...failed, message: undefined }))).toStrictEqual({
+      accepts: false,
+      cause: "not-ready",
+    });
+  });
+
+  it.each([
+    ["no such condition", withoutCondition(clusterClass, "VariablesReady")],
+    ["no status", noStatus.clusterClass],
+    ["no conditions", withStatus(clusterClass, { conditions: undefined })],
+    ["conditions that cannot be read", withStatus(clusterClass, { conditions: "conditions" })],
+  ])("does not with %s", (_what, object) => {
+    expect(acceptsClusters(object)).toStrictEqual({ accepts: false, cause: "not-ready" });
+  });
+
+  it.each([
+    ["older", withMetadata(clusterClass, { generation: 2 })],
+    ["missing", withStatus(clusterClass, { observedGeneration: undefined })],
+    ["not a number", withStatus(clusterClass, { observedGeneration: "1" })],
+    ["of an object with no generation", withMetadata(clusterClass, { generation: undefined })],
+    [
+      "missing, as that of the object is",
+      withMetadata(withStatus(clusterClass, { observedGeneration: undefined }), { generation: undefined }),
+    ],
+  ])("does not with a status whose generation is %s", (_what, object) => {
+    expect(acceptsClusters(object)).toStrictEqual({ accepts: false, cause: "older-status" });
+  });
+
+  it("says first that the class is not ready, which has a message", () => {
+    const both = withStatus(ready({ status: "False", message: "why" }), { observedGeneration: undefined });
+
+    expect(acceptsClusters(both)).toEqual({ accepts: false, cause: "not-ready", message: "why" });
   });
 });

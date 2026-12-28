@@ -76,12 +76,20 @@ package outside the list of the test, and on a change of the three lines of
 `src/main/index.ts`, which has Node. One module is left out of that by its path,
 `src/renderer/writes/cluster-writes.ts`, and is held to rules of its own: what
 it may write is compared with a list written by hand in the test; it has one
-call each of `patch`, `get` and `post`, the last to the review of access, and
-one client; it exports nothing but what the test lists, and each of its
-functions asks the closed list first; and it names no `status`, no finalizer, no
+call each of `patch`, `del`, `get`, `post` and `getResponse`, and one client;
+`post` goes to the review of access alone, and `getResponse` only sends a POST, a
+create or its dry run; the DELETE has its precondition in its body and no query,
+which would be ignored there and would make of a dry run a deletion (SPEC-0021,
+K1); it exports nothing but what the test lists, and each of its functions that
+send asks the closed list first; and it names no `status`, no finalizer, no
 `force`, no annotation that turns off a check and no patch but a JSON patch. No
-other module asks the host for that client, and `action-dialog.tsx` alone
-imports the module. Each pattern and each rule is seen failing on a line planted
+other module asks the host for that client, calls `getResponse` or names
+`ALLOWED_WRITES`, so that nothing in the build can add a line to the list, and
+`action-dialog.tsx` alone imports the module. The module takes no other list, for
+a test either: the cases of a verb that no action uses yet, in
+`src/renderer/writes/cluster-writes-verbs.test.ts`, put their lines in the array
+before each case and take them out after it, where they check that the list is as
+long as before. Each pattern and each rule is seen failing on a line planted
 for it. The folders of the model, `src/common/status/` and
 `src/common/parsers/`, have a check of their own,
 `src/common/status/purity.test.ts`: they import nothing from outside the two and
