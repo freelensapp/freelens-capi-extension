@@ -1186,8 +1186,22 @@ milestone:
   Their step keeps its 1380 seconds: it took 638 with 50 cases in the full run
   of the evening of 2026-12-27, and these should add about 50, an estimate.
 
-Not seen when this was written, and to be recorded here from the first run in
-Freelens: whether the host repeats the printer columns Behavior and Order above
-the panel of a rule, the seconds of the step, of the two laps, of the restricted
-cases and of the session on the real project, and the planted runs of the
-sessions.
+Seen in Freelens 2.2.0 on 2026-12-28, on a workstation, over the fixtures:
+
+- The session took 103 seconds and its 12 cases passed. With seven errors
+  planted at once the cases that hold them failed and the others passed: a row
+  of the list, the parameter of a chip, a write, and the reads of a Secret, of
+  the Nodes, of a KubeadmConfig and at `v1beta1`.
+- The restricted cases 51 to 55 passed and took 64 seconds.
+- The panel of a rule stands above the custom resource section of the host, as
+  that of every kind (SPEC-0004, P16). That section draws every printer column
+  of the definition (R7.5), so the host repeats Behavior and Order there, under
+  the panel and not above it.
+- **The first walk stopped between its laps.** A disconnect leaves the window of
+  Freelens at the address of the cluster, and going to where it is opens
+  nothing: the session waited for a frame that nothing made. `openCluster`
+  leaves that address first since then, and the cluster opens again in about 6
+  seconds.
+
+The seconds of the two laps, those of the same steps in CI and those of the
+session on the real project come from the first full run that has them.

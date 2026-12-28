@@ -5285,10 +5285,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   the first. The apply runs in a process of its own (`e2e/scripts/pre-review-apply.mts`), which the walk on the demo
   cluster does not import, with the limit that the command gives its own; the session closes that of the scripts before it
   and opens it again after, since they take the lock of their state folder. The sessions of a walk on that cluster have
-  50 minutes, no longer 40 (P2): 1755 seconds expected with the measures of the full run of the evening of 2026-12-27 and
-  estimates for what is new, one and a half times that, and room for SPEC-0015. The places of the walk on the demo
-  cluster share 1500 seconds, no longer 1360. Not seen yet in Freelens: the two laps, the cluster opened again in one
-  session, and the seconds of the new entries (SPEC-0013, "Notes and deviations").
+  50 minutes, no longer 40 (P2): 1755 seconds expected with the measures of the full run of the evening of 2026-12-27
+  and estimates for what is new, one and a half times that, and room for SPEC-0015. The places of the walk on the demo
+  cluster share 1500 seconds, no longer 1360. The first walk stopped between its laps, where the cluster did not open
+  again: the session leaves its address first since then. The seconds of the two laps and of the new entries come from
+  the first full run that has them (SPEC-0013, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

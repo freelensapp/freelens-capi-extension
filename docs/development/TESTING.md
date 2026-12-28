@@ -2257,7 +2257,9 @@ outside the window. P12 lists those screenshots.
   before `SECOND_LAP_FROM` of the catalog, the session then checks that the lap
   wrote nothing, disconnects the cluster from the frame, applies the
   fixtures of every state again (`e2e/scripts/pre-review-apply.mts`), reads the
-  versions again and opens the cluster again, and the second lap opens the
+  versions again and opens the cluster again (`openCluster`, which leaves the
+  address of the cluster first: a disconnect leaves the window there, and going
+  to where it is opens nothing), and the second lap opens the
   others (SPEC-0013, "Notes and deviations"). When that apply fails, the entries
   of the second lap are not run, with why; a run whose second lap has no entry
   applies nothing. The places of the first lap share 900 seconds and those of
