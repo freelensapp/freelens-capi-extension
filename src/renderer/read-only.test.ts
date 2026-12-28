@@ -100,7 +100,7 @@ const OTHER_WAYS: readonly (readonly [string, RegExp])[] = [
   ],
   [
     "a method by a computed name",
-    /(?:[\w$)\]!]|\?\.)\[(?:[^[\]]|\[[^[\]]*\])+\]\s*!?\s*(?:\?\.\s*)?(?:<[^()]*>\s*)?\(/,
+    /(?:[\w$)\]!]|\?\.)\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])+\]\s*!?\s*(?:\?\.\s*)?(?:<[^()]*>\s*)?\(/,
   ],
   ["a method through call or apply", /\.\s*(?:call|apply)\s*(?:\?\.\s*)?\(/],
   ["a request other than a GET", /\bmethod\s*:\s*["'`](?:POST|PUT|PATCH|DELETE)["'`]/i],
@@ -2262,6 +2262,7 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["await api[request.verb]({ name, namespace }, data);"],
     ["await api?.[verb]?.(target, data);"],
     ["await api[VERBS[0]]!(target, data);"],
+    ["await api[VERBS[ORDER[0]]](target, data);"],
     ["await client[verb]<KubeObjectData>(path, { data });"],
     ["await Renderer.K8sApi.deploymentApi.scale({ name, namespace }, 3);"],
     ["await Renderer.K8sApi.daemonSetApi.restart({ name, namespace });"],

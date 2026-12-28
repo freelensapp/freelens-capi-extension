@@ -843,7 +843,8 @@ by the maintainer:
   exports the confirmation and nothing else, and names the three functions in
   their import and in their calls alone, so that it hands none of them on. A
   method that a computed name takes out of its object, to be called later, is not
-  found.
+  found, nor one whose name is computed through more than two pairs of brackets,
+  `api[a[b[c[d]]]](...)`.
 - **The module of the writes** may not name a merge patch or an apply either, nor
   `forRemoteCluster`, the client of the host for another cluster (G9). Of the
   annotations it may not name the two that turn off a check of the webhook of a
