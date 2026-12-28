@@ -24,25 +24,11 @@
 // holds the read of its kind (SPEC-0015, "What the views read").
 
 import { nameOf, namespaceOf } from "./objects";
-import { namespaceRead, WHOLE_CLUSTER } from "./read-state";
+import { holdsOf, namespaceRead, WHOLE_CLUSTER } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { KindObjects } from "./context";
-import type { Hold, ReadsState } from "./read-state";
-
-// The holds of a kind in a namespace (P25): after a load that failed there, and after a refresh that failed there, an
-// event of the past with its time.
-export interface Holds {
-  readonly load: Hold | undefined;
-  readonly refresh: Hold | undefined;
-}
-
-export function holdsOf(reads: ReadsState, key: string, namespace: string): Holds {
-  const kind = reads.kinds[key];
-  const covering = (hold: Hold | undefined) => (hold?.namespaces.includes(namespace) ? hold : undefined);
-
-  return { load: covering(kind?.loadHold), refresh: covering(kind?.refreshHold) };
-}
+import type { Holds, ReadsState } from "./read-state";
 
 export type ClusterViewState<T extends KubeObjectData> =
   | { readonly state: "pending" }

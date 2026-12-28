@@ -38,7 +38,7 @@ import { contextVersions, indexContext, StatusMemo } from "../../common/views/co
 import { isLoaded } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { HealthLines, MarkLine, MarksCell, MarkView } from "../components/marks";
-import { DefinitionReads } from "../reads/definitions";
+import { DefinitionReads, kindsOfIds } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey } from "../reads/page-reads";
 import { storeOfModel } from "../reads/page-stores";
@@ -404,8 +404,9 @@ export function useKindListReads(
   const { layoutKey, next } = needs;
   const [, setTick] = useState(0);
   const referencesKey = needs.referenceIds.join(" ");
-  // The store of definitions failing after the mount sends the GETs that it no longer answers (SPEC-0004, P3).
-  const definitionsFailed = Renderer.K8sApi.crdStore.failedLoading;
+  // The store of definitions failing after the mount, or the API of a kind that the host registers later, sends the GETs
+  // that are missing (SPEC-0004, P3).
+  const requestKey = model.definitions.requestKeyOf(kindsOfIds(needs.referenceIds));
 
   useEffect(() => model.reads.followFilter(), [model]);
 
@@ -418,13 +419,8 @@ export function useKindListReads(
   // The GET of a definition that the store of definitions does not give (SPEC-0008, P8; SPEC-0010, "The reads";
   // SPEC-0004, P3).
   useEffect(() => {
-    model.definitions.request(
-      referencesKey
-        .split(" ")
-        .filter((id) => id !== "")
-        .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
-    );
-  }, [model, referencesKey, definitionsFailed]);
+    model.definitions.request(kindsOfIds(referencesKey.split(" ")));
+  }, [model, referencesKey, requestKey]);
 
   // The model is evaluated again at the earliest time that a result names, and not at every tick.
   useEffect(() => {

@@ -933,6 +933,13 @@ while it is mounted and shares with every other view of the frame (P20).
     the second load of "Its state" (below), namespace by namespace, in those
     namespaces, and which.
 
+  When the namespaces that the frame knows change while the read runs, as a user
+  sets the accessible namespaces of the cluster, each source that was not read
+  over the whole cluster, nor refused there, is read again in those known now,
+  what was read standing until that load ends. A source read over the whole
+  cluster needs no other load, and one refused there follows the filter ("Its
+  state", below).
+
   A read that did not cover the whole cluster is never taken for one that
   did: what it holds counts (P20), and what it did not cover is not known,
   never available. Whenever a source of the read did not cover the whole
@@ -1408,8 +1415,9 @@ counting none, since its control plane Machines count with the Machines; the
 MachineDeployments; the MachinePools; the Machines, those of a control plane
 included; and the ClusterClasses. Each kind counts the objects of the Clusters
 that the overview read, and the objects of a Cluster that could not be read
-count nowhere: the control planes by the reference of their Cluster; the
-MachineDeployments, the MachinePools and the Machines by the label
+count nowhere: the control planes by the reference of their Cluster, one that
+two Clusters name once, as that of the first of them by name (SPEC-0011, P2);
+the MachineDeployments, the MachinePools and the Machines by the label
 `cluster.x-k8s.io/cluster-name` that the project sets on them (R3.1); and the
 ClusterClasses by the class reference of a Cluster read, each class once however
 many Clusters name it (R3.12), so that a class that no Cluster read names counts
@@ -1709,7 +1717,7 @@ rests on:
 | Kind     | The kind of the objects, as the project writes it                                                                                                                   |
 | Health   | The words of the group of P4 in a mark of its token, as `Unhealthy, past its threshold`                                                                             |
 | Rests on | What the health rests on, as above; its tooltip, the objects of the group, each with the headline of its message (SPEC-0004, P11), twenty at most and how many more |
-| Objects  | The number of the objects of the group                                                                                                                              |
+| Objects  | The number of the objects of the group, each once however many Clusters name it                                                                                     |
 | Clusters | The number of the Clusters that hold them, a button that shows them in the list (`reason:` of P2, P7)                                                               |
 
 The groups come worst first, in the order of the groups of P4 from the last, the
@@ -5324,3 +5332,20 @@ stays:
     only buttons of the overview that say one. The walk of the pass follows the
     references of the details alone, so the session of the overview reads the
     six and presses that of the Machines.
+- **An object that several Clusters name counts once** (P4, P8). Corrected on
+  2026-12-28: "Why" counted a ClusterClass once for each Cluster that names it,
+  and named it as many times in its tooltip, while the panel of the ClusterClasses
+  counted it once, and the panel of the control planes counted twice one that two
+  Clusters name, which nothing excludes (SPEC-0011, P2), while its list has one
+  row for it. Now the number of the objects of a group, its tooltip and the order
+  of the groups of a tone take each object once, by its kind, its namespace and
+  its name; the Clusters of the group are still every Cluster that names one of
+  its objects. The panel counts such a control plane once, as read with the first
+  of its Clusters by name, the Cluster that its list gives it.
+- **The namespaces that the frame knows, while the read of the providers runs**
+  (P3). Corrected on 2026-12-28: the read loaded those known at its start and did
+  not follow a change of them. A user who may not list the namespaces, and who set
+  the accessible ones as the part of the providers advises, went on reading "Not
+  known" until every view of the extension was closed. One case stays: a source
+  refused over the whole cluster follows the filter alone, also when accessible
+  namespaces are set later.

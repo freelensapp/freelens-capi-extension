@@ -13,9 +13,9 @@
 import { PENDING_HOOKS_ANNOTATION, parseListAnnotation } from "../parsers/list-annotation";
 import { activityCell, controlPlaneUnitOf, healthCell } from "./cluster-cells";
 import { messageLines, parsedTimeOf, UNREAD_WORDS, weightTone } from "./cluster-details";
-import { holdsOf } from "./cluster-view";
 import { inputStateOf } from "./context";
 import { annotationOf, countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { holdsOf } from "./read-state";
 import { classReferenceOf } from "./references";
 import {
   MACHINE_DEPLOYMENT_WORKERS,

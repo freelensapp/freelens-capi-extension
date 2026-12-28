@@ -33,11 +33,12 @@
 // A load over the whole cluster that the cluster refuses is followed by a second load of the same store in the
 // namespaces of the filter, unless the host would read those over the whole cluster again, as decided under the
 // delegation for M1 on 2026-11-30 and 2026-12-01; the read then follows the filter, loading the namespaces now selected
-// at each change of it. Each load is given the handler of its failure, and the read knows a refusal from that handler
-// alone, the code 403 of its answer, never from the store or the promise (H16). After its loads, the read subscribes
-// each store whose last load the cluster did not refuse over the whole cluster, under an `AbortController` of the read,
-// which the read aborts as the last view lets it go. The stores are never registered with the host, so that the stores
-// that the host keeps stay its own.
+// at each change of it. The namespaces that the frame knows change too, as a user sets the accessible namespaces of the
+// cluster: a source that was read in them, and not over the whole cluster, is read again in those known now. Each load is
+// given the handler of its failure, and the read knows a refusal from that handler alone, the code 403 of its answer,
+// never from the store or the promise (H16). After its loads, the read subscribes each store whose last load the cluster
+// did not refuse over the whole cluster, under an `AbortController` of the read, which the read aborts as the last view
+// lets it go. The stores are never registered with the host, so that the stores that the host keeps stay its own.
 //
 // A store read namespace by namespace takes one watch for each of them, beside those of the page and out of the same
 // streams that the browser holds open (SPEC-0004, P19), so the read has a share of its own, `PROVIDERS_WATCH_BUDGET`:
@@ -406,9 +407,28 @@ export class ProvidersRead implements ReadsListener {
       },
     );
 
+    // A source read in the namespaces that the frame knows, or in none, is read again as they change, as a user who may not
+    // list the namespaces sets the accessible ones (P3). A load over the whole cluster holds for the namespaces that come,
+    // and a source refused there follows the filter, above.
+    const stopKnown = reaction(
+      () => this.#built[0]?.store.context.allNamespaces.join(","),
+      (known, before) => {
+        // Undefined while the read has no source: one that has just been built starts with the namespaces of now.
+        if (known === undefined || before === undefined) return;
+
+        const records = this.#records.get();
+
+        for (const built of this.#built) {
+          if (records[built.key]?.refusedOverCluster !== undefined) continue;
+          if (this.reads.kinds[built.key]?.last?.overWholeCluster !== true) this.#cycle(built, "start");
+        }
+      },
+    );
+
     this.#stopReactions = () => {
       stopStores();
       stopFilter();
+      stopKnown();
     };
   }
 

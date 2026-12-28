@@ -44,10 +44,10 @@
 import { CONTROL_PLANE_LABEL, claimAddress } from "../status/index";
 import { bindingInputsOf, reachOf } from "./add-on-reach";
 import { PAUSED_ANNOTATION, UNREAD_WORDS } from "./cluster-details";
-import { clusterViewOf, holdsOf } from "./cluster-view";
+import { clusterViewOf } from "./cluster-view";
 import { clusterContextOf, contextKeyOf, contextVersions, indexContext, inputStateOf } from "./context";
 import { compareText, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
-import { namespaceRead } from "./read-state";
+import { holdsOf, namespaceRead } from "./read-state";
 import {
   CLUSTER_NAME_LABEL,
   classReferenceOf,

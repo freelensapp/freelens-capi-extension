@@ -1074,7 +1074,8 @@ variable (SPEC-0006, P4, P16).
   status model gives its remediation, Progressing, Blocked or Unknown, and the
   message nested. A member that is deleting, as every one whose remediation is
   under way, has no such state, since the model gives it its deletion alone, and
-  its row shows none. The two rows of members, "Not up to date" and "Pending",
+  its row shows none; nor has one that passes its health check again, until the
+  control plane removes the condition (SPEC-0003, P21). The two rows of members, "Not up to date" and "Pending",
   are hidden when no member has one, and say "Not read." with why when the
   Machines were not read: a row that is missing says that there is none
   (SPEC-0011, P12, "Notes and deviations").
@@ -1730,10 +1731,10 @@ variable (SPEC-0006, P4, P16).
   over the whole cluster.". A Machine that is not there any more keeps what its
   details showed under a line that says so, the time left of its certificates
   and the durations of its deletion as they were said last. The views of one
-  MachineDeployment, of one MachineSet, of one MachinePool, of one
-  ClusterResourceSet, of one IPAddressClaim and of one IPAddress do the same,
-  each with its own kind (SPEC-0009, SPEC-0010, SPEC-0014, SPEC-0015, "The
-  states that are not the happy one").
+  Cluster but in its tree, of one MachineDeployment, of one MachineSet, of one
+  MachinePool, of one ClusterResourceSet, of one IPAddressClaim and of one
+  IPAddress do the same, each with its own kind (SPEC-0004, SPEC-0009,
+  SPEC-0010, SPEC-0014, SPEC-0015, "The states that are not the happy one").
 - A view of one ClusterClass says two of those states in words of its own: "Not
   found in <namespace>, which the view read", for a class that its namespace
   does not hold, and "Not read." before the namespace that the user may not
@@ -2797,7 +2798,9 @@ date, for the maintainer to see at the review of the milestone.
   none, where the frame knows none; or, after a refusal over the whole
   cluster, over the namespaces of the filter. A read that did not cover the
   whole cluster is never taken for one that did: what it did not cover is not
-  known, never available (SPEC-0006, P3).
+  known, never available. As the accessible namespaces change, what was read
+  namespace by namespace, or in none, is read again in those of now; what was
+  refused over the whole cluster follows the filter alone (SPEC-0006, P3).
 - **The availability.** A Deployment is available while it writes `Available`
   `True` and at least one available replica in its status, an absent count
   being none; not available while it writes `Available` `False`, or `True`
@@ -3319,10 +3322,13 @@ message of its `Discovered` can repeat the URL that the controller called: it
 has each address cut as that of a kind of the operator, by the same function in
 the same place, and what that cut can still let through is what SPEC-0014, P12
 says of it, a part of a user or of a password written in a form that hides where
-the address ends. Its annotations are in a row of their own, as those of a
-ClusterClass, above, since the one that `kubectl apply` leaves copies all of
-these. The Secret of the CA is a name, never a link and never read. The details
-of the host, which the extension cannot change, still show the object whole.
+the address ends. A condition of any other object that says that a call to an
+extension failed, as those of a ClusterClass, of a Cluster and of a Machine can,
+has its addresses cut in the same way (SPEC-0014, P12). The annotations of an
+ExtensionConfig are in a row of their own, as those of a ClusterClass, above,
+since the one that `kubectl apply` leaves copies all of these. The Secret of the
+CA is a name, never a link and never read. The details of the host, which the
+extension cannot change, still show the object whole.
 
 A resource of a ClusterResourceSet, a Secret or a ConfigMap, is its kind and its
 name as text in every view: no link, no read and no count of its keys, since

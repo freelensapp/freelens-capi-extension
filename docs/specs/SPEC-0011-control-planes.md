@@ -1524,10 +1524,11 @@ Remediation:
   so it is text, and a button only while a Machine of that name is among the
   members.
 - **Pending**: one row for each member whose `OwnerRemediated` is present,
-  which a Machine carries only while a remediation is pending (SPEC-0003,
-  P21): its name, a button, the reason as written, and the state that the
+  which the control plane removes once the Machine passes its health check
+  again: its name, a button, the reason as written, and the state that the
   status model gives the remediation of that Machine, Progressing, Blocked
-  or Unknown, with the message nested. The message is of whoever wrote the
+  or Unknown, or none where it says that no remediation is pending
+  (SPEC-0003, P21), with the message nested. The message is of whoever wrote the
   condition last: the control plane, where it says why it waits or cannot
   remediate, or the health check that marked the Machine, whose
   `WaitingForRemediation` stays on a Machine of which the control plane has
@@ -4259,3 +4260,8 @@ milestone:
   project, the entries of the walk on the demo cluster, the rollout by hand and
   the planted runs of the sessions were not run. What the full runs in CI
   measured then is in TESTING.md, "What the steps take".
+- **A member that passes its health check again** (P12). Corrected on 2026-12-28:
+  P12 said that a Machine carries `OwnerRemediated` only while a remediation is
+  pending. The control plane removes it when it next reconciles, and until then
+  the row of that member shows the reason and the message as written, with no
+  state, since the status model reads no remediation there (SPEC-0003, P21).

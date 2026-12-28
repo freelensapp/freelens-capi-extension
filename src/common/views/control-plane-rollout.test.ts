@@ -399,10 +399,13 @@ describe("Remediation (The details, 7; P12)", () => {
   // The rows of the members whose remediation is pending: name, reason, state, message.
   const pendingOf = (sections: Sections) =>
     rows(sections.remediation.pending).map(({ name, reason, state, lines }) => [name, reason, state, textsOf(lines)]);
-  // The Machine of healthy with its `OwnerRemediated`, as the reason and the message give it.
+  // The verdict of the check beside which a remediation is pending (SPEC-0003, P21).
+  const FAILED_CHECK = { type: "HealthCheckSucceeded", status: "False", reason: "UnhealthyNode" };
+  // The Machine of healthy with its `OwnerRemediated`, as the reason and the message give it, and its check failed.
   const remediated = (condition: Omit<Condition, "type">, change?: (machine: Writable) => void) =>
     rows(
       of("healthy", (_controlPlane, [machine]) => {
+        write(machine, FAILED_CHECK);
         write(machine, { type: "OwnerRemediated", ...condition });
         change?.(machine);
       }).remediation.pending,
@@ -455,6 +458,14 @@ describe("Remediation (The details, 7; P12)", () => {
     expect(remediated({ status: "True" }).map(([reason]) => reason)).toEqual([undefined]);
   });
 
+  it("gives no state to a member that passes its check again, whose condition its owner has still to remove", () => {
+    expect(
+      remediated({ status: "False", reason: "WaitingForRemediation" }, (machine) =>
+        write(machine, { type: "HealthCheckSucceeded", status: "True", reason: "HealthCheckSucceeded" }),
+      ),
+    ).toEqual([["WaitingForRemediation", undefined, []]]);
+  });
+
   it("gives no state to a member that its remediation is deleting, whose one activity is its deletion", () => {
     expect(
       remediated({ status: "False", reason: "MachineDeleting", message: "Machine is deleting" }, (machine) => {
@@ -464,9 +475,10 @@ describe("Remediation (The details, 7; P12)", () => {
   });
 
   it("has no row for a member that another controller remediates", () => {
-    const { remediation, members } = of("healthy", (_controlPlane, [machine]) =>
-      write(machine, { type: "ExternallyRemediated", status: "False", reason: "WaitingForRemediation" }),
-    );
+    const { remediation, members } = of("healthy", (_controlPlane, [machine]) => {
+      write(machine, FAILED_CHECK);
+      write(machine, { type: "ExternallyRemediated", status: "False", reason: "WaitingForRemediation" });
+    });
 
     // The model says that it is Remediating, from the other condition.
     expect(JSON.stringify(rows(members)[0].result.status.activities)).toContain("Remediating");

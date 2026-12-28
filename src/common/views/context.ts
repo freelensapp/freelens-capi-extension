@@ -50,7 +50,6 @@ import {
   statusOf,
 } from "../status/index";
 import { bindingInputsOf, clustersOfSet } from "./add-on-reach";
-import { holdsOf } from "./cluster-view";
 import { targetNamesOf } from "./health-check-targets";
 import {
   addressIndexOf,
@@ -62,7 +61,7 @@ import {
 } from "./ip-addresses";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
-import { countReadOf, isLoaded, namespaceRead, readOnceAt } from "./read-state";
+import { countReadOf, holdsOf, isLoaded, namespaceRead, readOnceAt } from "./read-state";
 import {
   classReferenceOf,
   contractReferenceOf,

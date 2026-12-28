@@ -248,7 +248,10 @@ interface Building {
   readonly kind: string;
   readonly group: OverviewGroup;
   readonly restsOn: RestsOn;
-  readonly members: ReasonTooltipObject[];
+  // The objects by their address, `<namespace>/<name>`, each once however many Clusters name it, as a ClusterClass is:
+  // the kind is in the id of the group (P4, "Each object is counted once"; P8). A map, since a group can hold thousands
+  // of Machines.
+  readonly members: Map<string, ReasonTooltipObject>;
   readonly clusters: Set<string>;
 }
 
@@ -275,20 +278,19 @@ export function reasonsOf(objects: readonly ReasonObject[]): Reasons {
       kind: object.kind,
       group: groupNamed(words),
       restsOn,
-      members: [],
+      members: new Map<string, ReasonTooltipObject>(),
       clusters: new Set<string>(),
     };
 
-    entry.members.push({
-      name: `${object.namespace}/${object.name}`,
-      headline: headlineText(restsOn.condition),
-    });
+    const name = `${object.namespace}/${object.name}`;
+
+    if (!entry.members.has(name)) entry.members.set(name, { name, headline: headlineText(restsOn.condition) });
     entry.clusters.add(object.cluster);
     building.set(id, entry);
   }
 
   const groups = [...building].map(([id, entry]): ReasonGroup => {
-    const members = [...entry.members].sort((left, right) =>
+    const members = [...entry.members.values()].sort((left, right) =>
       left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
     );
 

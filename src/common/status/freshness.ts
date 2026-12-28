@@ -12,7 +12,8 @@
 //   A paused ClusterClass whose generation is not observed still holds the topology of its Clusters, which its mark
 //   Paused says (P8; core/reconcilers/topology/cluster/cluster_controller.go:343-353).
 // - Older generation: the generation that the status describes is below `metadata.generation`; for a ClusterClass,
-//   the mark says that the topology of its Clusters is not reconciled until the class is (P8).
+//   the mark says that the topology of its Clusters is not reconciled until the class is, and a class with a status
+//   that holds no generation, whose first reconcile never succeeded, reads as observed at 0 (P8).
 // - Controller not available: the view says so in `controllers`, from the Deployments of the provider, else from the
 //   object of the operator for the provider, with the reason (P24, as amended by SPEC-0006); with no evidence the
 //   result notes it and marks nothing.
@@ -26,7 +27,7 @@ import { bundleSet, ENDPOINT_FIELD } from "../parsers/extension-config";
 import { parseTime } from "../parsers/time";
 import { EXTENSION_CONFIG_RULE } from "./cluster-class";
 import { conditionOf, weighConditions } from "./conditions";
-import { fieldOf, readCount, readEntry, readFields, readFlag, UNREADABLE } from "./fields";
+import { fieldOf, isFields, readCount, readEntry, readFields, readFlag, UNREADABLE } from "./fields";
 import { summaryTypeOf } from "./health";
 import { claimClusterName } from "./ip-address-claim";
 import { IP_ADDRESS_CLAIM_RULE } from "./providers";
@@ -156,12 +157,17 @@ function observedGenerationOf(
   conditions: readonly WeightedCondition[],
   notes: Note[],
 ): number | undefined {
-  const observed = readCount(fieldOf(readFields(object.status), "observedGeneration"));
+  const status = readFields(object.status);
+  const observed = readCount(fieldOf(status, "observedGeneration"));
 
   if (observed === UNREADABLE) {
     notes.push({ code: "field-unreadable", field: "status.observedGeneration" });
     return undefined;
   }
+  // The controller of a ClusterClass writes its conditions whatever happens, and the generation only after a reconcile
+  // with no error (cluster-api-v1.15.1:core/reconcilers/clusterclass/clusterclass_controller.go:150-153): none is the 0
+  // of the project, which holds its Clusters as an older one does (P8).
+  if (observed === undefined && rule.holdsTopologies === true) return isFields(status) ? 0 : undefined;
   if (
     rule.observedGeneration === "status" ||
     (rule.observedGeneration === "status-else-summary" && observed !== undefined)

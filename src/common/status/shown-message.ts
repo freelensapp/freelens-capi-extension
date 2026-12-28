@@ -14,8 +14,9 @@
 // Operator, whose error can repeat an address of its `fetchConfig` (SPEC-0016, P7, fact 9); or a condition of an
 // ExtensionConfig, whose `Discovered` repeats the URL that the discovery called, with its user, its path and its query
 // (SPEC-0015, P14, fact 9); a condition of any other object, a line of which can repeat the error of a file of a kubeadm
-// configuration, or the refusal of such a configuration with a value of it; or a deprecated condition of
-// `status.deprecated.v1beta1`, with its reason, whose message can be that error alone (SPEC-0014, fact 16).
+// configuration, the refusal of such a configuration with a value of it, or the address of a runtime extension whose
+// call failed; or a deprecated condition of `status.deprecated.v1beta1`, with its reason, whose message can hold the
+// same, or be that error of a file alone (SPEC-0014, fact 16).
 export type MessageSource =
   | { readonly of: "event"; readonly reason: string | undefined }
   | { readonly of: "operator" }
@@ -265,6 +266,20 @@ function withKubeadmCut(message: string): string {
   return withRefusedValuesCut(withFilesCut(message));
 }
 
+// The words that the project puts before every error of a call to a runtime extension, whichever condition repeats it: the
+// `VariablesReady` of a ClusterClass, the `TopologyReconciled` of a Cluster or the `Updating` of a Machine
+// (cluster-api-v1.15.1:pkg/runtimesdk/client/client.go:350, 480, 505). The error quotes the address that the call used,
+// with the user, the path and the query of the `clientConfig` of the ExtensionConfig (SPEC-0015, P14).
+const EXTENSION_CALL = "failed to call extension handler";
+
+// What a condition of an object of no kind named above, deprecated or not, can repeat: of a kubeadm configuration, and,
+// where a call to a runtime extension failed, the address of that extension. The addresses of any other message stay.
+function withConditionCut(message: string): string {
+  const shown = withKubeadmCut(message);
+
+  return message.includes(EXTENSION_CALL) ? withAddressesCut(shown) : shown;
+}
+
 // The message as a view shows it: as written, cut where it can repeat a text that a user wrote, or the words that say why
 // it is not shown.
 export function shownMessage(source: MessageSource, message: string): string {
@@ -275,8 +290,8 @@ export function shownMessage(source: MessageSource, message: string): string {
     case "extension-config":
       return withAddressesCut(withKubeadmCut(message));
     case "condition":
-      return withKubeadmCut(message);
+      return withConditionCut(message);
     case "deprecated-condition":
-      return source.reason === FILE_REASON ? FILE_NOT_SHOWN : withKubeadmCut(message);
+      return source.reason === FILE_REASON ? FILE_NOT_SHOWN : withConditionCut(message);
   }
 }

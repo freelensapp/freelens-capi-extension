@@ -8,7 +8,8 @@
 // otherwise, for a user who may not list the definitions, with a GET of that one definition by its name, whose
 // plural the API that the host registers from the discovery of the cluster gives. The store of definitions is only
 // read: the host subscribes it itself (P19). A GET runs once for each definition in a mount of the page, from an
-// effect, never from a render.
+// effect, never from a render: that effect is keyed on `requestKeyOf`, so that it asks again when the store of
+// definitions fails after the mount, and when the host registers the API of a kind later.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observable, runInAction } from "mobx";
@@ -37,6 +38,19 @@ export interface DefinitionsHost {
   readonly store: () => DefinitionsStore;
   readonly findApi: FindApi;
   readonly get: GetDefinition;
+}
+
+// A kind that a reference names, whose definition a view reads.
+export interface NamedKind {
+  readonly group: string;
+  readonly kind: string;
+}
+
+// The kinds of the ids that a list keeps of its references, `<group>/<kind>`.
+export function kindsOfIds(ids: readonly string[]): NamedKind[] {
+  return ids
+    .filter((id) => id !== "")
+    .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) }));
 }
 
 // The definitions of the host, through the extension API.
@@ -110,9 +124,17 @@ export class DefinitionReads {
     );
   }
 
+  // The key of the effect, or of the reaction, that calls `request` for these kinds: it changes when the store of
+  // definitions fails, and then with what is read of each of them, so also when the host registers the API of one that
+  // its discovery did not know (SPEC-0004, P3). Empty while the store answers, which sends no GET.
+  requestKeyOf(kinds: readonly NamedKind[]): string {
+    if (!this.#host.store().failedLoading) return "";
+    return kinds.map(({ group, kind }) => `${group}/${kind}=${this.readOf(group, kind).state}`).join(" ");
+  }
+
   // Starts the GET of the definitions that the store of definitions does not give, once each, for an effect of the
   // page. A result that arrives after the page closed lands in this object alone.
-  request(kinds: readonly { readonly group: string; readonly kind: string }[]): void {
+  request(kinds: readonly NamedKind[]): void {
     if (!this.#host.store().failedLoading) return;
 
     for (const { group, kind } of kinds) {

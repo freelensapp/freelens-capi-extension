@@ -14,9 +14,8 @@
 // of a KamajiControlPlane, this module reads the presence of `spec.deployment.externalClusterReference` alone, from
 // its parent, and no field under it: those name a Secret and its namespace (SPEC-0001, A3).
 
-import { holdsOf } from "./cluster-view";
 import { fieldsOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
-import { namespaceRead } from "./read-state";
+import { holdsOf, namespaceRead } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { ReadFailure, ReadsState } from "./read-state";

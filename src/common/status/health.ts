@@ -149,6 +149,9 @@ export type Note =
   | { readonly code: "stale-condition"; readonly type: string }
   // An object whose Machines differ from its spec while nothing rolls them out (P4).
   | { readonly code: "machines-differ-from-spec" }
+  // A Machine that is not up to date, or a MachineSet whose Machines are not, with the condition that says why: neither
+  // writes a `RollingOut`, so whether something rolls them out is not said (P4).
+  | { readonly code: "not-up-to-date"; readonly type: "UpToDate" | "MachinesUpToDate" }
   // A control plane of a provider that has none of the conditions of a rollout and of a scale, whose activity is
   // Unknown, and its Cluster, with the kind and the name of that control plane (P1; SPEC-0028, P9).
   | {

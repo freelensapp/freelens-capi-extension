@@ -19,11 +19,13 @@ import {
   weightTone,
 } from "./cluster-details";
 import { clusterPartsOf, indexContext, StatusMemo } from "./context";
+import { NO_READS, reduceReads } from "./read-state";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { SourceOptions } from "../../../test/view-sources";
 import type { ClusterObject, Note } from "../status/index";
 import type { ClusterDetails } from "./cluster-details";
+import type { ReadEvent } from "./read-state";
 
 // The pure functions of the details of a Cluster (SPEC-0004, "The details", P17, P18, P27): the words of the notes of
 // the model, the tone of a weight, the form of a pause, the objects of Cluster API that stay text, the names of a
@@ -138,6 +140,12 @@ describe("the notes of the model, in words (SPEC-0003, What it takes and returns
       "ProviderUpgraded records a past failure: no issue, and at rest.",
     ],
     [{ code: "machines-differ-from-spec" }, "Its Machines differ from its spec while nothing rolls them out."],
+    // On a Machine and on a MachineSet, whose owner can be rolling them out (SPEC-0003, P4).
+    [{ code: "not-up-to-date", type: "UpToDate" }, "It is not up to date with its owner: UpToDate says why."],
+    [
+      { code: "not-up-to-date", type: "MachinesUpToDate" },
+      "Its Machines are not up to date: MachinesUpToDate says why.",
+    ],
     // The words of SPEC-0028, P9, on the control plane itself, and on its Cluster, which names it.
     [
       { code: "activities-not-written", types: ["RollingOut", "ScalingUp", "ScalingDown"] },
@@ -922,6 +930,23 @@ describe("the sections of the details", () => {
     expect(failures.map((view) => view.descriptor.kind)).toEqual(["Machine"]);
     expect(failures[0].load?.failures).toEqual([failure]);
     expect(readFailuresOf(reads, [descriptorOf("machines")], "freelens-capi-paused")).toEqual([]);
+  });
+
+  it("name a kind whose read over the whole cluster failed in a namespace that the filter adds while it selects every one (P25)", () => {
+    const { key } = descriptorOf("machines");
+    const failure = { refused: false, message: "the list after the watch expired failed" };
+    const events: ReadEvent[] = [
+      { type: "filter-changed", namespaces: ["a"], selectedAll: true },
+      { type: "load-started", kind: key, id: 1, namespaces: ["a"] },
+      { type: "load-ended", kind: key, id: 1, overWholeCluster: true, followed: true, at: CAPTURE },
+      { type: "refresh-failed", kind: key, failure, at: CAPTURE + 60_000 },
+      { type: "filter-changed", namespaces: ["a", "added"], selectedAll: true },
+    ];
+    const failures = readFailuresOf(events.reduce(reduceReads, NO_READS), [descriptorOf("machines")], "added");
+
+    expect(failures.map(({ descriptor, refresh }) => [descriptor.kind, refresh?.failures])).toEqual([
+      ["Machine", [failure]],
+    ]);
   });
 
   it("leave out a load of the Clusters that failed, which was that of another namespace, and name a refresh of them that failed, after which their store keeps the Cluster (P25, P26)", () => {

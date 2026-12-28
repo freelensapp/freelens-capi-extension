@@ -229,6 +229,13 @@ takes, and what rests on it reads Not known or N/A.
 | v1beta2     | `KubeadmControlPlane`         | Namespaced | The kubeadm control planes of the workload clusters: a page with their list and details, the members of each among them, which lists the control planes of the other providers too |
 | v1beta2     | `KubeadmControlPlaneTemplate` | Namespaced | The templates of those control planes, which the ClusterClasses name: their details, on the page of the control planes, with no list                                               |
 
+### bootstrap.cluster.x-k8s.io
+
+| API Version | Kind                    | Scope      | Description                                                                                   |
+| ----------- | ----------------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| v1beta2     | `KubeadmConfig`         | Namespaced | The kubeadm configuration of a Machine or of a MachinePool, in the tree of a Cluster; no page |
+| v1beta2     | `KubeadmConfigTemplate` | Namespaced | The templates of those configurations, in the tree of a Cluster; no page                      |
+
 ### addons.cluster.x-k8s.io
 
 | API Version | Kind                        | Scope      | Description                                                                                                          |
@@ -249,8 +256,28 @@ takes, and what rests on it reads Not known or N/A.
 | ----------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | v1beta2     | `ExtensionConfig` | Cluster | The runtime extensions, whose hooks the controllers of Cluster API call: a page with their list, and their details |
 
-The definitions are those of the release of Cluster API, which `clusterctl
-init` or the Cluster API Operator installs. To try the extension, the demo
+### operator.cluster.x-k8s.io
+
+| API Version | Kind                       | Scope      | Description                                                                                                              |
+| ----------- | -------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| v1alpha2    | `CoreProvider`             | Namespaced | The core provider that the Cluster API Operator installs, in the overview and on the page of the providers               |
+| v1alpha2    | `BootstrapProvider`        | Namespaced | The bootstrap providers that the Cluster API Operator installs, in the overview and on the page of the providers         |
+| v1alpha2    | `ControlPlaneProvider`     | Namespaced | The control plane providers that the Cluster API Operator installs, in the overview and on the page of the providers     |
+| v1alpha2    | `InfrastructureProvider`   | Namespaced | The infrastructure providers that the Cluster API Operator installs, in the overview and on the page of the providers    |
+| v1alpha2    | `AddonProvider`            | Namespaced | The add-on providers that the Cluster API Operator installs, in the overview and on the page of the providers            |
+| v1alpha2    | `IPAMProvider`             | Namespaced | The IPAM providers that the Cluster API Operator installs, in the overview and on the page of the providers              |
+| v1alpha2    | `RuntimeExtensionProvider` | Namespaced | The runtime extension providers that the Cluster API Operator installs, in the overview and on the page of the providers |
+
+### clusterctl.cluster.x-k8s.io
+
+| API Version | Kind       | Scope      | Description                                                                                                           |
+| ----------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| v1alpha3    | `Provider` | Namespaced | The inventory that `clusterctl` writes of the providers it installs, in the overview and on the page of the providers |
+
+The definitions of the groups before the last two are those of the release of
+Cluster API, which `clusterctl init` or the Cluster API Operator installs; those
+of `operator.cluster.x-k8s.io` come with the Cluster API Operator, and that of
+`clusterctl.cluster.x-k8s.io` with `clusterctl`. To try the extension, the demo
 cluster of the test environment runs Cluster API with two workload clusters on
 kind ([TRY-IT.md](docs/development/TRY-IT.md)), and the cluster of the
 definitions holds the objects of every state that the views tell apart
@@ -339,8 +366,9 @@ once past them: with the Deployments and the seven kinds of the operator, every
 one is followed in 3 namespaces, and in 2 while the overview or the page of the
 providers, which read the inventory too, is open. The views keep the marks of
 what was read once,
-say its time, and read it again when a view of the cluster opens or, for a read
-in the namespaces of the filter, when the filter changes.
+say its time, and read it again when a view of the cluster opens, for a read in
+the namespaces of the filter when the filter changes, and for one in the
+accessible namespaces when those change.
 
 The message of a condition of an object of the operator can repeat an address
 that a user wrote in it, as that of the components to fetch, with a password or
@@ -781,13 +809,15 @@ The list of the ExtensionConfigs returns each object whole. Of the address of an
 extension the views show the service, or the host of its URL, and the port;
 whether a path and a CA bundle are set; and of its settings the keys. They never
 show the path, the query, the user or the password of that address, the bundle
-or the value of a setting. The message of a discovery can repeat the address:
-the views cut it there as in the messages of the operator, above, with the same
-parts that can still show. They name the Secret that the CA is copied
-from, and read no Secret and no Service. The namespaces that a selector matches
-are those that Freelens lists itself, with their labels: where Freelens has no
-label of them, as for a user whose namespaces are written in the settings of the
-cluster, the views say that they cannot tell which match. The panel of the
+or the value of a setting. The message of a discovery can repeat the address,
+and so can a condition of any object, as a ClusterClass, a Cluster or a Machine,
+that says that a call to the extension failed: the views cut it there as in the
+messages of the operator, above, with the same parts that can still show. They
+name the Secret that the CA is copied from, and read no Secret and no Service.
+The namespaces that a selector matches are those that Freelens lists itself,
+with their labels: where Freelens has no label of them, as for a user whose
+namespaces are written in the settings of the cluster, the views say that they
+cannot tell which match. The panel of the
 extension in the details of Freelens takes these reads from the page while it is
 open and follows the two kinds, and otherwise reads them itself, in the same
 places. An ExtensionConfig that a ClusterClass names for its upgrade plan is a link in the

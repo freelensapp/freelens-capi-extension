@@ -99,6 +99,25 @@ describe("a Machine", () => {
     expect(wordOf(remediation.deferredMachine)).toBe("Unhealthy");
   });
 
+  it.each(["OwnerRemediated", "ExternallyRemediated"])(
+    "counts an %s that is False as an issue until its check passes again (P21)",
+    (type) => {
+      // The Machine of healthy with a condition that a remediation left, beside the verdict of its check.
+      const marked = (verdict: string) =>
+        withAddedCondition(withCondition(healthy.workerMachine, "HealthCheckSucceeded", { status: verdict }), {
+          type,
+          status: "False",
+          reason: "WaitingForRemediation",
+          message: "",
+          lastTransitionTime: "2025-12-31T23:59:50Z",
+        });
+
+      expect(healthOf(marked("False"))).toMatchObject({ issues: [{ type: "HealthCheckSucceeded" }, { type }] });
+      expect(healthOf(marked("Unknown"))).toMatchObject({ issues: [{ type }] });
+      expect(healthOf(marked("True"))).toMatchObject({ health: "Healthy", issues: [] });
+    },
+  );
+
   it("reads Unhealthy when its Node was deleted, though its phase stays Running (R2.44)", () => {
     // The worker of healthy once its Node is deleted: the project writes `NodeHealthy` `False` `NodeDeleted`, which
     // turns its `Ready` `False`.

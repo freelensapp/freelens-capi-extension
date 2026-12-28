@@ -6,6 +6,7 @@ import {
   failureOf,
   firstLoadsEnded,
   followedLoads,
+  holdsOf,
   isListOfSourcesReady,
   isListReady,
   isLoaded,
@@ -736,7 +737,7 @@ describe("the namespaces loaded (P19)", () => {
     expect(namespaceRead(added, CLUSTERS, "b").state).toBe("pending");
   });
 
-  it("count one that the filter adds while every namespace stays selected, after a load over the whole cluster that the host follows", () => {
+  it("count one that the filter adds while every namespace stays selected, after a load over the whole cluster, whether the host follows it or not, and not after one of the namespaces one by one", () => {
     const followed = run([
       { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true },
       ...load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true, followed: true }),
@@ -748,8 +749,94 @@ describe("the namespaces loaded (P19)", () => {
       { type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: true },
     ]);
 
+    const oneByOne = run([
+      { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true },
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      { type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: true },
+    ]);
+
     expect(isLoaded(followed, CLUSTERS, "c")).toBe(true);
-    expect(isLoaded(notFollowed, CLUSTERS, "c")).toBe(false);
+    // The host starts no load for it, so a wait for one would never end: the kind was read once, as its notice says.
+    expect(isLoaded(notFollowed, CLUSTERS, "c")).toBe(true);
+    expect(isNotFollowed(notFollowed, CLUSTERS)).toBe(true);
+    expect(countReadOf(notFollowed, CLUSTERS)).toMatchObject({ state: "read", waiting: [] });
+    expect(isLoaded(oneByOne, CLUSTERS, "c")).toBe(false);
+  });
+});
+
+describe("a namespace that the filter adds while it selects every one, after a read over the whole cluster that failed (P25)", () => {
+  const every = (...namespaces: string[]): ReadEvent => ({ type: "filter-changed", namespaces, selectedAll: true });
+  const whole = { overWholeCluster: true, followed: true };
+  const stateIn = (state: ReadsState, namespace: string) => namespaceRead(state, MACHINES, namespace).state;
+
+  it("is not loaded after a load that failed, as the views that ask it alone take it", () => {
+    const refused = run([every("a", "b"), ...load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole), every("a", "b", "c")]);
+
+    expect(isLoaded(refused, MACHINES, "c")).toBe(false);
+  });
+
+  it("has the holds of the kind, as a namespace of that read has, and one outside the filter or of another kind has none", () => {
+    const none = { load: undefined, refresh: undefined };
+    const both = run([
+      every("a", "b"),
+      ...load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole),
+      { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 2000 },
+      every("a", "b", "c"),
+    ]);
+
+    expect(holdsOf(both, MACHINES, "a")).toMatchObject({
+      load: { failures: [REFUSED_A] },
+      refresh: { failures: [FAILED], at: 2000 },
+    });
+    expect(holdsOf(both, MACHINES, "c")).toEqual(holdsOf(both, MACHINES, "a"));
+    expect(holdsOf(both, MACHINES, "elsewhere")).toEqual(none);
+    expect(holdsOf(both, CLUSTERS, "a")).toEqual(none);
+  });
+
+  it("is held back as the others after a load that failed, and never waits for a load that the host does not start", () => {
+    const refused = run([every("a", "b"), ...load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole), every("a", "b", "c")]);
+
+    expect(["a", "b", "c"].map((namespace) => stateIn(refused, namespace))).toEqual(["held", "held", "held"]);
+    expect(countReadOf(refused, MACHINES)).toMatchObject({
+      state: "not-counted",
+      held: ["a", "b", "c"],
+      waiting: [],
+      failures: [REFUSED_A],
+    });
+    // A load that ends with no failure gives it with the others.
+    expect(stateIn(run(load(MACHINES, 2, ["a", "b", "c"], [], whole), refused), "c")).toBe("read");
+  });
+
+  it("is held back as the others after a refresh that failed, never read as empty, until the store has read the kind again", () => {
+    const failed = run([
+      every("a", "b"),
+      ...load(MACHINES, 1, ["a", "b"], [], whole),
+      { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 2000 },
+      every("a", "b", "c"),
+    ]);
+
+    expect(["a", "b", "c"].map((namespace) => stateIn(failed, namespace))).toEqual(["held", "held", "held"]);
+    expect(countReadOf(failed, MACHINES)).toMatchObject({ state: "not-counted", namespaces: [], failures: [FAILED] });
+    expect(stateIn(run([{ type: "refresh-recovered", kind: MACHINES }], failed), "c")).toBe("read");
+  });
+
+  it("waits for its load where the filter did not select every one, or where the namespaces were read one by one or the whole cluster in their place", () => {
+    const refused = load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole);
+    const chosen = run([
+      FILTER_AB,
+      ...refused,
+      { type: "filter-changed", namespaces: ["a", "b", "c"], selectedAll: false },
+    ]);
+    const oneByOne = run([every("a", "b"), ...load(MACHINES, 1, ["a", "b"], [REFUSED_A]), every("a", "b", "c")]);
+    const widened = run([
+      FILTER_AB,
+      ...load(MACHINES, 1, ["a", "b"], [], { ...whole, widened: true }),
+      { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 2000 },
+      every("a", "b", "c"),
+    ]);
+
+    expect([chosen, oneByOne, widened].map((state) => stateIn(state, "c"))).toEqual(["pending", "pending", "pending"]);
+    expect(stateIn(run([every("a", "b"), ...refused]), "elsewhere")).toBe("outside");
   });
 });
 

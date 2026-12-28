@@ -332,7 +332,9 @@ export function versionRanks(versions: readonly (string | undefined)[]): Map<str
   return ranks;
 }
 
-// The class of a Cluster with a managed topology, with its namespace when it is not that of the Cluster (R3.12).
+// The class of a Cluster with a managed topology, with its namespace when it is not that of the Cluster (R3.12). The
+// tooltip is the text of the cell where it has none of its own, as the host does for one that is undefined, so that a
+// class that the column cuts is read whole there, its namespace with it.
 export interface ClassCell {
   readonly text: string;
   readonly tooltip: string | undefined;
@@ -347,7 +349,7 @@ export function classCell(cluster: ClusterObject): ClassCell {
   }
   return {
     text: reference.elsewhere ? `${reference.namespace}/${reference.name}` : reference.name,
-    tooltip: reference.elsewhere ? `In the namespace ${reference.namespace}` : undefined,
+    tooltip: undefined,
     sort: [reference.name, reference.namespace ?? ""],
   };
 }

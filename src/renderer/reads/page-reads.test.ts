@@ -551,7 +551,7 @@ describe("the budget of the watches of a page (P19, P34)", () => {
       expect(namespaceRead(reads.state, storeKey(store), "ns-21").state).toBe("outside");
       // The state knows that the load promises the namespaces of the filter alone.
       expect(reads.state.kinds[storeKey(store)]).toMatchObject({
-        followsWholeCluster: false,
+        readWholeCluster: false,
         last: { widened: true, followed: true },
       });
     }

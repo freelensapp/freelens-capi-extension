@@ -668,6 +668,34 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
   });
 });
 
+describe("the panel of the control planes with one that two Clusters name (P4)", () => {
+  // Another Cluster of the namespace of healthy, paused, names the same KubeadmControlPlane: read with it, the control
+  // plane is stale, and with the Cluster of the fixture it is not, so the group says which of the two it was read with.
+  it.each([
+    ["a-paused", "Healthy, stale: 1"],
+    ["z-paused", "Healthy: 1"],
+  ])("counts it once, as that of the first Cluster by name, with %s beside the other", async (name, group) => {
+    const { stores } = await opened(["healthy"], param("all"));
+    const [cluster] = ofKind<KubeObject>(fixtureSet("healthy"), "Cluster");
+    const second = structuredClone(cluster) as unknown as {
+      metadata: { name: string; uid: string };
+      spec: { paused?: boolean };
+    };
+
+    second.metadata.name = name;
+    second.metadata.uid = `uid-of-${name}`;
+    second.spec.paused = true;
+    act(() => {
+      stores.clusters?.set([cluster, second].map((object) => hostObject(object as unknown as Record<string, unknown>)));
+    });
+    await runSlices();
+
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (2)");
+    expect(screen.getByTestId("capi-overview-panel-ControlPlane-title").textContent).toBe("Control planes (1)");
+    expect(screen.getByTestId("capi-overview-panel-ControlPlane-chart").textContent).toBe(group);
+  });
+});
+
 describe("the doors of the panels to the lists of their kinds (P4, Notes and deviations, the doors of the cards)", () => {
   // Each panel in its order, the page that its door opens, and the plural that its accessible name says.
   const DOORS = [
@@ -1529,6 +1557,81 @@ describe("the reads of the page (P3, P20)", () => {
     expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
       "Whether this cluster holds a provider is not known: the Deployments of the providers and CoreProviders could not be read. Nothing that was read names a provider.",
     );
+  });
+
+  it("send the GETs of the definitions when the store of definitions fails after the page mounted, loaded before or not, once each (SPEC-0004, P3)", async () => {
+    for (const isLoaded of [true, false]) {
+      const known = new Map([...DEFINITIONS, DEV_CLUSTERS].map((each) => [each.metadata?.name, each]));
+      const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+      const namespaces = ["freelens-capi-healthy"];
+
+      host.crdGet.mockClear();
+      host.crdGet.mockImplementation(async (name: string) => known.get(name) ?? null);
+      runInAction(() => {
+        host.crdStore.isLoaded = true;
+        host.crdStore.failedLoading = false;
+      });
+      hold(stores, ["healthy"]);
+      select(namespaces);
+      render(pageOf());
+      await loadEvery(namespaces);
+      if (!isLoaded) {
+        await act(async () =>
+          runInAction(() => {
+            host.crdStore.isLoaded = false;
+          }),
+        );
+      }
+      expect(host.crdGet).not.toHaveBeenCalled();
+
+      await act(async () =>
+        runInAction(() => {
+          host.crdStore.items = [];
+          host.crdStore.failedLoading = true;
+        }),
+      );
+      await loadEvery(namespaces);
+      await runSlices();
+
+      expect(host.crdGet.mock.calls, `loaded: ${isLoaded}`).toEqual([
+        ["kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"],
+        ["devclusters.infrastructure.cluster.x-k8s.io"],
+      ]);
+      cleanup();
+    }
+  });
+
+  it("send one GET of a definition for a kind of a provider whose API the host registers after the page mounted, and list its store then (SPEC-0004, P3)", async () => {
+    const known = new Map([...DEFINITIONS, DEV_CLUSTERS].map((each) => [each.metadata?.name, each]));
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const namespaces = ["freelens-capi-healthy"];
+
+    host.crdGet.mockImplementation(async (name: string) => known.get(name) ?? null);
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+      host.apis.delete(APIS.devClusters.apiBase);
+    });
+    hold(stores, ["healthy"]);
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+
+    const asked = () => host.crdGet.mock.calls.map(([name]) => name);
+    const listed = () => lastLayout().dependentStores.map((store) => store.api.kind);
+
+    expect(asked()).toEqual(["kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"]);
+    expect(listed()).not.toContain("DevCluster");
+
+    await act(async () => host.registerApi(APIS.devClusters));
+    await loadEvery(namespaces);
+    await runSlices();
+
+    expect(asked()).toEqual([
+      "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io",
+      "devclusters.infrastructure.cluster.x-k8s.io",
+    ]);
+    expect(listed()).toContain("DevCluster");
   });
 });
 

@@ -362,6 +362,62 @@ describe("the message of a condition of an ExtensionConfig (SPEC-0014, P12; SPEC
   });
 });
 
+// The error of a call to a runtime extension, in the condition that repeats it (SPEC-0014, P12, the sixth row; SPEC-0015,
+// P14), as the client of the project words it (cluster-api-v1.15.1:pkg/runtimesdk/client/client.go:350, 480, 505, 691).
+describe("the message of a condition that says that a call to a runtime extension failed", () => {
+  const ADDRESS =
+    "https://made-up-user:***@extensions.example:9443/made-up-path/hooks.runtime.cluster.x-k8s.io/v1alpha1/made-up?made-up-key=made-up&timeout=10s";
+  const failed = (address: string) =>
+    `failed to call extension handler "demo.demo": http call failed: Post "${address}": dial tcp: lookup extensions.example: no such host`;
+
+  it.each([
+    [
+      "the VariablesReady of a ClusterClass",
+      "VariableDiscovery failed: failed to call DiscoverVariables for patch demo: ",
+    ],
+    [
+      "the TopologyReconciled of a Cluster",
+      'error computing the desired state of the Cluster topology: failed to call extension handlers for hook "BeforeClusterUpgrade.hooks.runtime.cluster.x-k8s.io": ',
+    ],
+    ["the Updating of a Machine", "In-place update failed: "],
+    ["what sums up that Machine", "* Machine demo:\n  * Updating: In-place update failed: "],
+  ])("shows of the address its scheme, its host and its port alone: %s", (_what, words) => {
+    const shown = `${words}${failed("https://extensions.example:9443")}`;
+
+    expect(shownMessage({ of: "condition" }, `${words}${failed(ADDRESS)}`)).toBe(shown);
+    expect(shownMessage({ of: "deprecated-condition", reason: "MadeUp" }, `${words}${failed(ADDRESS)}`)).toBe(shown);
+  });
+
+  it("does not show the path of a service, nor an address that the project could not compute", () => {
+    expect(
+      shownMessage({ of: "condition" }, failed("https://demo.demo.svc:443/made-up-path/made-up?timeout=10s")),
+    ).toBe(failed("https://demo.demo.svc"));
+    expect(
+      shownMessage(
+        { of: "condition" },
+        'failed to call extension handler "demo.demo": failed to get http client: failed to compute URL: parse "https://made-up:made-up@[::1/made-up": missing \']\' in host',
+      ),
+    ).toBe(
+      'failed to call extension handler "demo.demo": failed to get http client: failed to compute URL: parse "https://": missing \']\' in host',
+    );
+  });
+
+  it("cuts the error of a file in the same message too", () => {
+    expect(
+      shownMessage({ of: "condition" }, `* A: ${failed(ADDRESS)}\n* B: Failed to prepare spec.files: made-up`),
+    ).toBe(
+      `* A: ${failed("https://extensions.example:9443")}\n* B: Failed to prepare spec.files: (the rest is not shown: it can quote a file)`,
+    );
+  });
+
+  it("shows as written the address of a condition with other words", () => {
+    const message = `http call failed: Post "${ADDRESS}"`;
+
+    expect(shownMessage({ of: "condition" }, message)).toBe(message);
+    expect(shownMessage({ of: "deprecated-condition", reason: undefined }, message)).toBe(message);
+  });
+});
+
 // The error of a file of a kubeadm configuration (SPEC-0014, P12, fact 16), as the bootstrap provider writes it and as the
 // project composes it into the message of what sums it up (cluster-api:util/conditions/merge_strategies.go:374-379,
 // 559-596). What the error quotes is made up.

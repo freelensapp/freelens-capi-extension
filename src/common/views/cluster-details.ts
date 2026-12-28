@@ -45,12 +45,11 @@ import {
   notWrittenWords,
 } from "./cluster-cells";
 import { isOfCluster } from "./cluster-filter";
-import { holdsOf } from "./cluster-view";
 import { inputStateOf } from "./context";
 import { roleOf } from "./machine-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { controlledBy } from "./owner-address";
-import { namespaceRead } from "./read-state";
+import { holdsOf, namespaceRead } from "./read-state";
 import { contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
@@ -70,10 +69,9 @@ import type {
 } from "../status/index";
 import type { ClusterAddOns } from "./cluster-add-ons";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time, Tone, VersionCount } from "./cluster-cells";
-import type { Holds } from "./cluster-view";
 import type { ClusterParts, ContextIndex, InputState, MachinePart, Part, ProviderKindObjects } from "./context";
 import type { OwnerAddress } from "./owner-address";
-import type { KindDescriptor, ReadsState } from "./read-state";
+import type { Holds, KindDescriptor, ReadsState } from "./read-state";
 import type { TargetRead, UnreadReason } from "./references";
 import type { TenantRow } from "./tenant";
 
@@ -351,6 +349,10 @@ export function noteWords(note: Note): string | undefined {
       return `${note.type} records a past failure: no issue, and at rest.`;
     case "machines-differ-from-spec":
       return "Its Machines differ from its spec while nothing rolls them out.";
+    case "not-up-to-date":
+      return note.type === "UpToDate"
+        ? "It is not up to date with its owner: UpToDate says why."
+        : "Its Machines are not up to date: MachinesUpToDate says why.";
     case "activities-not-written":
       return notWrittenWords(note);
     case "deprecated-failure":

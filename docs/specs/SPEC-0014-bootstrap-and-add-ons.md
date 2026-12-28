@@ -431,6 +431,7 @@ included:
 | Of an ExtensionConfig (SPEC-0015, P14) or of a kind of the operator (SPEC-0016, P7)                                                                                                                                                                                                                                           | Each address as its scheme, its host and its port, or as its scheme alone when it does not parse or when an `@` follows its host, by the amendment under this table; the rest as written                                                                                                 |
 | Of an Event with the reason `FailedInitialization` or `FailedScaleUp`, whoever writes it (SPEC-0017, P4)                                                                                                                                                                                                                      | "Not shown: it can repeat the kubeadm configuration of the control plane. The details of the host show it." in the place of the whole                                                                                                                                                    |
 | Of any object, a condition that repeats the refusal of a kubeadm configuration, as the `TopologyReconciled` of a Cluster does: the value that follows the path of an entry of `files`, of `users` or of `bootstrapTokens`, or of a field of `joinConfiguration.discovery`, and a bootstrap token that the project cannot read | The path and why it was refused, as written, with "(not shown: it can hold a file, a password or a token)" in the place of the value. Where the end of the value is not found, "(the rest is not shown: it can hold a file, a password or a token)" in the place of the rest of its line |
+| Of any object, a condition, a deprecated one included, that holds "failed to call extension handler", the words that the project puts before the error of a call to a runtime extension: the `VariablesReady` of a ClusterClass, the `TopologyReconciled` of a Cluster, the `Updating` of a Machine                           | Each address of the message as in the third row; the rest as written                                                                                                                                                                                                                     |
 
 **Amended**, as the maintainer decided on 2026-12-26, with the second pull
 request of SPEC-0016: the paragraph below, and, in the third row, the scheme
@@ -452,9 +453,10 @@ The function comes with the first pull request, of the four specs, that needs a
 row, and the others add theirs. Every row is built: that of an Event with the
 first pull request of SPEC-0017; of the third row, the kinds of the operator
 with the second of SPEC-0016 and the ExtensionConfig with the fourth of
-SPEC-0015; the first two with the fourth of this spec; and the fifth, which came
-after them, with a pull request of its own, decided on 2026-12-28 under the
-delegation for M2 ("Notes and deviations", "A refusal that a topology repeats").
+SPEC-0015; the first two with the fourth of this spec; and the fifth and the
+sixth, which came after them, each with a pull request of its own, decided on
+2026-12-28 under the delegation for M2 ("Notes and deviations", "A refusal that a
+topology repeats" and "The address of an extension in other conditions").
 It departs from SPEC-0003, P27, which shows a message as the project wrote it.
 
 ### The states that are not the happy one
@@ -1124,3 +1126,22 @@ Decided while implementing the fourth pull request, under the delegation for M2:
   44 seconds, of the 300 of its step, in the full runs of 2026-12-28, where 23
   were without it. On a real KubeadmConfig the webhook of the project writes
   defaults, so its node can show rows that no fixture has.
+- **The address of an extension in other conditions** (P12, the sixth row).
+  Decided on 2026-12-28, under the delegation for M2. When a call to a runtime
+  extension fails, the project writes the error, with the whole address that it
+  called, also on the object that needed the answer: `VariablesReady` of a
+  ClusterClass
+  (cluster-api-v1.15.1:core/reconcilers/clusterclass/clusterclass_controller_status.go:98-99),
+  `TopologyReconciled` of a Cluster
+  (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:124-130) and
+  `Updating` of a Machine
+  (cluster-api-v1.15.1:core/reconcilers/machine/machine_controller_inplace_update.go:221-224).
+  The cut was that of an ExtensionConfig alone, so the user, the path and the
+  query of that address showed there; the library that writes the error hides the
+  password by itself. The words "failed to call extension handler" decide, and not
+  "http call failed", since the client puts them before every error of a call, also
+  that of an address that it could not compute
+  (cluster-api-v1.15.1:pkg/runtimesdk/client/client.go:480, 505). They decide
+  whatever the kind, since the project repeats the message of a condition in those
+  of its owners. An address in a condition without those words shows as written, as
+  before, and what the cut lets through is what the third row lets through.

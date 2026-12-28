@@ -10,6 +10,7 @@ import { host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
   DEFINITIONS,
+  DEV_CLUSTERS,
   definition,
   FakeStore,
   hostObject,
@@ -332,6 +333,46 @@ describe("the list layout of the page (P5, P19; SPEC-0001, A7)", () => {
     expect(words.some((word) => typeof word === "string" && word.startsWith("cluster.x-k8s.io/cluster-name="))).toBe(
       true,
     );
+  });
+});
+
+describe("the search of the Status (P14)", () => {
+  it("finds the rows of the text that their Status shows, whole, and gives no word for a Cluster that reports none", async () => {
+    const stores = serve();
+    const states = ["healthy", "topology-failed", "rolling-out"];
+    const namespaces = states.map((state) => `freelens-capi-${state}`);
+
+    hold(stores, states);
+    // The Cluster of rolling-out before its first condition: its Status reads N/A, which is no word of the search.
+    stores.clusters?.set(
+      states.map((state) => {
+        const [cluster] = ofKind<KubeObject>(fixtureSet(state), "Cluster");
+
+        return hostObject({
+          ...(cluster as unknown as Record<string, unknown>),
+          ...(state === "rolling-out" ? { status: {} } : {}),
+        });
+      }),
+    );
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+
+    const { items, searchFilters } = lastLayout();
+    const wordsOf = (cluster: HostObject) => searchFilters.flatMap((filter) => filter(cluster));
+    const shown = screen.getAllByTestId("capi-cluster-status").map((status) => status.textContent);
+
+    expect(items).toHaveLength(3);
+    expect(shown).toHaveLength(3);
+    for (const [index, cluster] of items.entries()) {
+      if (cluster.getNs() === "freelens-capi-rolling-out") {
+        expect(shown[index]).toBe("N/A");
+        expect(wordsOf(cluster)).not.toContain("N/A");
+      } else {
+        expect(shown[index]).not.toBe("N/A");
+        expect(wordsOf(cluster)).toContain(shown[index]);
+      }
+    }
   });
 });
 
@@ -706,6 +747,38 @@ describe("the reads of the page (P19)", () => {
       ["kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"],
       ["devclusters.infrastructure.cluster.x-k8s.io"],
     ]);
+  });
+
+  it("send one GET of a definition for a kind of a provider whose API the host registers after the page mounted, and list its store then (P3)", async () => {
+    const stores = serve();
+
+    host.crdGet.mockImplementation(async (name: string) =>
+      name === "devclusters.infrastructure.cluster.x-k8s.io" ? DEV_CLUSTERS : DEFINITIONS[1],
+    );
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+      host.apis.delete(APIS.devClusters.apiBase);
+    });
+    hold(stores, ["healthy"]);
+    select(["freelens-capi-healthy"]);
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy"]);
+
+    const asked = () => host.crdGet.mock.calls.map(([name]) => name);
+    const listed = () => lastLayout().dependentStores.map((store) => store.api.kind);
+
+    expect(asked()).toEqual(["kubeadmcontrolplanes.controlplane.cluster.x-k8s.io"]);
+    expect(listed()).not.toContain("DevCluster");
+
+    await act(async () => host.registerApi(APIS.devClusters));
+    await loadEvery(["freelens-capi-healthy"]);
+
+    expect(asked()).toEqual([
+      "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io",
+      "devclusters.infrastructure.cluster.x-k8s.io",
+    ]);
+    expect(listed()).toContain("DevCluster");
   });
 
   it("list no row of a namespace that the filter adds until the load that reads it ends, with the spinner and no row", async () => {
@@ -1570,13 +1643,14 @@ describe("the ClusterClass column (SPEC-0012, P9)", () => {
 
     expect(own.type).toBe("button");
     expect(own.className.split(" ")).toContain(styles.link);
-    // The text and the tooltip of the cell are what they were (SPEC-0004, "The list").
+    // The text of the cell is what it was (SPEC-0004, "The list").
     expect(cellOf(HEALTHY).textContent).toBe("quick-start");
     expect(own.dataset.capiOpens).toBe(`cluster-class:${HEALTHY}/quick-start`);
     expect(shared.textContent).toBe("freelens-capi-topology-states/topology-full");
-    expect(cellOf(SHARED, "capi-cluster-class-tooltip").textContent).toBe(
-      "In the namespace freelens-capi-topology-states",
-    );
+    // The cell gives the host no tooltip of its own, which would hide the name of the class that the column cuts: the
+    // host then shows the text of the cell in it, whole
+    // (freelens:packages/core/src/renderer/components/with-tooltip/with-tooltip.tsx:26).
+    expect(() => cellOf(SHARED, "capi-cluster-class-tooltip")).toThrow(/Unable to find/);
     expect(shared.dataset.capiOpens).toBe("cluster-class:freelens-capi-topology-states/topology-full");
 
     fireEvent.click(own);

@@ -94,8 +94,9 @@ type ConditionSource = Exclude<MessageSource["of"], "event">;
 
 // What the messages of the conditions of an object are of (SPEC-0014, P12): those of a kind of the operator and those of
 // the ExtensionConfig of Cluster API, whose `Discovered` repeats the address that the discovery called, can hold an
-// address (SPEC-0016, P7; SPEC-0015, P14, fact 9); those of any other object, whoever mirrors it, the error of a file. The
-// kind is the one whose rules apply, undefined for a kind of the same name in another group.
+// address (SPEC-0016, P7; SPEC-0015, P14, fact 9); those of any other object, whoever mirrors it, the error of a file, or
+// the address of a runtime extension in the words of a call that failed, which `shownMessage` looks for. The kind is
+// the one whose rules apply, undefined for a kind of the same name in another group.
 function messagesOf(kind: string | undefined): ConditionSource {
   if (OPERATOR_KINDS.includes(kind ?? "")) return "operator";
   return kind === "ExtensionConfig" ? "extension-config" : "condition";
@@ -107,8 +108,8 @@ export interface WeightedCondition {
   readonly status: string | undefined;
   readonly reason: string | undefined;
   // The message as written, but for what `shownMessage` cuts: the addresses in those of the kinds of the operator and of an
-  // ExtensionConfig, and the error of a file of a kubeadm configuration in that of any object (SPEC-0014, P12); and its
-  // lines (SPEC-0003, P27).
+  // ExtensionConfig, and, in that of any object, the error of a file of a kubeadm configuration and the address of a
+  // runtime extension whose call failed (SPEC-0014, P12); and its lines (SPEC-0003, P27).
   readonly message: string | undefined;
   readonly parsedMessage: ConditionMessage;
   readonly lastTransitionTime: ParsedTime;

@@ -1752,12 +1752,12 @@ that fails does (SPEC-0004, "Notes and deviations"): after a refresh that
 fails, the objects of that kind are no longer in the store, and the tree says
 so as P12 does for a kind that cannot be read, the node of the kind included,
 until a later refresh, or a reload that the store starts itself, reads them
-with no failure (read-state.ts:265-276). For the Clusters, the root goes with
+with no failure (read-state.ts:278-281). For the Clusters, the root goes with
 them: the page says, in the place of the tree, that the Clusters of the
 namespace could not be read again, at its time, with the message of each answer
 and the permission, as the view of one Cluster says it
-(`src/common/views/cluster-view.ts:64-73`;
-`src/renderer/details/cluster-details-v1beta2.tsx:904-926`), and never
+(`src/common/views/cluster-view.ts:55-64`;
+`src/renderer/details/cluster-details-v1beta2.tsx:652-696`), and never
 Restricted or Failed, which say the first load (P19). A unit case tries a
 refresh that fails, and one that ends with no failure (Tests).
 

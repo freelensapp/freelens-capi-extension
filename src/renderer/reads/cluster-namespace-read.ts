@@ -1745,10 +1745,15 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       },
       { fireImmediately: true },
     );
-    // The definitions of the kinds that the references name, by a GET when the host cannot list them (P3).
+    // The definitions of the kinds that the references name, by a GET when the host cannot list them (P3), also when its
+    // store of definitions fails after the start and when it registers the API of a kind later.
     const stopDefinitions = reaction(
-      () => this.#definitionKinds(),
-      (kinds) => this.definitions.request(kinds),
+      () => {
+        const kinds = this.#definitionKinds();
+
+        return { kinds, key: this.definitions.requestKeyOf(kinds) };
+      },
+      ({ kinds }) => this.definitions.request(kinds),
       { fireImmediately: true, equals: compareStructural },
     );
 

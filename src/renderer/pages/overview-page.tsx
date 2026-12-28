@@ -71,6 +71,7 @@ import { MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
+import { kindsOfIds } from "../reads/definitions";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
@@ -414,9 +415,17 @@ function panelsOf(
 ): Panel[] {
   const clusterRead = panelReadOf(reads, { ...clustersKind(clusterStore), store: clusterStore } as ReadKind);
   const classes = new Map<string, OverviewObject>();
+  const controlPlanes = new Map<string, OverviewObject>();
 
   for (const cluster of early) {
     for (const object of cluster.roles.clusterClass) classes.set(`${object.namespace}/${object.name}`, object);
+    // A control plane that two Clusters name counts once, as that of the first of them by name (SPEC-0011, P2).
+    for (const object of cluster.roles.controlPlane) {
+      const id = `${object.kind}/${object.namespace}/${object.name}`;
+      const known = controlPlanes.get(id);
+
+      if (known === undefined || object.cluster < known.cluster) controlPlanes.set(id, object);
+    }
   }
 
   // A kind of control plane with no store, its definition being read, refused or failed, naming no version that the
@@ -440,7 +449,7 @@ function panelsOf(
       case "ControlPlane":
         return panelOf(
           kind,
-          early.flatMap((cluster) => cluster.roles.controlPlane),
+          [...controlPlanes.values()],
           clusterRead.state === "read" ? controlPlaneRead : clusterRead,
         );
       case "MachineDeployment":
@@ -1342,14 +1351,13 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
 
   useEffect(() => model.reads.retain(layoutKey.split(" ")), [model, layoutKey]);
 
+  // The GET of a definition that the store of definitions does not give, also when that store fails after the mount and
+  // when the host registers the API of a kind later (P3; SPEC-0004, P3).
+  const requestKey = model.definitions.requestKeyOf(kindsOfIds(referenceIds));
+
   useEffect(() => {
-    model.definitions.request(
-      referencesKey
-        .split(" ")
-        .filter((id) => id !== "")
-        .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
-    );
-  }, [model, referencesKey]);
+    model.definitions.request(kindsOfIds(referencesKey.split(" ")));
+  }, [model, referencesKey, requestKey]);
 
   // The evaluation of the Machines runs while the page is mounted: its cleanup stops it, its queued slice cancelled, and
   // a mount starts it again, as React's StrictMode does on the same model (AGENTS.md, "Rules That Fail Silently").
