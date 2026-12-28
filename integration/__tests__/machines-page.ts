@@ -98,10 +98,13 @@ export interface ReadMachineRow {
 }
 
 // The parameters of the address of the page (SPEC-0008, P2; SPEC-0004, P6), each `<namespace>/<name>`, but `owner`, the
-// object whose Machines alone the page lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0009, P10; SPEC-0010, P3).
+// object whose Machines alone the page lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0009, P10; SPEC-0010, P3). The
+// MachineHealthCheck and the MachineDrainRule of the two filters of SPEC-0013, P8 are `<namespace>/<name>` too.
 export interface MachinesParams {
   readonly cluster?: string;
   readonly owner?: string;
+  readonly healthCheck?: string;
+  readonly drainRule?: string;
   readonly details?: string;
 }
 
@@ -111,6 +114,8 @@ export function machinesAddress(params: MachinesParams = {}): string {
 
   if (params.cluster !== undefined) query.set("cluster", params.cluster);
   if (params.owner !== undefined) query.set("owner", params.owner);
+  if (params.healthCheck !== undefined) query.set("health-check", params.healthCheck);
+  if (params.drainRule !== undefined) query.set("drain-rule", params.drainRule);
   if (params.details !== undefined) query.set("details", params.details);
 
   const search = query.toString();

@@ -34,11 +34,16 @@ import {
   CONTROL_PLANES_PAGE_KINDS,
   DEFINITIONS_PATH,
   DEPLOYMENTS,
+  DRAIN_RULE_NAMESPACES,
+  DRAIN_RULES_PAGE_KINDS,
   EVENTS,
   EVENTS_ACCESSES,
   extraObjects,
   grantedToProviders,
   grantedWhole,
+  HEALTH_CHECK_NAMESPACES,
+  HEALTH_CHECKS_ACCESSES,
+  HEALTH_CHECKS_PAGE_KINDS,
   IDENTITY,
   IDENTITY_USER,
   INFRASTRUCTURE,
@@ -201,7 +206,7 @@ describe("the screenshots of the restricted session that keep an element in view
 });
 
 describe("the cases of the restricted session", () => {
-  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but those that the sessions of other specs take, 47 and 51 to 55", () => {
+  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but 47, which no case has taken, each told in the head of the session", () => {
     const session = readFileSync(
       join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
       "utf8",
@@ -216,13 +221,24 @@ describe("the cases of the restricted session", () => {
     expect(numbered(true)).toEqual([14]);
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
 
-    // The numbers kept for a case that none has taken: 47, and 51 to 55, those of the sessions of SPEC-0013 and
-    // SPEC-0015, written at the same time as case 56. Once a case takes one, it stands here twice, and this case fails
+    // The number kept for a case that none has taken: 47. Once a case takes it, it stands here twice, and this case fails
     // until the number leaves the list.
-    const kept = [47, 51, 52, 53, 54, 55];
+    const kept = [47];
     const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
 
     expect(numbers).toEqual(numbers.map((_, place) => place + 1));
+
+    // The head names each, alone or in a run of them: "31. to 33." and "44. and 45.".
+    const told = [
+      ...session.matchAll(/^\/\/ (\d+)\.(?:(?:,? (?:to|and) |, )(\d+)\.)*(?: (?:to|and) (\d+)\.)? /gm),
+    ].flatMap(([line]) => {
+      const named = [...line.matchAll(/(\d+)\./g)].map(([, number]) => Number(number));
+      const [first, last] = [named[0], named.at(-1) ?? named[0]];
+
+      return line.includes(" to ") ? Array.from({ length: last - first + 1 }, (_, place) => first + place) : named;
+    });
+
+    expect([...new Set(told)].sort((one, other) => one - other)).toEqual([...new Set(numbered(false))]);
   });
 });
 
@@ -284,7 +300,7 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets, of the MachineDeployments, of the MachineSets and of the control planes among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets, of the MachineDeployments, of the MachineSets, of the control planes, of the health checks and of the drain rules among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
     for (const access of [
       ...ACCESSES,
@@ -295,6 +311,7 @@ describe("the identity of the restricted session (P23)", () => {
         CLUSTER_RESOURCE_SETS_ACCESSES,
         MACHINE_DEPLOYMENTS_ACCESSES,
         CONTROL_PLANES_ACCESSES,
+        HEALTH_CHECKS_ACCESSES,
       ].flatMap((each) => Object.values(each)),
     ]) {
       const objects = accessObjects(access);
@@ -1368,6 +1385,71 @@ describe("the page of the ClusterResourceSets for the restricted identity (SPEC-
       expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
       expect(refusedDefinitions(whole), name).toEqual([]);
       for (const namespace of [HEALTHY, PAUSED]) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+    }
+  });
+});
+
+describe("the pages of the health checks and of the drain rules for the restricted identity (SPEC-0013, P13)", () => {
+  const CORE = "/apis/cluster.x-k8s.io/v1beta2/namespaces";
+  const [RULES, NO_STATUS] = DRAIN_RULE_NAMESPACES;
+  // The refusal of each access, which its case names: the kind and its namespace.
+  const REFUSED = {
+    checksRefused: `${CORE}/${HEALTHY}/machinehealthchecks`,
+    machinesRefused: `${CORE}/${HEALTHY}/machines`,
+    clustersRefused: `${CORE}/${HEALTHY}/clusters`,
+    rulesRefused: `${CORE}/${RULES}/machinedrainrules`,
+    machinesOfRulesRefused: `${CORE}/${RULES}/machines`,
+    clustersOfRulesRefused: `${CORE}/${RULES}/clusters`,
+  };
+
+  it("read their rows, the Clusters and the Machines, each a kind that an access decides, and nothing else", () => {
+    const pluralsOf = (kinds: readonly Kind[]) => kinds.map((each) => each.plural).sort();
+
+    expect(pluralsOf(HEALTH_CHECKS_PAGE_KINDS)).toEqual(["clusters", "machinehealthchecks", "machines"]);
+    expect(pluralsOf(DRAIN_RULES_PAGE_KINDS)).toEqual(["clusters", "machinedrainrules", "machines"]);
+    for (const each of [...HEALTH_CHECKS_PAGE_KINDS, ...DRAIN_RULES_PAGE_KINDS]) {
+      expect(each).toMatchObject({ group: "cluster.x-k8s.io", version: "v1beta2" });
+      expect(READ_KINDS).toContainEqual(each);
+    }
+  });
+
+  it("refuse with each access of cases 51 to 55 the one list that its case says, and nothing else, and list the definitions", () => {
+    expect([...HEALTH_CHECK_NAMESPACES]).toEqual([HEALTHY, PAUSED]);
+    expect([RULES, NO_STATUS]).toEqual(["freelens-capi-health-check-states", "freelens-capi-no-status"]);
+    expect(Object.keys(HEALTH_CHECKS_ACCESSES).sort()).toEqual(Object.keys(REFUSED).sort());
+    for (const [name, refused] of Object.entries(REFUSED)) {
+      const access = HEALTH_CHECKS_ACCESSES[name as keyof typeof REFUSED];
+      const [namespaces, kinds] = name.includes("ules")
+        ? [DRAIN_RULE_NAMESPACES, DRAIN_RULES_PAGE_KINDS]
+        : [HEALTH_CHECK_NAMESPACES, HEALTH_CHECKS_PAGE_KINDS];
+
+      expect(refusedLists(access, NAMESPACES, READ_KINDS), name).toEqual([refused]);
+      // The page of its case reads it, in the namespaces that the case selects.
+      expect(refusedLists(access, namespaces, kinds), name).toEqual([refused]);
+      expect(allowsDefinitions(access), name).toBe(true);
+    }
+  });
+
+  it("read in the namespaces of their cases the checks and the rules that the cases expect beside those refused", () => {
+    const count = (state: string, name: string) => fixtureSet(state).filter((object) => object.kind === name).length;
+
+    for (const state of ["healthy", "paused"]) expect(count(state, "MachineHealthCheck"), state).toBeGreaterThan(0);
+    // The two sets of the drain rules are all that have any.
+    expect(STATES.filter((state) => count(state, "MachineDrainRule") > 0)).toEqual([
+      "health-check-states",
+      "no-status",
+    ]);
+  });
+
+  it("refuse nothing under the planted run, which grants the read of the providers in the namespaces of the case", () => {
+    for (const [name, access] of Object.entries(HEALTH_CHECKS_ACCESSES)) {
+      const whole = grantedWhole(access, DRAIN_RULE_NAMESPACES);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual([]);
+      for (const namespace of DRAIN_RULE_NAMESPACES) {
         expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
       }
     }

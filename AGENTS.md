@@ -235,6 +235,7 @@ pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasse
 pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
 pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (its step of CI alone)
+pnpm test:integration:health-checks # vitest, the session of the health checks and of the drain rules, against Freelens dev (its step of CI alone)
 
 # Test environment (docs/development/TESTING.md)
 pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
@@ -532,9 +533,14 @@ test/provider-expectations.test.ts # Unit tests of what that session expects of 
 test/providers-checks.test.ts    # Unit tests of what that session decides of what it reads (SPEC-0016, "Tests")
 test/cluster-resource-sets-page.test.ts # Unit tests of what its readers give of the details that the extension draws
                                  #   (SPEC-0014)
+test/health-checks-checks.test.ts # Unit tests of what the session of the health checks and of the drain rules decides of
+                                 #   what it reads (SPEC-0013, "Tests")
+test/health-check-expectations.test.ts # Unit tests of what that session expects of the checks and of the rules of the
+                                 #   fixtures, against the model, the cells and the sections of the details (SPEC-0013, P14)
+test/health-checks-page.test.ts  # Unit tests of the addresses, the columns and the sections of its readers (SPEC-0013)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
-                                 #   first, in the real tier the sessions of the MachineDeployments, of the
-                                 #   MachinePools and of the Machines last, in this order
+                                 #   first, in the real tier the sessions of the health checks, of the
+                                 #   MachineDeployments, of the MachinePools and of the Machines last, in this order
 test/machine-expectations.test.ts # Unit tests of what the sessions expect of the Machines of the fixtures, against the
                                  #   model, the cells and the sections of the details on the files of the sets (P9)
 test/machine-deployment-expectations.test.ts # Unit tests of what the sessions expect of the MachineDeployments and of the
@@ -2845,6 +2851,15 @@ logged by either process:
   `TEST_PLANT_MACHINE_DEPLOYMENTS_WALK` those pages open with no filter and case
   38 the details of the host of a Cluster, so that the check of each chip and
   that of the panel fail with their words.
+  Cases 51 to 55 (SPEC-0013, "Tests", the restricted identity) run after case
+  50, before case 10, and open the pages of the health checks and of the drain
+  rules, with the readers of `health-checks-page.ts`: the MachineHealthChecks,
+  the Machines and the Clusters refused in the namespace of `healthy`, then the
+  MachineDrainRules, and the Machines and after them the Clusters, refused in
+  that of `health-check-states`, each with what the list and the details say
+  and the permission, the cell Machines of a rule still a button with no number.
+  With `TEST_PLANT_HEALTH_CHECKS_GRANTED` each takes its accesses with nothing
+  refused, so that its first check fails.
   Cases 39 to 43
   (SPEC-0011, "Tests", the restricted identity) open the page of the control
   planes, with the readers of `control-planes-page.ts`. Cases 39 to 42, which
@@ -3408,6 +3423,30 @@ logged by either process:
   `TEST_PLANT_CONFIG_MAP_READ`, `TEST_PLANT_V1BETA1_READ` and
   `TEST_PLANT_CONFIG_READ` are branches of the case of "Safety". With
   `TEST_SCREENSHOTS_DIR` it takes nine screenshots.
+- `health-checks.tests.ts` is the session of the health checks and of the drain
+  rules (SPEC-0013, "Tests", "In Freelens, on the definitions and the
+  fixtures"), which `pnpm test:integration` leaves out and
+  `pnpm test:integration:health-checks` runs, through
+  `vitest.integration-health-checks.config.ts`, in a step of its own of the
+  workflow after that of the ClusterResourceSets, in the full scope alone. It
+  selects the namespaces of the fixtures of every state, writes nothing, and
+  asks for no apply of its own, so its step can start after the 25 minutes of
+  the marks: what a clock changes, the row Next of three checks, it compares with
+  the model at the times before and after the reading, and the rest with
+  `health-check-expectations.ts`, written by hand. It checks every row of the
+  two lists, their order and their search, where the name of a Machine finds the
+  checks that watch it and no rule; the details of the checks of
+  `health-check-states`, `no-status`, `paused`, `provisioning` and
+  `remediation` and of every rule in the drawer, in the panel of the host and,
+  for a check, in the node of the tree, with the shared sections equal; each door
+  of P12 but the one of more unhealthy targets than a section shows, which no
+  fixture has, there and back, by a click and by Enter; the page of the
+  Machines under `health-check` and `drain-rule`, and the chip of a Cluster on
+  the two pages; an object by its address outside the namespace filter and one
+  that is not there; the widths; the two pages on the cluster with no Cluster
+  API; and last "Safety": no write, no Secret, no KubeadmConfig but for the tree,
+  nothing at `v1beta1`, no Node, Pod, remediation template or remediation request, and
+  every fixture at its version. Its head names its planted runs.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -3458,11 +3497,17 @@ logged by either process:
   theme of both frames, which it checks
   when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
   place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
-  the places, twenty-two with the page and the details of the Machines of
+  the places, twenty-six with the page and the details of the Machines of
   SPEC-0008, of the MachineDeployments and of the MachineSets of SPEC-0009, of
   the MachinePools of SPEC-0010, of the control planes of SPEC-0011, of the
-  ClusterClasses of SPEC-0012, of the ClusterResourceSets of SPEC-0014 and of
-  the providers of SPEC-0016, sharing 1165 seconds of the step, one at a time,
+  ClusterClasses of SPEC-0012, of the health checks and of the drain rules of
+  SPEC-0013, of the ClusterResourceSets of SPEC-0014 and of
+  the providers of SPEC-0016, in two laps, those before the place
+  `SECOND_LAP_FROM` of the catalog sharing 900 seconds and the others 950, each
+  lap on an apply of the fixtures of its own: between the two a case of the
+  session checks that the first lap wrote nothing, disconnects the cluster,
+  closes its session of the scripts, applies the fixtures of every state
+  (`e2e/scripts/pre-review-apply.mts`) and opens both again. One place at a time,
   after a check of the window of the fixtures, opens each entry, waits for its
   parts and runs on it the readers of `pre-review-walk.ts` and the functions of
   `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the entries
@@ -3512,11 +3557,17 @@ logged by either process:
   `healthy`, of the classes of the sets of SPEC-0012, P15, of one that is not
   found and of an address that names none; the panel in the details of the host
   of a class; a class as a node of the tree; and the page of the Clusters under
-  the chip of a class, also with the namespace of the class not selected. It
+  the chip of a class, also with the namespace of the class not selected. Those
+  of the health checks and of the drain rules (SPEC-0013, "Tests") are the two
+  pages with every state and under the chip of a Cluster; the details of checks
+  of `health-check-states`, `paused`, `provisioning` and `remediation` and of
+  each rule; the panel of an object of each kind; a check as a node of the tree;
+  and the page of the Machines under each of the two filters of P8. It
   records every problem and fails the case at its end, and checks last that the
   frames sent no request but a GET, to any
   group, but `POST /api/metrics` (`writesOfAnyGroup` of `tree-checks.ts`), and
-  that every object of the fixtures kept its version. It writes nothing. Under
+  that every object of the fixtures kept its version, in each lap. It writes nothing
+  but the apply between them. Under
   the command of the pass, `pnpm pre-review`, which names the file of its
   records in `TEST_PRE_REVIEW_RECORDS`, it also takes the screenshots of each
   entry at the sizes of `TEST_PRE_REVIEW_SIZES`, makes the check of the resize
@@ -3541,20 +3592,21 @@ The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts`,
 `overview-real.tests.ts`, `pre-review-real.tests.ts`,
 `providers-real.tests.ts`, `control-planes-real.tests.ts`,
-`cluster-classes-real.tests.ts`, `machine-deployments-real.tests.ts`,
-`machine-pools-real.tests.ts` and
+`cluster-classes-real.tests.ts`, `machine-health-checks-real.tests.ts`,
+`machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts` and
 `machines-real.tests.ts`, open the cluster of the real project instead, and run
 in the job of the real project of `test-environment.yaml`, on each release of
 the matrix, with `pnpm test:integration:real-project`; `pnpm test:integration`
 leaves them out.
 `vitest.integration-real-project.config.ts` runs
-`machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts` and
+`machine-health-checks-real.tests.ts`, `machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts` and
 `machines-real.tests.ts` last, in this order, by a sequencer of its own, after
 the others in the order that Vitest gives them (`realProjectOrder` of
 `vitest.integration.config.ts`, by `withSessionAt`, which the sequencer of the
-overview calls too): the first starts a rollout of the MachineDeployment of the
-real project, the second scales its MachinePool and
-back, the third deletes a worker of it, and with no result of an earlier run
+overview calls too): the first has a worker of the real project remediated, the
+second starts a rollout of its MachineDeployment, the third scales its
+MachinePool and
+back, the fourth deletes a worker of it, and with no result of an earlier run
 Vitest would run the largest file first. Each reaches the real project through
 the scripts, with `openRealProject`, as the tests of the real tier do, and finds
 the cluster in the catalog by `TEST_KIND_CLUSTER_NAME`,
@@ -3647,6 +3699,9 @@ kubeconfig of the scripts for that cluster alone:
   Cluster (the step `machinePoolOf`);
   of the ClusterClasses (SPEC-0012), their entry of the sidebar, the page in
   `default` and the details of `quick-start`;
+  of the health checks and of the drain rules (SPEC-0013), their entries of the
+  sidebar, the page of each in `default`, that of the rules with none, and the
+  details of the check of the workers of `freelens-capi-md`;
   runs on each the checks of the walk that the catalog gives it, follows every
   reference of the details, and runs the keyboard path on one entry of each
   place but the sidebar and the overview, where P11 names no control of the
@@ -3694,6 +3749,19 @@ kubeconfig of the scripts for that cluster alone:
   are functions of `real-project-checks.ts`. It writes nothing, and checks last
   that the frames sent no request but a GET, which `TEST_PLANT_WRITE` shows
   failing.
+- `machine-health-checks-real.tests.ts` compares the page of the health checks
+  with what `kubectl get machinehealthchecks` prints through the scripts, then a
+  MachineDrainRule that the scripts apply, and remove, with the Machines that
+  kubectl finds with its selector; then the scripts put `PRE_DRAIN_HOOK` and
+  `cluster.x-k8s.io/remediate-machine` on a worker of `freelens-capi-md`, and
+  the details of its check say `HasRemediateAnnotation`, then the remediation by
+  its owner, which the hook holds until the session removes it, and every target
+  healthy once the replacement runs (SPEC-0013, "With the real project"). Its
+  end, also when a check failed, removes the rule and the hook and waits for the
+  project to be at rest, and its start removes what a run that was killed left of
+  the three. What it compares are functions of
+  `real-project-checks.ts`. It checks last that the frames sent no request but a
+  GET.
 - `machine-deployments-real.tests.ts` compares the pages of the
   MachineDeployments and of the MachineSets and the details of the
   MachineDeployment of `freelens-capi-md` with what the tools of the project
@@ -3824,7 +3892,8 @@ kubeconfig of the scripts for that cluster alone:
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs each step once. In the full scope the step of the
 tests has `timeout 1500`, the walk of the pass, in a step of its own after an
-apply of its own, `timeout 1500`, the session of the Machines, in another,
+apply of its own, `timeout 2460`, with a second apply between its two laps, the
+session of the Machines, in another,
 `timeout 900`, the session of the MachineDeployments and of the MachineSets, in
 another, `timeout 600`, an estimate until a run in CI measures it, the session
 of the MachinePools, in another, `timeout 600`, that of the control planes, in
@@ -3833,7 +3902,9 @@ of the ClusterClasses, in another, `timeout 600`, the restricted session, in
 another, `timeout 1380`, the session of the events, in another, `timeout 600`,
 that of the providers, in another, `timeout 420`, an estimate too, that of the
 ClusterResourceSets, in another, `timeout 300`, which took 17 seconds in CI with
-the cases of the list alone, and the session of the large management cluster, in
+the cases of the list alone, that of the health checks and of the drain rules,
+in another, `timeout 600`, an estimate until a run in CI measures it, and the
+session of the large management cluster, in
 another, `timeout 2100`; the step of the tests leaves the walk and the
 restricted session out with `--exclude` and their files, since the 25 minutes of
 the marks of one apply do not hold either of them beside the other sessions,
@@ -3841,7 +3912,7 @@ with one and a half times what they take. In the short scope the apply of the
 fixtures has `timeout 180`, the step of the tests, without the walk,
 `timeout 840`, and the session of the Machines `timeout 420`, so that it ends
 inside the 25 minutes of the one apply. The job of the real project runs its
-sessions under `timeout 3300`. These limits are set from the durations of the
+sessions under `timeout 4200`. These limits are set from the durations of the
 runs (docs/development/TESTING.md, "Continuous integration"): a step that
 reaches its limit fails, as a case that reaches its own does, and loses the
 report of the sessions after it, which a run of one file gives again. A retry
@@ -4031,6 +4102,11 @@ it expects of them, and decides of what it reads, with
 `cluster-resource-sets-page.ts`, the readers of the page and of its drawer.
 `bootstrap-nodes.ts` reads the nodes of the bootstrap kinds and works out what
 they must show from the files of `bootstrap-content`.
+`health-checks-page.ts`, the readers of the pages and of the details of the
+health checks and of the drain rules, one module for the two kinds, is shared by
+their session, which decides with `health-checks-checks.ts` and expects what
+`health-check-expectations.ts` writes by hand (SPEC-0013, P14), by the
+restricted session, by that of the real project and by the walk.
 `provider-objects.ts` makes the objects of the session of the providers,
 `provider-expectations.ts` what it expects of them, with the list of the
 providers of the definitions that the sessions of the overview and of the
@@ -4190,7 +4266,10 @@ that of the providers, `pnpm test:integration:providers`, needs the fixtures of
 every state, of any age, and makes and deletes `freelens-capi-providers`; so
 does that of the ClusterResourceSets,
 `pnpm test:integration:cluster-resource-sets`, with
-`freelens-capi-add-on-states`. The
+`freelens-capi-add-on-states`. That of the health checks and of the drain rules,
+`pnpm test:integration:health-checks`, needs the fixtures of every state, of any
+age, and the cluster with no Cluster API for one of its cases, and writes
+nothing. The
 session of the tree writes to `healthy` and undoes it, and makes and deletes the
 large Cluster in `freelens-capi-tree-large`, through the scripts; the session of
 the Machines deletes the worker Machine of `deleting` and applies that set
@@ -4198,6 +4277,8 @@ again, through the scripts; the session of the control planes writes the status
 of the Machine of `control-plane-single` and puts it back, through the scripts;
 and the session of the Machines on the real project
 deletes a worker of `freelens-capi-md`, which its MachineDeployment replaces;
+that of the health checks on the real project makes and deletes a
+MachineDrainRule, and has a worker of `freelens-capi-md` remediated;
 the session of the MachineDeployments and of the MachineSets makes and deletes a
 MachineDeployment in a namespace of its own, and that of the MachineDeployments
 on the real project starts a rollout of the one of `freelens-capi-md` and waits

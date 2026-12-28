@@ -5,7 +5,7 @@ import type { TestSpecification } from "vitest/node";
 
 // The sessions of the real tier, which run on the cluster of the real project, in its job of test-environment.yaml,
 // through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration"), in the
-// order that Vitest gives them but for the three that write a state of the project, which run last (`realProjectOrder`).
+// order that Vitest gives them but for the four that write a state of the project, which run last (`realProjectOrder`).
 export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
@@ -25,9 +25,17 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/machine-deployments-real.tests.ts",
   // The control planes of the two Clusters of the real project (SPEC-0011, "With the real project").
   "integration/__tests__/control-planes-real.tests.ts",
+  // The health check of a worker of the real project, that it marks and its owner remediates, and a drain rule (SPEC-0013,
+  // "With the real project").
+  "integration/__tests__/machine-health-checks-real.tests.ts",
   // The providers that `clusterctl` installs on the real project (SPEC-0016, "In Freelens").
   "integration/__tests__/providers-real.tests.ts",
 ];
+
+// The session of the real tier that runs after all but the last three (`LAST_BUT_TWO_REAL_PROJECT_SESSION`): the one that
+// asks for the remediation of a worker of the real project, which its MachineSet replaces (SPEC-0013, "With the real
+// project").
+export const LAST_BUT_THREE_REAL_PROJECT_SESSION = "machine-health-checks-real.tests.ts";
 
 // The session of the real tier that runs after all but the last two (`LAST_BUT_ONE_REAL_PROJECT_SESSION`): the one that
 // starts a rollout of the MachineDeployment of the real project and waits for its end, which replaces the workers and the
@@ -58,11 +66,15 @@ export function withSessionAt<File extends { readonly moduleId: string }>(
 }
 
 // The sessions of the real tier in the order in which they run: those that write a state of the real project last, that
-// of the MachineDeployments, that of the MachinePools and then that of the Machines, the others in the order given.
+// of the health checks, that of the MachineDeployments, that of the MachinePools and then that of the Machines, the
+// others in the order given.
 export function realProjectOrder<File extends { readonly moduleId: string }>(files: readonly File[]): File[] {
-  return [LAST_BUT_TWO_REAL_PROJECT_SESSION, LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION].reduce<
-    File[]
-  >((ordered, name) => withSessionAt(ordered, name, "last"), [...files]);
+  return [
+    LAST_BUT_THREE_REAL_PROJECT_SESSION,
+    LAST_BUT_TWO_REAL_PROJECT_SESSION,
+    LAST_BUT_ONE_REAL_PROJECT_SESSION,
+    LAST_REAL_PROJECT_SESSION,
+  ].reduce<File[]>((ordered, name) => withSessionAt(ordered, name, "last"), [...files]);
 }
 
 // The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of
@@ -109,6 +121,11 @@ export const EVENTS_SESSIONS = ["integration/__tests__/events.tests.ts"];
 // vitest.integration-cluster-resource-sets.config.ts: it reads no state of the fixtures either.
 export const CLUSTER_RESOURCE_SETS_SESSIONS = ["integration/__tests__/cluster-resource-sets.tests.ts"];
 
+// The session of the health checks and of the drain rules (SPEC-0013, "Tests", "In Freelens, on the definitions and the
+// fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
+// workflow, right after that of the ClusterResourceSets, through vitest.integration-health-checks.config.ts.
+export const HEALTH_CHECKS_SESSIONS = ["integration/__tests__/health-checks.tests.ts"];
+
 // The session of the providers (SPEC-0016, "Tests", "In Freelens"), which runs on the cluster of the definitions in a step
 // of its own of the full scope of the integration workflow, right after that of the events, through
 // vitest.integration-providers.config.ts: of the fixtures it reads only what no time changes, the entry of `clusterctl`
@@ -144,6 +161,7 @@ export default defineConfig({
       ...CLUSTER_CLASSES_SESSIONS,
       ...EVENTS_SESSIONS,
       ...CLUSTER_RESOURCE_SETS_SESSIONS,
+      ...HEALTH_CHECKS_SESSIONS,
       ...PROVIDERS_SESSIONS,
     ],
     // One app, one session at a time: each session installs the extension in

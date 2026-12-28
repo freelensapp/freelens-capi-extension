@@ -1,8 +1,9 @@
 // The order that the configurations of the sessions give their files (docs/development/TESTING.md, "Continuous
 // integration"), with no app: the session of the overview first on the cluster of the definitions, and, in the real
-// tier, the session that rolls out the MachineDeployment of the real project last but two, the one that scales its
-// MachinePool last but one and the one that deletes a worker of it last, whatever order Vitest gave the files; and that
-// the step of the tests leaves out every session that has a configuration, and so a step or a job, of its own.
+// tier, the session that has a worker of the real project remediated last but three, the one that rolls out its
+// MachineDeployment last but two, the one that scales its MachinePool last but one and the one that deletes a worker of
+// it last, whatever order Vitest gave the files; and that the step of the tests leaves out every session that has a
+// configuration, and so a step or a job, of its own.
 
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import integration, {
   FIRST_SESSION,
   LAST_BUT_ONE_REAL_PROJECT_SESSION,
+  LAST_BUT_THREE_REAL_PROJECT_SESSION,
   LAST_BUT_TWO_REAL_PROJECT_SESSION,
   LAST_REAL_PROJECT_SESSION,
   REAL_PROJECT_SESSIONS,
@@ -31,7 +33,7 @@ const root = join(import.meta.dirname, "..");
 describe("the sessions with a configuration of their own", () => {
   const configurations = readdirSync(root).filter((name) => /^vitest\.integration-.+\.config\.ts$/.test(name));
 
-  it("are those of the real tier, of the large management cluster, of the Machines, of the MachineDeployments, of the MachinePools, of the control planes, of the ClusterClasses, of the events, of the providers and of the ClusterResourceSets, among others", () => {
+  it("are those of the real tier, of the large management cluster, of the Machines, of the MachineDeployments, of the MachinePools, of the control planes, of the ClusterClasses, of the events, of the providers, of the ClusterResourceSets and of the health checks, among others", () => {
     expect(configurations).toEqual(
       expect.arrayContaining(
         [
@@ -45,6 +47,7 @@ describe("the sessions with a configuration of their own", () => {
           "events",
           "providers",
           "cluster-resource-sets",
+          "health-checks",
         ].map((name) => `vitest.integration-${name}.config.ts`),
       ),
     );
@@ -84,51 +87,57 @@ describe("the order of the sessions", () => {
     ).toEqual(["a.tests.ts", "machines-real.tests.ts"]);
   });
 
-  it("runs the session of the MachineDeployments last but two in the real tier, that of the MachinePools last but one and that of the Machines last, in whatever order Vitest gave them", () => {
-    const [deployments, pools, machines] = [
+  it("runs the session of the health checks last but three in the real tier, that of the MachineDeployments last but two, that of the MachinePools last but one and that of the Machines last, in whatever order Vitest gave them", () => {
+    const writers = [
+      LAST_BUT_THREE_REAL_PROJECT_SESSION,
       LAST_BUT_TWO_REAL_PROJECT_SESSION,
       LAST_BUT_ONE_REAL_PROJECT_SESSION,
       LAST_REAL_PROJECT_SESSION,
     ];
+    const [checks, deployments, pools, machines] = writers;
 
-    expect([deployments, pools, machines]).toEqual([
+    expect(writers).toEqual([
+      "machine-health-checks-real.tests.ts",
       "machine-deployments-real.tests.ts",
       "machine-pools-real.tests.ts",
       "machines-real.tests.ts",
     ]);
-    for (const name of [deployments, pools, machines]) {
+    for (const name of writers) {
       expect(
         REAL_PROJECT_SESSIONS.filter((path) => path.endsWith(`/${name}`)),
         name,
       ).toHaveLength(1);
     }
     for (const given of [
-      // Each order of the three, before, around and after the others.
-      [deployments, pools, machines, "a.tests.ts", "b.tests.ts"],
-      [machines, pools, deployments, "a.tests.ts", "b.tests.ts"],
-      [pools, "a.tests.ts", machines, "b.tests.ts", deployments],
-      ["a.tests.ts", pools, deployments, "b.tests.ts", machines],
-      [machines, "a.tests.ts", deployments, "b.tests.ts", pools],
-      ["a.tests.ts", "b.tests.ts", deployments, machines, pools],
-      ["a.tests.ts", "b.tests.ts", deployments, pools, machines],
+      // Orders of the four, each first and last once, before, around and after the others.
+      [checks, deployments, pools, machines, "a.tests.ts", "b.tests.ts"],
+      [machines, pools, deployments, checks, "a.tests.ts", "b.tests.ts"],
+      [pools, "a.tests.ts", machines, checks, "b.tests.ts", deployments],
+      [deployments, "a.tests.ts", checks, machines, "b.tests.ts", pools],
+      ["a.tests.ts", pools, deployments, "b.tests.ts", machines, checks],
+      ["a.tests.ts", "b.tests.ts", deployments, machines, checks, pools],
+      ["a.tests.ts", "b.tests.ts", checks, deployments, pools, machines],
     ]) {
       expect(namesOf(realProjectOrder(filesOf(given))), given.join(", ")).toEqual([
         "a.tests.ts",
         "b.tests.ts",
-        deployments,
-        pools,
-        machines,
+        ...writers,
       ]);
     }
   });
 
-  it("runs the session of the ClusterClasses, which writes nothing, before those of the MachineDeployments, of the MachinePools and of the Machines, which write on the real project (SPEC-0012, With the real project)", () => {
+  it("runs the session of the ClusterClasses, which writes nothing, before those of the health checks, of the MachineDeployments, of the MachinePools and of the Machines, which write on the real project (SPEC-0012, With the real project)", () => {
     const [given, run] = [filesOf(REAL_PROJECT_SESSIONS), realProjectOrder(filesOf(REAL_PROJECT_SESSIONS))].map(
       namesOf,
     );
     const classes = "cluster-classes-real.tests.ts";
 
-    const writers = [LAST_BUT_TWO_REAL_PROJECT_SESSION, LAST_BUT_ONE_REAL_PROJECT_SESSION, LAST_REAL_PROJECT_SESSION];
+    const writers = [
+      LAST_BUT_THREE_REAL_PROJECT_SESSION,
+      LAST_BUT_TWO_REAL_PROJECT_SESSION,
+      LAST_BUT_ONE_REAL_PROJECT_SESSION,
+      LAST_REAL_PROJECT_SESSION,
+    ];
 
     expect(run).toContain(classes);
     for (const writer of writers) {

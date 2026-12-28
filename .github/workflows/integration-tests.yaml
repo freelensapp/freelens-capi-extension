@@ -9,10 +9,11 @@ name: Integration tests
 # session of the MachineDeployments and of the MachineSets, that of the
 # MachinePools, that of the control planes, that of the ClusterClasses, the
 # restricted session, that of the events, that of the providers, that of the
-# ClusterResourceSets and that of the large management cluster too, about half
-# an hour before the sessions of the MachineDeployments, of the MachinePools, of
-# the control planes, of the ClusterClasses, of the events, of the providers and
-# of the ClusterResourceSets came.
+# ClusterResourceSets, that of the health checks and of the drain rules and that
+# of the large management cluster too, about half an hour before the sessions of
+# the MachineDeployments, of the MachinePools, of the control planes, of the
+# ClusterClasses, of the events, of the providers, of the ClusterResourceSets
+# and of the health checks came.
 # It stays off the pull requests because the repositories of the organization
 # share the hosted runners, twenty jobs at a time. A run started by hand takes
 # the full scope unless its input asks for the short one.
@@ -120,26 +121,30 @@ jobs:
     # sessions of the overview; the first run with them took 37 minutes, its
     # step of the tests 17.7, with 20 cases failing, many on their view
     # timeouts. In the full scope the step of the large management cluster adds
-    # its own limit of 35 minutes (SPEC-0006, P17), the step of the walk 25
-    # (SPEC-0012, "Pull requests"), and the steps of the session of the Machines
+    # its own limit of 35 minutes (SPEC-0006, P17), the step of the walk 41
+    # (SPEC-0013, "Notes and deviations"), and the steps of the session of the Machines
     # 15, of that of the MachineDeployments and of the MachineSets 10
     # (SPEC-0009), of that of the MachinePools 10 (SPEC-0010), of that of the
     # control planes 10 (SPEC-0011), of that of the ClusterClasses 10
     # (SPEC-0012), of the restricted session 23 (SPEC-0008), of that of the
-    # events 10 (SPEC-0017), of that of the providers 7 (SPEC-0016) and of that
-    # of the ClusterResourceSets 5 (SPEC-0014): with the 25 of the step of the
-    # tests, 185 minutes of limits, which the 217 of the job leave 32 beside, 16
-    # of them for the three applies of the fixtures, which took 319 s at most
-    # each in CI, and the others for its setup and the start of Freelens dev: a
+    # events 10 (SPEC-0017), of that of the providers 7 (SPEC-0016), of that of
+    # the ClusterResourceSets 5 (SPEC-0014) and of that of the health checks 10
+    # (SPEC-0013): with the 25 of the step of the
+    # tests, 211 minutes of limits, which the 243 of the job leave 32 beside, 16
+    # of them for the three applies of the fixtures that are steps, which took
+    # 319 s at most each in CI (a fourth is inside the limit of the walk), and
+    # the others for its setup and the start of Freelens dev: a
     # step that hangs reaches its own limit, not that of the job. The first
     # three runs of the full scope, with none of the sessions of the
     # MachineDeployments, of the control planes, of the events, of the providers
     # and of the ClusterResourceSets yet, took 53, 35 and 36 minutes, in
     # December 2026, and one with those of the events and of the
     # ClusterResourceSets 37, of which those two took 51 and 17 s, the second
-    # with the cases of its list alone. The limits of the sessions of the
-    # MachineDeployments, of the control planes and of the providers are
-    # estimates, until a run of the full scope measures them.
+    # with the cases of its list alone. The first run with those of the
+    # MachineDeployments, of the control planes and of the providers took 46, on
+    # 2026-12-27, and those three 68, 37 and 25 s. The limit of the session of
+    # the health checks and the second lap of the walk are estimates, until a
+    # run of the full scope measures them.
     #
     # The short scope has 30 minutes: its apply of the fixtures, its step of
     # the tests and its session of the Machines have limits that add up to 24
@@ -150,7 +155,7 @@ jobs:
     # left, and about 8 in the runs whose every step was faster, until a run
     # measures the scope.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 217 || 30 }}
+    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 243 || 30 }}
 
     env:
       DO_NOT_TRACK: "1"
@@ -537,22 +542,27 @@ jobs:
       # scope alone, in a step of its own after an apply of the fixtures of its
       # own, since the marks that its entries show hold for 25 minutes of it,
       # also when the step of the tests failed, as long as the run goes on,
-      # through the configuration of that step, which leaves it out. Its limit,
-      # 1500 s, is that window. Its places share 1165 s, each after the ones
-      # before it, by the seconds that their entries take
-      # (`integration/__tests__/pre-review.tests.ts`): the window counts from
-      # the apply, 319 s at most in CI, and the walk opens its first entry about
-      # 15 s after its start, so that the last place ends inside it. The places
-      # took 597 s in the slowest of the first three runs with those of the
-      # ClusterClasses, in December 2026, and the step 612 (SPEC-0012, "Notes
-      # and deviations").
+      # through the configuration of that step, which leaves it out. Its places
+      # no longer fit in one such window, so it walks them in two laps, and
+      # applies the fixtures again itself between the two (SPEC-0013, "Notes and
+      # deviations"). The places of the first lap share 900 s and those of the
+      # second 950, each after the ones before it, by the seconds that their
+      # entries take (`integration/__tests__/pre-review.tests.ts`). The window
+      # of a lap counts from the start of its apply, 319 s at most in CI, and a
+      # lap opens its first entry about 15 s after that apply, so that its last
+      # place ends inside the 1500 s. The limit of the step, 2460 s, holds the
+      # two laps, the apply between them with those 15 s, and 240 s for the
+      # start of the app and the end: 2424 in all. The places took 604 s in the
+      # full run of the evening of 2026-12-27, all in one lap, and the step 612;
+      # with the second apply and the entries of SPEC-0013 it should take about
+      # 1010, an estimate until a run in CI measures it.
       - name: Apply the fixtures of every state for the walk
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: pnpm e2e:fixtures:up all
 
       - name: Run the walk of the pass
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
-        run: timeout 1500 pnpm --color=always test:integration integration/__tests__/pre-review.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout 2460 pnpm --color=always test:integration integration/__tests__/pre-review.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
@@ -562,8 +572,8 @@ jobs:
       # definitions and the fixtures"), in a step of its own after the tests,
       # also when they failed, as long as the run goes on. It reads the rows of
       # every state within 25 minutes of their apply, and in the full scope the
-      # step of the walk before it may take them all, its limit being that
-      # window. So the full scope applies the fixtures of every state again
+      # step of the walk before it may take more than that from its last apply.
+      # So the full scope applies the fixtures of every state again
       # first, about 69 s on a workstation and 188 to 319 in fourteen runs of
       # December 2026. The short scope does not: its step of the tests ends
       # early enough by its limit (above). The session deletes the worker
@@ -668,15 +678,17 @@ jobs:
       # The restricted session (SPEC-0004, P23; SPEC-0008, cases 16 to 19;
       # SPEC-0010, cases 20 to 24; SPEC-0012, cases 25 to 29; SPEC-0017, case
       # 30; SPEC-0014, cases 31 to 33, 48 to 50 and 56; SPEC-0009, cases 34 to
-      # 38; SPEC-0011, cases 39 to 43; SPEC-0016, cases 44 to 46), in the full
-      # scope alone, in a step of its own after the session of the ClusterClasses,
-      # also when a step before it failed, as long as the run goes on, through
+      # 38; SPEC-0011, cases 39 to 43; SPEC-0016, cases 44 to 46; SPEC-0013,
+      # cases 51 to 55), in the full scope alone, in a step of its own after the
+      # session of the ClusterClasses, also when a step before it failed, as
+      # long as the run goes on, through
       # the configuration of the step of the tests, which that step leaves it
       # out of. It opens the views as a second identity, whose kubeconfig it
       # writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, reads the sets of healthy
       # and of paused, which hold no mark of the window, and, in cases 20 to 24,
       # those of machine-pools and of machine-pool-without-machines, and in case
-      # 43 that of kamaji-healthy, of which it reads none, and makes and deletes
+      # 43 that of kamaji-healthy, of which it reads none, and in cases 54 and 55
+      # that of health-check-states, of which it reads none, and makes and deletes
       # its identity, its namespace and its kubeconfig file. The step took 842 s
       # in the slowest of the first three runs with cases 25 to 29, in December
       # 2026, 60 of them a wait of a case that failed: its limit, 1380 s, is
@@ -687,11 +699,12 @@ jobs:
       # load the frame again five times, and about 25 for the filters and the
       # panels of SPEC-0009 under a refusal, cases 39 to 43 about 60, cases 44
       # to 46, which load no frame of their own, less, and cases 48 to 50 about
-      # 60, estimates all, and the limit is more than 1.8 times the sum. With
-      # all of them it took 638 s in the full run of the evening of 2026-12-27,
-      # and case 56, which loads no frame, should add about 13. It took
-      # 638 s in the first run with cases 20 to 24 and with the namespaces of
-      # every state, which case 4 chooses one by one, and 326 to 509 before.
+      # 60, estimates all: with them it took 638 s in the full run of the evening
+      # of 2026-12-27. Cases 51 to 55 should add about 50, an estimate at the 10
+      # s or so of one of its cases, and case 56, which loads no frame, about 13:
+      # the limit is nearly twice the sum. It took as much in the first run with
+      # cases 20 to 24 and with the namespaces of every state, which case 4
+      # chooses one by one, and 326 to 509 before.
       - name: Run the restricted session
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 1380 pnpm --color=always test:integration integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
@@ -752,6 +765,28 @@ jobs:
       - name: Run the session of the ClusterResourceSets
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 300 pnpm --color=always test:integration:cluster-resource-sets --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
+      # The session of the health checks and of the drain rules (SPEC-0013,
+      # "Tests", "In Freelens, on the definitions and the fixtures"), in the full
+      # scope alone, since the limits of the short one leave it no room, in a step
+      # of its own after that of the ClusterResourceSets, also when a step before
+      # it failed, as long as the run goes on. It writes nothing. It reads the
+      # fixtures of the apply before the session of the Machines and asks for no
+      # apply of its own: it may start past the 25 minutes of that one, so it
+      # holds what changes with the clock to the model at the time of the reading,
+      # and the walk photographs those states while they are young. The sessions of
+      # one or two pages before it took 23 to 68 s in the full run of the evening
+      # of 2026-12-27, and this one walks two, with every door, the details of
+      # each check in three places and the cluster with no Cluster API: it should
+      # take 150 to 240 s of its limit, 600 s, an estimate until its first run in
+      # CI.
+      - name: Run the session of the health checks
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
+        run: timeout 600 pnpm --color=always test:integration:health-checks --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions

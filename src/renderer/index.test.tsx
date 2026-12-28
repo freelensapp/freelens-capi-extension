@@ -471,7 +471,8 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // and the parameter `health-check` of the page of the Machines (P8). For its fourth
 // one, the same of the drain rules: their page, their child "Machine Drain Rules" at 100, their model, their panel after
 // that of the health checks (P1, P10, P13), the three pending, and the parameter `drain-rule` of the page of the
-// Machines (P8). And those of SPEC-0014, "Tests", "Unit", for its
+// Machines (P8). For its fifth one: the six registrations out of `PENDING_VIEWS`, each with its entries in the catalog of
+// the walk ("In Freelens, on the definitions and the fixtures"). And those of SPEC-0014, "Tests", "Unit", for its
 // second pull request: the page of the ClusterResourceSets with the parameters `cluster` and `details`; the child
 // "Cluster Resource Sets" of the root entry, between "Machine Health Checks" and "IP Addresses", at 110; the model of
 // ClusterResourceSet in `customResources`, and never that of its binding. For its third one: the panel of the
@@ -1780,25 +1781,18 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The ten entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry of
+    // The entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry of
     // the demo, and the page of the overview on both clusters, its entries on the demo cluster with the walk of the
     // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel
     // of the Machines on both clusters, with the pull request of their sessions (SPEC-0008), and so the pages of the
-    // MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses and of
-    // the ClusterResourceSets, and their panels on the cluster of the definitions, each with that of theirs (SPEC-0009,
-    // "Pull requests", 7; SPEC-0010, SPEC-0011 and SPEC-0012, "The pass of SPEC-0007"; SPEC-0014, "Pull requests", 3),
-    // and the page of the providers on both clusters, with that of theirs, the fourth of SPEC-0016: of those no view is
-    // pending. The page of the health checks and that of the drain rules, the entry and the panel of each are pending
-    // until the fifth pull request of SPEC-0013 brings their sessions, and the page of the IP addresses, its entry and
-    // the panels of its two kinds, and the page of the runtime extensions, its entry and its panel, until the fifth of
-    // SPEC-0015 brings theirs.
+    // MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the
+    // health checks, of the drain rules and of the ClusterResourceSets, and their panels on the cluster of the
+    // definitions, each with that of theirs (SPEC-0009, "Pull requests", 7; SPEC-0010, SPEC-0011 and SPEC-0012, "The pass
+    // of SPEC-0007"; SPEC-0013, "Pull requests", 5; SPEC-0014, "Pull requests", 3), and the page of the providers on both
+    // clusters, with that of theirs, the fourth of SPEC-0016: of those no view is pending. The page of the IP addresses,
+    // its entry and the panels of its two kinds, and the page of the runtime extensions, its entry and its panel, are
+    // pending until the fifth pull request of SPEC-0015 brings their sessions.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
-      "clusterPages machine-health-checks",
-      "clusterPageMenus machine-health-checks under cluster-api",
-      "kubeObjectDetailItems MachineHealthCheck cluster.x-k8s.io/v1beta2",
-      "clusterPages machine-drain-rules",
-      "clusterPageMenus machine-drain-rules under cluster-api",
-      "kubeObjectDetailItems MachineDrainRule cluster.x-k8s.io/v1beta2",
       "clusterPages ip-addresses",
       "clusterPageMenus ip-addresses under cluster-api",
       "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
@@ -1807,14 +1801,6 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus runtime-extensions under cluster-api",
       "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
     ]);
-    expect(viewName({ field: "clusterPages", id: MACHINE_HEALTH_CHECKS_PAGE }) in PENDING_VIEWS).toBe(true);
-    expect(
-      viewName({ field: "clusterPageMenus", id: MACHINE_HEALTH_CHECKS_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS,
-    ).toBe(true);
-    expect(viewName({ field: "clusterPages", id: MACHINE_DRAIN_RULES_PAGE }) in PENDING_VIEWS).toBe(true);
-    expect(
-      viewName({ field: "clusterPageMenus", id: MACHINE_DRAIN_RULES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS,
-    ).toBe(true);
     expect(viewName({ field: "clusterPages", id: IP_ADDRESSES_PAGE }) in PENDING_VIEWS).toBe(true);
     expect(viewName({ field: "clusterPageMenus", id: IP_ADDRESSES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS).toBe(
       true,
@@ -1833,6 +1819,16 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       viewName({ field: "clusterPages", id: CLUSTER_CLASSES_PAGE }),
       viewName({ field: "clusterPageMenus", id: CLUSTER_CLASSES_PAGE, parentId: ROOT_MENU }),
       viewName({ field: "kubeObjectDetailItems", kind: "ClusterClass", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
+      viewName({ field: "clusterPages", id: MACHINE_HEALTH_CHECKS_PAGE }),
+      viewName({ field: "clusterPageMenus", id: MACHINE_HEALTH_CHECKS_PAGE, parentId: ROOT_MENU }),
+      viewName({
+        field: "kubeObjectDetailItems",
+        kind: "MachineHealthCheck",
+        apiVersions: ["cluster.x-k8s.io/v1beta2"],
+      }),
+      viewName({ field: "clusterPages", id: MACHINE_DRAIN_RULES_PAGE }),
+      viewName({ field: "clusterPageMenus", id: MACHINE_DRAIN_RULES_PAGE, parentId: ROOT_MENU }),
+      viewName({ field: "kubeObjectDetailItems", kind: "MachineDrainRule", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
       viewName({ field: "clusterPages", id: PROVIDERS_PAGE }),
       viewName({ field: "clusterPageMenus", id: PROVIDERS_PAGE, parentId: ROOT_MENU }),
       viewName({ field: "clusterPages", id: CLUSTER_RESOURCE_SETS_PAGE }),
@@ -1866,6 +1862,8 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus machine-pools under cluster-api",
       "clusterPageMenus control-planes under cluster-api",
       "clusterPageMenus cluster-classes under cluster-api",
+      "clusterPageMenus machine-health-checks under cluster-api",
+      "clusterPageMenus machine-drain-rules under cluster-api",
       "clusterPageMenus providers under cluster-api",
       "clusterPageMenus cluster-resource-sets under cluster-api",
     ]);

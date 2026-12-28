@@ -6,7 +6,8 @@
 // details of the Machines (SPEC-0008, "With the real project"), a MachinePool as kubectl reads it with a jsonpath,
 // against its row, its Machines, its health and the end of a scale of it (SPEC-0010, "With the real project"), the
 // MachineDeployment and its MachineSets that kubectl and the tool print, against their rows, the details and the
-// section Rollout, during a rollout and at its end (SPEC-0009, "With the real project"), and what kubectl and the tool
+// section Rollout, during a rollout and at its end (SPEC-0009, "With the real project"), a MachineHealthCheck as kubectl
+// reads it, against its row and after a remediation (SPEC-0013, "With the real project"), and what kubectl and the tool
 // print of a ClusterClass and of the topologies, against its row, its details and the section Topology (SPEC-0012,
 // "With the real project"). The tables of the tool are written for these cases, in the layout of R4.21: the columns of
 // R4.21, no border, and cells at least two spaces apart, each column as wide as its widest cell, a cell that the tool
@@ -22,6 +23,7 @@ import {
   CONTROL_PLANE_MACHINE_PATH,
   CONTROL_PLANE_PATH,
   certificatesDifference,
+  checkOfWorkers,
   clusterClassDifferences,
   clusterListsBetween,
   clustersOfClass,
@@ -36,6 +38,8 @@ import {
   describedTree,
   describedVersion,
   desiredProblem,
+  HEALTH_CHECK_PATH,
+  healthCheckDifferences,
   MACHINE_POOL_PATH,
   machineDifferences,
   machinePoolDifferences,
@@ -50,6 +54,7 @@ import {
   poolMachinesDifferences,
   printedClusterClasses,
   printedControlPlanes,
+  printedHealthChecks,
   printedMachinePools,
   printedMembers,
   printedNames,
@@ -71,7 +76,10 @@ import {
   summedCounters,
   TREE_FLAGS,
   treeDifferences,
+  unhealthyChecks,
+  unsettledCheck,
   unsettledRollout,
+  unsettledWorkers,
   upgradePlanRows,
   wideMachineDeployments,
   wideMachineSets,
@@ -2132,5 +2140,136 @@ describe("the Members of a KubeadmControlPlane of the real project and their cer
     expect(memberExpiryDifferences(printed, [rows("N/A")[1]])).toEqual([
       "the certificates of md-b in the details, md-b, md-a in kubectl",
     ]);
+  });
+});
+
+describe("the health checks of the real project (SPEC-0013, With the real project)", () => {
+  const LINE = "md-check|freelens-capi-md|2|1|True|worker-a worker-b\n";
+  const [printed] = printedHealthChecks(LINE);
+  const shown = {
+    name: "md-check",
+    cluster: "freelens-capi-md",
+    targets: "1 of 2 healthy",
+    remediation: "Allowed",
+  };
+
+  it("are read from the line of the jsonpath, field by field, a field that the object does not hold undefined and never 0", () => {
+    expect(printed).toEqual({
+      name: "md-check",
+      cluster: "freelens-capi-md",
+      expected: 2,
+      healthy: 1,
+      allowed: "True",
+      targets: ["worker-a", "worker-b"],
+    });
+    expect(printedHealthChecks("\nnew|one||0|| \n")).toEqual([
+      { name: "new", cluster: "one", expected: undefined, healthy: 0, allowed: undefined, targets: [] },
+    ]);
+    expect(printedHealthChecks("")).toEqual([]);
+    expect(() => printedHealthChecks("new|one")).toThrow('Not a MachineHealthCheck of the jsonpath: "new|one"');
+    // The path writes as many fields as a line is read with, a line for each object.
+    expect(HEALTH_CHECK_PATH.split('{"|"}')).toHaveLength(6);
+    expect(HEALTH_CHECK_PATH.startsWith("{range .items[*]}{.metadata.name}")).toBe(true);
+    expect(HEALTH_CHECK_PATH.endsWith('{.status.targets[*]}{"\\n"}{end}')).toBe(true);
+  });
+
+  it("agree with their rows, whatever number follows Allowed, with no target and with no status", () => {
+    expect(healthCheckDifferences([printed], [shown])).toEqual([]);
+    expect(healthCheckDifferences([printed], [{ ...shown, remediation: "Allowed 1 more" }])).toEqual([]);
+    expect(
+      healthCheckDifferences(
+        [{ ...printed, expected: 0, healthy: 0, allowed: "False" }],
+        [{ ...shown, targets: "No targets", remediation: "Not allowed" }],
+      ),
+    ).toEqual([]);
+    expect(
+      healthCheckDifferences(
+        [{ ...printed, expected: undefined, healthy: undefined, allowed: undefined }],
+        [{ ...shown, targets: "N/A", remediation: "N/A" }],
+      ),
+    ).toEqual([]);
+    // One counter alone is no count of the healthy: the cell says N/A for either.
+    for (const missing of [{ healthy: undefined }, { expected: undefined }]) {
+      expect(healthCheckDifferences([{ ...printed, ...missing }], [{ ...shown, targets: "N/A" }])).toEqual([]);
+    }
+  });
+
+  it("are at rest, with the workers, once each worker runs and each check of the Cluster counts every target healthy", () => {
+    const worker = (name: string, phase: string, deleting = false) => ({ name, phase, deleting });
+
+    expect(unsettledWorkers([worker("a", "Running")])).toEqual([]);
+    expect(
+      unsettledWorkers([
+        worker("a", "Running", true),
+        worker("b", "Provisioning"),
+        worker("c", ""),
+        worker("d", "Running"),
+      ]),
+    ).toEqual(["a is deleting", "b is Provisioning", "c is of no phase"]);
+
+    const healthy = { ...printed, healthy: 2 };
+
+    expect(unhealthyChecks([healthy, { ...printed, cluster: "another" }], "freelens-capi-md")).toEqual([]);
+    expect(
+      unhealthyChecks(
+        [printed, { ...printed, name: "new", expected: undefined, healthy: undefined }],
+        "freelens-capi-md",
+      ),
+    ).toEqual(["md-check has 1 healthy of 2 targets", "new has N/A healthy of N/A targets"]);
+  });
+
+  it("differ from their rows in each thing that the comparison reads", () => {
+    for (const [change, difference] of [
+      [{ cluster: "freelens-capi-mp" }, "the Cluster freelens-capi-mp in the list, freelens-capi-md in kubectl"],
+      [{ targets: "2 of 2 healthy" }, 'Targets "2 of 2 healthy" in the list, "1 of 2 healthy" by kubectl'],
+      [{ remediation: "Not allowed" }, 'Remediation "Not allowed" in the list, "Allowed" by kubectl'],
+      [{ remediation: "Allowed soon" }, 'Remediation "Allowed soon" in the list, "Allowed" by kubectl'],
+    ] as const) {
+      expect(healthCheckDifferences([printed], [{ ...shown, ...change }])).toEqual([`md-check: ${difference}`]);
+    }
+    expect(healthCheckDifferences([printed], [])).toEqual(["the list does not show the check md-check"]);
+    expect(healthCheckDifferences([printed], [shown, { ...shown, name: "other" }])).toEqual([
+      "the list shows the check other, which kubectl does not print",
+    ]);
+    expect(healthCheckDifferences([], [])).toEqual(["kubectl prints no MachineHealthCheck"]);
+  });
+
+  it("give the one check of the workers of a Cluster, and fail with words that say there is none, or more", () => {
+    const workers = ["worker-b", "worker-a"];
+    const ofControlPlane = { ...printed, name: "control-plane", targets: ["control-plane-a"] };
+
+    expect(checkOfWorkers([ofControlPlane, printed], "freelens-capi-md", workers)).toBe(printed);
+    for (const [checks, cluster, of] of [
+      [[ofControlPlane], "freelens-capi-md", workers],
+      [[printed], "freelens-capi-mp", workers],
+      [[printed], "freelens-capi-md", [...workers, "worker-c"]],
+      [[printed], "freelens-capi-md", []],
+    ] as const) {
+      expect(() => checkOfWorkers(checks, cluster, of)).toThrow(
+        `The real project has no MachineHealthCheck for the workers of ${cluster}`,
+      );
+    }
+    expect(() => checkOfWorkers([printed, { ...printed, name: "two" }], "freelens-capi-md", workers)).toThrow(
+      "2 MachineHealthChecks, not one",
+    );
+  });
+
+  it("are as a remediation leaves them once the target is gone, its replacement counted and every target healthy", () => {
+    const before = { ...printed, healthy: 2 };
+    const after = { ...before, targets: ["worker-b", "worker-c"] };
+
+    expect(unsettledCheck(before, after, "worker-a")).toEqual([]);
+    expect(unsettledCheck(before, before, "worker-a")).toEqual(["md-check still watches worker-a"]);
+    expect(unsettledCheck(before, { ...after, expected: 1, healthy: 1 }, "worker-a")).toEqual([
+      "md-check has 1 targets, and 2 before",
+    ]);
+    expect(unsettledCheck(before, { ...after, healthy: 1 }, "worker-a")).toEqual([
+      "md-check has 1 healthy of 2 targets",
+    ]);
+    expect(unsettledCheck(before, { ...after, expected: undefined, healthy: undefined }, "worker-a")).toEqual([
+      "md-check has N/A targets, and 2 before",
+      "md-check has N/A healthy of N/A targets",
+    ]);
+    expect(unsettledCheck(before, undefined, "worker-a")).toEqual(["the check md-check is not there"]);
   });
 });

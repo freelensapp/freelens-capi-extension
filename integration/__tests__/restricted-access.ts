@@ -294,6 +294,17 @@ export const CLUSTER_RESOURCE_SETS_PAGE_KINDS: readonly Kind[] = [
   ...PAGE_KINDS.filter((kind) => kind.plural === "clusters"),
 ];
 
+// What the pages of the health checks and of the drain rules read (SPEC-0013, P13): the rows of each, the Clusters and the
+// Machines. Never a Node, a Pod, a remediation template or a request made from one, nor a definition by its name. Their
+// cases leave out the refusals of these alone, as those of the page of the Machines do.
+export const HEALTH_CHECKS_PAGE_KINDS: readonly Kind[] = PAGE_KINDS.filter((kind) =>
+  ["clusters", "machines", "machinehealthchecks"].includes(kind.plural),
+);
+export const DRAIN_RULES_PAGE_KINDS: readonly Kind[] = [
+  ...PAGE_KINDS.filter((kind) => ["clusters", "machines"].includes(kind.plural)),
+  MACHINE_DRAIN_RULES,
+];
+
 // What the pages of the MachineDeployments and of the MachineSets read (SPEC-0009, "What the view reads"), the same
 // kinds for both: the two kinds, their Clusters, their Machines, the MachineHealthChecks, and the DevMachineTemplates
 // that the templates of the fixtures name; and, by its name, the definition of the DevMachineTemplates. Never the
@@ -586,6 +597,43 @@ export const CLUSTER_RESOURCE_SETS_ACCESSES: Readonly<
   nothingRefused: { scope: "namespaces", refused: [], definitions: "list" },
 };
 
+// The namespaces of the cases of the pages of the health checks and of the drain rules (SPEC-0013, "The states that are not
+// the happy one"): that of `healthy`, where cases 51 to 53 refuse what they name, with that of `paused`, whose checks stand
+// beside its own; and that of `health-check-states`, where cases 54 and 55 do, with that of `no-status`, since these two
+// alone of the fixtures hold drain rules.
+export const HEALTH_CHECK_NAMESPACES: readonly string[] = statesOf(["healthy", "paused"]).map(
+  (state) => state.namespace,
+);
+export const DRAIN_RULE_NAMESPACES: readonly string[] = statesOf(["health-check-states", "no-status"]).map(
+  (state) => state.namespace,
+);
+
+// The accesses of those cases: case 51, the MachineHealthChecks; case 52, the Machines; case 53, the Clusters; case 54,
+// the MachineDrainRules; and case 55, the Machines, then the Clusters.
+const refusedToRules = (plural: string): Access => ({
+  scope: "namespaces",
+  refused: [{ plural, namespace: DRAIN_RULE_NAMESPACES[0] }],
+  definitions: "list",
+});
+export const HEALTH_CHECKS_ACCESSES: Readonly<
+  Record<
+    | "checksRefused"
+    | "machinesRefused"
+    | "clustersRefused"
+    | "rulesRefused"
+    | "machinesOfRulesRefused"
+    | "clustersOfRulesRefused",
+    Access
+  >
+> = {
+  checksRefused: { scope: "namespaces", refused: refusedInHealthy(["machinehealthchecks"]), definitions: "list" },
+  machinesRefused: { scope: "namespaces", refused: refusedInHealthy(["machines"]), definitions: "list" },
+  clustersRefused: { scope: "namespaces", refused: refusedInHealthy(["clusters"]), definitions: "list" },
+  rulesRefused: refusedToRules(MACHINE_DRAIN_RULES.plural),
+  machinesOfRulesRefused: refusedToRules("machines"),
+  clustersOfRulesRefused: refusedToRules("clusters"),
+};
+
 // The namespaces of the cases of the pages of the MachineDeployments and of the MachineSets: that of `healthy`, where
 // each case refuses what it names, and that of `paused`, whose objects stand beside them (SPEC-0009, "Tests", the
 // restricted identity).
@@ -668,17 +716,19 @@ export const CONTROL_PLANES_ACCESSES: Readonly<
   definitionGiven: { scope: "namespaces", refused: [], definitions: [...NAMED_DEFINITIONS] },
 };
 
-// An access of a case of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses, of that of
-// the ClusterResourceSets, of that of the control planes, of those of the MachineDeployments and of the MachineSets or
-// of the events with nothing that the case counts on refused: no kind, the definitions listed when it lists them and
-// every one that a view reads by its name otherwise, so that a frame that may not list them stays so, and the read of
-// the providers granted in the namespaces that the case reads, that of `healthy` unless they are given. With
-// TEST_PLANT_MACHINES_GRANTED each case of the first page takes it in the place of its own, with
-// TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the
-// third that refuses something, with TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each case of the fourth, with
-// TEST_PLANT_CONTROL_PLANES_GRANTED each case of the fifth, with TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each case of
-// the sixth and of the seventh, and with TEST_PLANT_EVENTS_GRANTED that of the events, so that its first check of what
-// a refusal shows fails with its words: the planted run of the checks of those cases.
+// An access of a case of the page of the Machines, of that of the MachinePools, of that of the ClusterClasses, of that
+// of the ClusterResourceSets, of that of the control planes, of those of the MachineDeployments and of the MachineSets,
+// of those of the health checks and of the drain rules or of the events with nothing that the case counts on refused:
+// no kind, the definitions listed when it lists them and every one that a view reads by its name otherwise, so that a
+// frame that may not list them stays so, and the read of the providers granted in the namespaces that the case reads,
+// that of `healthy` unless they are given. With TEST_PLANT_MACHINES_GRANTED each case of the first page takes it in the
+// place of its own, with TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, with
+// TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the third that refuses something, with
+// TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each case of the fourth, with TEST_PLANT_CONTROL_PLANES_GRANTED each case of
+// the fifth, with TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each case of the sixth and of the seventh, with
+// TEST_PLANT_HEALTH_CHECKS_GRANTED each case of the eighth and of the ninth, and with TEST_PLANT_EVENTS_GRANTED that of
+// the events, so that its first check of what a refusal shows fails with its words: the planted run of the checks of
+// those cases.
 export function grantedWhole(access: Access, namespaces: readonly string[] = [HEALTHY_NAMESPACE]): Access {
   return {
     scope: "namespaces",

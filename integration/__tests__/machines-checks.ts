@@ -201,11 +201,12 @@ export function orderProblems(read: readonly string[], expected: readonly string
 // The text of a section as two places compare it (P1): every control that opens something read as its words alone,
 // since its target is the place's own, a button to a node in the tree and the details of the host or of the Cluster
 // elsewhere, and every duration of the host as one word, since the two places are read seconds apart and a duration
-// follows the clock.
+// follows the clock. A duration ends where no small letter and no digit follows it, as before the title of the next row,
+// which follows it with no space, "6m2sNotes", and not inside the name of a Machine.
 export function comparableText(text: string): string {
   return text
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\b\d+[ydhms](?:\d+[ydhms])*\b/g, "<duration>")
+    .replace(/\b\d+[ydhms](?:\d+[ydhms])*(?![\da-z])/g, "<duration>")
     .replace(/\s+/g, " ")
     .trim();
 }

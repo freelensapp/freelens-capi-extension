@@ -4143,7 +4143,9 @@ milestone:
   host at 9, the 61.4 of its seven and 10 for that of a KubeadmControlPlane,
   what each adds to what was measured being an estimate. With the seconds as
   they were, the places of the providers and of the control planes together
-  asked for 1185, 19 more than the window leaves. Those of the demo share 1080
+  asked for 1185, 19 more than the window leaves. Since the fifth pull request
+  of SPEC-0013 the walk has two laps, each with a window of its own (SPEC-0013,
+  "Notes and deviations"). Those of the demo share 1080
   seconds, no longer 1020, for the same reason: with the three entries of this
   spec and the three of SPEC-0016 a place ended before one and a half times what
   the entries up to it took at most. The step of the sessions of the real tier

@@ -678,6 +678,7 @@ its word of the walk.
 | SPEC-0008            | P2: the parameters `health-check` and `drain-rule` (P8). "The details", 3: the rows Health checks and Drain rules. "The reads" and P7: the drain rules (P13). P10: the orders 90 and 100 | 2, 3, 4 |
 | SPEC-0004            | "The details": the two doors of the row "List" (P12)                                                                                                                                     | 3, 4    |
 | SPEC-0007, SPEC-0009 | P10 of each: the six words of P12                                                                                                                                                        | 3, 4    |
+| SPEC-0007            | P2, P6, "Safety" and "Tests": the two laps of the walk on the cluster of the definitions, with an apply of the fixtures between them, and its 50 minutes                                 | 5       |
 | SPEC-0012            | "The details", 6: the trigger and the conditions of the health check of a class take the forms of P7, where it says "as written"                                                         | 3       |
 
 In DESIGN.md, the row on the remediation template loses its "until" with 3, since
@@ -1090,3 +1091,103 @@ Cluster were looked at in Freelens 2.2.0, dark and light, over the fixtures. Not
 checked in this pull request: the panel in the details of Freelens, whose session
 is the fifth. The definition of the kind has the printer columns Behavior and
 Order, which the host may show in its own details above the panel (SPEC-0001).
+
+Decided while implementing the fifth pull request, the sessions, under the
+delegation for M2 and not by the maintainer, each for the review of the
+milestone:
+
+- **The walk of the pass has two laps** on the cluster of the definitions, with
+  one more apply of the fixtures between them. The entries of this pull request
+  no longer fit with the others in the 25 minutes of one apply, as the notes of
+  SPEC-0009 and of SPEC-0014 foresaw. SPEC-0007, P6 asked, for that day, for two
+  invocations, each after an apply of its own: it is one session with two laps,
+  since two invocations would change the command of the pass, its records, its
+  report and three steps of the workflows. The session makes that apply
+  itself, `pnpm e2e:fixtures:up all` in a process of its own, with the cluster
+  disconnected from the frame, whose stores the writes would fill, and with its
+  session of the scripts closed, since that holds the lock of the state folder.
+  Before it the session checks that the first lap wrote nothing, and after it
+  reads the versions again, so that "Safety" covers both laps. When the apply
+  fails, the entries of the second lap are not run, with why.
+- **The seconds of the laps.** The places of the first share 900 and those of
+  the second 950: with the 319 of the slowest apply in CI and 15 before the
+  first entry, each lap ends inside its 1500. The limit of the step is 2460: the
+  two, one apply with its 15, and 240 for the start and the end. The end of a
+  place is again at least one and a half times what the entries of its lap up to
+  it take, and no longer 1.25 times (SPEC-0014, "Notes and deviations"). The
+  seconds of the four new places are those of the ClusterResourceSets, estimates
+  until a run in CI measures them.
+- **The sessions of a walk of the pass** on the cluster of the definitions have
+  50 minutes, no longer 25: with the walk, the apply between its laps, the
+  restricted session and that of the two extensions they should take 1755
+  seconds, and one and a half times that is 44 minutes. The rest is for the
+  sessions of SPEC-0015. The steps and the jobs of `pre-review.yaml` have 25
+  minutes more for each such walk.
+- **The step of the session asks for no apply of its own.** "In Freelens, on the
+  definitions and the fixtures" puts it after one: that is the apply made for the
+  session of the Machines, which the steps before it read too. One more would
+  cost about 5 minutes in each full run. The step can start after the 25 minutes
+  of the marks, so what a clock changes is compared with the model at the times
+  before and after the reading, and the walk photographs those states while they
+  are young.
+- **The job of the full scope** has 243 minutes: thirteen steps, whose limits add
+  up to 211, and 32 beside them. The step of the new session has 600 seconds, an
+  estimate until its first run in CI.
+- **A cluster that serves an older version alone** stays in the unit tests of the
+  two pages: no cluster of the scripts serves one. The cluster with no
+  definitions is seen in Freelens, on the cluster with no Cluster API.
+- **The session writes nothing** on the cluster of the definitions, neither from
+  the frame nor through the scripts: the sets hold every state that it reads.
+- **The search by the name of a Machine** finds the checks that watch it, and no
+  rule: P9 lists what the search of the rules matches, and a Machine is not in
+  it. The session checks both, and a behavior for the rules.
+- **Every rule is opened, not every check.** Only `health-check-states` and
+  `no-status` hold drain rules, and the details of each are read. The checks of
+  the sets that "Tests" does not name are read in the list alone, against the
+  model. What is opened is opened in each place: the drawer, the panel of the
+  host and, for a check, its node in the tree.
+- **The focus as the details close** is checked on the names of both lists, which
+  opened them: SPEC-0008, "Keyboard and focus" gives it back to that name, and
+  asks nothing of a door that Back returns to.
+- **The narrow window is 1024 px wide**, the width that the notes of the second
+  and of the fourth pull request measured, beside the 1280 px of the session. In
+  it the session asks that the cells that those notes leave whole are whole, and
+  not the number beside "Allowed" nor "All of the namespace", which their
+  tooltips carry. Of the Condition it asks for the word of the first mark, and of
+  the Activity too at 1280 px: the duration after "Paused", and "stale" after a
+  health, are cut at both widths, as in the list of the Machines (SPEC-0008,
+  "Notes and deviations", the widths of the list), and the tooltips carry them.
+- **The date of the row Created breaks at 300 px**, the least width of the
+  drawer: Freelens draws the metadata of the object, as in all its details. The
+  instants that the session holds on one line are those that the views write.
+- **"and <n> more"** of the unhealthy targets stays in the unit tests: no check
+  of the fixtures has enough of them.
+- **The entries of the drain rules in the pass** have no rule of the colors and
+  none of the contrast, since the kind has no status (SPEC-0007, "Notes and
+  deviations").
+- **The session on the real project never skips a case.** With no health check
+  for the workers of `freelens-capi-md` the case of the remediation fails and
+  says so, and with a drain rule already there both cases that count on none
+  fail. When a check fails after the annotation, the case still removes the hook
+  and waits for the replacement, ten minutes at most from the annotation, and
+  takes the annotation back from a worker that its owner did not delete by then.
+- **What a killed run of that session left** the next one removes before its
+  first case: the rule by its name, and the hook and the annotation from the
+  workers of `freelens-capi-md`. It then waits for them to run and for their
+  checks to count every target healthy, ten minutes at most, and not at all when
+  it finds them so.
+- **The session on the real project runs last but three**, before those of the
+  MachineDeployments, of the MachinePools and of the Machines: its remediation
+  replaces a worker, and the sessions that write nothing read the project before
+  it. Its step has 70 minutes, no longer 55, for the 15 that the remediation and
+  the rest after it take at worst and the entries of the walk on the demo.
+- **The restricted cases, 51 to 55**, use the namespaces of `healthy`, of
+  `paused`, of `no-status` and of `health-check-states`, and no set of their own.
+  Their step keeps its 1380 seconds: it took 638 with 50 cases in the full run
+  of the evening of 2026-12-27, and these should add about 50, an estimate.
+
+Not seen when this was written, and to be recorded here from the first run in
+Freelens: whether the host repeats the printer columns Behavior and Order above
+the panel of a rule, the seconds of the step, of the two laps, of the restricted
+cases and of the session on the real project, and the planted runs of the
+sessions.

@@ -952,7 +952,10 @@ Decided while implementing the third pull request, under the delegation for M2:
   asks 1.25 times (SPEC-0007, "Notes and deviations"). By that rule the window
   has room for 3 seconds more of entries: those of SPEC-0013 and of SPEC-0015
   should need another apply, or a walk in two steps, unless a full run measures
-  less than these estimates.
+  less than these estimates. The full run of the evening of 2026-12-27 measured
+  604 seconds for the 229 entries, and the fifth pull request of SPEC-0013 gave
+  the walk two laps, each on an apply of its own (SPEC-0013, "Notes and
+  deviations").
 - **The places on the demo cluster** share 1360 seconds, no longer 1280, by the
   rule of one and a half times: the page and the details of this spec, which no
   run has measured yet, count there with the most that a place took, 31 seconds
@@ -961,7 +964,9 @@ Decided while implementing the third pull request, under the delegation for M2:
   of the definitions, which should take 1406 to 1466 seconds with the entries
   and the cases of this pull request, 46 and 60 seconds more than SPEC-0009
   counts: the limit is 1.02 to 1.07 times that, and whoever reads the first full
-  run decides on it with the measure (SPEC-0009, "What is not measured").
+  run decides on it with the measure (SPEC-0009, "What is not measured"). That
+  run gave 1283 seconds, and the limit is 50 minutes since the fifth pull request
+  of SPEC-0013.
 - **The numbers of the restricted cases** leave out 47 alone, which the unit
   case that reads them allows until a case takes it.
 - **The objects of `add-on-states` are not in the pass**, which reads the

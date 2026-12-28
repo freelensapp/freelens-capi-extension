@@ -941,7 +941,8 @@ The network, form by form:
 How long it may take. The limits are ceilings, taken from the workflows
 until the runs give their own (F7): 15 minutes for a start of Freelens dev,
 the 900 seconds of R2; 25 minutes for the sessions of the cluster of the
-definitions, the limit of the step of the tests of the integration workflow
+definitions, as amended by SPEC-0013 50 ("Notes and deviations"), the limit
+of the step of the tests of the integration workflow
 and the window of the marks of the fixtures
 (.github/workflows/integration-tests.yaml:354; R9); 40 minutes for those of
 the demo cluster, the limit of the step of the sessions of the real tier
@@ -1237,7 +1238,9 @@ integration workflow does. The reasons:
 - Four walks last longer than the window of 25 minutes.
 
 The apply is a write of the command, made by the scripts of the environment
-on the cluster that they created; "Safety" lists it with the others.
+on the cluster that they created; "Safety" lists it with the others, and with
+them the one that the session of the walk asks of the same scripts between
+its two laps.
 
 The window is checked through the walk, not at its start alone. The session
 of the tree checks it once, before a first step that comes first
@@ -1256,10 +1259,16 @@ no check failing.
   still run. The run is then incomplete (P16).
 - In the suite of a pull request, which has no report, such a group fails
   its case, naming the window, as the session of the tree fails (P4).
-- If the measures of F7 show that the walk of one theme does not fit the
-  window, the walk on the cluster of the definitions is split in two
-  invocations, each after an apply of its own, in the pull request that
-  measured it; no other rule changes.
+- The walk of one theme on the cluster of the definitions no longer fits the
+  window since the entries of SPEC-0013, so it has two laps in its one
+  session, each after an apply of its own: the places before that of the page
+  of the Machines, then the others. Between them the session makes the check
+  of "Safety" of the first lap, disconnects the cluster, asks the scripts for
+  the apply, and opens the cluster again. When that apply fails, the entries
+  of the second lap are `not run`, with why (P16). It was to be split in two
+  invocations, which would have changed the command, its records, its report
+  and the steps of the workflows ("Notes and deviations"); no other rule
+  changes.
 
 On the demo cluster nothing is applied, and its Clusters may still move
 when `pnpm demo:up` ends: it ends when the first reports `Available` `True`
@@ -2349,7 +2358,9 @@ and through a note here, and this spec is not written again.
 
 ### Safety
 
-The walk of the pass writes to no cluster, and it runs on clusters that the
+The walk of the pass writes to no cluster, but for the apply of the fixtures
+between the two laps of that on the cluster of the definitions, which it asks
+of the scripts (P6), and it runs on clusters that the
 scripts created. What it reads: what the views of M1 read, through the
 connection of the host (SPEC-0004, "What the view reads"; SPEC-0005, "What
 the tree reads"), and, through the scripts, the namespaces, the Clusters and
@@ -2417,7 +2428,8 @@ cluster.
      access among them (F15), so nothing else is left out. The check is
      seen failing on a write planted to the core API ("Seen failing").
   3. On the cluster of the definitions: the version of every object of the
-     fixtures is read before and after the walk and has to be the same, as
+     fixtures is read before and after each lap of the walk, with the apply
+     between the two outside both, and has to be the same, as
      the session of the tree reads them
      (`integration/__tests__/cluster-tree.tests.ts`:253-270, 1620-1637);
      nothing reconciles there (TESTING.md:90-94), so a version that moved is
@@ -2440,7 +2452,7 @@ cluster.
 
   | What                                                                        | Where                                                                                                                                         | By whom, and what is left                                                                                                                                                                      |
   | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The fixtures of every state                                                 | The cluster of the definitions                                                                                                                | The command, through the scripts (P6). They stay, as after `pnpm e2e:fixtures:up`                                                                                                              |
+  | The fixtures of every state                                                 | The cluster of the definitions                                                                                                                | The command, and the walk between its two laps, through the scripts (P6). They stay, as after `pnpm e2e:fixtures:up`                                                                           |
   | The second identity: its namespace, its account and its bindings            | The cluster of the definitions                                                                                                                | The restricted session, through the scripts, which deletes them at its end (TESTING.md:983-1003)                                                                                               |
   | The kubeconfig of the second identity, with a token that lasts an hour      | The folder of the profile that the profile syncs, readable by the user alone                                                                  | The restricted session (TESTING.md:1016-1024). It goes with the profile                                                                                                                        |
   | A label on the TenantControlPlane of `kamaji-healthy`, set and then removed | The cluster of the definitions, on an object of the fixtures                                                                                  | The session of the two extensions, with kubectl, which records both by the version of the answer (SPEC-0028, P18)                                                                              |
@@ -2680,9 +2692,11 @@ runs, on the cluster of the definitions with the fixtures of every state.
    column that the storage holds, every width is back to a tenth of a
    pixel, and the entry of the table in the file of the storage is `{}`
    (P10; F8).
+   Before the place that begins the second lap, the check of 4 for the first,
+   and the apply of the fixtures with the cluster disconnected (P6).
 4. Last, the check of "Safety". Expected: no request of the frames to the
    API of the cluster that is not a read, of any group, and every object of
-   the fixtures at the version that it had.
+   the fixtures at the version that it had before its lap.
 
 ### With the real project
 
@@ -5255,6 +5269,26 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   and one and a half times that is 1925. So the step of such a walk has 45 minutes in the workflow of the pass, no
   longer 30, that of the first form 140, no longer 110, above the 137 that its limits add up to, and their jobs 115 and
   180 (SPEC-0014, "Notes and deviations").
+- Amended by SPEC-0013, in its fifth pull request, and decided while implementing it, under the delegation for M2 and
+  not by the maintainer: the page of the health checks, that of the drain rules and the details of each have their
+  entries in the catalog on the two clusters, with the entry of the sidebar of each, the panel of each kind, the node of
+  a check in the tree, the page of the Machines under the chip of each kind and the details of a Machine that both reach,
+  and leave `PENDING_VIEWS`. A step, `healthCheckOf`, finds the check of the workers of a Cluster of the demo, whose name
+  is new in every demo. The walk follows the references of that check alone: those of the checks of the fixtures are read
+  by the session of their pages. The entries of the drain rules carry neither the rule of the colors nor that of the
+  contrast, since the kind has no status and its views draw no mark there.
+- The walk on the cluster of the definitions has two laps since then, with an apply of the fixtures between them (P6).
+  The places of the first share 900 seconds and those of the second 950, so that each lap ends inside the window of its
+  apply after the 319 seconds of the slowest and the 15 before its first entry, and the end of each place is again at
+  least one and a half times what the entries of its lap up to it take at the seconds of an entry. A place belongs whole
+  to the lap where it comes first, so the panels in the details of the host and the nodes of the tree of every kind are in
+  the first. The apply runs in a process of its own (`e2e/scripts/pre-review-apply.mts`), which the walk on the demo
+  cluster does not import, with the limit that the command gives its own; the session closes that of the scripts before it
+  and opens it again after, since they take the lock of their state folder. The sessions of a walk on that cluster have
+  50 minutes, no longer 40 (P2): 1755 seconds expected with the measures of the full run of the evening of 2026-12-27 and
+  estimates for what is new, one and a half times that, and room for SPEC-0015. The places of the walk on the demo
+  cluster share 1500 seconds, no longer 1360. Not seen yet in Freelens: the two laps, the cluster opened again in one
+  session, and the seconds of the new entries (SPEC-0013, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

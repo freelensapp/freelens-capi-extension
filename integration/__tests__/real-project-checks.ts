@@ -20,8 +20,10 @@
 // section Rollout, with each step of a rollout and its end (SPEC-0009, "With the real project",
 // `machine-deployments-real.tests.ts`), and a KubeadmControlPlane as kubectl reads it and its Machines with jsonpaths,
 // and as clusterctl prints it, against its row, its details, its Members and their certificates (SPEC-0011, "With the
-// real project", `control-planes-real.tests.ts`). Its name does not match `*.tests.ts`, so Vitest does not collect it
-// as a session.
+// real project", `control-planes-real.tests.ts`), and a MachineHealthCheck as kubectl reads it with a jsonpath, against
+// its row, with what is left of a remediation of one of its targets (SPEC-0013, "With the real project",
+// `machine-health-checks-real.tests.ts`). Its name does not match `*.tests.ts`, so Vitest does not collect it as a
+// session.
 
 // The cells of the row of a Cluster in the table of `clusterctl describe cluster`: REPLICAS, the current of the
 // desired Machines, AVAILABLE, READY and UP TO DATE, and the STATUS and REASON of its `Available` (R4.21, R4.22).
@@ -1952,5 +1954,157 @@ export function rolloutEndProblems(
     ).flatMap(([where, words]) =>
       words === "Idle" ? [] : [`${printed.deployment.name}: ${words || "no activity"} in the ${where}, not Idle`],
     ),
+  ];
+}
+
+// The health checks (SPEC-0013, "With the real project")
+
+// A MachineHealthCheck as the scripts read it with `HEALTH_CHECK_PATH`: the Cluster that it names, the two counters of its
+// status, the status of its `RemediationAllowed` and the names of its targets. A field that the object does not hold is
+// undefined, never 0.
+export interface PrintedHealthCheck {
+  readonly name: string;
+  readonly cluster: string;
+  readonly expected: number | undefined;
+  readonly healthy: number | undefined;
+  readonly allowed: string | undefined;
+  readonly targets: readonly string[];
+}
+
+// The jsonpath that gives a line for each MachineHealthCheck, its fields between bars, which no name of an object holds;
+// the names of the targets come joined by spaces.
+export const HEALTH_CHECK_PATH = `{range .items[*]}${[
+  "{.metadata.name}",
+  "{.spec.clusterName}",
+  "{.status.expectedMachines}",
+  "{.status.currentHealthy}",
+  '{.status.conditions[?(@.type=="RemediationAllowed")].status}',
+  "{.status.targets[*]}",
+].join('{"|"}')}{"\\n"}{end}`;
+
+// The MachineHealthChecks that kubectl prints with `HEALTH_CHECK_PATH`. A line with another number of fields is refused.
+export function printedHealthChecks(output: string): PrintedHealthCheck[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const fields = line.split("|").map((field) => field.trim());
+
+      if (fields.length !== 6) throw new Error(`Not a MachineHealthCheck of the jsonpath: "${line}"`);
+
+      const count = (field: string) => (field === "" ? undefined : Number(field));
+      const [name, cluster, expected, healthy, allowed, targets] = fields;
+
+      return {
+        name,
+        cluster,
+        expected: count(expected),
+        healthy: count(healthy),
+        allowed: allowed || undefined,
+        targets: targets.split(/\s+/).filter((target) => target !== ""),
+      };
+    });
+}
+
+// The row of a MachineHealthCheck as the session reads it from the list: the texts of its cells Cluster, Targets and
+// Remediation, whose word a number may follow.
+export interface ShownHealthCheck {
+  readonly name: string;
+  readonly cluster: string;
+  readonly targets: string;
+  readonly remediation: string;
+}
+
+// What differs between the MachineHealthChecks that kubectl reads and the rows of the list: a check that is on one side
+// alone, its Cluster, the healthy of the expected targets, which the cell says as "No targets" at 0 and as N/A when the
+// status holds no count, and whether remediation is allowed. No check at all on the side of kubectl is a difference too,
+// since the class of the real project gives its Clusters some.
+export function healthCheckDifferences(
+  printed: readonly PrintedHealthCheck[],
+  shown: readonly ShownHealthCheck[],
+): string[] {
+  if (printed.length === 0) return ["kubectl prints no MachineHealthCheck"];
+  return [
+    ...shown
+      .filter(({ name }) => !printed.some((each) => each.name === name))
+      .map(({ name }) => `the list shows the check ${name}, which kubectl does not print`),
+    ...printed.flatMap(({ name, cluster, expected, healthy, allowed }) => {
+      const row = shown.find((each) => each.name === name);
+
+      if (row === undefined) return [`the list does not show the check ${name}`];
+
+      const targets =
+        expected === undefined || healthy === undefined
+          ? "N/A"
+          : expected === 0
+            ? "No targets"
+            : `${healthy} of ${expected} healthy`;
+      const word = allowed === "True" ? "Allowed" : allowed === "False" ? "Not allowed" : "N/A";
+
+      return [
+        ...(row.cluster === cluster ? [] : [`${name}: the Cluster ${row.cluster} in the list, ${cluster} in kubectl`]),
+        ...(row.targets === targets ? [] : [`${name}: Targets "${row.targets}" in the list, "${targets}" by kubectl`]),
+        ...(row.remediation === word || (word === "Allowed" && /^Allowed \d+ more$/.test(row.remediation))
+          ? []
+          : [`${name}: Remediation "${row.remediation}" in the list, "${word}" by kubectl`]),
+      ];
+    }),
+  ];
+}
+
+// The one check that watches every one of the workers given, or why there is not one: with none, no case of the
+// remediation can run, which the session says as a failure and never as a skip.
+export function checkOfWorkers(
+  printed: readonly PrintedHealthCheck[],
+  cluster: string,
+  workers: readonly string[],
+): PrintedHealthCheck {
+  const found = printed.filter(
+    (each) =>
+      each.cluster === cluster && workers.length > 0 && workers.every((worker) => each.targets.includes(worker)),
+  );
+
+  if (found.length !== 1) {
+    throw new Error(
+      `The real project has ${found.length === 0 ? "no MachineHealthCheck" : `${found.length} MachineHealthChecks, not one,`} for the workers of ${cluster}: ${workers.join(", ") || "it has no worker"}`,
+    );
+  }
+  return found[0];
+}
+
+// The Machines that are not at rest, each with why: one that is being deleted, or that is not Running.
+export function unsettledWorkers(
+  workers: readonly { readonly name: string; readonly phase: string; readonly deleting: boolean }[],
+): string[] {
+  return workers
+    .filter(({ phase, deleting }) => deleting || phase !== "Running")
+    .map(({ name, phase, deleting }) => `${name} is ${deleting ? "deleting" : phase || "of no phase"}`);
+}
+
+// The checks of a Cluster that do not count every target healthy, each with its counts.
+export function unhealthyChecks(printed: readonly PrintedHealthCheck[], cluster: string): string[] {
+  return printed
+    .filter((each) => each.cluster === cluster && (each.healthy === undefined || each.healthy !== each.expected))
+    .map(
+      ({ name, healthy, expected }) => `${name} has ${saidCount(healthy)} healthy of ${saidCount(expected)} targets`,
+    );
+}
+
+// What is not yet as a remediation leaves it, on the side of kubectl: the target that was remediated still there, a
+// check that watches it, another number of targets than before, or a target that is not healthy.
+export function unsettledCheck(
+  before: PrintedHealthCheck,
+  now: PrintedHealthCheck | undefined,
+  remediated: string,
+): string[] {
+  if (now === undefined) return [`the check ${before.name} is not there`];
+  return [
+    ...(now.targets.includes(remediated) ? [`${now.name} still watches ${remediated}`] : []),
+    ...(now.expected === before.expected
+      ? []
+      : [`${now.name} has ${saidCount(now.expected)} targets, and ${saidCount(before.expected)} before`]),
+    ...(now.healthy !== undefined && now.healthy === now.expected
+      ? []
+      : [`${now.name} has ${saidCount(now.healthy)} healthy of ${saidCount(now.expected)} targets`]),
   ];
 }

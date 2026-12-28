@@ -82,6 +82,8 @@ export type NameAttribute =
   | "data-capi-cluster-class"
   | "data-capi-cluster-resource-set"
   | "data-capi-control-plane"
+  | "data-capi-machine-health-check"
+  | "data-capi-machine-drain-rule"
   | "data-capi-provider";
 
 /**

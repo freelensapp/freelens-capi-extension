@@ -12,9 +12,10 @@ name: Pre-review pass
 # only when it is dispatched, with the themes, the clusters and whether to leave out the sessions of the views beside
 # the walks, the full pass by default; never on a pull request, a push, a tag or a schedule, since its seven jobs hold
 # the hosted runners that the repositories of the organization share for about 40 minutes (SPEC-0007, "Notes and
-# deviations"). It writes to the cluster of the definitions alone, through the scripts, and to the demo cluster nothing
-# ("Safety"). No artifact holds the private state of the scripts, a profile or a main log; the log of a job prints the
-# main log of Freelens dev and the profile that it seeds, with its paths, as the workflows of its models do.
+# deviations"), and longer since the walks of the cluster of the definitions have two laps (SPEC-0013). It writes to the
+# cluster of the definitions alone, through the scripts, and to the demo cluster nothing ("Safety"). No artifact holds
+# the private state of the scripts, a profile or a main log; the log of a job prints the main log of Freelens dev and
+# the profile that it seeds, with its paths, as the workflows of its models do.
 
 on:
   workflow_dispatch:
@@ -171,10 +172,9 @@ jobs:
     # its start, the check of the profile that it took, its end, the removal of the profile and a start after an end are
     # tried by CI on every run (P4). The command builds the extension, applies the fixtures of every state once Freelens
     # dev answers in each theme, and writes the report of its walks, narrowed to one cluster, in its folder. The limits
-    # are the ceilings of P2, two themes of a start of 15 minutes and sessions of 40, until the runs give their own
-    # (F7).
+    # are the ceilings of P2, two themes of a start of 15 minutes and sessions of 50, until the runs give their own (F7).
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 180
+    timeout-minutes: 200
 
     env:
       DO_NOT_TRACK: "1"
@@ -376,7 +376,7 @@ jobs:
       # minutes, the build 5 and for each theme a start 15, an apply 10, the sessions 40 and an end 1, so that it
       # reaches its own limit first and closes its records.
       - name: Run the walks by the first form
-        timeout-minutes: 140
+        timeout-minutes: 160
         run: |
           read -r -a first <<< "${FIRST}"
           status=0
@@ -412,9 +412,10 @@ jobs:
 
     # The steps of integration-tests.yaml up to the start of Freelens dev, with the theme of the walk and both of its
     # preferences in the profile (F2), and the fixtures applied once it answers (P6). The limits are the ceilings of P2,
-    # sessions of 40 minutes, until the runs give their own (F7).
+    # sessions of 50 minutes, with the apply of the fixtures between the two laps of the walk, until the runs give their
+    # own (F7).
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 115
+    timeout-minutes: 125
 
     env:
       DO_NOT_TRACK: "1"
@@ -656,7 +657,7 @@ jobs:
       # The second form of the command against the application that this job started, with the profile that it gave it
       # (P2). A job of a walk is red on 1 and on 2 and green on 0 and on 3 (P16).
       - name: Run the walk
-        timeout-minutes: 45
+        timeout-minutes: 55
         run: |
           status=0
           pnpm pre-review walk --attach http://127.0.0.1:9223 --profile /tmp/freelens-integration-testing \
