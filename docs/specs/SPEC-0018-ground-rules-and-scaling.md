@@ -822,27 +822,53 @@ by the maintainer:
   types, `api.patch<T>(...)`, and a method taken out of its object, which writes
   still when the object is a store, since the host binds the methods of its
   stores (`freelens:core/common/k8s-api/kube-object.store.ts:174`). So the check
-  finds a method that writes as a member, called or not. It fails too on what the
+  finds a method that writes as a member, called or not, and any call through
+  `call` or `apply`, whatever the method. It fails too on what the
   host offers that writes without one: its `KubeObjectMenu`, the `sendCommand` of
   its terminal, its functions of `K8s`, which write to any cluster of the catalog
   (`freelens:core/extensions/common-api/k8s-functions.ts:141-225`), and
   `createResourceStack`. `src/main/` joins its folders.
 - **The module of the writes** may not name a merge patch or an apply either, nor
-  `forRemoteCluster`, the client of the host for another cluster (G9).
+  `forRemoteCluster`, the client of the host for another cluster (G9). Of the
+  annotations it may not name the two that turn off a check of the webhook of a
+  topology and the one that turns off the preflight checks of a MachineSet: a
+  later spec may have to write another.
 - **An `ActionPlan` has two members more** than "The confirmation" gives it:
   `acceptedLate`, the words of the notification of a write that the read after it
   found, which differ from those of `accepted`, and `gone`, the sentence of the
   state "Gone" when it is the Cluster or its entry that is not there.
-- **A check of G10** starts 300 ms after the last change of the input, and the
-  state is "Checking" from the change on. A 404 of the check is a refusal with
-  its code, and not "gone", so that "Not checked" has its why.
+- **A check of G10** starts 500 ms after the last change of the input whatever the
+  action, as P6 asks for its own, and the state is "Checking" from the change on.
+  A 404 of the check is a refusal with its code, and not "gone", so that "Not
+  checked" has its why; with no message, the why is "it gave no answer."
+- **A plan gives its writes beside a `problem` too**, as long as the object is
+  there. The confirmation lists none of them then, but asks for the permission by
+  them as it opens, and follows by them the live value, which is how it sees that
+  a write of the state "Not known" has arrived.
+- **An input that would change nothing** (G1) turns the button off with no words,
+  in the state "Input refused": the form can give its own, as a `problem`.
+- **An action of several writes** (G1) stops at the first that is not accepted.
+  The confirmation lists the ones before it under "Written already", a
+  notification after "Written before it:", and only what is left is sent again.
+- **The notification** of a late acceptance is `info` with the confirmation open
+  too. That of a write that was not accepted, after a close in flight, begins
+  with the title of the action.
+- **Words that this spec does not give**: the title "What is not undone" of the
+  last part, and "Use not set" for a live value that is not set.
+- **The focus while a write is in flight** is on the dialog itself, so that a
+  second Enter does not press "Close", and goes back after it to what had it. An
+  Enter that is held is ignored.
 - **The read after a write** has the 30 seconds of the write. A 2xx whose body
   does not hold the object, by its uid, counts as one that does not parse. When
   the field was not set and still is not, "Not known" says "and the field is
   still not set" in the place of "and the object still has 3".
+- **A frame with no cluster** sends nothing: the outcome is `unknown`, and the
+  permission `not-known`. A review of access that says no is a denial, also when
+  it carries an error of its evaluation.
 - **The walk of SPEC-0007** knows the field `clusterFrameComponents` of the
   registrations as one with nothing to open: the dialog enters its catalog with
   the first action.
 - **The rule on the group of another control plane** ("The modules") comes with
   its line of `ALLOWED_WRITES`, in the fourth pull request, and the lookup of an
-  item of a list by its name with its own, in the third.
+  item of a list by its name with its own, in the third, with the outcome `moved`
+  and the words for an entry of the topology that is gone.

@@ -3216,7 +3216,7 @@ take.
   label says what it does, as "Scale to 5": the words carry the weight.
 - **The name of the object is typed** for what takes away a workload cluster, a
   Machine that the user picked, the last instances of a part, or a member of a
-  control plane (G4).
+  control plane (G4). Blanks around it are forgiven, its case is not (P8).
 - **The permission** is asked of the API server as the confirmation opens, and
   not before; no answer in 5 seconds leaves the button on (G6).
 - **After the write** (G7) no view changes by itself: it shows what the cluster
@@ -3235,7 +3235,8 @@ take.
 
 One line over the buttons says the state, in a live region. When several hold,
 the first of the table is said, and the button is off while one of them turns it
-off. The numbers and the names are those of an example; the words of an outcome
+off. It is off too, with no words, while the input would change nothing (G1). The
+numbers and the names are those of an example; the words of an outcome
 are functions of `src/common/views/write-requests.ts`, so that the dialog and the
 notification say the same.
 

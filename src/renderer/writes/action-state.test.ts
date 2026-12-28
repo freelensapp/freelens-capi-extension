@@ -193,6 +193,16 @@ describe("the state of the confirmation (SPEC-0018, the table of its states)", (
       { name: "ready", on: true },
     ],
     ["Ready, with the name typed", withPlan({ typedName: "md-0" }, { typedName: "md-0" }), { name: "ready", on: true }],
+    [
+      "Ready, with blanks around the name typed",
+      withPlan({ typedName: "md-0" }, { typedName: " md-0  " }),
+      { name: "ready", on: true },
+    ],
+    [
+      "Name to type, in another case",
+      withPlan({ typedName: "md-0" }, { typedName: "MD-0" }),
+      { name: "name-to-type", words: "Type md-0 to confirm.", on: false },
+    ],
     ["Ready, with a hint", withPlan({ hint: "An even number is refused." }), { name: "ready", on: true }],
   ])("%s", (_name, state, expected) => {
     expect(confirmationOf(state)).toEqual(expected);

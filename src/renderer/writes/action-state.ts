@@ -254,7 +254,8 @@ function statesOf(known: KnownOfAction): ConfirmationState[] {
   const checked = check === undefined ? undefined : checkStateOf(check, plan.check);
 
   if (checked?.on === false) states.push(checked);
-  if (plan.typedName !== undefined && plan.typedName !== typedName) {
+  // The blanks around it are forgiven, its case is not (P8).
+  if (plan.typedName !== undefined && plan.typedName !== typedName.trim()) {
     states.push({ name: "name-to-type", words: `Type ${plan.typedName} to confirm.`, on: false });
   }
 

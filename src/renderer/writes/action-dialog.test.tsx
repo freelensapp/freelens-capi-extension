@@ -448,7 +448,10 @@ describe("the dry run (SPEC-0018, G10)", () => {
     await wait(100);
     await type("15");
     expect([stateName(), confirm().disabled]).toEqual(["checking", true]);
-    await wait(1000);
+    // 500 ms after the last change (P6).
+    await wait(499);
+    expect(checkWrite).not.toHaveBeenCalled();
+    await wait(1);
     expect(vi.mocked(checkWrite).mock.calls.map(([{ to }]) => to)).toEqual([15]);
     await answer.resolve(ACCEPTED);
     expect([stateName(), confirm().disabled]).toEqual(["ready", false]);

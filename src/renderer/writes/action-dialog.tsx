@@ -33,8 +33,8 @@ const {
   Component: { Button, Dialog, DrawerItem, DrawerTitle, ErrorBoundary, Input, Notifications },
 } = Renderer;
 
-// The dry run of an input starts when the user has stopped typing it.
-const CHECK_DELAY = 300;
+// The dry run of an input starts when the user has stopped typing it (SPEC-0018, P6).
+const CHECK_DELAY = 500;
 
 // The dialog is mounted anew for each action, so that nothing of one stays for the next. The one of the host closes on
 // Escape, on a click outside and at any change of the address, and one Escape leaves the drawer under it open (H6).

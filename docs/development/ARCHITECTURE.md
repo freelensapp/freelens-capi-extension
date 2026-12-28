@@ -654,7 +654,7 @@ kubeconfig actions, which hand it only to the user who asked.
   for the frame in `clusterFrameComponents`, outside the pages, so that an
   outcome is told also when the page that asked is gone. The check of Safety,
   `src/renderer/read-only.test.ts`, holds that module to its list and to rules
-  of its own, and finds no write in any other. No view opens an action yet
+  of its own, and fails on a write in any other. No view opens an action yet
   (SPEC-0018, G1, G2, G4, G7, G8).
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
