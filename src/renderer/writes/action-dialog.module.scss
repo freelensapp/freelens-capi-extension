@@ -11,7 +11,9 @@
   overflow: hidden;
   border-radius: var(--border-radius);
   background: var(--dialogBackground);
-  color: var(--dialogTextColor);
+  // As the values of the details: in the light theme of the host `--dialogTextColor` is 3.2 to 1 on this background, and
+  // 2.9 on that of the footer.
+  color: var(--drawerItemValueColor);
   line-height: 1.5;
 
   // It takes the focus only while no control of its own can have it, and Tab goes on from there.
@@ -23,7 +25,7 @@
 .title {
   flex: none;
   padding: 16px 24px;
-  color: inherit;
+  color: var(--textColorAccent);
   font-size: var(--font-size-big);
   font-weight: bold;
   word-break: break-word;
@@ -79,6 +81,10 @@
 .message {
   font-family: var(--font-monospace);
   white-space: pre-wrap;
+}
+
+.name {
+  margin-bottom: 12px;
 }
 
 .buttons {

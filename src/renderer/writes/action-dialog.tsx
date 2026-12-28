@@ -305,8 +305,14 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           <Part title="What happens then" lines={plan.then} />
           <Part title="Who else writes this number" lines={plan.others} />
           <Part title="What is not undone" lines={plan.notUndone} />
+        </div>
+        <div className={styles.footer}>
+          <div role="status" className={styles.state} data-testid="capi-action-state" data-state={state.name}>
+            <StateWords state={state} inForm={state.name === "input-refused" && Form !== undefined} />
+          </div>
+          {/* Under the line that asks for it, and never scrolled away. */}
           {plan.typedName === undefined ? null : (
-            <fieldset disabled={sending}>
+            <fieldset disabled={sending} className={styles.name}>
               <DrawerItem name="Name">
                 <Input
                   value={typedName}
@@ -318,11 +324,6 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
               </DrawerItem>
             </fieldset>
           )}
-        </div>
-        <div className={styles.footer}>
-          <div role="status" className={styles.state} data-testid="capi-action-state" data-state={state.name}>
-            <StateWords state={state} inForm={state.name === "input-refused" && Form !== undefined} />
-          </div>
           <div className={styles.buttons}>
             {state.use === undefined ? null : (
               <Button className={styles.use} label={state.use} onClick={useLive} data-testid="capi-action-use" />

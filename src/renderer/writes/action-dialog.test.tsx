@@ -751,6 +751,17 @@ describe("the name to type (SPEC-0018, G4)", () => {
     fireEvent.change(name, { target: { value: "md-0" } });
     expect([said().textContent, confirm().disabled]).toEqual(["", false]);
   });
+
+  it("is typed between the line that asks for it and the buttons, out of what scrolls", async () => {
+    await open(withPlan(() => ({ typedName: "md-0" })));
+    await type("5");
+
+    const parts = [...(said().parentElement?.children ?? [])];
+    const name = screen.getByTestId("capi-action-name");
+
+    expect(parts.map((part) => [said(), name, confirm()].findIndex((one) => part.contains(one)))).toEqual([0, 1, 2]);
+    expect(parts.some((part) => part.contains(field()))).toBe(false);
+  });
 });
 
 describe("the keyboard and the focus (SPEC-0018)", () => {

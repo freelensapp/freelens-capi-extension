@@ -443,7 +443,8 @@ export interface ActionPlan {
 ```
 
 It is 560 px wide, in the tokens of the theme and the rows of the details
-(`DrawerItem`, `DrawerTitle`); the middle scrolls, and the buttons stay in view.
+(`DrawerItem`, `DrawerTitle`); the middle scrolls, and the line of the state, the
+field of the name to type and the buttons stay in view.
 A part with no line is not drawn. The confirming button is the primary one, with
 no red and no icon: the words carry the weight (DESIGN.md, "Tones and their
 tokens").
@@ -870,6 +871,12 @@ by the maintainer:
   with the title of the action.
 - **Words that this spec does not give**: the title "What is not undone" of the
   last part, and "Use not set" for a live value that is not set.
+- **The field of the name to type** is between the line that asks for it and the
+  buttons, and its text and that of the parts has the color of the values of the
+  details. Seen in Freelens on 2026-12-28, at 1280 and at 1024 px: at the end of
+  the middle, as it was built first, the field was under the fold while the line
+  asked for it, and the color of the dialogs of the host is 3.2 to 1 on its light
+  background.
 - **The focus while a write is in flight** is on the dialog itself, so that a
   second Enter does not press "Close", and goes back after it to what had it. An
   Enter that is held is ignored.

@@ -8,6 +8,7 @@ declare const classNames: {
   readonly footer: "footer";
   readonly state: "state";
   readonly message: "message";
+  readonly name: "name";
   readonly buttons: "buttons";
   readonly use: "use";
 };

@@ -3201,7 +3201,9 @@ take.
   in the overview, or on many objects. An object that is being deleted offers
   none, but one that the spec of the action keeps, with its reason.
 - **One confirmation for the frame**, in the `Dialog` of the host, 560 px wide,
-  with the rows of the details; its middle scrolls, and its buttons stay in view.
+  with the rows of the details and the color of their values; its middle scrolls,
+  and the line of its state, the field of the name to type and its buttons stay
+  in view.
   The form of an action is its own confirmation: what is written follows what is
   typed, and there is no second dialog. Neither the `ConfirmDialog` of the host,
   which closes on a failure too and shows a refusal as "Unknown error", nor its
