@@ -2,8 +2,8 @@
 // ClusterClass and ExtensionConfig; P8; SPEC-0001, R2.33 to R2.37): what sums each up, what makes it Degraded, an
 // older generation, which is a mark and, for a class, says that the topology of its Clusters is held, and the pause
 // that each honours from its own annotation alone. The ClusterClass comes from the fixtures of SPEC-0002
-// (test/status-objects.ts); the fixtures have no ExtensionConfig, since the test environment runs without RuntimeSDK,
-// so its object is written from the schema of the release. And its mark CA not injected (SPEC-0015, P12).
+// (test/status-objects.ts); the ExtensionConfig is an object of this file, written from the schema of the release, since
+// no captured set has one: the kind has no namespace. And its mark CA not injected (SPEC-0015, P12).
 
 import { describe, expect, it } from "vitest";
 import {

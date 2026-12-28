@@ -229,15 +229,17 @@ function serviceRequests(requests: readonly RecordedRequest[]): RecordedRequest[
   return requests.filter((request) => /\/api\/v1\/(?:namespaces\/[^/]+\/)?services(?:\/|$)/.test(pathOf(request)));
 }
 
-// The requests for a kind of Cluster API at `v1beta1`, and those for a kind of the two groups of these views at any version
-// but `v1beta2`; a pool is of the group of its provider, and read at the version of its definition.
+// The three kinds of the two groups that these views read at `v1beta2` alone. They are named, and not every kind of the
+// groups: a provider can define its pools in the group of the claims, as `in-cluster` does at `v1alpha2`, and a pool is
+// read at the version of its definition (P4).
+const OF_THE_VIEWS =
+  /\/apis\/(?:ipam|runtime)\.cluster\.x-k8s\.io\/(?!v1beta2\/)[^/]+\/(?:namespaces\/[^/]+\/)?(?:ipaddressclaims|ipaddresses|extensionconfigs)(?:\/|$)/;
+
+// The requests for a kind of Cluster API at `v1beta1`, and those for a kind of these views at any version but `v1beta2`.
 function versionRequests(requests: readonly RecordedRequest[]): RecordedRequest[] {
   const old = new Set(v1beta1Requests(requests));
 
-  return requests.filter(
-    (request) =>
-      old.has(request) || /\/apis\/(?:ipam|runtime)\.cluster\.x-k8s\.io\/(?!v1beta2\/)[^/]+\/./.test(pathOf(request)),
-  );
+  return requests.filter((request) => old.has(request) || OF_THE_VIEWS.test(pathOf(request)));
 }
 
 /** The requests that P14 forbids: a write, a Secret, a Service, a version that the views do not read. */

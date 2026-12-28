@@ -175,6 +175,12 @@ export interface AppSession {
    * left out is kept, apart from the refusals, which `notFoundLeftOut` gives.
    */
   expectNotFound(expected: readonly ExpectedNotFound[]): () => void;
+  /**
+   * Leaves out of the errors the 404 of the metrics of the host from the frame of a cluster that has no metrics server, by
+   * its host, from now until the returned function is called (`isExpectedNoMetrics` of `expected-refusals.ts`): the details
+   * of a Deployment ask for those of its pods. Each one left out is kept with the 404s below.
+   */
+  expectNoMetrics(frameHost: string): () => void;
   /** The 404s left out so far, each as its status and its address. */
   notFoundLeftOut(): string[];
   /**
@@ -560,6 +566,7 @@ function collectErrors(window: Page) {
     expectThrottling: (throttling: readonly ExpectedThrottling[]) => expectedAnswers.expectThrottling(throttling),
     refusalsLeftOut: () => [...expectedAnswers.refusalsLeftOut],
     expectNotFound: (expected: readonly ExpectedNotFound[]) => expectedAnswers.expectNotFound(expected),
+    expectNoMetrics: (frameHost: string) => expectedAnswers.expectNoMetrics(frameHost),
     notFoundLeftOut: () => [...expectedAnswers.notFoundLeftOut],
     expectNetworkChange: (frameHost: string) => {
       const index = expectedNetworkChanges.push({ frameHost, from: Date.now() }) - 1;
@@ -638,6 +645,7 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
       expectThrottling: collector.expectThrottling,
       refusalsLeftOut: collector.refusalsLeftOut,
       expectNotFound: collector.expectNotFound,
+      expectNoMetrics: collector.expectNoMetrics,
       notFoundLeftOut: collector.notFoundLeftOut,
       expectNetworkChange: collector.expectNetworkChange,
       networkChangesLeftOut: collector.networkChangesLeftOut,

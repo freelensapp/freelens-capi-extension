@@ -10,10 +10,11 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { assertDigest, ensure, sha256 } from "./checks.mts";
-import { CLUSTER_API_ASSETS, CLUSTER_API_SOURCES, KAMAJI_PROVIDER_ASSETS } from "./pins.mts";
+import { CLUSTER_API_ASSETS, CLUSTER_API_SOURCES, IPAM_PROVIDER_ASSETS, KAMAJI_PROVIDER_ASSETS } from "./pins.mts";
 
 import type { ClusterApiAsset, ClusterApiSource, Pins } from "./pins.mts";
 
+type IpamProviderAsset = (typeof IPAM_PROVIDER_ASSETS)[number];
 type KamajiProviderAsset = (typeof KAMAJI_PROVIDER_ASSETS)[number];
 
 // A pinned file: what the scripts call it, its URL, its copy in the cache, and its SHA-256.
@@ -69,6 +70,19 @@ export function certManagerComponents(pins: Pins, downloads: string): PinnedFile
     url: `https://github.com/cert-manager/cert-manager/releases/download/${version}/cert-manager.yaml`,
     file: join(downloads, "cert-manager", version, "cert-manager.yaml"),
     digest: assets["cert-manager.yaml"],
+    executable: false,
+  };
+}
+
+// An asset of the release of the IPAM provider of the real project (SPEC-0015, P16).
+export function ipamProviderAsset(pins: Pins, downloads: string, asset: IpamProviderAsset): PinnedFile {
+  const { version, assets } = pins.ipamProvider;
+
+  return {
+    name: `${asset} of the IPAM provider in-cluster ${version}`,
+    url: `https://github.com/kubernetes-sigs/cluster-api-ipam-provider-in-cluster/releases/download/${version}/${asset}`,
+    file: join(downloads, "cluster-api-ipam-provider-in-cluster", version, asset),
+    digest: assets[asset],
     executable: false,
   };
 }
@@ -189,6 +203,7 @@ export function everyPinnedFile(pins: Pins, downloads: string): PinnedFile[] {
     ...CLUSTER_API_SOURCES.map((path) => sourceFile(pins, downloads, path)),
     operatorComponents(pins, downloads),
     certManagerComponents(pins, downloads),
+    ...IPAM_PROVIDER_ASSETS.map((asset) => ipamProviderAsset(pins, downloads, asset)),
     sveltosExtensionPackage(pins, downloads),
     sveltosChart(pins, downloads),
     kamajiExtensionPackage(pins, downloads),

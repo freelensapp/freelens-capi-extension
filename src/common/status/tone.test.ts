@@ -626,9 +626,9 @@ describe("what an object takes for its tone (D2)", () => {
   });
 
   it("an IPAddressClaim of a Cluster in its first provisioning", () => {
-    // A claim that its provider reports not ready, written from the schema of the release, since the test
-    // environment has no IPAM provider, of the Cluster of provisioning, which it names. Its own Provisioning is
-    // Blocked (SPEC-0015, P6), so the one in progress is that of its Cluster.
+    // A claim that its provider reports not ready, written from the schema of the release, since the IPAM provider
+    // of the test environment writes no condition, of the Cluster of provisioning, which it names. Its own
+    // Provisioning is Blocked (SPEC-0015, P6), so the one in progress is that of its Cluster.
     const claim = withStatus(withSpec(noStatus.ipAddressClaim, { clusterName: "freelens-capi-provisioning" }), {
       conditions: [
         {

@@ -98,6 +98,7 @@ import {
   controlPlanesAddress,
   openControlPlanesPage,
 } from "./control-planes-page";
+import { isMetricsOfHost } from "./expected-refusals";
 import {
   extensionPageAddress,
   hostLists,
@@ -853,9 +854,11 @@ export async function readWidths(frame: Frame, list?: Locator): Promise<Widths> 
 // of the details of the host as `kubeDetails`, the title of the drawer of the extension, with whether it shows a
 // KubeadmControlPlaneTemplate that was read, by the test id of its view (SPEC-0011, P15), the title and the words of
 // the details of the host over it (`.KubeObjectDetails`), the states of an object that is not found that show, by their
-// test ids, with the words of each place that says that the object of the details is not found (SPEC-0015, P13), and the
-// active row of the tree, whose id the element of the tree names in `aria-activedescendant` (`capi-tree-row-<node>`).
-// The GETs answered 404 are counted by the recorder of the responses, apart.
+// test ids, with the words of each place that says that the object of the details is not found (SPEC-0015, P13), and
+// the active row of the tree, whose id the element of the tree names in `aria-activedescendant`
+// (`capi-tree-row-<node>`). The GETs answered 404 are counted by the recorder of the responses, apart, those of the
+// metrics of the host left out: the details of a Deployment ask for the metrics of its pods, which a cluster with no
+// metrics server answers so.
 export async function readOpened(frame: Frame, notFound: number): Promise<Opened> {
   const shown = await frame.evaluate((states) => {
     const address = new URL(window.location.href);
@@ -2152,7 +2155,7 @@ export async function followReferences(
 
     const opened = await readOpened(
       target.frame,
-      responses(since).filter((response) => response.status === 404).length,
+      responses(since).filter(({ status, url }) => status === 404 && !isMetricsOfHost(url)).length,
     );
     const kubeDetails =
       reference.tag === "a" && URL.canParse(reference.href, "https://host")

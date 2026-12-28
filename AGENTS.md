@@ -547,8 +547,8 @@ test/health-check-expectations.test.ts # Unit tests of what that session expects
                                  #   fixtures, against the model, the cells and the sections of the details (SPEC-0013, P14)
 test/health-checks-page.test.ts  # Unit tests of the addresses, the columns and the sections of its readers (SPEC-0013)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
-                                 #   first, in the real tier the sessions of the health checks, of the
-                                 #   MachineDeployments, of the MachinePools and of the Machines last, in this order
+                                 #   first, in the real tier the sessions of the IP addresses, of the health checks, of
+                                 #   the MachineDeployments, of the MachinePools and of the Machines last, in this order
 test/machine-expectations.test.ts # Unit tests of what the sessions expect of the Machines of the fixtures, against the
                                  #   model, the cells and the sections of the details on the files of the sets (P9)
 test/machine-deployment-expectations.test.ts # Unit tests of what the sessions expect of the MachineDeployments and of the
@@ -3657,28 +3657,29 @@ logged by either process:
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts`,
-`overview-real.tests.ts`, `pre-review-real.tests.ts`,
-`providers-real.tests.ts`, `control-planes-real.tests.ts`,
-`cluster-classes-real.tests.ts`, `machine-health-checks-real.tests.ts`,
+`overview-real.tests.ts`, `pre-review-real.tests.ts`, `providers-real.tests.ts`,
+`control-planes-real.tests.ts`, `cluster-classes-real.tests.ts`,
+`ip-addresses-real.tests.ts`, `machine-health-checks-real.tests.ts`,
 `machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts` and
 `machines-real.tests.ts`, open the cluster of the real project instead, and run
 in the job of the real project of `test-environment.yaml`, on each release of
 the matrix, with `pnpm test:integration:real-project`; `pnpm test:integration`
-leaves them out.
-`vitest.integration-real-project.config.ts` runs
-`machine-health-checks-real.tests.ts`, `machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts` and
+leaves them out. `vitest.integration-real-project.config.ts` runs
+`ip-addresses-real.tests.ts`, `machine-health-checks-real.tests.ts`,
+`machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts` and
 `machines-real.tests.ts` last, in this order, by a sequencer of its own, after
 the others in the order that Vitest gives them (`realProjectOrder` of
 `vitest.integration.config.ts`, by `withSessionAt`, which the sequencer of the
-overview calls too): the first has a worker of the real project remediated, the
-second starts a rollout of its MachineDeployment, the third scales its
-MachinePool and
-back, the fourth deletes a worker of it, and with no result of an earlier run
-Vitest would run the largest file first. Each reaches the real project through
-the scripts, with `openRealProject`, as the tests of the real tier do, and finds
-the cluster in the catalog by `TEST_KIND_CLUSTER_NAME`,
-`freelens-capi-management` in that job, whose profile syncs a copy of the
-kubeconfig of the scripts for that cluster alone:
+overview calls too): the first makes claims and ExtensionConfigs in a namespace
+of its own, which the sessions that write nothing ask to be absent, the second
+has a worker of the real project remediated, the third starts a rollout of its
+MachineDeployment, the fourth scales its MachinePool and back, the fifth deletes
+a worker of it, and with no result of an earlier run Vitest would run the
+largest file first. Each reaches the real project through the scripts, with
+`openRealProject`, as the tests of the real tier do, and finds the cluster in
+the catalog by `TEST_KIND_CLUSTER_NAME`, `freelens-capi-management` in that job,
+whose profile syncs a copy of the kubeconfig of the scripts for that cluster
+alone:
 
 - `clusters-real.tests.ts` compares the details with what
   `clusterctl describe cluster` prints, run by the scripts with the pinned
@@ -3728,11 +3729,24 @@ kubeconfig of the scripts for that cluster alone:
   are the rows of the part of the providers, with their labels, namespaces,
   types and versions, and no other row, each with the kinds and the contracts of
   the definitions of its label, Available since the transition that the scripts
-  read on its Deployment, and serving both Clusters; the Machines in the
+  read on its Deployment, and serving both Clusters, but for the IPAM provider
+  and the runtime extension, which serve none, N/A, the second with no kind,
+  N/A too (SPEC-0015, P16); the Machines in the
   numbers are those that `clusterctl describe cluster` prints of both Clusters;
   `freelens-capi-mp` needs a look and `freelens-capi-md` does not; and no view
   carries the mark Controller not available; each side read again until they
   agree, five minutes at most. It writes nothing.
+- `ip-addresses-real.tests.ts` compares the pages of the IP addresses and of the
+  runtime extensions with what kubectl reads through the scripts (SPEC-0015,
+  P16): both are Empty before any object is made; a claim of a pool of one
+  address gets it, a second one waits, and gets it with no reload once the first
+  is deleted; an ExtensionConfig of the test extension is discovered, and one
+  whose service is not there is not; and both pages are Empty again at the end.
+  It makes these objects through the scripts, in a namespace of its own that
+  holds no Cluster, and deletes them at its end, also when a case failed, the
+  ExtensionConfigs first: while the discovery of one fails, the core manager ends
+  at its next start and reconciles nothing. Its start removes by name what a run
+  that was killed left.
 - `providers-real.tests.ts` compares the page of the providers with
   `clusterctl upgrade plan` (SPEC-0016, "In Freelens"): a row for each provider
   of the plan and no other, recorded by clusterctl, with its version and its
@@ -3773,7 +3787,10 @@ kubeconfig of the scripts for that cluster alone:
   runs on each the checks of the walk that the catalog gives it, follows every
   reference of the details, and runs the keyboard path on one entry of each
   place but the sidebar and the overview, where P11 names no control of the
-  extension (`checkKeyboard`); and checks last that the frames
+  extension (`checkKeyboard`); leaves out of the errors, and of the objects not
+  found, the 404 of the metrics of the pods, which the details of the Deployment
+  of a provider ask for in the host and which this project does not serve
+  (`expectNoMetrics` of the session of the app); and checks last that the frames
   sent no request but a GET. In a case of its own, with a deadline of its own
   as a place has, it opens and checks the details of every node of both trees;
   under the command it also photographs and records as the walk on the cluster
@@ -3982,7 +3999,7 @@ with one and a half times what they take. In the short scope the apply of the
 fixtures has `timeout 180`, the step of the tests, without the walk,
 `timeout 840`, and the session of the Machines `timeout 420`, so that it ends
 inside the 25 minutes of the one apply. The job of the real project runs its
-sessions under `timeout 4200`. These limits are set from the durations of the
+sessions under `timeout 5100`. These limits are set from the durations of the
 runs (docs/development/TESTING.md, "Continuous integration"): a step that
 reaches its limit fails, as a case that reaches its own does, and loses the
 report of the sessions after it, which a run of one file gives again. A retry
@@ -4123,7 +4140,8 @@ own, so that the sessions of the views read several states at once on the one
 cluster and the one app; the session of the fixtures opens the states that
 `TEST_FIXTURE_STATE` names. Vitest runs the files one at a time
 (`fileParallelism: false`), in no set order but for the session of the overview,
-first, and, in the real tier, the session of the Machines, last
+first, and, in the real tier, those of the IP addresses, of the health checks,
+of the MachineDeployments, of the MachinePools and of the Machines, last
 (`test/session-order.test.ts`), and none depends on another having
 run. The session of the fixtures changes nothing on the cluster: it checks that
 the namespace of its state is there, connects the cluster, and opens the list of
@@ -4360,6 +4378,8 @@ and the session of the Machines on the real project
 deletes a worker of `freelens-capi-md`, which its MachineDeployment replaces;
 that of the health checks on the real project makes and deletes a
 MachineDrainRule, and has a worker of `freelens-capi-md` remediated;
+that of the IP addresses on the real project makes and deletes a pool, two claims
+and two ExtensionConfigs, in a namespace of its own that holds no Cluster;
 the session of the MachineDeployments and of the MachineSets makes and deletes a
 MachineDeployment in a namespace of its own, and that of the MachineDeployments
 on the real project starts a rollout of the one of `freelens-capi-md` and waits

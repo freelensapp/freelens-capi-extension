@@ -5301,7 +5301,8 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     kind with no namespace: its `details` is a name alone.
   - The page of the runtime extensions is not among the places opened on every state, since the filter does not narrow
     it: its entry opens it once, with the seven objects of the fixtures. Its Empty state, and that of the page of the IP
-    addresses with no IPAM provider, are read on the demo cluster.
+    addresses with no claim, are read on the demo cluster, which runs an IPAM provider since the sixth pull request of
+    SPEC-0015 (P16), and has neither object.
   - The references of the words `ip-address` and `runtime-extension` are followed from details over a page with no filter
     by Cluster (SPEC-0015, "Notes and deviations").
   - The places of the walk on the demo cluster, twenty-eight with 77 entries, share 1600 seconds, no longer 1500, by the

@@ -15,7 +15,8 @@
 // workload cluster that the scripts do not reach, the states of a ClusterClass and of a managed topology of SPEC-0012,
 // P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps, the bootstrap
 // configurations of SPEC-0014, with a marked text in each place that no view may show, and, from the contract and the
-// types alone, the claims and the addresses of SPEC-0015, P15, since the test environment runs no IPAM provider.
+// types alone, the claims and the addresses of SPEC-0015, P15, whose conditions the IPAM provider of the real project
+// never writes.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -1408,7 +1409,7 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     namespace: "freelens-capi-no-status",
     title: "Objects with no status",
     source: "dry run",
-    how: `One object of each kind of the fixtures, two of DevMachineTemplate and of KubeadmConfig, as a user writes it, before any controller reconciles it, so with no status: the scripts send them to the real project in a server-side dry run of their creation, which its webhooks default and validate and which stores nothing, and keep what the API server answers. They make one Cluster without a topology, whose parts name each other, and a ClusterClass, and their IPAddressClaim names that Cluster in \`spec.clusterName\`, as a user writes a claim of a Cluster. No ExtensionConfig is among them: the real project of the test environment runs without the feature RuntimeSDK, without which its webhook refuses one.`,
+    how: `One object of each kind of the fixtures, two of DevMachineTemplate and of KubeadmConfig, as a user writes it, before any controller reconciles it, so with no status: the scripts send them to the real project in a server-side dry run of their creation, which its webhooks default and validate and which stores nothing, and keep what the API server answers. They make one Cluster without a topology, whose parts name each other, and a ClusterClass, and their IPAddressClaim names that Cluster in \`spec.clusterName\`, as a user writes a claim of a Cluster. No ExtensionConfig is among them: its kind has no namespace, and those of the fixtures are in \`integration/fixtures/extension-configs.yaml\`.`,
     capture: async (project, namespace) => {
       project.kubectl(["create", "namespace", namespace]);
 
@@ -1438,12 +1439,13 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 // scripts reach no workload cluster (SPEC-0011, P16), the states of a MachineHealthCheck and of a MachineDrainRule,
 // with the Machines that they need, whose Nodes the scripts do not reach either (SPEC-0013, P14), the states of a
 // ClusterClass and of a managed topology (SPEC-0012, P15), some of which take a runtime extension, an old version of a
-// template or an upgrade of two steps, and the claims, the addresses and the pools of an IPAM provider, of which the
-// test environment runs none, with the two ClusterClasses whose upgrade plan names a handler of an ExtensionConfig, the
-// objects without a namespace that go with that state (SPEC-0015, P15; `EXTENSION_CONFIGS_FILE`). The Cluster of `topology-shared-class` names a class of
-// `topology-states`, and its own set holds none. The last one is of the KubeadmConfigs (SPEC-0014, "The fixtures"), two
-// that failed, one that waits and one that is ready: no capture leaves a file that cannot be prepared beside
-// certificates that cannot be read, nor writes the marked texts of its canary.
+// template or an upgrade of two steps, and the claims, the addresses and the pools of an IPAM provider, with conditions
+// that the one of the real project never writes, with the two ClusterClasses whose upgrade plan names a handler of an
+// ExtensionConfig, the objects without a namespace that go with that state (SPEC-0015, P15; `EXTENSION_CONFIGS_FILE`).
+// The Cluster of `topology-shared-class` names a class of `topology-states`, and its own set holds none. The last one is
+// of the KubeadmConfigs (SPEC-0014, "The fixtures"), two that failed, one that waits and one that is ready: no capture
+// leaves a file that cannot be prepared beside certificates that cannot be read, nor writes the marked texts of its
+// canary.
 export const HAND_WRITTEN_STATES: readonly string[] = [
   "machine-pool-without-machines",
   "machine-pool-states",

@@ -5,9 +5,9 @@ them in an upgrade of two steps, from `v1.35.2` through `v1.36.4` to `v1.37.0`
 (SPEC-0012, P15). Its control plane has taken the first step and waits for the
 workers to take it: a MachineDeployment and a MachinePool are taking it, and a
 second MachineDeployment defers it. This set is written by hand, and is no
-capture: the real project of the test environment runs without the feature
-`RuntimeSDK`, and the workers of an upgrade of two minors take the version
-between only where an extension plans it for them (SPEC-0012, fact 13).
+capture: the workers of an upgrade of two minors take the version between only
+where an extension plans it for them (SPEC-0012, fact 13), and no class that the
+captures use names an extension.
 
 Each status is the one that the controllers of Cluster API `v1.14.4` write for
 the state, each condition with its type, status, reason and message as their

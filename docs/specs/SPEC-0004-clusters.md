@@ -3612,3 +3612,11 @@ a view that names one of them or, from this pull request on,
 everywhere, that module included, and a denylist fails on it when its code names
 a member that holds a text (SPEC-0014, P10, "Safety", 2). The reads of the views
 do not change.
+
+Amended by SPEC-0015, P16, with its sixth pull request, on 2026-12-28, for P33:
+the job of the real project of `test-environment.yaml` has 135 minutes, no
+longer 120, and its step of the sessions in Freelens 85, no longer 70. The
+session of the IP addresses and of the runtime extensions can add 11 minutes at
+worst to the 65.9 counted before it, and took 41 seconds in CI on that day; the
+job holds the 85, the 15 of the tests of the real tier and 35 for the rest
+(SPEC-0015, "Notes and deviations"; TESTING.md, "The workflows").

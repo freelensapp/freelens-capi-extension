@@ -37,6 +37,7 @@ import {
 import {
   applyExtensionConfigs,
   applyObjects,
+  assertRealProject,
   CAPTURE_LEAVES_OUT,
   COMMAND_NAMES,
   CommandFailure,
@@ -45,6 +46,7 @@ import {
   completed,
   DOWN_WORKLOADS,
   IDENTITY_NAMESPACE,
+  initArguments,
   KAMAJI_WORKLOADS,
   kamajiProvidersAgainstPins,
   namespaceReader,
@@ -53,9 +55,11 @@ import {
   parseCommand,
   providerDeployments,
   providersAgainstPins,
+  realProjectInits,
   removeCapture,
   removeExtensionConfigs,
   removeObjects,
+  runtimeSdkProblem,
   TargetRefusal,
   TIER_RESOURCES,
   TIERS,
@@ -155,7 +159,9 @@ import {
   metallbPool,
   objectsWithoutStatus,
   poolAddress,
+  realProjectProviders,
   relabeledDefinitions,
+  repositoryFiles,
   rolloutStatesDeployments,
   S7,
   s7Clusters,
@@ -230,6 +236,7 @@ import type {
   DefinitionsSession,
   DownOperations,
   InventoryProvider,
+  ProviderDeployment,
   Tier,
   Workload,
 } from "../e2e/scripts/commands.mts";
@@ -579,8 +586,50 @@ describe("the pins", () => {
       },
       /misses metallb/,
     ],
+    // The IPAM provider and the runtime extension of the real project (SPEC-0015, P16), refused as the others.
+    [
+      "the pins without the IPAM provider",
+      (pins: Record<string, any>) => {
+        delete pins.ipamProvider;
+      },
+      /misses ipamProvider/,
+    ],
+    [
+      "an IPAM provider with the depName of another project",
+      (pins: Record<string, any>) => {
+        pins.ipamProvider.depName = "kubernetes-sigs/cluster-api";
+      },
+      /ipamProvider\.depName is not kubernetes-sigs\/cluster-api-ipam-provider-in-cluster/,
+    ],
+    [
+      "an asset of the IPAM provider that the scripts do not download",
+      (pins: Record<string, any>) => {
+        pins.ipamProvider.assets["cluster-template.yaml"] = pins.ipamProvider.assets["metadata.yaml"];
+      },
+      /ipamProvider\.assets has cluster-template\.yaml, which the scripts do not know/,
+    ],
+    [
+      "the assets of Cluster API without the test extension",
+      (pins: Record<string, any>) => {
+        delete pins.clusterApi.assets["runtime-extension-components-development.yaml"];
+      },
+      /clusterApi\.assets misses runtime-extension-components-development\.yaml/,
+    ],
   ])("refuses %s", (_case, change, error) => {
     expect(() => parsePins(changedPins(change))).toThrow(error);
+  });
+
+  it("gives every release on GitHub that Renovate follows the rule that asks its digests in the same pull request", () => {
+    const { packageRules } = JSON.parse(readFileSync(join(root, ".renovaterc.json"), "utf8")) as {
+      packageRules: { matchFileNames?: string[]; matchDepNames?: string[]; prBodyNotes?: string[] }[];
+    };
+    const rules = packageRules.filter((rule) => rule.matchFileNames?.includes(PINS_FILE) && rule.prBodyNotes);
+    const followed = (Object.values(JSON.parse(pinsText)) as { datasource?: string; depName?: string }[])
+      .filter((pin) => pin.datasource === "github-releases")
+      .map((pin) => pin.depName);
+
+    expect(followed).toContain("kubernetes-sigs/cluster-api-ipam-provider-in-cluster");
+    expect(rules.map((rule) => [...(rule.matchDepNames ?? [])].sort())).toEqual([[...followed].sort()]);
   });
 
   it("refuses a file that is not JSON", () => {
@@ -1050,6 +1099,7 @@ describe("the downloads", () => {
         ...Object.values(pins.clusterApi.sources),
         ...Object.values(pins.clusterApiOperator.assets),
         ...Object.values(pins.certManager.assets),
+        ...Object.values(pins.ipamProvider.assets),
         pins.sveltos.extension.sha256,
         pins.sveltos.chart.sha256,
         pins.kamajiExtension.sha256,
@@ -1062,9 +1112,33 @@ describe("the downloads", () => {
     );
     for (const file of files) {
       expect(file.url).toMatch(
-        /^https:\/\/(github\.com\/(kubernetes-sigs\/cluster-api|kubernetes-sigs\/cluster-api-operator|cert-manager\/cert-manager|projectsveltos\/helm-charts|clastix\/cluster-api-control-plane-provider-kamaji)\/releases\/download\/|raw\.githubusercontent\.com\/(kubernetes-sigs\/cluster-api|clastix\/kamaji)\/[0-9a-f]{40}\/|raw\.githubusercontent\.com\/metallb\/metallb\/v\d+\.\d+\.\d+\/|registry\.npmjs\.org\/@freelensapp\/(sveltos|kamaji)-extension\/-\/|clastix\.github\.io\/charts\/kamaji-etcd-|get\.helm\.sh\/helm-v\d+\.\d+\.\d+-linux-amd64\.tar\.gz$)/,
+        /^https:\/\/(github\.com\/(kubernetes-sigs\/cluster-api|kubernetes-sigs\/cluster-api-operator|kubernetes-sigs\/cluster-api-ipam-provider-in-cluster|cert-manager\/cert-manager|projectsveltos\/helm-charts|clastix\/cluster-api-control-plane-provider-kamaji)\/releases\/download\/|raw\.githubusercontent\.com\/(kubernetes-sigs\/cluster-api|clastix\/kamaji)\/[0-9a-f]{40}\/|raw\.githubusercontent\.com\/metallb\/metallb\/v\d+\.\d+\.\d+\/|registry\.npmjs\.org\/@freelensapp\/(sveltos|kamaji)-extension\/-\/|clastix\.github\.io\/charts\/kamaji-etcd-|get\.helm\.sh\/helm-v\d+\.\d+\.\d+-linux-amd64\.tar\.gz$)/,
       );
     }
+  });
+
+  it("takes the IPAM provider from its own release and the test extension from that of Cluster API, at the versions of the pins (SPEC-0015, P16)", () => {
+    const { pins } = readPins(root);
+    const { version: ipam } = pins.ipamProvider;
+    const { version: clusterApi } = pins.clusterApi;
+    const files = everyPinnedFile(pins, "/cache");
+    const folder = "https://github.com/kubernetes-sigs/cluster-api-ipam-provider-in-cluster/releases/download";
+
+    for (const name of ["ipam-components.yaml", "metadata.yaml"] as const) {
+      expect(files).toContainEqual({
+        name: `${name} of the IPAM provider in-cluster ${ipam}`,
+        url: `${folder}/${ipam}/${name}`,
+        file: `/cache/cluster-api-ipam-provider-in-cluster/${ipam}/${name}`,
+        digest: pins.ipamProvider.assets[name],
+        executable: false,
+      });
+    }
+
+    const extension = "runtime-extension-components-development.yaml";
+
+    expect(files.find((file) => file.digest === pins.clusterApi.assets[extension])?.url).toBe(
+      `https://github.com/kubernetes-sigs/cluster-api/releases/download/${clusterApi}/${extension}`,
+    );
   });
 
   it("takes the package of the Sveltos extension from the npm registry, and the chart of Sveltos from its release, at the versions of the pins (SPEC-0004, P29)", () => {
@@ -1689,27 +1763,258 @@ describe("the providers of the real project", () => {
     providerName,
     version,
   });
+  // The release of Cluster API and that of the IPAM provider, two projects (SPEC-0015, P16).
+  const versions = { clusterApi: "v1.14.4", ipam: "v1.1.1" };
   const atThePins = [
-    provider("CoreProvider", "cluster-api", "v1.14.4"),
-    provider("BootstrapProvider", "kubeadm", "v1.14.4"),
-    provider("ControlPlaneProvider", "kubeadm", "v1.14.4"),
-    provider("InfrastructureProvider", "docker", "v1.14.4"),
+    provider("CoreProvider", "cluster-api", versions.clusterApi),
+    provider("BootstrapProvider", "kubeadm", versions.clusterApi),
+    provider("ControlPlaneProvider", "kubeadm", versions.clusterApi),
+    provider("InfrastructureProvider", "docker", versions.clusterApi),
+    provider("IPAMProvider", "in-cluster", versions.ipam),
+    provider("RuntimeExtensionProvider", "test-extension", versions.clusterApi),
+  ];
+  const but = (type: string, ...others: InventoryProvider[]) => [
+    ...atThePins.filter((item) => item.type !== type),
+    ...others,
   ];
 
-  it("finds the providers of the pins that the inventory lacks, and those of another release", () => {
-    expect(providersAgainstPins(atThePins, "v1.14.4")).toEqual({ missing: [], other: [] });
-    expect(providersAgainstPins(atThePins.slice(1), "v1.14.4").missing.map((item) => item.type)).toEqual([
+  it("finds the providers of the pins that the inventory lacks, those of another release and one more (SPEC-0015, P16)", () => {
+    expect(providersAgainstPins(atThePins, versions)).toEqual({ missing: [], other: [] });
+    expect(providersAgainstPins([], versions).missing.map((item) => [item.type, item.name, item.version])).toEqual(
+      atThePins.map((item) => [item.type, item.providerName, item.version]),
+    );
+    expect(providersAgainstPins(but("CoreProvider"), versions).missing.map((item) => item.type)).toEqual([
       "CoreProvider",
     ]);
     expect(
       providersAgainstPins(
-        [...atThePins.slice(0, 3), provider("InfrastructureProvider", "docker", "v1.14.3")],
-        "v1.14.4",
+        but("InfrastructureProvider", provider("InfrastructureProvider", "docker", "v1.14.3")),
+        versions,
       ),
     ).toEqual({
       missing: [],
       other: ["InfrastructureProvider docker is installed at v1.14.3, and the pins say v1.14.4"],
     });
+    expect(
+      providersAgainstPins([...atThePins, provider("AddonProvider", "helm", versions.clusterApi)], versions),
+    ).toEqual({
+      missing: [],
+      other: ["AddonProvider helm is installed, and the real project runs no such provider"],
+    });
+  });
+
+  it("asks the IPAM provider and the runtime extension, each at the release of its own project (SPEC-0015, P16)", () => {
+    expect(providersAgainstPins(but("IPAMProvider"), versions)).toEqual({
+      missing: [{ type: "IPAMProvider", name: "in-cluster", version: "v1.1.1" }],
+      other: [],
+    });
+    expect(providersAgainstPins(but("RuntimeExtensionProvider"), versions)).toEqual({
+      missing: [{ type: "RuntimeExtensionProvider", name: "test-extension", version: "v1.14.4" }],
+      other: [],
+    });
+    expect(
+      providersAgainstPins(but("IPAMProvider", provider("IPAMProvider", "in-cluster", versions.clusterApi)), versions)
+        .other,
+    ).toEqual(["IPAMProvider in-cluster is installed at v1.14.4, and the pins say v1.1.1"]);
+    expect(
+      providersAgainstPins(
+        but("RuntimeExtensionProvider", provider("RuntimeExtensionProvider", "test-extension", versions.ipam)),
+        versions,
+      ).other,
+    ).toEqual(["RuntimeExtensionProvider test-extension is installed at v1.1.1, and the pins say v1.14.4"]);
+  });
+
+  it("gives clusterctl each provider that is missing with the option of its type and its own release (SPEC-0015, P16)", () => {
+    const wait = ["--wait-providers", "--wait-provider-timeout", "900"];
+
+    expect(initArguments(providersAgainstPins([], versions).missing)).toEqual([
+      "init",
+      ...["--core", "cluster-api:v1.14.4"],
+      ...["--bootstrap", "kubeadm:v1.14.4"],
+      ...["--control-plane", "kubeadm:v1.14.4"],
+      ...["--infrastructure", "docker:v1.14.4"],
+      ...["--ipam", "in-cluster:v1.1.1"],
+      ...["--runtime-extension", "test-extension:v1.14.4"],
+      ...wait,
+    ]);
+    expect(initArguments(providersAgainstPins(but("IPAMProvider"), versions).missing)).toEqual([
+      "init",
+      ...["--ipam", "in-cluster:v1.1.1"],
+      ...wait,
+    ]);
+  });
+
+  it("installs the two from the local repository, each under the label that clusterctl gives it and at its own release (SPEC-0015, P16)", () => {
+    const configuration = (ipam?: string) =>
+      JSON.parse(
+        clusterctlConfiguration("/repository", "/overrides", {
+          clusterApi: versions.clusterApi,
+          certManager: "v1.21.3",
+          ...(ipam ? { ipam } : {}),
+        }),
+      ).providers as { name: string; type: string; url: string }[];
+    const four = configuration();
+
+    expect(four.map(({ type, name }) => `${type} ${name}`)).toEqual([
+      "CoreProvider cluster-api",
+      "BootstrapProvider kubeadm",
+      "ControlPlaneProvider kubeadm",
+      "InfrastructureProvider docker",
+    ]);
+    expect(configuration(versions.ipam)).toEqual([
+      ...four,
+      {
+        name: "in-cluster",
+        type: "IPAMProvider",
+        url: "/repository/ipam-in-cluster/v1.1.1/ipam-components.yaml",
+      },
+      {
+        name: "test-extension",
+        type: "RuntimeExtensionProvider",
+        url: "/repository/runtime-extension-test-extension/v1.14.4/runtime-extension-components-development.yaml",
+      },
+    ]);
+    expect(realProjectProviders(versions).map(({ label }) => label)).toEqual([
+      "cluster-api",
+      "bootstrap-kubeadm",
+      "control-plane-kubeadm",
+      "infrastructure-docker",
+      "ipam-in-cluster",
+      "runtime-extension-test-extension",
+    ]);
+  });
+
+  // A Deployment as clusterctl installs it, its gates in one argument beside the others.
+  const deployment = (label: string, gates?: string): ProviderDeployment => ({
+    metadata: { labels: { "cluster.x-k8s.io/provider": label } },
+    spec: {
+      template: {
+        spec: { containers: [{ args: ["--leader-elect", ...(gates ? [`--feature-gates=${gates}`] : [])] }] },
+      },
+    },
+  });
+  const refused = /does not run with the gate RuntimeSDK.*: take the environment down, and bring it up again$/;
+  const withGate = () => [deployment("cluster-api", "ClusterTopology=true,RuntimeSDK=true")];
+  const withoutGate = () => [deployment("cluster-api", "ClusterTopology=true,RuntimeSDK=false")];
+
+  it("installs the four with the variable of the gate RuntimeSDK, then the IPAM provider and the runtime extension by an init of their own, each only when it is missing (SPEC-0015, P16)", () => {
+    const typesOf = (inits: ReturnType<typeof realProjectInits>) => ({
+      core: inits.core?.providers.map((item) => item.type),
+      last: inits.last?.providers.map((item) => item.type),
+    });
+    const four = ["CoreProvider", "BootstrapProvider", "ControlPlaneProvider", "InfrastructureProvider"];
+    const two = ["IPAMProvider", "RuntimeExtensionProvider"];
+    // Before the core is installed there is no Deployment to read.
+    const first = realProjectInits([], versions, () => {
+      throw new Error("The Deployments were read before the core is installed");
+    });
+
+    expect(typesOf(first)).toEqual({ core: four, last: two });
+    expect(first.core?.variables).toEqual({ EXP_RUNTIME_SDK: "true" });
+    expect(typesOf(realProjectInits(atThePins, versions, withGate))).toEqual({ core: undefined, last: undefined });
+    expect(typesOf(realProjectInits(but("IPAMProvider"), versions, withGate))).toEqual({
+      core: undefined,
+      last: ["IPAMProvider"],
+    });
+    expect(typesOf(realProjectInits(but("InfrastructureProvider"), versions, withGate))).toEqual({
+      core: ["InfrastructureProvider"],
+      last: undefined,
+    });
+  });
+
+  it("adds nothing to a real project whose core was installed without the gate, or that runs a provider at another release (SPEC-0015, P16)", () => {
+    // A real project of before the two: `up` would add them to a core that reads no ExtensionConfig.
+    const before = atThePins.slice(0, 4);
+
+    expect(() => realProjectInits(before, versions, withoutGate)).toThrow(refused);
+    expect(typeof realProjectInits(before, versions, withGate).last).toBe("object");
+    expect(() =>
+      realProjectInits(but("IPAMProvider", provider("IPAMProvider", "in-cluster", "v1.0.0")), versions, withGate),
+    ).toThrow(/^IPAMProvider in-cluster is installed at v1\.0\.0, .*: take the environment down first$/);
+  });
+
+  it("refuses for the captures, the upgrade and the sessions a real project without the gate, then one that lacks a provider, then one with another (SPEC-0015, P16)", () => {
+    expect(() => assertRealProject(atThePins, versions, withGate)).not.toThrow();
+    // It lacks the two providers as well: `up`, which the other message names, would refuse it.
+    expect(() => assertRealProject(atThePins.slice(0, 4), versions, withoutGate)).toThrow(refused);
+    expect(() => assertRealProject(but("IPAMProvider"), versions, withGate)).toThrow(
+      "The cluster of the real project lacks IPAMProvider in-cluster: run pnpm e2e:cluster:up first",
+    );
+    expect(() =>
+      assertRealProject([...atThePins, provider("AddonProvider", "helm", "v1.0.0")], versions, withGate),
+    ).toThrow(/^AddonProvider helm is installed, .*: take the environment down, and bring it up again$/);
+  });
+
+  it("writes in the local repository every file that the configuration of clusterctl names, with the metadata of its own release beside it (SPEC-0015, P16; SPEC-0028, P3)", () => {
+    const certManager = "v1.21.3";
+    const kamaji = "v0.99.0";
+
+    for (const own of [{ ipam: versions.ipam }, { kamaji }]) {
+      const given = { clusterApi: versions.clusterApi, certManager, ...own };
+      const written = repositoryFiles(given).map(({ folder, file, release }) => [`/${folder}/${file}`, release]);
+      const releases = Object.fromEntries(written) as Record<string, string>;
+      const configuration = JSON.parse(clusterctlConfiguration("", "/overrides", given)) as {
+        providers: { type: string; name: string; url: string }[];
+        "cert-manager": { url: string };
+      };
+      const named = configuration.providers.map(({ type, name, url }) => [
+        `${type} ${name}`,
+        releases[url],
+        releases[url.replace(/[^/]+$/, "metadata.yaml")],
+      ]);
+
+      expect(releases[configuration["cert-manager"].url]).toBe("certManager");
+      expect(named).toEqual([
+        ["CoreProvider cluster-api", "clusterApi", "clusterApi"],
+        ["BootstrapProvider kubeadm", "clusterApi", "clusterApi"],
+        ["ControlPlaneProvider kubeadm", "clusterApi", "clusterApi"],
+        ["InfrastructureProvider docker", "clusterApi", "clusterApi"],
+        ...("ipam" in own
+          ? [
+              ["IPAMProvider in-cluster", "ipam", "ipam"],
+              ["RuntimeExtensionProvider test-extension", "clusterApi", "clusterApi"],
+            ]
+          : [["ControlPlaneProvider kamaji", "kamaji", "kamaji"]]),
+      ]);
+      // No file twice, and beside those that the configuration names only the three templates that `up` generates from.
+      expect(new Set(written.map(([path]) => path)).size).toBe(written.length);
+      expect(
+        written
+          .map(([path]) => path)
+          .filter(
+            (path) =>
+              !path.endsWith("/metadata.yaml") &&
+              path !== configuration["cert-manager"].url &&
+              !configuration.providers.some(({ url }) => url === path),
+          ),
+      ).toEqual(
+        [
+          "cluster-template-development.yaml",
+          "cluster-template-development-mp.yaml",
+          "clusterclass-quick-start.yaml",
+        ].map((file) => `/infrastructure-docker/${versions.clusterApi}/${file}`),
+      );
+    }
+  });
+
+  it("refuses a real project whose core manager runs without the gate RuntimeSDK (SPEC-0015, P16)", () => {
+    expect(
+      runtimeSdkProblem([
+        deployment("bootstrap-kubeadm", "MachinePool=true"),
+        deployment("cluster-api", "ClusterTopology=true,RuntimeSDK=true,InPlaceUpdates=false"),
+      ]),
+    ).toBeUndefined();
+    expect(runtimeSdkProblem([deployment("cluster-api", "ClusterTopology=true,RuntimeSDK=false")])).toMatch(refused);
+    expect(runtimeSdkProblem([deployment("cluster-api", "ClusterTopology=true")])).toMatch(refused);
+    expect(runtimeSdkProblem([deployment("cluster-api")])).toMatch(refused);
+    // The gate of another provider is not that of the core.
+    expect(
+      runtimeSdkProblem([
+        deployment("cluster-api", "RuntimeSDK=false"),
+        deployment("runtime-extension-test-extension", "RuntimeSDK=true"),
+      ]),
+    ).toMatch(refused);
+    expect(runtimeSdkProblem([])).toMatch(refused);
   });
 });
 

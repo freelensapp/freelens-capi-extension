@@ -2600,7 +2600,8 @@ second, and reads `src/common/parsers/` too.
   (core/config/crd/bases/runtime.cluster.x-k8s.io_extensionconfigs.yaml:19),
   while the fixture sets hold only kinds with a namespace
   (e2e/scripts/fixtures.mts:28-30), and which its webhook refuses while the
-  feature RuntimeSDK is off, as it is on the real project of the tier
+  feature RuntimeSDK is off, as it was on the real project of the tier until
+  the sixth pull request of SPEC-0015 (P16), on 2026-12-28
   (core/webhooks/admission/extensionconfig.go:81-88): turning the feature on
   would not be enough. Nor does a set hold a lifecycle hook that holds a Cluster
   (P18), which needs that feature and a runtime extension: the stage

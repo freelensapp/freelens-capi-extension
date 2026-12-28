@@ -43,9 +43,9 @@ const pausedByAnnotation = { "cluster.x-k8s.io/paused": "false" };
 // The Cluster of healthy paused by its field, as `clusterctl move` pauses one, with no condition written yet.
 const pausedCluster = withSpec(healthy.cluster, { paused: true });
 
-// An ExtensionConfig and an IPAddressClaim with a status, written from the schemas of the release, since the
-// fixtures have none: the test environment runs without RuntimeSDK, and with no IPAM provider (SPEC-0002). The claim
-// of the fixtures names no Cluster; this one names the Cluster of healthy.
+// An ExtensionConfig and an IPAddressClaim with a status, written from the schemas of the release, since no captured set
+// has one: the kind of the first has no namespace, and no capture makes a claim that a provider answers (SPEC-0002).
+// This claim names the Cluster of healthy.
 const extensionConfig = {
   apiVersion: "runtime.cluster.x-k8s.io/v1beta2",
   kind: "ExtensionConfig",

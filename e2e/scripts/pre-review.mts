@@ -33,7 +33,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { openDefinitions, openRealProject } from "./commands.mts";
-import { PROVIDERS } from "./manifests.mts";
+import { realProjectProviders } from "./manifests.mts";
 import { readPins } from "./pins.mts";
 import {
   ArgumentRefusal,
@@ -842,6 +842,7 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
 // Writes the report of the folders of a run, prints its path and its first lines, and gives the exit of the run (P14,
 // P16).
 function report(folders: readonly string[], run: ReportRun & { readonly output: string }): number {
+  const { pins } = readPins(ROOT);
   const written = reportOfRun(folders, run, {
     commit: git(["rev-parse", "HEAD"]),
     version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
@@ -850,8 +851,10 @@ function report(folders: readonly string[], run: ReportRun & { readonly output: 
     paths: MACHINE,
     // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).
     clusterApi: {
-      version: readPins(ROOT).pins.clusterApi.version,
-      providers: PROVIDERS.map((provider) => provider.label),
+      version: pins.clusterApi.version,
+      providers: realProjectProviders({ clusterApi: pins.clusterApi.version, ipam: pins.ipamProvider.version }).map(
+        (provider) => provider.label,
+      ),
     },
   });
 

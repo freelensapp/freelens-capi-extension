@@ -942,6 +942,17 @@ and not by the maintainer:
 - **The seconds of the walk** for the two places on the cluster of the
   definitions, 6.9 an entry of the page and 3.4 one of the details, are
   estimates, until a full run in CI measures them.
+- **The metrics of the host on the demo cluster.** The first run of the walk
+  there with an entry for the details of a provider (run 52288125458, on
+  2026-12-28) failed at its reference to the Deployment
+  `capd-controller-manager`. The details of a Deployment in the host ask for the
+  metrics of its pods
+  (freelens:packages/core/src/renderer/components/workloads-pods/pod-details-list.tsx:60),
+  the project has no metrics server, and the walk took the 404 of the API server
+  for an object that is not there and for an error of the app. It now leaves out
+  that 404, of a GET of the group `metrics.k8s.io` from the frame of that
+  cluster, and no other. Corrected with the last pull request of SPEC-0015, under
+  the delegation for M2.
 
 With this pull request a session opens the list, the cells Activity, Condition
 and Status, the cut of an address and the sections Install and upgrade and
@@ -951,3 +962,12 @@ tests: the statuses are those that the session writes, from the sources of the
 operator. Not checked when this was written: any of it in Freelens, since the
 sessions had not run yet; the widths of the tables of the details; and what the
 section "By hand" of "In Freelens" asks.
+
+Amended by SPEC-0015, P16, with its sixth pull request, on 2026-12-28, for "In
+Freelens", on the real project: `clusterctl` installs two providers more there,
+`ipam-in-cluster` and `runtime-extension-test-extension`, of the types
+IPAMProvider and RuntimeExtensionProvider, so the page lists six, each compared
+with `clusterctl upgrade plan` as before. The two pages of SPEC-0015, which the
+session opens before its last check, are Empty still: installing the two makes no
+claim and no ExtensionConfig, and the session that makes some runs after this one
+and removes them.

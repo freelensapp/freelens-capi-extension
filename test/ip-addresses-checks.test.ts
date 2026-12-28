@@ -215,6 +215,9 @@ describe("the requests of the session", () => {
     get("/api-kube/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs"),
     // The pools are read at the version of their definition, and the discovery of a version names no kind.
     get("/api-kube/apis/ipam.test-environment.freelens.app/v1alpha1/namespaces/a/addresspools"),
+    // Those of a provider whose kinds are in the group of the claims, as on the real project.
+    get("/api-kube/apis/ipam.cluster.x-k8s.io/v1alpha2/namespaces/a/inclusterippools?watch=1"),
+    get("/api-kube/apis/ipam.cluster.x-k8s.io/v1alpha2/namespaces/a/inclusterippools/b"),
     get("/api-kube/apis/ipam.cluster.x-k8s.io/v1beta1"),
     get("/api-kube/api/v1/namespaces"),
     get("/api/metrics", "POST"),
@@ -235,6 +238,14 @@ describe("the requests of the session", () => {
     [
       "The frame asked for a kind at a version that no view reads",
       get("/api-kube/apis/ipam.cluster.x-k8s.io/v1beta1/ipaddresses"),
+    ],
+    [
+      "The frame asked for a kind at a version that no view reads",
+      get("/api-kube/apis/ipam.cluster.x-k8s.io/v1alpha1/namespaces/a/ipaddressclaims/b"),
+    ],
+    [
+      "The frame asked for a kind at a version that no view reads",
+      get("/api-kube/apis/ipam.cluster.x-k8s.io/v1alpha1/ipaddresses"),
     ],
     [
       "The frame asked for a kind at a version that no view reads",

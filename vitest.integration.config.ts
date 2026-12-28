@@ -5,7 +5,8 @@ import type { TestSpecification } from "vitest/node";
 
 // The sessions of the real tier, which run on the cluster of the real project, in its job of test-environment.yaml,
 // through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration"), in the
-// order that Vitest gives them but for the four that write a state of the project, which run last (`realProjectOrder`).
+// order that Vitest gives them but for the one that makes the objects of the IP addresses and of the runtime extensions and
+// the four that write a state of the project, which run last (`realProjectOrder`).
 export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
@@ -30,7 +31,15 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/machine-health-checks-real.tests.ts",
   // The providers that `clusterctl` installs on the real project (SPEC-0016, "In Freelens").
   "integration/__tests__/providers-real.tests.ts",
+  // The IP addresses that the IPAM provider of the real project gives, and its runtime extension (SPEC-0015, P16).
+  "integration/__tests__/ip-addresses-real.tests.ts",
 ];
+
+// The session of the real tier that runs after all but the last four (`LAST_BUT_THREE_REAL_PROJECT_SESSION`): the one that
+// makes a pool, two claims and two ExtensionConfigs in a namespace of its own, and removes them. The sessions of the
+// providers and of the walk ask that the project has none, and an end of this one that failed must not reach them; it
+// touches no Cluster, so it runs before those that write one (SPEC-0015, P16).
+export const LAST_BUT_FOUR_REAL_PROJECT_SESSION = "ip-addresses-real.tests.ts";
 
 // The session of the real tier that runs after all but the last three (`LAST_BUT_TWO_REAL_PROJECT_SESSION`): the one that
 // asks for the remediation of a worker of the real project, which its MachineSet replaces (SPEC-0013, "With the real
@@ -65,11 +74,12 @@ export function withSessionAt<File extends { readonly moduleId: string }>(
   return end === "first" ? [...files.filter(named), ...others] : [...others, ...files.filter(named)];
 }
 
-// The sessions of the real tier in the order in which they run: those that write a state of the real project last, that
-// of the health checks, that of the MachineDeployments, that of the MachinePools and then that of the Machines, the
-// others in the order given.
+// The sessions of the real tier in the order in which they run: that of the IP addresses and of the runtime extensions,
+// then those that write a state of the real project, last, that of the health checks, that of the MachineDeployments, that
+// of the MachinePools and then that of the Machines, the others in the order given.
 export function realProjectOrder<File extends { readonly moduleId: string }>(files: readonly File[]): File[] {
   return [
+    LAST_BUT_FOUR_REAL_PROJECT_SESSION,
     LAST_BUT_THREE_REAL_PROJECT_SESSION,
     LAST_BUT_TWO_REAL_PROJECT_SESSION,
     LAST_BUT_ONE_REAL_PROJECT_SESSION,

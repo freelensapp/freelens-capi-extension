@@ -424,7 +424,8 @@ fixtures, and the jobs of CI of the two tiers.
   least, within a second of the creation of most kinds. No ExtensionConfig is
   among them: the real project runs without the feature RuntimeSDK, as the
   quick start of the book does, and the webhook of ExtensionConfig refuses one
-  then (core/webhooks/admission/extensionconfig.go:81-87). The Docker kinds of
+  then (core/webhooks/admission/extensionconfig.go:81-87; amended on 2026-12-28,
+  below). The Docker kinds of
   the development provider, which no template of the release uses and no set
   holds, are no kinds of the fixtures (amended on 2026-12-26, below). No kind of
   the Cluster API Operator has a fixture: the real project does not run the
@@ -905,3 +906,26 @@ fixtures, and the jobs of CI of the two tiers.
   namespace of that state and the ExtensionConfigs of the fixtures, creates them
   again, and leaves every other state as it is, with its times (TESTING.md, "The
   session of the IP addresses and of the runtime extensions").
+- Amended by SPEC-0015, P16, with its sixth pull request, on 2026-12-28, as its
+  "Changes to the approved specs" says:
+  - `pnpm e2e:cluster:up` installs, after the four providers, the IPAM provider
+    `in-cluster` and the runtime extension `test-extension` of Cluster API, with a
+    second `clusterctl init` from the local repository of checked files, as
+    SPEC-0028, P3 installs that of Kamaji, and waits for the Deployments of both.
+  - The core of the real project runs with the gate `RuntimeSDK` on:
+    `EXP_RUNTIME_SDK` is among the variables that the scripts give clusterctl for
+    it. `InPlaceUpdates` stays off, and so does `RuntimeSDK` on the cluster of the
+    captures of Kamaji. The entry above that says that the real project runs
+    without it, and refuses an ExtensionConfig, holds no more; no capture has one
+    still, and `no-status` leaves the kind out, since it has no namespace.
+  - A real project whose core runs without the gate is refused by `up`, by the
+    captures, by the upgrade and by the sessions, which say to take the
+    environment down and to bring it up again: `clusterctl init` does not change a
+    core that is installed.
+  - The pins gain `ipamProvider`, with its release and its two files, which
+    Renovate follows, and the manifest of the test extension among the files of
+    Cluster API. The check of the inventory asks each provider at its own release,
+    and refuses a provider that the pins do not name.
+  - The captures run with the gate on. The sets that the repository holds were
+    captured with it off, and stay as they are (SPEC-0015, "Notes and
+    deviations").

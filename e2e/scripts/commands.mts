@@ -6,8 +6,9 @@
 // The commands of the test environment, which environment.mts runs; this module runs nothing when it is
 // imported.
 //
-//   up              the real project: a kind cluster that mounts the socket of Docker, Cluster API installed
-//                   by the pinned clusterctl, and two workload clusters of the development provider
+//   up              the real project: a kind cluster that mounts the socket of Docker, Cluster API with an IPAM
+//                   provider and a runtime extension, installed by the pinned clusterctl, and two workload clusters of
+//                   the development provider
 //   up-definitions  the definitions alone: a kind cluster with the definitions of the releases, as they are, and two
 //                   kinds of pool of the test environment
 //   down            deletes the kind clusters that the scripts created, and the containers of their workload
@@ -43,6 +44,7 @@ import {
   certManagerComponents,
   everyPinnedFile,
   helmArchive,
+  ipamProviderAsset,
   kamajiChartFile,
   kamajiEtcdChart,
   kamajiExtensionPackage,
@@ -102,9 +104,11 @@ import {
   nextMinor,
 } from "./kamaji.mts";
 import {
+  CORE_PROVIDER,
   chartDefinitions,
   clusterctlConfiguration,
   definitionsToApply,
+  IPAM_PROVIDER,
   ipamPoolDefinitions,
   KAMAJI_PROVIDER,
   kamajiCluster,
@@ -115,15 +119,18 @@ import {
   METALLB_NAMESPACE,
   METALLB_POOL,
   metallbPool,
+  PROVIDER_LABEL,
   PROVIDERS,
   poolAddress,
+  RUNTIME_EXTENSION_PROVIDER,
+  realProjectProviders,
+  repositoryFiles,
   S7,
 } from "./manifests.mts";
 import {
   CLUSTER_API_SOURCES,
   KAMAJI_CHART_DEFINITIONS,
   KAMAJI_CHART_FOLDER,
-  KAMAJI_PROVIDER_ASSETS,
   kubernetesMinor,
   readPins,
 } from "./pins.mts";
@@ -134,10 +141,11 @@ import { takeUpgradeStep, UPGRADE_NAMESPACE, upgradeStepOf } from "./upgrade.mts
 import { parseDocuments } from "./yaml.mts";
 import type { SpawnSyncReturns } from "node:child_process";
 
+import type { PinnedFile } from "./downloads.mts";
 import type { KubeObject, ScriptsCluster, SetFailure } from "./fixtures.mts";
 import type { ConntrackHost } from "./host.mts";
 import type { KamajiProject, KamajiState, KamajiVersions } from "./kamaji.mts";
-import type { RepositoryProvider } from "./manifests.mts";
+import type { ReleasedProvider, RepositoryFile, RepositoryVersions } from "./manifests.mts";
 import type { ClusterApiAsset, Pins, WorkflowPins } from "./pins.mts";
 import type { SetState } from "./sets.mts";
 import type { Captured, NamespaceReader, ReadmeVersions, RealProject } from "./states.mts";
@@ -604,56 +612,41 @@ async function clusterctlBinary(pins: Pins): Promise<string> {
   return pinned.file;
 }
 
-// The local repository of clusterctl, written from the checked files at every run: the components of the
-// four providers and the metadata of the release, the templates of the development provider next to its
-// components, and cert-manager in the folder of its version; for the cluster of the captures, the files of the release
-// of the Kamaji control plane provider too, in the folder of its label (SPEC-0028, P3).
+// The pinned file that a file of the local repository is a copy of.
+function repositoryAsset(pins: Pins, item: RepositoryFile): PinnedFile {
+  switch (item.release) {
+    case "clusterApi":
+      return releaseAsset(pins, DOWNLOADS, item.file);
+    case "certManager":
+      return certManagerComponents(pins, DOWNLOADS);
+    case "ipam":
+      return ipamProviderAsset(pins, DOWNLOADS, item.file);
+    case "kamaji":
+      return kamajiProviderAsset(pins, DOWNLOADS, item.file);
+  }
+}
+
+// The local repository of clusterctl, the files of `repositoryFiles`, written from the checked files at every run: for the
+// real project those of the IPAM provider and of the runtime extension too (SPEC-0015, P16), for the cluster of the
+// captures those of the Kamaji control plane provider (SPEC-0028, P3).
 async function writeRepository(pins: Pins, options: { kamaji?: boolean } = {}): Promise<void> {
-  const { version } = pins.clusterApi;
   const repository = join(CLUSTERCTL, "repository");
   const overrides = join(CLUSTERCTL, "overrides");
-  const metadata = await asset(pins, "metadata.yaml");
+  const versions: RepositoryVersions = {
+    clusterApi: pins.clusterApi.version,
+    certManager: pins.certManager.version,
+    ...(options.kamaji ? { kamaji: pins.kamajiProvider.version } : { ipam: pins.ipamProvider.version }),
+  };
 
   rmSync(repository, { recursive: true, force: true });
-  for (const provider of PROVIDERS) {
-    const folder = join(repository, provider.label, version);
-    const files: ClusterApiAsset[] = [provider.components];
-
-    if (provider.type === "InfrastructureProvider") {
-      files.push(
-        "cluster-template-development.yaml",
-        "cluster-template-development-mp.yaml",
-        "clusterclass-quick-start.yaml",
-      );
-    }
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, "metadata.yaml"), metadata);
-    for (const file of files) {
-      writeFileSync(join(folder, file), await asset(pins, file));
-    }
-  }
-
-  const certManager = join(repository, "cert-manager", pins.certManager.version);
-
-  mkdirSync(certManager, { recursive: true });
-  writeFileSync(join(certManager, "cert-manager.yaml"), await pinnedContent(certManagerComponents(pins, DOWNLOADS)));
-  if (options.kamaji) {
-    const folder = join(repository, KAMAJI_PROVIDER.label, pins.kamajiProvider.version);
+  for (const item of repositoryFiles(versions)) {
+    const folder = join(repository, item.folder);
 
     mkdirSync(folder, { recursive: true });
-    for (const file of KAMAJI_PROVIDER_ASSETS) {
-      writeFileSync(join(folder, file), await pinnedContent(kamajiProviderAsset(pins, DOWNLOADS, file)));
-    }
+    writeFileSync(join(folder, item.file), await pinnedContent(repositoryAsset(pins, item)));
   }
   mkdirSync(overrides, { recursive: true });
-  writeFileSync(
-    CLUSTERCTL_CONFIG,
-    clusterctlConfiguration(repository, overrides, {
-      clusterApi: version,
-      certManager: pins.certManager.version,
-      ...(options.kamaji ? { kamaji: pins.kamajiProvider.version } : {}),
-    }),
-  );
+  writeFileSync(CLUSTERCTL_CONFIG, clusterctlConfiguration(repository, overrides, versions));
 }
 
 function kindClusters(): string[] {
@@ -721,51 +714,179 @@ export interface InventoryProvider {
   version: string;
 }
 
-// The providers of the inventory of clusterctl against those of the pins: those of PROVIDERS that it lacks,
-// which `up` installs, and those that it holds at another release than the one of the pins, which `up`
-// refuses, and a capture too, since its sets would come from those controllers under the name of the pins.
-export function providersAgainstPins(
-  installed: readonly InventoryProvider[],
-  version: string,
-): { missing: RepositoryProvider[]; other: string[] } {
-  return {
-    missing: PROVIDERS.filter(
-      (provider) => !installed.some((item) => item.type === provider.type && item.providerName === provider.name),
-    ),
-    other: installed
-      .filter((item) => item.version !== version)
-      .map((item) => `${item.type} ${item.providerName} is installed at ${item.version}, and the pins say ${version}`),
-  };
-}
+type ExpectedProvider = Pick<ReleasedProvider, "type" | "name" | "version">;
 
-// The providers of the cluster of the captures against the pins (SPEC-0028, P3): those of PROVIDERS at the release of
-// Cluster API and the Kamaji control plane provider at its own, and nothing else. Those that it lacks `up-kamaji`
-// installs, and every other, at another release or one more, refuses a capture.
-export function kamajiProvidersAgainstPins(
+// The providers of the inventory of clusterctl against those that a cluster of the scripts runs, each at its own
+// release: those that it lacks, which `up` or `up-kamaji` installs, and every other, at another release or one more,
+// which they refuse, and a capture too, since its sets would come from those controllers under the name of the pins.
+function inventoryAgainstPins(
   installed: readonly InventoryProvider[],
-  versions: { clusterApi: string; kamaji: string },
-): { missing: { type: string; name: string; version: string }[]; other: string[] } {
-  const expected = [
-    ...PROVIDERS.map((provider) => ({ type: provider.type, name: provider.name, version: versions.clusterApi })),
-    { type: KAMAJI_PROVIDER.type, name: KAMAJI_PROVIDER.name, version: versions.kamaji },
-  ];
-
+  expected: readonly ExpectedProvider[],
+  cluster: string,
+): { missing: ExpectedProvider[]; other: string[] } {
   return {
-    missing: expected.filter(
-      (provider) => !installed.some((item) => item.type === provider.type && item.providerName === provider.name),
-    ),
+    missing: expected
+      .filter(
+        (provider) => !installed.some((item) => item.type === provider.type && item.providerName === provider.name),
+      )
+      .map(({ type, name, version }) => ({ type, name, version })),
     other: installed.flatMap((item) => {
       const pinned = expected.find((provider) => provider.type === item.type && provider.name === item.providerName);
 
       if (!pinned) {
-        return [
-          `${item.type} ${item.providerName} is installed, and the cluster of the captures runs no such provider`,
-        ];
+        return [`${item.type} ${item.providerName} is installed, and ${cluster} runs no such provider`];
       }
       return item.version === pinned.version
         ? []
         : [`${item.type} ${item.providerName} is installed at ${item.version}, and the pins say ${pinned.version}`];
     }),
+  };
+}
+
+// The providers of the real project against the pins (SPEC-0015, P16): those of PROVIDERS and the runtime extension at
+// the release of Cluster API, the IPAM provider at its own, and nothing else.
+export function providersAgainstPins(
+  installed: readonly InventoryProvider[],
+  versions: { clusterApi: string; ipam: string },
+): { missing: ExpectedProvider[]; other: string[] } {
+  return inventoryAgainstPins(installed, realProjectProviders(versions), "the real project");
+}
+
+// The providers of the cluster of the captures against the pins (SPEC-0028, P3): those of PROVIDERS at the release of
+// Cluster API and the Kamaji control plane provider at its own, and nothing else.
+export function kamajiProvidersAgainstPins(
+  installed: readonly InventoryProvider[],
+  versions: { clusterApi: string; kamaji: string },
+): { missing: ExpectedProvider[]; other: string[] } {
+  return inventoryAgainstPins(
+    installed,
+    [
+      ...PROVIDERS.map((provider) => ({ ...provider, version: versions.clusterApi })),
+      { ...KAMAJI_PROVIDER, version: versions.kamaji },
+    ],
+    "the cluster of the captures",
+  );
+}
+
+// What `runtimeSdkProblem` reads of a Deployment.
+export interface ProviderDeployment {
+  metadata: { labels?: Record<string, string> };
+  spec: { template: { spec: { containers: { args?: string[] }[] } } };
+}
+
+// Why the core manager of the real project cannot read an ExtensionConfig, from the Deployments of the cluster, or
+// undefined when it runs with the gate RuntimeSDK (SPEC-0015, P16). A real project that was brought up without it is
+// refused: clusterctl sets the gates of the core when it installs it, and never changes an installed one.
+export function runtimeSdkProblem(deployments: readonly ProviderDeployment[]): string | undefined {
+  const gates = "--feature-gates=";
+  const on = deployments
+    .filter((deployment) => deployment.metadata.labels?.[PROVIDER_LABEL] === CORE_PROVIDER.label)
+    .flatMap((deployment) => deployment.spec.template.spec.containers.flatMap((container) => container.args ?? []))
+    .some((arg) => arg.startsWith(gates) && arg.slice(gates.length).split(",").includes("RuntimeSDK=true"));
+
+  return on
+    ? undefined
+    : "The core manager of the real project does not run with the gate RuntimeSDK, which clusterctl turns on only as it installs it: take the environment down, and bring it up again";
+}
+
+// The Deployments of the core provider of the real project, as clusterctl labels them.
+function coreDeployments(): ProviderDeployment[] {
+  return (
+    JSON.parse(
+      kubectl(MANAGEMENT, [
+        ...["get", "deployments.v1.apps", "--all-namespaces"],
+        ...["--selector", `${PROVIDER_LABEL}=${CORE_PROVIDER.label}`, "--output", "json"],
+      ]),
+    ) as { items: ProviderDeployment[] }
+  ).items;
+}
+
+// Refuses a real project whose core manager is installed and runs without the gate RuntimeSDK. The Deployments are read
+// only when the core is installed.
+function assertRuntimeSdk(
+  missing: readonly ExpectedProvider[],
+  deployments: () => readonly ProviderDeployment[],
+): void {
+  if (missing.some((provider) => provider.type === CORE_PROVIDER.type)) return;
+
+  const problem = runtimeSdkProblem(deployments());
+
+  ensure(!problem, problem ?? "");
+}
+
+// Refuses a real project whose providers are not those of the pins, or whose core manager runs without the gate
+// RuntimeSDK. The gate goes first: a real project of before the two of SPEC-0015, P16 lacks them too, and `up` does not
+// add them to it.
+export function assertRealProject(
+  installed: readonly InventoryProvider[],
+  versions: { clusterApi: string; ipam: string },
+  deployments: () => readonly ProviderDeployment[],
+): void {
+  const { missing, other } = providersAgainstPins(installed, versions);
+
+  assertRuntimeSdk(missing, deployments);
+  ensure(
+    !missing.length,
+    `The cluster of the real project lacks ${missing.map((provider) => `${provider.type} ${provider.name}`).join(", ")}: run pnpm e2e:cluster:up first`,
+  );
+  ensure(!other.length, `${other.join("; ")}: take the environment down, and bring it up again`);
+}
+
+function assertRealProjectProviders(pins: Pins): void {
+  assertRealProject(
+    installedProviders(),
+    { clusterApi: pins.clusterApi.version, ipam: pins.ipamProvider.version },
+    coreDeployments,
+  );
+}
+
+// The option of `clusterctl init` for each type of provider.
+const PROVIDER_FLAGS: Record<ReleasedProvider["type"], string> = {
+  CoreProvider: "--core",
+  BootstrapProvider: "--bootstrap",
+  ControlPlaneProvider: "--control-plane",
+  InfrastructureProvider: "--infrastructure",
+  IPAMProvider: "--ipam",
+  RuntimeExtensionProvider: "--runtime-extension",
+};
+
+// The arguments of clusterctl that install these providers, each at its release, and wait for them.
+export function initArguments(providers: readonly ExpectedProvider[]): string[] {
+  return [
+    "init",
+    ...providers.flatMap(({ type, name, version }) => [PROVIDER_FLAGS[type], `${name}:${version}`]),
+    ...["--wait-providers", "--wait-provider-timeout", "900"],
+  ];
+}
+
+// One `clusterctl init` of `up`: the providers that it installs, and the variables that it runs with.
+interface ProviderInit {
+  providers: ExpectedProvider[];
+  variables: Record<string, string>;
+}
+
+// What `up` installs on the real project, from its inventory: a run that resumes installs only the missing ones, since
+// clusterctl refuses to install a provider twice. The four of PROVIDERS go first, with the variable that turns on the gate
+// RuntimeSDK of the core, and the IPAM provider and the runtime extension after them, by an `init` of their own (SPEC-0015,
+// P16); undefined for one that has nothing to install. A cluster with another provider, or whose core was installed
+// without the gate, is refused, and nothing is added to it.
+export function realProjectInits(
+  installed: readonly InventoryProvider[],
+  versions: { clusterApi: string; ipam: string },
+  deployments: () => readonly ProviderDeployment[],
+): { core: ProviderInit | undefined; last: ProviderInit | undefined } {
+  const { missing, other } = providersAgainstPins(installed, versions);
+
+  ensure(!other.length, `${other.join("; ")}: take the environment down first`);
+  assertRuntimeSdk(missing, deployments);
+
+  const ofTheirOwn: readonly string[] = [IPAM_PROVIDER.type, RUNTIME_EXTENSION_PROVIDER.type];
+  const core = missing.filter((provider) => !ofTheirOwn.includes(provider.type));
+  const last = missing.filter((provider) => ofTheirOwn.includes(provider.type));
+
+  return {
+    core: core.length ? { providers: core, variables: { EXP_RUNTIME_SDK: "true" } } : undefined,
+    last: last.length ? { providers: last, variables: {} } : undefined,
   };
 }
 
@@ -803,39 +924,42 @@ async function up(): Promise<void> {
 
   ensureKindCluster(MANAGEMENT, pins.managementKubernetes.version);
 
-  // The providers that clusterctl installed, from its inventory: a run that resumes installs only the
-  // missing ones, since clusterctl refuses to install a provider twice.
-  const { missing, other } = providersAgainstPins(installedProviders(), version);
+  const { core, last } = realProjectInits(
+    installedProviders(),
+    { clusterApi: version, ipam: pins.ipamProvider.version },
+    coreDeployments,
+  );
+  const available = () => {
+    for (const namespace of new Set(["cert-manager", ...installedProviders().map((item) => item.metadata.namespace)])) {
+      deploymentsAvailable(MANAGEMENT, namespace);
+    }
+  };
 
-  ensure(!other.length, `${other.join("; ")}: take the environment down first`);
-  if (missing.length) {
-    const flags = {
-      CoreProvider: "--core",
-      BootstrapProvider: "--bootstrap",
-      ControlPlaneProvider: "--control-plane",
-      InfrastructureProvider: "--infrastructure",
-    };
-
-    console.log(`Installing Cluster API ${version} with clusterctl, with ClusterTopology on`);
-    clusterctl(
-      binary,
-      MANAGEMENT,
-      [
-        "init",
-        ...missing.flatMap((provider) => [flags[provider.type], `${provider.name}:${version}`]),
-        ...["--wait-providers", "--wait-provider-timeout", "900"],
-      ],
-      { stream: true, timeout: 40 * 60_000 },
-    );
+  if (core) {
+    console.log(`Installing Cluster API ${version} with clusterctl, with ClusterTopology and RuntimeSDK on`);
+    clusterctl(binary, MANAGEMENT, initArguments(core.providers), {
+      stream: true,
+      timeout: 40 * 60_000,
+      variables: core.variables,
+    });
   } else {
     console.log(`Cluster API ${version} is installed`);
   }
-  for (const namespace of new Set(["cert-manager", ...installedProviders().map((item) => item.metadata.namespace)])) {
-    kubectl(
-      MANAGEMENT,
-      ["wait", "deployments", "--all", "--namespace", namespace, "--for", "condition=Available", "--timeout", "600s"],
-      { timeout: 11 * 60_000 },
+  available();
+  if (last) {
+    const words = last.providers.map(
+      (provider) =>
+        `the ${provider.type === IPAM_PROVIDER.type ? "IPAM provider" : "runtime extension"} ${provider.name} ${provider.version}`,
     );
+
+    console.log(`Installing ${words.join(" and ")}`);
+    clusterctl(binary, MANAGEMENT, initArguments(last.providers), {
+      stream: true,
+      timeout: 20 * 60_000,
+      variables: last.variables,
+    });
+    // clusterctl returns before the image of a provider is pulled.
+    available();
   }
 
   kubectl(MANAGEMENT, ["apply", "--server-side", "--field-manager", FIELD_MANAGER, "--filename", "-"], {
@@ -1085,13 +1209,6 @@ function poolAddressOnCluster(): string {
   return address.replace(/\/32$/, "");
 }
 
-const PROVIDER_FLAGS = {
-  CoreProvider: "--core",
-  BootstrapProvider: "--bootstrap",
-  ControlPlaneProvider: "--control-plane",
-  InfrastructureProvider: "--infrastructure",
-} as const;
-
 // Waits until every Deployment of a namespace of a tier is Available.
 function deploymentsAvailable(target: Tier, namespace: string): void {
   kubectl(
@@ -1133,19 +1250,7 @@ async function upKamaji(): Promise<void> {
 
   if (missingCore.length) {
     console.log(`Installing Cluster API ${version} with clusterctl, with ClusterTopology on`);
-    clusterctl(
-      binary,
-      KAMAJI,
-      [
-        "init",
-        ...missingCore.flatMap((provider) => [
-          PROVIDER_FLAGS[provider.type as keyof typeof PROVIDER_FLAGS],
-          `${provider.name}:${provider.version}`,
-        ]),
-        ...["--wait-providers", "--wait-provider-timeout", "900"],
-      ],
-      { stream: true, timeout: 40 * 60_000 },
-    );
+    clusterctl(binary, KAMAJI, initArguments(missingCore), { stream: true, timeout: 40 * 60_000 });
   }
   for (const namespace of new Set([
     "cert-manager",
@@ -1629,14 +1734,7 @@ async function checkedRealProject(): Promise<RealProject> {
   preflight(workflow, pins.managementKubernetes.version, REAL_PROJECT_NEEDS);
   raiseInotifyLimits();
   verifyTarget(MANAGEMENT);
-
-  const { missing, other } = providersAgainstPins(installedProviders(), version);
-
-  ensure(
-    !missing.length,
-    `The cluster of the real project lacks ${missing.map((provider) => `${provider.type} ${provider.name}`).join(", ")}: run pnpm e2e:cluster:up first`,
-  );
-  ensure(!other.length, `${other.join("; ")}: take the environment down, and bring it up again`);
+  assertRealProjectProviders(pins);
   await writeRepository(pins);
 
   const binary = await clusterctlBinary(pins);
@@ -2048,14 +2146,7 @@ export async function openRealProject(): Promise<RealProjectSession> {
     preflight(workflow, pins.managementKubernetes.version, REAL_PROJECT_NEEDS);
     raiseInotifyLimits();
     verifyTarget(MANAGEMENT);
-
-    const { missing, other } = providersAgainstPins(installedProviders(), pins.clusterApi.version);
-
-    ensure(
-      !missing.length,
-      `The cluster of the real project lacks ${missing.map((provider) => `${provider.type} ${provider.name}`).join(", ")}: run pnpm e2e:cluster:up first`,
-    );
-    ensure(!other.length, `${other.join("; ")}: take the environment down, and bring it up again`);
+    assertRealProjectProviders(pins);
 
     const kindnet = kindnetManifest(
       (await pinnedContent(sourceFile(pins, DOWNLOADS, "test/e2e/data/cni/kindnet/kindnet.yaml"))).toString("utf8"),

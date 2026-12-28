@@ -9,9 +9,11 @@ import { describe, expect, it } from "vitest";
 import {
   ExpectedAnswers,
   isExpectedNetworkChange,
+  isExpectedNoMetrics,
   isExpectedNotFound,
   isExpectedRefusal,
   isExpectedThrottling,
+  isMetricsOfHost,
   isRefusedModuleLoad,
   refusalsNotSeen,
   selectedListsNotRefused,
@@ -491,6 +493,49 @@ describe("the 404 of an object that is not there, which a step expects", () => {
   });
 });
 
+// The details of a Deployment in the host ask for the metrics of its pods, and a cluster with no metrics server answers 404
+// (SPEC-0016, "Notes and deviations"): the walk on the demo cluster opens one from the details of a provider.
+describe("the 404 of the metrics of the host, which a session expects of a cluster that has no metrics server", () => {
+  const METRICS = `https://${FRAME}/api-kube/apis/metrics.k8s.io/v1beta1/namespaces/capd-system/pods?limit=500`;
+  const notServed = (change: Partial<FailedResponse> = {}): FailedResponse => ({
+    status: "404",
+    url: METRICS,
+    methods: ["GET"],
+    page: "/deployments",
+    ...change,
+  });
+
+  it("is left out for a GET of that group alone, from the frame that the session names, on any page", () => {
+    expect(isExpectedNoMetrics([FRAME], notServed())).toBe(true);
+    expect(isExpectedNoMetrics([FRAME], notServed({ page: undefined, methods: ["GET", "GET"] }))).toBe(true);
+    expect(isExpectedNoMetrics([], notServed())).toBe(false);
+  });
+
+  it.each<[string, Partial<FailedResponse>]>([
+    ["another frame", { url: METRICS.replace(FRAME, "ffff0000.renderer.freelens.app:9081") }],
+    ["another group", { url: METRICS.replace("metrics.k8s.io", "cluster.x-k8s.io") }],
+    [
+      "a group whose name ends with that of the metrics",
+      { url: METRICS.replace("metrics.k8s.io", "x.metrics.k8s.io") },
+    ],
+    ["an address outside the API of the cluster", { url: METRICS.replace("/api-kube", "") }],
+    ["no address", { url: "not an address" }],
+    ["a refusal", { status: "403" }],
+    ["an error of the API server", { status: "500" }],
+    ["a request that is no GET", { methods: ["POST"] }],
+    ["a GET beside another verb", { methods: ["GET", "DELETE"] }],
+    ["a request that the renderer was not seen to send", { methods: [] }],
+  ])("is counted for %s", (_what, change) => {
+    expect(isExpectedNoMetrics([FRAME], notServed(change))).toBe(false);
+  });
+
+  it("is told by its address alone where the walk counts the objects that a reference did not find", () => {
+    expect(isMetricsOfHost(METRICS)).toBe(true);
+    expect(isMetricsOfHost(METRICS.replace("metrics.k8s.io", "apps"))).toBe(false);
+    expect(isMetricsOfHost("not an address")).toBe(false);
+  });
+});
+
 describe("the answers that the steps of a session expect, as the error collector takes them", () => {
   const MISSING =
     "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/kubeadmcontrolplanetemplates/not-there";
@@ -503,25 +548,27 @@ describe("the answers that the steps of a session expect, as the error collector
   const notFound = answer("404", MISSING);
   const refusal = answer("403", LIST);
   const throttled = answer("429", SVELTOS);
+  const noMetrics = answer("404", "/apis/metrics.k8s.io/v1beta1/namespaces/capd-system/pods");
 
   it("leave out nothing before a step expects it, nor once the step ended, and keep what they left out", () => {
     const answers = new ExpectedAnswers();
-    const every = [notFound, refusal, throttled];
+    const every = [notFound, refusal, throttled, noMetrics];
 
-    expect(every.map((each) => answers.leavesOut(...each))).toEqual([false, false, false]);
+    expect(every.map((each) => answers.leavesOut(...each))).toEqual([false, false, false, false]);
 
     const ends = [
       answers.expectNotFound([{ frameHost: FRAME, page: PAGE, path: MISSING }]),
       answers.expectRefusals(EXPECTED),
       answers.expectThrottling([{ frameHost: FRAME, groupSuffix: ".projectsveltos.io" }]),
+      answers.expectNoMetrics(FRAME),
     ];
 
-    expect(every.map((each) => answers.leavesOut(...each))).toEqual([true, true, true]);
+    expect(every.map((each) => answers.leavesOut(...each))).toEqual([true, true, true, true]);
     for (const end of ends) end();
-    expect(every.map((each) => answers.leavesOut(...each))).toEqual([false, false, false]);
+    expect(every.map((each) => answers.leavesOut(...each))).toEqual([false, false, false, false]);
 
-    // The 404 in a list of its own, so that a check of the refusals never counts it.
-    expect(answers.notFoundLeftOut).toEqual([`404 ${notFound[1]}`]);
+    // The 404s in a list of their own, so that a check of the refusals never counts one.
+    expect(answers.notFoundLeftOut).toEqual([`404 ${notFound[1]}`, `404 ${noMetrics[1]}`]);
     expect(answers.refusalsLeftOut).toEqual([`403 ${refusal[1]}`, `429 ${throttled[1]}`]);
   });
 

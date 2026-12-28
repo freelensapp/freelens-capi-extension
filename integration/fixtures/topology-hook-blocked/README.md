@@ -7,8 +7,9 @@ upgrade, so no part takes the new version (SPEC-0012, P15). The state lasts
 until someone removes the annotation. This set is written by hand, and is no
 capture: the controller calls that hook when the feature gate `RuntimeSDK` is on
 (`exp/topology/desiredstate/desired_state.go:672-682`), as it is in the state of
-this set, and the real project of the scripts runs with that gate off, its
-default (`feature/feature.go:109`; SPEC-0002, "Notes and deviations").
+this set, and the real project of the scripts ran with that gate off, its
+default (`feature/feature.go:109`), when the set was written (SPEC-0002, "Notes
+and deviations").
 
 Each status is the one that the controllers of Cluster API `v1.14.4` write for
 the state, each condition with its type, status, reason and message as their

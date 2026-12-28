@@ -4,6 +4,7 @@
     "Renovate updates the version of each object that names a datasource, a depName and a version, in this order. The digests of the new release, and for Cluster API the commit of its tag and the digests of the sources at that commit, are recorded in the same pull request, from the release on GitHub: until then the scripts refuse the downloads, and so does pnpm e2e:pins:check, which the workflow e2e-pins-check.yaml runs on every change to this file.",
     "managementKubernetes is the version of Kubernetes of the kind clusters, the tag of kindest/node, inside supported, the minor versions that the release of Cluster API supports for a management cluster in the table of versions of its book; the scripts refuse it outside them, and a rule of Renovate keeps it inside them. The integration workflow runs its sessions on the cluster of the definitions, at this version.",
     "certManager is the version that the pinned clusterctl installs by default, and workloadKubernetesVersion one that the release of Cluster API supports for workload clusters, as is workloadKubernetesUpgradeFrom, an earlier one, which the capture of a fixture upgrades from: they change with Cluster API, and Renovate does not follow them. The range of managementKubernetes changes with Cluster API too.",
+    "ipamProvider is the IPAM provider that the real project installs beside the providers of Cluster API (SPEC-0015, P16), in-cluster, the two files of its release, which Renovate follows as it does the operator. The runtime extension of the real project, the test extension of Cluster API, is among the assets of clusterApi, runtime-extension-components-development.yaml, and moves with that release.",
     "sveltos is what the session of S6 of SPEC-0001 installs next to this extension, on the cluster of the real project (SPEC-0004, P29): the Sveltos extension for Freelens, the package @freelensapp/sveltos-extension from the npm registry, at the release that SPEC-0001 read, and the chart projectsveltos from its release on GitHub, whose definitions the CI of that extension applies at that release. Renovate does not follow them: they change with the spec that reads them again.",
     "kamajiExtension is what the session of the two extensions together of SPEC-0028 installs next to this extension, on the cluster of the definitions (P18): the Kamaji extension for Freelens, the package @freelensapp/kamaji-extension from the npm registry, at the release that SPEC-0028 read. Renovate does not follow it: it changes with the spec that reads it again.",
     "kamajiProvider, kamaji, kamajiEtcd, metallb and helm are what the cluster of the captures of SPEC-0028 installs (P2, P3), on Linux on amd64 alone: the Kamaji control plane provider, the two files of its release; Kamaji at the edge release that the provider requires, each file of its chart at the commit of that tag, which names no release of its own; kamaji-etcd, the subchart that helm dependency build downloads at the version of the Chart.lock of that chart, from the repository that the lock names; MetalLB, its manifest at the tag; and helm for Linux on amd64. Renovate does not follow them: they change with the spec that reads them again."
@@ -20,6 +21,7 @@
       "bootstrap-components.yaml": "5a8fc5d650ade99232f05e8613652dd3c49880328e86bcd4c986dd8196487d3d",
       "control-plane-components.yaml": "9967f212812a55d444c3109e7ab44bb8649c06dc77236ba061c59840e74d09b1",
       "infrastructure-components-development.yaml": "2db37d8180d3fb7943576af4c44b0350c3cb09ec5bc5aaf4288f1112801facc2",
+      "runtime-extension-components-development.yaml": "ac527df4ba1e1e604981e2347480fe34f5d26aceb87221d5c9823434ce8e4e8a",
       "cluster-template-development.yaml": "7dd5249f22a4ce0fbe667d1c764dd5919775f81847bceb2aa16fc5acb138b99b",
       "cluster-template-development-mp.yaml": "1f59b93e3c5439a7227d66a3d06a7ac0f584db07bfeee0a85cfa99dff2a45956",
       "clusterclass-quick-start.yaml": "9cc6fb1b38e12a725be71275e67e58faf0520c5add21da72036aaa4113aca9c2",
@@ -55,6 +57,15 @@
     "version": "v1.21.3",
     "assets": {
       "cert-manager.yaml": "c04a51295adda2b1a775146751f973e787190778c7f35180861d9678876e5c74"
+    }
+  },
+  "ipamProvider": {
+    "datasource": "github-releases",
+    "depName": "kubernetes-sigs/cluster-api-ipam-provider-in-cluster",
+    "version": "v1.1.1",
+    "assets": {
+      "ipam-components.yaml": "8a0656a39d9e85ee07219702254669b7e543d09957e86315f3d20b4bf6aebfa5",
+      "metadata.yaml": "eb280ab315f478324973a7b65739a655d57e3c22a1356efd9f5127534d3502b7"
     }
   },
   "sveltos": {

@@ -15,7 +15,8 @@
 //    the inventory against those that kubectl lists, and its Clusters, a link each, against those of the namespace
 //    selected, since every Cluster of the real project uses that provider;
 // 3. the page of the IP addresses and that of the runtime extensions, of which the real project has no object: each says so
-//    in the place of its rows, with no notice (SPEC-0015, P1, P10);
+//    in the place of its rows, with no notice (SPEC-0015, P1, P10). The IPAM provider and the runtime extension run there,
+//    and installing them makes none; `ip-addresses-real.tests.ts`, which makes some, runs after this session (P16);
 // 4. the frame sent no request but a GET, to any group, but the one of the metrics of the host (`writesOfAnyGroup`),
 //    which `TEST_PLANT_WRITE`, a label patched on a Cluster from the frame, makes fail.
 //
