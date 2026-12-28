@@ -644,10 +644,23 @@ By hand on the real project, on 2026-12-28, and written above as facts: the 422
 of a failed `test` and of an index past the end, a `test` with null on a field
 not set (K1), the dry run on a KubeadmControlPlane of a topology with an even
 number (F6). Left, in Freelens, to the pull request that first needs it, and
-written here then: one Escape over a drawer, and a click in the dialog, leave the
-drawer open; a request of the frame held on its way by the session, and one
-answered 500 after it was applied, which D4 and D5 need and no session does
+written here then: a request of the frame held on its way by the session, and
+one answered 500 after it was applied, which D4 and D5 need and no session does
 today.
+
+Tried on 2026-12-28 in Freelens 2.2.0, with a small extension that is not merged,
+for the confirmation (H6, H7, "Keyboard and focus"):
+
+- One Escape closes the dialog alone, and the drawer under it stays, with the
+  focus in the dialog, in the drawer or on the page; a click in the dialog leaves
+  both open. Tab leaves the dialog and walks the drawer behind it: the trap, the
+  first focus and its return are ours to make.
+- A `Dialog` that stays mounted and opens by its prop missed a click outside 12
+  times in 20: the host puts its listener on an element that its animation may
+  not have drawn yet. The confirmation is mounted open and with no animation, so
+  the element is there. Its `close` is called twice for one Escape.
+- The component of `clusterFrameComponents` stays one and the same through the
+  changes of page, of the extension and of the host.
 
 ### Unit
 

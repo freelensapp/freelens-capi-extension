@@ -1,6 +1,6 @@
 # SPEC-0022: The kubeconfig of a workload cluster
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.15.1`, commit
   `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
@@ -9,11 +9,14 @@
 - **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md) (A1 to A3, A12,
   A14, S3, S4), [SPEC-0004](SPEC-0004-clusters.md),
   [SPEC-0018](SPEC-0018-ground-rules-and-scaling.md) (G1 to G12)
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0022 and SPEC-0023 together, with what was measured the same day.
+  That the copy stays on the disk, readable by its user alone, until it is
+  removed, by the maintainer directly
 
 This feature writes nothing to a cluster. It reads a Secret, the first that this
-extension reads, and keeps a credential on the disk of the user. A completed
-draft is not approval to implement.
+extension reads, and keeps a credential on the disk of the user.
 
 ## Goal
 
@@ -49,7 +52,8 @@ Excluded:
 
 ## The host and the project, as read
 
-Each fact was read in the sources, and none was tried unless it says so. Paths
+Each fact was read in the sources; "T" marks what was tried in Freelens 2.2.0
+on 2026-12-28, with a small extension that is not merged. Paths
 of the project are at `v1.15.1`; `freelens:` is the host at 2.2.0, with `core/`
 for `packages/core/src/`. "Inference" marks what no line says, and "M" what was
 measured on a real project on 2026-12-28, at `v1.15.1`.
@@ -105,13 +109,21 @@ measured on a real project on 2026-12-28, at `v1.15.1`.
 - **H2.** `addCatalogSource` and `removeCatalogSource` of `Main.LensExtension`
   publish an observable array of `KubernetesCluster`. The host uses neither, and
   removes no source when the extension stops
-  (`freelens:core/extensions/lens-main-extension.ts:66-76`).
+  (`freelens:core/extensions/lens-main-extension.ts:66-76`). T: the entry shows
+  in the catalog with its source and every label, `cluster-api/server` and
+  `cluster-api/credential` included, connects as any other, and comes back after
+  a restart with its preferences and its place in the hotbar. With the extension
+  turned off it goes away when the source is taken away, and stays, connected,
+  when it is not.
 - **H3.** The host disconnects a cluster whose entity leaves the catalog, and
   deletes no kubeconfig of others
   (`freelens:core/main/cluster/disconnect-clusters-removed-from-catalog.injectable.ts:28-55`).
   It keeps the id, the path and the preferences of each cluster, not its
   credential (`freelens:core/common/cluster/cluster.ts:180-190`), so an entity
-  published again with its id finds them.
+  published again with its id finds them. T: a connected cluster goes on with the
+  credential of before when its file is replaced or gone; after `disconnect()` of
+  the entity in main, opening it reads the new file, or says that the file is not
+  there.
 - **H4.** The id of an entity becomes a label of a host name
   (`freelens:core/common/utils/cluster-id-url-parsing.ts:14-43`): at most 63
   lower case letters, digits and inner hyphens. The host makes its own of the
@@ -123,17 +135,27 @@ measured on a real project on 2026-12-28, at `v1.15.1`.
   `freelens:core/common/catalog-entities/kubernetes-cluster.ts:115-123`). An
   extension adds entries with `contextMenuOpen` of
   `Common.Catalog.kubernetesClusterCategory`
-  (`freelens:core/common/catalog/catalog-entity.ts:95-113,307-313`).
+  (`freelens:core/common/catalog/catalog-entity.ts:95-113,307-313`). T: the event
+  comes for every cluster, in the catalog and in the hotbar, so an extension
+  looks at its own label; the toolbar of the details of the entity shows only an
+  item that has an icon. The page Settings of an entity that is not of `local`
+  has every tab but General, so its name and its icon cannot be changed
+  (`freelens:core/renderer/components/entity-settings/internal-kubernetes-cluster/general-settings.injectable.tsx:81`).
 - **H6.** `K8sApi.KubeJsonApi.forCluster(<id>)` works in main as in a renderer,
   with the rights of the kubeconfig of that cluster
   (`freelens:docs/extensions/api.md:1571-1592`). The client logs the method, the
   address, the status and the length of an answer, never its body, and does not
   quote a 2xx that does not parse
   (`freelens:packages/utility-features/json-api/src/json-api.ts:152-165,494-504`).
+  T: in main it reads the Secret in 11 ms. A Secret that is not there and an id
+  that is in no catalog are both a 404, and an object that is no `Error`: only a
+  look at the catalog tells them apart.
 - **H7.** `Main.Ipc.handle` and `Renderer.Ipc.invoke` log no argument;
   `broadcast` logs them and reaches every frame
   (`freelens:core/extensions/ipc/ipc-main.ts:72-88`;
-  `freelens:core/common/ipc/ipc.ts:76-84`).
+  `freelens:core/common/ipc/ipc.ts:76-84`). T: `event.senderFrame.url` has the id
+  of the cluster of the frame as the first label of its host name; the address of
+  `event.sender` is that of the window, for every frame.
 - **H8.** `getExtensionFileFolder()` is a folder of the extension that updates
   and an uninstall leave there, with "no security done on this folder"
   (`freelens:core/extensions/lens-extension.ts:76-86`).
@@ -184,12 +206,12 @@ measured on a real project on 2026-12-28, at `v1.15.1`.
 | **P5**  | Add writes a kubeconfig of its own, never the bytes of the Secret: the current context alone, with the fields of "What Add takes" and names of its own. Anything else that the user or the cluster of that context holds is a refusal, never dropped in silence. Download refuses nothing but a `value` that is missing or empty                                                                                                                                                                                                                                                                                                                                     | U1, D3, R1             |
 | **P6**  | The copy is `kubeconfigs/<id>.yaml` in the folder of the extension, and its record `<id>.json`: the folder 0700, each file 0600 as it is made. Both are written beside, as `.new`, then renamed, the copy first. When a step fails the `.new` files are deleted, and a first copy too, while an Update puts the copy of before back. Where modes do nothing, on Windows, the folder of the profile of the user is what protects them. The id is the first 32 hexadecimal characters of the SHA-256 of `<id of the management cluster>/<namespace>/<name>`. Add replaces the entry that has the uid of the Cluster, else the one of that id, and never makes a second | U2, D1, D2             |
 | **P7**  | Download asks for the file first, with the dialog of the system and `<cluster>.kubeconfig` suggested, then sends the GET, then opens the file, sets 0600, also on one that was there, and writes the bytes as they are. When it fails after the opening, it deletes a file that this save made                                                                                                                                                                                                                                                                                                                                                                       | U2, D4, R3             |
-| **P8**  | The extension publishes its entries as it starts, from its folder alone, and takes its source away as it stops. As it starts it deletes every file of `kubeconfigs/` but the copies that have a valid record, and those records                                                                                                                                                                                                                                                                                                                                                                                                                                      | U2, D2, D5             |
+| **P8**  | The extension publishes its entries as it starts, from its folder alone, and takes its source away as it stops. As it starts it deletes every file of `kubeconfigs/` but the copies that have a valid record, and those records; for each copy that it deletes so, a notification names the cluster, or the file when the record does not say it. A record holds the version of its form, and every release reads the forms that an earlier one wrote                                                                                                                                                                                                                | U2, D2, D5             |
 | **P9**  | An entry has the name of the Cluster, or `<name> (<namespace>, <management cluster>)` when another cluster of the catalog has that name as it is added; the source `cluster-api`; a description; and the labels of "The entry in the catalog", which hold all that leaves main of what the kubeconfig says: the host and the port of its server, the kind of its credential and the end of its certificate                                                                                                                                                                                                                                                           | U2, D1, R1             |
 | **P10** | Nothing is renewed by itself. The end of the certificate is in Access, a warning in its last 30 days, an error once past, with "Update" beside it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | U4, D2                 |
 | **P11** | Update is Add again, on the same entry, which keeps its name. Once both files are in place, and not before, it disconnects the cluster, since the proxy of the host reads the file as it starts (H1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | U2, D2, R2             |
 | **P12** | "Remove from Freelens", in Access and in the menu of the entry in the catalog, takes the entry away, which disconnects it, then deletes the record, then the copy. When the copy cannot be deleted it says the path, and P8 tries again. It needs no permission and no Cluster                                                                                                                                                                                                                                                                                                                                                                                       | U2, U4, D5             |
-| **P13** | The menu of the entry in the catalog gains "Settings" too, the page of the host, which the host leaves out for a source of its own (H5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | U4, D5                 |
+| **P13** | The menu of the entry in the catalog gains "Settings" too, the page of the host, which the host leaves out for a source of its own, and which has no name nor icon to change there (H5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | U4, D5                 |
 | **P14** | The outcomes and their words: the table "The outcomes"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | U4, D3, D4             |
 | **P15** | The permission is `get` on `secrets`, which can be limited to the name `<cluster>-kubeconfig`; it is asked as G6 says, with that name (F8). Denied: "Your account may not get the Secret md-kubeconfig in the namespace default." The rows stay, and so do Open and Remove of a cluster added before                                                                                                                                                                                                                                                                                                                                                                 | U3, D6                 |
 
@@ -381,16 +403,24 @@ DESIGN.md, "Actions".
 
 ### The trial, before the code
 
-By hand, in Freelens 2.2.0, with a small extension that is not merged.
+Done on 2026-12-28, in Freelens 2.2.0, with a small extension that is not merged
+and the two workload clusters of the real project. All of it holds, and its facts
+are those marked "T" above.
 
-| Tried                                                                                                                                                                                        | If it fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S3: an entity of `addCatalogSource` shows in the catalog, connects, is found by the frame with its labels, comes back after a restart with its preferences, and goes away with the extension | The copy goes to `<userData>/kubeconfigs`, which the host watches: P6 changes its path, P8, P12 and P13 fall to the "Remove" and "Settings" of the host, whose Remove takes the context out of the file and leaves the file there, the key of the user in it (`freelens:core/features/cluster/delete-dialog/main/remove-context-channel-listener.injectable.ts:32-70`), the labels go, so SPEC-0023 loses its first way, and the words on the extension that is turned off go too. No API promises that path: the maintainer decides again |
-| S4: with the log of main at its most verbose (`LOG_LEVEL=silly`), a download leaves no part of the credential in the logs of main and of the frames, nor in a file of the profile            | The action waits for a fix of Freelens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `forCluster` in the main process of an extension reads the Secret                                                                                                                            | The frame reads it and hands it to main by `invoke`: A3 still holds, P3 does not, so the maintainer decides again                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `event.senderFrame` tells the cluster of a frame                                                                                                                                             | P4 loses that check, and keeps the others                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `contextMenuOpen` reaches an extension in the catalog and in the sidebar                                                                                                                     | Remove is in Access alone, and in a page of the extension that lists its entries                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `disconnect()` of the entity in main, then opening it, reads a replaced file                                                                                                                 | Update takes the entity away and publishes it again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+- **S3**: an entity of `addCatalogSource` shows in the catalog, connects, is
+  found by the frame with its labels, comes back after a restart with its
+  preferences, and goes away with the extension. So the copy stays in the folder
+  of the extension.
+- **S4**: with the log of main at its most verbose, four reads of the Secret, an
+  Add, a file replaced as an Update does, a restart and a removal left no part
+  of the key, of the certificate or of the token outside of the copy: not in the
+  files of the profile, nor in the output of main, nor in the consoles of the
+  frames. The address of the Secret is there, with no body (H6). The save of a
+  download was not tried by hand: D4 and R3 look for it.
+- `forCluster` in the main process of an extension reads the Secret,
+  `event.senderFrame` tells the cluster of a frame, `contextMenuOpen` reaches an
+  extension in the catalog and in the hotbar, and `disconnect()` of the entity in
+  main, then opening it, reads a replaced file.
 
 ### Unit
 
@@ -503,7 +533,8 @@ Decided while drafting:
 - A kubeconfig that does not check its server is refused for adding: the
   credential is not sent to whoever answers.
 
-For the maintainer, each with the proposal that this draft follows:
+Answered on 2026-12-28, each as this spec proposed, under the delegation for M3,
+and the first, that the credential stays on the disk, by the maintainer directly:
 
 1. The copy lives in the folder of the extension and is published by it: the
    clusters leave the catalog when the extension is off, and an uninstall leaves
@@ -513,6 +544,10 @@ For the maintainer, each with the proposal that this draft follows:
 3. The server and the end of the certificate are shown, against A3 and A14.
 4. No renewal by itself, and no removal when the Cluster goes: this extension
    cannot tell a deleted Cluster from one that was moved or that it cannot see.
+
+Added at the approval, under the same delegation: P8 tells the user which copy it
+deleted, and a record has the version of its form. A copy that goes in silence
+after an update would read as a defect.
 
 ## Notes and deviations
 

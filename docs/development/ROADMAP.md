@@ -97,11 +97,11 @@ stay proposals for later, none of them blocking.
 | Pausing and resuming a Cluster, saying what each form reaches                                                                                                                        | SPEC-0019                                                   | Planned  |
 | Restarting the rollout of a control plane or of a MachineDeployment                                                                                                                  | SPEC-0020                                                   | Planned  |
 | Machines: deleting one, marking one to go first, forcing or skipping a remediation                                                                                                   | SPEC-0021                                                   | Planned  |
-| The kubeconfig of a workload cluster: adding the cluster to Freelens, and downloading the file                                                                                       | [SPEC-0022](../specs/SPEC-0022-workload-kubeconfig.md)      | Draft    |
-| From a Machine to its Node in the workload cluster, and back, once that cluster is in Freelens                                                                                       | [SPEC-0023](../specs/SPEC-0023-machine-and-node.md)         | Draft    |
-| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | [SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)       | Draft    |
-| Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | [SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md)      | Draft    |
-| Deleting a Cluster, saying what goes with it                                                                                                                                         | [SPEC-0026](../specs/SPEC-0026-deleting-a-cluster.md)       | Draft    |
+| The kubeconfig of a workload cluster: adding the cluster to Freelens, and downloading the file                                                                                       | [SPEC-0022](../specs/SPEC-0022-workload-kubeconfig.md)      | Approved |
+| From a Machine to its Node in the workload cluster, and back, once that cluster is in Freelens                                                                                       | [SPEC-0023](../specs/SPEC-0023-machine-and-node.md)         | Approved |
+| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | [SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)       | Approved |
+| Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | [SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md)      | Approved |
+| Deleting a Cluster, saying what goes with it                                                                                                                                         | [SPEC-0026](../specs/SPEC-0026-deleting-a-cluster.md)       | Approved |
 
 The first write spec sets the ground rules of every action of the milestone.
 Nothing in it ships without a test that reads the result back from the
@@ -199,6 +199,14 @@ official package and tried there.
   tests name. The long suites ran green on `v1.15.1` that day, on a branch
   made for it, with six kinds out of a list of the scripts and two files of
   the fixtures changed. Decided by the maintainer.
+- 2026-12-28: M3 reaches two things that the reconnaissance kept out (SPEC-0001,
+  A2 and A3), each on a click of the user. The kubeconfig of a workload cluster
+  that the user adds to Freelens stays on the disk of that user, readable by them
+  alone, until they remove it (SPEC-0022). One Node of a workload cluster is read
+  when the user goes to it from its Machine (SPEC-0023); nothing else there is
+  ever read. And M3 has no write mode to turn on, against the recommendation of
+  the kit: each action shows what it writes and asks for a confirmation
+  (SPEC-0018, G5). Decided by the maintainer.
 
 ## Release criteria for v1.0.0
 

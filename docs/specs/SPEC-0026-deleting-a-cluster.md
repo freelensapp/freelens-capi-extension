@@ -1,6 +1,6 @@
 # SPEC-0026: Deleting a Cluster
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.15.1`, commit
   `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
@@ -12,11 +12,12 @@
   [SPEC-0001](SPEC-0001-reconnaissance.md) (R4.69 to R4.79, A2, A3, A7),
   [SPEC-0003](SPEC-0003-status-model.md),
   [SPEC-0004](SPEC-0004-clusters.md), [SPEC-0005](SPEC-0005-cluster-tree.md)
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0024 to SPEC-0026 together, with what was measured the same day
 
-This feature writes to the cluster. A completed draft is not approval to
-implement. The rules G1 to G12 and the words of the confirmation are those of
-SPEC-0018: this spec says only what it adds.
+This feature writes to the cluster. The rules G1 to G12 and the words of the
+confirmation are those of SPEC-0018: this spec says only what it adds.
 
 ## Goal
 
@@ -394,12 +395,13 @@ None is parsed; each is shown whole (SPEC-0018, P10).
 ### Tried before the code
 
 By hand on the real project, on 2026-12-28, and written above as facts: F1, F4
-for the pause and for a class that was never there, F5, F7. Left to the first
-step of the third pull request, before its code, and written here then: on a
-Node of a workload cluster, the two annotations and a `providerID` equal to that
-of its Machine, the two proofs as a Cluster that manages itself would show them.
-If either is not there, the two can never agree and nothing would be refused:
-P5 then goes back to review before any code of the action.
+for the pause and for a class that was never there, F5, F7. The two proofs of P5,
+on the 5 Nodes of the two workload clusters of the real project, as a Cluster
+that manages itself would show them: each Node has both annotations, with the
+name and the namespace of its Cluster, those of a MachinePool too, and a
+`providerID` equal to that of its Machine; that of the instance of the pool is
+also in `spec.providerIDList` of the pool. The Node of the management cluster,
+which kind made, has neither. Not tried: a Cluster that was moved into itself.
 
 ### Unit
 
@@ -485,7 +487,7 @@ Decided while drafting:
 - A missing ClusterClass warns and does not refuse, unlike a pause: nobody asked
   for it, and the view can be wrong about a class that it may not read.
 
-For the maintainer, each with the proposal that this draft follows:
+Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 1. The management cluster itself: refused or warned, as P5 says.
 2. A paused Cluster: refused (P2), since a pause is somebody's will, and the

@@ -1,6 +1,6 @@
 # SPEC-0023: From a Machine to its Node, and back
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.15.1`, commit
   `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
@@ -10,10 +10,14 @@
   [SPEC-0008](SPEC-0008-machines.md), [SPEC-0010](SPEC-0010-machine-pools.md),
   [SPEC-0018](SPEC-0018-ground-rules-and-scaling.md) (G6, G9, G11, H7), and
   SPEC-0022 for its third pull request
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0022 and SPEC-0023 together, with what was measured the same day.
+  That one Node of a workload cluster is read on a click, by the maintainer
+  directly
 
 This feature writes to no cluster, and it alone reads one that is not that of
-its frame. A completed draft is not approval to implement.
+its frame.
 
 ## Goal
 
@@ -39,7 +43,9 @@ the tree, in the overview or in the members of a control plane.
 
 Read in the sources, none tried. Paths of the project are at `v1.15.1`, and the
 facts hold at `v1.14.4` too; in those of the host, `core/` stands for
-`freelens:packages/core/src/`. "Inference" marks what no line says.
+`freelens:packages/core/src/`. "Inference" marks what no line says,
+and "T" what was tried in Freelens 2.2.0 on 2026-12-28, with a small extension
+that is not merged.
 
 ### What ties a Machine to a Node
 
@@ -92,25 +98,38 @@ facts hold at `v1.14.4` too; in those of the host, `core/` stands for
   It has no limit of time. The names enter the path as they are
   (`freelens:packages/utility-features/kube-api/src/kube-api-parse.ts:100-115`).
   At level debug main logs each with its address, which holds the id of the
-  cluster (SPEC-0022, H6).
+  cluster (SPEC-0022, H6). T: from the frame of the management cluster it gives
+  the Node of another connected cluster in 10 ms; a refusal is an `Error` with
+  the words of the API server and no code; an API server that is silent reads
+  "fetch failed", after 30 seconds. `KubeJsonApi.forCluster` of a frame reaches
+  the cluster of that frame alone: any other is stopped by the browser, as a
+  request of another origin.
 - **H3.** The window has a root frame and a frame for each cluster opened. Only
   the root has the route `/cluster/<id>`, which shows a cluster, connects it
   when it is not, and takes no details
   (`core/renderer/components/cluster-manager/cluster-view.tsx:89-107`).
   `Renderer.Navigation.navigate` moves the frame that calls it, and
-  `Main.Navigation.navigate` the root (SPEC-0022, H9).
+  `Main.Navigation.navigate` the root (SPEC-0022, H9). T: `navigate` to
+  `/cluster/<other>` in the frame of a cluster leaves the window where it is.
 - **H4.** `Ipc` carries messages inside one extension (SPEC-0022, H7). Nothing
   keeps a `broadcast` for a frame that has not started
-  (`core/common/ipc/ipc.ts:84-99`).
+  (`core/common/ipc/ipc.ts:84-99`). T: one sent before a frame has loaded, or
+  while it loads, is lost; one sent after reaches every frame, and the root.
 - **H5.** The extension runs in a cluster frame only once the cluster is ready
   (`core/renderer/frames/cluster-frame/init-cluster-frame/init-cluster-frame.ts:44-62`).
   A frame starts at `/`, which redirects to its start page with no parameters:
   details opened before are lost
-  (`core/renderer/frames/cluster-frame/cluster-frame-layout-child-component.injectable.tsx:38-43`;
-  inference).
+  (`core/renderer/frames/cluster-frame/cluster-frame-layout-child-component.injectable.tsx:38-43`).
+  T, in 8 loads: when the components of the extension mount, the path is already
+  that of the start page, `/overview`, or `/workloads` for who may not list the
+  Nodes, and details opened then stay. In `pnpm dev` React mounts a component
+  twice at the start, and the first mount, whose effect is cleaned up at once, is
+  the one that takes the visit.
 - **H6.** `Renderer.Navigation.showDetails("/api/v1/nodes/<name>")` opens the
   drawer of the host over the page that is shown
   (`core/renderer/components/kube-detail-params/show-details.injectable.ts:27-32`).
+  T: for who may not get the Node it opens a drawer with no title and no reason,
+  so the GET that proves the Node comes first.
 
 ## User scenarios
 
@@ -265,12 +284,14 @@ export interface Visit {
 1. In its own cluster the frame that asked opens the details itself. For another
    it invokes `visit`. Main throws on a message of another form, a defect, and
    returns `not-connected` when the entry is not in the catalog or, without
-   `prove`, not connected. Else it keeps the visit, in the place of any other,
+   `prove`, not connected; with `prove` it takes an entry that has the labels of
+   SPEC-0022 alone, so no message connects a cluster that the user added. Else it keeps the visit, in the place of any other,
    goes to `/cluster/<id>`, broadcasts `arrive`, with no argument since the host
    logs it, and returns `opened`.
 2. Each cluster frame has a component that draws nothing, in
    `clusterFrameComponents`. When it mounts, and at each `arrive`, it invokes
-   `take` with the id of its cluster: main gives it its visit, once, marked as
+   `take` with the id of its cluster, and uses the answer also when that mount is
+   over (H5): main gives it its visit, once, marked as
    late after two minutes, since a connection can take longer (H5).
 3. A late visit opens nothing, and a notification of the host says "`<entry>` is
    connected. Open the Node again from its Machine.", or the Machine from its
@@ -296,11 +317,13 @@ Machine or a MachinePool through the doors of `view-doors.ts`.
 
 ## Tests
 
-**Tried before the code**, by hand, and written here as facts: a visit to a
-frame that is there and to one that is not, also for a user who may not list
-Nodes (H4, H5); the words that a 401, a 403 and a stopped API server give
-through H2; that `machineID` and `systemUUID` differ between the containers of
-the development provider.
+**Tried before the code**, by hand, on 2026-12-28, and written above as facts: a
+visit to a frame that is there and to one that is not, also for a user who may
+not list Nodes (H4, H5); the words that a 403, a silent and a stopped API server
+give through H2. On the 5 Nodes of the two workload clusters of the real project
+`machineID`, `systemUUID` and `providerID` are set and all different, `bootID` is
+the same on all, and each Machine holds the first three equal to those of its
+Node.
 
 | Check | Layer                                                                                           | Requirements       | Scenario and expected evidence                                                                                                                                                                                                                                                                                                                                                                        |
 | ----- | ----------------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -367,7 +390,8 @@ Decided while drafting:
 - One proof everywhere, also for the entry of a label: a machine installed again
   differs until the controller has copied its new ids.
 
-For the maintainer, each with the proposal that this draft follows:
+Answered on 2026-12-28, each as this spec proposed, the first by the maintainer
+directly and the others under the delegation for M3:
 
 1. The amendment of A2 and of G9, for this action alone.
 2. Asking every connected cluster, as P4 says: without it, every cluster added

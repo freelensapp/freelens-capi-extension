@@ -1,6 +1,6 @@
 # SPEC-0025: Upgrading a Cluster, with its plan and a preview
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.15.1`, commit
   `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
@@ -11,11 +11,12 @@
   [SPEC-0012](SPEC-0012-cluster-classes.md) (P11, P12),
   [SPEC-0003](SPEC-0003-status-model.md),
   [SPEC-0001](SPEC-0001-reconnaissance.md) (A3, A10, A11)
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0024 to SPEC-0026 together, with what was measured the same day
 
-This feature writes to the cluster. A completed draft is not approval to
-implement. "G" and a number is a ground rule of SPEC-0018; what its shared
-confirmation does already is not said again here.
+This feature writes to the cluster. "G" and a number is a ground rule of
+SPEC-0018; what its shared confirmation does already is not said again here.
 
 ## Goal
 
@@ -545,7 +546,7 @@ Decided while drafting:
   ended by one action, and nothing is gained by asking before; an upgrade can be
   what mends a failure, and the view cannot tell.
 
-For the maintainer, each with the proposal that this draft follows:
+Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 1. The upgrade is refused on a paused Cluster, and only warned about when the
    control plane is not healthy or a rollout is on.

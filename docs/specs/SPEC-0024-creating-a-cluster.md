@@ -1,6 +1,6 @@
 # SPEC-0024: Creating a Cluster from a ClusterClass
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.15.1`, commit
   `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
@@ -12,10 +12,11 @@
   [SPEC-0003](SPEC-0003-status-model.md), [SPEC-0004](SPEC-0004-clusters.md),
   [SPEC-0012](SPEC-0012-cluster-classes.md) (P1),
   [SPEC-0014](SPEC-0014-bootstrap-and-add-ons.md) (P3)
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3 (SPEC-0018), after an independent review applied in full and a
+  last one over SPEC-0024 to SPEC-0026 together, with what was measured the same day
 
-This feature writes to the cluster. A completed draft is not approval to
-implement.
+This feature writes to the cluster.
 
 ## Goal
 
@@ -658,7 +659,7 @@ Decided while drafting:
 - The name of a missing variable is not taken out of the words of a refusal: the
   form requires it first, so such a refusal means that the class changed.
 
-For the maintainer, each with the proposal that this draft follows:
+Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 1. The defaults, examples, enums and descriptions of a class are shown in this
    form, though they can hold what should not be there: without them the form is
