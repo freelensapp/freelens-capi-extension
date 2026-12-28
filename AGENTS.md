@@ -2483,18 +2483,15 @@ tests has `timeout 1500`, the walk of the pass, in a step of its own after an
 apply of its own, `timeout 2460`, with a second apply between its two laps, the
 session of the Machines, in another,
 `timeout 900`, the session of the MachineDeployments and of the MachineSets, in
-another, `timeout 600`, an estimate until a run in CI measures it, the session
-of the MachinePools, in another, `timeout 600`, that of the control planes, in
-another, `timeout 600`, an estimate until a run in CI measures it, the session
-of the ClusterClasses, in another, `timeout 600`, the restricted session, in
-another, `timeout 1380`, the session of the events, in another, `timeout 600`,
-that of the providers, in another, `timeout 420`, an estimate too, that of the
-IP addresses and of the runtime extensions, in another after an apply of the set
-`ip-addresses` alone, `timeout 480`, an estimate too, that of the
-ClusterResourceSets, in another, `timeout 300`, which took 17 seconds in CI with
-the cases of the list alone, that of the health checks and of the drain rules,
-in another, `timeout 600`, an estimate until a run in CI measures it, and the
-session of the large management cluster, in
+another, `timeout 600`, the session of the MachinePools, in another,
+`timeout 600`, that of the control planes, in another, `timeout 600`, the
+session of the ClusterClasses, in another, `timeout 600`, the restricted
+session, in another, `timeout 2040`, the session of the events, in another,
+`timeout 600`, that of the providers, in another, `timeout 420`, that of the IP
+addresses and of the runtime extensions, in another after an apply of the set
+`ip-addresses` alone, `timeout 480`, that of the ClusterResourceSets, in
+another, `timeout 300`, that of the health checks and of the drain rules, in
+another, `timeout 600`, and the session of the large management cluster, in
 another, `timeout 2100`; the step of the tests leaves the walk and the
 restricted session out with `--exclude` and their files, since the 25 minutes of
 the marks of one apply do not hold either of them beside the other sessions,

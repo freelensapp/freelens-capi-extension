@@ -906,7 +906,7 @@ and not by the maintainer:
   them.
 - **The step of the workflow** comes right after that of the events, with a limit
   of 420 seconds, and the job of the full scope has 202 minutes for 195. The
-  limit is an estimate, until the first run of the step in CI.
+  step took 24 to 40 seconds in the full runs of 2026-12-28.
 - **The providers of the definitions**, which the sessions of the overview and of
   the controllers read too, are one list, in `provider-expectations.ts`.
 - **The notices over the list** take half of the page at most, and scroll, as
@@ -940,8 +940,8 @@ and not by the maintainer:
   group, and none for a template of the kubeadm providers, by the checks that
   the session of the ClusterResourceSets has.
 - **The seconds of the walk** for the two places on the cluster of the
-  definitions, 6.9 an entry of the page and 3.4 one of the details, are
-  estimates, until a full run in CI measures them.
+  definitions, 6.9 an entry of the page and 3.4 one of the details, were
+  estimates, until the full run of the evening of 2026-12-27 measured them.
 - **The metrics of the host on the demo cluster.** The first run of the walk
   there with an entry for the details of a provider (run 52288125458, on
   2026-12-28) failed at its reference to the Deployment

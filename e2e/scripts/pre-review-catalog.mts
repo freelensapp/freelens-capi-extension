@@ -4482,14 +4482,11 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // their details 24.8 for 12, the page of the providers 2.5 for 2 and their details 0.6 for 2, and the page of the
 // ClusterResourceSets 8.2 for 4 and their details 4.1 for 5. The four nodes of the bootstrap kinds count as the other
 // details of a node, 2.2 seconds each, where the 15 that the full run of the evening of 27 December 2026 opened took
-// 1.9: a tree of 20 rows and one drawer. The four places of SPEC-0015 are estimates, until a full
-// run in CI measures them ("Notes and deviations"): the page of the IP addresses takes what that of the
-// MachineDeployments does, whose rows link as much, and their details what those of a MachineDeployment do, two of which
-// follow their references too; the page of the runtime extensions, with seven rows, and their details, one of which
-// follows its references, what those of the ClusterResourceSets do, and more for the details. The four places of SPEC-0013
-// are estimates too, the page of each kind at what that of the ClusterClasses takes and their details at what those of a
-// ClusterClass do, and their entries of the panel, of the tree and of the Machines what the others of those places do
-// (SPEC-0013, "Notes and deviations").
+// 1.9: a tree of 20 rows and one drawer. The eight places of SPEC-0013 and of SPEC-0015 come from a full run in CI of
+// 28 December 2026 in the same way: the twenty-two places before them took 0.96 of their seconds there. The page of the
+// health checks took 29.5 seconds for 5 entries and their details 6.8 for 11, the page of the drain rules 5.4 for 4 and
+// their details 3.2 for 7, the page of the IP addresses 17.2 for 4 and their details 23.0 for 5, and the page of the
+// runtime extensions 4.9 for 2 and their details 3.6 for 4.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,
@@ -4509,18 +4506,18 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
   "control-plane-details": 3.1,
   "cluster-classes": 6.9,
   "cluster-class-details": 1.3,
-  "machine-health-checks": 6.9,
-  "machine-health-check-details": 1.3,
-  "machine-drain-rules": 6.9,
-  "machine-drain-rule-details": 1.3,
+  "machine-health-checks": 6.2,
+  "machine-health-check-details": 0.7,
+  "machine-drain-rules": 1.5,
+  "machine-drain-rule-details": 0.5,
   providers: 1.9,
   "provider-details": 0.5,
   "cluster-resource-sets": 3,
   "cluster-resource-set-details": 1.3,
-  "ip-addresses": 7,
-  "ip-address-details": 2.7,
-  "runtime-extensions": 3,
-  "extension-config-details": 2,
+  "ip-addresses": 4.5,
+  "ip-address-details": 4.8,
+  "runtime-extensions": 2.6,
+  "extension-config-details": 1,
 };
 
 // The place that begins the second lap of the walk on the cluster of the definitions: the places from it on open after

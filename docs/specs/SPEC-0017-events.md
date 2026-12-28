@@ -828,9 +828,8 @@ M2 and not by the maintainer:
 On that workstation the session took from 54 to 111 seconds in five runs, where
 the estimate of its step is five minutes, and the 501 warnings of the large
 Cluster have their numbers in TESTING.md, "The large Cluster of the session of
-the tree", as "In Freelens", 5, says. Those of a run in CI come beside them;
-until then the limits of the steps of the session and of the restricted session,
-and what the measure adds to the short scope, are estimates.
+the tree", as "In Freelens", 5, says. What the steps of the session and of the
+restricted session take in CI is in TESTING.md, "What the steps take".
 
 Still not checked once this pull request is written, of the list above:
 

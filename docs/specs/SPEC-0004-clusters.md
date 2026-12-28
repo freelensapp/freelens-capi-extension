@@ -3655,3 +3655,11 @@ job holds the 85, the 15 of the tests of the real tier and 35 for the rest
   the lists keep theirs. Beside plain words in a cell of a table of the details,
   such a text stood 3 px above them: the rule that levels the values takes the
   cells of every table of the details too. Decided as the point above.
+
+Revised on 2026-12-28, for the limits of the integration workflow, with the
+measures of the three full runs of that day, under the delegation for M2 and not
+by the maintainer: on the slowest machine the restricted session took 1341
+seconds of its 1380, so its step has 2040, and the job of the full scope 265
+minutes, no longer 252. The step of a session has at least one and a half times
+what it took in the slowest of the full runs, by the table of TESTING.md, "What
+the steps take", which a unit test holds to the workflow.

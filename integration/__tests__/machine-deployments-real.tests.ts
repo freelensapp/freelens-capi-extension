@@ -34,8 +34,8 @@
 //    fail.
 //
 // The objects of the real project change as its controllers write them, so 1 and 2 read both sides again until they
-// agree, five minutes at most each. The rollout has ten minutes, and the wait after it ten more, estimates until a run
-// has measured them: the case logs the seconds of its rollout (TESTING.md, "Continuous integration").
+// agree, five minutes at most each. The rollout has ten minutes, and the wait after it ten more: the case, which logs
+// the seconds of its rollout, took 84 in CI on 2026-12-28 (TESTING.md, "Continuous integration").
 //
 // It writes to the cluster of the real project alone, through the scripts, which check the target before every
 // request: `spec.rollout.after` of the MachineDeployment, whose controller then replaces its workers and its MachineSet

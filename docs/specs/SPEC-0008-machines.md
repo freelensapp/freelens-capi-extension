@@ -1905,10 +1905,11 @@ the review of the milestone:
   the window of the marks of the fixtures: a step of its own, after an apply of
   its own, gives the session a new window, the Machine that its case of P7
   deletes harms no session after it, and its failure does not cost the report
-  of the others. Its limit, 900 seconds, is set from an estimate of three and a
-  half minutes, until a run in CI measures it; the cases of the restricted
-  identity and the entries of the walk stay in the step of the tests, whose
-  first run in CI says whether another session must leave it.
+  of the others. Its limit, 900 seconds, was set from an estimate of three and a
+  half minutes, and the step took 36 to 65 seconds in the runs of December 2026;
+  the cases of the restricted identity and the entries of the walk stay in the
+  step of the tests, whose first run in CI says whether another session must
+  leave it.
 - **What the first case compares.** The order of the 51 Machines of the
   fixtures, and the Cluster and the Role of every row against the Machines read
   back through the scripts; the Node with its mark Gone, the Version with its

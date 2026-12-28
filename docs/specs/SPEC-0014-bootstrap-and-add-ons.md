@@ -857,9 +857,9 @@ Decided while implementing the second pull request, under the delegation for M2:
 - **TRY-IT.md changes with the third pull request**, not with this one
   ("Scope"): its steps on the page come with the whole details, and with the
   page in the pass of SPEC-0007, which walks them.
-- **The limit of the step of the session is an estimate**, until a run in CI
-  measures it, and the restricted session has a longer one for its new cases
-  (TESTING.md, "The workflows").
+- **The limit of the step of the session** was an estimate; the step took 26 to
+  44 seconds of its 300 in the full runs of 2026-12-28. The restricted session
+  has a longer one for its new cases (TESTING.md, "The workflows").
 - **The widths of the list** are worked out by the method of the list of the
   control planes, for its nine columns, and not measured yet: at a window 1280
   px wide each column has its basis, and nothing should scroll sideways from
@@ -936,8 +936,8 @@ Decided while implementing the third pull request, under the delegation for M2:
   "In Freelens", 1 names, then the filter from the details of `add-on-c` and of
   `add-on-a`, on the objects that it applies itself. The restricted session has
   three cases more, 48 to 50, on the sets of `healthy` and of `paused`. No step,
-  no apply of the fixtures and no limit of the workflow is added; what the new
-  cases take is an estimate until a run in CI (TESTING.md, "The workflows").
+  no apply of the fixtures and no limit of the workflow is added; what the steps
+  take with the new cases is in TESTING.md, "What the steps take".
 - **The step of the real tier** is a case of the session of the ClusterClasses on
   the real project, `integration/__tests__/cluster-classes-real.tests.ts`, which
   writes nothing and starts Freelens for a page of a kind already.
@@ -1117,8 +1117,7 @@ Decided while implementing the fourth pull request, under the delegation for M2:
   walk on that cluster has 45 minutes, no longer 30, and that of the first form
   140, no longer 110, above the 137 of the limits of the command, with 115 and
   180 for their jobs.
-- **What is not measured.** The session with its case on the nodes, estimated at
-  about 20 seconds more than the 23 that it took in that run, with the limit of
-  its step at 300; case 56; the four entries of the walk. Each number is an
-  estimate until a full run in CI. On a real KubeadmConfig the webhook of the
-  project writes defaults, so its node can show rows that no fixture has.
+- **What was measured later.** The session with its case on the nodes took 26 to
+  44 seconds, of the 300 of its step, in the full runs of 2026-12-28, where 23
+  were without it. On a real KubeadmConfig the webhook of the project writes
+  defaults, so its node can show rows that no fixture has.

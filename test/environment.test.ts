@@ -208,6 +208,7 @@ import {
 } from "../e2e/scripts/states.mts";
 import { UPGRADE_STEPS } from "../e2e/scripts/upgrade.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
+import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
 import { IP_ADDRESSES_WINDOW_SECONDS } from "../integration/__tests__/ip-address-expectations";
 import integrationConfig, {
   CLUSTER_CLASSES_SESSIONS,
@@ -8341,11 +8342,11 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     expect(ofDemo).toBeGreaterThan(demo);
   });
 
-  it("gives the sessions on the cluster of the definitions one and a half times the 1283 seconds that they took in the full run of the evening of 2026-12-27 (P2; SPEC-0014, 'Notes and deviations')", () => {
+  it("gives the sessions on the cluster of the definitions one and a half times the 2767 seconds that they took in the slowest of the full runs of 2026-12-28 (P2, 'Notes and deviations')", () => {
     const command = readFileSync(join(root, "e2e/scripts/pre-review.mts"), "utf8");
     const minutes = Number(/^const SESSION_LIMITS: .* definitions: (\d+) \* 60 \* 1000,/m.exec(command)?.[1]);
 
-    expect(minutes * 60).toBeGreaterThanOrEqual(1.5 * 1283);
+    expect(minutes * 60).toBeGreaterThanOrEqual(1.5 * 2767);
   });
 
   it("runs only when it is dispatched, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
@@ -8687,8 +8688,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       "the walks of the cluster of the definitions on another runner",
       (text: string) =>
         text.replace(
-          "    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 125",
-          "    runs-on: ubuntu-24.04\n    timeout-minutes: 125",
+          "    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 145",
+          "    runs-on: ubuntu-24.04\n    timeout-minutes: 145",
         ),
       /the job walk-definitions runs on ubuntu-24\.04$/,
     ],
@@ -8820,13 +8821,21 @@ const FIXTURE_WINDOW_SECONDS = 25 * 60;
 
 // The seconds that an apply of the fixtures of every state took at most in the full runs in CI of December 2026, the
 // second of a run, which finds the objects of the first there (SPEC-0012, "Notes and deviations").
-const SLOWEST_APPLY_SECONDS = 319;
+const SLOWEST_APPLY_SECONDS = 341;
 
-// The seconds that the session of the MachineDeployments and of the MachineSets, and that of the control planes, may
-// take before that of the ClusterClasses starts on the same apply: estimates, until the first run in CI of each
-// (SPEC-0009 and SPEC-0011, "Notes and deviations").
-const MACHINE_DEPLOYMENTS_SECONDS = 90;
-const CONTROL_PLANES_SECONDS = 120;
+// The steps of the full scope that run sessions, by their names in the workflow: the seconds that each took in the fastest
+// and in the slowest of the full runs that TESTING.md says, and its limit there ("What the steps take").
+const STEPS_TAKEN = new Map(
+  [
+    ...readFileSync(join(root, "docs/development/TESTING.md"), "utf8").matchAll(
+      /^\| (Run [^|]+?) +\| +\d+ \| +(\d+) \| +(\d+) \| +(\d+) \|$/gm,
+    ),
+  ].map(([, name, fastest, slowest, limit]) => [
+    name,
+    { fastest: Number(fastest), slowest: Number(slowest), limit: Number(limit) },
+  ]),
+);
+const slowestOf = (name: string) => STEPS_TAKEN.get(name)?.slowest ?? Number.NaN;
 
 // The minutes that the job of the full scope has beside the limits of its sessions: its three applies of the fixtures of
 // every state that are steps, at the most that one took, and 17 for the apply of the set ip-addresses alone, for its
@@ -8883,7 +8892,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 252 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 265 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -9338,10 +9347,13 @@ describe("the workflows of the long suites", () => {
 
     expect(steps[at - 1]?.name).toBe("Run the session of the MachinePools");
     expect(script).toMatch(/^timeout \d+ pnpm --color=always test:integration:control-planes --reporter=verbose /);
-    // The apply, the 72 and 56 seconds that the sessions of the Machines and of the MachinePools took at most, and
-    // those of the session of the MachineDeployments and of the MachineSets.
+    // The apply and the sessions of the Machines, of the MachineDeployments and of the MachinePools, each at its slowest.
     expect(
-      SLOWEST_APPLY_SECONDS + 72 + MACHINE_DEPLOYMENTS_SECONDS + 56 + Number(/^timeout (\d+) /.exec(script)?.[1]),
+      SLOWEST_APPLY_SECONDS +
+        slowestOf("Run the session of the Machines") +
+        slowestOf("Run the session of the MachineDeployments and of the MachineSets") +
+        slowestOf("Run the session of the MachinePools") +
+        Number(/^timeout (\d+) /.exec(script)?.[1]),
     ).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
     expect(scripts["test:integration:control-planes"]).toBe(
       "vitest run --config vitest.integration-control-planes.config.ts",
@@ -9381,7 +9393,7 @@ describe("the workflows of the long suites", () => {
       "Run the session of the large management cluster",
     ];
 
-    expect(names.slice(first, first + 17)).toEqual([
+    expect(names.slice(first, first + 18)).toEqual([
       "Run integration tests",
       "Apply the fixtures of every state for the walk",
       "Run the walk of the pass",
@@ -9392,6 +9404,7 @@ describe("the workflows of the long suites", () => {
       "Run the session of the control planes",
       "Run the session of the ClusterClasses",
       "Run the restricted session",
+      "Delete the controllers that a cut restricted session leaves",
       "Run the session of the events",
       "Run the session of the providers",
       "Apply the fixtures of the IP addresses",
@@ -9422,15 +9435,14 @@ describe("the workflows of the long suites", () => {
     expect(testing).toContain(
       `The places of the first lap share ${firstLap} seconds and those of the second ${secondLap}`,
     );
-    // The session of the ClusterClasses ends inside the window of its apply too, by its limit, after the 72 seconds that the session of the Machines
-    // took at most, those of that of the MachineDeployments and of the MachineSets, the 56 of that of the MachinePools
-    // and those of that of the control planes.
+    // The session of the ClusterClasses ends inside the window of its apply too, by its limit, after the four sessions
+    // before it, each at its slowest.
     expect(
       SLOWEST_APPLY_SECONDS +
-        72 +
-        MACHINE_DEPLOYMENTS_SECONDS +
-        56 +
-        CONTROL_PLANES_SECONDS +
+        slowestOf("Run the session of the Machines") +
+        slowestOf("Run the session of the MachineDeployments and of the MachineSets") +
+        slowestOf("Run the session of the MachinePools") +
+        slowestOf("Run the session of the control planes") +
         limitOf("Run the session of the ClusterClasses"),
     ).toBeLessThanOrEqual(FIXTURE_WINDOW_SECONDS);
 
@@ -9449,6 +9461,22 @@ describe("the workflows of the long suites", () => {
     expect(testing).toContain(
       `The job of the full scope has ${minutes} minutes, room for the fourteen steps, whose limits add up to ${together}, and ${beside} more`,
     );
+  });
+
+  it("give each step that runs a session one and a half times what it took in the slowest of the full runs that TESTING.md says, where a table names every such step with its limit (TESTING.md, What the steps take)", () => {
+    const { steps } = sessionSteps();
+    const limits = steps.flatMap(({ name, step }) => {
+      const script = scriptOf(step);
+      const limit = /^timeout (?:\$\{\{ needs\.night\.outputs\.scope == 'full' && )?(\d+)/.exec(script)?.[1];
+
+      return / test:integration/.test(script) ? [`${name}: ${limit}`] : [];
+    });
+
+    expect([...STEPS_TAKEN].map(([name, { limit }]) => `${name}: ${limit}`)).toEqual(limits);
+    for (const [name, { fastest, slowest, limit }] of STEPS_TAKEN) {
+      expect(slowest, `the slowest of ${name}`).toBeGreaterThanOrEqual(fastest);
+      expect(limit, `the limit of ${name}`).toBeGreaterThanOrEqual(1.5 * slowest);
+    }
   });
 
   it("run the walk of the pass through the config of the step of the tests, and the session of the ClusterClasses through one of its own, which that of the step of the tests leaves out (SPEC-0012, Tests)", () => {
@@ -9472,12 +9500,28 @@ describe("the workflows of the long suites", () => {
     );
   });
 
+  it("delete, right after the restricted session and only when it failed, the namespace of the controllers that a session cut by its limit leaves on the same cluster", () => {
+    const { steps } = sessionSteps();
+    const at = steps.findIndex(({ name }) => name === "Run the restricted session");
+    const session = steps[at]?.step;
+    const step = steps[at + 1]?.step;
+    const kubeconfigOf = (block: typeof step) => block?.get("env")?.block.find((line) => /^\s*KUBECONFIG: /.test(line));
+
+    expect(steps[at + 1]?.name).toBe("Delete the controllers that a cut restricted session leaves");
+    expect(session?.get("id")?.value).toBe("restricted");
+    expect(step?.get("if")?.value).toBe("${{ !cancelled() && steps.restricted.outcome == 'failure' }}");
+    expect(scriptOf(step)).toBe(`kubectl delete namespace ${CONTROLLERS_NAMESPACE} --ignore-not-found --timeout=120s`);
+    expect(kubeconfigOf(step)).toBeDefined();
+    expect(kubeconfigOf(step)).toBe(kubeconfigOf(session));
+  });
+
   it("run the session of the events through a config of its own, which that of the step of the tests leaves out, right after the restricted session and with no apply before it (SPEC-0017, Tests)", () => {
     const { steps } = sessionSteps();
     const at = steps.findIndex(({ name }) => name === "Run the session of the events");
     const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
 
-    expect(steps[at - 1]?.name).toBe("Run the restricted session");
+    expect(steps[at - 1]?.name).toBe("Delete the controllers that a cut restricted session leaves");
+    expect(steps[at - 2]?.name).toBe("Run the restricted session");
     expect(scriptOf(steps[at]?.step)).toMatch(
       /^timeout \d+ pnpm --color=always test:integration:events --reporter=verbose /,
     );
@@ -9600,7 +9644,7 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 252 || 30 }}", "'full' && 252 || 20 }}"),
+      (text: string) => text.replace("'full' && 265 || 30 }}", "'full' && 265 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [
