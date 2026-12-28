@@ -11,9 +11,10 @@ import {
   healthCounts,
 } from "./class-clusters";
 import { clusterClassRowOf, StatusMemo } from "./context";
+import { countReadOf, NO_READS, reduceReads } from "./read-state";
 
 import type { ClusterClassRow } from "./context";
-import type { CountRead } from "./read-state";
+import type { CountRead, ReadEvent, ReadFailure } from "./read-state";
 
 // The words that count the Clusters of a class, one function for the list and for the details (SPEC-0012, P4): the
 // cells of the list, which take them, have their cases over the fixtures in `cluster-class-cells.test.ts`.
@@ -105,6 +106,29 @@ describe("the count of the Clusters of a class (SPEC-0012, P4)", () => {
   it("waits while the Clusters load, in one namespace of the filter too", () => {
     expect(classClustersCountOf(rowWith({ state: "loading" }))).toEqual({ state: "pending" });
     expect(classClustersCountOf(rowWith({ waiting: ["b"] }))).toEqual({ state: "pending" });
+  });
+
+  it("stands, or says why it is not read, when a namespace is created while every one is selected, with no wait that never ends", () => {
+    const every = (namespaces: string[]): ReadEvent => ({ type: "filter-changed", namespaces, selectedAll: true });
+    // The Clusters read once over the whole cluster, which the host does not follow, or refused there; then a namespace
+    // more, for which the host starts no load (SPEC-0004, P19, P25).
+    const after = (failures: readonly ReadFailure[]) => {
+      const events: ReadEvent[] = [
+        every(["a", "b"]),
+        { type: "load-started", kind: "clusters", id: 1, namespaces: ["a", "b"] },
+        ...failures.map((failure): ReadEvent => ({ type: "load-failed", kind: "clusters", id: 1, failure })),
+        { type: "load-ended", kind: "clusters", id: 1, overWholeCluster: true, followed: false, at: 1 },
+        every(["a", "b", "c"]),
+      ];
+
+      return classClustersCountOf(rowWith(countReadOf(events.reduce(reduceReads, NO_READS), "clusters")));
+    };
+
+    expect(after([])).toMatchObject({ state: "counted", atLeast: false });
+    expect(after([REFUSED])).toEqual({
+      state: "not-read",
+      why: [HELD_WORDS("namespaces a, b and c"), REFUSED.message, PERMISSION],
+    });
   });
 
   it("is not read, with why, for a kind that is not served, a read that failed, and none in a read in part", () => {

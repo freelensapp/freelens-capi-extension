@@ -681,6 +681,26 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
       MESSAGE,
     );
   });
+
+  it.each([
+    ["ClusterClass", healthy.clusterClass, "VariablesReady"],
+    ["Cluster", healthy.cluster, "TopologyReconciled"],
+    ["Machine", healthy.workerMachine, "Updating"],
+  ] as [string, KubeObjectData, string][])(
+    "is cut in any condition of a %s that says that a call to a runtime extension failed (SPEC-0015, P14)",
+    (_kind, object, type) => {
+      const failed = `failed to call extension handler "demo.demo": ${MESSAGE}`;
+      const read = withCondition(object, type, { status: "False", message: failed });
+
+      expect(conditionOf(read, type).message).toBe(
+        'failed to call extension handler "demo.demo": failed to fetch https://git.example\n* once more',
+      );
+      for (const hidden of HIDDEN) {
+        expect(JSON.stringify(conditionsOf(read, contextOf()))).not.toContain(hidden);
+        expect(JSON.stringify(statusOf(read, contextOf()))).not.toContain(hidden);
+      }
+    },
+  );
 });
 
 // The error of a file of a kubeadm configuration, in the messages of `bootstrap-content`, which hold a mark in each of its

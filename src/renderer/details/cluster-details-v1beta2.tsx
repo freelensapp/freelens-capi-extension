@@ -20,7 +20,8 @@
 // A view of one Cluster takes its Cluster and its context from the stores of the page when the page reads the
 // namespace of the Cluster, and otherwise reads both through stores of its own (P31). It shows its Cluster from those
 // stores, and not the object that the host hands the panel, so that a Cluster and what is around it come from the same
-// reads. It evaluates the model with the time of each render, and again at the earliest time that a result names.
+// reads. It evaluates the model with the time of each render, and again at the earliest time that a result names. A
+// Cluster that is not there any more keeps what its details showed, and says so.
 //
 // A reference to an object of Cluster API of the Cluster opens the tree of the Cluster at its node, with its details
 // (SPEC-0005, P3, P5): the row Tree opens it at its root, and the KubeadmControlPlane, the MachineDeployments, the
@@ -42,7 +43,7 @@
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { countIn } from "../../common/views/cluster-cells";
 import {
@@ -2161,8 +2162,52 @@ export interface ClusterViewProps {
   readonly inTree?: boolean;
 }
 
+// What a view showed of its Cluster, kept for one that is not there any more.
+interface Shown {
+  // The address of the Cluster: what is kept of one is never shown for another.
+  readonly key: string;
+  readonly cluster: ClusterObject;
+  readonly parts: ClusterParts;
+  readonly details: ClusterDetails;
+  readonly topology: TopologySection | undefined;
+}
+
 interface ContentProps extends ClusterViewProps {
   readonly cluster: ClusterObject;
+  // Where the content leaves what it shows, for the view.
+  readonly kept: { current: Shown | undefined };
+  // What the content showed last, of a Cluster that is not there any more.
+  readonly gone: Shown | undefined;
+}
+
+// What the details of a Cluster show, from the reads of a source.
+function shownOf(
+  source: ClusterSource,
+  namespace: string,
+  name: string,
+  cluster: ClusterObject,
+  now: number,
+  memo: StatusMemo,
+): Shown {
+  // The indexes of the source, built again only when what they read changes; those of the page when the details take
+  // its reads.
+  const index = source.index();
+  const parts = clusterPartsOf(index, cluster, now, memo);
+  const failures = readFailuresOf(source.reads, source.kinds(), namespace);
+  // The Clusters that the view read in the namespace of the Cluster, which a message may name as a link (P18).
+  const readClusters = source
+    .clusters()
+    .items.filter((item) => namespaceOf(item) === namespace)
+    .flatMap((item) => nameOf(item) ?? []);
+  const details = clusterDetailsOf(parts, index, failures, readClusters);
+
+  return {
+    key: detailsAddressOf(namespace, name),
+    cluster,
+    parts,
+    details,
+    topology: topologySectionOf(details, parts, index),
+  };
 }
 
 // The row Tree, before the Status (SPEC-0005, P3): a button that opens the page of the tree on the Cluster.
@@ -2183,25 +2228,18 @@ function TreeRowView({ namespace, name, host }: { namespace: string; name: strin
 }
 
 // The sections of the details of a Cluster that the view found, each inside an error boundary of its own.
-const ClusterContent = observer(({ source, namespace, name, cluster, host, metadata, inTree }: ContentProps) => {
+const ClusterContent = observer((props: ContentProps) => {
+  const { source, namespace, name, cluster, host, metadata, inTree, kept, gone } = props;
   const [memo] = useState(() => new StatusMemo());
   const [, setTick] = useState(0);
   const now = Date.now();
 
   memo.sweep();
+  // A Cluster that is not there any more changes no more: what the view computed of it last is drawn again, as it was,
+  // and never against reads that no longer hold its objects.
+  if (gone === undefined) kept.current = shownOf(source, namespace, name, cluster, now, memo);
 
-  // The indexes of the source, built again only when what they read changes; those of the page when the details take
-  // its reads.
-  const index = source.index();
-  const parts = clusterPartsOf(index, cluster, now, memo);
-  const failures = readFailuresOf(source.reads, source.kinds(), namespace);
-  // The Clusters that the view read in the namespace of the Cluster, which a message may name as a link (P18).
-  const readClusters = source
-    .clusters()
-    .items.filter((item) => namespaceOf(item) === namespace)
-    .flatMap((item) => nameOf(item) ?? []);
-  const details = clusterDetailsOf(parts, index, failures, readClusters);
-  const topology = topologySectionOf(details, parts, index);
+  const { parts, details, topology } = gone ?? (kept.current as Shown);
   // A node of the tree of this Cluster, with its details (SPEC-0005, P5).
   const openNode = (node: string) => host.openTree(namespace, name, node);
   // A Machine on the page of its kind, and the doors to the pages of the Machines, of the MachineDeployments and of the
@@ -2217,7 +2255,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
     ...(machines === undefined ? {} : { openMachine: machines.openMachine }),
   };
   const resetKey = versionOf(cluster);
-  const next = statusesOf(parts)
+  const next = (gone === undefined ? statusesOf(parts) : [])
     .map((status) => status.changesAt)
     .filter((instant): instant is number => instant !== undefined && instant > now)
     .reduce<number | undefined>(
@@ -2225,7 +2263,8 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
       undefined,
     );
 
-  // The model is evaluated again at the earliest time that a result names, and not at every tick.
+  // The model is evaluated again at the earliest time that a result names, and not at every tick; never for a Cluster
+  // that is not there any more.
   useEffect(() => {
     if (next === undefined) return undefined;
 
@@ -2236,6 +2275,11 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
 
   return (
     <>
+      {gone === undefined ? null : (
+        <div className={styles.state} role="status" data-testid="capi-details-gone">
+          This Cluster is not there any more: what it showed is kept until the details close.
+        </div>
+      )}
       {metadata ? (
         <Section resetKey={resetKey}>
           <MetadataView cluster={cluster as unknown as Renderer.K8sApi.KubeObject} />
@@ -2292,24 +2336,33 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
 
 // The view of one Cluster: its state, or its sections, from the reads of a source. The sections render inside an
 // error boundary of their own, with the version of the Cluster as its key of reset, which changes when the Cluster
-// does, so that an error in the details leaves the list (P15).
+// does, so that an error in the details leaves the list (P15). A Cluster that was shown and that its namespace, which was
+// read, no longer holds keeps what it showed, with a line that says that it is not there any more ("The states that are
+// not the happy one").
 export const ClusterView = observer((props: ClusterViewProps) => {
   const { source, namespace, name } = props;
+  const kept = useRef<Shown | undefined>(undefined);
   const view = clusterViewOf(source.reads, source.clusters(), namespace, name);
+
+  if (kept.current?.key !== detailsAddressOf(namespace, name)) kept.current = undefined;
+
+  // Only a namespace that was read tells that its Cluster is gone: one that could not be read says so instead.
+  const gone = view.state === "not-found" ? kept.current : undefined;
+  const cluster = view.state === "found" ? view.cluster : gone?.cluster;
 
   return (
     <div className={styles.details} data-testid="capi-cluster-details-view">
-      {view.state === "found" ? (
-        <ErrorBoundary resetKey={versionOf(view.cluster)}>
+      {cluster !== undefined ? (
+        <ErrorBoundary resetKey={versionOf(cluster)}>
           {props.metadata ? (
-            <ObjectEvents object={view.cluster}>
-              <ClusterContent {...props} cluster={view.cluster} />
+            <ObjectEvents object={cluster}>
+              <ClusterContent {...props} cluster={cluster} kept={kept} gone={gone} />
             </ObjectEvents>
           ) : (
-            <ClusterContent {...props} cluster={view.cluster} />
+            <ClusterContent {...props} cluster={cluster} kept={kept} gone={gone} />
           )}
         </ErrorBoundary>
-      ) : (
+      ) : view.state === "found" ? null : (
         <ViewState namespace={namespace} name={name} view={view} />
       )}
     </div>
@@ -2331,10 +2384,12 @@ const OwnClusterView = observer((props: Omit<ClusterViewProps, "source">) => {
 // (SPEC-0010, "The reads"), that of the ClusterClasses, for the panel of a class (SPEC-0012, P14), those of the
 // MachineDeployments and of the MachineSets, for the panel of one of them (SPEC-0009, P13), that of the control planes,
 // for the panel of a KubeadmControlPlane (SPEC-0011, P15), that of the IP addresses, for the panels of a claim and
-// of an address (SPEC-0015, P7), and that of the ClusterResourceSets, for the panel of a set (SPEC-0014, P4). They hold
-// the context of their rows, with no infrastructure cluster, and no Machine on
-// the pages of the ClusterClasses and of the ClusterResourceSets: a view of one Cluster reads none of it, and tells
-// such a source by the objects of its kind, the member that it gives beside those of every source.
+// of an address (SPEC-0015, P7), that of the ClusterResourceSets, for the panel of a set (SPEC-0014, P4), those of the
+// MachineHealthChecks and of the MachineDrainRules, for the panel of one of them (SPEC-0013), and that of the runtime
+// extensions, for the panel of an ExtensionConfig (SPEC-0015). They hold the context of their rows alone, with no
+// infrastructure cluster, and on some of them no Machine or no kind of a Cluster at all: a view of one Cluster reads none
+// of it, and tells such a source by the objects of its kind, the member that it gives beside those of every source. A new
+// page that publishes its reads adds its member here.
 function isSourceOfClusters(source: ClusterSource): boolean {
   return ![
     "machines",
@@ -2345,6 +2400,9 @@ function isSourceOfClusters(source: ClusterSource): boolean {
     "controlPlanes",
     "ipAddressClaims",
     "clusterResourceSets",
+    "healthChecks",
+    "drainRules",
+    "extensionConfigs",
   ].some((kind) => kind in source);
 }
 

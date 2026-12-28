@@ -4,10 +4,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { runInAction } from "mobx";
+import { observer } from "mobx-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
 import { host } from "../../../test/freelens-extensions";
-import { hostObject, serve } from "../../../test/host-stores";
+import { APIS, DEV_CLUSTERS, hostObject, serve } from "../../../test/host-stores";
 import { namespaceRead } from "../../common/views/read-state";
 import { storeKey, storesKey } from "../reads/page-reads";
 import headStyles from "./column-head.module.scss";
@@ -33,8 +34,8 @@ import type { PageStore } from "../reads/page-stores";
 // the time that a result of the status model names. And three of the parts that the lists draw alike, each of which
 // takes what is of a kind from its page: the chip of a filter, for the two kinds that it names (SPEC-0008, P2;
 // SPEC-0012, P4), the cell of an object that a row names, whose Cluster is one, and the cell of a text with the lines
-// of its tooltip. The read of the providers and that of the definitions, which the same hook starts, and what else the
-// lists draw alike, are cases of the pages.
+// of its tooltip. Of the read of the definitions, which the same hook starts, the case of an API that the host registers
+// later; the others of it, the read of the providers and what else the lists draw alike are cases of the pages.
 
 type Needs = Parameters<typeof useKindListReads>[1];
 
@@ -180,6 +181,34 @@ describe("the reads of the page of a list", () => {
     expect(model.items.map((machine) => machine.getNs())).toEqual(["one"]);
     expect(namespacesOf(clusters)).toEqual(["two"]);
     expect(namespacesOf(undefined)).toEqual([]);
+  });
+
+  it("send one GET of a definition for a kind whose API the host registers after the page mounted, and none more at its renders (SPEC-0004, P3)", async () => {
+    const model = new KindListModel(served().machines);
+    const [group, kind] = ["infrastructure.cluster.x-k8s.io", "DevCluster"];
+    // The page of a list, which follows what it reads as it renders.
+    const View = observer(({ next }: { next: number }) => {
+      useKindListReads(model, { layoutKey: model.key, referenceIds: [`${group}/${kind}`], next });
+      return <p>{model.definitions.readOf(group, kind).state}</p>;
+    });
+
+    host.crdGet.mockResolvedValue(DEV_CLUSTERS);
+    runInAction(() => {
+      host.crdStore.failedLoading = true;
+      host.apis.delete(APIS.devClusters.apiBase);
+    });
+
+    const { container, rerender } = render(<View next={CAPTURE} />);
+
+    await act(async () => undefined);
+    expect(container.textContent).toBe("not-served");
+    expect(host.crdGet).not.toHaveBeenCalled();
+
+    await act(async () => host.registerApi(APIS.devClusters));
+    for (const next of [1, 2, 3]) await act(async () => rerender(<View next={CAPTURE + next * 60_000} />));
+
+    expect(container.textContent).toBe("read");
+    expect(host.crdGet.mock.calls).toEqual([["devclusters.infrastructure.cluster.x-k8s.io"]]);
   });
 
   it("render the page again once, at the time that a result names, and not at one that it named before", () => {

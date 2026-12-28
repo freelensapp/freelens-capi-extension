@@ -627,10 +627,10 @@ same
 **P14.** Proposed: the search of the list matches the name, the namespace, the
 id and the labels, as `key=value`, which `getSearchFields()` of the host gives
 (freelens:packages/kube-object/src/kube-object.ts:196-198, 217-219), and the
-words that the columns show: the health, the activities, the version and the
-class. The page passes both to the layout in `searchFilters`: the layout
-searches only the fields that a page gives it, none by default, and shows no
-search box without them (list-layout.tsx:157, 264-276;
+words that the columns show: the health, the activities, the version, the
+class, and the status that it shows. The page passes both to the layout in
+`searchFilters`: the layout searches only the fields that a page gives it, none
+by default, and shows no search box without them (list-layout.tsx:157, 264-276;
 freelens:packages/core/src/renderer/components/item-object-list/header.tsx:89),
 as the list of custom resources of the host passes `getSearchFields()` itself
 (freelens:packages/core/src/renderer/components/custom-resources/view.tsx:140).
@@ -1010,12 +1010,14 @@ So:
   earlier read, which nothing has watched since: a load merges the namespaces it
   reads into the items of the store and keeps those of a namespace that the
   filter no longer selects (kube-object.store.ts:376-383). But after a load over
-  the whole cluster that the host follows, a namespace that the filter adds
-  while every namespace stays selected, `hasSelectedAll` in the context of the
-  frame (P34), counts as loaded: the host starts no load for it
-  (kube-watch-api.ts:181-188), and its watch over the whole cluster brings its
-  objects into the store (kube-object.store.ts:568-569, 671-745); when the host
-  does not follow that load, P34 says so. The rows are the Clusters of the store
+  the whole cluster that did not fail, a namespace that the filter adds while
+  every namespace stays selected, `hasSelectedAll` in the context of the frame
+  (P34), counts as loaded: the host starts no load for it
+  (kube-watch-api.ts:181-188). Where the host follows that load, its watch over
+  the whole cluster brings the objects of the namespace into the store
+  (kube-object.store.ts:568-569, 671-745); where it does not, the namespace is
+  as the kind was read, once, as P34 says of every other. After one that failed,
+  P25 holds the kind back there too. The rows are the Clusters of the store
   in the namespaces that it has loaded, which the page passes to the layout as
   `items`, in the place of the `contextItems` that the layout lists by default
   (kube-object.store.ts:162-170; kube-object-list-layout.tsx:265); and the
@@ -1088,7 +1090,9 @@ a load in which some were read.
   SPEC-0003 gives Idle only when every source of activity was read (SPEC-0003,
   "The closed sets"). Those Clusters read Unknown where that kind counts, with a
   note of the model, until a load of that kind through the layout ends with no
-  failure.
+  failure. After a load over the whole cluster that failed, or a refresh of what
+  it read, the same holds in a namespace that the filter adds while every
+  namespace stays selected, for which the host starts no load (P19).
 - **Failed.** Every namespace of a load of the Clusters failed, not all refused:
   in the place of the rows, that the Clusters could not be read, with the reason
   of each answer and, for a refusal among them, its permission.
@@ -1309,6 +1313,7 @@ its list.
 | Stale                                  | What the host shows: on 2.1.0, the rows with the mark of the host for a cluster that it cannot reach, in the header of the layout; on both releases, the mark of the host for the failures of its loads, with the words of P25; on 2.0.0, the rows with no mark                                                                                                                                                    | P26; freelens:packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.tsx:81-92, 163-184                                       |
 | Not followed                           | Above the layout, with rows or without: that the list was read once, at its time, over the whole cluster, and is not followed, that the host follows such a list only for a user who may watch every resource of the core group over the whole cluster, and that a selection that leaves out a namespace is read and watched namespace by namespace                                                                | The context of the frame, when a load starts and when it ends with no failure (P34)                                                                          |
 | Details of a Cluster that is not found | In the details, that no Cluster `<namespace>/<name>` is in its namespace, which was read, or that its namespace cannot be read, with the permission it takes                                                                                                                                                                                                                                                       | The read of its namespace, by the page or as P31 says (P25)                                                                                                  |
+| A Cluster that is not there any more   | In the details of a Cluster that was shown, and that its namespace, which was read, no longer holds: that it is not there any more, over what the details showed last, kept as it was until they close                                                                                                                                                                                                             | The read of its namespace, as above, after the Cluster was found in it                                                                                       |
 | An address that names no Cluster       | In the details, that the value of `details` is not `<namespace>/<name>`, as written; nothing is read for it                                                                                                                                                                                                                                                                                                        | P6                                                                                                                                                           |
 | A render error                         | The error page of the template, in the place of the page or of the details alone                                                                                                                                                                                                                                                                                                                                   | The error boundaries (AGENTS.md, "Renderer Components"; P15)                                                                                                 |
 
@@ -2199,8 +2204,11 @@ No question is open.
   subscribes and loads it, and none of the namespaces of the old one count as
   loaded. A store that leaves the set of the page loses the namespaces that it
   loaded, so that when it comes back, the objects that nothing watched
-  meanwhile wait for its next load (P19). The GETs of the definitions run again
-  when the store of definitions fails after the page mounted.
+  meanwhile wait for its next load (P19). In every list, in the overview and in
+  each view with stores of its own, the tree among them, the GETs of the
+  definitions are asked for again when the store of definitions fails after the
+  view opened, and when the host registers later the API of a kind that a
+  reference names: one GET for each definition, never one for each render.
 - Decided while implementing: the answer of `isLoadingAll` that the page reads
   as a load starts travels with that load, which the adapter hands back at its
   end, and the page reads `isGlobalWatchEnabled()` as the load ends (P34); a
@@ -3691,3 +3699,46 @@ and not by the maintainer:
   stylesheet of each page, worked out and then measured in Freelens 2.2.0, and
   `src/renderer/styles.test.ts` holds them. At 1024 px the Activity still shows
   the start of its first word.
+- **The search matches the Status** (P14). Amended on 2026-12-28: P14 listed the
+  words of the health, of the activities, of the version and of the class, and
+  left out those of the Status, though its rule is that a search covers what a
+  column shows, and the searches of the lists of the other kinds take theirs. So
+  the text of a Status, typed as read, found no row. The page gives the search
+  the text of the cell, and nothing where the Cluster has no `Available`, whose
+  N/A is no word of the search. The text is not among the words that the list of
+  the overview takes from this one, which are as they were.
+- **A Cluster that is deleted while its details are open** keeps what they
+  showed, under "This Cluster is not there any more: what it showed is kept until
+  the details close.", in the details and in the panel, as the views of the other
+  kinds do. Decided on 2026-12-28: the text said nothing of it, and the details
+  were emptied at once, but for the words of a Cluster that is not found, which
+  stay for one that was never shown there. What was computed last is drawn again
+  as it was, with no clock, and not against reads that lose the objects of the
+  Cluster after it. The tree says that its Cluster is not found, as before.
+- **The tooltip of a class of another namespace** is the text of its cell, whole,
+  as that of a class of the same namespace. Changed on 2026-12-28: it said only
+  the namespace, which the text already names, and the name of the class, last in
+  the cell and cut first, could not be read there.
+- **The reads that the panel of a Cluster never takes** (P16, P31) are those of
+  every page whose rows are of another kind: those of the pages of the
+  MachineHealthChecks, of the MachineDrainRules and of the runtime extensions
+  too. Corrected on 2026-12-28: over these three the panel took them, which hold
+  only a part of the context of a Cluster, and some of its marks waited without
+  end or were not there. It now reads the namespace by itself there.
+- **A namespace created while every one is selected** (P19, P25). Corrected on
+  2026-12-28: the host starts no load for such a namespace, and the page waited
+  for one unless the host followed the load over the whole cluster. So, for a
+  user whose reads are not followed, the count of the Clusters of every
+  ClusterClass turned into a spinner that did not end; after a load that was
+  refused, the marks of the Clusters of the new namespace did the same; and after
+  a refresh that failed, the kind read there as read and empty, a false zero in
+  the overview and a false Idle in the list. Now the namespace is as the others:
+  as read once, or held back.
+- **When the GETs of the definitions are asked for again** (P3). Corrected on
+  2026-12-28: the lists alone did it when the store of definitions failed, and no
+  view when the host registered later the API of a kind that a reference names,
+  as it does after a provider is installed for a user who may not list the
+  definitions. The kind then waited for ever, and the refresh of the tree stayed
+  disabled. One key of `src/renderer/reads/definitions.ts`, the failure of that
+  store with what is read of each kind, now starts them in the lists, in the
+  overview and in each view with stores of its own.

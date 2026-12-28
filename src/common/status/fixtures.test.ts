@@ -858,7 +858,7 @@ describe("Rolling out", () => {
     });
   });
 
-  it("its Machines that are not up to date, and their MachineSet: Healthy and Idle, with the note that their Machines differ from the spec (P4)", () => {
+  it("its Machines that are not up to date, and their MachineSet: Healthy and Idle, with the note that they are not up to date (P4)", () => {
     oldMachinesHave();
     for (const object of [...notUpToDate, ...oldMachineSets]) {
       for (const now of [CAPTURE, PAST]) {
@@ -868,7 +868,7 @@ describe("Rolling out", () => {
           tone: "health",
           activities: ["Idle"],
           marks: [],
-          notes: ["machines-differ-from-spec"],
+          notes: ["not-up-to-date"],
         });
       }
     }
@@ -1598,13 +1598,13 @@ describe("With a managed topology, at one step of an upgrade of two, written by 
     }
   });
 
-  it("its old MachineSet and the Machine of it: Healthy and Idle, with the note that their Machines differ from the spec (P4)", () => {
+  it("its old MachineSet and the Machine of it: Healthy and Idle, with the note that they are not up to date (P4)", () => {
     rolloutHas();
     const machines = set.controlledBy(oldSet, "Machine");
 
     expectCondition(oldSet, "MachinesUpToDate", "False", "NotUpToDate");
     for (const machine of machines) expectCondition(machine, "UpToDate", "False", "NotUpToDate");
-    expectAtRest(set, [oldSet, ...machines], ["machines-differ-from-spec"]);
+    expectAtRest(set, [oldSet, ...machines], ["not-up-to-date"]);
   });
 
   it("the MachineDeployment that an annotation defers, its MachineSet and its Machine, at the version before the step: Healthy and Idle, with no note", () => {
@@ -2098,7 +2098,7 @@ describe("With a managed topology whose five MachineDeployments wait for their c
       });
     }
     expectCondition(behind, "UpToDate", "False", "NotUpToDate");
-    expectAtRest(set, [behind], ["machines-differ-from-spec"]);
+    expectAtRest(set, [behind], ["not-up-to-date"]);
   });
 
   it("its five MachineDeployments, their MachineSets and their Machines, and its ClusterClass: Healthy and Idle", () => {
@@ -2460,7 +2460,7 @@ describe("The states of a MachineDeployment that no other set holds (SPEC-0009, 
       expectCondition(machineSet, "MachinesReady", "True");
       expectNoActivityCondition(machineSet);
     }
-    for (const object of [oldSet, pausedSet, ...behind]) expectHealthy(object, ["Idle"], ["machines-differ-from-spec"]);
+    for (const object of [oldSet, pausedSet, ...behind]) expectHealthy(object, ["Idle"], ["not-up-to-date"]);
   });
 
   it("the new MachineSet under OnDelete, with no Machine: Healthy and Idle, with no note", () => {
@@ -2990,7 +2990,7 @@ describe("The states of a Machine, written by hand (SPEC-0008, P9)", () => {
           activities: ["Idle"],
           marks: [],
           // A Machine writes no RollingOut: what is pending on it is the note of P4, whoever rolls it out.
-          notes: ["machines-differ-from-spec"],
+          notes: ["not-up-to-date"],
         });
       }
     }
@@ -3090,7 +3090,7 @@ describe("The states of a Machine, written by hand (SPEC-0008, P9)", () => {
         activities: [`Scaling down Progressing since ${offset(transition(machineSet, "ScalingDown"))}`],
         marks: [],
         // A MachineSet writes no RollingOut: the older kubelet of its Machine is the note of P4.
-        notes: ["machines-differ-from-spec"],
+        notes: ["not-up-to-date"],
       });
     });
 
@@ -3253,7 +3253,7 @@ describe("A control plane of three Machines that defers a remediation within its
           tone: "health",
           activities: ["Idle"],
           marks: [],
-          notes: ["machines-differ-from-spec"],
+          notes: ["not-up-to-date"],
         });
       }
     });

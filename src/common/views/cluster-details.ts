@@ -351,6 +351,10 @@ export function noteWords(note: Note): string | undefined {
       return `${note.type} records a past failure: no issue, and at rest.`;
     case "machines-differ-from-spec":
       return "Its Machines differ from its spec while nothing rolls them out.";
+    case "not-up-to-date":
+      return note.type === "UpToDate"
+        ? "It is not up to date with its owner: UpToDate says why."
+        : "Its Machines are not up to date: MachinesUpToDate says why.";
     case "activities-not-written":
       return notWrittenWords(note);
     case "deprecated-failure":

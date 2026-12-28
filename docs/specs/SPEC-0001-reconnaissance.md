@@ -872,8 +872,8 @@ api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:355-439):
 | `NodeReady`                                                                                                                                         | positive            | Machine                            | the Node's `Ready`                                                                                                                                                    |
 | `NodeHealthy`                                                                                                                                       | positive            | Machine                            | the Node's `Ready`, `MemoryPressure`, `DiskPressure` and `PIDPressure` are all normal                                                                                 |
 | `HealthCheckSucceeded`                                                                                                                              | positive            | MachineHealthCheck                 | the Machine passes the health check                                                                                                                                   |
-| `OwnerRemediated`                                                                                                                                   | False while present | MachineHealthCheck, then the owner | a remediation is pending; removed when the Machine is healthy again                                                                                                   |
-| `ExternallyRemediated`                                                                                                                              | False while present | MachineHealthCheck                 | an external remediation is pending; with a remediation template only                                                                                                  |
+| `OwnerRemediated`                                                                                                                                   | False while present | MachineHealthCheck, then the owner | a remediation by the owner was asked for; a MachineSet and a KubeadmControlPlane remove it when the Machine is healthy again                                          |
+| `ExternallyRemediated`                                                                                                                              | False while present | MachineHealthCheck                 | an external remediation was asked for, with a remediation template only; no controller of the project removes it, which it leaves to the external one                 |
 | `Deleting`                                                                                                                                          | negative            | Machine                            | the stage of the deletion                                                                                                                                             |
 | `Paused`                                                                                                                                            | negative            | Machine                            | the Machine is paused                                                                                                                                                 |
 | `APIServerPodHealthy`, `ControllerManagerPodHealthy`, `SchedulerPodHealthy`, `EtcdPodHealthy`, `EtcdMemberHealthy`, `NodeKubeadmLabelsAndTaintsSet` | positive            | KCP, on its Machines               | the control plane components, etcd and the kubeadm labels and taints of that Node; the two etcd types with stacked etcd only                                          |
@@ -4037,3 +4037,14 @@ healthy and rolling out, or unhealthy and provisioning.
   extension knows, and the pool is then text; the label of a contract older than
   `v1beta1` counts as none, as it does everywhere. That version is thereby one that
   A2 names, for the last point of A3. The rule reaches no kind but a pool.
+- Corrected on 2026-12-28, for R2.45: the rows of `OwnerRemediated` and of
+  `ExternallyRemediated` said that a remediation is pending while the condition
+  is there. The check writes both, and removes neither when the Machine is healthy
+  again
+  (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:429-470);
+  a MachineSet and a KubeadmControlPlane remove the first
+  (cluster-api-v1.15.1:core/reconcilers/machineset/machineset_controller.go:1768-1786;
+  cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:66-83),
+  and the second is left to the external controller
+  (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:363-365). So a condition
+  that is left there does not say that a remediation runs (SPEC-0003, P21).

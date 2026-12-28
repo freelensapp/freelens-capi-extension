@@ -8,8 +8,9 @@
 //
 // - Machine: `Ready` sums it up, which merges `BootstrapConfigReady`, `InfrastructureReady`, `NodeHealthy`,
 //   `HealthCheckSucceeded` and the readiness gates, each with its polarity (R2.46), and every other condition of
-//   positive polarity makes it Degraded: in practice one of a third party. `UpToDate` (P4) and an `Available` that
-//   waits for `spec.minReadySeconds` (P5) are no issue. A Machine that waits for its Node has `NodeHealthy`
+//   positive polarity makes it Degraded: in practice one of a third party. `UpToDate` (P4), an `Available` that
+//   waits for `spec.minReadySeconds` (P5), and an `OwnerRemediated` or an `ExternallyRemediated` left on a Machine that
+//   passes its health check again (P21) are no issue. A Machine that waits for its Node has `NodeHealthy`
 //   `Unknown`, so its `Ready` is `Unknown` and it is Unknown, and one whose Node was deleted is Unhealthy from
 //   `NodeHealthy` `False` `NodeDeleted` (R2.44).
 // - MachineSet: what stands for a summary is `status.availableReplicas` against `spec.replicas` (P9): Unknown while
@@ -37,6 +38,7 @@ import {
   unknownHealth,
 } from "./health";
 
+import type { WeightedCondition } from "./conditions";
 import type { HealthBasis, HealthInput, HealthOutcome, Issue, KindRule, Note } from "./health";
 import type { MachineObject } from "./types";
 
@@ -71,8 +73,21 @@ export const MACHINE_POOL_PHASES = [
   "Unknown",
 ] as const;
 
+// Whether a Machine passes its health check, so that a condition of a remediation that is still on it is that of one
+// which is over (P21): the owners read the same condition before they remove theirs
+// (cluster-api-v1.15.1:core/reconcilers/machineset/machineset_controller.go:1768;
+// cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:66).
+export function healthCheckPassed(conditions: readonly WeightedCondition[]): boolean {
+  return conditionOf(conditions, "HealthCheckSucceeded")?.status === "True";
+}
+
+const REMEDIATIONS: readonly string[] = ["OwnerRemediated", "ExternallyRemediated"];
+
 function machineHealth(input: HealthInput): HealthOutcome {
-  return { health: summaryHealth(input.conditions, "Ready", everyOtherCondition), notes: [] };
+  const passed = healthCheckPassed(input.conditions);
+  const counts = (type: string) => !(passed && REMEDIATIONS.includes(type));
+
+  return { health: summaryHealth(input.conditions, "Ready", counts), notes: [] };
 }
 
 type ReplicasBasis = Extract<HealthBasis, { form: "replicas" }>;

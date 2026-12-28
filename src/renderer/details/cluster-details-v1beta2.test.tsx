@@ -3083,6 +3083,90 @@ describe("the states of a view of one Cluster (P25)", () => {
   });
 });
 
+describe("a Cluster that is not there any more (The states that are not the happy one)", () => {
+  const PROVISIONING = "freelens-capi-provisioning";
+  const read = { loaded: [PROVISIONING, "freelens-capi-healthy"] };
+  // What each section shows, by its name.
+  const shown = () => sections().map((name) => [name, screen.getByTestId(`capi-details-section-${name}`).textContent]);
+
+  function view(source: ClusterSource, metadata = true, name = PROVISIONING) {
+    return (
+      <ClusterView source={source} namespace={PROVISIONING} name={name} host={viewHostOfMocks()} metadata={metadata} />
+    );
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(CAPTURE);
+  });
+
+  it.each([
+    ["the details of the extension", true],
+    ["the panel in the details of the host", false],
+  ])(
+    "keeps in %s what they showed, as it was, with a line that says so, a day later too, and is shown as read once it is back",
+    (_place, metadata) => {
+      const objects = objectsOfStates(["provisioning"]);
+      const { rerender } = render(view(sourceOf(objects, read), metadata));
+      const before = shown();
+
+      expect(before.map(([name]) => name)).toEqual(expect.arrayContaining(["status", "conditions"]));
+      expect(screen.getByTestId("capi-details-tone").textContent).toContain("a warning after 30m");
+      expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+
+      // The reads empty with it: the objects of the Cluster go before it.
+      rerender(view(sourceOf([], read), metadata));
+
+      expect(screen.getByTestId("capi-details-gone").textContent).toBe(
+        "This Cluster is not there any more: what it showed is kept until the details close.",
+      );
+      expect(screen.queryByTestId("capi-details-not-found")).toBeNull();
+      expect(shown()).toEqual(before);
+      // No clock runs for it: past the threshold of its activity it still says what it said.
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => {
+        vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+      });
+      rerender(view(sourceOf([], read), metadata));
+      expect(shown()).toEqual(before);
+
+      rerender(view(sourceOf(objects, read), metadata));
+      expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+      expect(screen.getByTestId("capi-details-tone").textContent).toContain("past its threshold of 30m");
+    },
+  );
+
+  it("keeps nothing for another address, nor once the details come back from it", () => {
+    const { rerender } = render(view(sourceOf(objectsOfStates(["provisioning"]), read)));
+
+    for (const name of ["another", PROVISIONING]) {
+      rerender(view(sourceOf([], read), true, name));
+
+      expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+        `No Cluster ${PROVISIONING}/${name} is in the namespace ${PROVISIONING}, which was read.`,
+      );
+      expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+      expect(sections()).toEqual([]);
+    }
+  });
+
+  it("says that its namespace could not be read, never that it is gone, while the Clusters there are held back", () => {
+    const { rerender } = render(view(sourceOf(objectsOfStates(["provisioning"]), read)));
+    const refused = { refused: true, message: `clusters.cluster.x-k8s.io is forbidden in "${PROVISIONING}"` };
+
+    rerender(view(sourceOf([], { ...read, failures: { clusters: [refused] } })));
+
+    expect(screen.getByTestId("capi-details-not-read")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(sections()).toEqual([]);
+
+    // Read again, the namespace does not hold it: it is gone, and the view has what it showed.
+    rerender(view(sourceOf([], read)));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(sections()).toContain("status");
+  });
+});
+
 describe("the events of a Cluster (SPEC-0017, P1, P4, P7)", () => {
   // The view of the Cluster of healthy, with a Warning about it, by what the details show with it.
   async function shown(metadata: boolean, inTree: boolean, options: SourceOptions = {}) {
@@ -3187,6 +3271,9 @@ describe("the panel in the details of the host (P16, P31)", () => {
     ["MachineSets", "machineSets", "SPEC-0009, P13"],
     ["IPAddressClaims", "ipAddressClaims", "SPEC-0015, P7"],
     ["ClusterResourceSets", "clusterResourceSets", "SPEC-0014, P4"],
+    ["MachineHealthChecks", "healthChecks", "SPEC-0013, P13"],
+    ["MachineDrainRules", "drainRules", "SPEC-0013, P13"],
+    ["ExtensionConfigs", "extensionConfigs", "SPEC-0015"],
   ])(
     "reads with stores of its own when the page that is mounted published the reads of a list of %s, its member %s, which hold no context of a Cluster (%s)",
     async (_kind, member) => {

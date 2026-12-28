@@ -498,6 +498,94 @@ describe("what the read covers", () => {
   });
 });
 
+describe("a change of the namespaces that the frame knows (P3)", () => {
+  const deployments = [
+    deployment("capi-controller-manager", "capi-system", "cluster-api", "True"),
+    deployment("capd-controller-manager", "capd-system", "infrastructure-docker", "True"),
+  ];
+  const namesRead = () => source("deployments")?.items.map((item) => item.metadata?.name);
+  const loadsOf = (store: OwnStore) =>
+    store.loadAll.mock.calls.map(([options]) => (options as { namespaces: string[] }).namespaces);
+
+  it("reads each source in the accessible namespaces that a user sets where none was known, and follows it there", async () => {
+    const built = host.builtStores.length;
+
+    frame([], []);
+    cluster(deployments);
+    hold();
+    await settled();
+    expect(source("deployments")).toMatchObject({ state: "read", items: [], cover: { namespaces: [] } });
+
+    frame(["capi-system"], ["capi-system"], { accessible: true });
+    await settled();
+
+    expect(source("deployments")?.cover).toMatchObject({ over: "namespaces", namespaces: ["capi-system"] });
+    expect(source("controllers")?.cover).toMatchObject({ over: "namespaces", namespaces: ["capi-system"] });
+    expect(namesRead()).toEqual(["capi-controller-manager"]);
+    for (const store of storesSince(built)) {
+      expect(loadsOf(store)).toEqual([[], ["capi-system"]]);
+      // The cycle before it has ended, its watches with it.
+      const signals = store.subscribe.mock.calls.map(
+        ([options]) => (options as { abortController: AbortController }).abortController.signal.aborted,
+      );
+
+      expect(signals).toEqual([true, false]);
+    }
+  });
+
+  it("reads each source again in the two namespaces where one was known", async () => {
+    frame(["capi-system"], ["capi-system"], { accessible: true });
+    cluster(deployments);
+    hold();
+    await settled();
+    expect(namesRead()).toEqual(["capi-controller-manager"]);
+
+    frame(["capi-system", "capd-system"], ["capi-system", "capd-system"], { accessible: true });
+    await settled();
+
+    expect(source("deployments")?.cover).toMatchObject({ namespaces: ["capi-system", "capd-system"] });
+    expect(namesRead()).toEqual(["capi-controller-manager", "capd-controller-manager"]);
+  });
+
+  it("sends nothing where every source was read over the whole cluster, nor where one was refused there, which follows the filter alone", async () => {
+    const built = host.builtStores.length;
+    const known = ["capi-system", "freelens-capi-healthy", "kube-system"];
+    const filter = ["freelens-capi-healthy"];
+
+    cluster(deployments, [], [{ namespace: "", error: refusal() }]);
+    hold();
+    await settled();
+
+    const [ofDeployments, ofCoreProviders] = storesSince(built);
+
+    expect(source("deployments")?.cover).toMatchObject({ over: "cluster" });
+    expect(loadsOf(ofCoreProviders)).toEqual([known, filter]);
+
+    frame([...known, "created"], filter);
+    await settled();
+
+    expect(loadsOf(ofDeployments)).toEqual([known]);
+    expect(loadsOf(ofCoreProviders)).toEqual([known, filter]);
+  });
+
+  it("loads each source once where the host registers the API of the Clusters after the read has started", async () => {
+    host.reset();
+    frame(["capi-system"], ["capi-system"], { accessible: true });
+    cluster(deployments);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    expect(storesSince(built)).toEqual([]);
+
+    serve(["clusters", "coreProviders"]);
+    await settled();
+
+    expect(storesSince(built).map(loadsOf)).toEqual([[["capi-system"]], [["capi-system"]]]);
+  });
+});
+
 describe("a refusal over the whole cluster", () => {
   beforeEach(() => {
     frame(["capi-system", "freelens-capi-healthy", "kube-system"], ["capi-system", "freelens-capi-healthy"]);

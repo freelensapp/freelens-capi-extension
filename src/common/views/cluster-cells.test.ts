@@ -296,7 +296,8 @@ describe("the ClusterClass", () => {
     };
 
     expect(classCell(cluster)).toMatchObject({ text: "quick-start", tooltip: undefined });
-    expect(classCell(elsewhere)).toMatchObject({ text: "classes/quick-start", tooltip: "In the namespace classes" });
+    // With no tooltip of its own the host shows the text of the cell in it, whole, the name of the class too.
+    expect(classCell(elsewhere)).toMatchObject({ text: "classes/quick-start", tooltip: undefined });
     expect(classCell(clusterOf("without-topology"))).toMatchObject({
       text: "N/A",
       tooltip: "This Cluster has no managed topology",

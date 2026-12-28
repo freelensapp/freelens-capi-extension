@@ -138,6 +138,12 @@ describe("the notes of the model, in words (SPEC-0003, What it takes and returns
       "ProviderUpgraded records a past failure: no issue, and at rest.",
     ],
     [{ code: "machines-differ-from-spec" }, "Its Machines differ from its spec while nothing rolls them out."],
+    // On a Machine and on a MachineSet, whose owner can be rolling them out (SPEC-0003, P4).
+    [{ code: "not-up-to-date", type: "UpToDate" }, "It is not up to date with its owner: UpToDate says why."],
+    [
+      { code: "not-up-to-date", type: "MachinesUpToDate" },
+      "Its Machines are not up to date: MachinesUpToDate says why.",
+    ],
     // The words of SPEC-0028, P9, on the control plane itself, and on its Cluster, which names it.
     [
       { code: "activities-not-written", types: ["RollingOut", "ScalingUp", "ScalingDown"] },

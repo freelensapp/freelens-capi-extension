@@ -81,8 +81,8 @@ export interface LastRemediation {
 export interface PendingRemediation {
   readonly name: string;
   readonly reason: string | undefined;
-  // Undefined where the model gives that Machine no activity Remediating, as one that is deleting; "pending" while an
-  // input of its result loads.
+  // Undefined where the model gives that Machine no activity Remediating, as one that is deleting or that passes its
+  // health check again; "pending" while an input of its result loads.
   readonly state: Mark | "pending" | undefined;
   readonly lines: readonly MessageLineView[];
 }
@@ -229,7 +229,8 @@ export function remediationSection(row: ControlPlaneRow, members: MemberRows<Mem
     },
     last: lastRemediationOf(row, members),
     pending: rowsOf(members, ({ name, conditions, result }) => {
-      // Present with any status: a Machine carries it only while a remediation is pending (SPEC-0003, P21).
+      // Present with any status: the control plane removes it once the Machine passes its health check, and until then
+      // the state is that of the model, none for a remediation that is over (SPEC-0003, P21).
       const condition = conditionOf(conditions, "OwnerRemediated");
 
       return condition === undefined

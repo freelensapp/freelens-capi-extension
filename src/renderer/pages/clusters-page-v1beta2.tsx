@@ -44,7 +44,7 @@ import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../c
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
-import { DefinitionReads } from "../reads/definitions";
+import { DefinitionReads, kindsOfIds } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, clustersPageKinds, storeOfModel } from "../reads/page-stores";
@@ -547,8 +547,9 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
       (earliest, instant) => (earliest === undefined ? instant : Math.min(earliest, instant)),
       undefined,
     );
-  // The store of definitions failing after the mount sends the GETs that it no longer answers (P3).
-  const definitionsFailed = Renderer.K8sApi.crdStore.failedLoading;
+  // The store of definitions failing after the mount, or the API of a kind that the host registers later, sends the GETs
+  // that are missing (P3).
+  const requestKey = model.definitions.requestKeyOf(kindsOfIds(referenceIds));
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
   // Every way from the details to another view (`view-doors.ts`); a Cluster opens in the page itself.
@@ -589,13 +590,8 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
 
   // The GET of a definition that the store of definitions does not give, from an effect, never from a render (P3).
   useEffect(() => {
-    model.definitions.request(
-      referencesKey
-        .split(" ")
-        .filter((id) => id !== "")
-        .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
-    );
-  }, [model, referencesKey, definitionsFailed]);
+    model.definitions.request(kindsOfIds(referencesKey.split(" ")));
+  }, [model, referencesKey, requestKey]);
 
   // The model is evaluated again at the earliest time that a result names, and not at every tick.
   useEffect(() => {
@@ -691,6 +687,12 @@ const ClustersList = observer(({ clusterStore, details, clusterClass, extension 
           // The reason of `TopologyReconciled`, a word of the search alone (SPEC-0012, P4), and nothing for a Cluster with
           // none: the host would search the text "undefined" of a value that is not there.
           (cluster: Cluster) => cellsOf(cluster)?.topologyReason ?? [],
+          // The text of the Status, a column of this list as the others (P14), and nothing for its N/A.
+          (cluster: Cluster) => {
+            const status = cellsOf(cluster)?.status;
+
+            return status?.reported === true ? status.text : [];
+          },
         ]}
         sortingCallbacks={sortingCallbacks}
         renderTableHeader={COLUMNS}

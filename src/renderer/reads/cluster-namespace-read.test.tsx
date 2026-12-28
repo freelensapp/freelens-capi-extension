@@ -1282,6 +1282,9 @@ describe("the refresh of the tree (SPEC-0005, P23)", () => {
 });
 
 describe("the first loads of the read of the tree (SPEC-0005, P13)", () => {
+  const byName = new Map([...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS].map((each) => [each.metadata?.name, each]));
+  const definitionByName = async (name: string) => byName.get(name) ?? null;
+
   it("have not ended before the read starts, asked as a first render asks before its effect runs, nor while they run after it", async () => {
     serveTree(objectsOfStates(["healthy"]));
 
@@ -1396,6 +1399,72 @@ describe("the first loads of the read of the tree (SPEC-0005, P13)", () => {
 
     expect(byKind(read).has("DevMachine")).toBe(true);
     expect(read.firstLoadsEnded()).toBe(true);
+    stop();
+  });
+
+  it("end when the store of definitions fails after the read has started, with one GET for each definition, whether it had loaded or not (SPEC-0004, P3)", async () => {
+    for (const isLoaded of [true, false]) {
+      serveTree(objectsOfStates(["healthy"]));
+      host.crdGet.mockClear();
+      host.crdGet.mockImplementation(definitionByName);
+      runInAction(() => {
+        host.crdStore.failedLoading = false;
+        host.crdStore.isLoaded = isLoaded;
+      });
+
+      const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+      const stop = read.start();
+
+      await settle();
+      expect(read.firstLoadsRun(), `loaded: ${isLoaded}`).toBe(!isLoaded);
+      expect(host.crdGet).not.toHaveBeenCalled();
+
+      await act(async () =>
+        runInAction(() => {
+          host.crdStore.items = [];
+          host.crdStore.failedLoading = true;
+        }),
+      );
+      await settle();
+      await settle();
+
+      const asked = host.crdGet.mock.calls.map(([name]) => name);
+
+      expect(read.firstLoadsRun(), `loaded: ${isLoaded}`).toBe(false);
+      expect(byKind(read).has("DevMachine")).toBe(true);
+      expect(asked).toContain("devmachines.infrastructure.cluster.x-k8s.io");
+      expect(new Set(asked).size).toBe(asked.length);
+      stop();
+    }
+  });
+
+  it("end after the host registers the API of a kind of a provider later, with one GET of its definition, where the definitions cannot be listed (SPEC-0004, P3)", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    host.crdGet.mockImplementation(definitionByName);
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+      host.apis.delete(TREE_APIS.devMachines.apiBase);
+    });
+
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+    const stop = read.start();
+    const asked = () =>
+      host.crdGet.mock.calls.filter(([name]) => name === "devmachines.infrastructure.cluster.x-k8s.io").length;
+
+    await settle();
+    await settle();
+    expect(read.firstLoadsRun()).toBe(false);
+    expect(byKind(read).has("DevMachine")).toBe(false);
+    expect(asked()).toBe(0);
+
+    await act(async () => host.registerApi(TREE_APIS.devMachines));
+    await settle();
+    await settle();
+
+    expect(read.firstLoadsRun()).toBe(false);
+    expect(byKind(read).has("DevMachine")).toBe(true);
+    expect(asked()).toBe(1);
     stop();
   });
 

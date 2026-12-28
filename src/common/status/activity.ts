@@ -43,7 +43,7 @@ import {
 import { namesNoCluster, pauseOf } from "./freshness";
 import { deletionOf, identityOf } from "./health";
 import { claimAddress } from "./ip-address-claim";
-import { MACHINE_PHASES, MACHINE_RULE } from "./machines";
+import { healthCheckPassed, MACHINE_PHASES, MACHINE_RULE } from "./machines";
 import { IP_ADDRESS_CLAIM_RULE } from "./providers";
 
 import type { ParsedTime } from "../parsers/time";
@@ -583,19 +583,29 @@ export function machineActivitiesOf(machine: KubeObjectData, context: StatusCont
 // The first provisioning of a Cluster (D3): Provisioning, since its creation, while its `ControlPlaneInitialized` is
 // `False`; done once it is `True`, which never changes after (SPEC-0001, R2.19); unread while it is missing or of
 // another status. It is Blocked while the Cluster is paused, and while a `BeforeClusterCreate` hook holds the
-// creation, which `TopologyReconciled` `False` `ClusterCreating` says (P18).
+// creation, which `TopologyReconciled` `False` `ClusterCreating` says (P18): the Cluster has then no reference to a
+// control plane yet, for which the project writes `ControlPlaneInitialized` `Unknown`, never `False`
+// (cluster-api-v1.15.1:core/reconcilers/cluster/cluster_controller_status.go:551-573), so the reason holds it by
+// itself, and its message, which names the hook, is that of the activity.
 function initializationOf(
   conditions: readonly WeightedCondition[],
   pause: Pause,
-): { readonly holds: boolean; readonly unread: boolean; readonly blocked: boolean } {
+): {
+  readonly holds: boolean;
+  readonly unread: boolean;
+  readonly blocked: boolean;
+  readonly condition: WeightedCondition | undefined;
+} {
   const initialized = conditionOf(conditions, "ControlPlaneInitialized");
   const topology = conditionOf(conditions, "TopologyReconciled");
-  const creating = topology?.status === "False" && topology.reason === "ClusterCreating";
+  const creating =
+    topology?.status === "False" && topology.reason === "ClusterCreating" && initialized?.status !== "True";
 
   return {
-    holds: initialized?.status === "False",
-    unread: initialized?.status !== "True" && initialized?.status !== "False",
+    holds: initialized?.status === "False" || creating,
+    unread: initialized?.status !== "True" && initialized?.status !== "False" && !creating,
     blocked: pause.paused || creating,
+    condition: creating ? topology : initialized,
   };
 }
 
@@ -628,7 +638,7 @@ export function firstProvisioningOf(
     "Provisioning",
     initialization.blocked ? "Blocked" : "Progressing",
     { start: clock.creation, seconds: CLUSTER_SECONDS },
-    conditionOf(conditions.conditions, "ControlPlaneInitialized"),
+    initialization.condition,
   );
 }
 
@@ -683,9 +693,22 @@ function remediationBlocked(condition: WeightedCondition): boolean {
   return condition.reason === "RemediationTemplateNotFound" || condition.reason === "RemediationRequestCreationFailed";
 }
 
-// Whether the `Remediating` of an owner or of a Cluster is Blocked (P21): each of its Machines whose
-// `OwnerRemediated` is present is Blocked by P21, one at least. Without the Machines from the view it is not, and
-// the threshold of the activity notes them.
+// The condition of a remediation that is pending (P21): `OwnerRemediated` or `ExternallyRemediated`, unless it is
+// itself `True` or the Machine passes its health check again. The presence alone does not say it: no controller of the
+// project removes `ExternallyRemediated`, which it leaves to the external controller (SPEC-0001, R2.45), and only a
+// MachineSet and a KubeadmControlPlane remove `OwnerRemediated`.
+function pendingRemediationOf(
+  conditions: readonly WeightedCondition[],
+  type: "OwnerRemediated" | "ExternallyRemediated",
+): WeightedCondition | undefined {
+  const condition = conditionOf(conditions, type);
+
+  return condition?.status === "True" || healthCheckPassed(conditions) ? undefined : condition;
+}
+
+// Whether the `Remediating` of an owner or of a Cluster is Blocked (P21): each of its Machines with a pending
+// `OwnerRemediated` is Blocked by P21, one at least. Without the Machines from the view it is not, and the threshold
+// of the activity notes them.
 function ownerRemediationBlocked(reading: Reading): boolean {
   const { machines } = reading.input.context;
 
@@ -693,7 +716,7 @@ function ownerRemediationBlocked(reading: Reading): boolean {
 
   const remediated = machines
     .map((machine) => readConditions(machine, "Machine", reading.input.context))
-    .map((read) => (read.state === "read" ? conditionOf(read.conditions, "OwnerRemediated") : undefined))
+    .map((read) => (read.state === "read" ? pendingRemediationOf(read.conditions, "OwnerRemediated") : undefined))
     .filter((condition) => condition !== undefined);
 
   return remediated.length > 0 && remediated.every(remediationBlocked);
@@ -890,12 +913,12 @@ function readMachineProvisioning(reading: Reading): void {
   );
 }
 
-// The Remediating of a Machine (P21): while its `OwnerRemediated` or its `ExternallyRemediated` is present, since
-// the transition of that condition.
+// The Remediating of a Machine (P21): while its `OwnerRemediated` or its `ExternallyRemediated` says that a
+// remediation is pending, since the transition of that condition.
 function readMachineRemediation(reading: Reading): void {
-  const owner = conditionOf(reading.conditions, "OwnerRemediated");
+  const owner = pendingRemediationOf(reading.conditions, "OwnerRemediated");
 
-  readRemediationFrom(reading, owner ?? conditionOf(reading.conditions, "ExternallyRemediated"));
+  readRemediationFrom(reading, owner ?? pendingRemediationOf(reading.conditions, "ExternallyRemediated"));
 }
 
 function readRemediationFrom(reading: Reading, condition: WeightedCondition | undefined): void {
@@ -916,7 +939,8 @@ function readRemediationFrom(reading: Reading, condition: WeightedCondition | un
 }
 
 // The Remediating of a Machine (P21) from one of its two conditions, undefined while it has not that one: for a
-// MachineHealthCheck, which reads the condition of its own way, and reads it on a Machine that is being deleted too,
+// MachineHealthCheck, which reads the condition of its own way, of its unhealthy targets alone, whatever its status and
+// that of `HealthCheckSucceeded`, and reads it on a Machine that is being deleted too,
 // whose activities name the deletion alone (SPEC-0013, P5). It notes what its threshold needs and was not given or
 // cannot be read, as the Machine itself does.
 export function machineRemediationOf(
@@ -931,11 +955,12 @@ export function machineRemediationOf(
   return reading.activities[0];
 }
 
-// The note of P4 on a kind that writes no `RollingOut`: its Machines differ from its spec while nothing rolls them
-// out.
-function notePending(reading: Reading, type: string): void {
-  if (conditionOf(reading.conditions, type)?.status === "False")
-    reading.notes.push({ code: "machines-differ-from-spec" });
+// The note of P4 on a kind that writes no `RollingOut`, a Machine or a MachineSet: it is not up to date, or its
+// Machines are not. It claims nothing about a rollout, which its owner can be doing meanwhile.
+function notePending(reading: Reading, type: "UpToDate" | "MachinesUpToDate"): void {
+  if (conditionOf(reading.conditions, type)?.status === "False") {
+    reading.notes.push({ code: "not-up-to-date", type });
+  }
 }
 
 interface MachineOfOwner {
@@ -1221,7 +1246,7 @@ function readClusterProvisioning(reading: Reading): void {
       "Provisioning",
       stateOf(reading, undefined, { blocked: initialization.blocked }),
       { start: reading.clock.creation, seconds: CLUSTER_SECONDS },
-      conditionOf(reading.conditions, "ControlPlaneInitialized"),
+      initialization.condition,
     );
     return;
   }

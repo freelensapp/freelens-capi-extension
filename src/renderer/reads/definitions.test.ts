@@ -1,7 +1,7 @@
 import { observable, runInAction } from "mobx";
 import { describe, expect, it, vi } from "vitest";
 import { DEFINITIONS, hostObject } from "../../../test/host-stores";
-import { DefinitionReads } from "./definitions";
+import { DefinitionReads, kindsOfIds } from "./definitions";
 
 import type { Renderer } from "@freelensapp/extensions";
 
@@ -173,5 +173,46 @@ describe("the definitions after a refresh (SPEC-0005, P23)", () => {
       "devclusters.infrastructure.cluster.x-k8s.io",
       "devmachines.infrastructure.cluster.x-k8s.io",
     ]);
+  });
+});
+
+describe("the key of what asks for the definitions (P3)", () => {
+  it("is empty while the store of definitions answers, and changes when it fails, loaded before or not", () => {
+    for (const isLoaded of [true, false]) {
+      const { host: definitionsHost, store } = host({ isLoaded, failedLoading: false, items: [] });
+      const reads = new DefinitionReads(definitionsHost);
+
+      expect(reads.requestKeyOf([KCP])).toBe("");
+      runInAction(() => {
+        store.failedLoading = true;
+      });
+      expect(reads.requestKeyOf([KCP])).toBe(`${KCP.group}/${KCP.kind}=pending`);
+    }
+  });
+
+  it("changes when the host registers the API of a kind later, whose definition one GET then reads, however often it is asked", async () => {
+    const { host: definitionsHost, get, findApi } = host({ isLoaded: false, failedLoading: true, items: [] });
+    const reads = new DefinitionReads(definitionsHost);
+
+    findApi.mockReturnValue(undefined);
+    reads.request([KCP]);
+
+    const before = reads.requestKeyOf([KCP]);
+
+    expect(before).toBe(`${KCP.group}/${KCP.kind}=not-served`);
+    expect(get).not.toHaveBeenCalled();
+
+    findApi.mockReturnValue(KCP_API);
+    expect(reads.requestKeyOf([KCP])).not.toBe(before);
+    reads.request([KCP]);
+    reads.request([KCP]);
+    await vi.waitFor(() => expect(reads.readOf(KCP.group, KCP.kind).state).toBe("read"));
+    reads.request([KCP]);
+
+    expect(get.mock.calls).toEqual([[KCP_DEFINITION]]);
+  });
+
+  it("is made of the kinds that a list keeps by their ids, none for an empty one", () => {
+    expect(kindsOfIds(["", `${KCP.group}/${KCP.kind}`])).toEqual([KCP]);
   });
 });

@@ -3319,10 +3319,13 @@ message of its `Discovered` can repeat the URL that the controller called: it
 has each address cut as that of a kind of the operator, by the same function in
 the same place, and what that cut can still let through is what SPEC-0014, P12
 says of it, a part of a user or of a password written in a form that hides where
-the address ends. Its annotations are in a row of their own, as those of a
-ClusterClass, above, since the one that `kubectl apply` leaves copies all of
-these. The Secret of the CA is a name, never a link and never read. The details
-of the host, which the extension cannot change, still show the object whole.
+the address ends. A condition of any other object that says that a call to an
+extension failed, as those of a ClusterClass, of a Cluster and of a Machine can,
+has its addresses cut in the same way (SPEC-0014, P12). The annotations of an
+ExtensionConfig are in a row of their own, as those of a ClusterClass, above,
+since the one that `kubectl apply` leaves copies all of these. The Secret of the
+CA is a name, never a link and never read. The details of the host, which the
+extension cannot change, still show the object whole.
 
 A resource of a ClusterResourceSet, a Secret or a ConfigMap, is its kind and its
 name as text in every view: no link, no read and no count of its keys, since

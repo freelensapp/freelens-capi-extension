@@ -322,6 +322,40 @@ describe("Older generation", () => {
     expect(statusOf(changed, contextOf()).health.health).toBe("Healthy");
   });
 
+  describe("for a ClusterClass whose status holds no generation, since no reconcile of it succeeded (P8)", () => {
+    // The class of healthy as its controller writes it when a template of its first generation is missing.
+    const never = withCondition(
+      withStatus(healthy.clusterClass, { observedGeneration: undefined }),
+      "RefVersionsUpToDate",
+      {
+        status: "Unknown",
+        reason: "InternalError",
+      },
+    );
+
+    it("is read as observed at 0, and holds the topology of its Clusters", () => {
+      expect(marksOf(never)).toEqual([
+        { cause: "Older generation", generation: 1, observedGeneration: 0, topologiesHeld: true },
+      ]);
+      expect(statusOf(never, contextOf()).health.health).toBe("Healthy");
+    });
+
+    it("is said by the mark Paused while the class is paused", () => {
+      const held = withCondition(never, "Paused", { status: "True", reason: "Paused" });
+
+      expect(marksOf(held)).toMatchObject([{ cause: "Paused", topologiesHeld: true }]);
+    });
+
+    it("marks nothing while the class has no status, nor with a generation of the wrong type, which is noted", () => {
+      expect(marksOf(withoutStatus(never))).toEqual([]);
+      expect(marksOf(withStatus(never, { observedGeneration: "1" }))).toEqual([]);
+      expect(notesOf(withStatus(never, { observedGeneration: "1" }))).toContainEqual({
+        code: "field-unreadable",
+        field: "status.observedGeneration",
+      });
+    });
+  });
+
   it("is not marked while the object is paused: the pause is its own cause", () => {
     // The Cluster of paused is at generation 2 and observed 1, since its controller stopped at the pause.
     expect(causesOf(paused.cluster)).toEqual(["Paused"]);

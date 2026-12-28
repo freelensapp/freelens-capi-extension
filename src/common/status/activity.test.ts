@@ -26,6 +26,7 @@ import {
   scalingUp,
   scalingUpHeld,
   upgrading,
+  withAddedCondition,
   withCondition,
   withMetadata,
   withoutCondition,
@@ -35,7 +36,7 @@ import {
   withSpec,
   withStatus,
 } from "../../../test/status-objects";
-import { machineRemediationOf } from "./activity";
+import { firstProvisioningOf, machineRemediationOf } from "./activity";
 import { readConditions } from "./conditions";
 import { statusOf } from "./index";
 import { MACHINE_RULE } from "./machines";
@@ -696,6 +697,40 @@ describe("each activity from each of its sources", () => {
       });
     });
 
+    it.each([
+      ["OwnerRemediated", "ExternallyRemediated"],
+      ["ExternallyRemediated", "OwnerRemediated"],
+    ])("reads no Remediating from an %s left once the Machine passes its check, nor once it is True (P21)", (left) => {
+      const waiting = withCondition(remediation.deferredMachine, "OwnerRemediated", {
+        type: left,
+        reason: "WaitingForRemediation",
+      });
+      const passed = withCondition(waiting, "HealthCheckSucceeded", { status: "True", reason: "HealthCheckSucceeded" });
+      const done = withCondition(waiting, left, { status: "True", reason: "MadeUp" });
+
+      expect(namesOf(waiting, ofRemediation)).toContain("Remediating");
+      expect(namesOf(passed, ofRemediation)).not.toContain("Remediating");
+      expect(namesOf(done, ofRemediation)).not.toContain("Remediating");
+    });
+
+    it("reads the ExternallyRemediated that is pending beside an OwnerRemediated that is True (P21)", () => {
+      const both = withAddedCondition(
+        withCondition(remediation.deferredMachine, "OwnerRemediated", { status: "True" }),
+        {
+          type: "ExternallyRemediated",
+          status: "False",
+          reason: "WaitingForRemediation",
+          message: "",
+          lastTransitionTime: "2025-12-31T23:59:50Z",
+        },
+      );
+
+      expect(activityOf(both, "Remediating", ofRemediation)).toMatchObject({
+        state: "Progressing",
+        condition: { type: "ExternallyRemediated" },
+      });
+    });
+
     it("reads Updating from its condition, since its transition", () => {
       // The worker of healthy updating in place: its `Updating` changed to `True`.
       const updating = withCondition(healthy.workerMachine, "Updating", {
@@ -887,11 +922,13 @@ describe("the note of P4", () => {
     expect(read.notes).toEqual([{ code: "machines-differ-from-spec" }]);
   });
 
-  it("shows the note for a MachineSet and a Machine not up to date, which write no RollingOut", () => {
+  it("shows a note of its own, which claims nothing about a rollout, for a MachineSet and a Machine not up to date", () => {
     expect(
       activitiesOf(rollingOut.oldMachineSet, { ...ofRollingOut, machines: [rollingOut.oldMachine] }).notes,
-    ).toEqual([{ code: "machines-differ-from-spec" }]);
-    expect(activitiesOf(rollingOut.oldMachine, ofRollingOut).notes).toEqual([{ code: "machines-differ-from-spec" }]);
+    ).toEqual([{ code: "not-up-to-date", type: "MachinesUpToDate" }]);
+    expect(activitiesOf(rollingOut.oldMachine, ofRollingOut).notes).toEqual([
+      { code: "not-up-to-date", type: "UpToDate" },
+    ]);
     expect(
       activitiesOf(healthy.machineSet, { ...ofHealthy, machines: [healthy.workerMachine, secondWorker] }).notes,
     ).toEqual([]);
@@ -1483,16 +1520,55 @@ describe("Blocked (D4, P14, P18, P21, P33)", () => {
     expect(activityOf(hooked, "Deleting").state).toBe("Blocked");
   });
 
-  it("for a Cluster whose creation a hook holds (P18)", () => {
-    const holding = withCondition(provisioning.cluster, "TopologyReconciled", {
-      status: "False",
-      reason: "ClusterCreating",
-      message: "Following hooks are blocking Cluster topology creation: BeforeClusterCreate: waiting",
+  describe("for a Cluster whose creation a hook holds (P18)", () => {
+    // The Cluster of provisioning as the project writes it while the hook holds it: with no reference yet, and so with
+    // `ControlPlaneInitialized` `Unknown` (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:180-197,
+    // core/reconcilers/cluster/cluster_controller_status.go:551-573).
+    const waiting = { reason: "DoesNotExist", message: "Waiting for cluster topology to be reconciled" };
+    const changes: [string, Record<string, unknown>][] = [
+      [
+        "TopologyReconciled",
+        {
+          status: "False",
+          reason: "ClusterCreating",
+          message: "Following hooks are blocking Cluster topology creation: BeforeClusterCreate: waiting",
+        },
+      ],
+      ["ControlPlaneInitialized", { status: "Unknown", ...waiting }],
+      ["ControlPlaneAvailable", { status: "False", ...waiting }],
+      ["InfrastructureReady", { status: "False", ...waiting }],
+    ];
+    const holding: ClusterObject = changes.reduce(
+      (cluster: ClusterObject, [type, change]) => withCondition(cluster, type, change),
+      withSpec(provisioning.cluster, { controlPlaneRef: undefined, infrastructureRef: undefined }),
+    );
+    const context = { machinePools: [], machines: [], healthChecks: [], parts: { machineDeployments: [] } };
+
+    it("is Provisioning, Blocked, with the condition whose message names the hook, and nothing is unread", () => {
+      expect(activityOf(holding, "Provisioning", context)).toMatchObject({
+        state: "Blocked",
+        tone: "warning",
+        since: since("2025-12-31T23:59:34Z"),
+        condition: { type: "TopologyReconciled", reason: "ClusterCreating" },
+      });
+      expect(activitiesOf(holding, context)).toMatchObject({ idle: false, unknown: false });
     });
 
-    expect(activityOf(holding, "Provisioning", { machinePools: [], parts: { machineDeployments: [] } }).state).toBe(
-      "Blocked",
-    );
+    it("is the first provisioning that its objects take, with the same condition", () => {
+      expect(firstProvisioningOf(holding, contextOf(context), [])).toMatchObject({
+        name: "Provisioning",
+        state: "Blocked",
+        condition: { type: "TopologyReconciled", reason: "ClusterCreating" },
+      });
+    });
+
+    it("is left unread with no hook, and is over once the control plane is initialized", () => {
+      const free = withCondition(holding, "TopologyReconciled", { status: "True", reason: "ReconcileSucceeded" });
+      const initialized = withCondition(holding, "ControlPlaneInitialized", { status: "True", reason: "Initialized" });
+
+      expect(activitiesOf(free, context)).toMatchObject({ activities: [], unknown: true });
+      expect(namesOf(initialized, context)).not.toContain("Provisioning");
+    });
   });
 
   it.each([
@@ -1548,6 +1624,20 @@ describe("Blocked (D4, P14, P18, P21, P33)", () => {
           machines: [cannot(remediation.deletingMachine), remediation.deferredMachine],
         }).state,
       ).toBe("Progressing");
+    });
+
+    it("counts for its owner no Machine that passes its check again, whose condition is left", () => {
+      const passed = withCondition(remediation.deferredMachine, "HealthCheckSucceeded", {
+        status: "True",
+        reason: "HealthCheckSucceeded",
+      });
+
+      expect(
+        activityOf(remediation.machineSet, "Remediating", {
+          ...ofRemediation,
+          machines: [cannot(remediation.deletingMachine), passed],
+        }).state,
+      ).toBe("Blocked");
     });
   });
 

@@ -274,6 +274,29 @@ describe("one cause on several Clusters", () => {
     ]);
   });
 
+  it("counts a ClusterClass once and names it once however many Clusters name it, as its panel does, and counts each of those Clusters", () => {
+    const named = (name: string, cluster: string): ReasonObject => ({
+      kind: "ClusterClass",
+      name,
+      namespace: "classes",
+      cluster,
+      read: { state: "not found", reason: "No such object." },
+    });
+    const { groups } = reasonsOf([
+      named("shared", "classes/one"),
+      named("shared", "classes/two"),
+      named("alone", "classes/three"),
+      named("shared", "classes/three"),
+      { ...named("shared", "others/four"), namespace: "others" },
+    ]);
+
+    expect(groups.map(written)).toEqual(["ClusterClass | Not found | No such object. | 3 | 4"]);
+    expect(groups[0]?.tooltip).toEqual({
+      objects: ["classes/alone", "classes/shared", "others/shared"].map((name) => ({ name, headline: undefined })),
+      more: 0,
+    });
+  });
+
   it("names twenty objects at most in its tooltip, then how many more", () => {
     const [group] = reasonsOf(copiesOfMachine(TOOLTIP_OBJECTS + 5)).groups;
 

@@ -268,8 +268,9 @@ export interface KindReads {
   // The namespaces that a load of the kind that included them has loaded, in this mount of the page, which the
   // filter still selects.
   readonly loaded: readonly string[];
-  // The last load ended over the whole cluster, with no failure, and the host follows it.
-  readonly followsWholeCluster: boolean;
+  // The last load read every namespace of the cluster over the whole cluster, with no failure, whether the host follows
+  // it or not (P19, P34).
+  readonly readWholeCluster: boolean;
   readonly last: EndedLoad | undefined;
   // A load of the kind that failed holds it back in every namespace of the load, since the store names no namespace
   // in a failure, until a load of the kind ends with no failure (P25).
@@ -326,7 +327,7 @@ export const NO_READS: ReadsState = { kinds: {}, filter: undefined };
 const NO_KIND_READS: KindReads = {
   running: [],
   loaded: [],
-  followsWholeCluster: false,
+  readWholeCluster: false,
   last: undefined,
   loadHold: undefined,
   refreshHold: undefined,
@@ -445,7 +446,7 @@ function endLoad(state: ReadsState, event: Extract<ReadEvent, { type: "load-ende
     loaded: kept(state, unique([...reads.loaded, ...load.namespaces])),
     // A load that read the whole cluster in the place of the namespaces of the filter promises those alone: a namespace
     // that the filter adds waits for the load that the host starts for it, though the store holds its objects (P19).
-    followsWholeCluster: overWholeCluster && last.followed && widened !== true,
+    readWholeCluster: overWholeCluster && !failed && widened !== true,
     last,
     // A load that ends with no failure releases what an earlier one held back; one that fails holds the kind back in
     // every namespace of the load, since the store names none in a failure (P25). Either reads every namespace of the
@@ -497,7 +498,7 @@ export function reduceReads(state: ReadsState, event: ReadEvent): ReadsState {
       // The store of the host empties itself when a list over the whole cluster fails, of what an earlier load read too
       // (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:323-329 at v2.2.0): nothing of the kind is
       // loaded until the read of the namespaces, one by one, has ended, and no view takes an empty store for a read.
-      return withKind(state, event.kind, (reads) => ({ ...reads, loaded: [], followsWholeCluster: false }));
+      return withKind(state, event.kind, (reads) => ({ ...reads, loaded: [], readWholeCluster: false }));
     case "refresh-failed":
       return refreshFailed(state, event.kind, event.failure, event.at);
     case "refresh-recovered":
@@ -529,18 +530,33 @@ export function reduceReads(state: ReadsState, event: ReadEvent): ReadsState {
   }
 }
 
+// Whether the filter keeps a namespace while it selects every one of the cluster. The host starts no load for a
+// namespace that such a filter adds, one created while the page is open: what the last load over the whole cluster gave,
+// or its failure, is all that the page has of it (P19, P25).
+function isAmongEvery(state: ReadsState, namespace: string): boolean {
+  return state.filter?.selectedAll === true && state.filter.namespaces.includes(namespace);
+}
+
 // Whether the objects of a kind in a namespace are loaded: a load of the kind that included the namespace has ended
-// in this mount of the page, and the filter keeps it; or, after a load over the whole cluster that the host follows,
-// the filter selects every namespace, so that the host starts no load for one that it adds and its watch over the
-// whole cluster brings its objects (P19).
+// in this mount of the page, and the filter keeps it; or the last load read the whole cluster and the filter selects
+// every namespace, so that the host starts no load for one that it adds: where it follows that load, its watch over the
+// whole cluster brings the objects, and where it does not, the namespace is as the kind was read, once, as P34 says of
+// every other (P19).
 export function isLoaded(state: ReadsState, kind: string, namespace: string): boolean {
   const reads = kindOf(state, kind);
-  const filter = state.filter;
 
-  if (reads.loaded.includes(namespace)) return true;
-  return (
-    reads.followsWholeCluster && filter !== undefined && filter.selectedAll && filter.namespaces.includes(namespace)
-  );
+  return reads.loaded.includes(namespace) || (reads.readWholeCluster && isAmongEvery(state, namespace));
+}
+
+// Whether a read of a kind that failed holds it back in a namespace: in those of that read, and, where it was over the
+// whole cluster, in one that the filter adds while it selects every namespace, which that read would have given and for
+// which the host starts no load (P25).
+function isHeld(state: ReadsState, kind: string, namespace: string): boolean {
+  const { last, loadHold, refreshHold } = kindOf(state, kind);
+
+  if (loadHold === undefined && refreshHold === undefined) return false;
+  if (loadHold?.namespaces.includes(namespace) || refreshHold?.namespaces.includes(namespace)) return true;
+  return last?.overWholeCluster === true && last.widened !== true && isAmongEvery(state, namespace);
 }
 
 // What the page gives the status model of a kind in a namespace: nothing yet, until a load of it has ended; nothing,
@@ -554,10 +570,9 @@ export type NamespaceRead =
   | { readonly state: "read" };
 
 export function namespaceRead(state: ReadsState, kind: string, namespace: string): NamespaceRead {
-  const { loadHold, refreshHold } = kindOf(state, kind);
   const filter = state.filter;
 
-  if (loadHold?.namespaces.includes(namespace) || refreshHold?.namespaces.includes(namespace)) return { state: "held" };
+  if (isHeld(state, kind, namespace)) return { state: "held" };
   if (isLoaded(state, kind, namespace)) return { state: "read" };
   if (filter !== undefined && namespace !== WHOLE_CLUSTER && !filter.namespaces.includes(namespace)) {
     return { state: "outside" };

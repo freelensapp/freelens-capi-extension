@@ -426,12 +426,14 @@ Of the settings the keys and never a value, and of a URL no part but its host an
 2026-12-25. By the decision of the same day for four specs, the message of `Discovered` is shown, cut in one place of
 the code, the function `shownMessage` of `src/common/status/shown-message.ts` (SPEC-0014, P12), which the model calls
 where it reads a condition: each address shows its scheme, its host and its port alone, the rest as written (fact 9).
+The same cut is that of every condition that says that a call to an extension failed, of a ClusterClass, of a Cluster, of
+a Machine or of any other object (SPEC-0014, P12, the sixth row).
 Where an address ends, and when its scheme alone shows, was amended, as the maintainer decided on 2026-12-26; a part of
 a user or of a password can still show, in the cases that SPEC-0014 lists (P12, "Notes and deviations").
 
 So no view, tooltip, search field, test id, log or error of the extension holds a value of the settings, the path of a
 service, the user name, the password, the path, the query or the fragment of a URL, or the bytes of a bundle, but for
-those cases in the message. The drawer of the host that holds the panel still shows the manifest of `kubectl` and the
+those cases in the messages. The drawer of the host that holds the panel still shows the manifest of `kubectl` and the
 message as written, which the extension cannot change (SPEC-0005, P20). The proof: `src/renderer/read-only.test.ts`
 fails when another module reads or declares a member `clientConfig` or `settings`, by the patterns that it has for the
 variables of a class; the fixtures plant a text of their own, a marker, in each place that these rules hide (P15), and
@@ -1106,3 +1108,7 @@ gives it.
   "validate.with-settings" before its last letter. A name breaks now after its period or its hyphen first, and inside a
   word only when the column does not hold the word. Decided while implementing the small corrections at the end of M2,
   under the delegation for M2.
+- **The address in the conditions of other kinds** (P14). Corrected on 2026-12-28: the message of `Discovered` alone was
+  cut, while the project repeats the same address, with its user, its path and its query, in the condition of the
+  ClusterClass, of the Cluster or of the Machine for which a call failed. SPEC-0014, P12 has a row for them now, and its
+  "Notes and deviations" the reason.
