@@ -901,7 +901,7 @@ function StatusView({
                 {view.stage === undefined ? null : (
                   <div data-testid="capi-details-stage">
                     {view.activity.name === "Deleting" ? "Stage: " : "TopologyReconciled: "}
-                    {view.stage.reason ?? "N/A"}
+                    {view.stage.words}
                     <Lines lines={view.stage.lines} links={links} />
                   </div>
                 )}

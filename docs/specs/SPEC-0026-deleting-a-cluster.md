@@ -524,3 +524,26 @@ action, under the delegation for milestone 3 and not by the maintainer:
   (measured): the module takes it as accepted.
 - **Not here**: the read of the Nodes, with its rule in the check of Safety, the
   line of `ALLOWED_WRITES` and that of the README, which come with the action.
+
+Decided while implementing the first pull request, on 2026-12-28, under the
+delegation for M3 and not by the maintainer:
+
+- **Where the line is** ("After the request"). "Stage: none written yet" is
+  drawn wherever the section Status of a Cluster is: in the details that the
+  page of the Clusters and the overview open, in the panel in the details of the
+  host, and in the details of the root of the tree.
+- **When it shows.** The case that was measured is the Cluster deleted while it
+  is paused (F4): `Deleting` stays `False` with `NotDeleting`. The class that is
+  not there, which the table names, stays untried (F4). The line can show in an
+  ordinary deletion too, until the first write of the controller: measured from
+  the resume of that Cluster, `Deleting` was `True` after about one second. A
+  Cluster with no `status` has the line as well, since nothing is written.
+- **Conditions that could not be read** give no line: "none written yet" would
+  say more than what was read. The notes of the model name the field.
+- **The Cluster alone** has the line. A part that is deleted while it is paused
+  has none, and its cell in the tree still says "The stage of its deletion is in
+  its details.", as before.
+- **D1 and D2 come with the action**, in the third pull request, and the first
+  adds no session: no fixture holds a Cluster that is deleted with no stage.
+  Until then the unit tests alone (U5) prove the line, and nobody saw it in
+  Freelens.

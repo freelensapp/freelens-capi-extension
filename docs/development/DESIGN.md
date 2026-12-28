@@ -434,6 +434,11 @@ variable (SPEC-0006, P4, P16).
   its list, the cells Condition and Status read N/A with "No health: the
   MachinePool is deleting", and on its node in the tree with "No health: it is
   deleting.", neither with a word of a stage (SPEC-0010, P17).
+- A Cluster that is deleting while the project wrote no stage, its `Deleting`
+  still `False` or not there, reads "Stage: none written yet" in the section
+  Status of its details. The line says what is written: it derives no state and
+  has no tone. Where the conditions could not be read there is no line
+  (SPEC-0026, "Notes and deviations").
 - The role of an object of a provider is said in the words of the closed set of
   SPEC-0003, the eight of `ProviderRole`: infrastructure cluster, control plane,
   infrastructure machine, bootstrap config, infrastructure machine pool, IPAM
