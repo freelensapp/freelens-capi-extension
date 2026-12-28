@@ -171,6 +171,137 @@ describe("the notes of the model, in words (SPEC-0003, What it takes and returns
   });
 });
 
+// A Cluster that somebody deleted ten seconds before the capture, when nothing else of it is changed: the DELETE writes
+// the deletion timestamp alone.
+function deleted(cluster: Fields): void {
+  cluster.metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+}
+
+// The `Deleting` condition of a Cluster of the fixtures, to change.
+function deletingOf(cluster: Fields): Fields {
+  const condition = cluster.status.conditions.find((one: Fields) => one.type === "Deleting");
+
+  if (condition === undefined) throw new Error("No condition Deleting in the Cluster");
+  return condition;
+}
+
+// The activities of the details, each with its mark and the words of its stage.
+function stagesOf(details: ClusterDetails) {
+  return details.status.activities.map(({ mark, stage }) => [mark.word, mark.state, stage?.words]);
+}
+
+describe("the stage of a deletion (SPEC-0004, The details, 1; SPEC-0026, P9, U5)", () => {
+  const NONE = { words: "none written yet", lines: [] };
+
+  it("is none written yet while Deleting is still False, as the project wrote it before the DELETE", () => {
+    const details = detailsOf(["healthy"], (cluster) => {
+      deleted(cluster);
+      expect(deletingOf(cluster)).toMatchObject({ status: "False", reason: "NotDeleting" });
+    });
+
+    expect(details.status.activities.map(({ mark, stage }) => [mark.word, stage])).toEqual([["Deleting", NONE]]);
+  });
+
+  it("is none written yet with no condition Deleting, with no conditions and with no status", () => {
+    const changes: ((cluster: Fields) => void)[] = [
+      (cluster) => {
+        const condition = deletingOf(cluster);
+
+        cluster.status.conditions = cluster.status.conditions.filter((one: Fields) => one !== condition);
+      },
+      (cluster) => delete cluster.status.conditions,
+      (cluster) => delete cluster.status,
+    ];
+
+    for (const change of changes) {
+      const details = detailsOf(["healthy"], (cluster) => {
+        deleted(cluster);
+        change(cluster);
+      });
+
+      expect(details.status.activities.find(({ mark }) => mark.word === "Deleting")?.stage).toEqual(NONE);
+    }
+  });
+
+  it("is none written yet on a Cluster that was paused and then deleted, by either form, Blocked with Paused beside it", () => {
+    for (const [form, pause] of [
+      ["spec.paused", (cluster: Fields) => (cluster.spec.paused = true)],
+      ["annotation", (cluster: Fields) => (cluster.metadata.annotations = { "cluster.x-k8s.io/paused": "" })],
+    ] as const) {
+      const details = detailsOf(["healthy"], (cluster) => {
+        deleted(cluster);
+        pause(cluster);
+      });
+      const paused = details.status.activities.find(({ mark }) => mark.word === "Paused");
+
+      expect(stagesOf(details)).toContainEqual(["Deleting", "Blocked", "none written yet"]);
+      expect(paused).toMatchObject({ pause: form, stage: undefined });
+    }
+  });
+
+  it("is the reason of Deleting with the lines of its message once the project wrote one", () => {
+    const deleting = detailsOf(["deleting"]).status.activities.find(({ mark }) => mark.word === "Deleting")?.stage;
+    const kamaji = detailsOf(["kamaji-deleting"]).status.activities.find(({ mark }) => mark.word === "Deleting")?.stage;
+
+    expect(deleting?.words).toBe("WaitingForWorkersDeletion");
+    expect(deleting?.lines[0]?.text).toBe("MachineDeployments: freelens-capi-deleting-md-0-8dcql");
+    expect(kamaji?.words).toBe("WaitingForControlPlaneDeletion");
+    expect(kamaji?.lines.map(({ text }) => text)).toEqual(["Waiting for KamajiControlPlane to be deleted"]);
+  });
+
+  it("is N/A for a Deleting that is True with no reason, and the reason of one that is Unknown", () => {
+    const noReason = detailsOf(["deleting"], (cluster) => delete deletingOf(cluster).reason);
+    const unknown = detailsOf(["deleting"], (cluster) =>
+      Object.assign(deletingOf(cluster), {
+        status: "Unknown",
+        reason: "InternalError",
+        message: "Please check controller logs for errors",
+      }),
+    );
+
+    expect(stagesOf(noReason).find(([word]) => word === "Deleting")?.[2]).toBe("N/A");
+    expect(stagesOf(unknown)).toContainEqual(["Deleting", "Unknown", "InternalError"]);
+  });
+
+  it("is on no Cluster that is not being deleted, and an upgrade keeps the reason of TopologyReconciled", () => {
+    for (const state of ["healthy", "paused", "upgrading"]) {
+      const { status } = detailsOf([state]);
+
+      expect(status.activities.map(({ mark }) => mark.word)).not.toContain("Deleting");
+      expect(JSON.stringify(status)).not.toContain("none written yet");
+    }
+    expect(stagesOf(detailsOf(["upgrading"])).find(([word]) => word === "Upgrading")?.[2]).toBe("ClusterUpgrading");
+  });
+
+  it("is of Deleting alone: an Upgrading with no condition, which the model gives to no Cluster today, has no stage", () => {
+    const source = sourceOf(objectsOfStates(["upgrading"]));
+    const index = indexContext(source.objects());
+    const [cluster] = source.clusters().items;
+    const parts = clusterPartsOf(index, cluster, CAPTURE, new StatusMemo());
+    const { activities } = parts.row.status;
+
+    if (activities.state !== "read") throw new Error("The activities of the Cluster were not read");
+
+    const bare = activities.activities.map((activity) => ({ ...activity, condition: undefined }));
+    const status = { ...parts.row.status, activities: { ...activities, activities: bare } };
+    const details = clusterDetailsOf({ ...parts, row: { ...parts.row, status } }, index, [], []);
+
+    expect(parts.row.conditions.state).toBe("read");
+    expect(stagesOf(details)).toContainEqual(["Upgrading", undefined, undefined]);
+  });
+
+  it("is not said of conditions that could not be read, which say nothing of what is written", () => {
+    const details = detailsOf(["healthy"], (cluster) => {
+      deleted(cluster);
+      cluster.status.conditions = "not a list";
+    });
+    const deleting = details.status.activities.find(({ mark }) => mark.word === "Deleting");
+
+    expect(deleting).toBeDefined();
+    expect(deleting?.stage).toBeUndefined();
+  });
+});
+
 describe("the marks and the words of the details", () => {
   it("give each weight the tone of SPEC-0003, P31, a negative condition at rest never that of an issue", () => {
     expect(weightTone("Ok")).toBe("ok");

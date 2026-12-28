@@ -118,6 +118,11 @@ export const NO_HEALTH_WORDS = {
   "no status": "Its kind has no status.",
 } as const satisfies Record<Extract<Health, { health: "none" }>["because"], string>;
 
+// The words of the details of a Cluster: after "Stage: ", while its Deleting tells no stage (SPEC-0026, P9).
+export const CLUSTER_DETAIL_WORDS = {
+  noStage: "none written yet",
+} as const;
+
 // The words of the rows of the providers (SPEC-0016, P2, P3): what Version and Namespace say beside a value, and the
 // tooltips of the two and of Recorded by.
 export const PROVIDER_WORDS = {

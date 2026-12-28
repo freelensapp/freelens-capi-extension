@@ -53,7 +53,7 @@ import { holdsOf, namespaceRead } from "./read-state";
 import { contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
-import { MACHINE_WORDS } from "./words";
+import { CLUSTER_DETAIL_WORDS, MACHINE_WORDS } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
@@ -415,6 +415,13 @@ export function pauseFormOf(cluster: ClusterObject): PauseForm | undefined {
   return annotation ? "annotation" : undefined;
 }
 
+// What the project writes of an activity: the words after its label, the reason of the condition as written, N/A for one
+// with no reason, or that no stage of the deletion is written yet; and the message of the condition, nested.
+export interface StageView {
+  readonly words: string;
+  readonly lines: readonly MessageLineView[];
+}
+
 export interface ActivityView {
   readonly mark: Mark;
   readonly activity: Activity;
@@ -422,7 +429,7 @@ export interface ActivityView {
   readonly since: Time | undefined;
   // What the project writes of it: the stage of a deletion, the reason of `TopologyReconciled` for an upgrade, with
   // the message of that condition, and the form of a pause.
-  readonly stage: { readonly reason: string | undefined; readonly lines: readonly MessageLineView[] } | undefined;
+  readonly stage: StageView | undefined;
   readonly pause: PauseForm | undefined;
   // The object that makes it hold, when it is another.
   readonly source: { readonly kind: string | undefined; readonly name: string | undefined } | undefined;
@@ -465,7 +472,27 @@ export function toneSourceOf(status: ObjectStatus): ToneSource | undefined {
   };
 }
 
-function activityViews(cluster: ClusterObject, status: ObjectStatus, cell: ActivityCell): ActivityView[] {
+// What the details of a Cluster say that the project writes of an activity (SPEC-0004, "The details", 1): of Deleting,
+// its stage, or that none is written yet (SPEC-0026, P9); of Upgrading, the reason of `TopologyReconciled`.
+function stageOf(activity: Activity, conditions: ConditionsResult): StageView | undefined {
+  const { name, condition } = activity;
+
+  if (condition !== undefined && (name === "Deleting" || name === "Upgrading")) {
+    return { words: condition.reason ?? "N/A", lines: messageLines(condition.parsedMessage) };
+  }
+  // The model hands no condition for a `Deleting` that is still `False`, or is not there. Of conditions that could not be
+  // read, nothing says what is written: the notes of the model say that they could not be read.
+  return name === "Deleting" && conditions.state === "read"
+    ? { words: CLUSTER_DETAIL_WORDS.noStage, lines: [] }
+    : undefined;
+}
+
+function activityViews(
+  cluster: ClusterObject,
+  status: ObjectStatus,
+  conditions: ConditionsResult,
+  cell: ActivityCell,
+): ActivityView[] {
   const { activities } = status;
 
   if (activities.state !== "read") return [];
@@ -473,11 +500,6 @@ function activityViews(cluster: ClusterObject, status: ObjectStatus, cell: Activ
   const own = { kind: textOf(cluster.kind), name: nameOf(cluster) };
 
   return activities.activities.map((activity, index) => {
-    const condition = activity.condition;
-    const stage =
-      (activity.name === "Deleting" || activity.name === "Upgrading") && condition !== undefined
-        ? { reason: condition.reason, lines: messageLines(condition.parsedMessage) }
-        : undefined;
     const source =
       activity.source === undefined || (activity.source.kind === own.kind && activity.source.name === own.name)
         ? undefined
@@ -487,7 +509,7 @@ function activityViews(cluster: ClusterObject, status: ObjectStatus, cell: Activ
       mark: cell.marks[index],
       activity,
       since: parsedTimeOf(activity.since),
-      stage,
+      stage: stageOf(activity, conditions),
       pause: activity.name === "Paused" ? pauseFormOf(cluster) : undefined,
       source,
     };
@@ -502,7 +524,7 @@ function statusSection(
   controllersReadOnce: number | undefined,
 ): StatusSection {
   const cell = activityCell(status);
-  const views = activityViews(cluster, status, cell);
+  const views = activityViews(cluster, status, conditions, cell);
   const { health } = status;
   const restsOn = health.health !== "none" && health.restsOn.form === "condition" ? health.restsOn : undefined;
   const summary =

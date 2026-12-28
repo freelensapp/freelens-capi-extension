@@ -678,14 +678,15 @@ The content, in this order, each section hidden when it has nothing to show
      (SPEC-0003, the rule of Cluster); and the source of its tone: the
      activity that sets it, on which object, and the time after which it turns
      to a warning (SPEC-0003, P2).
-   - The activities, each with its state, the instant it started and how long
-     it has lasted (SPEC-0003, P34), and its tone. For Deleting, the stage,
-     which is the reason of `Deleting`, and its message (R2.25). For
-     Upgrading, the reason of `TopologyReconciled` and its message (R2.23).
-     For Paused, the form that pauses it: `spec.paused`, which reaches the
-     Cluster and every object of it, or the annotation
-     `cluster.x-k8s.io/paused`, which reaches the Cluster alone, or both
-     (R4.56 to R4.58; SPEC-0003, P19).
+   - The activities, each with its state, the instant it started and how long it
+     has lasted (SPEC-0003, P34), and its tone. For Deleting, the stage, which
+     is the reason of `Deleting`, and its message (R2.25), or "Stage: none
+     written yet" while the project wrote none, as after the deletion of a
+     paused Cluster (SPEC-0026, P9). For Upgrading, the reason of
+     `TopologyReconciled` and its message (R2.23). For Paused, the form that
+     pauses it: `spec.paused`, which reaches the Cluster and every object of it,
+     or the annotation `cluster.x-k8s.io/paused`, which reaches the Cluster
+     alone, or both (R4.56 to R4.58; SPEC-0003, P19).
    - The marks of freshness, each with when it began, as an instant and a
      duration, when the project wrote one (SPEC-0003, "Freshness"). The word
      "stale" is theirs alone: a read that failed says that it could not read
@@ -1684,8 +1685,9 @@ neither the DOM nor Node, as SPEC-0003 places the model (SPEC-0003, P35).
 - `src/renderer/details/cluster-details-v1beta2.test.tsx`: each section, shown
   or hidden, for each Cluster of the fixtures; the metadata in the details of
   the extension alone; the activity that sets the tone, its threshold and the
-  instant it turns; the stage of a deletion; the form of a pause and what it
-  reaches; the failure fields and the phase `Failed` with their label; the phase
+  instant it turns; the stage of a deletion, or that none is written yet; the
+  form of a pause and what it reaches; the failure fields and the phase `Failed`
+  with their label; the phase
   with its remark; Initialized Yes and No, and Unknown for a
   `ControlPlaneInitialized` that is `Unknown` with `InternalError` and for one
   not written yet; Provisioned Yes, No and Unknown (P27); the count of the
@@ -3748,6 +3750,16 @@ and not by the maintainer:
   disabled. One key of `src/renderer/reads/definitions.ts`, the failure of that
   store with what is read of each kind, now starts them in the lists, in the
   overview and in each view with stores of its own.
+- **A deletion with no stage** ("The details", 1). Amended by SPEC-0026, P9,
+  with its first pull request, on 2026-12-28: the details said nothing of the
+  stage while `Deleting` was still `False` or not there, as on a Cluster that is
+  deleted while it is paused, whose deletion starts at the resume. The activity
+  Deleting now has the line "Stage: none written yet" there, wherever the
+  section Status of a Cluster is drawn. It says what the project wrote, derives
+  no state and changes no tone; Blocked and Paused stand beside it as before.
+  Where the conditions could not be read there is no line, since nothing tells
+  whether a stage is written, and the notes of the model name the field that
+  could not be read. The list and the overview are as they were.
 
 Amended by SPEC-0018, in its first pull request, for "Safety": what this view
 reads and writes does not change, and nothing of it opens an action yet. The

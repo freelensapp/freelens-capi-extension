@@ -342,6 +342,43 @@ describe("the status (SPEC-0004, The details, 1)", () => {
     expect(tooltipOf(screen.getByTestId("capi-details-health"))).toBe("No health: it is deleting");
   });
 
+  it("says that no stage is written yet, with no line, in the drawer, in the tree and in the panel of the host, and no stage of a Cluster that is not being deleted", () => {
+    const objects = variantOf("healthy", (cluster) => {
+      cluster.metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+    });
+    const cluster = clusterOf(objects);
+    const expectNoStage = () => {
+      const stage = screen.getByTestId("capi-details-stage");
+
+      expect(stage.textContent).toBe("Stage: none written yet");
+      expect(within(stage).queryAllByTestId("capi-details-line")).toEqual([]);
+      expect(stage.querySelector("ul")).toBeNull();
+    };
+
+    viewOf(sourceOf(objects), cluster);
+    expectNoStage();
+    cleanup();
+    viewOf(sourceOf(objects), cluster, { metadata: false, inTree: true });
+    expectNoStage();
+    cleanup();
+
+    const unpublish = publishPageSource(sourceOf(objects));
+
+    try {
+      render(<ClusterPanel object={cluster as unknown as Cluster} {...viewHostOfMocks()} />);
+      expectNoStage();
+    } finally {
+      unpublish();
+    }
+    cleanup();
+
+    const healthy = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(healthy), clusterOf(healthy));
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-stage")).toBeNull();
+  });
+
   it("shows the reason of TopologyReconciled and its message for an upgrade", () => {
     const objects = objectsOfStates(["upgrading"]);
 
