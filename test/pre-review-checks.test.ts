@@ -1965,6 +1965,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       .split(", ")
       .sort();
   const EVENTS = ['[data-testid="capi-events-more"]', '[data-testid="capi-events-newest-warning"]'];
+  const RESTART = '[data-testid="capi-restart-rollout"]';
   const SCALE = '[data-testid="capi-scale"]';
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
@@ -1979,7 +1980,9 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         '[data-testid="capi-details-topology-parts"]',
         '[data-testid="capi-details-workers"]',
         ...EVENTS,
-        ...(place === "cluster-details" ? [] : [SCALE]),
+        // The panel and a node of the tree can be of a kind with these buttons, stops of Tab on or off (SPEC-0018, SPEC-0020,
+        // P4).
+        ...(place === "cluster-details" ? [] : [RESTART, SCALE]),
         "button[data-capi-opens]",
       ]);
     }
@@ -2002,6 +2005,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
     expect(controlsOf("machine-deployment-details")).toEqual([
       ...EVENTS,
       '[data-testid="capi-machine-deployment-table-box"]',
+      RESTART,
       SCALE,
       "button[data-capi-opens]",
     ]);
@@ -2010,6 +2014,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
     expect(controlsOf("control-plane-details")).toEqual([
       '[data-testid="capi-control-plane-members-box"][tabindex="0"]',
       ...EVENTS,
+      RESTART,
       "button[data-capi-opens]",
     ]);
     // The boxes of the tables of the details of a ClusterClass are stops of Tab too (SPEC-0012, P16).

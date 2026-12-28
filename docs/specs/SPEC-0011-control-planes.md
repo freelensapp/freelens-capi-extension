@@ -4266,18 +4266,28 @@ milestone:
   the row of that member shows the reason and the message as written, with no
   state, since the status model reads no remediation there (SPEC-0003, P21).
 
-Amended by SPEC-0018, in its second pull request, for P4: one function more reads
-`managedFields`, `lastManagerOfReplicas` of `src/common/views/managed-fields.ts`.
-It follows the keys to `f:replicas` of the spec alone and gives the name of its
-last manager, for the confirmation of a scaling: no other key leaves it, and it
-is asked for no kind of this spec. The section Replicas of a control plane, which
-the kinds of workers share, has no button, and its scale subresource is still
-never requested.
+Amended by SPEC-0018, in its second pull request, for P4: one function more of
+`src/common/views/managed-fields.ts` reads `managedFields`. It follows the keys
+of a closed list of fields, `MANAGED_FIELDS`, and only names of managers leave the
+module. The first field is `spec.replicas`, for the name of its last manager,
+which the confirmation of a scaling says; it is asked for no kind of this spec.
+The section Replicas of a control plane, which the kinds of workers share, has no
+button, and its scale subresource is still never requested.
 
-Amended by SPEC-0019, in its first pull request, for P4: one function more reads
-`managedFields`, `managersOfPause` of `src/common/views/managed-fields.ts`. It
-follows the keys of a closed list of two paths, `PAUSE_FIELDS`: `f:spec`,
-`f:paused`, and `f:metadata`, `f:annotations`, `f:cluster.x-k8s.io/paused`. It
-gives the names of the managers that hold one, for the confirmation of a pause:
-no other key leaves it, and it is asked of a Cluster alone, never of a kind of
-this spec.
+Amended by SPEC-0019, in its first pull request, for P4: that list holds two
+fields more, `spec.paused` and the annotation `cluster.x-k8s.io/paused`, for the
+names of the managers that hold one, which the confirmation of a pause says. They
+are asked of a Cluster alone, never of a kind of this spec.
+
+Amended by SPEC-0020, in its first pull request, for "Goal", "Scope", P4 and P12:
+that the view only reads stays true of what this spec specifies.
+
+- P12: the row Rollout after of a KubeadmControlPlane is no longer hidden when
+  unset: it reads "not set". Once the date has passed it counts the Machines
+  created since, and it ends with the button Restart rollout where the topology of
+  the Cluster does not set the date (SPEC-0020, P1, P4, P7). Its tooltip says
+  "replaced" where it said "rolled". That of a KubeadmControlPlaneTemplate stays
+  as P13 has it, hidden when unset and with no button.
+- P4: that list holds one field more, `spec.rollout.after`, for the name of its
+  last manager, which the confirmation says, and for whether the topology holds
+  it.

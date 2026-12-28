@@ -19,8 +19,8 @@
 // counter reads, who sets the replicas and the versions reported, are those of the cells of the lists
 // (`replica-cells.ts`), so that an object reads alike in its list and in its details. The row Topology of the section
 // Place, which every kind with replicas has too (SPEC-0010, P1; SPEC-0009, P7), is here with them, and so is the instant
-// of the row Rollout after, which a KubeadmControlPlane, its template and a MachineDeployment have (SPEC-0011, P12, P13;
-// SPEC-0009, P9).
+// of the row Rollout after of a KubeadmControlPlaneTemplate (SPEC-0011, P13): that of a KubeadmControlPlane and of a
+// MachineDeployment, which can be restarted, is in `restarting.ts` (SPEC-0020, P7).
 
 import { annotationsOf } from "./annotations";
 import { startOf } from "./certificates";
@@ -135,7 +135,7 @@ export interface RolloutAfter {
   readonly at: number | undefined;
 }
 
-// Of the value of `spec.rollout`, whatever the kind that holds it; undefined while unset, which has no row.
+// Of the value of `spec.rollout` of a template; undefined while unset, which has no row there.
 export function rolloutAfterOf(rollout: unknown, now: number): RolloutAfter | undefined {
   const start = startOf(fieldsOf(rollout)?.after);
 

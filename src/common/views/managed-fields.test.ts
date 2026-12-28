@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   canWriteAgain,
   holdsKubeadmConfiguration,
-  lastManagerOfReplicas,
+  isManagedBy,
+  lastManagerOf,
   managersOf,
-  managersOfPause,
+  managersOfField,
 } from "./managed-fields";
 
 import type { KubeObjectData } from "../status/index";
+import type { ManagedField } from "./managed-fields";
 
 // The cases of the managed fields of an object that holds a kubeadm configuration (SPEC-0011, P4).
 
@@ -61,11 +63,13 @@ describe("the managers of such an object (SPEC-0011, P4)", () => {
   });
 });
 
-describe("the manager that wrote the replicas last (SPEC-0018, G3)", () => {
-  const REPLICAS = { "f:spec": { "f:replicas": {} } };
-  const lastOf = (managedFields?: unknown) =>
-    lastManagerOfReplicas(objectOf("cluster.x-k8s.io", "MachineDeployment", managedFields));
-  const wrote = (manager: string, time?: string, fieldsV1: unknown = REPLICAS) => ({
+describe.each<[ManagedField, unknown]>([
+  ["replicas", { "f:spec": { "f:replicas": {} } }],
+  ["rolloutAfter", { "f:spec": { "f:rollout": { ".": {}, "f:after": {} } } }],
+])("who wrote the field %s (SPEC-0018, G3; SPEC-0020, F7)", (field, held) => {
+  const objectWith = (managedFields?: unknown) => objectOf("cluster.x-k8s.io", "MachineDeployment", managedFields);
+  const lastOf = (managedFields?: unknown) => lastManagerOf(objectWith(managedFields), field);
+  const wrote = (manager: string, time?: string, fieldsV1: unknown = held) => ({
     manager,
     operation: "Update",
     fieldsV1,
@@ -75,20 +79,19 @@ describe("the manager that wrote the replicas last (SPEC-0018, G3)", () => {
   it("is none for an object with no managed fields, or with none that a cluster writes", () => {
     expect(lastOf()).toBeUndefined();
     expect(lastOf("another-tool")).toBeUndefined();
-    expect(lastOf(["another-tool", null, { fieldsV1: REPLICAS }, wrote("")])).toBeUndefined();
+    expect(lastOf(["another-tool", null, { fieldsV1: held }, wrote("")])).toBeUndefined();
   });
 
   it.each(["manager", "capi-topology", "capi-machinedeployment", "Freelens", "kubectl", "kubectl-patch"])(
-    "is none when it is %s, also after another tool",
+    "is none when the last is %s, also after another tool",
     (manager) => {
-      expect(lastOf([wrote(manager, "2026-01-01T00:00:02Z")])).toBeUndefined();
       expect(
         lastOf([wrote("another-tool", "2026-01-01T00:00:01Z"), wrote(manager, "2026-01-01T00:00:02Z")]),
       ).toBeUndefined();
     },
   );
 
-  it.each(["another-tool", "managers", "capi", "Freelens-other", "my-kubectl"])(
+  it.each(["clusterctl", "another-tool", "managers", "capi", "Freelens-other", "my-kubectl"])(
     "is %s, a name of another",
     (manager) => {
       expect(lastOf([wrote(manager, "2026-01-01T00:00:02Z")])).toBe(manager);
@@ -103,25 +106,38 @@ describe("the manager that wrote the replicas last (SPEC-0018, G3)", () => {
     expect(lastOf([wrote("one", "2026-01-01T00:00:09Z"), wrote("other", "2026-01-01T00:00:09Z")])).toBe("other");
   });
 
-  it("is one with no time, as that of the scale subresource, only beside none that has one", () => {
+  it("is one with no time only beside none that has one", () => {
     expect(lastOf([wrote("scaler")])).toBe("scaler");
-    expect(lastOf([wrote("scaler"), wrote("another")])).toBe("another");
-    for (const other of [wrote("scaler"), wrote("scaler", "no time")]) {
+    expect(lastOf([wrote("one"), wrote("another")])).toBe("another");
+    for (const other of [wrote("untimed"), wrote("untimed", "no time")]) {
       expect(lastOf([wrote("timed", "2026-01-01T00:00:09Z"), other])).toBe("timed");
       expect(lastOf([other, wrote("timed", "2026-01-01T00:00:09Z")])).toBe("timed");
     }
   });
 
-  it("follows the keys to the replicas of the spec alone, and no word elsewhere", () => {
+  it("follows the keys to the field alone, and no word elsewhere, so that no name of another key leaves", () => {
     for (const fieldsV1 of [
-      { "f:status": { "f:replicas": {} } },
-      { "f:spec": { "f:template": { "f:replicas": {} } } },
-      { "f:spec": { 'k:{"name":"f:replicas"}': {} } },
-      { "f:metadata": { "f:annotations": { "f:replicas": {} } } },
-      undefined,
+      { "f:status": (held as Record<string, unknown>)["f:spec"] },
+      { "f:spec": { "f:template": (held as Record<string, unknown>)["f:spec"] } },
+      { "f:spec": { "f:rollout": { "f:strategy": { "f:after": {} } } } },
+      { "f:spec": { 'k:{"name":"f:replicas f:rollout f:after"}': {} } },
+      { "f:metadata": { "f:annotations": { "f:replicas": {}, "f:after": {} } } },
+      null,
     ]) {
-      expect(lastOf([wrote("another-tool", "2026-01-01T00:00:01Z", fieldsV1 ?? null)])).toBeUndefined();
+      const object = objectWith([wrote("another-tool", "2026-01-01T00:00:01Z", fieldsV1)]);
+
+      expect(lastManagerOf(object, field)).toBeUndefined();
+      expect(isManagedBy(object, field, "another-tool")).toBe(false);
     }
+  });
+
+  it("is managed by each that holds it, whoever wrote it last", () => {
+    const object = objectWith([wrote("capi-topology", "2026-01-01T00:00:01Z"), wrote("other", "2026-01-01T00:00:02Z")]);
+
+    expect(isManagedBy(object, field, "capi-topology")).toBe(true);
+    expect(isManagedBy(object, field, "other")).toBe(true);
+    expect(isManagedBy(object, field, "capi")).toBe(false);
+    expect(isManagedBy(objectWith(), field, "capi-topology")).toBe(false);
   });
 });
 
@@ -139,16 +155,16 @@ describe("the managers of a pause (SPEC-0019, SPEC-0018, G3)", () => {
   it("are those of the entries that hold the field, or the annotation, each of its own form", () => {
     const object = cluster([wrote("one", 1), wrote("two", 2, ANNOTATION), wrote("three", 3, { "f:spec": {} })]);
 
-    expect(managersOfPause(object, "field")).toEqual(["one"]);
-    expect(managersOfPause(object, "annotation")).toEqual(["two"]);
+    expect(managersOfField(object, "paused")).toEqual(["one"]);
+    expect(managersOfField(object, "pausedAnnotation")).toEqual(["two"]);
   });
 
   it("are the last by their time first, each once, and one with no time after every one that has one", () => {
     const entries = [wrote("untimed"), wrote("first", 1), wrote("last", 3), wrote("first", 2), wrote("untimed-last")];
 
-    expect(managersOfPause(cluster(entries), "field")).toEqual(["last", "first", "untimed-last", "untimed"]);
-    expect(managersOfPause(cluster([wrote("one", 1), wrote("other", 1)]), "field")).toEqual(["other", "one"]);
-    expect(managersOfPause(cluster([wrote("timed", 1), { ...wrote("not a time"), time: "soon" }]), "field")).toEqual([
+    expect(managersOfField(cluster(entries), "paused")).toEqual(["last", "first", "untimed-last", "untimed"]);
+    expect(managersOfField(cluster([wrote("one", 1), wrote("other", 1)]), "paused")).toEqual(["other", "one"]);
+    expect(managersOfField(cluster([wrote("timed", 1), { ...wrote("not a time"), time: "soon" }]), "paused")).toEqual([
       "timed",
       "not a time",
     ]);
@@ -163,14 +179,14 @@ describe("the managers of a pause (SPEC-0019, SPEC-0018, G3)", () => {
       null,
       "f:spec",
     ]) {
-      expect(managersOfPause(cluster([wrote("another-tool", 1, fieldsV1)]), "field")).toEqual([]);
-      expect(managersOfPause(cluster([wrote("another-tool", 1, fieldsV1)]), "annotation")).toEqual([]);
+      expect(managersOfField(cluster([wrote("another-tool", 1, fieldsV1)]), "paused")).toEqual([]);
+      expect(managersOfField(cluster([wrote("another-tool", 1, fieldsV1)]), "pausedAnnotation")).toEqual([]);
     }
   });
 
   it("are none with no managed fields, and with entries that name no one", () => {
-    expect(managersOfPause(cluster(), "field")).toEqual([]);
-    expect(managersOfPause(cluster(["clusterctl", null, wrote(""), { fieldsV1: FIELD }]), "field")).toEqual([]);
+    expect(managersOfField(cluster(), "paused")).toEqual([]);
+    expect(managersOfField(cluster(["clusterctl", null, wrote(""), { fieldsV1: FIELD }]), "paused")).toEqual([]);
   });
 
   it.each(["manager", "capi-topology", "capi-", "Freelens", "kubectl", "kubectl-patch"])(

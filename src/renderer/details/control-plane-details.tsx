@@ -23,6 +23,7 @@ import { isKubeadmControlPlane } from "../../common/views/references";
 import { templateRows } from "../../common/views/replica-sections";
 import { addressOf } from "../../common/views/tree-address";
 import { CONTROL_PLANE_DETAIL_WORDS } from "../../common/views/words";
+import { serverAhead } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import { ConditionsView, Lines, Section } from "./cluster-details-v1beta2";
 import { MembersView } from "./control-plane-members";
@@ -201,6 +202,8 @@ export interface KubeadmControlPlaneSectionsProps {
   // where it stands, and the rows Topology and Made from follow them.
   readonly inTree: boolean;
   readonly providers: ProvidersOfNode;
+  // The view shows this control plane no more, and keeps what it showed: nothing can be asked of it.
+  readonly gone?: boolean;
   // The reads of its kind that failed, for a view with no notice of its own above it: the details over stores of their
   // own and the panel, not the drawer over the reads of the page, whose list says them.
   readonly reads?: readonly ReadFailureView[];
@@ -214,6 +217,7 @@ export function KubeadmControlPlaneSections({
   links,
   inTree,
   providers,
+  gone = false,
   reads,
 }: KubeadmControlPlaneSectionsProps): ReactElement {
   const { place, replicas, members, template, conditions } = details;
@@ -245,7 +249,7 @@ export function KubeadmControlPlaneSections({
         />,
       )}
       {section(<MembersView members={members} name={nameOf(details.object) ?? ""} links={links} />, membersKey)}
-      {section(<RolloutView rollout={details.rollout} links={links.messages} />, membersKey)}
+      {section(<RolloutView rollout={details.rollout} links={links.messages} gone={gone} />, membersKey)}
       {section(<RemediationView remediation={details.remediation} links={links.messages} />, membersKey)}
       {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
       {section(<MemberCertificatesView certificates={details.certificates} links={links.messages} />, membersKey)}
@@ -283,7 +287,15 @@ export const NodeControlPlaneSections = observer(
 
     memo.sweep();
 
-    const input = { index: context.index, row, kinds: context.objects, now: Date.now(), memo, statusOf };
+    const input = {
+      index: context.index,
+      row,
+      kinds: context.objects,
+      now: Date.now(),
+      ahead: serverAhead(),
+      memo,
+      statusOf,
+    };
     const shown = isKubeadmControlPlane(row.group, row.kind)
       ? { of: "kubeadm" as const, details: controlPlaneDetailsOf(input) }
       : { of: "other" as const, details: otherControlPlaneDetailsOf(input) };

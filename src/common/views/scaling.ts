@@ -6,15 +6,16 @@
 // Who may be scaled, and what a scaling writes and says (SPEC-0018, "Scaling"): pure functions of an object, of what its
 // view computed for it, and of its Cluster as the view read it. `scale-button.tsx` draws what they give.
 
+import { drainWords, isDeleting, isDoing, writeTargetOf } from "./action-facts";
 import { countIn } from "./cluster-cells";
 import { REPLICAS_MANAGED_BY } from "./machine-pool-cells";
-import { lastManagerOfReplicas } from "./managed-fields";
-import { annotationOf, countOf, fieldsOf, groupOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { lastManagerOf } from "./managed-fields";
+import { annotationOf, countOf, fieldsOf, nameOf, namespaceOf, textOf } from "./objects";
 import { AUTOSCALER_MAX, AUTOSCALER_MIN } from "./replica-cells";
 import { templateFieldsOf } from "./replica-sections";
 import { REPLICA_WORDS, SCALE_WORDS } from "./words";
 
-import type { ActivityName, KubeObjectData, ObjectStatus } from "../status/index";
+import type { KubeObjectData, ObjectStatus } from "../status/index";
 import type { CountedUnit } from "./cluster-cells";
 import type { MachineClusterInput } from "./context";
 import type { ReplicasSetBy } from "./replica-cells";
@@ -73,7 +74,7 @@ export interface OfferedScaling {
 
 export type Scaling =
   /** No button: the topology of the Cluster sets the number. */
-  | { readonly state: "none" }
+  | { readonly state: "none"; readonly object: ScaledObject }
   /** The button is off, and says why (P4). */
   | { readonly state: "off"; readonly object: ScaledObject; readonly why: string; readonly gone: boolean }
   | OfferedScaling;
@@ -117,7 +118,7 @@ export function scalingOf(object: KubeObjectData, row: ScaledRow, cluster: Machi
   const saysOf = (text: string) => setBy.answers.some((answer) => answer.text === text);
 
   // First of all: an object with no button gains none by being gone or deleted.
-  if (setBy.answers.some(({ target }) => target === "cluster")) return { state: "none" };
+  if (setBy.answers.some(({ target }) => target === "cluster")) return { state: "none", object: scaled };
   if (row.gone) return off(SCALE_WORDS.gone(kind), true);
   if (setBy.pending) return off(SCALE_WORDS.clusterLoading);
   if (saysOf(REPLICA_WORDS.notRead)) return off(SCALE_WORDS.clusterNotRead);
@@ -127,27 +128,13 @@ export function scalingOf(object: KubeObjectData, row: ScaledRow, cluster: Machi
   if (isDeleting(object)) return off(SCALE_WORDS.deleting(kind));
   if (typeof cluster === "object" && isDeleting(cluster.object)) return off(SCALE_WORDS.clusterDeleting);
 
-  const apiVersion = textOf(object.apiVersion) ?? "";
-
   return {
     state: "offered",
     object: scaled,
-    target: {
-      group: groupOf(apiVersion),
-      version: apiVersion.slice(apiVersion.indexOf("/") + 1),
-      resource: RESOURCES[kind],
-      kind,
-      namespace: scaled.namespace,
-      name: scaled.name,
-      uid: textOf(metadataOf(object)?.uid) ?? "",
-    },
+    target: writeTargetOf(object, kind, RESOURCES[kind]),
     from: countOf(fieldsOf(object.spec)?.replicas) ?? null,
     facts: factsOf(object, row),
   };
-}
-
-function isDeleting(object: KubeObjectData): boolean {
-  return textOf(metadataOf(object)?.deletionTimestamp) !== undefined;
 }
 
 function factsOf(object: KubeObjectData, { kind, status, setBy, unit, controlPlane }: ScaledRow): ScaleFacts {
@@ -178,15 +165,11 @@ function factsOf(object: KubeObjectData, { kind, status, setBy, unit, controlPla
   };
 }
 
-function isDoing(status: ObjectStatus | undefined, name: ActivityName): boolean {
-  return status?.activities.state === "read" && status.activities.activities.some((each) => each.name === name);
-}
-
 /** Who else writes the number, the topology first (G3). */
 function writersOf(object: KubeObjectData, kind: ScaledKind, setBy: ReplicasSetBy): string[] {
   const writers: string[] = [];
   const outside = kind === "MachinePool" ? annotationOf(object, REPLICAS_MANAGED_BY) : undefined;
-  const last = lastManagerOfReplicas(object);
+  const last = lastManagerOf(object, "replicas");
 
   if (setBy.answers.some(({ text }) => text === REPLICA_WORDS.notSetByTopology)) {
     writers.push(SCALE_WORDS.unsetByTopology);
@@ -273,16 +256,6 @@ function thenOf(kind: ScaledKind, from: number | null, to: number, facts: ScaleF
   return lines;
 }
 
-/** For how long the Node of a Machine that goes is drained: unset and 0 are no limit (F14). */
-function drainWords(seconds: number | undefined): string {
-  if (seconds === undefined || seconds === 0) return SCALE_WORDS.drainedWithNoLimit;
-
-  const [count, unit] = seconds % 60 === 0 ? [seconds / 60, "minute"] : [seconds, "second"];
-
-  return SCALE_WORDS.drained(`${count} ${unit}${count === 1 ? "" : "s"}`);
-}
-
-/** Who else writes the number, and the bounds of an autoscaler, with whether the number asked is outside them. */
 function othersOf({ writers, bounds }: ScaleFacts, to: number | undefined): string[] {
   if (bounds === undefined) return [...writers];
 

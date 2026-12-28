@@ -258,9 +258,10 @@ each part shows is in [DESIGN.md](DESIGN.md).
 ## Walk through the tree of a Cluster
 
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
-and writes nothing but what the button Scale of the details of its workers, and
-Pause and Resume of those of its root, write once you confirm it, as on their
-pages; what each part shows is in [DESIGN.md](DESIGN.md).
+and writes nothing but what the buttons Scale and Restart rollout of the details
+of its workers and of its control plane, and Pause and Resume of those of its
+root, write once you confirm it, as on their pages; what each part shows is in
+[DESIGN.md](DESIGN.md). No step asks for a restart.
 
 <!-- pre-review: cluster-tree demo-md -->
 <!-- pre-review: cluster-tree demo-mp -->
@@ -432,12 +433,15 @@ SPEC-0008, "Manual verification", and records their result there.
 
 The two pages
 ([SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md)) read,
-and write nothing but the number that the button Scale of the details writes once
-you confirm it ([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)); the
-MachineDeployment of the demo has no such button, since the topology of its
-Cluster sets the number. What each part shows is in [DESIGN.md](DESIGN.md).
-Steps 6 to 8 write to the demo cluster with the tools of the project, so that the
-pages have something to follow.
+and write nothing but what a button of the details writes once you confirm it:
+Scale the number
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), and Restart rollout
+the date of a MachineDeployment
+([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)). The MachineDeployment of
+the demo has no button Scale, since the topology of its Cluster sets the number,
+and no step asks for a restart. What each part shows is in
+[DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
+the project, so that the pages have something to follow.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-deployments demo -->
@@ -664,8 +668,11 @@ What each part shows is in [DESIGN.md](DESIGN.md).
 ## Walk through the control planes
 
 The page of the control planes
-([SPEC-0011](../specs/SPEC-0011-control-planes.md)) reads and writes nothing;
-what each part shows is in [DESIGN.md](DESIGN.md).
+([SPEC-0011](../specs/SPEC-0011-control-planes.md)) writes nothing by itself;
+what each part shows is in [DESIGN.md](DESIGN.md). In the details of a
+KubeadmControlPlane the button "Restart rollout" writes, once its confirmation
+is confirmed ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)). No step
+asks for it: step 5 starts a rollout with the tool of the project.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: control-planes demo -->
@@ -751,16 +758,17 @@ what each part shows is in [DESIGN.md](DESIGN.md).
    ```
 
    Keep the details of that control plane open for the minutes that it takes.
-   The section Rollout gains "Rollout after", the instant of the command, and
-   "Not up to date", the Machine to replace with the reason; the activities say
-   Rolling out; the Members gain a second Machine, whose etcd and components
-   come up one after the other, and then lose the first. What holds a step is in
-   the messages of the Status, while the control plane scales up or down, and as
-   written: the view adds no sentence of its own, also while the control plane
-   has exactly the Machines asked. After it the Machine and its Node have new
-   names, and the certificates of the new Machine an expiry of their own. The
-   row "Rollout after" stays, with the word "passed", as the instant stays in the
-   spec of the control plane.
+   In the section Rollout the row "Rollout after", which read "not set", reads
+   the instant of the command with "passed: 0 of 1 Machine created since", and
+   the section gains "Not up to date", the Machine to replace with the reason;
+   the activities say Rolling out; the Members gain a second Machine, whose etcd
+   and components come up one after the other, and then lose the first. What
+   holds a step is in the messages of the Status, while the control plane scales
+   up or down, and as written: the view adds no sentence of its own, also while
+   the control plane has exactly the Machines asked. After it the Machine and
+   its Node have new names, and the certificates of the new Machine an expiry of
+   their own. The row "Rollout after" keeps the instant, as the spec of the
+   control plane does, and ends in "1 of 1 Machine created since".
 
 ## Walk through the ClusterClasses
 

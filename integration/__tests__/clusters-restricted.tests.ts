@@ -75,6 +75,8 @@
 //    as it was. It is the one case whose frame sends a write;
 // 64. after it, the Clusters granted in the namespace of `healthy`: Pause in the toolbar of its Cluster, for who reads and
 //    may not patch (SPEC-0019, "Tests", D5): the confirmation says so, stays off, and no PATCH is sent;
+// 65. between 35 and 36, nothing refused: the button Restart rollout of the MachineDeployment of `without-topology`, for
+//    who reads and may not patch (SPEC-0020, "Tests", D5): the confirmation says so, stays off, and no PATCH is sent;
 // 39. to 42. the page of the control planes (SPEC-0011, "Tests", the restricted identity): the Clusters refused in the
 //    namespace of `healthy`, said once, its KubeadmControlPlane staying with its Cluster as text and why; the
 //    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
@@ -244,6 +246,7 @@ import {
   SCALE_FIELD,
   untilState,
 } from "./actions-page";
+import { expectRestartOffWithNoCluster, restartWithoutPermission } from "./actions-restart";
 import { bootstrapNodeOf, bootstrapNodeProblems, expectedBootstrapNodes, readBootstrapNode } from "./bootstrap-nodes";
 import { EXPECTED_CLUSTER_CLASSES } from "./cluster-class-expectations";
 import { definitionRequestsByName, kubeadmTemplateRequests } from "./cluster-classes-checks";
@@ -767,6 +770,8 @@ const PLAIN_DEPLOYMENT = replicasOfFiles("MachineDeployment", "without-topology"
 // Why the button Scale is off where the Cluster was not read, which may have a topology that sets the number.
 const SCALE_OFF_CLUSTER_NOT_READ = "Its Cluster was not read, so who sets this number is not known.";
 const HEALTHY_MACHINE_SET = replicasOfFiles("MachineSet", "healthy");
+// The one of a Cluster with no topology, which may be restarted by its own date (SPEC-0020, D5).
+const RESTARTED_DEPLOYMENT = replicasOfFiles("MachineDeployment", "without-topology");
 const HEALTHY_FILES = readFixtureSet(path.join(repository, FIXTURES_FOLDER, "healthy"));
 
 // The bootstrap kinds of the workers of a set, from its files (SPEC-0014, P10, P11): the name of the KubeadmConfig of
@@ -3923,6 +3928,34 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
+    "case 65: an identity that reads everything and may patch nothing: the confirmation of Restart rollout names the permission, its button stays off, and no PATCH is sent (SPEC-0020, scenario 7, P10)",
+    async () => {
+      const { session, frame } = opened();
+      const recorder = recordRequests(session.window);
+      const { namespace, name } = RESTARTED_DEPLOYMENT;
+      const readsAlone = grantedWhole(MACHINE_DEPLOYMENTS_ACCESSES.clustersRefused, MACHINE_DEPLOYMENT_NAMESPACES);
+
+      try {
+        await withReplicasAccess(readsAlone, async () => {
+          const page = await openMachineDeploymentsPage(frame);
+
+          await selectNamespaces(frame, [namespace]);
+          await replicaRow(page, MACHINE_DEPLOYMENT_LIST, name);
+          await restartWithoutPermission(
+            { frame, recorder, kubectl: cluster.kubectl },
+            { kind: "MachineDeployment", namespace, name },
+          );
+          await closeReplicaDetails(frame, MACHINE_DEPLOYMENT_LIST);
+          return { page, list: MACHINE_DEPLOYMENT_LIST };
+        });
+      } finally {
+        recorder.stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
     "case 36: the Clusters refused in the namespace of healthy, the Cluster is text on the pages of the MachineDeployments and of the MachineSets, the row Desired of the MachineDeployment, which a topology manages, says Not read., and its KubeadmConfigTemplate is text, with why, the message of the answer and the permission, and the filter by the Cluster keeps the row of the MachineSet and its chip (SPEC-0009, P5, P8, P11)",
     async () => {
       const { frame } = opened();
@@ -3959,6 +3992,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           words: `${desired} Machines, Not read.`,
           why: SCALE_OFF_CLUSTER_NOT_READ,
         });
+        // The topology that this Cluster may have can set the date, so the button of the rollout is off and says so.
+        await expectRestartOffWithNoCluster(view);
         expect((await reference.textContent())?.trim()).toBe(`KubeadmConfigTemplate ${bootstrap}`);
         expect(await reference.locator("a, [data-capi-opens]").count(), "the links of the bootstrap template").toBe(0);
         expect(

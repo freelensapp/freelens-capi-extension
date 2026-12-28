@@ -66,6 +66,7 @@ import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { storeKey } from "../reads/page-reads";
 import { KUBEADM_CONTROL_PLANE } from "../reads/page-stores";
 import { providersObjects } from "../reads/providers-read";
+import { serverAhead } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import { Pending, Section, ViewState, viewHostOf } from "./cluster-details-v1beta2";
 import { KubeadmControlPlaneSections } from "./control-plane-details";
@@ -467,7 +468,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
 
     memo.sweep();
 
-    const input = { index, row, kinds: templates, now, memo };
+    const input = { index, row, kinds: templates, now, ahead: serverAhead(), memo };
     const ofKind: DetailsOfKind = isKubeadmControlPlane(row.group, row.kind)
       ? { of: "kubeadm", details: controlPlaneDetailsOf(input) }
       : { of: "other", details: otherControlPlaneDetailsOf(input) };
@@ -541,6 +542,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
           links={links}
           inTree={false}
           providers={ofProviders}
+          gone={gone !== undefined}
           reads={reads}
         />
       ) : (

@@ -169,6 +169,14 @@ const LISTED_WRITES = [
     path: "/metadata/annotations/cluster.x-k8s.io~1paused",
     to: [null],
   },
+  // SPEC-0020, P2: the date of a restart, where no topology sets it.
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/rollout/after" },
+  {
+    verb: "patch",
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    path: "/spec/rollout/after",
+  },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;

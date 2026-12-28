@@ -2,6 +2,7 @@
 // shows of them. `src/renderer/writes/cluster-writes.ts` alone sends one.
 
 import { fieldsOf, listOf, textOf } from "./objects";
+import { RESTART_WORDS } from "./words";
 
 /** The object that a request writes. */
 export interface WriteTarget {
@@ -14,6 +15,9 @@ export interface WriteTarget {
   readonly name: string;
   readonly uid: string;
 }
+
+/** The time of the API server at the click, which `sendWrite` writes as a date of whole seconds in UTC (SPEC-0020, P3). */
+export const SERVER_NOW = Symbol("the time of the API server at the click");
 
 /** One field of an object, from the value that the confirmation shows to the one that the user asks for. */
 export interface FieldPatch {
@@ -28,9 +32,9 @@ export interface FieldPatch {
   /** The value shown, null for one that is not set. */
   readonly from: string | number | boolean | null;
   /** Null takes the field away. */
-  readonly to: string | number | boolean | null;
-  /** More changes of the same object, in the same request. */
-  readonly also?: readonly Pick<FieldPatch, "path" | "label" | "from" | "to">[];
+  readonly to: string | number | boolean | null | typeof SERVER_NOW;
+  /** More changes of the same object, in the same request, none of them to `SERVER_NOW`. */
+  readonly also?: readonly (Pick<FieldPatch, "path" | "label" | "from"> & { readonly to: FieldPatch["from"] })[];
 }
 
 /** The deletion of an object, whose uid is the precondition (SPEC-0021, SPEC-0026). It has no dry run. */
@@ -122,8 +126,8 @@ export type WriteOutcome =
   | { readonly state: "moved" }
   /** A 404, another uid, or no item of that name. */
   | { readonly state: "gone" }
-  /** `read`: the read after it found the value of before. */
-  | { readonly state: "unknown"; readonly message: string; readonly read: boolean };
+  /** `read`: the read after it found the value of before. `sent`: the date that was written for `SERVER_NOW`. */
+  | { readonly state: "unknown"; readonly message: string; readonly read: boolean; readonly sent?: string };
 
 export type WritePermission = "allowed" | "denied" | "not-known";
 
@@ -316,6 +320,7 @@ function fieldLineOf({ label, from, to }: Omit<FieldChange, "path">): string {
 /** The value of a field in a sentence or in the line of a write. */
 export function valueWordsOf(value: unknown): string {
   if (value === null || value === undefined) return "not set";
+  if (value === SERVER_NOW) return RESTART_WORDS.now;
   // A mark is set with an empty text, which is not "not set" (SPEC-0021).
   if (value === "") return '""';
   return typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -332,6 +337,8 @@ export interface ShownOfWrite {
   readonly kind: string;
   /** The value of before. */
   readonly from: FieldPatch["from"];
+  /** Of a patch, the value asked: the words of a date are not those of a number (SPEC-0020, P8). */
+  readonly to?: FieldPatch["to"];
   /** A patch of a field when it is absent. */
   readonly verb?: WriteRequest["verb"];
   /** `default/demo`. */
@@ -346,6 +353,7 @@ export function shownOf(request: WriteRequest): ShownOfWrite {
   return {
     kind,
     from: fromOf(request),
+    to: request.verb === "patch" ? request.to : undefined,
     verb: request.verb,
     address: `${namespace}/${name}`,
     takenOff: request.verb === "annotate" && request.to === null,
@@ -361,7 +369,7 @@ export function quietRefusalOf(request: WriteRequest): string {
 
 /**
  * The words of each outcome but an accepted one, whose words are those of the action (SPEC-0018, "The confirmation").
- * `shown` is what the confirmation shows: the kind of the object, and the value of before.
+ * `shown` is what the confirmation shows.
  */
 export function outcomeWordsOf(
   outcome: Exclude<WriteOutcome, { readonly state: "accepted" }>,
@@ -372,6 +380,7 @@ export function outcomeWordsOf(
       return { words: `The ${shown.kind} is not there any more.` };
     case "changed":
       if (shown.verb === "annotate") return { words: changedMarkWordsOf(outcome.now, shown) };
+      if (shown.to === SERVER_NOW) return { words: changedDateWordsOf(outcome.now) };
       return {
         words: `This number changed while you were here: it was ${valueWordsOf(shown.from)} and is now ${valueWordsOf(outcome.now)}.`,
       };
@@ -393,8 +402,14 @@ function changedMarkWordsOf(now: unknown, { takenOff }: ShownOfWrite): string {
   return takenOff === true ? "Somebody set this mark again meanwhile." : "Somebody marked it meanwhile.";
 }
 
+function changedDateWordsOf(now: unknown): string {
+  return now === null || now === undefined ? RESTART_WORDS.takenAway : RESTART_WORDS.changed(valueWordsOf(now));
+}
+
 // `read`: the read after it found the object as it was, or nothing in the place of a new one.
-function unknownWordsOf(read: boolean, { kind, from, verb, address }: ShownOfWrite): string {
+function unknownWordsOf(read: boolean, shown: ShownOfWrite): string {
+  const { kind, verb, address } = shown;
+
   switch (verb) {
     case "delete":
     case "annotate":
@@ -402,11 +417,12 @@ function unknownWordsOf(read: boolean, { kind, from, verb, address }: ShownOfWri
     case "create":
       return `The cluster did not say whether it was created${read ? `, and there is no ${kind} ${address} now` : ""}. The request may still arrive: look at the list before you send again, under another name too.`;
     default:
-      return `The cluster did not say whether it was written${read ? stillWordsOf(from) : ""}. The request may still arrive: look at the object before you send it again.`;
+      return `The cluster did not say whether it was written${read ? stillWordsOf(shown) : ""}. The request may still arrive: look at the object before you send it again.`;
   }
 }
 
-function stillWordsOf(from: FieldPatch["from"]): string {
+function stillWordsOf({ from, to }: ShownOfWrite): string {
+  if (to === SERVER_NOW) return `, ${RESTART_WORDS.stillThere}`;
   return from === null ? ", and the field is still not set" : `, and the object still has ${valueWordsOf(from)}`;
 }
 

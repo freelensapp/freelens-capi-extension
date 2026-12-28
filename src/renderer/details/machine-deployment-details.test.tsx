@@ -25,6 +25,7 @@ import { nodeDetailsOf } from "../../common/views/node-details";
 import { mountedPageSource, publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machineDeploymentsKind, machineSetsKind, machinesKind } from "../reads/page-stores";
 import { closeAction, openedAction } from "../writes/action-state";
+import { hearServerDate } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import {
   MachineDeploymentPanel,
@@ -349,7 +350,7 @@ describe("the sections of the details of a MachineDeployment (SPEC-0009, The det
     expect(rows("versions")).toEqual(["Wanted: v1.37.0", "Reported: v1.37.0: 3 Machines"]);
     expect(rows("rollout")).toEqual([
       "Strategy: RollingUpdatemax surge 1, max unavailable 0, no Machine created past 3 during a rollout",
-      "Rollout after: 2025-12-31T23:59:38Z, passed",
+      "Rollout after: 2025-12-31T23:59:38Z, passed: 1 of 2 Machines created since Restart rollout",
       "Revision: 2",
     ]);
     expect(tableRows()).toEqual([
@@ -403,6 +404,7 @@ describe("the sections of the details of a MachineDeployment (SPEC-0009, The det
     expect(rows("replicas").slice(0, 2)).toEqual(["Desired: 2 Machines Scale", "Current: N/A, not written yet"]);
     expect(rows("rollout")).toEqual([
       "Strategy: RollingUpdatemax surge 1, max unavailable 0",
+      "Rollout after: not set Restart rollout",
       "MachineSets: No MachineSets yet",
     ]);
     expect(screen.queryByTestId("capi-machine-deployment-table-box")).toBeNull();
@@ -716,6 +718,7 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
     const rollout = within(screen.getByTestId(SECTIONS.rollout));
 
     expect(rollout.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      `Restart rollout of MachineDeployment ${ROLLING_DEPLOYMENT}`,
       null,
       `Open the 1 Machine of MachineSet ${CURRENT_SET}`,
       null,
@@ -796,7 +799,7 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
         delete named(objects, "MachineSet", OLD_SET).spec.template.spec.version;
       }),
     );
-    expect(rows("rollout")).toEqual(["Strategy: N/A", "Revision: 2"]);
+    expect(rows("rollout")).toEqual(["Strategy: N/A", "Rollout after: not set Restart rollout", "Revision: 2"]);
     expect(tooltip("capi-machine-deployment-strategy-type")).toBe("not set");
     expect(tableRows().map((cells) => cells[3])).toEqual(["Version", "v1.37.0", "N/A"]);
     expect(tooltip("capi-machine-deployment-set-version")).toBe("not set");
@@ -1398,7 +1401,14 @@ describe("the states of a view of one MachineDeployment (SPEC-0009, The states t
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(
       "This MachineDeployment is not there any more: what it showed is kept until the details close.",
     );
-    expect(sharedWords(container)).toEqual(shown);
+    // Nothing can be asked of it any more: the button of its rollout is off, and says why (SPEC-0020, P4).
+    expect(sharedWords(container)).toEqual({
+      ...shown,
+      [SECTIONS.rollout]: shown[SECTIONS.rollout].replace(
+        "Restart rollout",
+        "Restart rolloutThe MachineDeployment is not there any more.",
+      ),
+    });
     expect(targetsBySection(container)).toEqual(targets);
 
     rerender(of(withoutIt(source), "no-such"));
@@ -1516,9 +1526,9 @@ describe("the states of a view of one MachineDeployment (SPEC-0009, The states t
     const clock = clockOf(view);
     const row = () => rows("rollout").find((each) => each.startsWith("Rollout after"));
 
-    expect(row()).toBe("Rollout after: 2026-01-01T00:00:07Z");
+    expect(row()).toBe("Rollout after: 2026-01-01T00:00:07Z Restart rollout");
     expect(clock.rendersAt(after)).toBe(true);
-    expect(row()).toBe("Rollout after: 2026-01-01T00:00:07Z, passed");
+    expect(row()).toBe("Rollout after: 2026-01-01T00:00:07Z, passed: 0 of 2 Machines created since Restart rollout");
 
     clock.gone();
     expect(screen.getByTestId("capi-details-gone")).toBeDefined();
@@ -1555,12 +1565,73 @@ describe("the states of a view of one MachineDeployment (SPEC-0009, The states t
       }),
     );
 
-    const row = () => screen.getByTestId("capi-machine-deployment-rollout-after").textContent;
+    const row = () => screen.getByTestId("capi-machine-deployment-rollout-after-value").textContent;
 
     expect(row()).not.toContain("passed");
     act(() => vi.advanceTimersByTime(7_000));
     expect(row()).toContain("passed");
   });
+});
+
+describe("the restart of its rollout (SPEC-0020, P1, P3, P4, P7)", () => {
+  const button = () => screen.queryByTestId("capi-restart-rollout");
+  const words = () => wordsOf(screen.getByTestId("capi-machine-deployment-rollout-after"));
+  const why = () => document.getElementById(button()?.getAttribute("aria-describedby") ?? "")?.textContent;
+  const PLACES = [
+    ["the page", (view: View) => page(view)],
+    ["the tree", (view: View) => inTree(view)],
+  ] as const;
+
+  // What the API server said of its clock is kept for as long as the frame is.
+  afterEach(() => {
+    vi.useRealTimers();
+    hearServerDate({ status: 201, headers: new Headers({ date: new Date().toUTCString() }) });
+  });
+
+  it.each(PLACES)("is on in %s, and off with why for one that is being deleted", (_name, open) => {
+    open(viewOf("healthy"));
+    expect(button()?.getAttribute("aria-disabled")).toBeNull();
+    cleanup();
+    open(viewOf("deleting"));
+    expect(button()?.getAttribute("aria-disabled")).toBe("true");
+    expect(why()).toBe("It is being deleted.");
+  });
+
+  it.each(PLACES)(
+    "has no button in %s where the topology sets the date, and says the one that it asks",
+    (_name, open) => {
+      open(
+        viewOf("rolling-out", (objects) => {
+          for (const entry of named(objects, "Cluster").spec.topology.workers.machineDeployments) {
+            entry.rollout = { after: "2026-01-01T00:00:00Z" };
+          }
+        }),
+      );
+      expect(button()).toBeNull();
+      expect(words()).toContain(
+        "The topology of its Cluster asks for 2026-01-01T00:00:00Z, which this MachineDeployment does not have yet.",
+      );
+    },
+  );
+
+  it.each(PLACES)(
+    "counts in %s the Machines since a date just written, with the button on, when the computer is 10 minutes behind",
+    (_name, open) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(CAPTURE);
+
+      const written = viewOf("healthy", (_objects, deployment) => {
+        deployment.spec.rollout.after = "2026-01-01T00:10:00Z";
+      });
+
+      open(written);
+      expect(words()).toBe("Rollout after2026-01-01T00:10:00Z Restart rollout");
+      expect(why()).toBe("A rollout is already set to start at 2026-01-01T00:10:00Z.");
+      act(() => hearServerDate({ status: 201, headers: new Headers({ date: "Thu, 01 Jan 2026 00:10:00 GMT" }) }));
+      expect(words()).toBe("Rollout after2026-01-01T00:10:00Z, passed: 0 of 2 Machines created since Restart rollout");
+      expect(button()?.getAttribute("aria-disabled")).toBeNull();
+    },
+  );
 });
 
 describe("the events of a MachineDeployment (SPEC-0017, P1, P4, P7)", () => {

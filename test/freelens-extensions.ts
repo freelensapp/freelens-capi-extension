@@ -90,6 +90,8 @@ export interface StubAnswer {
   readonly body: unknown;
   // What `getResponse` gives of the headers, a `Warning` among them: the other methods give none to their caller.
   readonly headers?: Readonly<Record<string, string>>;
+  // Its header `Date`, which a client gives its listeners; none unless a case says one.
+  readonly date?: string;
 }
 
 const FRAME_CLUSTER = { id: "frame-cluster", name: "management" };
@@ -327,6 +329,21 @@ interface StubRequestInit {
 // empty object, one that does not parse fails with its code, a 2xx too, and a GET answered 403 rejects with the body.
 // It ends with its signal, with the error of the browser and not the reason, and has no limit of time.
 function clientForCluster(cluster: string) {
+  // The listeners of each answer (json-api.ts:437-481): what the client made of it, and the answer with its headers. A GET
+  // answered 403 reaches none.
+  const emitterOf = () => {
+    const listeners: ((data: unknown, answer: { readonly status: number; readonly headers: Headers }) => void)[] = [];
+
+    return {
+      addListener: (listener: (typeof listeners)[number]) => void listeners.push(listener),
+      emit: (data: unknown, { status, date }: Omit<StubAnswer, "body">) => {
+        for (const listener of listeners)
+          listener(data, { status, headers: new Headers(date === undefined ? {} : { date }) });
+      },
+    };
+  };
+  const onData = emitterOf();
+  const onError = emitterOf();
   const send =
     (method: string) =>
     async (
@@ -345,7 +362,7 @@ function clientForCluster(cluster: string) {
 
       host.requests.push(request);
 
-      const { status, body } = await new Promise<StubAnswer>((resolve, reject) => {
+      const { status, body, date } = await new Promise<StubAnswer>((resolve, reject) => {
         const abort = () => reject(new DOMException("The user aborted a request.", "AbortError"));
 
         if (init.signal?.aborted) abort();
@@ -358,12 +375,22 @@ function clientForCluster(cluster: string) {
         try {
           data = body === "" ? {} : JSON.parse(body);
         } catch {
-          throw new StubApiFailure(status, `Response with status ${status} is not valid JSON`);
+          const failure = new StubApiFailure(status, `Response with status ${status} is not valid JSON`);
+
+          onError.emit(failure, { status, date });
+          throw failure;
         }
       }
-      if (status >= 200 && status < 300) return data;
+      if (status >= 200 && status < 300) {
+        onData.emit(data, { status, date });
+        return data;
+      }
       if (method === "GET" && status === 403) throw data;
-      throw new StubApiFailure(status, (data as { message?: string }).message ?? "");
+
+      const failure = new StubApiFailure(status, (data as { message?: string }).message ?? "");
+
+      onError.emit(failure, { status, date });
+      throw failure;
     };
 
   // The answer itself (json-api.ts:327-347): the method and the body, as text, are the caller's, and a refusal is no
@@ -398,7 +425,15 @@ function clientForCluster(cluster: string) {
     });
   };
 
-  return { get: send("GET"), post: send("POST"), patch: send("PATCH"), del: send("DELETE"), getResponse };
+  return {
+    get: send("GET"),
+    post: send("POST"),
+    patch: send("PATCH"),
+    del: send("DELETE"),
+    getResponse,
+    onData,
+    onError,
+  };
 }
 
 class LensExtensionKubeObject {

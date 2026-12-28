@@ -9,6 +9,7 @@
 // object. What it shares with a MachineSet is in `replica-details.ts`. They return identities, never the target of a
 // link, which the caller gives.
 
+import { clusterStatusesOf } from "./action-facts";
 import { conditionViews, messageLines } from "./cluster-details";
 import { deploymentSetsOf } from "./context";
 import { revisionCell } from "./machine-set-cells";
@@ -33,7 +34,8 @@ import {
   templateOf,
   written,
 } from "./replica-details";
-import { rolloutAfterOf, topologyRow, versionRows } from "./replica-sections";
+import { topologyRow, versionRows } from "./replica-sections";
+import { dateSetByOf, machinesOfSets, restartOf, rolloutAfterRowOf } from "./restarting";
 import { isCurrent, revisionOf } from "./revisions";
 import { addressOf } from "./tree-address";
 import { MACHINE_DEPLOYMENT_DETAIL_WORDS } from "./words";
@@ -47,13 +49,17 @@ import type { NodeStatusSection } from "./node-details";
 import type { ClusterPlace, Refused } from "./reference-sections";
 import type { ReplicaCounter } from "./replica-cells";
 import type { ReplicaDetailsInput, ReplicaReplicas, ReplicaTemplate } from "./replica-details";
-import type { RolloutAfter, TopologyRow, VersionRows } from "./replica-sections";
+import type { TopologyRow, VersionRows } from "./replica-sections";
+import type { Restart, RolloutAfterRow } from "./restarting";
 
 const CORE = "cluster.x-k8s.io";
 
 export interface MachineDeploymentDetailsInput extends ReplicaDetailsInput {
   // In the tree, the marks of its MachineSets and the counts of their Machines are those of the rows of the tree.
   readonly row: MachineDeploymentRow;
+  // By how much the clock of the API server is ahead of that of the computer, in milliseconds (SPEC-0020, P3); none
+  // while no answer gave it.
+  readonly ahead?: number;
 }
 
 // Place ("The details", 3)
@@ -111,8 +117,9 @@ export type RolloutSets =
 // Rollout ("The details", 5; P9)
 export interface MachineDeploymentRollout {
   readonly strategy: RolloutStrategy;
-  // `spec.rollout.after`; undefined while unset: no row.
-  readonly after: RolloutAfter | undefined;
+  // `spec.rollout.after`, a row that is always there, and the button that ends it (SPEC-0020, P1, P7).
+  readonly after: RolloutAfterRow;
+  readonly restarting: Restart;
   // Whether `spec.paused` is true.
   readonly paused: boolean;
   // The revision of the MachineDeployment; undefined with none or an empty one.
@@ -309,11 +316,23 @@ function rolloutSection(
   input: MachineDeploymentDetailsInput,
   sets: readonly DeploymentSetRow[] | InputState,
 ): MachineDeploymentRollout {
-  const { deployment } = input.row;
+  const { now, ahead = 0 } = input;
+  const { deployment, cluster, status } = input.row;
+  const kind = "MachineDeployment";
+  const setBy = dateSetByOf(deployment, kind, cluster);
+  const machines = machinesOfSets(sets, deployment);
+  const { cluster: clusterStatus, controlPlane } = clusterStatusesOf(input, cluster);
 
   return {
     strategy: strategyOf(deployment, sets),
-    after: rolloutAfterOf(fieldsOf(deployment.spec)?.rollout, input.now),
+    after: rolloutAfterRowOf(deployment, kind, setBy, machines, now, ahead),
+    restarting: restartOf(
+      deployment,
+      { kind, status, setBy, clusterStatus, controlPlane },
+      cluster,
+      machines,
+      now + ahead,
+    ),
     paused: fieldsOf(deployment.spec)?.paused === true,
     revision: revisionOf(deployment) || undefined,
     sets: setsOf(input, sets),

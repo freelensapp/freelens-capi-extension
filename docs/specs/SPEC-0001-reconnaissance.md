@@ -4071,3 +4071,17 @@ healthy and rolling out, or unhealthy and provisioning.
   (`core/reconcilers/machinedeployment/machinedeployment_controller.go:230-236`).
   The files under `core/reconcilers/topology/` that the two facts cite are those
   of the release that this spec reviewed.
+- Corrected by SPEC-0020, in its first pull request, from the sources:
+  - A11, its last sentence, and R4.68: that a `rollout` in the entry of a
+    MachineDeployment in the topology replaces the strategy of the class too holds
+    at `v1.14.4` and at `v1.14.5`
+    (`cluster-api-v1.14.5:exp/topology/desiredstate/desired_state.go:922-945`), and
+    not at `v1.15.1`, which sets the date and the strategy apart
+    (`cluster-api-v1.15.1:exp/topology/desiredstate/desired_state.go:942-964`).
+  - R4.68: a control plane can have its date from the template of its class too,
+    when the topology sets none (SPEC-0020, F7).
+  - R4.68, its inference that a restart belongs in the topology on what a topology
+    owns: it does where the topology sets the date. A date on an object whose
+    topology sets none stays, also after the topology has written that object
+    again (SPEC-0020, F7), so the restart writes the object there, as A11 says.
+  - S10 stays open.

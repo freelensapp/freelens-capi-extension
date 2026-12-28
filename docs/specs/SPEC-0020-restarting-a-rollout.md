@@ -377,11 +377,11 @@ the requests of the frame that are no GET, and the object read back.
 
 Steps of the session `actions-real` of SPEC-0018, each read back with `kubectl`.
 
-| Check | Rules       | Scenario and evidence                                                                                                                                                                                                                                                                                                                                                                                    |
-| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1    | G12, P2, P7 | The MachineDeployment of `freelens-capi-md`, whose topology sets no date: the PATCH on the object; a new MachineSet; the uids of its 2 Machines all new; the count in the row from 0 to 2; `status.availableReplicas`, followed all the while, never under 2 less u; at the end Rolling out gone, the date still there after a reconcile of the topology that the session causes, the strategy as before |
-| R2    | G12, P2, P5 | Its topology given a date with `kubectl`, which starts a rollout; halfway, the restart from the app: the confirmation counts the new Machine, the PATCH is of the Cluster, the date reaches the MachineDeployment, that Machine is replaced too, the strategy is as before (S10). Then the date is taken out of the topology                                                                             |
-| R3    | G12, P6, P7 | The control plane of `freelens-capi-md`, of one Machine: the name typed; 2 Machines, then 1 with a new uid; the Cluster `Available` at the end                                                                                                                                                                                                                                                           |
+| Check | Rules       | Scenario and evidence                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1    | G12, P2, P7 | The MachineDeployment of `freelens-capi-md`, whose topology sets no date: the PATCH on the object; a new MachineSet; the uids of its 2 Machines all new; the count in the row up to 2;      `status.availableReplicas`, followed all the while, never under 2 less u; at the end Rolling out gone, the date still there after a reconcile of the topology that the session causes, the strategy as before |
+| R2    | G12, P2, P5 | Its topology given a date with `kubectl`, which starts a rollout; halfway, the restart from the app: the confirmation counts the new Machine, the PATCH is of the Cluster, the date reaches the MachineDeployment, that Machine is replaced too, the strategy is as before (S10). Then the date is taken out of the topology                                                                              |
+| R3    | G12, P6, P7 | The control plane of `freelens-capi-md`, of one Machine: the name typed; 2 Machines, then 1 with a new uid; the Cluster `Available` at the end                                                                                                                                                                                                                                                            |
 
 A control plane of three, and one worker with `maxSurge` 0, are tried by hand
 once, for the same counts, and written in "Notes and deviations".
@@ -450,4 +450,118 @@ Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Measured on 2026-12-28, for the first pull request, on the real project at
+`v1.15.1`, by hand and not from Freelens, one run of each, so that the seconds are
+only an order of size:
+
+- **A second restart over the first** (F3) is accepted with no warning. Sent
+  42 seconds after the first, on 2 replicas, it ended 113 seconds later, with 3 new
+  Machines made by the two.
+- **A date one minute ahead** (F4) gave no condition, counter or event. The rollout
+  began 75 seconds after the date; what woke it was not looked for.
+- **A control plane of one** (F9): the new Machine was running after 47 seconds,
+  the old one was gone after 77, and the new one was Available after 80. One
+  request in the whole time failed.
+- **`RollingOut`** (F12) of a MachineDeployment was True about 1 second after the
+  request, with the generation observed before; of the control plane it was
+  True 0.3 seconds after it.
+- **`phase`** of a MachineDeployment never said a rollout: it said ScalingDown.
+- **On a MachineDeployment with `spec.paused`** (F13) the date is accepted, the
+  condition `Paused` stays False, and `RollingOut` turns True with "Blocked because
+  spec.paused is set to true"; no MachineSet and no Machine is made. The date taken
+  away while it is paused leaves nothing behind. So F5 does not hold there, but the
+  button is off. That the rollout starts by itself at the end of the pause stays an
+  inference.
+- **A date on an object of a topology that sets none** (F7) was still there after
+  the topology had written the object twice.
+
+Not measured yet: that the frame reads a `Date` of the API server (F14), which
+stays an inference until D1 has run; S10 at `v1.14.4`; a control plane of three; a
+worker with `maxSurge` 0.
+
+Decided while implementing the first pull request, under the delegation and not by
+the maintainer:
+
+- **An object whose topology sets the date has no button**, not one that is off.
+  The line of the row on the date that the topology asks is there: it needs no
+  write. When the topology begins to set the date while the confirmation is open,
+  the button turns off with "The topology of its Cluster sets this date now, and
+  would put it back."
+- **`SERVER_NOW` is a symbol**, so that no text can be taken for it, and the clock
+  is a module of its own, `src/renderer/writes/server-clock.ts`, beside
+  `cluster-writes.ts`.
+- **The words of "Changed", of its button and of "Not known"** follow the write, a
+  `FieldPatch` to `SERVER_NOW`, and not a member `changed` of `ActionPlan`: a member
+  could not hold a date that an answer brought before the store did, nor speak in
+  the notification after a close.
+- **A date in a sentence** is the text of the object, and one component,
+  `DatedText`, draws it in the time of the host.
+- **With no time of the cluster** the words of "The clock" are a sentence of their
+  own, the first of "What happens then", and not the end of the line of the write.
+- **Words that this spec does not give**: "Its Cluster is still loading.", "The
+  <kind> is not there any more.", "This date changed while you were here: it is not
+  set any more." and the sentence on the topology above.
+- **Upgrading of the Cluster** is the activity that the status model gives it. The
+  control plane of a MachineDeployment is named only where the view has read it: no
+  read is added.
+- **The rollouts paused of a MachineDeployment** are read from `spec.paused`, as its
+  row Rollouts reads them, since the condition `Paused` does not say it.
+- **A date that is no instant** is neither ahead nor passed, and leaves the button
+  on.
+- **What the actions share** is in two modules, `src/common/views/action-facts.ts`,
+  the words on a deletion, on a drain and on what a Cluster is doing, which the
+  scaling and the pause call too, and `src/renderer/details/action-button.tsx`, the
+  button, which the scaling draws too. The button hands the value of now to the open
+  confirmation also while it draws nothing, and only while that value is of the
+  object that the confirmation was opened for.
+- **The title "Who else writes this date"** is the `othersTitle` of the plan
+  (SPEC-0018).
+- **The row and its count** are `rolloutAfterRowOf` and `createdSince` of
+  `restarting.ts`, and not `rolloutAfterOf` of `replica-sections.ts`, which stays for
+  the template alone.
+- **The status of the Cluster** is that of its node in the tree, else that of its row
+  among the Clusters; the status of its control plane is always that of its row.
+- **An object that the view shows no more** has the button off with "The <kind> is not
+  there any more.", also a KubeadmControlPlane that is still there and that no Cluster
+  names any more: a line over its details gives the precise reason.
+- **The date that the topology asks** is compared with that of the object as an
+  instant: the same instant written with another offset gives no line.
+- **A second send on its way** when the first date arrives: the end is told by the
+  answer to the second, so that it is told once.
+- **A date that is not in the calendar** stays the text that it is in a sentence.
+- **`SERVER_NOW` in a dry run** is turned into a date too, though no restart sends
+  one: a symbol would leave the JSON without a word.
+- **An answer of 500 or above** does not set the clock: the proxy of Freelens gives
+  one by itself, with the time of the computer, when it does not reach the cluster
+  (`freelens:packages/core/src/main/freelens-proxy/freelens-proxy.ts:431`). The
+  difference known before stays, or the words on the clock of the computer.
+- **Before the first confirmation** of a frame no answer has given the time, so the
+  row and the button are by the clock of the computer. When that is behind, a date
+  that another tool has just written reads as ahead, and the button is off, until
+  the computer reaches it: it waits, and writes nothing wrong. When it is ahead the
+  button is on, and the confirmation gets the time.
+- **Under `OnDelete`** nothing is replaced again by itself, so the lines on what goes
+  on have words of their own: "A rollout is on, and has made k new Machines: they
+  count as out of date too.", "A rollout is on: the Machines that it has made count
+  as out of date too." and "The Cluster is upgrading: at the turn of this
+  MachineDeployment its Machines count as out of date again."
+- **A date that has passed, with n Machines from before it, while the model says no
+  rollout**, as in the second after a restart (F12), has a line in the
+  confirmation: "This date has passed, and n Machines were created before it: a
+  restart may be on already." It says what the row counts, and no activity, which
+  is of the model alone. A Machine from before a date that has passed never counts
+  among the new ones that a rollout has made (F2).
+- **A control plane that asks for more Machines than the one that it has** is said in
+  the singular: "The 1 Machine of the control plane is replaced: a new one is added,
+  then the old one is deleted.", and the reverse with `maxSurge` 0.
+- **The accessible name of the button** is "Restart rollout of <kind> <name>", which
+  holds the words that it shows; the title of the confirmation stays.
+- **The steps in Freelens** are functions of `integration/__tests__/actions-restart.ts`
+  that the sessions of SPEC-0018 call. D5 is one, in case 65 of the restricted
+  session, whose access it needs. D1 restarts a MachineDeployment of 2 Machines, not 3.
+- **The first count of the row** may be more than 0: the watch brings the new date
+  together with the Machines made meanwhile, and a control plane had its first new
+  one 2.4 seconds after the request (run 52351959942). The steps hold that the
+  count never goes back and ends at all of them.
+- **The walk of SPEC-0007** gets no entry for this confirmation: a restart sends no
+  other kind of request than the action that it opens already.

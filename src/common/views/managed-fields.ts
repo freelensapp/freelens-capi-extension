@@ -47,36 +47,39 @@ export function managersOf(object: KubeObjectData): readonly string[] | undefine
 }
 
 // The fields whose writers are read, by their keys in `managedFields`: the closed list of the paths by which a name
-// leaves this module (SPEC-0011, P4). The number of a scaling is that of SPEC-0018 (G3), the two forms of a pause those
-// of SPEC-0019 ("The requests").
-const REPLICAS_FIELD = ["f:spec", "f:replicas"] as const;
-
-export const PAUSE_FIELDS = {
-  field: ["f:spec", "f:paused"],
-  annotation: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/paused"],
+// leaves this module (SPEC-0011, P4). The number is that of a scaling (SPEC-0018, G3), the two forms of a pause are those
+// of SPEC-0019 ("The requests"), and the date is that of a restart (SPEC-0020, "The code").
+export const MANAGED_FIELDS = {
+  replicas: ["f:spec", "f:replicas"],
+  paused: ["f:spec", "f:paused"],
+  pausedAnnotation: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/paused"],
+  rolloutAfter: ["f:spec", "f:rollout", "f:after"],
 } as const;
 
-// The manager that wrote `spec.replicas` last, when the confirmation of a scaling names it.
-export function lastManagerOfReplicas(object: KubeObjectData): string | undefined {
-  const [last] = managersOfField(object, REPLICAS_FIELD);
+export type ManagedField = keyof typeof MANAGED_FIELDS;
+
+// The manager that wrote a field last, when the confirmation of an action names it (SPEC-0018, G3).
+export function lastManagerOf(object: KubeObjectData, field: ManagedField): string | undefined {
+  const [last] = managersOfField(object, field);
 
   return last !== undefined && canWriteAgain(last) ? last : undefined;
 }
 
-export function managersOfPause(object: KubeObjectData, form: keyof typeof PAUSE_FIELDS): readonly string[] {
-  return managersOfField(object, PAUSE_FIELDS[form]);
+// Whether a manager of that name holds a field, as `capi-topology` holds a date of the class (SPEC-0020, F7).
+export function isManagedBy(object: KubeObjectData, field: ManagedField, manager: string): boolean {
+  return managersOfField(object, field).includes(manager);
 }
 
-// The managers of every entry that holds one of those fields, each once, the last that wrote it first. The keys are
-// followed to the field alone, and no word elsewhere in an entry counts. The last is the last by its time; an entry with
-// no time, as that of a write of the scale subresource, counts as older than any with one, and among entries of one time,
-// or of none, the last of the list comes first.
-function managersOfField(object: KubeObjectData, keys: readonly string[]): readonly string[] {
+// The managers of every entry that holds a field, each once, the last that wrote it first. The keys are followed to the
+// field alone, and no word elsewhere in an entry counts. The last is the last by its time; an entry with no time, as that
+// of a write of the scale subresource, counts as older than any with one, and among entries of one time, or of none, the
+// last of the list comes first.
+export function managersOfField(object: KubeObjectData, field: ManagedField): readonly string[] {
   const entries = listOf(fieldsOf(object.metadata)?.managedFields).flatMap((item) => {
     const entry = fieldsOf(item);
     const manager = textOf(entry?.manager);
 
-    if (!manager || !holdsField(entry?.fieldsV1, keys)) return [];
+    if (!manager || !holdsField(entry?.fieldsV1, MANAGED_FIELDS[field])) return [];
 
     const time = parseTime(entry?.time);
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
+import { SERVER_NOW } from "../../common/views/write-requests";
 import { ALLOWED_WRITES, checkWrite, mayWrite, sendWrite } from "./cluster-writes";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
@@ -130,7 +131,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, and the two forms of the pause of a Cluster", () => {
+  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, and the date of a restart", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -142,6 +143,13 @@ describe("the closed list", () => {
         resource: "clusters",
         path: "/metadata/annotations/cluster.x-k8s.io~1paused",
         to: [null],
+      },
+      { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/rollout/after" },
+      {
+        verb: "patch",
+        group: "controlplane.cluster.x-k8s.io",
+        resource: "kubeadmcontrolplanes",
+        path: "/spec/rollout/after",
       },
     ]);
   });
@@ -157,6 +165,14 @@ describe("the closed list", () => {
       { ...request, target: { ...target, resource: "machinedeployments/scale" } },
     ],
     ["another field", { ...request, path: "/spec/paused" }],
+    [
+      "the replicas of a control plane, whose date is on the list",
+      { ...request, target: { ...target, group: "controlplane.cluster.x-k8s.io", resource: "kubeadmcontrolplanes" } },
+    ],
+    [
+      "the date of a restart in the topology",
+      { ...request, target: { ...target, resource: "clusters" }, path: "/spec/topology/controlPlane/rollout/after" },
+    ],
     ["a field under one of the list", { ...request, path: "/spec/replicas/0" }],
     ["a parent of a field of the list", { ...request, path: "/spec" }],
   ])("throws at once on %s, and sends nothing", (_what, off) => {
@@ -528,5 +544,209 @@ describe("the pause of a Cluster (SPEC-0019, P1)", () => {
     answers(() => failure(504), cluster(true, "true"));
 
     await expect(sendWrite(both)).resolves.toEqual({ state: "unknown", message: "message of 504", read: true });
+  });
+});
+
+// U2 of SPEC-0020: the date of a restart, P3 and "The clock". The API server is at 15:20:31 as it answers the question
+// about the permission. Each case has a module that heard no answer yet.
+describe("the date of a restart", () => {
+  const SERVER = Date.UTC(2026, 11, 28, 15, 20, 31);
+  const HEADER = "Mon, 28 Dec 2026 15:20:31 GMT";
+  const OLD = "2026-12-20T10:00:00Z";
+  const LOST: StubAnswer = failure(504);
+
+  const machineDeployment: FieldPatch = {
+    ...request,
+    path: "/spec/rollout/after",
+    label: "spec.rollout.after",
+    from: null,
+    to: SERVER_NOW,
+  };
+  const controlPlane: FieldPatch = {
+    ...machineDeployment,
+    target: {
+      ...request.target,
+      group: "controlplane.cluster.x-k8s.io",
+      resource: "kubeadmcontrolplanes",
+      kind: "KubeadmControlPlane",
+      name: "cp",
+      uid: "uid-cp",
+    },
+  };
+
+  function objectOf({ target }: FieldPatch, after?: string): StubAnswer {
+    return { status: 200, body: { metadata: { uid: target.uid }, spec: { rollout: { after } } } };
+  }
+
+  // A frame whose computer is that far from the API server, and what each request is answered with, in order.
+  async function frameWith(computerAhead: number, ...replies: (StubAnswer | (() => StubAnswer))[]) {
+    vi.resetModules();
+    vi.setSystemTime(SERVER + computerAhead);
+
+    const { host: stub } = await import("../../../test/freelens-extensions");
+    const writes = await import("./cluster-writes");
+    // The symbol is that of the modules of this frame.
+    const { SERVER_NOW: to } = await import("../../common/views/write-requests");
+
+    for (const reply of replies)
+      stub.answer.mockImplementationOnce(() => (typeof reply === "function" ? reply() : reply));
+
+    return {
+      ask: (write: FieldPatch) => writes.mayWrite({ ...write, to } as FieldPatch, new AbortController().signal),
+      send: (write: FieldPatch) => writes.sendWrite({ ...write, to } as FieldPatch),
+      check: (write: FieldPatch) => writes.checkWrite({ ...write, to } as FieldPatch, new AbortController().signal),
+      requests: () => stub.requests,
+      dates: () =>
+        stub.requests
+          .filter(({ method }) => method === "PATCH")
+          .map(({ body }) => (body as { value: unknown }[]).at(-1)?.value),
+    };
+  }
+
+  const allowed: StubAnswer = { status: 201, body: { status: { allowed: true } }, date: HEADER };
+
+  it.each([
+    ["a MachineDeployment with no date", machineDeployment, null, "add", PATH],
+    ["a MachineDeployment with a date", machineDeployment, OLD, "replace", PATH],
+    [
+      "a control plane with no date",
+      controlPlane,
+      null,
+      "add",
+      "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/default/kubeadmcontrolplanes/cp",
+    ],
+    [
+      "a control plane with a date",
+      controlPlane,
+      OLD,
+      "replace",
+      "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/default/kubeadmcontrolplanes/cp",
+    ],
+  ])(
+    "is one JSON patch of %s, after the test of the date shown as it was read",
+    async (_what, write, from, op, url) => {
+      const frame = await frameWith(0, allowed, objectOf(write));
+
+      await frame.ask(write);
+      await expect(frame.send({ ...write, from })).resolves.toEqual({ state: "accepted", late: false });
+      expect(frame.requests().slice(1)).toEqual([
+        {
+          cluster: "frame-cluster",
+          method: "PATCH",
+          url,
+          headers: { "content-type": "application/json-patch+json" },
+          body: [
+            { op: "test", path: "/metadata/uid", value: write.target.uid },
+            { op: "test", path: "/spec/rollout/after", value: from },
+            { op, path: "/spec/rollout/after", value: "2026-12-28T15:20:31Z" },
+          ],
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    ["10 minutes ahead", 600_000],
+    ["10 minutes behind", -600_000],
+    ["10 minutes and a part of a second ahead", 600_999],
+  ])("is the time of the API server at the click with a computer that is %s", async (_what, ahead) => {
+    const frame = await frameWith(ahead, allowed, objectOf(machineDeployment));
+
+    await frame.ask(machineDeployment);
+    // Truncated, never rounded.
+    await vi.advanceTimersByTimeAsync(2_999);
+    await frame.send(machineDeployment);
+    expect(frame.dates()).toEqual(["2026-12-28T15:20:33Z"]);
+  });
+
+  it("is the time of the computer, truncated, when no answer had a date", async () => {
+    const frame = await frameWith(600_999, { ...allowed, date: undefined }, objectOf(machineDeployment));
+
+    await frame.ask(machineDeployment);
+    await frame.send(machineDeployment);
+    expect(frame.dates()).toEqual(["2026-12-28T15:30:31Z"]);
+  });
+
+  it("is not by an answer that Freelens gives in the place of the cluster, with the time of the computer", async () => {
+    const ofComputer: StubAnswer = { ...failure(500), date: "Mon, 28 Dec 2026 15:30:31 GMT" };
+    const frame = await frameWith(600_000, allowed, ofComputer, objectOf(machineDeployment));
+
+    await frame.ask(machineDeployment);
+    await expect(frame.ask(machineDeployment)).resolves.toBe("not-known");
+    await frame.send(machineDeployment);
+    expect(frame.dates()).toEqual(["2026-12-28T15:20:31Z"]);
+  });
+
+  it.each([
+    ["a question that is refused", { ...failure(403), date: HEADER }],
+    ["an answer that does not parse", { status: 200, body: "{", date: HEADER }],
+  ])("has the time that %s brought", async (_what, reply) => {
+    const frame = await frameWith(600_000, reply, objectOf(machineDeployment));
+
+    await expect(frame.ask(machineDeployment)).resolves.toBe("not-known");
+    await frame.send(machineDeployment);
+    expect(frame.dates()).toEqual(["2026-12-28T15:20:31Z"]);
+  });
+
+  it("is written though the header could not be read, which is no failure of the request", async () => {
+    const frame = await frameWith(0, allowed, objectOf(machineDeployment));
+    const get = vi.spyOn(Headers.prototype, "get").mockImplementation(() => {
+      throw new Error("no headers");
+    });
+
+    await expect(frame.ask(machineDeployment)).resolves.toBe("allowed");
+    await expect(frame.send(machineDeployment)).resolves.toEqual({ state: "accepted", late: false });
+    expect(get).toHaveBeenCalledTimes(2);
+    get.mockRestore();
+  });
+
+  it("is one for the request and the read after it, however long the answer took", async () => {
+    const frame = await frameWith(
+      0,
+      allowed,
+      () => {
+        vi.setSystemTime(SERVER + 20_000);
+        return LOST;
+      },
+      objectOf(machineDeployment, "2026-12-28T15:20:31Z"),
+    );
+
+    await frame.ask(machineDeployment);
+    await expect(frame.send(machineDeployment)).resolves.toEqual({ state: "accepted", late: true });
+  });
+
+  it.each([
+    [
+      "the date of before",
+      OLD,
+      { state: "unknown", message: "message of 504", read: true, sent: "2026-12-28T15:20:31Z" },
+    ],
+    ["another date", "2026-12-28T15:20:30Z", { state: "changed", now: "2026-12-28T15:20:30Z" }],
+    ["no date", undefined, { state: "changed", now: null }],
+  ])("after a 504, when the read finds %s", async (_what, found, outcome) => {
+    const frame = await frameWith(0, allowed, LOST, objectOf(machineDeployment, found));
+
+    await frame.ask(machineDeployment);
+    await expect(frame.send({ ...machineDeployment, from: OLD })).resolves.toEqual(outcome);
+  });
+
+  it("says no date in the outcome of another write", async () => {
+    answers(
+      () => LOST,
+      () => objectWith(3),
+    );
+    await expect(sendWrite(request)).resolves.toStrictEqual({
+      state: "unknown",
+      message: "message of 504",
+      read: true,
+    });
+  });
+
+  it("is in the dry run of such a write too", async () => {
+    const frame = await frameWith(0, allowed, objectOf(machineDeployment));
+
+    await frame.ask(machineDeployment);
+    await frame.check(machineDeployment);
+    expect(frame.dates()).toEqual(["2026-12-28T15:20:31Z"]);
   });
 });

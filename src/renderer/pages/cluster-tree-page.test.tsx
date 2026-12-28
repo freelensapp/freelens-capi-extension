@@ -1648,7 +1648,7 @@ describe("the details of a node (P15, P17)", () => {
 
       expect(within(reference).getByRole("button").getAttribute("data-capi-opens")).toMatch(/^node:/);
     }
-    fireEvent.click(within(within(details).getByTestId("capi-machine-deployment-section-rollout")).getByRole("button"));
+    fireEvent.click(within(within(details).getByTestId("capi-machine-deployment-set")).getByRole("button"));
     expect(params.details.get()).toBe(MACHINE_SET);
     expect(host.navigate).not.toHaveBeenCalled();
   });

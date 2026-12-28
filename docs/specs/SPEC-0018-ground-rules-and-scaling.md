@@ -1066,3 +1066,23 @@ says:
   `basis`, with the words and the button of "Changed". While the basis of now is
   not the one shown, the confirmation keeps the plan that it showed, and the
   button takes that of now.
+
+Amended by SPEC-0020, in its first pull request, for "The modules", "The
+confirmation" and the list of allowed writes:
+
+- `ALLOWED_WRITES` has two lines more, both PATCH of `/spec/rollout/after`: of
+  `machinedeployments` of `cluster.x-k8s.io`, and of `kubeadmcontrolplanes` of
+  `controlplane.cluster.x-k8s.io` (SPEC-0020, P2).
+- `FieldPatch.to` can be `SERVER_NOW`, which `sendWrite` turns into a date once,
+  before it sends. The read after the answer compares with that date, and an
+  outcome `unknown` carries it as `sent`.
+- The confirmation keeps the date of each `unknown` while it is open: a live value,
+  or that of an outcome `changed`, equal to one of them is accepted, late.
+- For such a write, the words of the state "Changed" and of its button and those of
+  "Not known" are those of a date (SPEC-0020, P8).
+- The button beside a field is one component, `ActionButton`, which the button
+  Scale draws too.
+- `src/renderer/writes/server-clock.ts` hears the `Date` header of each answer
+  under 500 to `cluster-writes.ts` (SPEC-0020, P3).
+- By G3 a date that `clusterctl` wrote last names it among who else writes the
+  field, though it is a tool of the project: a user restarts with it by hand.

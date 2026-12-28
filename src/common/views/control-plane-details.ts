@@ -14,6 +14,7 @@
 //
 // Nothing here reads the kubeadm configuration of a control plane (P4): one row says that it is not shown.
 
+import { clusterStatusesOf } from "./action-facts";
 import { conditionViews } from "./cluster-details";
 import { clusterCell, replicasSetBy, versionsOf } from "./control-plane-cells";
 import { controlPlaneMembersOf, memberResultsOf, memberStatusesOf } from "./control-plane-members";
@@ -48,6 +49,9 @@ export interface ControlPlaneDetailsInput {
   // The time of the view, and its memo of the results of the model, for the Machines that the control plane controls.
   readonly now: number;
   readonly memo: StatusMemo;
+  // By how much the clock of the API server is ahead of that of the computer, in milliseconds (SPEC-0020, P3); none
+  // while no answer gave it.
+  readonly ahead?: number;
   // In the tree, what it computed for each of its nodes, by the identity of the node.
   readonly statusOf?: ControlPlaneMembersInput["statusOf"];
 }
@@ -246,10 +250,16 @@ function templateSection(
 
 // Every section of the details of a KubeadmControlPlane that is its own, from its row (P5).
 export function controlPlaneDetailsOf(input: ControlPlaneDetailsInput): ControlPlaneDetails {
-  const { index, row, now } = input;
+  const { index, row, now, ahead = 0 } = input;
   const place = placeSection(index, row);
   const members = memberResultsOf(input);
-  const rollout = rolloutSection(row, members, now);
+  const cluster = place.cluster.read;
+  const rollout = rolloutSection(row, members, {
+    now,
+    ahead,
+    cluster,
+    clusterStatus: clusterStatusesOf(input, cluster).cluster,
+  });
   const conditions = conditionViews(row.conditions);
 
   return {
@@ -264,6 +274,6 @@ export function controlPlaneDetailsOf(input: ControlPlaneDetailsInput): ControlP
     certificates: memberCertificatesSection(row, members, now),
     template: templateSection(input, place, conditions ?? []),
     conditions,
-    nextChange: nextChangeOf([row.status, ...memberStatusesOf(members), { changesAt: rollout.after?.at }], now),
+    nextChange: nextChangeOf([row.status, ...memberStatusesOf(members), { changesAt: rollout.after.at }], now),
   };
 }

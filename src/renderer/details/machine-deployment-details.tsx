@@ -33,11 +33,12 @@ import { detailsAddressOf } from "../../common/views/details-address";
 import { deploymentSubjectTarget, machineDeploymentDetailsOf } from "../../common/views/machine-deployment-details";
 import { versionOf } from "../../common/views/objects";
 import { clusterCell } from "../../common/views/replica-cells";
+import { goneRestart } from "../../common/views/restarting";
 import { scalingOf } from "../../common/views/scaling";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_DEPLOYMENT_DETAIL_WORDS, MACHINE_DEPLOYMENT_WORDS, REPLICA_WORDS } from "../../common/views/words";
-import { Instant } from "../components/marks";
 import { MACHINE_DEPLOYMENT_VIEW_KINDS } from "../reads/cluster-namespace-read";
+import { serverAhead } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import {
   ActivityMarks,
@@ -66,6 +67,7 @@ import {
   VersionsSectionView,
   Words,
 } from "./replica-sections";
+import { RolloutAfterItem } from "./rollout-after";
 import { TableBox } from "./table-box";
 
 import type { ReactElement } from "react";
@@ -317,19 +319,23 @@ function SetsView({ sets, links }: { sets: RolloutSets; links: MachineDeployment
   }
 }
 
-function RolloutView({ rollout, links }: { rollout: MachineDeploymentRollout; links: MachineDeploymentLinks }) {
-  const { strategy, after, paused, revision, sets } = rollout;
+// A MachineDeployment that is not there any more has the button of its row Rollout after off (SPEC-0020, P1, P4).
+function RolloutView({
+  rollout,
+  links,
+  gone,
+}: {
+  rollout: MachineDeploymentRollout;
+  links: MachineDeploymentLinks;
+  gone: boolean;
+}) {
+  const { strategy, after, restarting, paused, revision, sets } = rollout;
 
   return (
     <div data-testid={`${TEST_IDS}-section-rollout`}>
       <DrawerTitle>Rollout</DrawerTitle>
       <StrategyItem strategy={strategy} />
-      {after === undefined ? null : (
-        <DrawerItem name="Rollout after" data-testid={`${TEST_IDS}-rollout-after`}>
-          <Instant since={after.time} />
-          {after.passed ? `, ${WORDS.passed}` : ""}
-        </DrawerItem>
-      )}
+      <RolloutAfterItem row={after} restarting={gone ? goneRestart(restarting) : restarting} testIds={TEST_IDS} />
       {paused ? (
         <DrawerItem name="Rollouts" data-testid={`${TEST_IDS}-rollouts`}>
           {MACHINE_DEPLOYMENT_WORDS.rolloutPaused}
@@ -358,9 +364,11 @@ export interface MachineDeploymentSectionsProps {
   readonly providers: ProvidersOfNode;
   // The refresh of the MachineDeployments that failed and left this one as it was last read (SPEC-0004, P25, P26).
   readonly reads?: readonly ReadFailureView[];
-  // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, and whether
-  // the namespace no longer holds the object: both for its button Scale (SPEC-0018, P4, P7).
+  // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, for its button
+  // Scale (SPEC-0018, P7).
   readonly controlPlane?: ObjectStatus;
+  // The namespace no longer holds this one, and the view keeps what it showed: nothing can be asked of it (SPEC-0018,
+  // SPEC-0020, P4).
   readonly gone?: boolean;
 }
 
@@ -412,7 +420,7 @@ export function MachineDeploymentSections({
         />,
       )}
       {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
-      {section(<RolloutView rollout={details.rollout} links={links} />, setsKey)}
+      {section(<RolloutView rollout={details.rollout} links={links} gone={gone} />, setsKey)}
       {section(
         <MachinesSectionView
           machines={details.machines}
@@ -470,6 +478,7 @@ export const NodeMachineDeploymentSections = observer(
       index: context.index,
       row,
       now: Date.now(),
+      ahead: serverAhead(),
       memo,
       kinds: context.objects,
       statusOf,
@@ -489,7 +498,7 @@ export const NodeMachineDeploymentSections = observer(
     };
 
     // The tree waits for the times that its results name; the instant of the rollout is in none of them.
-    useClock(rollout.after?.at);
+    useClock(rollout.after.at);
 
     return (
       <>
@@ -533,7 +542,7 @@ function* resultsOf(
 
   yield row.status;
   yield row.current;
-  yield { changesAt: after?.at };
+  yield { changesAt: after.at };
   if (sets.state !== "rows") return;
   for (const { set, result } of sets.rows) {
     yield result.status;
@@ -561,7 +570,7 @@ export const { View: MachineDeploymentView, SourcedView: SourcedMachineDeploymen
   shownOf: (deployment, { index, now, memo, kinds }) => {
     const row = machineDeploymentRowOf(index, deployment, now, memo);
 
-    return { row, details: machineDeploymentDetailsOf({ index, row, now, memo, kinds }) };
+    return { row, details: machineDeploymentDetailsOf({ index, row, now, ahead: serverAhead(), memo, kinds }) };
   },
   objectOf: ({ row }) => row.deployment,
   clusterOf: ({ details }) => details.place.cluster,

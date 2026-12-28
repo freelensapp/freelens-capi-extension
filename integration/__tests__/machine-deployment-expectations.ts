@@ -840,6 +840,17 @@ export interface ExpectedRolloutReason {
 }
 
 /**
+ * How the value of the row Rollout after of each MachineDeployment of `rollout-states` ends (SPEC-0020, "The row"), in the
+ * order of the set, after the instant, which is in the time zone of the frame. The API server makes every object of the
+ * set at the apply, after the dates that the set holds, so every Machine counts, those of an old MachineSet too.
+ */
+export const EXPECTED_ROLLOUTS_AFTER: readonly { readonly name: string; readonly ends: string }[] = [
+  { name: "freelens-capi-rollout-states-on-delete", ends: ", passed: 2 of 2 Machines created since" },
+  { name: "freelens-capi-rollout-states-paused", ends: ", passed: 1 of 1 Machine created since" },
+  { name: "freelens-capi-rollout-states-percentages", ends: "not set" },
+];
+
+/**
  * The reasons that the session reads in the tooltip of the cell Up to date and in the Status of the details (P2, P14): a
  * rollout that runs, with its whole message, and the first two MachineDeployments of `rollout-states`, whose `RollingOut`
  * is `True` too while the model reads no Rolling out: the note alone under `OnDelete`, and the lines after the first,

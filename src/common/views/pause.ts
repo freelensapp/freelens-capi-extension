@@ -8,8 +8,9 @@
 // `src/renderer/details/pause-button.tsx` draws them.
 
 import { parseTime } from "../parsers/time";
+import { isDeleting, writeTargetOf } from "./action-facts";
 import { PAUSED_ANNOTATION, pauseFormOf } from "./cluster-details";
-import { canWriteAgain, managersOfPause } from "./managed-fields";
+import { canWriteAgain, isManagedBy, lastManagerOf, managersOfField } from "./managed-fields";
 import {
   annotationOf,
   compareText,
@@ -111,7 +112,8 @@ export function pausePlanOf(verb: PauseVerb, cluster: PausedCluster, input: Paus
   }
 
   const forms = formsOf(input.cluster.object);
-  const target = targetOf(input.cluster.object, cluster);
+  // The request goes to the Cluster that the confirmation names.
+  const target = { ...writeTargetOf(input.cluster.object, "Cluster", "clusters"), namespace: cluster.namespace, name };
   const changed = { words: PAUSE_ACTION_WORDS.changed, button: PAUSE_ACTION_WORDS.showNow };
 
   if (verb === "pause") {
@@ -148,7 +150,7 @@ export function pausePlanOf(verb: PauseVerb, cluster: PausedCluster, input: Paus
 
   const typed =
     isDeleting(input.cluster.object) ||
-    (forms.field === true && managersOfPause(input.cluster.object, "field").includes(CLUSTERCTL));
+    (forms.field === true && isManagedBy(input.cluster.object, "paused", CLUSTERCTL));
 
   return {
     ...nothing,
@@ -190,7 +192,7 @@ function formsOf(cluster: ClusterObject): PauseForms {
   };
 }
 
-type FieldChange = Pick<FieldPatch, "path" | "label" | "from" | "to">;
+type FieldChange = NonNullable<FieldPatch["also"]>[number];
 
 const FIELD_PATH = "/spec/paused";
 const ANNOTATION_PATH = `/metadata/annotations/${PAUSED_ANNOTATION.replaceAll("~", "~0").replaceAll("/", "~1")}`;
@@ -219,20 +221,6 @@ function resumeOf(target: WriteTarget, { field, annotation, annotated }: PauseFo
   return patchOf(target, fieldChange(true, null), annotated ? [{ path: ANNOTATION_PATH, value: null }] : []);
 }
 
-function targetOf(cluster: ClusterObject, { namespace, name }: PausedCluster): WriteTarget {
-  const apiVersion = textOf(cluster.apiVersion) ?? "";
-
-  return {
-    group: groupOf(apiVersion),
-    version: apiVersion.slice(apiVersion.indexOf("/") + 1),
-    resource: "clusters",
-    kind: "Cluster",
-    namespace,
-    name,
-    uid: textOf(metadataOf(cluster)?.uid) ?? "",
-  };
-}
-
 // What the confirmation says
 
 type PlanWords = Pick<ScalePlan, "then" | "others" | "notUndone">;
@@ -245,7 +233,7 @@ function when(holds: boolean, ...lines: readonly string[]): readonly string[] {
 function pauseWords({ cluster, parts, addOns }: PauseReads): PlanWords {
   const { object } = cluster;
   const halfway = activityNames(cluster, ({ name, state }) => state === "Progressing" && !NOT_IN_PROGRESS.has(name));
-  const [last] = managersOfPause(object, "field");
+  const last = lastManagerOf(object, "paused");
 
   return {
     then: [
@@ -259,7 +247,7 @@ function pauseWords({ cluster, parts, addOns }: PauseReads): PlanWords {
       ...when(addOns, PAUSE_ACTION_WORDS.addOns),
       ...when(hasTopology(object), PAUSE_ACTION_WORDS.defaults),
     ],
-    others: last !== undefined && canWriteAgain(last) ? [PAUSE_ACTION_WORDS.canWriteAgain(last)] : [],
+    others: last === undefined ? [] : [PAUSE_ACTION_WORDS.canWriteAgain(last)],
     notUndone: when(parts.some(joinsByToken), PAUSE_ACTION_WORDS.token),
   };
 }
@@ -298,7 +286,7 @@ function resumeWords(input: PauseReads, forms: PauseForms, now: number): PlanWor
   return {
     then: [
       ...when(
-        field && managersOfPause(object, "field").includes(CLUSTERCTL),
+        field && isManagedBy(object, "paused", CLUSTERCTL),
         PAUSE_ACTION_WORDS.move(
           input.machines === undefined
             ? PAUSE_ACTION_WORDS.moveMachinesNotRead
@@ -328,8 +316,8 @@ function resumeWords(input: PauseReads, forms: PauseForms, now: number): PlanWor
     ],
     others: [
       ...new Set([
-        ...(field ? setBy(object, "field") : []),
-        ...(forms.annotation === null ? [] : setBy(object, "annotation")),
+        ...(field ? setBy(object, "paused") : []),
+        ...(forms.annotation === null ? [] : setBy(object, "pausedAnnotation")),
       ]),
     ],
     notUndone: [PAUSE_ACTION_WORDS.resumeNotUndone],
@@ -337,8 +325,8 @@ function resumeWords(input: PauseReads, forms: PauseForms, now: number): PlanWor
 }
 
 // Who set a form, and whether it can set it again (G3).
-function setBy(cluster: ClusterObject, form: "field" | "annotation"): readonly string[] {
-  const [last] = managersOfPause(cluster, form);
+function setBy(cluster: ClusterObject, form: "paused" | "pausedAnnotation"): readonly string[] {
+  const [last] = managersOfField(cluster, form);
 
   if (last === undefined) return [];
   return [
@@ -387,10 +375,6 @@ function isAddressClaim({ object }: Part): boolean {
 // (F2).
 function ofProvider(part: Part): boolean {
   return !isClusterApiKind(groupOfObject(part.object), kindOf(part.object)) || isAddressClaim(part);
-}
-
-function isDeleting(object: KubeObjectData): boolean {
-  return textOf(metadataOf(object)?.deletionTimestamp) !== undefined;
 }
 
 function hasTopology(cluster: ClusterObject): boolean {

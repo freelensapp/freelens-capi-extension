@@ -47,7 +47,11 @@ const line = (text: string, children: readonly MessageLineView[] = []): MessageL
 
 const ROLLOUT: ControlPlaneRollout = {
   strategy: { type: "RollingUpdate", surge: { text: "max surge 1", tooltip: ["what the surge does"] } },
-  after: undefined,
+  after: { date: undefined, count: undefined, asked: undefined, tooltip: ["what it rolls"], at: undefined },
+  restarting: {
+    state: "none",
+    object: { kind: "KubeadmControlPlane", namespace: "default", name: "cp", cluster: "some-cluster" },
+  },
   upToDate: { text: "3 of 3 Machines", tooltip: ["what holds a rollout"] },
   notUpToDate: { state: "read", rows: [] },
 };
@@ -59,8 +63,8 @@ const REMEDIATION: ControlPlaneRemediation = {
 };
 const CERTIFICATES: ControlPlaneCertificates = { threshold: { state: "none" }, members: { state: "read", rows: [] } };
 
-const rollout = (fields: Partial<ControlPlaneRollout> = {}, links = TEXT) =>
-  render(<RolloutView rollout={{ ...ROLLOUT, ...fields }} links={links} />);
+const rollout = (fields: Partial<ControlPlaneRollout> = {}, links = TEXT, gone = false) =>
+  render(<RolloutView rollout={{ ...ROLLOUT, ...fields }} links={links} gone={gone} />);
 const remediation = (fields: Partial<ControlPlaneRemediation> = {}, links = TEXT) =>
   render(<RemediationView remediation={{ ...REMEDIATION, ...fields }} links={links} />);
 const certificates = (fields: Partial<ControlPlaneCertificates> = {}, links = TEXT) =>
@@ -96,7 +100,8 @@ describe("Rollout (SPEC-0011, The details, 6; P12)", () => {
     rollout();
 
     expect(within(screen.getByTestId(id("section-rollout"))).getByText("Rollout").tagName).toBe("H6");
-    expect(labels()).toEqual(["Strategy", "Up to date"]);
+    expect(labels()).toEqual(["Strategy", "Rollout after", "Up to date"]);
+    expect(valueOf("rollout-after")).toBe("not set");
     expect(valueOf("rollout-strategy")).toBe("RollingUpdate, max surge 1");
     expect(tooltipOf("rollout-strategy")).toEqual(["what the surge does"]);
     expect(valueOf("rollout-up-to-date")).toBe("3 of 3 Machines");
@@ -114,11 +119,28 @@ describe("Rollout (SPEC-0011, The details, 6; P12)", () => {
     ["ahead", false, 1000, ""],
     ["passed", true, -1000, ", passed"],
   ])("shows spec.rollout.after %s, with what it rolls in its tooltip", (_name, passed, offset, end) => {
-    rollout({ after: { time: time(offset), passed, at: undefined } });
+    rollout({ after: { ...ROLLOUT.after, date: { time: time(offset), passed } } });
 
     expect(labels()).toEqual(["Strategy", "Rollout after", "Up to date"]);
     expect(valueOf("rollout-after")).toBe(`${time(offset).text}${end}`);
-    expect(tooltipOf("rollout-after")).toEqual([CONTROL_PLANE_DETAIL_WORDS.rolloutAfterNote]);
+    expect(tooltipOf("rollout-after")).toEqual(["what it rolls"]);
+  });
+
+  it("ends the row Rollout after in the button of the restart, off once the control plane is gone (SPEC-0020, P1, P4)", () => {
+    const restarting: ControlPlaneRollout["restarting"] = {
+      state: "off",
+      object: { kind: "KubeadmControlPlane", namespace: NAMESPACE, name: "some", cluster: undefined },
+      why: "some reason",
+      gone: false,
+    };
+    const button = () => within(screen.getByTestId(id("rollout-after"))).getByTestId("capi-restart-rollout");
+    const why = () => document.getElementById(button().getAttribute("aria-describedby") ?? "")?.textContent;
+
+    rollout({ restarting });
+    expect(why()).toBe("some reason");
+    cleanup();
+    rollout({ restarting }, TEXT, true);
+    expect(why()).toBe("The KubeadmControlPlane is not there any more.");
   });
 
   it("shows each member that is not up to date with its mark and the message of its UpToDate, nested, in the order given", () => {
@@ -136,7 +158,7 @@ describe("Rollout (SPEC-0011, The details, 6; P12)", () => {
       },
     });
 
-    expect(labels()).toEqual(["Strategy", "Up to date", "Not up to date"]);
+    expect(labels()).toEqual(["Strategy", "Rollout after", "Up to date", "Not up to date"]);
 
     const members = screen.getAllByTestId(id("not-up-to-date-member"));
 

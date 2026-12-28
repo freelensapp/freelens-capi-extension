@@ -669,9 +669,21 @@ variable (SPEC-0006, P4, P16).
   that the controller wrote on the current MachineSet, left out where there is
   none, whose tooltip says that it is no ceiling of the Machines; under
   `OnDelete` with "A Machine is replaced only once it is deleted.". The view
-  resolves no percentage. The instant of `spec.rollout.after` has "passed" after
-  it once it is not ahead; the row "Rollouts" reads "paused by spec.paused"
-  while `spec.paused` is true, also with no rollout pending (SPEC-0009, P9).
+  resolves no percentage; the confirmation of a restart does ("Actions"). The row
+  "Rollout after" is always there, and is the same for a KubeadmControlPlane: "not
+  set" with no date, else the instant of `spec.rollout.after`, followed, once it
+  has passed, by "passed: 2 of 3 Machines created since", or by "passed" alone
+  while the Machines load or could not be read. The count leaves out the Machines
+  that are being deleted, and "of 3" is `spec.replicas`, left out when it is not
+  set. It counts what was created, which can still be starting, and says of no
+  rollout that it is over. While the topology of the Cluster sets another date
+  than the object has, a line more says "The topology of its Cluster asks for
+  <instant>, which this MachineDeployment does not have yet.". The tooltip is "The
+  Machines created before this instant are replaced once it has passed.", and
+  under `OnDelete` also "Each is replaced only once it is deleted.". The row ends
+  with the button "Restart rollout" ("Actions"; SPEC-0020, P1, P7). The row
+  "Rollouts" reads "paused by spec.paused" while `spec.paused` is true, also with
+  no rollout pending (SPEC-0009, P9).
 - The table of the MachineSets of a MachineDeployment, in its section Rollout,
   gives each its revision with Current or Old, in the words of the column
   Revision of the list of the MachineSets, above, and in its tooltip at which
@@ -1063,9 +1075,9 @@ variable (SPEC-0006, P4, P16).
   written, or N/A with "not set", and "max surge <n>", as written, or N/A in the
   same way, with "With 1 the control plane creates a Machine before it deletes
   one, up to one above the desired. With 0 it deletes one first."; "Rollout
-  after", hidden when unset, the instant of `spec.rollout.after`, followed by
-  "passed" once it is in the past, with "The Machines created before this
-  instant are rolled once it has passed."; "Up to date", "<n> of <m> Machines",
+  after", always there, with the words, the count and the button of the same row
+  of a MachineDeployment, above (SPEC-0020, P1, P7); "Up to date", "<n> of <m>
+  Machines",
   with N/A in the place of a number that is missing, "not written yet" in the
   tooltip for <n> and "not set" for <m>, and "What holds a rollout is in the
   messages of Scaling up and of Scaling down, which the section Status shows
@@ -3201,9 +3213,10 @@ An action writes to the management cluster, after a confirmation that lists what
 it writes. The rules are G1 to G12 of
 [SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md), and bind the actions
 of every later spec. The first are "Scale", for a MachineDeployment, a
-MachineSet and a MachinePool, and "Pause" and "Resume", for a Cluster. What
-follows is what the confirmation takes, and a part, a state or a box that an
-action does not give is not there.
+MachineSet and a MachinePool, "Restart rollout", for a MachineDeployment and a
+KubeadmControlPlane ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and
+"Pause" and "Resume", for a Cluster. What follows is what the confirmation takes,
+and a part, a state or a box that an action does not give is not there.
 
 - **Where an action is** (G11): at the field that it writes, in the details of
   the object, as a button of the extension; an action on the object as a whole is
@@ -3271,20 +3284,22 @@ action does not give is not there.
   outside close the dialog and leave the drawer open, also while the request is
   on its way, which goes on. As it closes, the button that opened it has the
   focus again.
-- **The button of an action**, as "Scale" is (SPEC-0018, P2, P4), ends the row of
-  the field that it writes, after its value and who sets it: for "Scale" the row
-  Desired of the section Replicas, in the drawer of the page, in the panel of the
-  details of Freelens and in the node of the tree. It has a frame, which tells it
-  from the text buttons beside it that only open something, and its accessible
-  name says the kind and the object, "Scale MachineDeployment md-md-0-x7k2p". It
-  has three states:
+- **The button of an action beside a field**, as "Scale" and "Restart rollout" are
+  (SPEC-0018, P2, P4; SPEC-0020, P1, P4), ends the row of the field that it
+  writes, after its value and who sets it, in the drawer of the page, in the panel
+  of the details of Freelens and in the node of the tree: for "Scale" the row
+  Desired of the section Replicas, for "Restart rollout" the row Rollout after of
+  the section Rollout. It has a frame, which tells it from the text buttons beside
+  it that only open something. Its accessible name begins with the words that it
+  shows and says the kind and the object, "Scale MachineDeployment md-md-0-x7k2p".
+  It has three states:
   - **on**, when the object is what is written;
   - **off**, when nothing can be written from there now, as while the object is
     being deleted or its Cluster was not read: it keeps its place and its stop of
     Tab, with `aria-disabled`, its frame is dashed, and its reason is its tooltip,
     on hover and on focus, and its description for a screen reader, as "Its
     MachineDeployment sets this number back. Scale the MachineDeployment.";
-  - **not there**, when the topology of the Cluster sets the number: the row says
+  - **not there**, when the topology of the Cluster sets the value: the row says
     so already, and its link opens the Cluster.
 - **The form of a number** (SPEC-0018, P5) is one field, focused and selected as
   it opens, which starts at the number of now, with "3 now" beside it, or empty,
@@ -3300,6 +3315,22 @@ action does not give is not there.
   wrote." and the second closes, also while the request is on its way. A change
   between the two starts again from the first, and an Escape that closes a menu
   of the form does not count; one on a Select whose menu is closed does.
+- **The confirmation of a restart** (SPEC-0020, P5, P6) has no form: the focus
+  starts on Cancel, or in the field of the name, and a reason that turns the
+  button off is said in the line over the buttons. The new date is "now" in the
+  line of the write. "What happens then" says how many Machines are replaced, how
+  many can be more or fewer meanwhile, the drain, a rollout that is on, a date that
+  has passed with Machines from before it, and an upgrade or a control plane that
+  holds the new ones. The part on who else writes
+  is "Who else writes this date". The name is typed when for a while no Machine of
+  the MachineDeployment may be available, and for a control plane of one member.
+- **The date of a restart** is that of the API server at the click, by the `Date`
+  of its last answer under 500 to a request of the confirmation (SPEC-0020, P3). While no
+  answer gave one, the confirmation says that the date is written "by the clock of
+  this computer, since the cluster gave no time: if that clock is wrong, the
+  restart can start minutes late, or spare the newest Machines".
+- **A date in a sentence** of the extension is drawn in the time of the host, as
+  in a row, also in a notification; the message of the API server stays as it came.
 
 The words of "Scale" are those of `SCALE_WORDS` in `src/common/views/words.ts`,
 below with the numbers and the names of an example. "Machines" is "replicas" for a
@@ -3396,6 +3427,40 @@ own way:
   not say whether the Cluster default/demo is there now. Send again to look once
   more." The errors of a refusal go to their fields, and the lines of the state
   are those that no field shows.
+
+### Restarting a rollout
+
+The rules are P1 to P8 of [SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md).
+Every word is in `RESTART_WORDS` of `src/common/views/words.ts`. A
+KubeadmControlPlaneTemplate has no such button.
+
+A restart, which writes the date of now, has words of its own in two of these
+states (SPEC-0020, P8). "Changed" reads "This date changed while you were here: it
+is now <instant>, so a restart may be on already.", or "This date changed while
+you were here: it is not set any more.", and its button is "Go on", which takes
+that date as the one shown and draws the lines again. "Not known" says "and the
+date is still the one shown" in the place of "and the object still has 3". Each
+date that the confirmation sent and whose end it could not tell is remembered while
+it is open: when the object has one of them the restart is accepted, late, and not
+"Changed".
+
+Restart rollout is off for the first of these that holds. When one begins while the
+confirmation is open, its words turn the confirming button off; so does a topology
+that begins to set the date, with "The topology of its Cluster sets this date now,
+and would put it back.", though the button of the row is then no longer there.
+
+| When                                                        | Its words                                                                                                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The details still show an object that is gone               | "The MachineDeployment is not there any more."                                                                                                                           |
+| The object or its Cluster is being deleted                  | "It is being deleted."                                                                                                                                                   |
+| Its Cluster is loading                                      | "Its Cluster is still loading."                                                                                                                                          |
+| Its Cluster was not read                                    | "Its Cluster was not read, so who sets this date is not known."                                                                                                          |
+| The topology has no entry for it                            | "The topology of its Cluster has no entry for it."                                                                                                                       |
+| The class sets the date of a control plane                  | "The class of its Cluster sets this date, and would put it back. Set controlPlane.rollout.after once in the topology of the Cluster, and it can be restarted from here." |
+| The status model says that it is paused                     | "It is paused, by itself or with its Cluster. End the pause first: a restart asked now would start by itself then."                                                      |
+| `spec.paused` of a MachineDeployment is true                | "Its rollouts are paused. Resume them first: a restart asked now would start by itself then."                                                                            |
+| The date is ahead                                           | "A rollout is already set to start at <instant>."                                                                                                                        |
+| `spec.replicas` is 0, or no Machine but those being deleted | "There is no Machine to replace."                                                                                                                                        |
 
 ### Pausing and resuming a Cluster
 

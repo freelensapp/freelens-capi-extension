@@ -16,9 +16,11 @@ import {
   outcomeWordsOf,
   questionOf,
   quietRefusalOf,
+  SERVER_NOW,
   shownOf,
   writeLineOf,
 } from "../../common/views/write-requests";
+import { DatedText } from "../components/marks";
 import styles from "./action-dialog.module.scss";
 import {
   ACCEPTED_WITH_WARNING,
@@ -26,6 +28,7 @@ import {
   closeAction,
   confirmationOf,
   isReplaced,
+  isSentDate,
   lookedAgain,
   lostArrived,
   notSentWordsOf,
@@ -123,6 +126,13 @@ function questionKeyOf({ verb, target }: AccessQuestion): string {
 // The value that the store has of a write; a deletion and a create have none.
 const storedOf = fromOf;
 
+// The value that a write that was accepted leaves. The time of the API server is alone in its plan, so that nothing is
+// left to send after it.
+function valueAfter(request: WriteRequest): FieldValue {
+  if (request.verb !== "patch" && request.verb !== "annotate") return null;
+  return request.to === SERVER_NOW ? null : request.to;
+}
+
 function uidOf({ target }: WriteRequest): string {
   return "uid" in target ? target.uid : "";
 }
@@ -140,6 +150,8 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const [permissions, setPermissions] = useState<ByWrite<WritePermission>>(new Map());
   const [checked, setChecked] = useState<{ readonly key: string; readonly outcome: WriteOutcome }>();
   const [standing, setStanding] = useState<StandingOutcome>();
+  // The date of each write of `SERVER_NOW` that nobody could tell the end of: a second send makes another (SPEC-0020).
+  const [sentDates, setSentDates] = useState<ByWrite<readonly string[]>>(new Map());
   const [lost, setLost] = useState<LostWithPlan>();
   const [notSent, setNotSent] = useState(false);
   const [acknowledged, setAcknowledged] = useState<string>();
@@ -190,6 +202,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     }),
     sending,
     standing,
+    sentDates,
     basis: basis === undefined ? undefined : { shown: basis, refuted: refuted === plan.basis },
     check:
       plan.check === undefined
@@ -272,7 +285,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const settle = (request: WriteRequest) => {
     const key = writeKeyOf(request);
     const now = known.writes.find((write) => writeKeyOf(write.request) === key)?.request ?? request;
-    const value = request.verb === "patch" || request.verb === "annotate" ? request.to : null;
+    const value = valueAfter(request);
 
     setShown((map) => withEntry(map, key, { uid: uidOf(request), value }));
     setAnswered((map) => withEntry(map, key, { value, stored: storedOf(now) }));
@@ -282,15 +295,18 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   // "Not known" ends when the store shows what was asked: the write had arrived. The effect sends nothing, and leaves a
   // send in flight its own end.
   const late = arrivedLate(known);
+  // The write that arrived: that of a date can have no outcome that stands any more, once a second one was sent.
+  const arrived =
+    standing?.request ?? known.writes.find(({ request, live }) => isSentDate(sentDates, request, live))?.request;
 
   useEffect(() => {
     if (!late || inFlight.current || !isOpen()) return;
     if (lost !== undefined && lostArrived(known)) end(lost.plan, lost.request, ARRIVED);
-    else if (standing === undefined) return;
-    else if (writesToSend(known.writes).some((request) => writeKeyOf(request) !== writeKeyOf(standing.request))) {
-      settle(standing.request);
+    else if (arrived === undefined) return;
+    else if (writesToSend(known.writes).some((request) => writeKeyOf(request) !== writeKeyOf(arrived))) {
+      settle(arrived);
       setStanding(undefined);
-    } else end(sentPlan.current ?? plan, standing.request, ARRIVED);
+    } else end(sentPlan.current ?? plan, arrived, ARRIVED);
   }, [late, sending]);
 
   // A check that finds the name of the lost create taken: it can be that one (SPEC-0024, "The requests").
@@ -345,6 +361,11 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           if (index < requests.length - 1) settle(request);
           continue;
         }
+        // The first of two sends arrived, and the second found it.
+        if (outcome.state === "changed" && isSentDate(sentDates, request, outcome.now)) {
+          end(confirmed, request, ARRIVED);
+          return;
+        }
         if (!isOpen()) {
           const before = sent.length === 0 ? undefined : `Written before it: ${sent.join(", ")}.`;
           const text = [...endWordsOf(action, confirmed, request, outcome), before]
@@ -352,6 +373,9 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
             .join(" ");
 
           if (outcome.state === "refused") Notifications.error(text);
+          // The date of the object, in the time of the host as in the dialog.
+          else if (outcome.state === "changed" && request.verb === "patch" && request.to === SERVER_NOW)
+            Notifications.info(<DatedText text={text} />);
           else Notifications.info(text);
         } else if (outcome.state === "changed" && confirmed.basis !== undefined) setRefuted(confirmed.basis);
         else if (outcome.state === "changed") {
@@ -362,7 +386,15 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           );
         } else if (request.verb === "create" && outcome.state === "unknown") {
           setLost({ request, outcome, plan: confirmed });
-        } else setStanding({ request, outcome });
+        } else {
+          setStanding({ request, outcome });
+          if (outcome.state === "unknown" && outcome.sent !== undefined) {
+            const key = writeKeyOf(request);
+            const { sent: date } = outcome;
+
+            setSentDates((map) => withEntry(map, key, [...(map.get(key) ?? []), date]));
+          }
+        }
         return;
       }
 
@@ -467,7 +499,11 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
                   <div key={writeKeyOf(request)} className={styles.write}>
                     <div>{line.request}</div>
                     {[line.field, ...(line.also ?? [])].map((field) =>
-                      field === undefined ? null : <div key={field}>{field}</div>,
+                      field === undefined ? null : (
+                        <div key={field}>
+                          <DatedText text={field} />
+                        </div>
+                      ),
                     )}
                   </div>
                 );
@@ -587,7 +623,7 @@ function StateWords({ state, inForm }: { state: ConfirmationState; inForm: boole
   return (
     <>
       <p>
-        {state.words}
+        <DatedText text={state.words} />
         {state.missing === undefined ? null : <MissingFields fields={state.missing} />}
       </p>
       {state.lines === undefined ? null : (

@@ -1547,8 +1547,14 @@ describe("the MachineDeployments and the MachineSets in the walk (SPEC-0009, Pul
       "capi-machine-set-machine-deployment-link",
       "capi-machine-sets-cluster-chip",
     ]);
-    // The box of the table of the Rollout, which a MachineSet does not have, is a stop of Tab too.
-    expect(idsOf("machine-deployment-details")).toEqual(["capi-machine-deployment-table-box", SCALE_BUTTON, ...events]);
+    // The box of the table of the Rollout and the button that restarts it, which a MachineSet does not have, are stops of
+    // Tab too (SPEC-0020, P1), beside the button that both have (SPEC-0018, P2).
+    expect(idsOf("machine-deployment-details")).toEqual([
+      "capi-machine-deployment-table-box",
+      SCALE_BUTTON,
+      "capi-restart-rollout",
+      ...events,
+    ]);
     expect(idsOf("machine-set-details")).toEqual([SCALE_BUTTON, ...events]);
     for (const place of ["machine-deployment-details", "machine-set-details"] as const) {
       expect(controlsOf(place).startsWith("button[data-capi-opens], "), place).toBe(true);
@@ -1681,6 +1687,8 @@ describe("the control planes in the walk (SPEC-0011, The pass of SPEC-0007)", ()
     expect(details.startsWith("button[data-capi-opens], ")).toBe(true);
     expect(idsOf(details)).toEqual([
       "capi-control-plane-members-box",
+      // The button of the row Rollout after (SPEC-0020, P1).
+      "capi-restart-rollout",
       // Those of its events, which `events-section.tsx` writes, as in the details of every object (SPEC-0017, P4).
       "capi-events-newest-warning",
       "capi-events-more",

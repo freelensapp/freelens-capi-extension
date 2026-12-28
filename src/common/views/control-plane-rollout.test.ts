@@ -115,7 +115,12 @@ function sectionsOf(
 
   return {
     members,
-    rollout: rolloutSection(row, members, CAPTURE),
+    rollout: rolloutSection(row, members, {
+      now: CAPTURE,
+      ahead: 0,
+      cluster: row.cluster.state === "named" ? { object: row.cluster.object } : "not-found",
+      clusterStatus: undefined,
+    }),
     remediation: remediationSection(row, members),
     certificates: memberCertificatesSection(row, members, CAPTURE),
   };
@@ -244,19 +249,44 @@ describe("Rollout (The details, 6; P12)", () => {
     }
   });
 
-  it("shows the instant of rollout.after, passed from that instant on, and nothing while unset", () => {
+  it("holds the instant of rollout.after, passed from that instant on, with the members created since, and no date while unset (SPEC-0020, P7)", () => {
     const after = (value: unknown) =>
       of("healthy", (controlPlane) => {
         controlPlane.spec.rollout.after = value;
       }).rollout.after;
     const written = (offset: number) => ({ state: "written", text: timeAt(offset) });
 
-    expect(of("healthy").rollout.after).toBeUndefined();
-    expect(of(REMEDIATING).rollout.after).toEqual({ time: written(-600 * SECOND), passed: true, at: undefined });
-    expect(after(timeAt(SECOND))).toEqual({ time: written(SECOND), passed: false, at: CAPTURE + SECOND });
-    expect(after(timeAt(0))).toEqual({ time: written(0), passed: true, at: undefined });
+    expect(of("healthy").rollout.after).toMatchObject({ date: undefined, count: undefined, at: undefined });
+    expect(of(REMEDIATING).rollout.after).toMatchObject({
+      date: { time: written(-600 * SECOND), passed: true },
+      count: "1 of 3 Machines created since",
+      at: undefined,
+    });
+    expect(after(timeAt(SECOND))).toMatchObject({
+      date: { time: written(SECOND), passed: false },
+      count: undefined,
+      at: CAPTURE + SECOND,
+    });
+    expect(after(timeAt(0))).toMatchObject({
+      date: { time: written(0), passed: true },
+      count: "0 of 1 Machine created since",
+      at: undefined,
+    });
     // Neither passed nor ahead: it is no time of the calendar.
-    expect(after("2025-02-30T00:00:00Z")).toEqual({ time: { state: "unavailable" }, passed: false, at: undefined });
+    expect(after("2025-02-30T00:00:00Z")).toMatchObject({
+      date: { time: { state: "unavailable" }, passed: false },
+      at: undefined,
+    });
+  });
+
+  it("offers the restart of its rollout, on the KubeadmControlPlane itself (SPEC-0020, P1, P2)", () => {
+    expect(of("healthy").rollout.restarting).toMatchObject({
+      state: "offered",
+      object: { kind: "KubeadmControlPlane", cluster: "freelens-capi-healthy" },
+      target: { group: "controlplane.cluster.x-k8s.io", resource: "kubeadmcontrolplanes" },
+      from: null,
+      facts: { machines: 1, made: 1, controlPlane: undefined },
+    });
   });
 
   it("counts the Machines up to date of those desired, N/A in the place of a number that is not written, with why", () => {
@@ -595,7 +625,16 @@ describe("the members that the view did not read (States, Restricted)", () => {
     const read = of(REMEDIATING);
 
     expect(members).toEqual(said);
-    expect(rollout).toEqual({ ...read.rollout, notUpToDate: said });
+    // No count is made of the Machines that were not read, and the restart says no number of them (SPEC-0020, P5, P7).
+    expect(rollout).toEqual({
+      ...read.rollout,
+      after: { ...read.rollout.after, count: undefined },
+      restarting: {
+        ...read.rollout.restarting,
+        facts: expect.objectContaining({ machines: undefined, made: undefined }),
+      },
+      notUpToDate: said,
+    });
     expect(remediation).toEqual({ ...read.remediation, pending: said });
     expect(certificates).toEqual({ ...read.certificates, members: said });
     expect(memberStatusesOf(members)).toEqual([]);
@@ -623,7 +662,7 @@ describe("fields of a wrong type", () => {
       delete machine.status.certificatesExpiryDate;
     });
 
-    expect(rollout).toMatchObject({ strategy: { type: undefined, surge: undefined }, after: undefined });
+    expect(rollout).toMatchObject({ strategy: { type: undefined, surge: undefined }, after: { date: undefined } });
     expect(rows(rollout.notUpToDate)).toEqual([]);
     expect(remediation).toMatchObject({
       maxRetry: "no bound",
@@ -647,7 +686,7 @@ describe("fields of a wrong type", () => {
 
     expect(sections.rollout).toMatchObject({
       strategy: { type: undefined, surge: undefined },
-      after: { time: { state: "unavailable" }, passed: false },
+      after: { date: { time: { state: "unavailable" }, passed: false } },
       upToDate: { text: "1 of N/A Machines" },
     });
     expect(sections.remediation).toMatchObject({

@@ -12,8 +12,12 @@
 // 1. the view scales it from 0 to 1, and the project makes its Machine: `kubectl` reads one replica, then one available,
 //    and the row Available of the view follows with no reload;
 // 2. the view scales it from 1 to 0, with its name typed, and the project deletes that Machine;
-// 3. nothing puts either number back: at the end of each, the whole spec is as it was but for the number asked for;
-// 4. the check of "Safety": every request of the frame that is no GET is one that a step names.
+// 3. nothing puts either number back: at the end of each, the whole spec is as it was but for the number asked for.
+//
+// Then, on the objects that the topology of `freelens-capi-md` owns, the restart of a rollout (SPEC-0020, "Tests", R1 and
+// R3, `actions-restart.ts`), followed to its end; and the pause and the resume of that Cluster (SPEC-0019, "Tests",
+// `pause-real-steps.ts`). The last case is the check of "Safety": every request of the frame that is no GET is one that a
+// step names.
 //
 // The end of the session, also when a step failed, deletes the two objects and waits until nothing of them is left; its
 // start deletes first what a run that was killed left.
@@ -36,10 +40,12 @@ import {
   SCALE_FIELD,
   untilState,
 } from "./actions-page";
+import { realRestartSteps } from "./actions-restart";
 import {
   appReady,
   connectApp,
   disconnectKindCluster,
+  holdRequest,
   installExtension,
   openKindCluster,
   recordRequests,
@@ -99,9 +105,9 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   // Every request that a step named, in the order of the steps.
   const named: NamedWrite[] = [];
 
-  function opened(): { session: AppSession; frame: Frame } {
-    if (!session || !frame) throw new Error("The cluster of the real project is not open");
-    return { session, frame };
+  function opened(): { session: AppSession; frame: Frame; recorder: ReturnType<typeof recordRequests> } {
+    if (!session || !frame || !recorder) throw new Error("The cluster of the real project is not open");
+    return { session, frame, recorder };
   }
 
   const versioned = (target: Pick<ScaledTarget, "kind">) => `${resourceOf(target)}.v1beta2.cluster.x-k8s.io`;
@@ -263,6 +269,13 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
     // Its two numbers, and what the view takes around them.
     2 * SCALED_MILLISECONDS + 60 * 1000,
   );
+
+  realRestartSteps(() => ({
+    ...opened(),
+    kubectl: real.kubectl,
+    hold: (request) => holdRequest(opened().session, opened().frame, request),
+    named: (writes) => void named.push(...writes),
+  }));
 
   pauseRealCases({
     opened,

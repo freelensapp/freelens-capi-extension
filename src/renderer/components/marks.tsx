@@ -12,6 +12,8 @@
 // of the cell has a tooltip of its own.
 
 import { Renderer } from "@freelensapp/extensions";
+import { Fragment } from "react";
+import { parseTime } from "../../common/parsers/time";
 import { CLUSTER_CLASS_WORDS } from "../../common/views/words";
 import styles from "./marks.module.scss";
 
@@ -35,6 +37,23 @@ export function Instant({ since }: { since: Time }) {
   ) : (
     <>N/A: the project wrote a time that is not valid</>
   );
+}
+
+const RFC_3339 = /(\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))/;
+
+// A sentence of the extension with every date that an object wrote in it, RFC 3339, in the time of the host, as `Instant`
+// draws one (SPEC-0020, "What the confirmation says"). Never the message of the API server, which stays as it came.
+export function DatedText({ text }: { text: string }) {
+  // The odd ones are what the pattern found. A date that is not in the calendar stays the text that it is.
+  return text.split(RFC_3339).map((part, index) => {
+    const time = index % 2 === 0 ? undefined : parseTime(part);
+
+    return time?.state === "accepted" ? (
+      <Instant key={index} since={{ state: "written", text: time.text }} />
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
+    );
+  });
 }
 
 // The time of a read of the providers that is not followed, after the cause Controller not available, in the
