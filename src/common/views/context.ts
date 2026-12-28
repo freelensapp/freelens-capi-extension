@@ -826,7 +826,7 @@ export function controlledMachinesOf(
 // control, each or how they are not given: with the MachineSets not read, no Machine of it is known, and neither is
 // given empty. The parts of a Cluster and the row of a MachineDeployment of its own list find them here, so that one
 // object has the same Machines in both (SPEC-0009, "What the view reads").
-function controlledSetsOf(
+export function controlledSetsOf(
   index: ContextIndex,
   deployment: KubeObjectData,
   namespace: string,

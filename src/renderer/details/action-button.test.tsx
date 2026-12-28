@@ -101,6 +101,23 @@ describe("the button of an action (SPEC-0018, P4)", () => {
     expect(openedAction()).toBeUndefined();
   });
 
+  it("does not even ask for its action while it is off", () => {
+    const actionOf = vi.fn();
+
+    render(
+      <ActionButton
+        label="Act"
+        testId="act"
+        button={{ name: "Act on md-0", off: "It is paused.", actionOf }}
+        value={VALUE}
+        isSame={() => true}
+      />,
+    );
+    press();
+    expect(actionOf).not.toHaveBeenCalled();
+    expect(openedAction()).toBeUndefined();
+  });
+
   it("shows why under the pointer and under the focus, with its dates in the time of the host", () => {
     show({ ...VALUE, off: "Set to start at 2026-12-28T15:20:31Z." });
     expect(screen.queryByRole("tooltip")).toBeNull();

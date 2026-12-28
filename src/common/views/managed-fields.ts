@@ -48,21 +48,25 @@ export function managersOf(object: KubeObjectData): readonly string[] | undefine
 
 // The fields whose writers are read, by their keys in `managedFields`: the closed list of the paths by which a name
 // leaves this module (SPEC-0011, P4). The number is that of a scaling (SPEC-0018, G3), the two forms of a pause are those
-// of SPEC-0019 ("The requests"), and the date is that of a restart (SPEC-0020, "The code").
+// of SPEC-0019 ("The requests"), the date is that of a restart (SPEC-0020, "The code"),
+// and the version is that of an upgrade (SPEC-0025, "Who else writes this version").
 export const MANAGED_FIELDS = {
   replicas: ["f:spec", "f:replicas"],
   paused: ["f:spec", "f:paused"],
   pausedAnnotation: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/paused"],
   rolloutAfter: ["f:spec", "f:rollout", "f:after"],
+  topologyVersion: ["f:spec", "f:topology", "f:version"],
 } as const;
 
 export type ManagedField = keyof typeof MANAGED_FIELDS;
 
-// The manager that wrote a field last, when the confirmation of an action names it (SPEC-0018, G3).
+// The manager that wrote a field last, when the confirmation of an action names it (SPEC-0018, G3). The time of an entry
+// has no fraction, and the API server lists what was applied before what was updated, so nothing tells which of two in
+// one second came last: the one that can write again is named then.
 export function lastManagerOf(object: KubeObjectData, field: ManagedField): string | undefined {
-  const [last] = managersOfField(object, field);
+  const entries = entriesOfField(object, field);
 
-  return last !== undefined && canWriteAgain(last) ? last : undefined;
+  return entries.find(({ manager, instant }) => instant === entries[0]?.instant && canWriteAgain(manager))?.manager;
 }
 
 // Whether a manager of that name holds a field, as `capi-topology` holds a date of the class (SPEC-0020, F7).
@@ -71,10 +75,22 @@ export function isManagedBy(object: KubeObjectData, field: ManagedField, manager
 }
 
 // The managers of every entry that holds a field, each once, the last that wrote it first. The keys are followed to the
-// field alone, and no word elsewhere in an entry counts. The last is the last by its time; an entry with no time, as that
-// of a write of the scale subresource, counts as older than any with one, and among entries of one time, or of none, the
-// last of the list comes first.
+// field alone, and no word elsewhere in an entry counts. The last is the last by its time, and among entries of one time,
+// or of none, the last of the list comes first. An entry with no time, as that of a write of the scale subresource,
+// counts as older than any with one, but for that of an apply, which is the last: the API server gives no time to an
+// apply that changed nothing, and a change of the value takes the field from the entry of whoever applied another.
 export function managersOfField(object: KubeObjectData, field: ManagedField): readonly string[] {
+  return [...new Set(entriesOfField(object, field).map(({ manager }) => manager))];
+}
+
+interface EntryOfField {
+  readonly manager: string;
+  /** In milliseconds; for an entry with no time after every other when it is of an apply, else before. */
+  readonly instant: number;
+}
+
+// The entries that hold a field, the last first, as `managersOfField` says.
+function entriesOfField(object: KubeObjectData, field: ManagedField): readonly EntryOfField[] {
   const entries = listOf(fieldsOf(object.metadata)?.managedFields).flatMap((item) => {
     const entry = fieldsOf(item);
     const manager = textOf(entry?.manager);
@@ -82,13 +98,14 @@ export function managersOfField(object: KubeObjectData, field: ManagedField): re
     if (!manager || !holdsField(entry?.fieldsV1, MANAGED_FIELDS[field])) return [];
 
     const time = parseTime(entry?.time);
+    const isApplied = time.state === "absent" && entry?.operation === "Apply";
+    const untimed = isApplied ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
 
-    return [{ manager, instant: time.state === "accepted" ? time.instant : Number.NEGATIVE_INFINITY }];
+    return [{ manager, instant: time.state === "accepted" ? time.instant : untimed }];
   });
-  // The sort keeps the order of what is equal, so the last of the list is made the first before it.
-  const last = entries.reverse().sort((one, other) => compareInstants(other.instant, one.instant));
 
-  return [...new Set(last.map(({ manager }) => manager))];
+  // The sort keeps the order of what is equal, so the last of the list is made the first before it.
+  return entries.reverse().sort((one, other) => compareInstants(other.instant, one.instant));
 }
 
 // The managers that wrote the spec of a Cluster, each once, in the order of the object, but for those that write no field

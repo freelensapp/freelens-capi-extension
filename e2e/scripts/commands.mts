@@ -137,7 +137,7 @@ import {
 import { isKamajiState, SET_STATES, statesOf } from "./sets.mts";
 import { changedFiles, fingerprints, kubeconfigFiles, preparePrivateFolder, stateFolder, takeLock } from "./state.mts";
 import { FIXTURE_STATES, fixtureReadme, PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK, readNamespace } from "./states.mts";
-import { takeUpgradeStep, UPGRADE_NAMESPACE, upgradeStepOf } from "./upgrade.mts";
+import { startUpgrade, takeUpgradeStep, UPGRADE_NAMESPACE, upgradeStepOf } from "./upgrade.mts";
 import { parseDocuments } from "./yaml.mts";
 import type { SpawnSyncReturns } from "node:child_process";
 
@@ -2191,6 +2191,39 @@ export async function openRealProject(): Promise<RealProjectSession> {
   });
 }
 
+// The workload cluster of `pnpm e2e:upgrade`, as the session of the actions on the real project makes and deletes it
+// (SPEC-0025, "With the real project").
+export interface UpgradeWorkload {
+  // The versions that it is made at and that it is upgraded to, from the pins.
+  readonly from: string;
+  readonly to: string;
+  // Makes it and waits until it is healthy, after the deletion of one that a run that was killed left.
+  start(): Promise<void>;
+  // Deletes it with its namespace, and waits until both are gone; nothing when there is none.
+  end(): Promise<void>;
+}
+
+// That workload cluster for a test that has the cluster of the real project open (`openRealProject`), whose lock and
+// whose checks of the machine hold for this too: the target and its providers are checked again, as before a capture.
+export async function openUpgradeWorkload(
+  open: () => Promise<RealProject> = checkedRealProject,
+  make: (project: RealProject) => Promise<void> = startUpgrade,
+  remove: (project: RealProject, namespace: string) => Promise<void> = removeCapture,
+): Promise<UpgradeWorkload> {
+  const project = await open();
+  const end = () => remove(project, UPGRADE_NAMESPACE);
+
+  return {
+    from: project.upgradeFromKubernetesVersion,
+    to: project.kubernetesVersion,
+    start: async () => {
+      await end();
+      await make(project);
+    },
+    end,
+  };
+}
+
 // Opens the cluster of the definitions for a test in Freelens that writes to it, as a command of the scripts opens
 // it, with the target checked before every request. It fails, holding nothing, when the cluster is not the one that
 // the scripts created.
@@ -2443,7 +2476,11 @@ export function ownNamespaceProblem(namespace: string): string | undefined {
 // (SPEC-0005, P22), to a namespace of their own on the cluster of the definitions, as `pnpm e2e:fixtures:up` applies a
 // state, with the target checked before every request, and returns the moment of the run, to which their times move.
 // It refuses, before any request, a namespace that `ownNamespaceProblem` refuses, and an object in another namespace.
-export function applyObjects(session: DefinitionsSession, namespace: string, objects: readonly KubeObject[]): string {
+export function applyObjects(
+  session: Pick<TierSession, "kubectl">,
+  namespace: string,
+  objects: readonly KubeObject[],
+): string {
   const problem = ownNamespaceProblem(namespace);
 
   ensure(problem === undefined, `${problem}: the objects of a session go to a namespace of their own`);
@@ -2452,7 +2489,7 @@ export function applyObjects(session: DefinitionsSession, namespace: string, obj
 
 // Removes what `applyObjects` applied: every finalizer of the objects of the namespace, then the namespace, waiting until
 // it is gone. It refuses, before any request, a namespace that `ownNamespaceProblem` refuses.
-export function removeObjects(session: DefinitionsSession, namespace: string): void {
+export function removeObjects(session: Pick<TierSession, "kubectl">, namespace: string): void {
   const problem = ownNamespaceProblem(namespace);
 
   ensure(problem === undefined, `${problem}: the objects of a session go to a namespace of their own`);

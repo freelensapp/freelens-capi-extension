@@ -24,6 +24,8 @@
 // their Nodes in the two workload clusters, and back (SPEC-0023, "Tests", R1 and R2, `node-visits-real.ts`). The last case
 // is the check of "Safety": every request of the frame that is no GET is one that a step names.
 //
+// Before 4 it runs the steps of the upgrade of a workload cluster of their own (`upgrade-real-steps.ts`; SPEC-0025).
+//
 // The end of the session, also when a step failed, deletes the two objects and waits until nothing of them is left; its
 // start deletes first what a run that was killed left.
 //
@@ -68,6 +70,7 @@ import {
 } from "./machine-deployments-page";
 import { nodeVisitRealCases } from "./node-visits-real";
 import { pauseRealCases } from "./pause-real-steps";
+import { realUpgradeSteps } from "./upgrade-real-steps";
 
 import type { Frame, Locator } from "playwright";
 
@@ -307,6 +310,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   kubeconfigRealSteps({ real, opened, named, namespace: NAMESPACE, name: MD });
 
   nodeVisitRealCases({ real, opened, named, use: (next) => (frame = next) });
+
+  realUpgradeSteps({ opened, project: real, named: (writes) => named.push(...writes) });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

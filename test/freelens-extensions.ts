@@ -1497,6 +1497,64 @@ function Checkbox(props: {
   );
 }
 
+// The choice of the host (freelens:packages/core/src/renderer/components/radio/radio.tsx, at v2.2.0): the label of the one
+// that is chosen is no stop of Tab, and an Enter or a Space on a label clicks it and goes no further. Its sheet gives the
+// input `display: none`, which no test here sees.
+interface StubRadioGroup {
+  value?: unknown;
+  disabled: boolean;
+  onSelect: (value: unknown) => void;
+}
+
+const RadioGroupContext = React.createContext<StubRadioGroup>({ disabled: false, onSelect: () => undefined });
+
+function RadioGroup(props: {
+  className?: string;
+  value?: unknown;
+  asButtons?: boolean;
+  disabled?: boolean;
+  // `never`, so that a form gives a function of its own type, as with the group of the host.
+  onChange: (value: never) => void;
+  children?: React.ReactNode;
+}) {
+  const { className, value, asButtons, disabled = false, onChange, children } = props;
+  const context = { value, disabled, onSelect: onChange as (value: unknown) => void };
+
+  return React.createElement(
+    "div",
+    { className: ["RadioGroup", asButtons ? "buttonsView" : "", className].filter(Boolean).join(" ") },
+    React.createElement(RadioGroupContext, { value: context }, children),
+  );
+}
+
+function Radio(props: { className?: string; label: React.ReactNode; value: unknown; disabled?: boolean }) {
+  const { className, label, value, disabled = false } = props;
+  const group = React.useContext(RadioGroupContext);
+  const checked = group.value === value;
+  const off = disabled || group.disabled;
+
+  return React.createElement(
+    "label",
+    {
+      className: ["Radio", className, checked ? "checked" : "", off ? "disabled" : ""].filter(Boolean).join(" "),
+      tabIndex: checked ? undefined : 0,
+      onKeyDown: (event: React.KeyboardEvent<HTMLLabelElement>) => {
+        if (event.key !== " " && event.key !== "Enter") return;
+        event.currentTarget.click();
+        event.preventDefault();
+      },
+    },
+    React.createElement("input", {
+      type: "radio",
+      checked,
+      disabled: off,
+      onChange: () => group.onSelect(value),
+    }),
+    React.createElement("i", { className: "tick" }),
+    label ? React.createElement("div", { className: "label" }, label) : null,
+  );
+}
+
 // The field of the host (freelens:packages/core/src/renderer/components/input/input.tsx, at v2.2.0): it gives the value
 // before the event, leaves the focus at an Enter unless `blurOnEnter` is false, and selects what it holds as it takes the
 // focus with `autoSelectOnFocus`.
@@ -1922,6 +1980,8 @@ export const Renderer = {
     NamespaceSelectFilter: vi.fn((props: { id: string }) =>
       React.createElement("div", { "data-testid": "host-namespace-filter", id: props.id }),
     ),
+    Radio,
+    RadioGroup,
     SearchInput,
     ReactiveDuration: (props: { timestamp?: string }) =>
       React.createElement("span", { "data-testid": "host-duration" }, props.timestamp),

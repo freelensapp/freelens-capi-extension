@@ -1,0 +1,129 @@
+// The form and the preview of the upgrade of a Cluster (SPEC-0025, "The confirmation"). Every color is a token of the
+// theme.
+
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+
+  // The words of the check of the host stand under its field: those of the form say it (P3).
+  :global(.input-info) {
+    display: none;
+  }
+}
+
+.field {
+  flex: none;
+  width: 12em;
+}
+
+// The host gives the input of a choice `display: none`, and takes the label of the one that is chosen out of the stops
+// of Tab. The input of that one is there again, unseen under the mark that the host draws, which has its focus: so each
+// choice is one stop, by its label or by its input. The classes make it win over the sheet of the host, whatever their
+// order.
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  :global(.Radio) {
+    position: relative;
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  }
+
+  :global(.Radio.checked) input[type="radio"] {
+    display: block;
+    position: absolute;
+    opacity: 0;
+
+    &:focus-visible ~ :global(.tick) {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+// The name of the group, for who does not see that of the row.
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25em 0.75em;
+  padding: 0.15em 0;
+}
+
+.off {
+  color: var(--textColorSecondary);
+}
+
+.hint {
+  margin: 0.25em 0 0;
+  color: var(--textColorSecondary);
+}
+
+.problem {
+  margin: 0.25em 0 0;
+  color: var(--colorError);
+}
+
+// With the numbers, which the sheet of the host takes from a list.
+.steps {
+  margin: 0 0 1em;
+
+  li {
+    margin-left: 1.5em;
+    list-style: decimal;
+  }
+}
+
+.noSteps {
+  margin: 0 0 1em;
+}
+
+// Under this width the box of the table scrolls sideways by itself. The columns wait for their own measure in the
+// running app.
+.parts {
+  min-width: 560px;
+
+  // The host breaks the words of a cell anywhere and centers its content (table-cell.scss, at v2.2.0).
+  :global(.TableCell) {
+    align-items: flex-start;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.TableCell).part {
+    flex: 3 1 11em;
+  }
+
+  :global(.TableCell).now {
+    flex: 0 0 6em;
+  }
+
+  :global(.TableCell).machines {
+    flex: 1 1 6em;
+  }
+
+  :global(.TableCell).happens {
+    flex: 4 1 13em;
+  }
+}
+
+.notKnown {
+  margin: 0.5em 0 0;
+}

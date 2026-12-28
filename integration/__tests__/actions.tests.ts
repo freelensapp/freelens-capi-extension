@@ -32,6 +32,8 @@
 
 //    is at `v1beta1`, and none is for a subresource `scale`.
 //
+// Before 6 it runs the steps of the upgrade of a Cluster, in a namespace of their own (`upgrade-steps.ts`; SPEC-0025).
+//
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
 // object back. D5 of each action, of an identity that may only read, is in `clusters-restricted.tests.ts`.
 //
@@ -118,6 +120,7 @@ import { nodeVisitCases } from "./node-visits";
 import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
+import { upgradeSteps } from "./upgrade-steps";
 
 import type { Frame, Locator } from "playwright";
 
@@ -902,6 +905,14 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   kubeconfigSteps({ cluster, opened, step, told });
 
   nodeVisitCases({ cluster, opened, step, use: (next) => (frame = next) });
+
+  upgradeSteps({
+    opened,
+    // A skipped session registers its cases too, with no cluster.
+    kubectl: (args, options) => cluster.kubectl(args, options),
+    namespace: ACTIONS_NAMESPACE,
+    named: (writes) => named.push(...writes),
+  });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {
     const { session, recorder } = opened();

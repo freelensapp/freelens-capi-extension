@@ -5371,6 +5371,15 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   the root of the tree, look at the section Access too. The walk presses no button of it: "Open" would leave the
   management cluster, and the confirmation at rest is the one of Scale, which the catalog has. The keyboard path of these
   three places judges the buttons of the section, each a stop of Tab also while it is off.
+- Amended by SPEC-0025, for P2 and P17: the confirmation of an upgrade is one more entry of the place of the actions, on
+  the cluster of the definitions. It opens the details of the Cluster of `healthy` over its list, presses Upgrade and
+  looks at the dialog at rest, with the field empty. It types nothing, never presses the confirming button, and closes
+  the dialog with Escape.
+- Amended by the same, for P11: the button Upgrade, on or off, is a stop of Tab that the extension gives, so
+  `keyboardControlsOf` names it for the three places that show the details of a Cluster.
+- Amended by the same, for P9, "No write": this dialog too asks the API server what the user may do as it opens, with the
+  one POST that the walk leaves out and counts. With no version typed it makes no dry run and asks nothing of the
+  control plane.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

@@ -1711,7 +1711,10 @@ variable (SPEC-0006, P4, P16).
   set; and "Pending hooks", "none" when no hook waits, which stand among the
   rows of the upgrade while one is on. A `TopologyReconciled` that is not True
   keeps its reason as written, in the tone of its weight, so that an upgrade in
-  flight does not read as a failure (SPEC-0012, P11).
+  flight does not read as a failure (SPEC-0012, P11). The row "Version asked"
+  ends with the button "Upgrade" ("Actions"). The section shows the plan of the
+  project and computes none: only the confirmation of an upgrade does, before
+  the project has one (SPEC-0025, P5).
 - A row of the parts of a topology says "not set by the topology" in the place
   of a number of replicas that the topology leaves unset, the control plane has
   N/A in the place of its class, with "The control plane of a topology names no
@@ -3434,6 +3437,76 @@ says the same words on its line of the state, with its button off:
 | The Cluster is being deleted            | "It is already being deleted."                                                                                                                   |
 | The status model says that it is paused | "This Cluster is paused: its deletion would wait, and start by itself when somebody resumes it. Resume it first, in the toolbar of its details." |
 | Its last refresh failed                 | "This Cluster could not be read again: whether it is paused or being deleted now is not known."                                                  |
+- **"Upgrade"** ([SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md), P1, P2)
+  ends the row Version asked of the section Topology of a Cluster, in the drawer
+  of the page, in the panel of the details of Freelens and at the root of the
+  tree. It looks and behaves as "Scale" does, and its accessible name is "Upgrade
+  Cluster md". It is on when a version can be asked; off, with the first reason
+  of its table below; and not there without a topology, while the Cluster is
+  being deleted, or once it is gone.
+- **The form of a version** (SPEC-0025, P3) has "v1.35.2 now" beside it. With a
+  list in the class it is a choice, a group named "Version" of the versions that
+  come after the present one, in the order of the list; one that is alone is
+  chosen already, and one with no plan is off, with "The class lists no version
+  of v1.36, and a control plane takes one minor at a time." or "The list of the
+  class gives no step to this version." beside it. Else it is
+  a text field, empty as it opens, which takes a version with or without its "v",
+  with a hint: "After v1.36.4, up to v1.37."; with an extension that makes the
+  plan, "After v1.36.4."; with a class not read, "After v1.36.4. Which versions
+  the ClusterClass allows is not known here." While the class is read, the line
+  over the buttons says "Reading the ClusterClass."
+- **What can hold an upgrade** (SPEC-0025, P8) is a list with the tone of a
+  warning, "Look at this first", under what is written. It refuses nothing. The
+  parts of which the same is said share a line, three names and "and 4 more", with
+  the verbs in the plural. Of a part that an annotation keeps back it says neither
+  its health nor `OnDelete`: it is not replaced.
+- **The plan of an upgrade** (SPEC-0025, P5, P6) stands under the title "The
+  plan, computed here from the objects of now": the steps as a numbered list,
+  "Control plane" before "Workers" at one version, each with its version; then a
+  table of the parts, in the order of the table Parts, with the columns "Part",
+  "Now", "Machines", the number with the names folded behind it, and "What
+  happens"; then one line of what is "Not known from here". With no steps the
+  title is "The plan" alone, since nothing was computed, and the reason is in
+  their place: "The class asks an extension for the steps: they are known once
+  the upgrade starts." or "The steps are not known: the ClusterClass could not
+  be read." It never says how long a step takes. The table scrolls sideways in a
+  box of its own.
+- **What happens to a part** (SPEC-0025, P6) is "Replaced at steps 1 and 2, one at
+  a time, each new one first" for a KubeadmControlPlane, "each old one first" with
+  `maxSurge` 0; "At steps 1 and 2. Its provider upgrades it in its own way." for
+  another control plane; "Replaced at step 3, max surge 1, max unavailable 0" for a
+  MachineDeployment, or "Waits for you to delete its Machines." under `OnDelete`;
+  "Its infrastructure provider replaces its machines." for a MachinePool; and
+  "Stays: its upgrade is deferred", or "Stays: its upgrade is held by md-0", for a
+  part that an annotation of the topology keeps back. A part with no object, or
+  not read, has "N/A" there, unless it is kept back.
+- **What an upgrade says then** (SPEC-0025, "The confirmation"). "What happens
+  then", each line only where it holds: "Each step waits for the one before.";
+  "The workers go one MachineDeployment at a time.", by the concurrency of the
+  Cluster and by the kinds that it has; "A Node is drained before its Machine
+  goes: what runs there moves to other Nodes, and a Pod that may not move can hold
+  the upgrade there."; "Until its turn a part gets no other change of the
+  topology, and a MachineDeployment makes no new Machine: one that is lost is not
+  replaced.", which ends at "topology" with no MachineDeployment; and "The control
+  plane has one Machine: while it is replaced the Cluster can be shown as not
+  available." Under "Who else writes this version": "another-tool wrote this version
+  last. Change it there too: otherwise it goes on asking for v1.35.2, which is
+  refused."
+  "What is not undone": "The version cannot go back to v1.35.2, not even before the
+  first Machine is replaced.", "If the control plane cannot reach v1.37.0 the
+  upgrade stops there, and no other version can be asked." and "A pause of the
+  Cluster stops the upgrade where it is, and takes nothing back." The notification
+  of a write that was accepted is "Asked for Kubernetes v1.37.0 for Cluster md.
+  The section Topology of its details shows how far it is.", and late "The cluster
+  has the version: v1.37.0 is asked for Cluster md." An open confirmation of a
+  Cluster that can no longer be upgraded at all says "The Cluster is not there any
+  more." or "This Cluster is being deleted."
+- **An upgrade asks for a tick and not for a name** (SPEC-0025, P9): what it
+  replaces comes back, but the version does not. The box, over the buttons, reads
+  "I know that this cannot be taken back.", is there once the form accepts a
+  version, and is cleared by a change of the version of now or asked, of a step or
+  of a line of "Look at this first". The confirming button reads "Upgrade to
+  v1.37.0", and "Upgrade" until the form accepts a version.
 
 One line over the buttons says the state, in a live region. When several hold,
 the first of the table is said, and the button is off while one of them turns it
@@ -3779,6 +3852,59 @@ For an Update, "The file of before is still there." stands in the place of
 "Nothing was kept." Where no confirmation is there to say an end, an error that
 stays until it is closed does: for "Open", which has none, for a confirmation
 that was closed meanwhile, and in the catalog.
+
+An upgrade says "version" where the table says "number": "This version changed
+while you were here: it was v1.35.2 and is now v1.36.4.", "Checking the version
+with the control plane. Nothing is written." and, after the why of "Not checked",
+"If it refuses v1.36.4, the upgrade does not start, and the version cannot go
+back." A check that cannot be made at all is not that state, but a line of "Look
+at this first". A reason that turns Upgrade off while its confirmation is open is
+said there with the same words, after "Changed" when the version changed too.
+
+Upgrade is off for the first of these that holds (SPEC-0025, P2):
+
+| When                                                                      | Its words                                                                                                                                                                         |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Cluster is paused, by its field or its annotation                     | "This Cluster is paused. It would take the version, start nothing, and could not go back to v1.36.4. Resume it first."                                                            |
+| The Cluster is Provisioning, and its control plane is not initialized yet | "The control plane is still being created."                                                                                                                                       |
+| Every part has the version, and the hook AfterClusterUpgrade is pending   | "Every part has v1.37.0, and the Cluster still waits for its hook AfterClusterUpgrade. Another version can be asked after it."                                                    |
+| An upgrade is on, in any other case                                       | "The upgrade to v1.37.0 is not finished. Another version can be asked once every part has this one." and, for each part that is kept back, "md-1 waits: its upgrade is deferred." |
+| An entry of the topology has a version of its own                         | "md-0 has a version of its own, which this release of Cluster API accepts and does not follow: the upgrade would take md-0 along."                                                |
+| The class was read, and is not there                                      | "Its ClusterClass is not there, and no version can be asked without it."                                                                                                          |
+| The class lists no later version                                          | "The class lists no version after v1.37.0."                                                                                                                                       |
+| The version of now is no semantic version                                 | "The version of now cannot be compared with another."                                                                                                                             |
+| The Cluster, its class or its parts are still loading                     | "Still reading its parts."                                                                                                                                                        |
+
+The text field refuses, under it and with the first of these that holds
+(SPEC-0025, P3):
+
+| Typed                                                                         | Its words                                                           |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Nothing, or no whole version                                                  | "Write the whole version, such as v1.37.0."                         |
+| The version of now                                                            | "It is the version of now."                                         |
+| One that comes before                                                         | "It comes before v1.36.4, and a version cannot go back."            |
+| Another build metadata alone, with a class not read                           | "Whether the class allows this is not known: it could not be read." |
+| More than one minor up, with a class that has neither a list nor an extension | "At most one minor at a time: up to v1.37."                         |
+
+A choice with nothing chosen says "Choose a version." as it opens, in the color of
+a hint, since nobody did anything wrong yet. The lines of "Look at this
+first", in their order (SPEC-0025, P8):
+
+| When                                                                   | Its words                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The control plane, a KubeadmControlPlane, is not Healthy               | "The control plane is Degraded. It replaces a Machine only while the others are well, so the upgrade can wait, or stop halfway."                                                                                                                                                                      |
+| It is not Healthy, and is no KubeadmControlPlane                       | "The control plane is Degraded: the upgrade can wait, or stop halfway."                                                                                                                                                                                                                               |
+| It is Rolling out, Scaling or Remediating                              | "The control plane is rolling out already: the upgrade adds to it."                                                                                                                                                                                                                                   |
+| A part of the workers is not Healthy                                   | "md-0 is Degraded: its replacement can stop, and what comes after it waits."                                                                                                                                                                                                                          |
+| A part is paused by itself                                             | "md-0 is paused: it replaces nothing until its pause ends."                                                                                                                                                                                                                                           |
+| `TopologyReconciled` is False, and weighs as a failure                 | "The topology of the Cluster is failing, as the row Reconciled says. The version would be taken, and nothing starts until that is solved."                                                                                                                                                            |
+| The topology has MachinePools, and the workload cluster is unreachable | "The workload cluster is not reached, and with MachinePools Cluster API refuses an upgrade then."                                                                                                                                                                                                     |
+| The class has an extension for the plan                                | "Nothing checks v1.37.0 before the write: the class asks its extension for the steps after it. If the extension or the control plane refuses, the upgrade does not go on, and the version cannot go back."                                                                                            |
+| The class, or the control plane, was not read                          | "Not checked with the control plane: the ClusterClass could not be read. If it refuses v1.37.0, the upgrade does not start, and the version cannot go back."                                                                                                                                          |
+| An annotation of the topology keeps a part back                        | "md-1 stays at v1.35.2: its upgrade is deferred. Until that annotation is removed the upgrade is not finished, no other version can be asked, and a Machine of it that is lost is not replaced." and, when the workers have a stop before the last step, "The control plane waits for it at v1.38.1." |
+| A MachineDeployment replaces its Machines under `OnDelete`             | "md-0 replaces a Machine only when you delete it. The upgrade is not finished before."                                                                                                                                                                                                                |
+| An annotation can hold the start                                       | "The annotation <key> can hold the start until somebody removes it."                                                                                                                                                                                                                                  |
+| An annotation turns off the checks on the version                      | "The annotation <key> turns off the checks of Cluster API on this version."                                                                                                                                                                                                                           |
 
 ## What the details never show
 

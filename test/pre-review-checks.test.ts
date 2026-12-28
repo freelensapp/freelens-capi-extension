@@ -1974,6 +1974,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const ACCESS = '[data-testid="capi-details-section-access"] button';
   // The button with the name of a Node, a stop of Tab wherever a Machine or a MachinePool can be drawn (SPEC-0023, P1).
   const NODE = '[data-testid="capi-node-door"]';
+  const UPGRADE = '[data-testid="capi-upgrade"]';
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
     // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
@@ -1981,6 +1982,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
     // The panel and a node of the tree can be of a kind with the button Scale, a stop of Tab on or off (SPEC-0018, P4).
     // The bin is in the toolbar of a Cluster, on its page and at the root of its tree: the panel of the host has none
     // (SPEC-0026, P1, P2).
+    // All three can be of a Cluster, whose button Upgrade is one too (SPEC-0025, P2).
     for (const place of ["cluster-details", "host-details", "node-details"] as const) {
       expect(controlsOf(place), place).toEqual([
         ...(place === "host-details" ? [] : [DELETE]),
@@ -2001,6 +2003,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         ...(place === "cluster-details" ? [] : [RESTART]),
         ...(place === "host-details" ? [] : [RESUME]),
         ...(place === "cluster-details" ? [] : [SCALE]),
+        UPGRADE,
         "button[data-capi-opens]",
       ]);
     }

@@ -1,6 +1,6 @@
 // The one module that writes to the cluster (SPEC-0018, G8): each write, dry run and question about a permission goes
 // through it, and it sends only what `ALLOWED_WRITES` holds. Beside them it reads the object of a write whose answer
-// did not say what came of it (G7), that of a create under its name (SPEC-0024), and nothing else.
+// did not say what came of it (G7), one ClusterClass by its name (SPEC-0025), and nothing else.
 // `src/renderer/read-only.test.ts` holds it to that.
 
 import { Renderer } from "@freelensapp/extensions";
@@ -45,6 +45,7 @@ import type {
   KubeconfigWrite,
   NewTarget,
   ObjectCreate,
+  ObjectRead,
   RefusalCause,
   WriteOutcome,
   WritePermission,
@@ -105,6 +106,16 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },
   { verb: "kubeconfig", group: "", resource: "secrets", act: "remove" },
   { verb: "kubeconfig", group: "", resource: "secrets", act: "open" },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/version" },
+  {
+    verb: "patch",
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    path: "/spec/version",
+    checkOnly: true,
+  },
+  // The control plane of another provider, under the limits of `isOnLine`: for its check alone.
+  { verb: "patch", group: "*", resource: "*", path: "/spec/version", checkOnly: true },
 ];
 
 // The client of the host has no limit of time of its own (H4).
@@ -269,6 +280,34 @@ async function answerOfMain(message: KubeconfigRequest | DroppedQuestion, second
   }
 }
 
+/**
+ * Reads one ClusterClass by its name, for the upgrade of a Cluster whose view did not read it (SPEC-0025, "The class"):
+ * one GET, answered within 5 seconds or `not-read`, with no watch. Its promise never rejects.
+ */
+export async function readClusterClass(
+  { namespace, name }: { readonly namespace: string; readonly name: string },
+  signal: AbortSignal,
+): Promise<ObjectRead> {
+  const target = {
+    group: "cluster.x-k8s.io",
+    version: "v1beta2",
+    resource: "clusterclasses",
+    kind: "ClusterClass",
+    namespace,
+    name,
+  };
+
+  try {
+    const object = await within(QUESTION_SECONDS, (limited) => readObject(target, limited), signal);
+
+    if (object === "none") return { state: "not-found" };
+    return object === "not-read" ? { state: "not-read" } : { state: "found", object };
+  } catch {
+    // It was stopped before it left.
+    return { state: "not-read" };
+  }
+}
+
 // The lines of the list that have the write, for each field that it changes.
 function assertAllowed(request: WriteRequest): readonly (readonly AllowedWrite[])[] {
   const { verb, target } = request;
@@ -278,8 +317,7 @@ function assertAllowed(request: WriteRequest): readonly (readonly AllowedWrite[]
     const lines = ALLOWED_WRITES.filter(
       (line) =>
         line.verb === verb &&
-        line.group === target.group &&
-        line.resource === target.resource &&
+        isOnLine(line, target) &&
         placeOf(line) === path &&
         (line.verb !== "patch" || line.to === undefined || (to !== undefined && line.to.includes(to))),
     );
@@ -303,6 +341,20 @@ function assertSound(request: WriteRequest): void {
 
 function wordsOf(request: WriteRequest): string {
   return `${request.verb} ${request.target.resource}.${request.target.group} ${placeOf(request)}`.trimEnd();
+}
+
+// Whether a line of the list is of the resource of a target. "*" stands for the control plane of another provider, whose
+// group nobody can list: one with a dot, neither the core group of the project nor that of its bootstrap, and none of
+// Kubernetes, `k8s.io` and `x-k8s.io`, but for those of the providers (SPEC-0018, "The modules"). That it is a control
+// plane is held by who takes it from the reference of the Cluster alone.
+function isOnLine(line: AllowedWrite, { group, resource }: Pick<WriteTarget, "group" | "resource">): boolean {
+  if (line.group !== "*") return line.group === group && line.resource === resource;
+  return (
+    group.includes(".") &&
+    group !== "cluster.x-k8s.io" &&
+    group !== "bootstrap.cluster.x-k8s.io" &&
+    (!/(^|[.-])k8s\.io$/.test(group) || group.endsWith(".cluster.x-k8s.io"))
+  );
 }
 
 // The field or the annotation of a write; none of one on the whole object.

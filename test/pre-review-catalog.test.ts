@@ -199,6 +199,7 @@ import {
   RUNTIME_EXTENSIONS_PAGE,
 } from "../integration/__tests__/runtime-extensions-page";
 import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
+import { UPGRADE_FIELD, UPGRADE_NOW } from "../integration/__tests__/upgrade-page";
 import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { namesShown } from "../src/common/views/machine-pool-details";
@@ -1608,12 +1609,18 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
   const session = readFileSync(join(repository, "integration/__tests__/pre-review.tests.ts"), "utf8");
   const address = "freelens-capi-without-topology/freelens-capi-without-topology-md-0";
   const cluster = "freelens-capi-without-topology/freelens-capi-without-topology";
+  const upgraded = "freelens-capi-healthy/freelens-capi-healthy";
 
-  it("is one of the MachineDeployment and one of the Cluster of without-topology, each opened from its details on the page of its kind, in the second lap", () => {
-    expect(actions.map(entryName)).toEqual(["action without-topology scale", "action without-topology deletion"]);
+  it("is one of the MachineDeployment and one of the Cluster of without-topology, and one of the Cluster of healthy, each opened from its details on the page of its kind, in the second lap", () => {
+    expect(actions.map(entryName)).toEqual([
+      "action without-topology scale",
+      "action without-topology deletion",
+      "action healthy upgrade",
+    ]);
     expect(actions.map(({ cluster, way }) => ({ cluster, way }))).toEqual([
       { cluster: "definitions", way: { page: "machine-deployments", details: address } },
       { cluster: "definitions", way: { page: "clusters", details: cluster } },
+      { cluster: "definitions", way: { page: "clusters", details: upgraded } },
     ]);
 
     const second = lapsOf(CATALOG.filter((entry) => entry.cluster === "definitions"))[1];
@@ -1622,16 +1629,17 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
     expect(actions.flatMap((entry) => entry.shots.map((shot) => shotName(entry, shot, 1280)))).toEqual([
       "action-without-topology-scale.png",
       "action-without-topology-deletion.png",
+      "action-healthy-upgrade.png",
     ]);
   });
 
-  it("is opened by the button Scale or by the bin alone, and nothing is typed or confirmed there", () => {
-    expect(actions.map((entry) => entry.steps)).toEqual([[{ scale: true }], [{ deletion: true }]]);
+  it("is opened by the button Scale, by the bin or by the button Upgrade alone, and nothing is typed or confirmed there", () => {
+    expect(actions.map((entry) => entry.steps)).toEqual([[{ scale: true }], [{ deletion: true }], [{ upgrade: true }]]);
     expect(
-      CATALOG.filter((entry) => entry.steps.some((step) => "scale" in step || "deletion" in step)).map(
-        (entry) => entry.place,
-      ),
-    ).toEqual(["action", "action"]);
+      CATALOG.filter((entry) =>
+        entry.steps.some((step) => ["scale", "deletion", "upgrade"].some((key) => key in step)),
+      ).map((entry) => entry.place),
+    ).toEqual(["action", "action", "action"]);
   });
 
   it("holds the title of the action, the field with the number of now, and the two buttons, by the test ids of the view", () => {
@@ -1653,6 +1661,28 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
     ]);
   });
 
+  it("holds the title of an upgrade, its field with the version of now, and the two buttons, by the test ids of the view (SPEC-0025)", () => {
+    expect(actions[2]?.parts).toEqual([
+      { text: `Upgrade Cluster ${upgraded.split("/")[1]}` },
+      { testId: UPGRADE_FIELD },
+      { testId: UPGRADE_NOW },
+      { testId: ACTION_CANCEL },
+      { testId: ACTION_CONFIRM },
+    ]);
+    // The class of that Cluster lists no version, so its form is a text field and not a list.
+    const classes = ofKind(fixtureSet("healthy"), "ClusterClass");
+
+    expect(classes.map(({ spec }) => (spec as { kubernetesVersions?: unknown }).kubernetesVersions)).toEqual([
+      undefined,
+    ]);
+  });
+
+  it("presses the button of the step in the drawer of the kind of its object", () => {
+    expect(walk).toContain('} else if ("scale" in step || "upgrade" in step) {');
+    expect(walk).toContain("frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).getByTestId(SCALE_BUTTON)");
+    expect(walk).toContain("frame.getByTestId(CLUSTER_DRAWER).getByTestId(UPGRADE_BUTTON)");
+  });
+
   it("is left with Escape, the details under it open, and its one question is counted by the number of times that it opened", () => {
     const bodyOf = (name: string) =>
       walk.slice(walk.indexOf(`function ${name}(`), walk.indexOf("\n}\n", walk.indexOf(`function ${name}(`)));
@@ -1663,7 +1693,7 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
     expect(bodyOf("leaveAction")).toContain("LIST_DRAWERS[entry.way.page]");
     expect(bodyOf("leaveAction")).toContain("(await frame.getByTestId(drawer).count()) !== 1");
 
-    // Each press is counted, and counted first: that of Scale, then that of the bin.
+    // Each press is counted, and counted first: that of Scale or of Upgrade, then that of the bin.
     const [, scale, deletion, ...others] = walk.split("confirmations += 1;\n");
 
     expect(others).toEqual([]);

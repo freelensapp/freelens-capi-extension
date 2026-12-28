@@ -368,7 +368,9 @@ export type Step =
   | { readonly scale: true }
   // The bin in the toolbar of the details of a Cluster, which opens the confirmation of its deletion (SPEC-0026, P1): the
   // walk types no name there and never confirms, and leaves with Escape too.
-  | { readonly deletion: true };
+  | { readonly deletion: true }
+  // The button Upgrade of the details of a Cluster, in the same way: no version is asked there (SPEC-0025, P2).
+  | { readonly upgrade: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -4527,6 +4529,29 @@ export const ACTION_ENTRIES: readonly Entry[] = [
     shots: [{ part: "deletion", widths: BASE_WIDTH }],
     judgment: [WORDS],
   },
+  // That of the button Upgrade in the details of the Cluster of `healthy` (SPEC-0025, "Changes to the approved
+  // specs"), whose class lists no version: its field is empty, with the version of now beside it.
+  {
+    view: CLUSTERS_PAGE,
+    place: "action",
+    state: "healthy",
+    cluster: "definitions",
+    way: { page: "clusters", details: clusterAddressOf("healthy") },
+    namespaces: "of-state",
+    steps: [{ upgrade: true }],
+    parts: [
+      { text: `Upgrade Cluster ${clusterAddressOf("healthy").split("/")[1]}` },
+      { testId: "capi-upgrade-version" },
+      { testId: "capi-upgrade-now" },
+      { testId: "capi-action-cancel" },
+      { testId: "capi-action-confirm" },
+    ],
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ part: "upgrade", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
 ];
 
 // Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the
@@ -4612,6 +4637,7 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // their details 3.2 for 7, the page of the IP addresses 17.2 for 4 and their details 23.0 for 5, and the page of the
 // runtime extensions 4.9 for 2 and their details 3.6 for 4. The confirmation of an action is not measured yet: it has
 // the seconds of the page of the MachineDeployments, which it opens, and three more for the details and the dialog.
+// They hold those of the page of the Clusters and of the details of one too, for the confirmation of an upgrade.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,

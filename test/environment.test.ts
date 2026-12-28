@@ -51,6 +51,7 @@ import {
   kamajiProvidersAgainstPins,
   namespaceReader,
   onceItSucceeds,
+  openUpgradeWorkload,
   ownNamespaceProblem,
   parseCommand,
   providerDeployments,
@@ -1756,6 +1757,48 @@ describe("what a session of the real tier makes once", () => {
     expect(await made()).toBe("clusterctl 2");
     expect(await made()).toBe("clusterctl 2");
     expect(calls).toBe(2);
+  });
+});
+
+describe("the workload cluster that the session of the actions upgrades (SPEC-0025, With the real project)", () => {
+  const project = { kubernetesVersion: "v1.37.0", upgradeFromKubernetesVersion: "v1.36.4" } as RealProject;
+
+  it("goes from the one version of the pins to the other, and is made after the deletion of one that is there", async () => {
+    const done: string[] = [];
+    const workload = await openUpgradeWorkload(
+      async () => project,
+      async (given) => {
+        done.push(`make ${given === project}`);
+      },
+      async (given, namespace) => {
+        done.push(`remove ${given === project} ${namespace}`);
+      },
+    );
+
+    expect({ from: workload.from, to: workload.to }).toEqual({ from: "v1.36.4", to: "v1.37.0" });
+    expect(done).toEqual([]);
+    await workload.start();
+    expect(done).toEqual(["remove true freelens-capi-upgrade", "make true"]);
+    await workload.end();
+    expect(done).toEqual(["remove true freelens-capi-upgrade", "make true", "remove true freelens-capi-upgrade"]);
+  });
+
+  it("is neither made nor deleted on a project that the checks refuse", async () => {
+    const done: string[] = [];
+    const note = async () => {
+      done.push("done");
+    };
+
+    await expect(
+      openUpgradeWorkload(
+        async () => {
+          throw new Error("not the cluster of the scripts");
+        },
+        note,
+        note,
+      ),
+    ).rejects.toThrow("not the cluster of the scripts");
+    expect(done).toEqual([]);
   });
 });
 

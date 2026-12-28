@@ -209,6 +209,17 @@ const LISTED_WRITES = [
   { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },
   { verb: "kubeconfig", group: "", resource: "secrets", act: "remove" },
   { verb: "kubeconfig", group: "", resource: "secrets", act: "open" },
+  // SPEC-0025, P4, P7: the version of a topology, and the check of its first step on the control plane, never sent.
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/version" },
+  {
+    verb: "patch",
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    path: "/spec/version",
+    checkOnly: true,
+  },
+  // The same check on the control plane of another provider.
+  { verb: "patch", group: "*", resource: "*", path: "/spec/version", checkOnly: true },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;
@@ -224,6 +235,7 @@ const DIALOG_MODULE = join("renderer", "writes", "action-dialog.tsx");
 const WRITES_EXPORTS = [
   ...["AllowedWrite", "ALLOWED_WRITES", "sendWrite", "lookFor", "checkWrite", "mayWrite", "mayDo"],
   ...["MainChannel", "kubeconfigWriteOf", "tellMain", "askDropped"],
+  "readClusterClass",
 ];
 const SENDERS = ["sendWrite", "lookFor", "checkWrite", "mayWrite"];
 const CALLED = [...SENDERS, "mayDo"];
@@ -371,7 +383,8 @@ function withoutNoWrites({ name, source }: Module): string {
 }
 
 // Who imports the module of the writes beside the confirmation, by the one line that each has: what speaks with main
-// alone, and nothing that sends to a cluster (SPEC-0022, P13, P15, H7).
+// alone (SPEC-0022, P13, P15, H7), and the one read of a ClusterClass, for the button of the upgrade (SPEC-0025, "The
+// class"). None sends a write to a cluster.
 const TO_MAIN: ReadonlyMap<string, string> = new Map([
   [CATALOG_MENU_MODULE, 'import { askDropped, kubeconfigWriteOf, tellMain } from "./writes/cluster-writes";'],
   [
@@ -379,6 +392,7 @@ const TO_MAIN: ReadonlyMap<string, string> = new Map([
     'import { kubeconfigWriteOf, tellMain } from "../writes/cluster-writes";',
   ],
   [join("renderer", "index.tsx"), 'import { MainChannel } from "./writes/cluster-writes";'],
+  [join("renderer", "details", "upgrade-button.tsx"), 'import { readClusterClass } from "../writes/cluster-writes";'],
 ]);
 
 function importsToMainAlone({ name, source }: Module): boolean {
@@ -1545,6 +1559,8 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     "export function kubeconfigWriteOf(message: KubeconfigRequest) {}",
     "export function tellMain(request: WriteRequest) {\n  assertAllowed(request);\n}",
     "export async function askDropped() {}",
+    "export async function readClusterClass(target: NewTarget) {",
+    "  return readObject(target);\n}",
   ].join("\n");
 
   it("may send what the list written here holds, and nothing else", () => {
@@ -1564,7 +1580,7 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     ).toEqual([SECRET_READ_MODULE, NODES_MODULE, WRITES_MODULE]);
   });
 
-  it("is imported by the confirmation, so that nothing is written before it (G4), and for what speaks with main alone by three more modules (SPEC-0022)", () => {
+  it("is imported by the confirmation, so that nothing is written before it (G4), for what speaks with main alone by three more modules (SPEC-0022), and for one read by the button of the upgrade (SPEC-0025)", () => {
     const importing = modules.filter((module) =>
       importsOf(module.source).some((name) => /\bcluster-writes\b/.test(name)),
     );

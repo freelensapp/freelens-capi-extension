@@ -100,6 +100,9 @@ on:
       - integration/__tests__/tree-expectations.ts
       - integration/__tests__/tree-outline.ts
       - integration/__tests__/tree-page.ts
+      - integration/__tests__/upgrade-objects.ts
+      - integration/__tests__/upgrade-page.ts
+      - integration/__tests__/upgrade-real-steps.ts
       - package.json
       - pnpm-lock.yaml
       - src/main/**

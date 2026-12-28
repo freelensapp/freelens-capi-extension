@@ -3810,3 +3810,11 @@ cluster to Freelens, opens it, reads its kubeconfig again, removes it, or saves 
 kubeconfig to a file. That the view never reads a Secret stays true of its frame:
 the main process reads the one Secret of the kubeconfig, after a confirmation
 (SPEC-0022, P1 to P3).
+
+Amended by SPEC-0025, for the details of a Cluster, P2 and P31. The row Version
+asked of the section Topology ends with the button Upgrade, in the drawer and in
+the panel (SPEC-0025, P1), so the details of a Cluster now hold an action. This
+view still reads a ClusterClass only in the namespaces that P2 and P31 give. The
+confirmation of an upgrade alone reads one that they leave out, or that could not
+be read: by its name, with one GET as it opens and no watch (SPEC-0025, "The
+class"). The row Class of the section keeps saying that the view did not read it.

@@ -4161,3 +4161,10 @@ healthy and rolling out, or unhealthy and provisioning.
     and for any other CORS stops the request, whatever that cluster would
     answer; `Renderer.K8s.getResource` in the frame, and `forCluster` in the
     main process, reach it. The read of SPEC-0023 is the former (its H2).
+- Corrected on 2026-12-28 by SPEC-0025, for R4.107, an inference that is now
+  measured on a real project at `v1.15.1`: a dry run of a patch of
+  `spec.topology.version` answers with the Cluster as it was, but for the new
+  version and `metadata.generation`. Its status is the old one, with no
+  `upgradePlan`, and a refusal of the webhook comes as in a real request. So such
+  a dry run says that the change is admitted, and shows none of its effects. The
+  gate ClusterTopology is on by default at `v1.15.1`, and off at `v1.14.4`.

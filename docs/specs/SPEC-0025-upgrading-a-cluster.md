@@ -576,5 +576,137 @@ delegation for milestone 3 and not by the maintainer:
   reaches it in Freelens is for this action to try: a unit test sees no sheet.
 - **A line that is a check alone** is marked `checkOnly` in `ALLOWED_WRITES`,
   and the module throws when it is asked to write it.
-- **Not here**: a guard that is a boolean or null, the read of one ClusterClass
-  by its name and the two lines of `ALLOWED_WRITES`, which come with the action.
+
+Measured on 2026-12-28 on a real project at `v1.15.1`, by hand and not from
+Freelens, with dry runs and with one upgrade from v1.36.1 to v1.37.0 of a control
+plane of one Machine and of one worker:
+
+- **The conditions are late.** `TopologyReconciled` was still True 14 seconds
+  after the write; the control plane had its version after 8, and the annotation
+  of the pending hook was there after 6. The rows of the upgrade, and Upgrade off,
+  rest on the versions that the parts ask, as "After the write" says.
+- **The plan in the status is short-lived**: that of the control plane was there
+  for 9 seconds, from 18 to 27 after the write, and that of the workers until
+  their turn, after almost 7 minutes (F14). It is no measure of progress.
+- **`Available` was False twice**, for 33 and for 21 seconds, while the only
+  Machine of the control plane was replaced (F16), with a message on the members
+  of etcd.
+- **The hook AfterClusterUpgrade is pending in every upgrade there**, where the
+  gate RuntimeSDK is on, with no extension registered for it. A third version is
+  refused by the words of that hook alone, "version cannot be changed when the
+  "AfterClusterUpgrade" hook is still blocking", and not by those of the parts
+  (F2). So the hook in a refusal does not say that somebody registered one.
+- **The refusals write the versions with no "v"**: "version cannot be decreased
+  from "1.36.1" to "1.36.0"". They are shown as they come (P11).
+- **A class whose list skips a minor is refused by its own webhook**
+  (`core/webhooks/admission/clusterclass.go:605-611`), so a choice that is off for
+  a missing minor is for a list that this webhook did not check.
+- **Not tried**: an upgrade of more than one step, the plan of an extension, an
+  upgrade with MachinePools, and one with the gate RuntimeSDK off.
+
+Decided while implementing the action, under the delegation for milestone 3 and
+not by the maintainer:
+
+- **Points 2 and 3 of "Pull requests" are one pull request**, so no class is left
+  for a while without its button.
+- **`upgradingOf` takes the parts and the index too**, beside the section and the
+  details: the Machines, the limits of a rollout and the annotations are not in
+  the section.
+- **"The control plane is still being created."** reads the activity Provisioning
+  of the Cluster, and only while its control plane is not initialized. The model
+  gives that activity also while a part that works has a new Machine, and the
+  webhook accepts an upgrade then (F2). That of the Cluster is there also when the
+  control plane has no name or no Machine yet.
+- **A Cluster never loses its topology** (`core/webhooks/admission/cluster.go:228-232`
+  of `v1.15.1`, "cannot be removed from an existing Cluster"), so an open
+  confirmation has no words for it. Of a Cluster that somebody deleted and made
+  again with the same name and no topology, the button leaves the view, and the
+  `test` of the uid refuses the request.
+- **A Cluster that is gone**, and that the open details still show, has no
+  button; an open confirmation reads "The Cluster is not there any more."
+- **A button that goes off keeps its request** in the open confirmation, so that a
+  version that somebody else changed reads "Changed" first, and then why the
+  button is off (D4).
+- **The one GET of the class** is made for every class that the view did not read
+  but one that it knows not to be there, a list that was refused included: a user
+  who may not list the classes may still read one.
+- **"This version changed while you were here"**: the word follows the field,
+  where SPEC-0018 says "number".
+- **Who wrote the version last** (G3) is, of two that wrote it within one second,
+  the one that can write it again. The time of an entry has no fraction, and the
+  API server lists what was applied before what was updated. An apply that
+  changes nothing leaves an entry with no time (seen on Kubernetes v1.37.0), as
+  that of a tool that adopts a Cluster: it counts as the last, since a change of
+  the version would have taken the field from its entry.
+- **The one version of a list** is chosen by itself also when the class arrives
+  after the dialog opened.
+- **A part that `hold-upgrade-sequence` keeps back** reads "its upgrade is held by
+  <entry>", where the tables have words for a deferral alone.
+- **The check on a control plane that is not a kubeadm one** goes through a line of
+  `ALLOWED_WRITES` for any group of a provider, marked as a check, under the limits
+  that SPEC-0018 sets for `/spec/replicas`, `x-k8s.io` among the groups that it
+  refuses, as the notes of that spec say.
+- **A control plane that is not Healthy and is no KubeadmControlPlane** reads "The
+  control plane is <health>: the upgrade can wait, or stop halfway." F10, on which
+  the row of "Look at this first" rests, is about kubeadm alone, and the control
+  plane of another provider may have no Machines.
+- **A choice with nothing chosen** says "Choose a version." as the form opens, as
+  a hint: with no text field there is no hint, and the button would be off with
+  no reason. The text field, which has one, says nothing before it is written in.
+- **With no steps the title is "The plan"**: P5 has one heading, which says who
+  computed the plan, and there nothing was computed.
+- **The pause** that turns the button off is the activity Paused of the model,
+  which reads the field and the annotation. "Still reading its parts." rests on the
+  row of the Cluster, which waits for every part and its Machines, and on the
+  class.
+- **Words that this spec does not give**: "The Cluster is not there any more.",
+  "Choose a version.", "The list of the class gives no step to this version.",
+  "At step 1." before what another control plane does, and the plural of a line
+  that several parts share.
+- **The health of a part** is written in a line as the model writes it,
+  "Degraded", and its activity in lower case, "rolling out".
+- **An `upgrade-concurrency`** that is no whole number of 1 or more counts as 1.
+- **The box of P9** is there only once a version is accepted: before that the form
+  already says what is missing.
+- **A part that is kept back** is not said to be unhealthy, nor to wait under
+  `OnDelete`, in "Look at this first": it is not replaced. Its pause is said.
+- **With the control plane not read**, the line of "Look at this first" names the
+  version of the first step, the one that the control plane would refuse.
+- **A part with no object, or not read,** has "N/A" under "What happens", unless it
+  is kept back: how it would be replaced is written in the object.
+- **A control plane that is paused** is named by its kind and its name, on a line
+  of its own, since its name can be that of an entry.
+- **The button is the last thing of its row**, after the versions that the class
+  allows when the section shows them.
+- **The keyboard in the choice.** The host draws no input for a choice, whose label
+  is the stop of Tab until it is chosen. The focus then goes to its input. A form
+  that waited for its class takes the focus as it arrives, unless the user went
+  elsewhere in the dialog.
+- **The folds of the preview** stay open while the version changes: the preview is
+  one component for the life of the confirmation.
+
+Decided for the sessions, in the same way:
+
+- **The steps on the definitions have a namespace of their own**,
+  `freelens-capi-actions-upgrade`, with the objects under their names of the files.
+- **The copy of `machine-pools` has a case of D2**, its plan and no more. That set
+  has no MachineDeployment: the line on the workers of the two kinds is of U2.
+- **D7 is whole in the restricted session**: the frame of the session `actions` is
+  that of an administrator, whom no role can deny the control plane.
+- **In D2 the version of another tool** is written with a server-side apply of the
+  same version: a patch that changes nothing leaves no name.
+- **R3 before R1 is a case of its own.** It ticks the box, since "ready" is then the
+  state of a check that was accepted, and leaves the confirmation.
+- **R1 does not ask to see "done" for the MachineDeployment**: the upgrade can end,
+  and the stages with it, between two looks.
+- **The steps on the real project delete a `freelens-capi-upgrade` that is there**
+  before they make their own, one of a review included (TESTING.md).
+- **The limits of the steps of the workflows** have room for the upgrade, though
+  no run had measured it when they were set. The sessions of the real tier have
+  150 minutes and their job 200: they took 1901 seconds on 2026-12-28, and R1 to
+  R3 can take 43.5 minutes at worst, 20 until the workload cluster is healthy, 2
+  for the hook of the upgrade, 16 for the upgrade, 3.5 for the plan that a hook
+  holds and 2 left to the deletion, on a project that has no
+  `freelens-capi-upgrade` yet, as in CI. The session `actions` has 1800 seconds:
+  it took 581 on the same day, before the eleven cases of the upgrade. The first
+  run of each says whether they hold (TESTING.md, "The workflows").

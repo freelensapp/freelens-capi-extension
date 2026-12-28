@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
 import { SERVER_NOW } from "../../common/views/write-requests";
-import { ALLOWED_WRITES, checkWrite, mayWrite, sendWrite } from "./cluster-writes";
+import { ALLOWED_WRITES, checkWrite, mayWrite, readClusterClass, sendWrite } from "./cluster-writes";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
 import type { DeleteRequest, FieldPatch } from "../../common/views/write-requests";
@@ -131,7 +131,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the deletions of a Cluster and of a Machine, and the four acts on a kubeconfig, alone", () => {
+  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, and the four acts on a kubeconfig, alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -157,6 +157,15 @@ describe("the closed list", () => {
       { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },
       { verb: "kubeconfig", group: "", resource: "secrets", act: "remove" },
       { verb: "kubeconfig", group: "", resource: "secrets", act: "open" },
+      { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/version" },
+      {
+        verb: "patch",
+        group: "controlplane.cluster.x-k8s.io",
+        resource: "kubeadmcontrolplanes",
+        path: "/spec/version",
+        checkOnly: true,
+      },
+      { verb: "patch", group: "*", resource: "*", path: "/spec/version", checkOnly: true },
     ]);
   });
 
@@ -767,5 +776,201 @@ describe("the date of a restart", () => {
     await frame.ask(machineDeployment);
     await frame.check(machineDeployment);
     expect(frame.dates()).toEqual(["2026-12-28T15:20:31Z"]);
+  });
+});
+
+// U4 of SPEC-0025.
+describe("the upgrade of a Cluster", () => {
+  const CLUSTER = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/clusters/md";
+  const upgrade: FieldPatch = {
+    verb: "patch",
+    target: {
+      group: "cluster.x-k8s.io",
+      version: "v1beta2",
+      resource: "clusters",
+      kind: "Cluster",
+      namespace: "default",
+      name: "md",
+      uid: "uid-md",
+    },
+    guards: [{ path: "/spec/paused", value: null }],
+    path: "/spec/topology/version",
+    label: "spec.topology.version",
+    from: "v1.35.2",
+    to: "v1.37.0",
+    noun: "version",
+  };
+  const clusterWith = (version: string): StubAnswer => ({
+    status: 200,
+    body: { kind: "Cluster", metadata: { name: "md", uid: "uid-md" }, spec: { topology: { version } } },
+  });
+
+  it.each([null, false])("is one PATCH of the version, with spec.paused tested as %s", async (paused) => {
+    answers(() => clusterWith("v1.37.0"));
+
+    await expect(sendWrite({ ...upgrade, guards: [{ path: "/spec/paused", value: paused }] })).resolves.toEqual({
+      state: "accepted",
+      late: false,
+    });
+    expect(host.requests).toEqual([
+      {
+        cluster: "frame-cluster",
+        method: "PATCH",
+        url: CLUSTER,
+        headers: { "content-type": "application/json-patch+json" },
+        body: [
+          { op: "test", path: "/metadata/uid", value: "uid-md" },
+          { op: "test", path: "/spec/paused", value: paused },
+          { op: "test", path: "/spec/topology/version", value: "v1.35.2" },
+          { op: "replace", path: "/spec/topology/version", value: "v1.37.0" },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    ["another version, which changed", "v1.36.4", { state: "changed", now: "v1.36.4" }],
+    ["the version asked, which arrived", "v1.37.0", { state: "accepted", late: true }],
+    ["the version of before, which was refused", "v1.35.2", { state: "refused", code: 422, message: GENERIC }],
+  ])("reads the Cluster once after a 422, and finds %s", async (_what, version, outcome) => {
+    answers(
+      () => failure(422, GENERIC),
+      () => clusterWith(version),
+    );
+
+    await expect(sendWrite(upgrade)).resolves.toEqual(outcome);
+    expect(sent()).toEqual([`PATCH ${CLUSTER}`, `GET ${CLUSTER}`]);
+  });
+
+  const controlPlane = (group: string, resource: string): FieldPatch => ({
+    ...upgrade,
+    target: { ...upgrade.target, group, resource, kind: "ControlPlane", name: "md-x", uid: "uid-md-x" },
+    guards: [],
+    path: "/spec/version",
+    label: "spec.version",
+    to: "v1.36.4",
+  });
+
+  it.each([
+    ["controlplane.cluster.x-k8s.io", "kubeadmcontrolplanes"],
+    ["controlplane.cluster.x-k8s.io", "otherplanes"],
+    ["planes.example.com", "hostedplanes"],
+  ])("checks the first step on a control plane of %s, %s, as a dry run", async (group, resource) => {
+    const request = controlPlane(group, resource);
+
+    answers(() => ({ status: 200, body: { metadata: { name: "md-x", uid: "uid-md-x" } } }));
+    await expect(checkWrite(request, new AbortController().signal)).resolves.toEqual({
+      state: "accepted",
+      late: false,
+    });
+    expect(host.requests).toEqual([
+      {
+        cluster: "frame-cluster",
+        method: "PATCH",
+        url: `/apis/${group}/v1beta2/namespaces/default/${resource}/md-x?dryRun=All`,
+        headers: { "content-type": "application/json-patch+json" },
+        body: [
+          { op: "test", path: "/metadata/uid", value: "uid-md-x" },
+          { op: "add", path: "/spec/version", value: "v1.36.4" },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    ["controlplane.cluster.x-k8s.io", "kubeadmcontrolplanes"],
+    ["planes.example.com", "hostedplanes"],
+  ])("never writes the version of a control plane of %s, whose line is a check alone", (group, resource) => {
+    expect(() => sendWrite(controlPlane(group, resource))).toThrow("Only a check in ALLOWED_WRITES");
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([
+    "",
+    "apps",
+    "cluster.x-k8s.io",
+    "bootstrap.cluster.x-k8s.io",
+    "gateway.networking.k8s.io",
+    "gateway.networking.x-k8s.io",
+  ])('takes no control plane of the group "%s"', (group) => {
+    expect(() => checkWrite(controlPlane(group, "planes"), new AbortController().signal)).toThrow(
+      "Not in ALLOWED_WRITES",
+    );
+    expect(sent()).toEqual([]);
+  });
+
+  it("takes no other field of the control plane of another provider", () => {
+    const other = { ...controlPlane("planes.example.com", "hostedplanes"), path: "/spec/paused" };
+
+    expect(() => checkWrite(other, new AbortController().signal)).toThrow("Not in ALLOWED_WRITES");
+  });
+});
+
+// "The class" of SPEC-0025.
+describe("the read of one ClusterClass", () => {
+  const CLASS = "/apis/cluster.x-k8s.io/v1beta2/namespaces/classes/clusterclasses/quick";
+  const read = (signal = new AbortController().signal) =>
+    readClusterClass({ namespace: "classes", name: "quick" }, signal);
+  const reads = (answer: () => StubAnswer | Promise<StubAnswer>) => answers(() => failure(500), answer);
+  const clusterClass = {
+    kind: "ClusterClass",
+    metadata: { name: "quick", namespace: "classes", uid: "uid-quick" },
+    spec: { kubernetesVersions: ["v1.36.4", "v1.37.0"] },
+  };
+
+  it("is one GET by its name, in the cluster of the frame, and gives the object", async () => {
+    reads(() => ({ status: 200, body: clusterClass }));
+
+    await expect(read()).resolves.toEqual({ state: "found", object: clusterClass });
+    expect(host.requests.map(({ cluster, method, url }) => ({ cluster, method, url }))).toEqual([
+      { cluster: "frame-cluster", method: "GET", url: CLASS },
+    ]);
+  });
+
+  it("is not found after a 404 alone", async () => {
+    reads(() => failure(404));
+
+    await expect(read()).resolves.toEqual({ state: "not-found" });
+    expect(sent()).toEqual([`GET ${CLASS}`]);
+  });
+
+  it.each([
+    ["a 403", () => failure(403)],
+    ["a 500", () => failure(500)],
+    ["an object with no uid", () => ({ status: 200, body: { ...clusterClass, metadata: { name: "quick" } } })],
+    ["a 200 that does not parse", () => ({ status: 200, body: "{" })],
+  ])("is not read after %s, and is not sent again", async (_after, answer) => {
+    reads(answer);
+
+    await expect(read()).resolves.toEqual({ state: "not-read" });
+    expect(sent()).toEqual([`GET ${CLASS}`]);
+  });
+
+  it("is not read after 5 seconds, and waits as long", async () => {
+    reads(noAnswer);
+
+    const settled = vi.fn();
+    const found = read().then((answer) => {
+      settled();
+      return answer;
+    });
+
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(found).resolves.toEqual({ state: "not-read" });
+  });
+
+  it("ends when it is stopped, and sends nothing when it was stopped before", async () => {
+    reads(noAnswer);
+
+    const stop = new AbortController();
+    const found = read(stop.signal);
+
+    stop.abort();
+    await expect(found).resolves.toEqual({ state: "not-read" });
+    expect(sent()).toEqual([`GET ${CLASS}`]);
+    await expect(read(AbortSignal.abort())).resolves.toEqual({ state: "not-read" });
+    expect(sent()).toEqual([`GET ${CLASS}`]);
   });
 });
