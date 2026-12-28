@@ -12,6 +12,7 @@ import {
   outcomeWordsOf,
   questionOf,
   quietRefusalOf,
+  SERVER_NOW,
   shownOf,
   valueWordsOf,
   warningsOf,
@@ -115,6 +116,15 @@ describe("the line of a write", () => {
     );
   });
 
+  it("says now for the time of the API server, and a date as the object has it (SPEC-0020)", () => {
+    const restart: FieldPatch = { ...inTopology, label: "spec.rollout.after", from: null, to: SERVER_NOW };
+
+    expect(writeLineOf(restart).field).toBe("spec.rollout.after: not set -> now");
+    expect(writeLineOf({ ...restart, from: "2026-12-20T10:00:00Z" }).field).toBe(
+      "spec.rollout.after: 2026-12-20T10:00:00Z -> now",
+    );
+  });
+
   it.each([
     [null, "not set"],
     [undefined, "not set"],
@@ -186,6 +196,47 @@ describe("the words of an outcome", () => {
     expect(outcomeWordsOf({ state: "unknown", message, read: false }, shown).words).toBe(
       "The cluster did not say whether it was written. The request may still arrive: look at the object before you send it again.",
     );
+  });
+
+  // SPEC-0020, P8 and "The code".
+  describe("of a date", () => {
+    const date: Parameters<typeof outcomeWordsOf>[1] = {
+      kind: "MachineDeployment",
+      from: "2026-12-20T10:00:00Z",
+      to: SERVER_NOW,
+    };
+
+    it("says the one of now, and what it can mean", () => {
+      expect(outcomeWordsOf({ state: "changed", now: "2026-12-28T15:20:31Z" }, date)).toEqual({
+        words: "This date changed while you were here: it is now 2026-12-28T15:20:31Z, so a restart may be on already.",
+      });
+    });
+
+    it.each([null, undefined])("says that it was taken away when it is %s", (now) => {
+      expect(outcomeWordsOf({ state: "changed", now }, date)).toEqual({
+        words: "This date changed while you were here: it is not set any more.",
+      });
+    });
+
+    it("says that it is still the one shown only when it was read, one that is not set too", () => {
+      const unknown = { state: "unknown", message: "", read: true, sent: "2026-12-28T15:20:31Z" } as const;
+      const still =
+        "The cluster did not say whether it was written, and the date is still the one shown. The request may still arrive: look at the object before you send it again.";
+
+      expect(outcomeWordsOf(unknown, date).words).toBe(still);
+      expect(outcomeWordsOf(unknown, { ...date, from: null }).words).toBe(still);
+      expect(outcomeWordsOf({ ...unknown, read: false }, date).words).toBe(
+        "The cluster did not say whether it was written. The request may still arrive: look at the object before you send it again.",
+      );
+    });
+
+    it("says the rest as of any write", () => {
+      expect(outcomeWordsOf({ state: "gone" }, date).words).toBe("The MachineDeployment is not there any more.");
+      expect(outcomeWordsOf({ state: "refused", code: 403, message: "no" }, date)).toEqual({
+        words: "The API server refused this. Nothing was written.",
+        message: "no",
+      });
+    });
   });
 });
 

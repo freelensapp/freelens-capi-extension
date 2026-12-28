@@ -6,9 +6,12 @@ import { observable, runInAction } from "mobx";
 import { StrictMode, useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
+import { SERVER_NOW } from "../../common/views/write-requests";
 import { ActionDialog } from "./action-dialog";
 import { closeAction, openAction, openedAction } from "./action-state";
 import { checkWrite, mayWrite, sendWrite } from "./cluster-writes";
+
+import type { ReactNode } from "react";
 
 import type { FieldPatch, WriteOutcome, WritePermission } from "../../common/views/write-requests";
 import type { Action, ActionFormProps, ActionPlan } from "./action-state";
@@ -1071,5 +1074,233 @@ describe("a plan with a basis (SPEC-0019, Changed)", () => {
     await set({ annotation: "true" });
     await act(async () => fireEvent.click(use() as HTMLElement));
     expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+  });
+});
+
+// U3 of SPEC-0020: an action with no form, whose value is the time of the API server.
+describe("a restart (SPEC-0020, P8)", () => {
+  const OLD = "2026-12-20T10:00:00Z";
+  const FIRST = "2026-12-28T15:20:31Z";
+  const SECOND = "2026-12-28T15:21:00Z";
+  const OTHER = "2026-12-28T15:19:00Z";
+  const LATE = { kind: "info", message: "The cluster has the date." };
+  // What the stores hold of the object, and what its view says of it.
+  const dated = observable({
+    after: OLD as string | null,
+    line: "A rollout is on.",
+    problem: undefined as string | undefined,
+  });
+
+  const RESTART: Action<undefined> = {
+    title: "Restart the rollout of MachineDeployment md-0",
+    object: { kind: "MachineDeployment", namespace: "default", name: "md-0", cluster: "md" },
+    initial: undefined,
+    plan: () => ({
+      problem: dated.problem,
+      writes: [
+        {
+          ...requestTo(0),
+          path: "/spec/rollout/after",
+          label: "spec.rollout.after",
+          from: dated.after,
+          to: SERVER_NOW,
+        },
+      ],
+      then: [dated.line],
+      others: ["kustomize wrote this date last, and can write it again."],
+      othersTitle: "Who else writes this date",
+      notUndone: [],
+      confirm: "Restart rollout",
+      accepted: "Asked to replace the 3 Machines.",
+      acceptedLate: "The cluster has the date.",
+    }),
+  };
+  const lost = (sent: string): WriteOutcome => ({ state: "unknown", message: "a 504", read: true, sent });
+  const change = (over: Partial<typeof dated>) => act(async () => runInAction(() => Object.assign(dated, over)));
+
+  async function openRestart(over: Partial<ActionPlan> = {}) {
+    render(<ActionDialog />);
+    await act(async () => openAction({ ...RESTART, plan: () => ({ ...RESTART.plan(undefined), ...over }) }, opener));
+  }
+
+  async function sendWith(outcome: WriteOutcome) {
+    vi.mocked(sendWrite).mockResolvedValueOnce(outcome);
+    await enter();
+  }
+
+  beforeEach(() => {
+    runInAction(() => Object.assign(dated, { after: OLD, line: "A rollout is on.", problem: undefined }));
+  });
+
+  it("opens with the focus on Cancel, or in the name when it is to type, and with its button on", async () => {
+    await openRestart();
+    expect(document.activeElement).toBe(cancel());
+    expect([stateName(), confirm().disabled, confirm().textContent]).toEqual(["ready", false, "Restart rollout"]);
+
+    await act(async () =>
+      openAction({ ...RESTART, plan: () => ({ ...RESTART.plan(undefined), typedName: "md-0" }) }, opener),
+    );
+    expect(document.activeElement).toBe(screen.getByTestId("capi-action-name"));
+    expect([stateName(), confirm().disabled]).toEqual(["name-to-type", true]);
+  });
+
+  it("lists the date shown in the time of the host, and says who else writes this date, which is no number", async () => {
+    await openRestart();
+    expect(dialog()?.textContent).toContain(`spec.rollout.after: ${OLD} -> now`);
+    expect([...(dialog()?.querySelectorAll("time") ?? [])].map(({ textContent }) => textContent)).toEqual([OLD]);
+    expect(dialog()?.textContent).toContain("Who else writes this datekustomize wrote this date last");
+    expect(dialog()?.textContent).not.toContain("this number");
+  });
+
+  it("says over the buttons why it can be sent no more, with no form that would", async () => {
+    await openRestart();
+    await change({ problem: `A rollout is already set to start at ${SECOND}.` });
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual([
+      "input-refused",
+      `A rollout is already set to start at ${SECOND}.`,
+      true,
+    ]);
+    expect(said().querySelector("time")?.textContent).toBe(SECOND);
+    expect(dialog()?.textContent).not.toContain("What is written");
+  });
+
+  it("stops at a date of somebody else, and goes on from it with the lines drawn again", async () => {
+    await openRestart();
+    await change({ after: OTHER, line: "A rollout is on, and has made 1 new Machine." });
+    expect(said().textContent).toBe(
+      `This date changed while you were here: it is now ${OTHER}, so a restart may be on already.`,
+    );
+    expect(said().querySelector("time")?.textContent).toBe(OTHER);
+    expect([confirm().disabled, screen.getByTestId("capi-action-use").textContent]).toEqual([true, "Go on"]);
+
+    fireEvent.click(screen.getByText("Go on"));
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+    expect(dialog()?.textContent).toContain(`spec.rollout.after: ${OTHER} -> now`);
+    expect(dialog()?.textContent).toContain("has made 1 new Machine.");
+    await enter();
+    expect(
+      vi.mocked(sendWrite).mock.calls.map(([sent]) => [(sent as FieldPatch).from, (sent as FieldPatch).to]),
+    ).toEqual([[OTHER, SERVER_NOW]]);
+  });
+
+  it("stops at a date that was taken away, and at one that the write found", async () => {
+    await openRestart();
+    await change({ after: null });
+    expect(said().textContent).toBe("This date changed while you were here: it is not set any more.");
+    fireEvent.click(screen.getByText("Go on"));
+    expect(dialog()?.textContent).toContain("spec.rollout.after: not set -> now");
+
+    await sendWith({ state: "changed", now: OTHER });
+    expect([stateName(), said().querySelector("time")?.textContent]).toEqual(["changed", OTHER]);
+    expect(host.notifications).toEqual([]);
+  });
+
+  it("tells after a close the date that the write found in the time of the host, and a message as it came", async () => {
+    async function toldAfterClose(outcome: WriteOutcome) {
+      const answer = deferred<WriteOutcome>();
+
+      host.notifications.length = 0;
+      vi.mocked(sendWrite).mockReturnValueOnce(answer.promise);
+      await openRestart();
+      await enter();
+      fireEvent.click(cancel());
+      await answer.resolve(outcome);
+      expect(host.notifications).toHaveLength(1);
+
+      const { container } = render(<>{host.notifications[0].message as ReactNode}</>);
+
+      return { text: container.textContent, date: container.querySelector("time")?.textContent };
+    }
+
+    expect(await toldAfterClose({ state: "changed", now: OTHER })).toEqual({
+      text: `Restart the rollout of MachineDeployment md-0: This date changed while you were here: it is now ${OTHER}, so a restart may be on already.`,
+      date: OTHER,
+    });
+    cleanup();
+    expect(await toldAfterClose({ state: "refused", code: 422, message: `no restart before ${SECOND}` })).toEqual({
+      text: `Restart the rollout of MachineDeployment md-0: The API server refused this. Nothing was written. no restart before ${SECOND}`,
+      date: undefined,
+    });
+  });
+
+  it("leaves the message of the API server as it came, with its dates", async () => {
+    await openRestart();
+    await sendWith({ state: "refused", code: 422, message: `no restart before ${SECOND}` });
+    expect(said().textContent).toContain(`no restart before ${SECOND}`);
+    expect(said().querySelector("time")).toBeNull();
+  });
+
+  it("ends when the date of a send that nobody could tell the end of arrives: accepted, late, once", async () => {
+    await openRestart();
+    await sendWith(lost(FIRST));
+    expect([stateName(), confirm().disabled]).toEqual(["not-known", false]);
+    expect(said().textContent).toContain("and the date is still the one shown.");
+    await change({ after: FIRST });
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([LATE]);
+    expect(sendWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes another date after it for one of somebody else", async () => {
+    await openRestart();
+    await sendWith(lost(FIRST));
+    await change({ after: OTHER });
+    expect(stateName()).toBe("changed");
+    expect(host.notifications).toEqual([]);
+  });
+
+  it("is accepted, late, when a second send finds the date of the first", async () => {
+    await openRestart();
+    await sendWith(lost(FIRST));
+    await sendWith({ state: "changed", now: FIRST });
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([LATE]);
+    expect(sendWrite).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the date of each send, and not that of the last alone", async () => {
+    await openRestart();
+    await sendWith(lost(FIRST));
+    await sendWith(lost(SECOND));
+    await change({ after: FIRST });
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([LATE]);
+  });
+
+  it("is accepted, late, when the first date arrives after a second send that was refused", async () => {
+    await openRestart();
+    await sendWith(lost(FIRST));
+    await sendWith({ state: "refused", code: 429, message: "" });
+    expect(stateName()).toBe("refused");
+    await change({ after: FIRST });
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([LATE]);
+  });
+
+  it.each([
+    ["with the dialog open", false],
+    ["with the dialog closed", true],
+  ])("tells the end once when the first date arrives while the second is in flight, %s", async (_what, closed) => {
+    const answer = deferred<WriteOutcome>();
+
+    await openRestart();
+    await sendWith(lost(FIRST));
+    vi.mocked(sendWrite).mockReturnValueOnce(answer.promise);
+    await enter();
+    await change({ after: FIRST });
+    expect([stateName(), host.notifications]).toEqual(["sending", []]);
+    if (closed) act(() => closeAction());
+    await answer.resolve({ state: "changed", now: FIRST });
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([LATE]);
+  });
+
+  it("forgets the dates with the dialog", async () => {
+    await openRestart();
+    await sendWith(lost(FIRST));
+    // The next action, with no close before it.
+    await act(async () => openAction(RESTART, opener));
+    await change({ after: FIRST });
+    expect(stateName()).toBe("changed");
   });
 });

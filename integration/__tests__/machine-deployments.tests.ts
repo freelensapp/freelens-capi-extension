@@ -90,6 +90,7 @@ import {
   EXPECTED_MACHINE_DEPLOYMENT_DETAILS,
   EXPECTED_MACHINE_SET_DETAILS,
   EXPECTED_ROLLOUT_REASONS,
+  EXPECTED_ROLLOUTS_AFTER,
   MACHINE_DEPLOYMENT_ROWS,
   MACHINE_SET_ROWS,
   STAND_ALONE,
@@ -845,18 +846,20 @@ describe.skipIf(definitions === undefined)("the pages of the MachineDeployments 
       const expected = EXPECTED_MACHINE_DEPLOYMENT_DETAILS.filter(({ state }) => state === ROLLOUT_STATES);
       const problems = await eachDetails(MACHINE_DEPLOYMENT_LIST, expected);
       const namespace = namespaceOf(ROLLOUT_STATES);
-      const rolloutAfter = "capi-machine-deployment-rollout-after";
+      // The words of the row, without the button that ends it.
+      const rolloutAfter = "capi-machine-deployment-rollout-after-value";
 
-      // The instant of the rollout is written in the time zone of the frame, so that only its end is compared, and a
-      // MachineDeployment that has none shows no row.
-      for (const object of setOf(ROLLOUT_STATES).filter(({ kind }) => kind === "MachineDeployment")) {
-        const { name } = object.metadata;
-        const { after } = (object as { spec?: { rollout?: { after?: string } } }).spec?.rollout ?? {};
+      // The instant of the rollout is written in the time zone of the frame, with a "Z" at its end where that is UTC, so
+      // that only what follows it is compared, and a MachineDeployment that has none says that it is not set (SPEC-0020,
+      // P1, P7).
+      for (const { name, ends } of EXPECTED_ROLLOUTS_AFTER) {
         const view = await detailsByAddress(MACHINE_DEPLOYMENT_LIST, namespace, name);
-        const shown = (await readValues(view, [rolloutAfter]))[rolloutAfter];
+        const shown = (await readValues(view, [rolloutAfter]))[rolloutAfter] ?? "";
 
-        if (after === undefined ? shown !== undefined : !shown?.endsWith(", passed")) {
-          problems.push(`${name}: its row Rollout after reads ${JSON.stringify(shown)}, its spec ${after ?? "none"}`);
+        if (
+          ends === "not set" ? shown !== ends : !/[\dZ]$/.test(shown.slice(0, -ends.length)) || !shown.endsWith(ends)
+        ) {
+          problems.push(`${name}: its row Rollout after reads ${JSON.stringify(shown)}, not "${ends}"`);
         }
       }
 

@@ -678,11 +678,11 @@ kubeconfig actions, which hand it only to the user who asked.
   are pure functions, `scalingOf` and `scalePlanOf` of
   `src/common/views/scaling.ts`, over the answers that the row Desired has
   already, so that the row and the action never disagree. The button and its form
-  are `ScaleButton` of `src/renderer/details/scale-button.tsx`, which
-  `ReplicasSectionView` draws in the row Desired of the three places that share
-  it, for the kinds that give it a `Scaling`. The mounted button hands the object
-  of each render to the open confirmation, which so follows the live value
-  (SPEC-0018, P1 to P5).
+  are `ScaleButton` of `src/renderer/details/scale-button.tsx`, over the
+  `ActionButton` that the restart has too, which `ReplicasSectionView` draws in the
+  row Desired of the three places that share it, for the kinds that give it a
+  `Scaling`. The mounted button hands the object of each render to the open
+  confirmation, which so follows the live value (SPEC-0018, P1 to P5).
 - **The pause of a Cluster.** What a view knows of it is one value, `PauseInput`
   of `src/common/views/pause.ts`: the Cluster, its objects, each with the result
   of the status model, and the kinds that are loading or could not be read.
@@ -704,6 +704,30 @@ kubeconfig actions, which hand it only to the user who asked.
   text, the `basis`: when it changes, the confirmation reads "Changed". One
   request can change two fields of an object, the second in `also`, and every
   `test` of it comes before every change (SPEC-0019, P1 to P6, "The requests").
+- **The restart of a rollout** (SPEC-0020) is an action on a MachineDeployment and
+  on a KubeadmControlPlane. Who sets the date, whether the object may be restarted,
+  what is written, what the confirmation says and what the row Rollout after
+  counts are pure functions of `src/common/views/restarting.ts`, over what the
+  view has read already: no read is added for them. What it has in common with
+  any action on an object with Machines, the target of the request, the deletion,
+  an activity of the status model and the words of the drain, is in
+  `src/common/views/action-facts.ts`. The row is `RolloutAfterItem` of
+  `src/renderer/details/rollout-after.tsx`, the same for both kinds, and its button
+  is `RestartButton` of `src/renderer/details/restart-button.tsx` over
+  `ActionButton` of `src/renderer/details/action-button.tsx`, the button of any
+  action beside a field: on, or off with its reason, and the confirmation that it
+  opens, which follows the object as the mounted button has it at each render.
+- **The clock of the API server.** A date written by a clock of the computer that
+  is ahead would hold a restart, and one that is behind would spare Machines. So
+  a plan writes `SERVER_NOW` of `src/common/views/write-requests.ts` and no date,
+  and `sendWrite` turns it into one once, at the click, for the request and for
+  the read after it.
+  `src/renderer/writes/server-clock.ts` keeps by how much the `Date` header of the
+  last answer to `cluster-writes.ts` differs from the clock of the computer, those
+  of 500 and above left out, which the proxy of Freelens can give by itself; the
+  question about the permission, sent as the confirmation opens, brings the first.
+  The row and the button compare a date with now by the same difference
+  (SPEC-0020, P3, "The clock").
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. What the tree says

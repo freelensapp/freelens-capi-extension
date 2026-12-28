@@ -8,11 +8,13 @@
 
 import { Common } from "@freelensapp/extensions";
 import { observable, runInAction } from "mobx";
+import { RESTART_WORDS } from "../../common/views/words";
 import {
   changesNothing,
   holdsEveryValue,
   outcomeWordsOf,
   questionOf,
+  SERVER_NOW,
   shownOf,
   valueWordsOf,
 } from "../../common/views/write-requests";
@@ -258,6 +260,8 @@ export interface KnownOfAction {
   readonly writes: readonly ConfirmedWrite[];
   readonly sending: boolean;
   readonly standing?: StandingOutcome;
+  /** The dates that this dialog sent for `SERVER_NOW` with no answer that told their end, by `writeKeyOf` (SPEC-0020). */
+  readonly sentDates?: ReadonlyMap<string, readonly string[]>;
   /** The `basis` first shown, or taken since, and whether an answer found another value than the store has. */
   readonly basis?: { readonly shown: string; readonly refuted: boolean };
   /** The dry run of the plan: whether the user may send it, and its answer for the input of now. */
@@ -389,11 +393,25 @@ export function lostArrived({ lost, stored }: Pick<KnownOfAction, "lost" | "stor
  * Whether a write that nobody could tell the end of has arrived: the object has its value now, it is going or gone
  * after a DELETE (SPEC-0021), or a store has what was created.
  */
-export function arrivedLate(known: Pick<KnownOfAction, "plan" | "standing" | "writes" | "lost" | "stored">): boolean {
+export function arrivedLate(
+  known: Pick<KnownOfAction, "plan" | "standing" | "sentDates" | "writes" | "lost" | "stored">,
+): boolean {
   return lostArrived(known) || standingArrived(known);
 }
 
-function standingArrived({ plan, standing, writes }: Pick<KnownOfAction, "plan" | "standing" | "writes">): boolean {
+/** Whether a value is a date that this dialog sent for that write. */
+export function isSentDate(sentDates: KnownOfAction["sentDates"], request: WriteRequest, value: unknown): boolean {
+  return sentDates?.get(writeKeyOf(request))?.some((date) => date === value) ?? false;
+}
+
+function standingArrived({
+  plan,
+  standing,
+  sentDates,
+  writes,
+}: Pick<KnownOfAction, "plan" | "standing" | "sentDates" | "writes">): boolean {
+  // Each send of a date makes another, so that any of those that were sent is one, whatever came of the sends after it.
+  if (writes.some(({ request, live }) => isSentDate(sentDates, request, live))) return true;
   if (standing?.outcome.state !== "unknown") return false;
 
   const same = writes.filter(({ request }) => isSameWrite(request, standing.request));
@@ -545,7 +563,9 @@ function changedStateOf({ request, shown, live }: ConfirmedWrite): ConfirmationS
   const words = outcomeWordsOf({ state: "changed", now: live }, shownOf(withFrom(request, shown)));
 
   if (request.verb !== "annotate") {
-    return { name: "changed", ...words, use: `Use ${valueWordsOf(live)}`, on: false };
+    const isDate = request.verb === "patch" && request.to === SERVER_NOW;
+
+    return { name: "changed", ...words, use: isDate ? RESTART_WORDS.goOn : `Use ${valueWordsOf(live)}`, on: false };
   }
   // A mark that somebody else set or took off as it was asked leaves nothing to do (SPEC-0021).
   return { name: "changed", ...words, ...(changesNothing(request, live) ? {} : { use: "Use it" }), on: false };

@@ -640,11 +640,11 @@ describe("what never leaves", () => {
     (ALLOWED_WRITES as AllowedWrite[]).push({ verb: "patch", group: GROUP, resource: "clusters", path: "/spec/other" });
 
     const other = { path: "/spec/other", label: "spec.other", from: null, to: true };
-    const { path, label, from, to } = checkedAlone;
+    const { path, label, from } = checkedAlone;
 
     for (const both of [
       { ...checkedAlone, also: [other] },
-      { ...checkedAlone, ...other, also: [{ path, label, from, to }] },
+      { ...checkedAlone, ...other, also: [{ path, label, from, to: true }] },
     ]) {
       expect(() => sendWrite(both)).toThrow("Only a check in ALLOWED_WRITES");
     }

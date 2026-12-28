@@ -1455,7 +1455,12 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(title()).toBe(`KubeadmControlPlane: ${KUBEADM_PLANE}`);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
     expect(sectionsShown()).toEqual(KUBEADM_SECTIONS);
-    expect(shown()).toEqual(before);
+    // But for the button of its rollout, which is off and says why (SPEC-0020, P4).
+    expect(shown()).toEqual(
+      before.map((words) =>
+        words?.replace("Restart rollout", "Restart rolloutThe KubeadmControlPlane is not there any more."),
+      ),
+    );
 
     // What is kept is of its address alone.
     act(() => param.set(`${GROUP}/KubeadmControlPlane/${HEALTHY}/never-there`));
@@ -3087,7 +3092,8 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
     const known = [...filter, OUTSIDE, "default"];
     const sections = () =>
       ["members", "rollout", "remediation", "certificates"].map(
-        (section) => screen.getByTestId(`capi-control-plane-section-${section}`).innerHTML,
+        // But for the ids that React gives, which each render counts on.
+        (section) => screen.getByTestId(`capi-control-plane-section-${section}`).innerHTML.replace(/_r_\w+_/g, "id"),
       );
     const members = () => screen.queryAllByTestId("capi-control-plane-member");
     const certificates = () => screen.queryAllByTestId("capi-control-plane-certificates-member");

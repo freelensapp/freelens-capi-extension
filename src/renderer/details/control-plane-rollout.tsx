@@ -8,6 +8,7 @@
 // gives what its name opens, `MessageLinks`. No mark of state is derived here (SPEC-0003, "How a view uses it").
 
 import { Renderer } from "@freelensapp/extensions";
+import { goneRestart } from "../../common/views/restarting";
 import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS, REPLICA_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
 import { Duration, Instant, MarkView } from "../components/marks";
@@ -16,6 +17,7 @@ import styles from "./cluster-details.module.scss";
 import { Lines, Marks, Pending, SubjectName } from "./cluster-details-v1beta2";
 import { duration, Refusal } from "./reference-sections";
 import { Words } from "./replica-sections";
+import { RolloutAfterItem } from "./rollout-after";
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -116,27 +118,24 @@ function NotUpToDate({ member, links }: { member: NotUpToDateMember; links: Mess
   );
 }
 
-// The strategy, `spec.rollout.after`, how many members are up to date, and each that is not, with why.
-export function RolloutView({ rollout, links }: { rollout: ControlPlaneRollout; links: MessageLinks }): ReactElement {
-  const { strategy, after, upToDate, notUpToDate } = rollout;
+// The strategy, `spec.rollout.after` with the button that restarts the rollout (SPEC-0020, P1), how many members are up to
+// date, and each that is not, with why. A control plane that the view shows no more has the button off.
+export function RolloutView({
+  rollout,
+  links,
+  gone,
+}: {
+  rollout: ControlPlaneRollout;
+  links: MessageLinks;
+  gone: boolean;
+}): ReactElement {
+  const { strategy, after, restarting, upToDate, notUpToDate } = rollout;
 
   return (
     <div data-testid={`${TEST_IDS}-section-rollout`}>
       <DrawerTitle>Rollout</DrawerTitle>
       <StrategyItem strategy={strategy} />
-      {after === undefined ? null : (
-        <DrawerItem name={WORDS.rolloutAfter} data-testid={`${TEST_IDS}-rollout-after`}>
-          <Words
-            text={
-              <>
-                <Instant since={after.time} />
-                {after.passed ? `, ${WORDS.passed}` : ""}
-              </>
-            }
-            lines={[WORDS.rolloutAfterNote]}
-          />
-        </DrawerItem>
-      )}
+      <RolloutAfterItem row={after} restarting={gone ? goneRestart(restarting) : restarting} testIds={TEST_IDS} />
       <DrawerItem name={WORDS.upToDate} data-testid={`${TEST_IDS}-rollout-up-to-date`}>
         <Words text={upToDate.text} lines={upToDate.tooltip} />
       </DrawerItem>

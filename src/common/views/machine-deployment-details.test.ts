@@ -629,20 +629,25 @@ describe("Rollout: the instant, the pause and the revision (P9)", () => {
     const after = (now: number) => onPage(ROLLING, { now }).rollout.after;
     const time = { state: "written", text: AFTER };
 
-    expect(after(INSTANT - 1)).toEqual({ time, passed: false, at: INSTANT });
-    expect(after(INSTANT)).toEqual({ time, passed: true, at: undefined });
-    expect(after(CAPTURE)).toEqual({ time, passed: true, at: undefined });
+    expect(after(INSTANT - 1)).toMatchObject({ date: { time, passed: false }, count: undefined, at: INSTANT });
+    for (const now of [INSTANT, CAPTURE]) {
+      expect(after(now)).toMatchObject({
+        date: { time, passed: true },
+        count: "1 of 2 Machines created since",
+        at: undefined,
+      });
+    }
   });
 
-  it("is hidden while unset, and neither passed nor to come for a value that is no time", () => {
-    expect(onPage(HEALTHY).rollout.after).toBeUndefined();
+  it("has no date while unset, and is neither passed nor to come for a value that is no time", () => {
+    expect(onPage(HEALTHY).rollout.after).toMatchObject({ date: undefined, count: undefined, at: undefined });
     expect(
       onPage(HEALTHY, {
         change: (deployment) => {
           deployment.spec.rollout.after = "soon";
         },
       }).rollout.after,
-    ).toEqual({ time: { state: "unavailable" }, passed: false, at: undefined });
+    ).toMatchObject({ date: { time: { state: "unavailable" }, passed: false }, count: undefined, at: undefined });
   });
 
   it("says that the rollouts are paused while spec.paused is true, with and without a rollout pending", () => {

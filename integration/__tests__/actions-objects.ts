@@ -150,12 +150,18 @@ export interface ActionSets {
   readonly machinePools: readonly KubeObject[];
   readonly rolloutStates: readonly KubeObject[];
   readonly healthy: readonly KubeObject[];
+  readonly paused: readonly KubeObject[];
+}
+
+/** Of a state its Cluster and its MachineDeployment, with nothing that they made. */
+export function clusterAndDeployment(objects: readonly KubeObject[]): KubeObject[] {
+  return objects.filter(({ kind }) => kind === "Cluster" || kind === "MachineDeployment");
 }
 
 /**
  * The objects of the session on the definitions, in its namespace: those of `without-topology`, of `machine-pools` and
- * of `rollout-states`, the Cluster and the MachineDeployment of `healthy`, and the three that no file has. The sets were
- * captured in a namespace each, so two of them can name one object: the first that names it gives it.
+ * of `rollout-states`, the Cluster and the MachineDeployment of `healthy` and of `paused`, and the three that no file
+ * has. The sets were captured in a namespace each, so two of them can name one object: the first that names it gives it.
  */
 export function actionObjects(sets: ActionSets): KubeObject[] {
   const pool = find(sets.machinePools, "MachinePool", TOPOLOGY_POOL.name);
@@ -165,7 +171,8 @@ export function actionObjects(sets: ActionSets): KubeObject[] {
     ...sets.withoutTopology,
     ...sets.machinePools.map((each) => (each.kind === "Cluster" ? withUnsetEntry(each) : each)),
     ...sets.rolloutStates,
-    ...sets.healthy.filter(({ kind }) => kind === "Cluster" || kind === "MachineDeployment"),
+    ...clusterAndDeployment(sets.healthy),
+    ...clusterAndDeployment(sets.paused),
     loneSet(find(sets.withoutTopology, "MachineSet", SET_OF_DEPLOYMENT.name)),
     lonePool(pool),
     unsetPool(pool),

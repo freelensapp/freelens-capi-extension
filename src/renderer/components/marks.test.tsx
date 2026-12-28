@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLUSTER_CLASS_WORDS } from "../../common/views/words";
-import { HealthLines, MarkLine, MarkNote, MarkSpinner, MarkView } from "./marks";
+import { DatedText, HealthLines, MarkLine, MarkNote, MarkSpinner, MarkView } from "./marks";
 import styles from "./marks.module.scss";
 
 import type { HealthCell, Tone } from "../../common/views/cluster-cells";
@@ -185,5 +185,25 @@ describe("the health in a tooltip (SPEC-0004, P12)", () => {
 
   it("is nothing for an object with no health", () => {
     expect(linesOf(health({ mark: undefined, none: "deleting" }))).toEqual([]);
+  });
+});
+
+describe("a sentence with the dates of an object (SPEC-0020)", () => {
+  it.each([
+    ["none", "There is no Machine to replace.", []],
+    ["one in the middle", "it is now 2026-12-28T15:20:31Z, so", ["2026-12-28T15:20:31Z"]],
+    ["one before a full stop", "set to start at 2026-12-28T15:20:31Z.", ["2026-12-28T15:20:31Z"]],
+    [
+      "two, with an offset and a fraction",
+      "2026-12-28T15:20:31+01:00 -> 2026-12-28T15:20:31.5Z",
+      ["2026-12-28T15:20:31+01:00", "2026-12-28T15:20:31.5Z"],
+    ],
+    ["one that is not in the calendar", "at 2026-02-30T15:20:31Z.", []],
+    ["a day alone", "on 2026-12-28", []],
+  ])("draws in the time of the host %s, and leaves every other word", (_what, text, dates) => {
+    const { container } = render(<DatedText text={text} />);
+
+    expect(container.textContent).toBe(text);
+    expect([...container.querySelectorAll("time")].map((time) => time.textContent)).toEqual(dates);
   });
 });

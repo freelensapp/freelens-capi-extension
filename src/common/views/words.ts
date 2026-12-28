@@ -406,6 +406,111 @@ export const PAUSE_ACTION_WORDS = {
   notCounted: (kinds: string) => `Not counted: ${kinds}, which could not be read.`,
 } as const;
 
+// The words of the button Restart rollout, of the row Rollout after and of the confirmation (SPEC-0020, "When it is off",
+// "What the confirmation says", "The row"; DESIGN.md, "Actions"). `n` is the Machines that are not deleting, undefined
+// while they were not read; a date in a sentence is the text of the object, which `DatedText` draws.
+export const RESTART_WORDS = {
+  button: "Restart rollout",
+  // The accessible name of the button, which holds the words that it shows.
+  name: (kind: string, name: string) => `Restart rollout of ${kind} ${name}`,
+  title: (kind: string, name: string) => `Restart the rollout of ${kind} ${name}`,
+  // Why the button is off (P4).
+  deleting: "It is being deleted.",
+  clusterLoading: "Its Cluster is still loading.",
+  clusterNotRead: "Its Cluster was not read, so who sets this date is not known.",
+  noTopologyEntry: "The topology of its Cluster has no entry for it.",
+  setByClass:
+    "The class of its Cluster sets this date, and would put it back. Set controlPlane.rollout.after once in the topology of the Cluster, and it can be restarted from here.",
+  paused:
+    "It is paused, by itself or with its Cluster. End the pause first: a restart asked now would start by itself then.",
+  rolloutsPaused: "Its rollouts are paused. Resume them first: a restart asked now would start by itself then.",
+  ahead: (date: string) => `A rollout is already set to start at ${date}.`,
+  noMachine: "There is no Machine to replace.",
+  gone: (kind: string) => `The ${kind} is not there any more.`,
+  // The topology began to set the date while the confirmation was open.
+  setByTopologyNow: "The topology of its Cluster sets this date now, and would put it back.",
+  // What is written ("The clock").
+  now: "now",
+  byThisComputer:
+    "by the clock of this computer, since the cluster gave no time: if that clock is wrong, the restart can start minutes late, or spare the newest Machines",
+  // What happens then (P5). `all` begins the sentence: "All 3 Machines are", "Its 1 Machine is", "All its Machines are".
+  all: (n: number | undefined) =>
+    n === undefined ? "All its Machines are" : n === 1 ? "Its 1 Machine is" : `All ${n} Machines are`,
+  replaced: (all: string, one: boolean) =>
+    `${all} replaced by ${one ? "a new one" : "new ones"} made from its spec of now.`,
+  oneByOne: (surge: number) =>
+    `An old one goes only when a new one is available, with ${surge} more ${surge === 1 ? "Machine" : "Machines"} at most meanwhile.`,
+  missing: (unavailable: number, surge: number) =>
+    `Meanwhile up to ${unavailable} of them can be missing${surge === 0 ? "" : `, and there can be up to ${surge} more`}.`,
+  noneLeft: (n: number | undefined) =>
+    `${n === undefined ? "All its Machines" : n === 1 ? "Its 1 Machine" : `All ${n} Machines`} can go before a new one is available: for a while there may be no Node of this MachineDeployment, and its workloads have nowhere to run.`,
+  onDelete: (n: number | undefined) =>
+    `Nothing is replaced by itself: its strategy is OnDelete, so ${n === 1 ? "its 1 Machine" : `each of ${n === undefined ? "its" : `the ${n}`} Machines`} is replaced when somebody deletes it.`,
+  membersAdded: (n: number | undefined) =>
+    n === 1
+      ? "The 1 Machine of the control plane is replaced: a new one is added, then the old one is deleted."
+      : `The ${n === undefined ? "" : `${n} `}Machines of the control plane are replaced one at a time, while the others are healthy: a new one is added, then an old one is deleted.`,
+  membersRemoved: (n: number | undefined) =>
+    n === 1
+      ? "The 1 Machine of the control plane is replaced: the old one is deleted, then a new one is added. Meanwhile there is one fewer."
+      : `The ${n === undefined ? "" : `${n} `}Machines of the control plane are replaced one at a time, while the others are healthy: an old one is deleted, then a new one is added. Meanwhile there is one fewer.`,
+  oneMember:
+    "The control plane has one member, and it is replaced: a second Machine is added, then the first is deleted. While there are 2, and with an etcd of its own, the loss of either stops the control plane. Meanwhile the Cluster can show as not available, though its API server should go on answering.",
+  replacedAgain: (made: number) =>
+    made === 1
+      ? "A rollout is on, and has made 1 new Machine: it is replaced again."
+      : `A rollout is on, and has made ${made} new Machines: they are replaced again.`,
+  takesItsPlace: "A rollout is on, and this restart takes its place.",
+  replacedAgainUnread: "A rollout is on: the Machines that it has made are replaced again.",
+  // Under OnDelete, where no Machine is replaced by itself.
+  outOfDateToo: (made: number) =>
+    made === 1
+      ? "A rollout is on, and has made 1 new Machine: it counts as out of date too."
+      : `A rollout is on, and has made ${made} new Machines: they count as out of date too.`,
+  outOfDateTooUnread: "A rollout is on: the Machines that it has made count as out of date too.",
+  // The date has passed, and the model says no rollout, as in the second after a restart (F12).
+  olderLeft: (older: number) =>
+    `This date has passed, and ${older} ${older === 1 ? "Machine was" : "Machines were"} created before it: a restart may be on already.`,
+  beforeItsUpgrade: (kind: string) =>
+    `The Cluster is upgrading: at the turn of this ${kind} its Machines are replaced again.`,
+  beforeItsUpgradeOnDelete: (kind: string) =>
+    `The Cluster is upgrading: at the turn of this ${kind} its Machines count as out of date again.`,
+  controlPlaneHealth: (health: string) =>
+    `The control plane is ${health}: a step starts only when its Machines are healthy.`,
+  controlPlaneHolds: (activity: string) => `The control plane is ${activity}: new Machines can wait until it is done.`,
+  // Who else writes the date (G3).
+  writers: "Who else writes this date",
+  unsetByTopology: "The topology of the Cluster does not set this date, and does not put it back.",
+  lastManager: (manager: string) => `${manager} wrote this date last, and can write it again.`,
+  // What is not undone.
+  notUndone: "Once begun it cannot be taken back, and what is only on the disks of the old Machines is lost.",
+  notUndoneOnDelete: "The old Machines count as out of date from now on, and there is no way back from here.",
+  // The state Changed and its button (P8), and what the object still has when the outcome is not known.
+  changed: (date: string) =>
+    `This date changed while you were here: it is now ${date}, so a restart may be on already.`,
+  takenAway: "This date changed while you were here: it is not set any more.",
+  goOn: "Go on",
+  stillThere: "and the date is still the one shown",
+  // The notification (G7).
+  accepted: (n: number | undefined, kind: string, name: string) =>
+    `Asked to replace ${n === undefined ? "the Machines" : n === 1 ? "the 1 Machine" : `the ${n} Machines`} of ${kind} ${name}. Its details show how far it is.`,
+  acceptedOnDelete: (name: string) =>
+    `Asked for a new rollout of MachineDeployment ${name}: each Machine is replaced when it is deleted.`,
+  acceptedLate: (kind: string, name: string) =>
+    `The cluster has the date: the rollout of ${kind} ${name} starts again.`,
+  // The row (P7).
+  notSet: "not set",
+  passed: "passed",
+  createdSince: (count: number, desired: number | undefined) =>
+    desired === undefined
+      ? `${count} ${count === 1 ? "Machine" : "Machines"} created since`
+      : `${count} of ${desired} ${desired === 1 ? "Machine" : "Machines"} created since`,
+  askedBefore: "The topology of its Cluster asks for ",
+  askedAfter: (kind: string) => `, which this ${kind} does not have yet.`,
+  note: "The Machines created before this instant are replaced once it has passed.",
+  noteOnDelete: "Each is replaced only once it is deleted.",
+} as const;
+
 // The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
 // its class was not read, next to those of a class below; the versions that the class allows; the headline of an
 // upgrade that the model does not report, and an empty plan; the step and the concurrency; what a part says of its
@@ -696,7 +801,6 @@ export const MACHINE_DEPLOYMENT_DETAIL_WORDS = {
   noMachinePast: (count: string) => `no Machine created past ${count} during a rollout`,
   noMachinePastNote:
     "The desired Machines plus the surge, as the controller resolved it. It creates no Machine while its MachineSets hold that number or more, those that are deleting included, so after a scale down there may be more Machines than that.",
-  passed: "passed",
   noMachineSets: "No MachineSets yet",
   noCurrentMachineSet: "No MachineSet is the current one",
   machineSetsOutside:

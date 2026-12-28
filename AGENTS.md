@@ -196,14 +196,23 @@ Rules that hold on top of the process:
     the toolbar of the drawer when it is on the whole object, and never in a cell
     of a list or of the tree, or in the overview; it has the tests that G12 names.
 - A new action begins from the scaling: who may do it, its writes and its words
-  as pure functions in `src/common/views/`, as `scaling.ts`; its button, with the
-  reason when it is off (`aria-disabled`, never `disabled`), as `ScaleButton` of
-  `src/renderer/details/scale-button.tsx`; the two lines of G8; a row of the table
-  "Write" of the README; its steps in the session `actions`, each with every
-  request that is no GET; its dialog in the walk of SPEC-0007, which opens it and
-  closes it without confirming, and its button in `keyboardControlsOf` of that
-  walk. In every session but `actions`, `actions-real`, the restricted one and the
-  walk the frame still sends no request but GET and `POST /api/metrics`.
+  as pure functions in `src/common/views/`, as `scaling.ts`; its button beside a
+  field as an `ActionButton` (`src/renderer/details/action-button.tsx`), as
+  `ScaleButton` and `RestartButton` are, off with its reason, `aria-disabled` and
+  never `disabled`; the two lines of G8; a row of the table "Write" of the README;
+  its steps in the session `actions`, each with every request that is no GET; its
+  dialog in the walk of SPEC-0007, which opens it and closes it without
+  confirming, and its button in `keyboardControlsOf` of that walk. In every
+  session but `actions`, `actions-real`, the restricted one and the walk the frame
+  still sends no request but GET and `POST /api/metrics`.
+- What an action asks of its object, the target of the request, whether it is
+  being deleted, an activity and the words of the drain, comes from
+  `src/common/views/action-facts.ts`.
+- A write of the time of now has `SERVER_NOW` as its `to`, never a date of
+  `Date.now()`: `sendWrite` makes the date, by the clock of the API server
+  (`src/renderer/writes/server-clock.ts`; SPEC-0020, P3). A sentence that holds the
+  date of an object goes through `DatedText` of
+  `src/renderer/components/marks.tsx`, and the message of the API server never does.
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -430,8 +439,9 @@ src/
                                  #   (events-read.ts; SPEC-0017, P2, P8)
   renderer/writes/               # The one module that sends to the cluster, with the closed list of what it may write
                                  #   (cluster-writes.ts; SPEC-0018, G8), the one open action of the frame, with the
-                                 #   states of its confirmation in their order (action-state.ts), and that
-                                 #   confirmation, registered in `clusterFrameComponents` (action-dialog.tsx; G4)
+                                 #   states of its confirmation in their order (action-state.ts), that confirmation,
+                                 #   registered in `clusterFrameComponents` (action-dialog.tsx; G4), and the clock of the
+                                 #   API server, by its last answer (server-clock.ts; SPEC-0020, P3)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
@@ -498,12 +508,13 @@ src/
                                  #   of a template that it names or holds, in cluster-class-details.ts (SPEC-0012, P7,
                                  #   P8, P16), the certificates of a control plane Machine in certificates.ts
                                  #   (SPEC-0008, P5), who wrote an object that holds a kubeadm configuration in
-                                 #   managed-fields.ts (SPEC-0011, P4), with who wrote the replicas last (SPEC-0018,
-                                 #   G3) and the fields of a pause (SPEC-0019, P5), whether an object may be scaled, what
-                                 #   that writes and what its confirmation says in scaling.ts (SPEC-0018, P1 to P8), the
-                                 #   pause of a Cluster, what offers it, its requests and its words in pause.ts, over what
-                                 #   each view reads of it in pause-reads.ts (SPEC-0019), the section Topology of a
-                                 #   Cluster with the
+                                 #   managed-fields.ts (SPEC-0011, P4), with who wrote a field that an action writes
+                                 #   (SPEC-0018, G3), whether an object may be scaled, what that writes and what its
+                                 #   confirmation says in scaling.ts (SPEC-0018, P1 to P8), the pause of a Cluster, what
+                                 #   offers it, its requests and its words in pause.ts, over what each view reads of it in
+                                 #   pause-reads.ts (SPEC-0019), whether a rollout may be restarted, what that writes and
+                                 #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), what the
+                                 #   actions share in action-facts.ts, the section Topology of a Cluster with the
                                  #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
                                  #   MachineDeployment, a MachineSet, a KubeadmControlPlane and a ClusterClass share in
@@ -1775,8 +1786,10 @@ address.
   `src/common/views/replica-sections.ts`, which takes data and no object of a kind, and holds the words of the template
   that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing (SPEC-0010, P2). A kind that can be
   scaled gives its section Replicas the answer of `scalingOf` (`src/common/views/scaling.ts`), and the row Desired ends
-  with the button (SPEC-0018, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` has passed, a field that a
-  KubeadmControlPlane, its template and a MachineDeployment have (SPEC-0011, P12, P13; SPEC-0009, P9).
+  with the button (SPEC-0018, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` of a
+  KubeadmControlPlaneTemplate has passed (SPEC-0011, P13). The same row of a KubeadmControlPlane and of a
+  MachineDeployment, with its count and its button, is `RolloutAfterItem` of `src/renderer/details/rollout-after.tsx`,
+  over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7).
 - The sections of a KubeadmControlPlane follow it too (SPEC-0011, P5): `KubeadmControlPlaneSections` of
   `src/renderer/details/control-plane-details.tsx`, over `src/common/views/control-plane-details.ts`, for the drawer of
   its page, and `NodeControlPlaneSections` for the details of its node in the tree, in the place of the facts of the
@@ -1810,10 +1823,10 @@ address.
   fields of a KubeadmConfig, of a KubeadmControlPlane and of the template of each can hold values of the kubeadm
   configuration in the names of their fields, so `ManagedFieldsRow` says who wrote such an object and never the
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
-  holds every view to that one row (SPEC-0011, P4). The confirmation of a scaling names the last manager of
-  `spec.replicas`, by `lastManagerOfReplicas` of the same module, and that of a pause who wrote `spec.paused` or the
-  annotation, by `managersOfPause`: each follows the keys of its field alone, and no other key of `managedFields` leaves
-  that module (SPEC-0018, G3; SPEC-0019, P5).
+  holds every view to that one row (SPEC-0011, P4). The confirmation of an action names who wrote its field, the number,
+  the date or the two forms of a pause, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
+  of its closed list `MANAGED_FIELDS` alone, and only names of managers leave it (SPEC-0018, G3; SPEC-0019, P5;
+  SPEC-0020, "The code").
 - An action that rests on more than one value gives its plan a `basis`, those values as text, and `changed`, what the
   confirmation says when they are no longer those shown; what the view knows is a function that reads the stores again,
   as `PauseSource`, never the value of an old render. No view says that an object is paused because it was asked: the

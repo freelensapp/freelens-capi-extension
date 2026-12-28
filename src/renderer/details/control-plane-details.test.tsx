@@ -13,13 +13,16 @@ import { hostObjects } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
+import { controlPlaneTemplateDetailsOf } from "../../common/views/control-plane-template-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { KUBEADM_CONTROL_PLANE_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import { mountedPageSource, publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
+import { hearServerDate } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import { ControlPlaneDetailsDrawer, ControlPlanePanel } from "./control-plane-details-drawer";
+import { ControlPlaneTemplateSections } from "./control-plane-template-details";
 import { ObjectDetails } from "./object-details";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -407,7 +410,7 @@ describe("Rollout, Remediation and Certificates (The details, 6, 7 and 9; P12)",
 
       expect(rowsOf(ROLLOUT)).toEqual([
         "Strategy: RollingUpdate, max surge 0",
-        "Rollout after: 2025-12-31T23:50:00Z, passed",
+        "Rollout after: 2025-12-31T23:50:00Z, passed: 1 of 3 Machines created since Restart rollout",
         "Up to date: 1 of 3 Machines",
         `Not up to date: ${["c4w7d", "f2n9s"]
           .map((end) => `${REMEDIATING}-${end}Not up to date* KubeadmControlPlane spec.rolloutAfter expired`)
@@ -431,7 +434,11 @@ describe("Rollout, Remediation and Certificates (The details, 6, 7 and 9; P12)",
   it.each(PLACES)("say in %s that the one member of a control plane cannot be remediated, Blocked", (_name, place) => {
     render(place(viewOf("control-plane-single")));
 
-    expect(rowsOf(ROLLOUT)).toEqual(["Strategy: RollingUpdate, max surge 1", "Up to date: 1 of 1 Machines"]);
+    expect(rowsOf(ROLLOUT)).toEqual([
+      "Strategy: RollingUpdate, max surge 1",
+      "Rollout after: not set Restart rollout",
+      "Up to date: 1 of 1 Machines",
+    ]);
     expect(rowsOf(REMEDIATION).slice(-2)).toEqual([
       "Last: none yet",
       `Pending: ${SINGLE}CannotBeRemediatedBlockedKubeadmControlPlane can't remediate if current replicas are less or equal to 1`,
@@ -472,6 +479,8 @@ describe("Rollout, Remediation and Certificates (The details, 6, 7 and 9; P12)",
       // Each button says what it opens ("Keyboard and focus").
       for (const section of [ROLLOUT, REMEDIATION, CERTIFICATES]) {
         for (const button of within(screen.getByTestId(section)).getAllByRole("button")) {
+          // The one that opens no object.
+          if (button.dataset.testid === "capi-restart-rollout") continue;
           expect(button.getAttribute("aria-label")).toBe(`Open Machine ${button.textContent}`);
         }
       }
@@ -525,11 +534,11 @@ describe("the clock of the details (P12; SPEC-0003, How a view uses it)", () => 
       act(() => {
         vi.advanceTimersByTime(AFTER - 1);
       });
-      expect(after()).toMatch(/^Rollout after: 2026-01-01T01:00:10Z$/);
+      expect(after()).toBe("Rollout after: 2026-01-01T01:00:10Z Restart rollout");
       act(() => {
         vi.advanceTimersByTime(1);
       });
-      expect(after()).toMatch(/^Rollout after: 2026-01-01T01:00:10Z, passed$/);
+      expect(after()).toBe("Rollout after: 2026-01-01T01:00:10Z, passed: 0 of 1 Machine created since Restart rollout");
 
       expect(vi.getTimerCount()).toBeGreaterThan(0);
       unmount();
@@ -569,6 +578,105 @@ describe("the clock of the details (P12; SPEC-0003, How a view uses it)", () => 
     // Whatever renders the drawer again.
     rerender({ ...gone });
     expect(left()).toBe(`in ${first - 4}h`);
+  });
+});
+
+describe("the restart of its rollout (SPEC-0020, P1, P3, P4, P7)", () => {
+  const button = () => screen.queryByTestId("capi-restart-rollout");
+  const words = () => rowsOf("capi-control-plane-section-rollout")[1];
+  const why = () => document.getElementById(button()?.getAttribute("aria-describedby") ?? "")?.textContent;
+
+  // What the API server said of its clock is kept for as long as the frame is.
+  afterEach(() => {
+    vi.useRealTimers();
+    hearServerDate({ status: 201, headers: new Headers({ date: new Date().toUTCString() }) });
+  });
+
+  it.each(PLACES)("is on in %s, and off with why for one that is being deleted", (_name, place) => {
+    render(place(viewOf("healthy")));
+    expect(button()?.getAttribute("aria-disabled")).toBeNull();
+    cleanup();
+    render(place(viewOf("deleting")));
+    expect(button()?.getAttribute("aria-disabled")).toBe("true");
+    expect(why()).toBe("It is being deleted.");
+  });
+
+  it.each(PLACES)(
+    "has no button in %s where the topology sets the date, and says the one that it asks",
+    (_name, place) => {
+      const view = viewOf(
+        "healthy",
+        changingCluster((cluster) => {
+          const { topology } = cluster.spec as { topology: { controlPlane?: object } };
+
+          return withSpec(cluster, {
+            topology: {
+              ...topology,
+              controlPlane: { ...topology.controlPlane, rollout: { after: "2026-01-01T00:00:00Z" } },
+            },
+          });
+        }),
+      );
+
+      render(place(view));
+      expect(button()).toBeNull();
+      expect(words()).toBe(
+        "Rollout after: not setThe topology of its Cluster asks for 2026-01-01T00:00:00Z, which this KubeadmControlPlane does not have yet.",
+      );
+    },
+  );
+
+  it.each(PLACES)(
+    "counts in %s the Machines since a date just written, with the button on, when the computer is 10 minutes behind",
+    (_name, place) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(CAPTURE);
+      render(
+        place(
+          viewOf(
+            "healthy",
+            changingPlane((plane) => withSpec(plane, { rollout: { after: "2026-01-01T00:10:00Z" } })),
+          ),
+        ),
+      );
+      expect(words()).toBe("Rollout after: 2026-01-01T00:10:00Z Restart rollout");
+      expect(why()).toBe("A rollout is already set to start at 2026-01-01T00:10:00Z.");
+      act(() => hearServerDate({ status: 201, headers: new Headers({ date: "Thu, 01 Jan 2026 00:10:00 GMT" }) }));
+      expect(words()).toBe("Rollout after: 2026-01-01T00:10:00Z, passed: 0 of 1 Machine created since Restart rollout");
+      expect(button()?.getAttribute("aria-disabled")).toBeNull();
+    },
+  );
+
+  it("is off in the drawer of a control plane that is not there any more, and of one that no Cluster names any more", () => {
+    const view = viewOf("healthy");
+    const { namespace = "", name = "" } = view.row.object.metadata;
+    const address = { state: "object", group: GROUP, kind: KIND, namespace, name } as const;
+    const { rerender } = render(drawerOf(view));
+
+    for (const state of ["not-found", "unnamed"] as const) {
+      rerender(drawerOf(view, { state, address }));
+      expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+      expect(why()).toBe("The KubeadmControlPlane is not there any more.");
+    }
+  });
+
+  it("has neither the row nor the button for a control plane of another provider, and no button for a template", () => {
+    render(drawerOf(viewOf("kamaji-healthy")));
+    expect(screen.getByTestId("capi-control-plane-section-replicas")).toBeDefined();
+    expect(screen.queryByTestId("capi-control-plane-rollout-after")).toBeNull();
+    expect(button()).toBeNull();
+    cleanup();
+
+    const template = {
+      apiVersion: `${GROUP}/v1beta2`,
+      kind: "KubeadmControlPlaneTemplate",
+      metadata: { namespace: "some", name: "some" },
+      spec: { template: { spec: { rollout: { after: "2025-12-31T00:00:00Z" } } } },
+    } as unknown as Parameters<typeof controlPlaneTemplateDetailsOf>[0];
+
+    render(<ControlPlaneTemplateSections details={controlPlaneTemplateDetailsOf(template, CAPTURE)} resetKey="1" />);
+    expect(screen.getByTestId("capi-template-details-section-rollout").textContent).toContain("passed");
+    expect(button()).toBeNull();
   });
 });
 

@@ -16,8 +16,10 @@ import {
   jsonPatchOfAnnotation,
   jsonPatchOfCheck,
   questionOf,
+  SERVER_NOW,
   warningsOf,
 } from "../../common/views/write-requests";
+import { hearServerDate, serverNow } from "./server-clock";
 
 import type { Fields } from "../../common/views/objects";
 import type {
@@ -66,6 +68,14 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
     path: "/metadata/annotations/cluster.x-k8s.io~1paused",
     to: [null],
   },
+  // The date of a restart, where no topology sets it (SPEC-0020, P2).
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/rollout/after" },
+  {
+    verb: "patch",
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    path: "/spec/rollout/after",
+  },
 ];
 
 // The client of the host has no limit of time of its own (H4).
@@ -85,7 +95,7 @@ export function sendWrite(request: WriteRequest): Promise<WriteOutcome> {
   assertSound(request);
   switch (request.verb) {
     case "patch":
-      return outcomeOf(request);
+      return outcomeOfDated(request);
     case "annotate":
       return outcomeOfMark(request);
     case "delete":
@@ -117,7 +127,7 @@ export function checkWrite(request: CheckRequest, signal: AbortSignal): Promise<
   switch (request.verb) {
     case "patch":
       assertSound(request);
-      return checkOf(request, signal);
+      return checkOf(datedOf(request), signal);
     case "create":
       assertSound(request);
       return create(request, { dryRun: "All" }, QUESTION_SECONDS, signal);
@@ -193,6 +203,22 @@ function wordsOf(request: WriteRequest): string {
 function placeOf(write: WriteRequest | AllowedWrite): string {
   if (write.verb === "patch") return write.path;
   return write.verb === "annotate" ? write.key : "";
+}
+
+// The date of the click by the clock of the API server, made once, so that the request and the read after it have the
+// same (SPEC-0020, P3): truncated to the second, never rounded, since a date that is ahead of that clock holds the
+// restart.
+function datedOf(request: FieldPatch): FieldPatch {
+  if (request.to !== SERVER_NOW) return request;
+  return { ...request, to: `${new Date(serverNow()).toISOString().slice(0, 19)}Z` };
+}
+
+async function outcomeOfDated(request: FieldPatch): Promise<WriteOutcome> {
+  const dated = datedOf(request);
+  const outcome = await outcomeOf(dated);
+
+  // The confirmation knows the date that was sent by this alone, when nobody could tell whether it arrived.
+  return outcome.state === "unknown" && dated !== request ? { ...outcome, sent: String(dated.to) } : outcome;
 }
 
 async function outcomeOf(request: FieldPatch): Promise<WriteOutcome> {
@@ -516,7 +542,20 @@ function clientOfFrame() {
   const cluster = Renderer.Catalog.getActiveCluster();
 
   if (cluster === undefined) throw new Error("this frame has no cluster");
-  return Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id);
+
+  const client = Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id);
+  // Every answer of the API server says its time, a refusal too (SPEC-0020, F14).
+  const hear = (_body: unknown, answer: Parameters<typeof hearServerDate>[0]) => {
+    try {
+      hearServerDate(answer);
+    } catch {
+      // The client gives what a listener throws for the failure of the request, which it is not.
+    }
+  };
+
+  client.onData.addListener(hear);
+  client.onError.addListener(hear);
+  return client;
 }
 
 function pathOf(target: NewTarget): string {

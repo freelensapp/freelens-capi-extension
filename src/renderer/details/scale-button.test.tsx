@@ -44,7 +44,7 @@ const OFFERED: OfferedScaling = {
     writers: [],
   },
 };
-const NONE: Scaling = { state: "none" };
+const NONE: Scaling = { state: "none", object: OBJECT };
 
 function off(why: string, gone = false): Scaling {
   return { state: "off", object: OBJECT, why, gone };
@@ -384,6 +384,16 @@ describe("an open confirmation follows the object (SPEC-0018, G2)", () => {
     await becomes(NONE);
     expect(words()).not.toContain("What is written");
     expect(confirm().disabled).toBe(true);
+  });
+
+  it("never says of its object what is true of the next one, whose number a topology sets", async () => {
+    const { becomes } = show(OFFERED);
+
+    await press();
+    await type("5");
+    await becomes({ state: "none", object: { ...OBJECT, name: "md-1" } });
+    expect(words()).toContain("What is written");
+    expect(confirm().disabled).toBe(false);
   });
 
   it.each<[string, Partial<OfferedScaling["object"]>]>([

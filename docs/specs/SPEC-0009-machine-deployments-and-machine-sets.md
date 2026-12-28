@@ -3681,3 +3681,11 @@ other cases of SPEC-0018, as a deletion; it is not there for a
 MachineDeployment whose number the topology of its Cluster sets. The words of the
 row do not change. The scale subresource of the two kinds is still never
 requested.
+
+Amended by SPEC-0020, in its first pull request, for "Goal", "Scope" and P9: that
+the views only read stays true of what this spec specifies. The row Rollout after
+of a MachineDeployment is no longer hidden when unset: it reads "not set". Once
+the date has passed it counts the Machines created since, and it ends with the
+button Restart rollout where the topology of the Cluster does not set the date
+(SPEC-0020, P1, P4, P7). The strategy is still shown as written: a percentage is
+resolved in the confirmation of a restart alone.

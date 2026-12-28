@@ -14,17 +14,18 @@ import { messageLines } from "./cluster-details";
 import { compareText } from "./cluster-tree";
 import { machineVersionCell } from "./machine-cells";
 import { countOf, fieldsOf, textOf } from "./objects";
-import { rolloutAfterOf } from "./replica-sections";
+import { dateSetByOf, machinesOfMembers, restartOf, rolloutAfterRowOf } from "./restarting";
 import { CONTROL_PLANE_DETAIL_WORDS, REPLICA_WORDS } from "./words";
 
+import type { ObjectStatus } from "../status/index";
 import type { CertificatesSection, CertificatesThreshold } from "./certificates";
 import type { Mark, Time } from "./cluster-cells";
 import type { MessageLineView } from "./cluster-details";
-import type { ControlPlaneRow } from "./context";
+import type { ControlPlaneRow, MachineClusterInput } from "./context";
 import type { MemberResult, MemberRows } from "./control-plane-members";
 import type { Fields } from "./objects";
 import type { ReferenceResult } from "./reference-sections";
-import type { RolloutAfter } from "./replica-sections";
+import type { Restart, RolloutAfterRow } from "./restarting";
 
 // The words of a row, and the lines of its tooltip: why a number is N/A, then what the row means.
 export interface RowWords {
@@ -50,8 +51,9 @@ export interface NotUpToDateMember {
 
 export interface ControlPlaneRollout {
   readonly strategy: ControlPlaneStrategy;
-  // `spec.rollout.after`; undefined while unset: no row.
-  readonly after: RolloutAfter | undefined;
+  // `spec.rollout.after`, a row that is always there, and the button that ends it (SPEC-0020, P1, P7).
+  readonly after: RolloutAfterRow;
+  readonly restarting: Restart;
   // "<n> of <m> Machines", N/A in the place of a number that is not written.
   readonly upToDate: RowWords;
   readonly notUpToDate: MemberRows<NotUpToDateMember>;
@@ -167,16 +169,36 @@ function upToDateOf(row: ControlPlaneRow): RowWords {
   };
 }
 
+// What the row Rollout after takes beside the control plane and its members.
+export interface RolloutInput {
+  readonly now: number;
+  // By how much the clock of the API server is ahead of that of the computer, in milliseconds (SPEC-0020, P3).
+  readonly ahead: number;
+  // The Cluster of the control plane, by P2, and what the model computes for it, while it was read.
+  readonly cluster: MachineClusterInput;
+  readonly clusterStatus: ObjectStatus | undefined;
+}
+
 export function rolloutSection(
   row: ControlPlaneRow,
   members: MemberRows<MemberResult>,
-  now: number,
+  { now, ahead, cluster, clusterStatus }: RolloutInput,
 ): ControlPlaneRollout {
-  const rollout = fieldsOf(fieldsOf(row.object.spec)?.rollout);
+  const { object, status } = row;
+  const kind = "KubeadmControlPlane";
+  const setBy = dateSetByOf(object, kind, cluster);
+  const machines = machinesOfMembers(members);
 
   return {
-    strategy: strategyOf(rollout),
-    after: rolloutAfterOf(rollout, now),
+    strategy: strategyOf(fieldsOf(fieldsOf(object.spec)?.rollout)),
+    after: rolloutAfterRowOf(object, kind, setBy, machines, now, ahead),
+    restarting: restartOf(
+      object,
+      { kind, status, setBy, clusterStatus, controlPlane: undefined },
+      cluster,
+      machines,
+      now + ahead,
+    ),
     upToDate: upToDateOf(row),
     notUpToDate: rowsOf(members, ({ name, machine, conditions }) => {
       // The mark of `UpToDate` of the Versions of a Machine, which only one that is `False` has (SPEC-0008, P4).

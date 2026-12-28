@@ -2714,8 +2714,12 @@ those of "Safety" what it writes; here is what each one checks.
   activity Unknown, never Idle, that of `paused` too, beside its Paused, and the
   sections Rollout and Machines "Not read." with the message and the permission;
   and the Clusters refused, the Cluster column text on both pages, the row
-  Desired "Not read." and the KubeadmConfigTemplate text with why. Case 37 runs
-  after case 43, before case 11, in the frame that may not list the definitions,
+  Desired "Not read.", the button Restart rollout off, since who sets the date is
+  not known (SPEC-0020, P4), and the KubeadmConfigTemplate text with why. Case 63,
+  between cases 35 and 36, has nothing refused, and presses Restart rollout on the
+  MachineDeployment of `without-topology`, which that identity may not patch
+  (SPEC-0020, D5). Case 37
+  runs after case 43, before case 11, in the frame that may not list the definitions,
   with that of the DevMachineTemplates refused: the infrastructure machine
   template is text with why, the KubeadmConfigTemplate stays a button to its
   node in the tree (SPEC-0009, P12), and the frame sends no request for the
@@ -3065,13 +3069,16 @@ those of "Safety" what it writes; here is what each one checks.
   details of a Cluster and back, its chip removed by the mouse, by Enter and by
   Space (P5); the details of the MachineDeployments of `healthy`, `rolling-out`,
   `scaling-up-held`, `scaling-down`, `remediation`, `paused`, `deleting` and
-  `without-topology` and of the three of `rollout-states` (P14), and why some
-  Machines of three are not up to date, in the tooltip of the cell Up to date
-  and in the Status (P2); those of the MachineSets of `machine-without-node` and
-  of `no-status`, which no MachineDeployment controls; the page of the Machines
-  from the count of a MachineDeployment, of a row of its MachineSets and of a
-  MachineSet, under each chip against the owner references of the objects, never
-  a label (P10); the templates of `healthy`, the DevMachineTemplate, which opens
+  `without-topology` and of the three of `rollout-states` (P14), with the row
+  Rollout after of these three, "not set" or its date with the Machines created
+  since (SPEC-0020, "The row"), which are all of them, as the apply creates
+  every object after the dates of the set, and why some Machines of three are
+  not up to date, in the tooltip of the cell Up to date and in the Status (P2);
+  those of the MachineSets of `machine-without-node` and of `no-status`, which
+  no MachineDeployment controls; the page of the Machines from the count of a
+  MachineDeployment, of a row of its MachineSets and of a MachineSet, under each
+  chip against the owner references of the objects, never a label (P10); the
+  templates of `healthy`, the DevMachineTemplate, which opens
   the details of the host, and the KubeadmConfigTemplate, which opens its node
   in the tree (P11, P12); the MachineDeployment of a MachineSet, their Cluster
   and the owner of a Machine, each opened (P11); the panel in the details of the
@@ -3929,6 +3936,48 @@ On the real project, where each wait has its limit:
 What no session tries: a resume in the middle of a `clusterctl move`, which
 takes two management clusters, and a Cluster whose ClusterClass is gone, whose
 refusal was measured by hand (SPEC-0019, "Notes and deviations").
+
+### The steps of the restart of a rollout
+
+The steps of SPEC-0020, "Tests", are in one module,
+`integration/__tests__/actions-restart.ts`, and what they decide is in
+`actions-restart-checks.ts`, as pure functions with unit cases
+(`test/actions-restart-checks.test.ts`). A session gives them its application,
+its frame, the requests that it records, `kubectl` and a way to hold a request.
+At the end of each step the requests of the frame that are no GET are exactly
+those that it names, whole, and `kubectl` reads the object back.
+
+- **`restartSteps`**, on the cluster of the definitions, where no controller
+  runs, on the objects of `without-topology`, `rollout-states` and `paused`:
+  - the date (D1): a MachineDeployment with no date restarted from its page,
+    then again from its node in the tree by the keyboard alone, with the `Date`
+    of the frame moved 10 minutes ahead by the step: the date is within 5
+    seconds of the `time` that `managedFields` gives its write, the rest of the
+    spec is as it was, one notification comes, and the row stays at "0 of 2
+    Machines created since";
+  - the names (D2): that of a control plane of one, which is then restarted, and
+    that of a MachineDeployment of 1 replica with `maxSurge` 0, each with one
+    letter wrong first;
+  - the button that is off (D3): a paused Cluster, rollouts paused by
+    `spec.paused`, a date ahead, 0 replicas, each with its words; and a Cluster
+    paused while the confirmation is open;
+  - the date that moves (D4): written by another client while the confirmation
+    is open, then "Go on", and while the PATCH is on its way, which then writes
+    nothing; and a policy that refuses the date, with its sentence.
+- **`restartWithoutPermission`** (D5), which case 65 of the restricted session
+  calls, whose identity reads everything and may patch nothing: the confirmation
+  names the permission, its button stays off, and no PATCH is sent.
+- **`realRestartSteps`**, on the real project, followed with the view open and
+  no reload, against what `kubectl` reads every second:
+  - the MachineDeployment of `freelens-capi-md` (R1), 5 minutes at most: one new
+    MachineSet, every Machine with another uid, the count of the row up to all and
+    never back, never fewer Machines available than its strategy allows, Rolling
+    out gone, and the date and the strategy still there after the topology wrote
+    the object twice more;
+  - its control plane of one member (R3), 10 minutes at most: the name typed,
+    two Machines, then one with another uid, and the Cluster `Available` at the
+    end. The Cluster can read as not available meanwhile, with its API server
+    answering, so the step does not compare it before.
 
 ### The code that the sessions share
 
@@ -4813,10 +4862,11 @@ the 5100 that it had, before the session of the actions.
   the control planes and the details of a control plane and of a template
   (SPEC-0011, "Tests"), in its cases 51 to 55, the pages of the health checks
   and of the drain rules and the details of a check, of a rule and of a Machine
-  (SPEC-0013, "Tests"), in its case 63 the button Scale and its confirmation, for
-  who may not patch (SPEC-0018, "Tests"), and, in its cases 44 to 46, with steps of its cases 10,
-  11 and 14, the page of the providers (SPEC-0016, "Tests"), and deletes it at
-  its end ("Safety"). The session of the controllers,
+  (SPEC-0013, "Tests"), in its cases 63 to 65, for who may not patch, the
+  buttons of the scaling, of the pause and of the restart with their
+  confirmations (SPEC-0018, SPEC-0019 and SPEC-0020, "Tests"), and, in its cases
+  44 to 46, with steps of its cases 10, 11 and 14, the page of the providers
+  (SPEC-0016, "Tests"), and deletes it at its end ("Safety"). The session of the controllers,
   `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a
   namespace of its own, `freelens-capi-controllers`, three Deployments that pull
   no image, one of `cluster-api` whose Pod no node takes, one of
@@ -6064,6 +6114,31 @@ only to objects that the run made or that its scripts brought up (SPEC-0019,
 
 `kubectl` makes the changes that stand for somebody else, on the cluster of the
 run and never on the current context.
+
+### The writes of the steps of the restart of a rollout
+
+On the cluster of the definitions the steps of
+`integration/__tests__/actions-restart.ts` write in the namespace of their
+session alone, but for one policy (SPEC-0020, "Tests"). The frame sends what a
+user does: a PATCH of `spec.rollout.after` of a MachineDeployment or of a
+KubeadmControlPlane for each confirmation that a step confirms, and one question
+about a permission, a SelfSubjectAccessReview, which stores nothing, for each
+that it opens. Through `kubectl` they write the replicas, the date and the
+strategy of one MachineDeployment and `spec.paused` of its Cluster. A step puts
+back, also when it failed, the replicas, the strategy and the pause that it
+wrote; the dates of D4 stay, in a namespace that goes with its session. The
+policy, a ValidatingAdmissionPolicy with its binding, both named
+`freelens-capi-actions-date`, refuses a change of the date of a
+MachineDeployment in that namespace and nothing else. The step deletes both at
+its end, also when it failed, and first those that a run that was killed left.
+
+On the real project the frame writes the date of the MachineDeployment of
+`freelens-capi-md`, then that of its control plane, and neither is undone: the
+Machines, their Nodes and the MachineSet are new ones. Through `kubectl` a step
+writes an annotation, `freelens-capi-actions-restart`, on the entry of that
+MachineDeployment in the topology of the Cluster, and takes it away, also when a
+check failed. A run that is killed inside a rollout leaves it running, and the
+controllers bring it to its end.
 
 ### The second identity of the restricted session
 

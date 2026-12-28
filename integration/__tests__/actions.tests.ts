@@ -19,11 +19,14 @@
 // 4. a number that changes while the confirmation is open, and while the request is on its way; a 500 after the write was
 //    applied; and an object made again under its name while the request is on its way (D4);
 // 5. a MachineDeployment to 0, whose name must be typed (D6);
-// 6. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
+// 6. the restart of a rollout (SPEC-0020, "Tests", D1 to D4), whose cases are those of `actions-restart.ts`;
+// 7. the pause and the resume of a Cluster (SPEC-0019, "Tests"), whose cases are those of `pause-steps.ts`, in a namespace
+//    of their own;
+// 8. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
 //    is at `v1beta1`, and none is for a subresource `scale`.
 //
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
-// object back. D5, of an identity that may only read, is in `clusters-restricted.tests.ts`.
+// object back. D5 of each action, of an identity that may only read, is in `clusters-restricted.tests.ts`.
 //
 // Its planted run: TEST_PLANT_WRITE sends a second PATCH from the frame in the first step, a label on the
 // MachineDeployment, which that step and the last case see.
@@ -79,6 +82,7 @@ import {
   stateOf,
   untilState,
 } from "./actions-page";
+import { restartSteps } from "./actions-restart";
 import {
   appReady,
   connectApp,
@@ -127,6 +131,7 @@ const OBJECTS = actionObjects({
   machinePools: setOf("machine-pools"),
   rolloutStates: setOf("rollout-states"),
   healthy: setOf("healthy"),
+  paused: setOf("paused"),
 });
 
 // The words of the views, written by hand and never taken from those of the code under test.
@@ -855,6 +860,16 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
       expect(await session.newErrors()).toEqual([]);
     },
     stepTimeout,
+  );
+
+  restartSteps(
+    () => ({
+      ...opened(),
+      kubectl: cluster.kubectl,
+      hold: (request) => holdRequest(opened().session, opened().frame, request),
+      named: (writes) => void named.push(...writes),
+    }),
+    ACTIONS_NAMESPACE,
   );
 
   pauseCases({

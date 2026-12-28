@@ -2,6 +2,7 @@
 
 import { Common } from "@freelensapp/extensions";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SERVER_NOW } from "../../common/views/write-requests";
 import {
   arrivedLate,
   closeAction,
@@ -694,6 +695,76 @@ describe("a write that nobody could tell the end of (SPEC-0018, Not known)", () 
 
     expect(arrivedLate(refused)).toBe(false);
     expect(confirmationOf(refused).name).toBe("changed");
+  });
+});
+
+// "The code" of SPEC-0020, P8.
+describe("the date of a restart", () => {
+  const SENT = "2026-12-28T15:20:31Z";
+  const OLD = "2026-12-20T10:00:00Z";
+  const RESTART: FieldPatch = {
+    ...REQUEST,
+    path: "/spec/rollout/after",
+    label: "spec.rollout.after",
+    to: SERVER_NOW,
+  };
+  const DATED: ConfirmedWrite = { ...WRITE, request: { ...RESTART, from: OLD }, shown: OLD, live: OLD };
+  const sentDates = new Map([[writeKeyOf(RESTART), [SENT, "2026-12-28T15:21:00Z"]]]);
+
+  it("is always something to write, and is ready with nothing sent", () => {
+    const state = known({ writes: [DATED], sentDates });
+
+    expect(writesToSend(state.writes)).toEqual([DATED.request]);
+    expect([arrivedLate(state), confirmationOf(state)]).toEqual([false, { name: "ready", on: true }]);
+  });
+
+  it("reads Changed in words of its own, with a button that goes on, once somebody else wrote another", () => {
+    const now = "2026-12-28T15:19:00Z";
+
+    expect(confirmationOf(known({ writes: [{ ...DATED, live: now }], sentDates }))).toEqual({
+      name: "changed",
+      words: `This date changed while you were here: it is now ${now}, so a restart may be on already.`,
+      use: "Go on",
+      on: false,
+    });
+    expect(confirmationOf(known({ writes: [{ ...DATED, live: null }] }))).toMatchObject({
+      words: "This date changed while you were here: it is not set any more.",
+      use: "Go on",
+    });
+  });
+
+  it.each([
+    ["with no outcome that stands", undefined],
+    ["after a second send that was refused", REFUSED],
+    ["after one that nobody could tell the end of", UNKNOWN],
+  ])("has arrived when the object has one of those that were sent, %s", (_what, standing) => {
+    const arrived = known({ writes: [{ ...DATED, live: SENT }], sentDates, standing });
+
+    expect(arrivedLate(arrived)).toBe(true);
+    expect(confirmationOf(arrived).name).not.toBe("changed");
+  });
+
+  it("has not when the date that was sent is of another write", () => {
+    const other = known({
+      writes: [{ ...DATED, live: SENT }],
+      sentDates: new Map([[writeKeyOf(REQUEST), [SENT]]]),
+    });
+
+    expect(arrivedLate(other)).toBe(false);
+    expect(confirmationOf(other).name).toBe("changed");
+  });
+
+  it("is said to be still the one shown when nobody could tell the end", () => {
+    const standing = {
+      request: DATED.request,
+      outcome: { state: "unknown", message: "a 504", read: true, sent: SENT },
+    } as const;
+
+    expect(confirmationOf(known({ writes: [DATED], sentDates, standing }))).toMatchObject({
+      name: "not-known",
+      words: expect.stringContaining("whether it was written, and the date is still the one shown."),
+      on: true,
+    });
   });
 });
 

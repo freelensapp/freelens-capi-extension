@@ -15,8 +15,10 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It changes an object only when the
 user confirms an action. Its actions are scaling a MachineDeployment, a
-MachineSet or a MachinePool whose number of replicas no topology sets, and
-pausing and resuming a Cluster ([Permissions](#permissions)).
+MachineSet or a MachinePool whose number of replicas no topology sets, restarting
+the rollout of a MachineDeployment or of a KubeadmControlPlane whose date of
+rollout no topology sets, and pausing and resuming a Cluster
+([Permissions](#permissions)).
 
 In the sidebar of a cluster, the entry "Cluster API" holds the pages: first
 "Management Cluster", "Workload Clusters", "Machines" and "Control Planes",
@@ -298,19 +300,23 @@ definitions holds the objects of every state that the views tell apart
 The extension changes an object of the cluster only when the user confirms an
 action, and only as the table "Write" says. It sends no deletion, but Cluster
 API deletes Machines, or the infrastructure provider removes them, when the
-number that it writes is lower, and a resume starts again what the pause held,
-the deletions included. Its pages offer none of the actions of Freelens
-that would write, such as the removal of the selected rows. It reads and writes
-through the connection of Freelens, with the permissions of the user of the
+number that it writes is lower; after a restart it replaces Machines with new
+ones, and deletes the old ones, which under the strategy `OnDelete` it leaves
+until somebody deletes them; and a resume starts again what the pause held, the
+deletions included. The pages of the extension offer none of the actions of
+Freelens that would write, such as the removal of the selected rows. It reads and
+writes through the connection of Freelens, with the permissions of the user of the
 cluster, and grants none.
 
-| Write                     | Group              | Resource             | Verb    | Field                                                                                        | When it is sent                                    |
-| ------------------------- | ------------------ | -------------------- | ------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Scale a MachineDeployment | `cluster.x-k8s.io` | `machinedeployments` | `patch` | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"  |
-| Scale a MachineSet        | `cluster.x-k8s.io` | `machinesets`        | `patch` | `spec.replicas`                                                                              | The same                                           |
-| Scale a MachinePool       | `cluster.x-k8s.io` | `machinepools`       | `patch` | `spec.replicas`                                                                              | The same                                           |
-| Pause a Cluster           | `cluster.x-k8s.io` | `clusters`           | `patch` | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"  |
-| Resume a Cluster          | `cluster.x-k8s.io` | `clusters`           | `patch` | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume" |
+| Write                                        | Group                           | Resource               | Verb    | Field                                                                                        | When it is sent                                             |
+| -------------------------------------------- | ------------------------------- | ---------------------- | ------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Scale a MachineDeployment                    | `cluster.x-k8s.io`              | `machinedeployments`   | `patch` | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"           |
+| Scale a MachineSet                           | `cluster.x-k8s.io`              | `machinesets`          | `patch` | `spec.replicas`                                                                              | The same                                                    |
+| Scale a MachinePool                          | `cluster.x-k8s.io`              | `machinepools`         | `patch` | `spec.replicas`                                                                              | The same                                                    |
+| Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`              | `machinedeployments`   | `patch` | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout" |
+| Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes` | `patch` | `spec.rollout.after`                                                                         | The same                                                    |
+| Pause a Cluster                              | `cluster.x-k8s.io`              | `clusters`             | `patch` | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"           |
+| Resume a Cluster                             | `cluster.x-k8s.io`              | `clusters`             | `patch` | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"          |
 
 Each is needed in the namespace of the object, and by who uses it alone:
 without it every view works as before. The button "Scale" is in the section
@@ -323,6 +329,20 @@ number before and after, what happens then and who else writes the number; going
 down to 0 asks for the name of the object too. The change is refused, and nothing
 is written, when the number is no longer the one that the confirmation showed.
 The `scale` subresource is never requested.
+
+The button "Restart rollout" is in the section Rollout of the details of the
+object, in the row "Rollout after". What it writes is the time of now, by the
+clock of the API server when the cluster gave it, else by that of the computer,
+and then the confirmation says so. The button is not there when the topology of
+the Cluster sets the date. It is off, with the reason, when the object or its
+Cluster is being deleted, when the object, its Cluster or its rollouts are
+paused, when the class of the Cluster sets the date, when a rollout is already
+set to start later, when there is no Machine to replace, or when it is not known
+who sets the date. Its confirmation says what is written, how many Machines are
+replaced and how, and who else writes the date; it asks for the name of the
+object too when for a while no Machine may be available, and for a control plane
+of one member. The change is refused, and nothing is written, when the date is
+no longer the one that the confirmation showed.
 
 "Pause this Cluster" and "Resume this Cluster" are two icons in the toolbar of
 the details of a Cluster, from its list and at the root of its tree. The line of

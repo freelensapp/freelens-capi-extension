@@ -58,6 +58,7 @@ const SETS = {
   machinePools: fixtureSet("machine-pools"),
   rolloutStates: fixtureSet("rollout-states"),
   healthy: fixtureSet("healthy"),
+  paused: fixtureSet("paused"),
 };
 const objects = actionObjects(SETS);
 
@@ -147,8 +148,8 @@ describe("the objects of the session of the actions", () => {
       why: "Its MachineDeployment sets this number back. Scale the MachineDeployment.",
     });
     expect(ownersOf(objectOf(SET_OF_DEPLOYMENT)).map(({ name }) => name)).toEqual([DEPLOYMENT.name]);
-    expect(scalingOfTarget(TOPOLOGY_DEPLOYMENT)).toEqual({ state: "none" });
-    expect(scalingOfTarget(TOPOLOGY_POOL)).toEqual({ state: "none" });
+    expect(scalingOfTarget(TOPOLOGY_DEPLOYMENT).state).toBe("none");
+    expect(scalingOfTarget(TOPOLOGY_POOL).state).toBe("none");
   });
 
   it("hold a MachineSet that its Cluster owns and nothing controls, under a selector that no Machine of the sets has", () => {

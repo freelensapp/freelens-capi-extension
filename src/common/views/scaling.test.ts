@@ -172,7 +172,7 @@ describe("who may be scaled, on the objects of every set of the fixtures (P1 to 
 
 describe("the button (P4, 'Who owns the number')", () => {
   it.each(SET_BY_TOPOLOGY)("is not there in %s for the %s %s, whose topology sets the number", (...of) => {
-    expect(scalingIn(...of)).toEqual({ state: "none" });
+    expect(scalingIn(...of)).toMatchObject({ state: "none", object: { kind: of[1], name: of[2] } });
   });
 
   it.each(LEFT_UNSET)("is on in %s for the %s %s, whose topology leaves the number unset", (...of) => {
@@ -241,8 +241,8 @@ describe("the button (P4, 'Who owns the number')", () => {
     const gone = { row: { gone: true } };
 
     // An object with no button gains none by being gone, or deleted.
-    expect(scalingIn(...SET_BY_TOPOLOGY[0], gone)).toEqual({ state: "none" });
-    expect(scalingIn(...SET_BY_TOPOLOGY[0], { change: deleted })).toEqual({ state: "none" });
+    expect(scalingIn(...SET_BY_TOPOLOGY[0], gone).state).toBe("none");
+    expect(scalingIn(...SET_BY_TOPOLOGY[0], { change: deleted }).state).toBe("none");
     expect(answerOf(scalingIn(...LEFT_UNSET[0], { ...gone, cluster: "pending" }))).toBe(
       "The MachineDeployment is not there any more.",
     );
@@ -677,7 +677,7 @@ describe("the plan of a scaling", () => {
       problem: "The MachineSet is being deleted.",
     });
     expect(scalePlanOf(scalingIn(state, kind, name, { change: deleted }), "5")).not.toHaveProperty("gone");
-    expect(scalePlanOf({ state: "none" }, "5")).toMatchObject({
+    expect(scalePlanOf(scalingIn(...SET_BY_TOPOLOGY[0]), "5")).toMatchObject({
       ...nothing,
       problem: "The topology of the Cluster sets this number now.",
     });

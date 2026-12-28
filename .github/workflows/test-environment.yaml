@@ -29,6 +29,8 @@ on:
       - integration/__tests__/actions-objects.ts
       - integration/__tests__/actions-page.ts
       - integration/__tests__/actions-real.tests.ts
+      - integration/__tests__/actions-restart-checks.ts
+      - integration/__tests__/actions-restart.ts
       - integration/__tests__/cluster-classes-page.ts
       - integration/__tests__/cluster-classes-real.tests.ts
       - integration/__tests__/cluster-resource-sets-page.ts
