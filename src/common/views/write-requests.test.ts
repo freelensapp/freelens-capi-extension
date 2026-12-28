@@ -161,6 +161,23 @@ describe("the words of an outcome", () => {
     );
   });
 
+  it("calls the value of a change by the noun of its request (SPEC-0025)", () => {
+    const upgrade = {
+      ...inTopology,
+      path: "/spec/topology/version",
+      from: "v1.36.4",
+      to: "v1.37.0",
+      noun: "version",
+    } as const;
+
+    expect(outcomeWordsOf({ state: "changed", now: "v1.36.5" }, shownOf(upgrade))).toEqual({
+      words: "This version changed while you were here: it was v1.36.4 and is now v1.36.5.",
+    });
+    expect(outcomeWordsOf({ state: "changed", now: 4 }, shownOf(inTopology)).words).toBe(
+      "This number changed while you were here: it was 3 and is now 4.",
+    );
+  });
+
   it("says that a list moved", () => {
     expect(outcomeWordsOf({ state: "moved" }, shown)).toEqual({
       words: "The list in the topology changed meanwhile, and nothing was written. Send it again.",

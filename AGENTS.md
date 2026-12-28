@@ -236,6 +236,13 @@ Rules that hold on top of the process:
   `src/renderer/read-only.test.ts` holds the one module, its one GET, its kinds,
   the messages and that no module connects; `src/main/visits.test.ts` holds the
   labels, and `node-identity.test.ts` the proof.
+- The steps of an action in the sessions are in modules of their own, as
+  `integration/__tests__/upgrade-steps.ts` and `upgrade-real-steps.ts`, which the
+  sessions call in one line each, with their objects (`upgrade-objects.ts`) and
+  what they read of the page (`upgrade-page.ts`) beside them.
+- An object that a confirmation needs and its view did not read is read by its
+  name through the module of G8, as `readClusterClass` does (SPEC-0025, "The
+  class"), never through a store of the host, whose failure is a notification.
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -425,7 +432,9 @@ src/
                                  #   a MachineDeployment and of a MachineSet (machine-deployment-details.tsx,
                                  #   machine-set-details.tsx; SPEC-0009, P7), with what the two share, the view of one
                                  #   object among it (replica-details.tsx), the button Scale of their row Desired and of
-                                 #   that of a MachinePool, with its form (scale-button.tsx; SPEC-0018, P2, P4, P5), and
+                                 #   that of a MachinePool, with its form (scale-button.tsx; SPEC-0018, P2, P4, P5), the
+                                 #   button Upgrade of the row Version asked of a Cluster, with its form and its preview
+                                 #   (upgrade-button.tsx; SPEC-0025, P1, P3, P6), and
                                  #   one drawer (replica-details-drawer.tsx); that view and that drawer serve those of a
                                  #   MachineHealthCheck too
                                  #   (machine-health-check-details.tsx; SPEC-0013, P6), those of a ClusterResourceSet
@@ -588,8 +597,10 @@ src/
                                  #   confirmation says in scaling.ts (SPEC-0018, P1 to P8), the pause of a Cluster, what
                                  #   offers it, its requests and its words in pause.ts, over what each view reads of it in
                                  #   pause-reads.ts (SPEC-0019), whether a rollout may be restarted, what that writes and
-                                 #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), what the
-                                 #   actions share in action-facts.ts, the section Topology of a Cluster with the
+                                 #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), the same of
+                                 #   the upgrade of a Cluster in upgrading.ts, with the steps of its plan in
+                                 #   upgrade-plan.ts (SPEC-0025, P1 to P9), what the actions share in action-facts.ts, the
+                                 #   section Topology of a Cluster with the
                                  #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
                                  #   MachineDeployment, a MachineSet, a KubeadmControlPlane and a ClusterClass share in
@@ -705,6 +716,8 @@ test/cluster-class-expectations.test.ts # Unit tests of what the sessions expect
                                  #   topologies of the fixtures, against the files of the sets, the cells and the sections
                                  #   of the details (SPEC-0012, P15)
 test/upgrade.test.ts             # Unit tests of the steps of `pnpm e2e:upgrade` (SPEC-0012, "Manual verification")
+test/upgrade-objects.test.ts     # Unit tests of the objects and of the requests of the steps of the upgrade of a Cluster
+                                 #   in the sessions of the actions (SPEC-0025, "Tests")
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
 test/large-management-cluster.test.ts # Unit tests of the large management cluster of the session of the overview
                                  #   (SPEC-0006, P17)
@@ -1887,6 +1900,11 @@ address.
   KubeadmControlPlaneTemplate has passed (SPEC-0011, P13). The same row of a KubeadmControlPlane and of a
   MachineDeployment, with its count and its button, is `RolloutAfterItem` of `src/renderer/details/rollout-after.tsx`,
   over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7).
+- The plan of an upgrade has two sources, and each has its place: the section Topology shows the steps that the project
+  wrote in the status (`src/common/views/cluster-topology.ts`; SPEC-0012, P12), and `upgradePlanOf` of
+  `src/common/views/upgrade-plan.ts` computes them for the confirmation of an upgrade alone, which says that it computed
+  them (SPEC-0025, P5). Call it from no other view. After the write, whether an upgrade is on is told by the versions
+  that the parts ask, and not by a condition: for 14 seconds the conditions still said that all was well.
 - The sections of a KubeadmControlPlane follow it too (SPEC-0011, P5): `KubeadmControlPlaneSections` of
   `src/renderer/details/control-plane-details.tsx`, over `src/common/views/control-plane-details.ts`, for the drawer of
   its page, and `NodeControlPlaneSections` for the details of its node in the tree, in the place of the facts of the
@@ -1921,9 +1939,9 @@ address.
   configuration in the names of their fields, so `ManagedFieldsRow` says who wrote such an object and never the
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
   holds every view to that one row (SPEC-0011, P4). The confirmation of an action names who wrote its field, the number,
-  the date or the two forms of a pause, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
+  the date, the version or the two forms of a pause, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
   of its closed list `MANAGED_FIELDS` alone, and only names of managers leave it (SPEC-0018, G3; SPEC-0019, P5;
-  SPEC-0020, "The code").
+  SPEC-0020, "The code"; SPEC-0025).
 - An action that rests on more than one value gives its plan a `basis`, those values as text, and `changed`, what the
   confirmation says when they are no longer those shown; what the view knows is a function that reads the stores again,
   as `PauseSource`, never the value of an old render. No view says that an object is paused because it was asked: the

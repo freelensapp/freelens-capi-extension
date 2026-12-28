@@ -4020,3 +4020,10 @@ The box is one component for every details that has one, `TableBox` of
 `src/renderer/details/table-box.tsx`. When the drawer does scroll sideways
 around the tables of a class, the session of the ClusterClasses names what is
 wider than it, three elements at most, each with its box.
+
+Amended by SPEC-0025, for P11 and P12. The row Version asked ends with the button
+Upgrade, in the three places of the section (SPEC-0025, P1). That the view
+computes no plan stays true of the section, which shows the versions that the
+project says are still to apply. The confirmation of an upgrade alone computes
+one, before the write, when the project has none yet, and its title says that it
+is computed (SPEC-0025, P5).

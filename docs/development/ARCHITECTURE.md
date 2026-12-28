@@ -845,6 +845,24 @@ whose one `broadcast` has no argument.
   is bundled, and parses the text in the main process alone. The check of Safety
   holds each of these modules to what it may import and name (SPEC-0022, "The
   modules", "Safety").
+- **The upgrade of a Cluster** that has a topology writes `spec.topology.version`
+  alone (SPEC-0025). Whether it is offered, its form, what it writes and says and
+  the rows of its preview are pure functions of `src/common/views/upgrading.ts`,
+  over the answers of the section Topology and the parts that the view read; no
+  health and no activity is derived there. The steps come from
+  `src/common/views/upgrade-plan.ts`, from the version of now and from what the
+  ClusterClass lists. That plan is for the confirmation alone, before the write:
+  every other view shows the plan that the project wrote in the status.
+  `UpgradeButton` of `src/renderer/details/upgrade-button.tsx` draws the button,
+  the form and the preview, in the row Version asked of the three places of that
+  section. Two requests of it are new to the module of the writes. A line of
+  `ALLOWED_WRITES` marked `checkOnly` lets a dry run ask the control plane for
+  the first version of the plan, and is never written; for the control plane of
+  another provider it admits any kind whose group has a dot and is not that of
+  the Clusters, that of the bootstrap or one of Kubernetes. And
+  `readClusterClass` reads one ClusterClass by its name, with one GET and no
+  watch, when the view did not read it: a store of the host would tell its
+  failure in a notification.
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. Of the kubeconfig

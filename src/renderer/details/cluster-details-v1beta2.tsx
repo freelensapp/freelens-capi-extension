@@ -67,6 +67,7 @@ import { pauseInputOf } from "../../common/views/pause-reads";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
+import { upgradingOf } from "../../common/views/upgrading";
 import { MACHINES_LINK_WORDS, PROVIDER_DETAILS_WORDS, REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
 import { Duration, Instant, MarkNote, MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
@@ -78,6 +79,7 @@ import styles from "./cluster-details.module.scss";
 import { ObjectEvents } from "./events-section";
 import { PausedObjectsRow, ResumeButton } from "./pause-button";
 import { TableBox } from "./table-box";
+import { UpgradeButton } from "./upgrade-button";
 
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
@@ -124,6 +126,7 @@ import type { PauseSource } from "../../common/views/pause";
 import type { ProvidersLine } from "../../common/views/providers";
 import type { Holds } from "../../common/views/read-state";
 import type { TenantRow } from "../../common/views/tenant";
+import type { Upgrading } from "../../common/views/upgrading";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { PauseProps } from "./pause-button";
@@ -1856,10 +1859,14 @@ function TopologyPartsTable({
 // upgrade while one is on, the table of the parts, the names of the variables and the pending hooks.
 export function TopologyView({
   section,
+  upgrading,
   openNode,
   links,
 }: {
   section: TopologySection;
+  // Whether another version may be asked from its row (SPEC-0025, P1). A Cluster that is deleted or gone has no button,
+  // and is given all the same: the confirmation that the button opened follows the Cluster through it.
+  upgrading?: Upgrading;
   openNode: (node: string) => void;
   links: MessageLinks;
 }) {
@@ -1892,6 +1899,7 @@ export function TopologyView({
               .join(", ")}`}
           </div>
         )}
+        {upgrading === undefined ? null : <UpgradeButton upgrading={upgrading} />}
       </DrawerItem>
       {upgrade === undefined ? null : <UpgradeRows upgrade={upgrade} hooks={hooks} />}
       <TopologyPartsTable parts={section.parts} upgrading={upgrade !== undefined} openNode={openNode} />
@@ -2192,6 +2200,7 @@ interface Shown {
   readonly parts: ClusterParts;
   readonly details: ClusterDetails;
   readonly topology: TopologySection | undefined;
+  readonly upgrading: Upgrading | undefined;
 }
 
 interface ContentProps extends ClusterViewProps {
@@ -2222,13 +2231,15 @@ function shownOf(
     .items.filter((item) => namespaceOf(item) === namespace)
     .flatMap((item) => nameOf(item) ?? []);
   const details = clusterDetailsOf(parts, index, failures, readClusters);
+  const topology = topologySectionOf(details, parts, index);
 
   return {
     key: detailsAddressOf(namespace, name),
     cluster,
     parts,
     details,
-    topology: topologySectionOf(details, parts, index),
+    topology,
+    upgrading: topology === undefined ? undefined : upgradingOf(topology, details, parts, index, false),
   };
 }
 
@@ -2261,7 +2272,13 @@ const ClusterContent = observer((props: ContentProps) => {
   // and never against reads that no longer hold its objects.
   if (gone === undefined) kept.current = shownOf(source, namespace, name, cluster, now, memo);
 
-  const { parts, details, topology } = gone ?? (kept.current as Shown);
+  const shown = gone ?? (kept.current as Shown);
+  const { parts, details, topology } = shown;
+  // Nothing may be asked of a Cluster that is not there any more, and an open confirmation says so (SPEC-0025, P1).
+  const upgrading =
+    gone === undefined || topology === undefined
+      ? shown.upgrading
+      : upgradingOf(topology, details, parts, source.index(), true);
 
   // What the pause of the Cluster rests on, read again at each call: an open confirmation follows it (SPEC-0019).
   const pauseSource = useMemo<PauseSource>(
@@ -2380,7 +2397,7 @@ const ClusterContent = observer((props: ContentProps) => {
       )}
       {topology === undefined ? null : (
         <Section resetKey={resetKey}>
-          <TopologyView section={topology} openNode={openNode} links={links} />
+          <TopologyView section={topology} upgrading={upgrading} openNode={openNode} links={links} />
         </Section>
       )}
       {details.network === undefined ? null : (

@@ -493,6 +493,10 @@ reviews chooses when the next one comes.
 [TRY-IT.md](TRY-IT.md) says what the section shows after each step. No run has
 tried the command on a real project yet.
 
+The session of the actions on the real project makes the same workload cluster
+and deletes it ("The steps of the upgrade of a Cluster"). It deletes first one
+that is there, so end a review before running that session on the same machine.
+
 The scripts are `e2e/scripts/*.mts`, run by Node as they are. `environment.mts`
 is the entry that the scripts of `package.json` run, and `commands.mts` has the
 commands; the others are what the commands use, and what the unit tests check:
@@ -4401,6 +4405,84 @@ because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`
 for them.
 
+### The steps of the upgrade of a Cluster
+
+The button Upgrade of the details of a Cluster and its confirmation (SPEC-0025,
+"Tests") are tested by steps in modules of their own, which three sessions run on
+the app that they opened: `integration/__tests__/upgrade-steps.ts` in the session
+of the actions and in the restricted one, and
+`integration/__tests__/upgrade-real-steps.ts` in the session of the actions on
+the real project. The readers of the button, of the form and of the plan are in
+`upgrade-page.ts`, and the objects and the requests of the steps in
+`upgrade-objects.ts`, tested by `test/upgrade-objects.test.ts`. Each step names
+its requests that are no GET, whole and in their order, and one more fails it.
+
+On the cluster of the definitions the steps make, in a namespace of their own,
+`freelens-capi-actions-upgrade`, the objects of `healthy`, `machine-pools`,
+`paused`, `upgrading`, `topology-deferred` and `topology-shared-class`, from
+their files. No controller and no webhook of the project runs there: a version
+that was written stays asked, so the steps prove the request, the words and the
+plan of the view, and nothing of what the project does with them. Each case
+starts from the specs of the files, which it puts back first:
+
+- **One minor version** (D1), by the keyboard alone: one question as the
+  confirmation opens, then the question about the control plane, its dry run and
+  one PATCH. The version is read back with the rest of the spec, and the control
+  plane, as they were; there is one notification, the section Topology says that
+  the upgrade is on with both parts "not yet", and Upgrade is off with its
+  reason.
+- **The plan** (D2), read and left: two minor versions by the list of the class,
+  with the names of the Machines behind their fold; a class that asks an
+  extension, with no step and no dry run; workers that are a MachinePool, which
+  their infrastructure provider replaces; the class of another namespace, read
+  by one GET of it alone; and what can hold the upgrade or loses a choice of
+  somebody else, a MachineDeployment under `OnDelete`, an entry that defers and a
+  version that another tool wrote.
+- **Off, with the reason** (D3): a paused Cluster, an upgrade that is on, entries
+  that hold it, an entry with a version of its own, and a class that lists no
+  later version. A press opens nothing and sends nothing.
+- **What comes meanwhile** (D4): a pause and another version while the
+  confirmation is open, and a pause while the PATCH is held on its way, which
+  the API server then refuses.
+- **Refused** (D5, D6): a ValidatingAdmissionPolicy refuses the version on the
+  Cluster, then on its control plane, where the dry run says so and no PATCH of
+  the Cluster is sent.
+
+The restricted session has three cases (D7), with no number of their own: an
+identity that may patch nothing reads the plan and which permission is missing;
+one that may patch the Clusters alone reads that the control plane was not asked,
+and its button can be turned on; and one that may not read the ClusterClass reads
+that the steps are not known. None of them confirms.
+
+On the real project the steps make the workload cluster of `pnpm e2e:upgrade
+start`, `freelens-capi-upgrade`, at `workloadKubernetesUpgradeFrom` of the pins,
+and wait until it is healthy:
+
+- **Before** (R3): the confirmation checks the version with the
+  KubeadmControlPlane, which accepts it and keeps its generation and its spec.
+- **The upgrade** (R1): the confirmation asks `workloadKubernetesVersion`, and
+  `kubectl` and the view, with no reload, are read until the project is done. The
+  control plane is asked for the version before the MachineDeployment, each goes
+  through "in progress", no Machine of before is left, `TopologyReconciled` is
+  True and Upgrade is on again. The end of the last part can fall between two
+  looks, so its "done" is not required. While it runs, a dry run of `kubectl`
+  asks a lower version, then a third one, and both are refused with the words of
+  the project (R3).
+- **The plan of the project** (R2): the class gets a list of four minor versions
+  more, and the Cluster the annotation of a hook that holds the start. The last
+  version is asked in the confirmation, and the two `upgradePlan` of the status
+  are the steps that it showed, with the stop of the workers at the third. The
+  versions need not exist, since no Machine is made while the hook holds: the
+  Machines and the versions of the parts are read again after half a minute.
+
+The limits are about twice what a trial measured on 2026-12-28, 8 minutes for one
+upgrade with one Machine of the control plane and one worker, 5.3 of them for one
+slow join: 16 minutes for the upgrade, and 20 for the workload cluster to be
+healthy, as in a capture. The containers come and go from the first step to the
+last, so the watches of the frame that a change of the network of the machine
+aborts are left out of the errors for that time. No run has measured these steps
+yet.
+
 ## The walk of the pass before a milestone review
 
 The pass before a milestone review (SPEC-0007) opens every view of the
@@ -4764,6 +4846,16 @@ outside the window. P12 lists those screenshots.
   plants. The one write of the walk is the apply of the fixtures between its two
   laps, through `e2e/scripts/pre-review-apply.mts`, which the session on the
   cluster of the definitions alone imports, never that on the demo cluster.
+
+The confirmation of an upgrade is an entry of the walk too (`ACTION_ENTRIES`;
+SPEC-0025, "Changes to the approved specs"): the button Upgrade in the details
+of the Cluster of `healthy`, with nothing typed, so that the control plane is
+not asked. It is left with Escape, with the details under it open. The walk
+counts it among the confirmations that it opened, each of which asks one
+question about a permission, a SelfSubjectAccessReview, which stores nothing
+(`writesOfTheWalk`). The button is one of the controls that the keyboard path
+judges in the details of a Cluster, in the panel of the host and at a node of
+the tree.
 
 ### The command of the pass
 
@@ -6507,6 +6599,39 @@ writes again. The entry, its files and the chosen file go at the end. While they
 are there they hold the administrator credential of that workload cluster: a run
 that was killed leaves the copy in the profile until the cluster is removed in
 the catalog. In the restricted session nothing is written.
+
+### The writes of the steps of the upgrade
+
+On the cluster of the definitions the steps of SPEC-0025 write in one namespace,
+`freelens-capi-actions-upgrade`, through the scripts, with the target checked
+before every request, never on the current context: the objects of the six sets
+that they take, then the specs that their cases change. The two objects of the
+whole cluster that they make are a ValidatingAdmissionPolicy and its binding,
+both named `freelens-capi-actions-version`, which refuse one version in that
+namespace alone. Their end, also when a case failed, deletes the policy, the
+binding and the namespace, and their start deletes first a policy that a run that
+was killed left. To remove them by hand, with the kubeconfig of that cluster:
+
+```sh
+kubectl delete validatingadmissionpolicybindings,validatingadmissionpolicies \
+  freelens-capi-actions-version --ignore-not-found
+```
+
+The frame writes what a user does: a PATCH of the version of a Cluster of that
+namespace for each confirmation that a step confirms, a PATCH of its control
+plane with `dryRun=All`, which stores nothing, and the questions about a
+permission. The restricted session writes nothing from the frame there: the
+scripts give its identity, for two cases, a ClusterRole that patches the Clusters,
+bound in the namespace of `healthy` alone, which goes with the other roles of that
+identity.
+
+On the real project the frame writes the version of the Cluster
+`freelens-capi-upgrade`, twice, with the dry runs on its control plane. The
+scripts annotate that Cluster and write the list of its class, in the namespace of
+the same name, and ask two versions with a dry run. The end of the steps, also
+when one failed, deletes the Cluster and its namespace, and waits until both are
+gone. A run that was killed leaves them until the next run of the session,
+`pnpm e2e:upgrade end` or `pnpm e2e:cluster:down`.
 
 ### The second identity of the restricted session
 

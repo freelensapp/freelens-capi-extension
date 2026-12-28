@@ -580,6 +580,139 @@ export const RESTART_WORDS = {
   noteOnDelete: "Each is replaced only once it is deleted.",
 } as const;
 
+// The words of the upgrade of a Cluster (SPEC-0025; DESIGN.md, "Actions"): the button of the row Version asked and why it
+// is off, what the form refuses, the plan and the rows of the parts, and the confirmation. The words of now are never
+// those of the project: its message is shown as it comes.
+export const UPGRADE_WORDS = {
+  button: "Upgrade",
+  title: (name: string) => `Upgrade Cluster ${name}`,
+  field: "Version",
+  now: (version: string) => `${version} now`,
+  confirm: (version: string) => `Upgrade to ${version}`,
+  gone: "The Cluster is not there any more.",
+  // A deletion over an open confirmation (P1).
+  deleting: "This Cluster is being deleted.",
+  // Why the button is off, in the order of the table (P2).
+  paused: (now: string) =>
+    `This Cluster is paused. It would take the version, start nothing, and could not go back to ${now}. Resume it first.`,
+  provisioning: "The control plane is still being created.",
+  hookPending: (version: string) =>
+    `Every part has ${version}, and the Cluster still waits for its hook AfterClusterUpgrade. Another version can be asked after it.`,
+  notFinished: (version: string) =>
+    `The upgrade to ${version} is not finished. Another version can be asked once every part has this one.`,
+  waits: (name: string, why: string) => `${name} waits: ${why}.`,
+  pinned: (name: string) =>
+    `${name} has a version of its own, which this release of Cluster API accepts and does not follow: the upgrade would take ${name} along.`,
+  classNotThere: "Its ClusterClass is not there, and no version can be asked without it.",
+  noLaterVersion: (now: string) => `The class lists no version after ${now}.`,
+  notComparable: "The version of now cannot be compared with another.",
+  loading: "Still reading its parts.",
+  // Why an annotation of the topology keeps a part at its version (F9).
+  deferred: "its upgrade is deferred",
+  held: (entry: string) => `its upgrade is held by ${entry}`,
+  // The hint of the text field, and what it refuses (P3).
+  hint: (now: string, most: string) => `After ${now}, up to ${most}.`,
+  hintOfExtension: (now: string) => `After ${now}.`,
+  hintOfNotRead: (now: string) => `After ${now}. Which versions the ClusterClass allows is not known here.`,
+  notWhole: "Write the whole version, such as v1.37.0.",
+  unchanged: "It is the version of now.",
+  before: (now: string) => `It comes before ${now}, and a version cannot go back.`,
+  buildNotKnown: "Whether the class allows this is not known: it could not be read.",
+  tooFar: (most: string) => `At most one minor at a time: up to ${most}.`,
+  minorMissing: (minor: string) =>
+    `The class lists no version of ${minor}, and a control plane takes one minor at a time.`,
+  noStep: "The list of the class gives no step to this version.",
+  chooseOne: "Choose a version.",
+  readingClass: "Reading the ClusterClass.",
+  // The plan and the parts (P5, P6).
+  preview: "The plan, computed here from the objects of now",
+  // With no step computed.
+  previewWithNoSteps: "The plan",
+  controlPlane: "Control plane",
+  workers: "Workers",
+  stepsOfExtension: "The class asks an extension for the steps: they are known once the upgrade starts.",
+  stepsNotRead: "The steps are not known: the ClusterClass could not be read.",
+  columns: { part: "Part", now: "Now", machines: "Machines", happens: "What happens" },
+  replacedAt: (steps: string) => `Replaced at ${steps}`,
+  steps: (numbers: readonly number[]) =>
+    numbers.length === 1
+      ? `step ${numbers[0]}`
+      : `steps ${numbers.slice(0, -1).join(", ")} and ${numbers[numbers.length - 1]}`,
+  // With no steps to name.
+  replaced: "Replaced",
+  newFirst: "one at a time, each new one first",
+  oldFirst: "one at a time, each old one first",
+  at: (steps: string) => `At ${steps}.`,
+  ofProvider: "Its provider upgrades it in its own way.",
+  ofPool: "Its infrastructure provider replaces its machines.",
+  onDelete: "Waits for you to delete its Machines.",
+  stays: (why: string) => `Stays: ${why}`,
+  notKnown: (version: string) =>
+    `Not known from here: whether ${version} exists and a machine image has it, how long it takes, whether an extension holds a step, whether a Machine is updated in place, and what the class changes with the version.`,
+  // Look at this first (P8).
+  lookFirst: "Look at this first",
+  controlPlaneUnwell: (health: string) =>
+    `The control plane is ${health}. It replaces a Machine only while the others are well, so the upgrade can wait, or stop halfway.`,
+  otherControlPlaneUnwell: (health: string) => `The control plane is ${health}: the upgrade can wait, or stop halfway.`,
+  controlPlaneBusy: (activity: string) => `The control plane is ${activity} already: the upgrade adds to it.`,
+  partUnwell: (names: string, several: boolean, health: string) =>
+    several
+      ? `${names} are ${health}: their replacement can stop, and what comes after them waits.`
+      : `${names} is ${health}: its replacement can stop, and what comes after it waits.`,
+  partPaused: (names: string, several: boolean) =>
+    several
+      ? `${names} are paused: they replace nothing until their pause ends.`
+      : `${names} is paused: it replaces nothing until its pause ends.`,
+  topologyFailing:
+    "The topology of the Cluster is failing, as the row Reconciled says. The version would be taken, and nothing starts until that is solved.",
+  unreachable: "The workload cluster is not reached, and with MachinePools Cluster API refuses an upgrade then.",
+  extensionChecksNothing: (version: string) =>
+    `Nothing checks ${version} before the write: the class asks its extension for the steps after it. If the extension or the control plane refuses, the upgrade does not go on, and the version cannot go back.`,
+  notCheckedFirst: (what: "the ClusterClass" | "the control plane", version: string) =>
+    `Not checked with the control plane: ${what} could not be read. If it refuses ${version}, the upgrade does not start, and the version cannot go back.`,
+  keptBack: (names: string, several: boolean, now: string, why: string, losesMachines: boolean) =>
+    `${names} ${several ? "stay" : "stays"} at ${now}: ${several ? why.replace(/^its /, "their ") : why}. Until that annotation is removed the upgrade is not finished, ${losesMachines ? "" : "and "}no other version can be asked${losesMachines ? `, and a Machine of ${several ? "them" : "it"} that is lost is not replaced` : ""}.`,
+  controlPlaneWaits: (several: boolean, version: string) =>
+    `The control plane waits for ${several ? "them" : "it"} at ${version}.`,
+  replacedOnDelete: (names: string, several: boolean) =>
+    several
+      ? `${names} replace a Machine only when you delete it. The upgrade is not finished before.`
+      : `${names} replaces a Machine only when you delete it. The upgrade is not finished before.`,
+  startHeld: (key: string) => `The annotation ${key} can hold the start until somebody removes it.`,
+  checksOff: (key: string) => `The annotation ${key} turns off the checks of Cluster API on this version.`,
+  more: (names: string, count: number) => `${names} and ${count} more`,
+  // What happens then.
+  eachStepWaits: "Each step waits for the one before.",
+  workersGo: (of: string) => `The workers go ${of} at a time.`,
+  drained:
+    "A Node is drained before its Machine goes: what runs there moves to other Nodes, and a Pod that may not move can hold the upgrade there.",
+  noOtherChange: "Until its turn a part gets no other change of the topology.",
+  noOtherChangeNorMachine:
+    "Until its turn a part gets no other change of the topology, and a MachineDeployment makes no new Machine: one that is lost is not replaced.",
+  oneMachine: "The control plane has one Machine: while it is replaced the Cluster can be shown as not available.",
+  // Who else writes this version (G3).
+  others: "Who else writes this version",
+  lastManager: (manager: string, now: string) =>
+    `${manager} wrote this version last. Change it there too: otherwise it goes on asking for ${now}, which is refused.`,
+  // What is not undone, and the box (P9).
+  notBack: (now: string) => `The version cannot go back to ${now}, not even before the first Machine is replaced.`,
+  stopsThere: (version: string) =>
+    `If the control plane cannot reach ${version} the upgrade stops there, and no other version can be asked.`,
+  pauseStops: "A pause of the Cluster stops the upgrade where it is, and takes nothing back.",
+  acknowledge: "I know that this cannot be taken back.",
+  // The check with the control plane (P7).
+  checking: "Checking the version with the control plane. Nothing is written.",
+  checkRefused: "The control plane would refuse this. Nothing was written.",
+  notCheckedBefore: "Not checked with the control plane:",
+  notCheckedAfter: (version: string) =>
+    `If it refuses ${version}, the upgrade does not start, and the version cannot go back.`,
+  // The notification (G7).
+  accepted: (version: string, name: string) =>
+    `Asked for Kubernetes ${version} for Cluster ${name}. The section Topology of its details shows how far it is.`,
+  acceptedLate: (version: string, name: string) =>
+    `The cluster has the version: ${version} is asked for Cluster ${name}.`,
+} as const;
+
 // The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
 // its class was not read, next to those of a class below; the versions that the class allows; the headline of an
 // upgrade that the model does not report, and an empty plan; the step and the concurrency; what a part says of its

@@ -91,6 +91,7 @@ import {
   CLUSTER_RESOURCE_SETS_PAGE,
   clusterResourceSetsAddress,
 } from "./cluster-resource-sets-page";
+import { CLUSTER_DRAWER } from "./cluster-topology-page";
 import {
   CONTROL_PLANE_DRAWER,
   CONTROL_PLANE_LIST,
@@ -185,6 +186,7 @@ import {
   treeOf,
   until,
 } from "./tree-page";
+import { UPGRADE_BUTTON } from "./upgrade-page";
 
 import type { Response as Answered, Frame, Locator, Page, Request } from "playwright";
 
@@ -1541,8 +1543,11 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       await navigateCluster(frame, healthChecksAddress(HEALTH_CHECK_LIST, { details: `${row.namespace}/${row.name}` }));
     } else if ("expandParent" in step) {
       await showEntry(frame, (entry.view as { readonly id?: string }).id ?? "");
-    } else if ("scale" in step) {
-      const button = frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).getByTestId(SCALE_BUTTON);
+    } else if ("scale" in step || "upgrade" in step) {
+      const button =
+        "scale" in step
+          ? frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).getByTestId(SCALE_BUTTON)
+          : frame.getByTestId(CLUSTER_DRAWER).getByTestId(UPGRADE_BUTTON);
 
       await button.waitFor({ state: "visible", timeout: 60 * 1000 });
       await slid(frame);
@@ -2392,6 +2397,9 @@ const MACHINE_DELETE_CONTROL = `[data-testid="${MACHINE_DELETE}"]`;
 // not what it opens, since that may be in another cluster, so the walk never presses it (SPEC-0023, P1).
 const NODE_CONTROL = `[data-testid="${NODE_DOOR}"]`;
 
+// The button Upgrade of the row Version asked, on or off.
+const UPGRADE_CONTROL = `[data-testid="${UPGRADE_BUTTON}"]`;
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
 // `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
@@ -2434,16 +2442,18 @@ const NODE_CONTROL = `[data-testid="${NODE_DOOR}"]`;
 // icons Pause and Resume, none of which the panel has (SPEC-0026, P1, P2; SPEC-0021, P1; SPEC-0019, P2). The buttons of
 // the section Access of a Cluster are in the three places, stops while they are off too (SPEC-0022, P1, P2). And in the
 // details of a Machine and of a MachinePool, in the same places, the button with the name of a Node (SPEC-0023, P1).
+// In the details of a Cluster, in the panel and at a node of the tree, which can be of a Cluster, the button Upgrade, a
+// stop also while it is off (SPEC-0025, P2).
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "host-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "node-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":

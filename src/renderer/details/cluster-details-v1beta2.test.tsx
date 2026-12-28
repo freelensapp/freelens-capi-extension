@@ -47,6 +47,7 @@ import { closeAction, openedAction } from "../writes/action-state";
 import styles from "./cluster-details.module.scss";
 import { ClusterPanel, ClusterView, IssuesRow, Lines, SubjectName, TopologyView } from "./cluster-details-v1beta2";
 import { DELETE_CLUSTER } from "./delete-cluster-button";
+import { UPGRADE_BUTTON } from "./upgrade-button";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
@@ -1689,7 +1690,8 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       // Those of the section Access open no object, and say so by no attribute, so that no walk presses them (SPEC-0022).
       const ofAccess = [...screen.getByTestId("capi-details-section-access").querySelectorAll("button")];
       const buttons = [...document.querySelectorAll<HTMLButtonElement>(`button.${styles.textButton}`)].filter(
-        (button) => !ofAccess.includes(button),
+        // The button of the upgrade opens the confirmation, and no object: it names none.
+        (button) => !ofAccess.includes(button) && button.dataset.testid !== UPGRADE_BUTTON,
       );
 
       expect(ofAccess.length, state).toBeGreaterThan(1);
@@ -2732,7 +2734,8 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
   it("is the same over the page, in the panel of the host and in the root of the tree", () => {
     const objects = objectsWithClass("topology-states");
     const cluster = clusterOf(objects);
-    const shown = () => screen.getByTestId("capi-details-section-topology").outerHTML;
+    // But for the ids that React counts over the whole page.
+    const shown = () => screen.getByTestId("capi-details-section-topology").outerHTML.replace(/_r_\w+_/g, "id");
 
     viewOf(sourceOf(objects), cluster);
 
@@ -2754,6 +2757,90 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
   });
 });
 
+describe("the button Upgrade of the row Version asked (SPEC-0025, P1, P2)", () => {
+  const upgrade = () => screen.queryByTestId<HTMLButtonElement>(UPGRADE_BUTTON);
+  const objectsWithClass = (state: string) => hostObjects(fixtureSetWithClass(state));
+  const whyOff = () => document.getElementById(upgrade()?.getAttribute("aria-describedby") ?? "")?.textContent;
+
+  // The three places of the section: the details of the page, the panel of the host and the root of the tree.
+  function places(objects: HostObject[]): (() => void)[] {
+    const cluster = clusterOf(objects);
+
+    return [
+      () => viewOf(sourceOf(objects), cluster),
+      () => viewOf(sourceOf(objects), cluster, { metadata: false }),
+      () => viewOf(sourceOf(objects), cluster, { metadata: false, inTree: true }),
+    ];
+  }
+
+  it("ends the row in the three places of the section, beside the version and the versions allowed", () => {
+    for (const draw of places(objectsWithClass("healthy"))) {
+      draw();
+
+      const row = screen.getByTestId("capi-details-topology-version");
+
+      expect(row.contains(upgrade())).toBe(true);
+      expect([upgrade()?.getAttribute("aria-label"), upgrade()?.getAttribute("aria-disabled")]).toEqual([
+        "Upgrade Cluster freelens-capi-healthy",
+        null,
+      ]);
+      // What the sessions read of the version is the version alone.
+      expect(screen.getByTestId("capi-details-topology-version-asked").textContent).toBe("v1.37.0");
+      cleanup();
+    }
+
+    viewOf(sourceOf(objectsWithClass("topology-shared-class")), clusterOf(objectsWithClass("topology-shared-class")));
+    expect(screen.getByTestId("capi-details-topology-allowed").contains(upgrade())).toBe(false);
+    expect(screen.getByTestId("capi-details-topology-version").lastElementChild?.contains(upgrade())).toBe(true);
+  });
+
+  it("is off in each of them with why, which it takes from the model", () => {
+    for (const draw of places(objectsWithClass("upgrading"))) {
+      draw();
+      expect(upgrade()?.getAttribute("aria-disabled")).toBe("true");
+      expect(whyOff()).toBe(
+        "The upgrade to v1.37.0 is not finished. Another version can be asked once every part has this one.",
+      );
+      cleanup();
+    }
+  });
+
+  it("is not there for a Cluster that is being deleted, nor without a topology", () => {
+    for (const draw of places(objectsWithClass("deleting"))) {
+      draw();
+      expect(screen.getByTestId("capi-details-topology-version-asked")).toBeDefined();
+      expect(upgrade()).toBeNull();
+      cleanup();
+    }
+
+    const plain = variantOf("healthy", (cluster) => {
+      delete cluster.spec.topology;
+    });
+
+    viewOf(sourceOf(plain), clusterOf(plain));
+    expect(screen.queryByTestId("capi-details-section-topology")).toBeNull();
+    expect(upgrade()).toBeNull();
+  });
+
+  it("goes away with the Cluster, and the confirmation that it opened says so", async () => {
+    const objects = objectsWithClass("healthy");
+    const [namespace, name] = [clusterOf(objects).getNs() ?? "", clusterOf(objects).getName()];
+    const view = (source: ClusterSource) => (
+      <ClusterView source={source} namespace={namespace} name={name} host={viewHostOfMocks()} metadata />
+    );
+    const { rerender } = render(view(sourceOf(objects, { loaded: [namespace] })));
+
+    onTestFinished(() => act(() => closeAction()));
+    await act(async () => upgrade()?.click());
+    expect(openedAction()?.action.plan("").gone).toBeUndefined();
+
+    rerender(view(sourceOf([], { loaded: [namespace] })));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(upgrade()).toBeNull();
+    expect(openedAction()?.action.plan("").gone).toBe("The Cluster is not there any more.");
+  });
+});
+
 describe("the topology, the network and the conditions (SPEC-0004, The details, 5 to 7)", () => {
   it("show the class, the version asked, the replicas and the class of each part of the topology, and the pending hooks, an unknown one kept", () => {
     const objects = variantOf("upgrading", (cluster) => {
@@ -2770,7 +2857,9 @@ describe("the topology, the network and the conditions (SPEC-0004, The details, 
     const [controlPlane, part, ...others] = screen.getAllByTestId("capi-details-topology-part");
 
     expect(within(screen.getByTestId("capi-details-class")).getByRole("button").textContent).toBe("quick-start");
-    expect(valueOf(item("Version asked", topology))).toBe("v1.37.0");
+    expect(within(item("Version asked", topology)).getByTestId("capi-details-topology-version-asked").textContent).toBe(
+      "v1.37.0",
+    );
     expect(valueOf(screen.getByTestId("capi-details-hooks"))).toBe(
       "AfterClusterUpgrade, NotAHookOfThisRelease (unknown)",
     );
@@ -3152,13 +3241,17 @@ describe("the states of a view of one Cluster (P25)", () => {
 describe("a Cluster that is not there any more (The states that are not the happy one)", () => {
   const PROVISIONING = "freelens-capi-provisioning";
   const read = { loaded: [PROVISIONING, "freelens-capi-healthy"] };
-  // What each section shows, by its name.
+  // What each section shows, by its name, but for the button Upgrade, which goes away with the Cluster (SPEC-0025, P1).
   const shown = () =>
     sections().map((name) => {
       const section = screen.getByTestId(`capi-details-section-${name}`).cloneNode(true) as HTMLElement;
 
       // The buttons of Access go off with the Cluster, and say why where nobody sees it (SPEC-0022, P2).
       if (name === "access") for (const why of section.querySelectorAll("[hidden]")) why.remove();
+
+      const version = section.querySelector('[data-testid="capi-details-topology-version-asked"]');
+
+      while (version?.nextSibling) version.nextSibling.remove();
       return [name, section.textContent];
     });
 

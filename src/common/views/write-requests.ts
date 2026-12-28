@@ -38,6 +38,8 @@ export interface FieldPatch {
   readonly to: string | number | boolean | null | typeof SERVER_NOW;
   /** More changes of the same object, in the same request, none of them to `SERVER_NOW`. */
   readonly also?: readonly (Pick<FieldPatch, "path" | "label" | "from"> & { readonly to: FieldPatch["from"] })[];
+  /** What the words of a change call the value: "number" when it is absent (SPEC-0025). */
+  readonly noun?: "version";
 }
 
 /** The deletion of an object, whose uid is the precondition (SPEC-0021, SPEC-0026). It has no dry run. */
@@ -149,6 +151,12 @@ export type WriteOutcome =
   | { readonly state: "gone" }
   /** `read`: the read after it found the value of before. `sent`: the date that was written for `SERVER_NOW`. */
   | { readonly state: "unknown"; readonly message: string; readonly read: boolean; readonly sent?: string };
+
+/** What the GET of one object by its name found (SPEC-0025, "The class"). */
+export type ObjectRead =
+  | { readonly state: "found"; readonly object: unknown }
+  | { readonly state: "not-found" }
+  | { readonly state: "not-read" };
 
 export type WritePermission = "allowed" | "denied" | "not-known";
 
@@ -370,6 +378,7 @@ export interface ShownOfWrite {
   readonly address?: string;
   /** Of a mark: whether it is taken off. */
   readonly takenOff?: boolean;
+  readonly noun?: FieldPatch["noun"];
 }
 
 export function shownOf(request: WriteRequest): ShownOfWrite {
@@ -382,6 +391,7 @@ export function shownOf(request: WriteRequest): ShownOfWrite {
     verb: request.verb,
     address: `${namespace}/${name}`,
     takenOff: request.verb === "annotate" && request.to === null,
+    ...(request.verb === "patch" && request.noun !== undefined ? { noun: request.noun } : {}),
   };
 }
 
@@ -407,7 +417,7 @@ export function outcomeWordsOf(
       if (shown.verb === "annotate") return { words: changedMarkWordsOf(outcome.now, shown) };
       if (shown.to === SERVER_NOW) return { words: changedDateWordsOf(outcome.now) };
       return {
-        words: `This number changed while you were here: it was ${valueWordsOf(shown.from)} and is now ${valueWordsOf(outcome.now)}.`,
+        words: `This ${shown.noun ?? "number"} changed while you were here: it was ${valueWordsOf(shown.from)} and is now ${valueWordsOf(outcome.now)}.`,
       };
     case "moved":
       if (shown.verb === "annotate") {

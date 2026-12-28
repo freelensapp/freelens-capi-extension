@@ -869,6 +869,13 @@ of the details of a Cluster read and write nothing; what each part shows is in
    pnpm e2e:upgrade end
    ```
 
+   In the place of `ask`, the upgrade can be asked in the app: press Upgrade in
+   the row Version asked of the section Topology, type the version that `ask`
+   would write, `workloadKubernetesVersion` of `e2e/environment/pins.json`, read
+   the plan, tick the box and confirm. With the annotation of `defer` there, the
+   confirmation says that the MachineDeployment stays at its version. The version
+   cannot go back once it is asked.
+
    Without `defer`, the same upgrade goes on by itself after `ask`.
    `pnpm demo:down` removes the workload cluster too.
 

@@ -168,6 +168,12 @@
 //    accessible namespaces at its start, failing there when it cannot, and again at its end, since the profile keeps
 //    them.
 //
+// After case 27, with no number of their own, the three cases of the upgrade of the Cluster of `healthy` (SPEC-0025,
+// "Tests", D7; `upgradeWithoutPermission` of `upgrade-steps.ts`), whose confirmation is opened and left, with nothing
+// written: who may patch nothing reads the plan and which permission is missing, the button off; who may patch the
+// Clusters alone reads that the version was not checked with the control plane, and may confirm; and with its ClusterClass
+// refused, that the versions of the class and the steps are not known.
+//
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
@@ -516,6 +522,8 @@ import {
   treeAddress,
   until,
 } from "./tree-page";
+import { upgradePathOf } from "./upgrade-objects";
+import { upgradeWithoutPermission } from "./upgrade-steps";
 
 import type { Frame, Locator } from "playwright";
 
@@ -528,6 +536,7 @@ import type { AppSession, SentRequest } from "./extension-helpers";
 import type { ListKind } from "./list-page";
 import type { Access, Kind, ObjectKey } from "./restricted-access";
 import type { DrawnRow } from "./tree-page";
+import type { RestrictedRights } from "./upgrade-steps";
 
 const viewTimeout = { timeout: 60 * 1000 };
 const stepTimeout = 300 * 1000;
@@ -3295,6 +3304,80 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     },
     stepTimeout,
   );
+
+  // The rights of the identity in the cases of the upgrade of the Cluster of healthy (SPEC-0025, "Tests", D7): every kind
+  // read, or every kind but its class, whose list and whose one GET are then refused; and, for two of them, the patch of
+  // the Clusters of that namespace, by a role with the label of the session, which the grant of the next case deletes. The
+  // page of the Clusters is on that namespace alone, and in `default` at the end.
+  async function withUpgradeRights(rights: RestrictedRights, run: () => Promise<void>) {
+    const { session, frame } = opened();
+    const leftOutBefore = session.refusalsLeftOut().length;
+    const { classesRefused } = CLUSTER_CLASSES_ACCESSES;
+    const noClass = rights === "reads-no-class";
+    const refused = noClass
+      ? [
+          listPath(CLUSTER_CLASSES, HEALTHY),
+          upgradePathOf("clusterclasses", { namespace: HEALTHY, name: HEALTHY_CLASS.name }),
+        ]
+      : [];
+    const stop = expectRefusals(refused);
+
+    try {
+      await startStep(noClass ? classesRefused : grantedWhole(classesRefused), { reload: true });
+      if (rights !== "reads") {
+        cluster.apply(list(patchOfClustersObjects()));
+        await until(
+          "the cluster to let the identity patch the Clusters of healthy",
+          async () =>
+            cluster
+              .impersonate(IDENTITY_USER, ["auth", "can-i", "patch", "clusters.cluster.x-k8s.io", "-n", HEALTHY])
+              .stdout.trim() === "yes",
+        );
+      }
+      await selectNamespaces(frame, [HEALTHY]);
+      await run();
+      await settle(await openPage());
+      expectRefusalsSeen(refused, leftOutBefore);
+      expect(await session.newErrors()).toEqual([]);
+    } finally {
+      stop();
+    }
+  }
+
+  // The role that patches the Clusters, and nothing else, bound to the identity in the namespace of healthy alone.
+  function patchOfClustersObjects() {
+    const name = `${IDENTITY.serviceAccount}-patches-clusters`;
+    const labels = { [IDENTITY.label]: IDENTITY.labelValue };
+
+    return [
+      {
+        apiVersion: "rbac.authorization.k8s.io/v1",
+        kind: "ClusterRole",
+        metadata: { name, labels },
+        rules: [{ apiGroups: ["cluster.x-k8s.io"], resources: ["clusters"], verbs: ["patch"] }],
+      },
+      {
+        apiVersion: "rbac.authorization.k8s.io/v1",
+        kind: "RoleBinding",
+        metadata: { name, namespace: HEALTHY, labels },
+        roleRef: { apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name },
+        subjects: [{ kind: "ServiceAccount", name: IDENTITY.serviceAccount, namespace: IDENTITY.namespace }],
+      },
+    ];
+  }
+
+  upgradeWithoutPermission({
+    opened,
+    cluster: { namespace: HEALTHY, name: HEALTHY_CLUSTER },
+    read: () =>
+      JSON.parse(
+        cluster.kubectl([
+          ...["get", "clusters.v1beta2.cluster.x-k8s.io", HEALTHY_CLUSTER],
+          ...["--namespace", HEALTHY, "--output", "json"],
+        ]),
+      ) as KubeObject,
+    withRights: withUpgradeRights,
+  });
 
   it(
     "case 30: the events refused in the namespace of healthy, then listed and not watched: the section Events of a worker and the column Events of the tree say each, with the message of the answer and the permission, never that there are none for a refusal, and every other part of both stays as with the full identity, with one watch refused for each view and never asked again (SPEC-0017, P6, P12, P13, P14)",

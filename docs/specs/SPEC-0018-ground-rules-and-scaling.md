@@ -956,7 +956,8 @@ by the maintainer:
 - **An entry of `managedFields` with no time**, or with one that does not parse,
   counts as older than any that has one; among several with none, or with the same
   time, the last of the list counts. When the last writer is one that G3 leaves
-  out, no writer before it is named.
+  out, no writer before it is named. An apply with no time counts as the last
+  (SPEC-0025, "Notes and deviations").
 - **A number that is not set** counts from 0 in "What happens then", and going
   from it to 0 takes nothing away: no Machine is said deleted, nothing is said not
   undone, and no name is typed.
@@ -1146,3 +1147,26 @@ request to any cluster but that of the frame" is never sent, but the GETs of
 SPEC-0023. G8 is not touched: that feature writes to no cluster, and its one
 module that reads another cluster stays under every other rule of
 `read-only.test.ts`.
+
+Amended by SPEC-0025, with the upgrade of a Cluster, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **A guard** of a `FieldPatch` can be a boolean, or null for a field that is not
+  set: the upgrade tests `/spec/paused` so. The guards stand after the `test` of
+  the uid and before that of the value.
+- **A `FieldPatch` has a `noun`** for the words of "Changed", which say "This
+  version changed while you were here" for it, and "number" without it.
+- **`ALLOWED_WRITES` gains three lines**: `/spec/topology/version` of `clusters`,
+  and, each marked `checkOnly`, `/spec/version` of `kubeadmcontrolplanes` and of
+  the control plane of another provider. The rule on the group of such a control
+  plane ("The modules") so comes with this last line, before that for
+  `/spec/replicas`, which stays for the fourth pull request.
+- **That rule names `x-k8s.io` too.** `x-k8s.io` does not end in `.k8s.io`, so the
+  words of "The modules" refuse none of its groups. The code refuses `k8s.io`,
+  `x-k8s.io` and what ends in either, but for what ends in `.cluster.x-k8s.io`.
+- **The module reads one ClusterClass by its name**, `readClusterClass`: one GET,
+  5 seconds at most, whose answer is found, not found after a 404, or not read
+  after anything else. In "Safety" the module still has one call of `.get(`,
+  which this read and the read after a write share.
+- **In G4**, an upgrade takes no typed name, since the Machines that it replaces
+  come back. A box to tick stands in its place, since the version cannot.

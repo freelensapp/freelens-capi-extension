@@ -538,7 +538,7 @@ function statesOf(known: KnownOfAction): ConfirmationState[] {
   if (plan.missing !== undefined && plan.missing.length > 0) {
     states.push({ name: "input-refused", words: STATE_WORDS.missing, missing: plan.missing, on: false });
   } else if (plan.problem !== undefined) states.push({ name: "input-refused", words: plan.problem, on: false });
-  else if (!late && writesToSend(writes).length === 0)
+  else if (plan.waiting === undefined && !late && writesToSend(writes).length === 0)
     states.push({ name: "input-refused", ...nothingLeftOf(plan), on: false });
 
   if (plan.waiting !== undefined) states.push({ name: "reading", words: plan.waiting, on: false });

@@ -17,8 +17,9 @@ It is in development and has no release yet. It changes an object only when the
 user confirms an action. Its actions are scaling a MachineDeployment, a
 MachineSet or a MachinePool whose number of replicas no topology sets,
 restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
-date of rollout no topology sets, pausing and resuming a Cluster, and deleting a
-Cluster or one Machine ([Permissions](#permissions)).
+date of rollout no topology sets, upgrading the Kubernetes version of a Cluster
+that has a topology, pausing and resuming a Cluster, and deleting a Cluster or
+one Machine ([Permissions](#permissions)).
 
 It can also add a workload cluster to Freelens, which then opens it as any other
 cluster, or save the kubeconfig of that cluster to a file. Both read one Secret,
@@ -73,6 +74,13 @@ of its tree, pauses the Cluster and resumes it, after a confirmation that says
 what stops, or what waited and starts again. While the Cluster is paused by its
 field, its details count the objects that say that they are paused, and name
 those that do not yet.
+
+In these details, the row "Version asked" of the topology of a Cluster ends with
+the button "Upgrade". Its confirmation takes one of the versions that the
+ClusterClass lists, or a version that is typed when the class lists none or
+could not be read, and shows the versions that the control plane and the workers
+go through, computed by the extension, what happens to the Machines of each
+part, and what could hold the upgrade halfway.
 
 The row Tree of the details opens the tree of the Cluster, "Cluster Tree": every
 object that makes the Cluster, those of its providers included, one row each,
@@ -319,25 +327,27 @@ action, and only as the table "Write" says. It deletes two kinds of object, one
 object at a time and after its name was typed: a Machine, and a Cluster, after
 which Cluster API deletes everything that belongs to it. Cluster API deletes
 Machines too, or the infrastructure provider removes them, when the number that
-the extension writes is lower; after a restart it replaces Machines with new
-ones, and deletes the old ones, which under the strategy `OnDelete` it leaves
+the extension writes is lower; after a restart or an upgrade it replaces
+Machines with new ones, and deletes the old ones, which under the strategy `OnDelete` it leaves
 until somebody deletes them; and a resume starts again what the pause held, the
 deletions included. The pages of the extension offer none of the actions of
 Freelens that would write, such as the removal of the selected rows. It reads
 and writes through the connection of Freelens, with the permissions of the user
 of the cluster, and grants none.
 
-| Write                                        | Group                           | Resource               | Verb     | Field                                                                                        | When it is sent                                             |
-| -------------------------------------------- | ------------------------------- | ---------------------- | -------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Scale a MachineDeployment                    | `cluster.x-k8s.io`              | `machinedeployments`   | `patch`  | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"           |
-| Scale a MachineSet                           | `cluster.x-k8s.io`              | `machinesets`          | `patch`  | `spec.replicas`                                                                              | The same                                                    |
-| Scale a MachinePool                          | `cluster.x-k8s.io`              | `machinepools`         | `patch`  | `spec.replicas`                                                                              | The same                                                    |
-| Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`              | `machinedeployments`   | `patch`  | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout" |
-| Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes` | `patch`  | `spec.rollout.after`                                                                         | The same                                                    |
-| Pause a Cluster                              | `cluster.x-k8s.io`              | `clusters`             | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"           |
-| Resume a Cluster                             | `cluster.x-k8s.io`              | `clusters`             | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"          |
-| Delete a Cluster                             | `cluster.x-k8s.io`              | `clusters`             | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"  |
-| Delete a Machine                             | `cluster.x-k8s.io`              | `machines`             | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"          |
+| Write                                        | Group                                                        | Resource                                                | Verb     | Field                                                                                        | When it is sent                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Scale a MachineDeployment                    | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"                                  |
+| Scale a MachineSet                           | `cluster.x-k8s.io`                                           | `machinesets`                                           | `patch`  | `spec.replicas`                                                                              | The same                                                                           |
+| Scale a MachinePool                          | `cluster.x-k8s.io`                                           | `machinepools`                                          | `patch`  | `spec.replicas`                                                                              | The same                                                                           |
+| Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout"                        |
+| Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io`                              | `kubeadmcontrolplanes`                                  | `patch`  | `spec.rollout.after`                                                                         | The same                                                                           |
+| Pause a Cluster                              | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"                                  |
+| Resume a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"                                 |
+| Delete a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"                         |
+| Delete a Machine                             | `cluster.x-k8s.io`                                           | `machines`                                              | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"                                 |
+| Upgrade a Cluster                            | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.topology.version`                                                                      | At the click, or the Enter, that confirms "Upgrade to v1.37.0"                     |
+| Check the upgrade with the control plane     | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.version`, as a dry run alone, which stores nothing                                     | While its confirmation is open, half a second after the last change of the version |
 
 Each is needed in the namespace of the object, and by who does it alone:
 without it every view works as before. The button "Scale" is in the section
@@ -438,6 +448,29 @@ Kubernetes let every user send, and which is not stored. After an answer that
 does not say whether the change was written, a 422, which does not say whether
 what the confirmation showed had changed, or a conflict of a deletion, it reads
 the object once, with `get`.
+
+The button "Upgrade" is there for a Cluster with a topology that is not being
+deleted. It is off, with the reason, while the Cluster is paused, while its
+control plane is being created, while an upgrade is not finished, when a part of
+the topology has a version of its own, when the ClusterClass is not there or
+lists no later version, when the version of now cannot be compared, and while
+the parts are being read. A version cannot go back, so the confirmation asks for
+a tick, "I know that this cannot be taken back.", and is refused, with nothing
+written, when the version is no longer the one that it showed or when
+`spec.paused` of the Cluster changed meanwhile. A pause by the annotation
+`cluster.x-k8s.io/paused` is not among the proofs of the request: it turns the
+confirmation off as soon as the view reads it, and not before.
+
+The check of an upgrade asks the control plane, with a dry run, whether it would
+take the first version of the plan: Cluster API accepts the version of a Cluster
+before it asks. One more `selfsubjectaccessreviews` goes before it, on the
+control plane. When the first version is not known, when the control plane was
+not read, or without `patch` on it, the confirmation says that nothing was
+checked, and the upgrade can still be confirmed. A ClusterClass that the view
+did not read, as one in a namespace that the filter leaves out, is read once by
+its name as the confirmation opens, which takes `get` on `clusterclasses` of
+`cluster.x-k8s.io` in the namespace of the class; without it the steps are not
+known, and the confirmation says so.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when
@@ -1442,7 +1475,7 @@ tree writes to the cluster of the definitions through the scripts of the test
 environment: an annotation, a Machine and a condition of the objects of
 `healthy`, which it undoes, and a Cluster of 300 Machines in a namespace of its
 own, which it deletes. The session of the actions, `pnpm
-test:integration:actions`, scales objects of its own, pauses, resumes and
+test:integration:actions`, scales objects of its own, pauses, resumes, upgrades and
 deletes Clusters of its own, and deletes Machines of its own, in namespaces that
 it deletes at its end. It also makes the Secret of a kubeconfig, which leads
 back to the same kind cluster, adds that cluster to Freelens dev and removes it.

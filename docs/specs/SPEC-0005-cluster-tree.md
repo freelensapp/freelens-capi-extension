@@ -4354,3 +4354,9 @@ the row of the tree still links nothing for the Node of a Machine. In the drawer
 over the tree, the name of the Node of a Machine and each name in the section
 Nodes of a MachinePool are the button of the page of their kind, which opens the
 Node in the workload cluster after a proof that it is the right one.
+
+Amended by SPEC-0025, for the drawer: in the details of the root, the Cluster,
+the row Version asked of the section Topology ends with the button Upgrade, as in
+the details from the list (SPEC-0025, P1). No cell of the tree has an action, and
+the tree reads nothing more: a ClusterClass that it did not read is read by the
+confirmation of the upgrade alone, once and by its name.

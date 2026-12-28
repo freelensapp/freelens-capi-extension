@@ -107,12 +107,39 @@ describe.each<[ManagedField, unknown]>([
     expect(lastOf([wrote("one", "2026-01-01T00:00:09Z"), wrote("other", "2026-01-01T00:00:09Z")])).toBe("other");
   });
 
+  it("is the one that can write again among those of the last second, in either order of the list", () => {
+    const [before, now] = ["2026-01-01T00:00:08Z", "2026-01-01T00:00:09Z"];
+    const entries = [wrote("another-tool", now), wrote("kubectl-patch", now)];
+
+    expect(lastOf(entries)).toBe("another-tool");
+    expect(lastOf([...entries].reverse())).toBe("another-tool");
+    expect(lastOf([wrote("older", before), wrote("kubectl-patch", now), wrote("manager", now)])).toBeUndefined();
+  });
+
   it("is one with no time only beside none that has one", () => {
     expect(lastOf([wrote("scaler")])).toBe("scaler");
     expect(lastOf([wrote("one"), wrote("another")])).toBe("another");
     for (const other of [wrote("untimed"), wrote("untimed", "no time")]) {
       expect(lastOf([wrote("timed", "2026-01-01T00:00:09Z"), other])).toBe("timed");
       expect(lastOf([other, wrote("timed", "2026-01-01T00:00:09Z")])).toBe("timed");
+    }
+  });
+
+  it("is one that applied the value of now, whose entry has no time since the apply changed nothing", () => {
+    const applied = (manager: string, time?: string) => ({
+      manager,
+      operation: "Apply",
+      fieldsV1: held,
+      ...(time === undefined ? {} : { time }),
+    });
+    const patched = wrote("kubectl-patch", "2026-01-01T00:00:09Z");
+
+    expect(lastOf([applied("another-tool"), patched])).toBe("another-tool");
+    expect(lastOf([patched, applied("another-tool")])).toBe("another-tool");
+    expect(lastOf([applied("one"), applied("other"), patched])).toBe("other");
+    expect(lastOf([applied("capi-topology"), wrote("another-tool", "2026-01-01T00:00:09Z")])).toBeUndefined();
+    for (const time of ["2026-01-01T00:00:08Z", "no time"]) {
+      expect(lastOf([applied("another-tool", time), patched]), time).toBeUndefined();
     }
   });
 
@@ -246,5 +273,40 @@ describe("the managers of the spec of a Cluster (SPEC-0026, P6)", () => {
 
   it("look at no key under the spec", () => {
     expect(of([entry("another-tool", { fieldsV1: { "f:spec": {} } })])).toEqual(["another-tool"]);
+  });
+});
+
+// SPEC-0025, "Who else writes this version", under the rule of the one of the replicas.
+describe("the last manager of the version of a topology", () => {
+  const VERSION = { "f:spec": { "f:topology": { "f:version": {} } } };
+  const lastOf = (...managedFields: unknown[]) =>
+    lastManagerOf(objectOf("cluster.x-k8s.io", "Cluster", managedFields), "topologyVersion");
+  const wrote = (manager: string, seconds: number, fieldsV1: unknown = VERSION) => ({
+    manager,
+    operation: "Update",
+    fieldsV1,
+    time: `2026-01-01T00:00:0${seconds}Z`,
+  });
+
+  it("is another tool that wrote it last, and none of the names that are not said", () => {
+    expect(lastOf()).toBeUndefined();
+    expect(lastOf(wrote("a-pipeline", 1))).toBe("a-pipeline");
+    expect(lastOf(wrote("another", 2), wrote("a-pipeline", 1))).toBe("another");
+    for (const manager of ["manager", "capi-topology", "Freelens", "kubectl-edit"]) {
+      expect(lastOf(wrote("a-pipeline", 1), wrote(manager, 2)), manager).toBeUndefined();
+    }
+  });
+
+  it("follows the keys to the version of the topology alone, and no word elsewhere", () => {
+    for (const fieldsV1 of [
+      { "f:spec": { "f:replicas": {} } },
+      { "f:spec": { "f:version": {} } },
+      { "f:spec": { "f:topology": { "f:workers": { "f:version": {} } } } },
+      { "f:status": { "f:topology": { "f:version": {} } } },
+      { "f:spec": { "f:topology": "f:version" } },
+      { "f:spec": "f:topology" },
+    ]) {
+      expect(lastOf(wrote("a-pipeline", 1, fieldsV1)), JSON.stringify(fieldsV1)).toBeUndefined();
+    }
   });
 });
