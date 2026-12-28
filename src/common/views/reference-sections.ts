@@ -15,9 +15,8 @@
 // SPEC-0005, P12), and so is the row Cluster of the section Place of every kind.
 
 import { UNREAD_WORDS } from "./cluster-details";
-import { holdsOf } from "./cluster-view";
 import { fieldsOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
-import { namespaceRead } from "./read-state";
+import { holdsOf, namespaceRead } from "./read-state";
 import { contractReferenceOf, opensInTree, targetReadOf } from "./references";
 import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS } from "./words";

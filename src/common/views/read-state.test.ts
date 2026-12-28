@@ -6,6 +6,7 @@ import {
   failureOf,
   firstLoadsEnded,
   followedLoads,
+  holdsOf,
   isListOfSourcesReady,
   isListReady,
   isLoaded,
@@ -767,6 +768,30 @@ describe("a namespace that the filter adds while it selects every one, after a r
   const every = (...namespaces: string[]): ReadEvent => ({ type: "filter-changed", namespaces, selectedAll: true });
   const whole = { overWholeCluster: true, followed: true };
   const stateIn = (state: ReadsState, namespace: string) => namespaceRead(state, MACHINES, namespace).state;
+
+  it("is not loaded after a load that failed, as the views that ask it alone take it", () => {
+    const refused = run([every("a", "b"), ...load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole), every("a", "b", "c")]);
+
+    expect(isLoaded(refused, MACHINES, "c")).toBe(false);
+  });
+
+  it("has the holds of the kind, as a namespace of that read has, and one outside the filter or of another kind has none", () => {
+    const none = { load: undefined, refresh: undefined };
+    const both = run([
+      every("a", "b"),
+      ...load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole),
+      { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 2000 },
+      every("a", "b", "c"),
+    ]);
+
+    expect(holdsOf(both, MACHINES, "a")).toMatchObject({
+      load: { failures: [REFUSED_A] },
+      refresh: { failures: [FAILED], at: 2000 },
+    });
+    expect(holdsOf(both, MACHINES, "c")).toEqual(holdsOf(both, MACHINES, "a"));
+    expect(holdsOf(both, MACHINES, "elsewhere")).toEqual(none);
+    expect(holdsOf(both, CLUSTERS, "a")).toEqual(none);
+  });
 
   it("is held back as the others after a load that failed, and never waits for a load that the host does not start", () => {
     const refused = run([every("a", "b"), ...load(MACHINES, 1, ["a", "b"], [REFUSED_A], whole), every("a", "b", "c")]);

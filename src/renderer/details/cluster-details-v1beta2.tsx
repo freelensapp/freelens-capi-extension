@@ -110,11 +110,12 @@ import type {
   TopologyUpgrade,
   UpgradeHeadline,
 } from "../../common/views/cluster-topology";
-import type { ClusterViewState, Holds } from "../../common/views/cluster-view";
+import type { ClusterViewState } from "../../common/views/cluster-view";
 import type { ClusterParts } from "../../common/views/context";
 import type { KindPage } from "../../common/views/kind-pages";
 import type { OwnerAddress } from "../../common/views/owner-address";
 import type { ProvidersLine } from "../../common/views/providers";
+import type { Holds } from "../../common/views/read-state";
 import type { TenantRow } from "../../common/views/tenant";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";

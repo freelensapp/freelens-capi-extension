@@ -1092,7 +1092,8 @@ a load in which some were read.
   note of the model, until a load of that kind through the layout ends with no
   failure. After a load over the whole cluster that failed, or a refresh of what
   it read, the same holds in a namespace that the filter adds while every
-  namespace stays selected, for which the host starts no load (P19).
+  namespace stays selected, for which the host starts no load (P19), and a view
+  of an object there says the same answers.
 - **Failed.** Every namespace of a load of the Clusters failed, not all refused:
   in the place of the rows, that the Clusters could not be read, with the reason
   of each answer and, for a refusal among them, its permission.

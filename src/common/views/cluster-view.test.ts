@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE } from "../../../test/fixture-sets";
-import { clusterViewOf, holdsOf } from "./cluster-view";
+import { clusterViewOf } from "./cluster-view";
 import { NO_READS, reduceReads, WHOLE_CLUSTER } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
@@ -132,6 +132,38 @@ describe("the state of a view of one Cluster", () => {
       refresh: { at: CAPTURE + 1000, failures: [failed] },
     });
   });
+
+  it("says why in a namespace that the filter adds while it selects every one, after a load or a refresh over the whole cluster that failed (P25)", () => {
+    const every = (...namespaces: string[]): ReadEvent => ({ type: "filter-changed", namespaces, selectedAll: true });
+    const whole: ReadEvent = {
+      type: "load-ended",
+      kind: KEY,
+      id: 1,
+      overWholeCluster: true,
+      followed: true,
+      at: CAPTURE,
+    };
+    const viewOf = (...events: ReadEvent[]) =>
+      clusterViewOf(
+        readsOf(every("a"), { ...started, namespaces: ["a"] } as ReadEvent, ...events, every("a", NAMESPACE)),
+        { key: KEY, items: [] },
+        NAMESPACE,
+        cluster.metadata.name,
+      );
+
+    expect(viewOf({ type: "load-failed", kind: KEY, id: 1, failure: refused }, whole)).toMatchObject({
+      state: "not-read",
+      refused: true,
+      load: { failures: [refused] },
+      refresh: undefined,
+    });
+    expect(viewOf(whole, { type: "refresh-failed", kind: KEY, failure: failed, at: CAPTURE + 1000 })).toMatchObject({
+      state: "not-read",
+      refused: false,
+      load: undefined,
+      refresh: { at: CAPTURE + 1000, failures: [failed] },
+    });
+  });
 });
 
 // An ExtensionConfig (SPEC-0015, "What the views read"), whose read the state holds under the namespace "".
@@ -159,15 +191,5 @@ describe("the state of a view of one object of a kind with no namespace", () => 
       load: expect.objectContaining({ failures: [refused] }),
       refresh: undefined,
     });
-  });
-});
-
-describe("the holds of a kind in a namespace", () => {
-  it("are those that cover the namespace, after a load and after a refresh", () => {
-    const reads = readsOf(started, { type: "load-failed", kind: KEY, id: 1, failure: refused }, ended);
-
-    expect(holdsOf(reads, KEY, NAMESPACE).load?.failures).toEqual([refused]);
-    expect(holdsOf(reads, KEY, "freelens-capi-paused")).toEqual({ load: undefined, refresh: undefined });
-    expect(holdsOf(reads, "/apis/another", NAMESPACE)).toEqual({ load: undefined, refresh: undefined });
   });
 });

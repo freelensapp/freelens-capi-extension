@@ -548,15 +548,22 @@ export function isLoaded(state: ReadsState, kind: string, namespace: string): bo
   return reads.loaded.includes(namespace) || (reads.readWholeCluster && isAmongEvery(state, namespace));
 }
 
-// Whether a read of a kind that failed holds it back in a namespace: in those of that read, and, where it was over the
-// whole cluster, in one that the filter adds while it selects every namespace, which that read would have given and for
-// which the host starts no load (P25).
-function isHeld(state: ReadsState, kind: string, namespace: string): boolean {
-  const { last, loadHold, refreshHold } = kindOf(state, kind);
+// The holds of a kind in a namespace (P25): after a load that failed there, and after a refresh that failed there, an
+// event of the past with its time.
+export interface Holds {
+  readonly load: Hold | undefined;
+  readonly refresh: Hold | undefined;
+}
 
-  if (loadHold === undefined && refreshHold === undefined) return false;
-  if (loadHold?.namespaces.includes(namespace) || refreshHold?.namespaces.includes(namespace)) return true;
-  return last?.overWholeCluster === true && last.widened !== true && isAmongEvery(state, namespace);
+// The reads of a kind that failed and hold it back in a namespace: in those of that read, and, where it was over the
+// whole cluster, in one that the filter adds while it selects every namespace, which that read would have given and for
+// which the host starts no load (P25). The one rule of what is held back and of the failures that a view says for it.
+export function holdsOf(state: ReadsState, kind: string, namespace: string): Holds {
+  const { last, loadHold, refreshHold } = kindOf(state, kind);
+  const ofEvery = last?.overWholeCluster === true && last.widened !== true && isAmongEvery(state, namespace);
+  const covering = (hold: Hold | undefined) => (ofEvery || hold?.namespaces.includes(namespace) ? hold : undefined);
+
+  return { load: covering(loadHold), refresh: covering(refreshHold) };
 }
 
 // What the page gives the status model of a kind in a namespace: nothing yet, until a load of it has ended; nothing,
@@ -571,8 +578,9 @@ export type NamespaceRead =
 
 export function namespaceRead(state: ReadsState, kind: string, namespace: string): NamespaceRead {
   const filter = state.filter;
+  const { load, refresh } = holdsOf(state, kind, namespace);
 
-  if (isHeld(state, kind, namespace)) return { state: "held" };
+  if (load !== undefined || refresh !== undefined) return { state: "held" };
   if (isLoaded(state, kind, namespace)) return { state: "read" };
   if (filter !== undefined && namespace !== WHOLE_CLUSTER && !filter.namespaces.includes(namespace)) {
     return { state: "outside" };
