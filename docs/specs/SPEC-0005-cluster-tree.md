@@ -4332,10 +4332,17 @@ no longer empty for the root of the tree, the Cluster, and for the root alone.
 It has the icons "Pause this Cluster" and "Resume this Cluster", as in the
 details from the list, and the section Status has the button "Resume" and the
 row "Paused objects", which counts there every object of the tree that the pause
-of the Cluster reaches (SPEC-0019, P2, P6). No cell of the tree has an action,
-and the drawer of any other node has none in its toolbar.
+of the Cluster reaches (SPEC-0019, P2, P6). No cell of the tree has an action.
 
 Amended by SPEC-0026, in the pull request of its action, for the drawer: for the
 root of the tree, the Cluster, and for the root alone, its toolbar has the icon
 "Delete this Cluster", as in the details from the list (SPEC-0026, P1). No cell
 of the tree has an action.
+
+Amended by SPEC-0021, in its first pull request, for "Goal" and the drawer: the
+toolbar of the drawer is no longer empty for the node of a Machine. It has the
+icon Delete, on or off with its reason, as in the details from the page of the
+Machines (SPEC-0021, P1, P4). The stages of a deletion say there too why its
+control plane holds it (P7). The icon reads nothing more: it takes the objects
+that the tree holds, with the Clusters of the same read added to the index, which
+has none. A Machine of another Cluster has no icon there.

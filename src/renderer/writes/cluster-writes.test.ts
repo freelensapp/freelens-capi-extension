@@ -4,7 +4,7 @@ import { SERVER_NOW } from "../../common/views/write-requests";
 import { ALLOWED_WRITES, checkWrite, mayWrite, sendWrite } from "./cluster-writes";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
-import type { FieldPatch } from "../../common/views/write-requests";
+import type { DeleteRequest, FieldPatch } from "../../common/views/write-requests";
 
 const PATH = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/machinedeployments/md-0";
 const REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
@@ -131,7 +131,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, and the deletion of a Cluster", () => {
+  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, and the deletions of a Cluster and of a Machine", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -152,6 +152,7 @@ describe("the closed list", () => {
         path: "/spec/rollout/after",
       },
       { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
+      { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
     ]);
   });
 
@@ -181,6 +182,19 @@ describe("the closed list", () => {
 
     expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
     expect(() => checkWrite(off, signal)).toThrow("Not in ALLOWED_WRITES");
+    expect(() => mayWrite(off, signal)).toThrow("Not in ALLOWED_WRITES");
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([
+    ["a MachineSet", { group: "cluster.x-k8s.io", resource: "machinesets" }],
+    ["a Machine of another group", { group: "machine.example", resource: "machines" }],
+    ["the status of a Machine", { group: "cluster.x-k8s.io", resource: "machines/status" }],
+  ])("throws at once on the deletion of %s, and sends nothing (SPEC-0021, P3)", (_what, other) => {
+    const { signal } = new AbortController();
+    const off: DeleteRequest = { verb: "delete", target: { ...target, ...other } };
+
+    expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
     expect(() => mayWrite(off, signal)).toThrow("Not in ALLOWED_WRITES");
     expect(sent()).toEqual([]);
   });

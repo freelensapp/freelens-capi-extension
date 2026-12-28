@@ -3798,3 +3798,7 @@ P1, P2). The details that the overview opens, and the panel in the details of
 the host, do not have it. Its confirmation takes what goes from the reads that
 the details show, and adds one of its own, the list of the Nodes of the
 management cluster (SPEC-0026, P4, P5).
+
+Amended by SPEC-0021, in its first pull request, for "The details" and P15: the
+toolbar of the drawer of a Machine has the icon Delete (SPEC-0021, P1). That
+spec puts nothing in the drawer of a Cluster.

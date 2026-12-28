@@ -232,6 +232,9 @@ export function pauseRealCases(inputs: PauseRealInputs): void {
           .poll(() => find(MACHINES, machine)?.metadata.name, { ...POLL, timeout: MACHINE_MILLISECONDS })
           .toBeUndefined();
         expect(formsOf(read(cluster)), "the forms while the Machine went").toEqual(annotation);
+        // The MachineSet, which the annotation does not stop, makes another. The objects of a Machine say nothing of a pause
+        // until the Machine is their owner, which a pause at that very moment would hold back.
+        await untilRuns(machineDeployment, 1);
 
         const drawer = await fromList(cluster);
 

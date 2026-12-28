@@ -758,6 +758,30 @@ kubeconfig actions, which hand it only to the user who asked.
   stores again, a `DeletionSource`, so that an open confirmation follows the
   cluster; only the uid of the opening never changes, and it is the precondition
   of the request (SPEC-0026, P1 to P8, P11).
+- **The deletion of a Machine.** What a control plane loses with one of its
+  Machines is an answer of the status model, `memberRemovalOf` of
+  `src/common/status/control-plane.ts`, and so is why it holds a deletion that
+  has begun, `heldByControlPlane`: no view counts members or a quorum by itself.
+  `src/common/views/member-removal.ts` takes their input, the Cluster, its
+  control plane and its control plane Machines, from the reads that the views of
+  a Machine have already. Over them `src/common/views/machine-actions.ts`, pure,
+  says whether Delete is offered or why it is off (`machineActionsOf`), and
+  gives the one DELETE with every word of its confirmation (`deletionPlanOf`);
+  why the Node is left as it is comes from the function that tells the stages of
+  a deletion, `nodeCauseOf` of `src/common/views/machine-details.ts`, so that
+  the confirmation and the stages after it do not disagree. The icon is
+  `MachineToolbar` of `src/renderer/details/machine-toolbar.tsx`, given to the
+  `toolbar` of the drawer; like every icon of a toolbar it is drawn by
+  `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx`. The drawer over the tree holds the `ClusterSource` of
+  its page already, and gives the icon and the stages of a deletion an index
+  with the Clusters added, which that of the tree does not hold; that of the
+  page of the Machines is outside the view that makes the reads, which hands its
+  source up through `onSource`, and takes it back as it goes. The panel in the
+  details of the host gives no `onSource`, and so has no icon. The plan of the
+  open confirmation is a function that reads the source again at each call,
+  since other members can turn unhealthy meanwhile, while the uid in the DELETE
+  is the one of the Machine at the click that opened it (SPEC-0021, P1, P3 to
+  P7).
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. What the tree says

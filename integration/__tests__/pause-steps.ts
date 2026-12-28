@@ -49,6 +49,8 @@ import type { NamedRequest, PausedRow, PauseForms, PauseVerb } from "./pause-che
 
 /** An answer to a write of a step that is no success, by its path and its status. */
 export interface StepAnswer {
+  /** `PATCH` where it is absent. */
+  readonly method?: "PATCH" | "DELETE";
   readonly path: string;
   readonly status: string;
 }

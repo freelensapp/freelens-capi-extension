@@ -24,7 +24,9 @@
 //    of their own;
 // 8. the deletion of a Cluster, whose steps are in `deletion-steps.ts`, with objects in a namespace of their own (SPEC-0026,
 //    D1 to D5);
-// 9. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
+// 9. the deletion of a Machine (SPEC-0021, "Tests", D1, D2 and D5), from `machine-deletion-steps.ts`, in a namespace of its
+//    own;
+// 10. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
 //    is at `v1beta1`, and none is for a subresource `scale`.
 //
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
@@ -99,6 +101,7 @@ import {
   selectNamespaces,
   untilQuiet,
 } from "./extension-helpers";
+import { machineDeletionCases } from "./machine-deletion-steps";
 import {
   MACHINE_DEPLOYMENT_LIST,
   MACHINE_SET_LIST,
@@ -273,9 +276,9 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
     const { session, frame, recorder } = opened();
     const leftOutBefore = session.writeAnswersLeftOut().length;
     const end = session.expectWriteAnswers(
-      answers.map(({ path, status }) => ({
+      answers.map(({ method = "PATCH", path, status }) => ({
         frameHost: new URL(frame.url()).host,
-        method: "PATCH",
+        method,
         path,
         status,
       })),
@@ -888,6 +891,8 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   });
 
   deletionCases({ cluster, opened, named });
+
+  machineDeletionCases({ opened, kubectl: cluster.kubectl, step, cluster });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {
     const { session, recorder } = opened();

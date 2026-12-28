@@ -611,8 +611,8 @@ function LimitWords({ stage }: { stage: StageView }) {
 }
 
 // A stage of the deletion (P6): the reason of `Deleting` as written beside the label of the stage that it names, the
-// state of the stage, when it started and for how long, its limit, why it was skipped or did not run, and the message
-// of the condition nested, the Pods that hold a drain line by line.
+// state of the stage, when it started and for how long, its limit, why it was skipped or did not run, why its control
+// plane holds it (SPEC-0021, P7), and the message of the condition nested, the Pods that hold a drain line by line.
 function StageRow({ stage, links }: { stage: StageView; links: MachineLinks }) {
   const { state, startedAt, endedAt } = stage;
   const started = instantOf(startedAt);
@@ -648,6 +648,11 @@ function StageRow({ stage, links }: { stage: StageView; links: MachineLinks }) {
       {stage.why === undefined ? null : (
         <p className={styles.remark} data-testid="capi-machine-stage-why">
           {stage.why}
+        </p>
+      )}
+      {stage.held === undefined ? null : (
+        <p className={styles.remark} data-testid="capi-machine-stage-held">
+          {stage.held}
         </p>
       )}
       <Lines lines={stage.lines} links={links.messages} />
@@ -922,6 +927,8 @@ export interface MachineViewProps {
   // The metadata of the host, which the details of the extension show and the panel leaves to the host (SPEC-0004,
   // P16, P32); and with them the events of the Machine, for the same reason (SPEC-0017, P7).
   readonly metadata: boolean;
+  // Hands the toolbar of the drawer the reads that the view took, and nothing once the view goes (SPEC-0021, P1).
+  readonly onSource?: (source: MachineSource | undefined) => void;
 }
 
 // The name of an owner in the metadata of the host: the owner that the view read, the link of the section Place, and any
@@ -956,7 +963,7 @@ interface Shown {
 // failed is shown as it was last read, and its Status says the refresh, as the one of a Cluster does. A Machine that
 // was shown and that its namespace, which was read, no longer holds keeps what it showed, with a line that says that it
 // is not there any more ("The states that are not the happy one").
-export const MachineView = observer(({ source, namespace, name, host, metadata }: MachineViewProps) => {
+export const MachineView = observer(({ source, namespace, name, host, metadata, onSource }: MachineViewProps) => {
   const [memo] = useState(() => new StatusMemo());
   const kept = useRef<Shown | undefined>(undefined);
   const key = detailsAddressOf(namespace, name);
@@ -965,6 +972,11 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
   const now = Date.now();
   // The read of the providers of the frame, which the Status says after its notes (SPEC-0006, P20).
   const providers = providersObjects();
+
+  useEffect(() => {
+    onSource?.(source);
+    return () => onSource?.(undefined);
+  }, [source, onSource]);
 
   memo.sweep();
 

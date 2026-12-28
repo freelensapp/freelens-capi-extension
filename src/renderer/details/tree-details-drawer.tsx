@@ -8,10 +8,10 @@
 // (P2). Its title, `<Kind>: <name>`, the copy of the name, its width, which the details of the host share, and its
 // closing are those of the host: it closes on its icon, on Escape, through a listener on the window, and on a click
 // outside every drawer, which a click on a row does not reach, since the row stops the click as it handles it. Its
-// toolbar has, for the root alone, the bin of the Cluster (SPEC-0026, P1), then Pause and Resume (SPEC-0019). Its content
-// is computed and rendered inside an error boundary of its
-// own, keyed by the node, so that an error in the details leaves the tree (P17, P19): the page hands it the function
-// that computes what it shows, and its title comes from the address alone.
+// toolbar has, for the root, the bin of the Cluster (SPEC-0026, P1), then Pause and Resume (SPEC-0019), and for the node
+// of a Machine the actions on it (SPEC-0021, P1), each inside an error boundary of its own. Its content is computed and
+// rendered inside one too, keyed by the node, so that an error in the details leaves the tree (P17, P19): the page hands
+// it the function that computes what it shows, and its title comes from the address alone.
 //
 // The details of the root are those of a Cluster (SPEC-0004), from the read of the tree, with no row Tree; those of any
 // other node, read or not, are those of `object-details.tsx`, which shows of the node of a Machine the sections that
@@ -35,20 +35,27 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
+import { useMemo } from "react";
 import { reasonWords } from "../../common/views/cluster-tree";
+import { contextVersions, indexContext } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
+import { addressOf } from "../../common/views/tree-address";
 import { NoticeView } from "../components/notice";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterView } from "./cluster-details-v1beta2";
 import { useDeletion } from "./delete-cluster-button";
 import { useDrawerClose } from "./drawer-focus";
+import { MachineToolbar } from "./machine-toolbar";
 import { ObjectDetails } from "./object-details";
 import { PauseToolbar } from "./pause-button";
 
+import type { ReactElement } from "react";
+
 import type { Unread } from "../../common/views/cluster-tree";
+import type { ContextIndex } from "../../common/views/context";
 import type { NodeDetails } from "../../common/views/node-details";
 import type { PauseSource } from "../../common/views/pause";
 import type { Notice } from "../../common/views/read-state";
@@ -114,7 +121,28 @@ function objectOf(address: Extract<NodeAddress, { readonly state: "node" }>): st
 type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
   readonly address: Extract<NodeAddress, { readonly state: "node" }>;
   readonly onDeletion: DrawerDeletion["onDeletion"];
+  // What the Machines of the tree take: the index of the read of the tree with its Clusters.
+  readonly machines: Pick<ClusterSource, "index">;
 };
+
+// The index of the read of the tree holds no Cluster, as that of every view of one Cluster: what a control plane loses
+// with one of its Machines starts from its Cluster (SPEC-0021, P5, P7), so the actions on a Machine and the stages of its
+// deletion take the index with the Clusters that the tree read, built again only when what it holds changes.
+function indexWithClusters(source: ClusterSource): Pick<ClusterSource, "index"> {
+  let last: { readonly index: ContextIndex; readonly versions: string } | undefined;
+
+  return {
+    index: () => {
+      const objects = { ...source.objects(), clusters: source.clusters() };
+      const versions = contextVersions(objects);
+
+      if (last === undefined || last.versions !== versions || last.index.objects.reads !== objects.reads) {
+        last = { index: indexContext(objects), versions };
+      }
+      return last.index;
+    },
+  };
+}
 
 // What the drawer shows of the node of the address, computed here, inside the error boundary of the drawer: the
 // spinner, that the node is not in the tree, the details of the root, or those of the node (P17, P19). An observer:
@@ -123,7 +151,7 @@ type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
 // change (SPEC-0028, P13, P17); that of the node of a control plane is in an observer of its own
 // (`NodeControlPlaneSections`).
 const DrawerBody = observer((props: BodyProps) => {
-  const { address, contentOf, namespace, name, source, host, links, openNode, pause, onDeletion } = props;
+  const { address, contentOf, namespace, name, source, machines, host, links, openNode, pause, onDeletion } = props;
   const content = contentOf();
 
   switch (content.state) {
@@ -207,7 +235,7 @@ const DrawerBody = observer((props: BodyProps) => {
           links={links}
           openNode={openNode}
           providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-          machine={machine === undefined ? undefined : shared}
+          machine={machine === undefined || shared === undefined ? undefined : { ...shared, index: machines.index() }}
           machinePool={machinePool === undefined ? undefined : shared}
           machineDeployment={machineDeployment === undefined ? undefined : shared}
           machineSet={machineSet === undefined ? undefined : shared}
@@ -220,14 +248,42 @@ const DrawerBody = observer((props: BodyProps) => {
 });
 
 // The actions on the Cluster of the tree, at its root and at no other node (SPEC-0018, G11; SPEC-0019, P2).
-const RootToolbar = observer(({ contentOf, namespace, name, pause }: Omit<BodyProps, "address" | "onDeletion">) =>
+const RootToolbar = observer(({ contentOf, namespace, name, pause }: Omit<BodyProps, "onDeletion">) =>
   pause !== undefined && contentOf().state === "root" ? (
     <PauseToolbar cluster={{ namespace, name }} source={pause} />
   ) : null,
 );
 
+// The actions on the object of a node as a whole (SPEC-0018, G11), by its address alone, so that what the drawer shows is
+// not computed twice. `bin` is that of the Cluster, which its view hands over.
+function toolbarOf(props: Omit<BodyProps, "onDeletion">, bin: ReactElement | undefined): ReactElement | undefined {
+  const { address, machines, namespace, name } = props;
+
+  // No other node than the root is a Cluster.
+  if (address.kind === "Cluster") {
+    return (
+      <>
+        {bin}
+        <ErrorBoundary resetKey={address.id}>
+          <RootToolbar {...props} />
+        </ErrorBoundary>
+      </>
+    );
+  }
+  if (address.id === addressOf("cluster.x-k8s.io", "Machine", address.name)) {
+    return (
+      <ErrorBoundary resetKey={address.id}>
+        <MachineToolbar source={machines} namespace={namespace} name={address.name} cluster={name} />
+      </ErrorBoundary>
+    );
+  }
+  return undefined;
+}
+
 export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
-  const { address, close, ...body } = props;
+  const { address, close, ...rest } = props;
+  const machines = useMemo(() => indexWithClusters(rest.source), [rest.source]);
+  const body = { ...rest, machines };
   const open = address.state !== "closed";
   const onClose = useDrawerClose(open, DETAILS_TEST_ID, ({ back }) => close(back));
   const deletion = useDeletion(
@@ -239,17 +295,7 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
       open={open}
       title={titleOf(address)}
       onClose={onClose}
-      toolbar={
-        // No other node than the root is a Cluster: what those show is not computed twice.
-        address.state === "node" && address.kind === "Cluster" ? (
-          <>
-            {deletion.toolbar}
-            <ErrorBoundary resetKey={address.id}>
-              <RootToolbar {...body} />
-            </ErrorBoundary>
-          </>
-        ) : undefined
-      }
+      toolbar={address.state === "node" ? toolbarOf({ ...body, address }, deletion.toolbar) : undefined}
       data-testid={DETAILS_TEST_ID}
       testIdForClose={`${DETAILS_TEST_ID}-close`}
     >

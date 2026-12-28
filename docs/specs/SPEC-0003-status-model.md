@@ -3137,3 +3137,14 @@ second, and reads `src/common/parsers/` too.
   condition. The `observedGeneration` of the condition `Paused` is not read for
   it: it goes on being refreshed while the object is paused (measured). No mark,
   health, activity, note or tone changes.
+- Amended by SPEC-0021 on 2026-12-28, in its first pull request: `index.ts`
+  exports three functions more, of `src/common/status/control-plane.ts`.
+  `managesEtcd` says whether a KubeadmControlPlane manages its etcd, by the rule
+  of SPEC-0011, P10, which moves here from the view. `memberRemovalOf` says what
+  a control plane loses with one of its Machines, and `heldByControlPlane` why
+  it holds the deletion of one that is going, both from the Cluster, its control
+  plane and its control plane Machines, each of which can be not read
+  (SPEC-0021, "What the control plane loses"). They are outputs beside the
+  result of `statusOf`: no health, activity, note, mark or tone changes, and a
+  deletion that its control plane holds stays Deleting, which D4 gives no stop.
+  `index.ts` exports too the names of the hooks that hold a deletion.

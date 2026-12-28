@@ -17,8 +17,10 @@
 // Then, on the objects that the topology of `freelens-capi-md` owns, the restart of a rollout (SPEC-0020, "Tests", R1 and
 // R3, `actions-restart.ts`), followed to its end; and the pause and the resume of that Cluster (SPEC-0019, "Tests",
 // `pause-real-steps.ts`). Then two Clusters that the session makes are deleted from their details, to their end
-// (SPEC-0026, "Tests", R1 and R2, `deletion-real-steps.ts`). The last case is the check of "Safety": every request of the
-// frame that is no GET is one that a step names.
+// (SPEC-0026, "Tests", R1 and R2, `deletion-real-steps.ts`), and three Machines: a worker, the instance of a MachinePool,
+// and a member of the control plane, which the steps take to three and back (SPEC-0021, "Tests", R1 and R4,
+// `machine-deletion-real-steps.ts`). The last case is the check of "Safety": every request of the frame that is no GET is
+// one that a step names.
 //
 // The end of the session, also when a step failed, deletes the two objects and waits until nothing of them is left; its
 // start deletes first what a run that was killed left.
@@ -53,6 +55,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { machineDeletionRealCases } from "./machine-deletion-real-steps";
 import {
   MACHINE_DEPLOYMENT_LIST,
   MACHINE_SET_LIST,
@@ -294,6 +297,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   });
 
   deletionRealCases({ project: real, opened, named });
+
+  machineDeletionRealCases({ opened, kubectl: real.kubectl, named });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

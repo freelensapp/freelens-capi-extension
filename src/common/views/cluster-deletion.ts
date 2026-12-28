@@ -7,7 +7,7 @@
 // says of what goes, of what stays and of what can hold it; pure functions of what the details of the Cluster read. The
 // words are `DELETION_WORDS`; `src/renderer/details/delete-cluster-button.tsx` draws the button and opens the action.
 
-import { CONTROL_PLANE_LABEL } from "../status/index";
+import { CONTROL_PLANE_LABEL, KCP_CLEANUP_HOOK, PRE_TERMINATE_HOOK } from "../status/index";
 import { firstNames, NAMED } from "./class-clusters";
 import { controlPlaneUnitOf } from "./cluster-cells";
 import { clusterViewOf } from "./cluster-view";
@@ -110,15 +110,6 @@ export interface DeletionPlan {
 
 /** The finalizer of the controller of the Cluster, which deletes what goes before it takes it away (F1, F4). */
 const CLUSTER_FINALIZER = "cluster.cluster.x-k8s.io";
-
-/**
- * How the key of a hook before the termination of a Machine begins, whatever its value (F4). The project asks for no
- * slash after it, so a key that is this alone holds the Machine too.
- */
-const PRE_TERMINATE_HOOK = "pre-terminate.delete.hook.machine.cluster.x-k8s.io";
-
-/** The hook of the KubeadmControlPlane, which takes it away by itself. */
-const KUBEADM_HOOK = `${PRE_TERMINATE_HOOK}/kcp-cleanup`;
 
 /** The reads of the details of a Cluster, on its page or at the root of its tree. */
 export function deletionReadsOf(
@@ -493,10 +484,11 @@ function holdLines(row: ClusterRow, cluster: ClusterObject, objects: ClusterObje
 
 // What follows the slash of each key, or the whole key when nothing does.
 function hooksOf(machine: KubeObjectData): readonly string[] {
+  // The project asks for no slash after it, so a key that is this alone holds the Machine too (F4).
   const named = `${PRE_TERMINATE_HOOK}/`;
 
   return Object.keys(fieldsOf(metadataOf(machine)?.annotations) ?? {})
-    .filter((key) => key.startsWith(PRE_TERMINATE_HOOK) && key !== KUBEADM_HOOK)
+    .filter((key) => key.startsWith(PRE_TERMINATE_HOOK) && key !== KCP_CLEANUP_HOOK)
     .map((key) => (key.startsWith(named) && key !== named ? key.slice(named.length) : key))
     .sort(compareText);
 }

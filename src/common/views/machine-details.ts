@@ -29,6 +29,7 @@
 // adds no limit and no threshold where the project sets none. The Status section is the component's, from the row, as
 // the details of a Cluster show it.
 
+import { heldByControlPlane } from "../status/index";
 import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates";
 import { conditionOf } from "./cluster-cells";
 import { conditionViews, messageLines, subjectKindsOf } from "./cluster-details";
@@ -37,6 +38,7 @@ import { asksClusterOf, drainRuleIsValid, drainRulesOfMachine } from "./drain-ru
 import { checksWatching } from "./health-check-targets";
 import { topologyHealthCheckOf, topologyPartOf } from "./health-check-topology";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
+import { memberInputOf, namesInWords } from "./member-removal";
 import {
   compareText,
   countOf,
@@ -63,7 +65,7 @@ import {
 import { contractReferenceOf } from "./references";
 import { gatesOf as readinessGatesOf, taintsOf } from "./replica-sections";
 import { addressOf } from "./tree-address";
-import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
+import { MACHINE_ACTION_WORDS, MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
 
 import type { KubeObjectData, MachineObject, WeightedCondition } from "../status/index";
 import type { CertificatesSection, CertificatesThreshold, Start } from "./certificates";
@@ -785,6 +787,8 @@ export interface StageView {
   readonly why: string | undefined;
   // The message of `Deleting`, nested, on the stage that its reason names alone: the Pods that hold a drain.
   readonly lines: readonly MessageLineView[];
+  // Why its control plane holds the deletion, on the stage of the hooks before the end alone (SPEC-0021, P7).
+  readonly held?: string;
 }
 
 export interface DeletionSection {
@@ -798,20 +802,37 @@ export interface DeletionSection {
 // Whether the controller may delete the Node, as the view reads it (fact 9; machine_controller.go:767-856), in the
 // order of the controller: denied, with the cause; allowed; or not told, when the view did not read what the answer
 // takes.
-type NodeCause =
+export type NodeCause =
   | { readonly state: "allowed" }
-  | { readonly state: "denied"; readonly why: string }
-  | { readonly state: "unknown"; readonly why: string };
+  | {
+      readonly state: "denied";
+      readonly why: string;
+      readonly cause: "cluster-deleting" | "no-node" | "control-plane-deleting" | "no-control-plane-machine";
+    }
+  // `what` was not read, or is `pending`.
+  | {
+      readonly state: "unknown";
+      readonly why: string;
+      readonly what: "cluster" | "control-plane" | "machines";
+      readonly pending: boolean;
+    };
 
 const CANNOT_TELL = "so it cannot tell whether the controller may delete the Node.";
 
-function nodeCauseOf(index: ContextIndex, row: MachineRow): NodeCause {
+// `leaving` counts the Machine itself as deleting, for what a deletion of it would do (SPEC-0021, "Delete, what happens
+// then").
+export function nodeCauseOf(
+  index: ContextIndex,
+  row: Pick<MachineRow, "machine" | "cluster">,
+  leaving = false,
+): NodeCause {
   const { machine } = row;
   const { reads } = index.objects;
   const namespace = namespaceOf(machine) ?? "";
   const hasNode = written(fieldsOf(fieldsOf(machine.status)?.nodeRef)?.name) !== undefined;
   const noNode: NodeCause = {
     state: "denied",
+    cause: "no-node",
     why: "The Machine has no Node, so there is none to drain or to delete.",
   };
   const read = row.cluster;
@@ -821,6 +842,8 @@ function nodeCauseOf(index: ContextIndex, row: MachineRow): NodeCause {
     if (!hasNode) return noNode;
     return {
       state: "unknown",
+      what: "cluster",
+      pending: read === "pending",
       why:
         read === "pending"
           ? `The Cluster of the Machine is still loading, ${CANNOT_TELL}`
@@ -831,7 +854,11 @@ function nodeCauseOf(index: ContextIndex, row: MachineRow): NodeCause {
   const cluster = read.object;
 
   if (written(metadataOf(cluster)?.deletionTimestamp) !== undefined) {
-    return { state: "denied", why: "Its Cluster is deleting, so the controller leaves the Node as it is." };
+    return {
+      state: "denied",
+      cause: "cluster-deleting",
+      why: "Its Cluster is deleting, so the controller leaves the Node as it is.",
+    };
   }
   if (!hasNode) return noNode;
 
@@ -844,6 +871,7 @@ function nodeCauseOf(index: ContextIndex, row: MachineRow): NodeCause {
       if (written(metadataOf(found.object)?.deletionTimestamp) !== undefined) {
         return {
           state: "denied",
+          cause: "control-plane-deleting",
           why: "The control plane of its Cluster is deleting, so the controller leaves the Node as it is.",
         };
       }
@@ -854,6 +882,8 @@ function nodeCauseOf(index: ContextIndex, row: MachineRow): NodeCause {
       // (machine_controller.go:815-818); one that the view did not read tells nothing.
       return {
         state: "unknown",
+        what: "control-plane",
+        pending: found.read.state === "pending",
         why: `The view did not read the control plane of its Cluster, ${CANNOT_TELL}`,
       };
     }
@@ -862,18 +892,27 @@ function nodeCauseOf(index: ContextIndex, row: MachineRow): NodeCause {
   const machines = inputStateOf(reads, index.objects.machines.key, namespace);
 
   if (machines !== "given") {
-    return { state: "unknown", why: `The view did not read the Machines of its Cluster, ${CANNOT_TELL}` };
+    return {
+      state: "unknown",
+      what: "machines",
+      pending: machines === "pending",
+      why: `The view did not read the Machines of its Cluster, ${CANNOT_TELL}`,
+    };
   }
 
   // The active control plane Machines of the Cluster, those with no `deletionTimestamp`
   // (util/collections/machine_filters.go:137-142; machine_controller.go:841-854).
   const active = (index.machinesByCluster.get(`${namespace}/${nameOf(cluster) ?? ""}`) ?? []).filter(
-    (each) => roleOf(each) === MACHINE_WORDS.controlPlane && written(metadataOf(each)?.deletionTimestamp) === undefined,
+    (each) =>
+      roleOf(each) === MACHINE_WORDS.controlPlane &&
+      written(metadataOf(each)?.deletionTimestamp) === undefined &&
+      !(leaving && nameOf(each) === nameOf(machine)),
   );
 
   return active.length === 0
     ? {
         state: "denied",
+        cause: "no-control-plane-machine",
         why: "No control plane Machine of its Cluster is left that is not deleting, so the controller leaves the Node as it is.",
       }
     : { state: "allowed" };
@@ -898,6 +937,22 @@ function latestStarted(starts: readonly (Start | undefined)[]): number | undefin
     }
   });
   return latest;
+}
+
+// Why its control plane holds the deletion at the hook before the end, in words (SPEC-0021, F10, P7).
+function heldWords(index: ContextIndex, machine: MachineObject): string | undefined {
+  const input = memberInputOf(index, machine);
+  const held = input === "pending" ? undefined : heldByControlPlane(machine, input);
+
+  if (held === undefined) return undefined;
+
+  const names = namesInWords(held.notHealthy);
+
+  return MACHINE_ACTION_WORDS.held(
+    held.answer === "etcd"
+      ? MACHINE_ACTION_WORDS.etcdLacks(held.healthy, held.members, held.needed, names)
+      : MACHINE_ACTION_WORDS.noOtherOfItsHealthy(names),
+  );
 }
 
 function deletionSection(
@@ -1031,7 +1086,14 @@ function deletionSection(
         typeof limit === "object" && measured?.instant !== undefined && now - measured.instant >= limit.seconds * 1000;
 
       if (past) return { ...view, ...ofReason, state: "skipped", why: PAST_LIMIT };
-      return { ...view, ...ofReason, state: "in-progress", why: fromTimes ? FROM_START_TIMES : undefined };
+      return {
+        ...view,
+        ...ofReason,
+        state: "in-progress",
+        why: fromTimes ? FROM_START_TIMES : undefined,
+        // At the hooks before the end alone, whose reason of `Deleting` the model asks for.
+        held: heldWords(index, machine),
+      };
     }
     if (start === undefined) {
       const skip = skipOf(id);

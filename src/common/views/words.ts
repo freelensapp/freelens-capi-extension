@@ -75,6 +75,75 @@ export const MACHINE_DETAIL_WORDS = {
   nodeLimitNote: "Cluster API v1.14 counts it from the start of the deletion, v1.15 from the start of this stage",
 } as const;
 
+// The words of the actions on a Machine (SPEC-0021, "When an action is off", "What the confirmations say", "What the
+// user sees afterwards"; DESIGN.md, "Actions"): the deletion.
+export const MACHINE_ACTION_WORDS = {
+  deleteLabel: "Delete",
+  deleteTitle: (name: string) => `Delete Machine ${name}`,
+  holdsTitle: "What can hold it",
+  // Why it is off.
+  gone: "The Machine is not there any more.",
+  notReadAgain: "The Machine could not be read again, so what this rests on is not known.",
+  deleting: "It is already being deleted.",
+  loading: "Still loading what this rests on.",
+  leftNotRead: "What would be left of its control plane is not known: it was not read.",
+  leftNotTold:
+    "What would be left of its control plane is not known: its Cluster does not say whether it ever started.",
+  last: "It is the last control plane Machine: the workload cluster would be lost with it. To remove the cluster, delete the Cluster.",
+  anotherGoing: (name: string) =>
+    `${name}, of the same control plane, is being deleted. Wait until it is replaced: one at a time.`,
+  halfway: (why: string) => `The deletion would stop halfway, with its Pods already moved: ${why}`,
+  etcdWouldLack: (healthy: number, members: number, needed: number, names: string) =>
+    `etcd, the database of the control plane, would have ${healthy} healthy of ${members} ${members === 1 ? "member" : "members"}, and needs ${needed}. Not healthy: ${names}.`,
+  noOtherHealthy: (names: string) => `no other Machine of the control plane is healthy: ${names}.`,
+  // What happens then: to its Node.
+  noNode: "Its machine goes away.",
+  ownerGoing: (kind: string) =>
+    `Its machine goes away, and its Pods are not moved first: its ${kind} is being deleted.`,
+  noOtherMember:
+    "Its machine goes away. Its Pods are not moved first and its Node is not removed: the Cluster has no other control plane Machine.",
+  nodeNotRead: (what: string) =>
+    `Its machine goes away. Whether its Pods are moved first is not known: ${what} was not read.`,
+  nodeLoading: (what: string) =>
+    `Its machine goes away. Whether its Pods are moved first is not known: ${what} is still loading.`,
+  excluded: "Its Pods are not moved first: it is marked not to be drained. Its Node and its machine go away.",
+  drained: "Its Pods are moved to other Nodes. Then its Node and its machine go away.",
+  // And what takes its place.
+  setMakesOne: "Once it is gone, its MachineSet makes a new one.",
+  deploymentMakesOne: "Once it is gone, a new one is made from the new template of its MachineDeployment.",
+  surplus: (kind: string) => `No new one is made: its ${kind} has more Machines than it wants.`,
+  etcdMemberRemoved: "Its etcd member is removed.",
+  controlPlaneReplacing: "Its control plane is replacing its Machines, and can still make a new one.",
+  controlPlaneMakesOne: "Once it is gone, its control plane makes a new one. Until then it has one member less.",
+  ownerDecides: (kind: string) => `Its ${kind} decides whether a new one is made.`,
+  poolDecides: "Its infrastructure provider decides whether a new one is made.",
+  poolStillAsks: (count: number) => `The MachinePool still asks for ${count}.`,
+  noNewOne: "No new one is made.",
+  noOwner: "No new one is made: nothing owns this Machine.",
+  ownerNotRead: (kind: string) => `Its ${kind} was not read, so whether a new one is made is not known.`,
+  // What can hold it.
+  drainNoLimit: "Moving the Pods has no limit of time: one that may not be moved holds it.",
+  drainLimit: (limit: string) => `After ${limit} it stops waiting for the Pods, and goes on.`,
+  unreachable: "The workload cluster does not answer: the deletion can wait for as long as that lasts.",
+  hooks: (keys: string) => `It waits until somebody takes off: ${keys}.`,
+  paused: "It is paused, by itself or with its Cluster: nothing moves until the pause ends.",
+  controlPlanePaused:
+    "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends.",
+  machineSetPaused: "Its MachineSet is paused: no new one is made until the pause ends.",
+  controlPlaneBusy: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,
+  mayRefuse: (names: string, count: number) =>
+    `Its control plane may refuse to let it go, with its Pods already moved: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
+  notUndone: "A deletion cannot be stopped once it has begun.",
+  // The notification (G7).
+  accepted: (name: string) => `Asked to delete Machine ${name}. Its details show how far it is.`,
+  acceptedLate: (name: string) => `Machine ${name} is being deleted, or is gone already.`,
+  // On the stage of the hooks before the end, while its control plane holds it (F10).
+  held: (why: string) => `Its control plane holds it: ${why}`,
+  etcdLacks: (healthy: number, members: number, needed: number, names: string) =>
+    `etcd, its database, has ${healthy} healthy of the ${members} ${members === 1 ? "member that stays" : "members that stay"}, and needs ${needed}. Not healthy: ${names}.`,
+  noOtherOfItsHealthy: (names: string) => `no other of its Machines is healthy: ${names}.`,
+} as const;
+
 // The label of each stage of the deletion of a Machine, in the order of the controller (SPEC-0008, P6, fact 9). The
 // reason of `Deleting`, the stage as the project names it, shows as written beside the label of the stage that it
 // names.

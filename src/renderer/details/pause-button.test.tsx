@@ -4,11 +4,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
-import { viewHostOfMocks } from "../../../test/view-host";
 import { pausedObjectsOf, pausePlanOf, pauseVerbsOf } from "../../common/views/pause";
 import { closeAction, openedAction } from "../writes/action-state";
 import { DetailsDrawer } from "./details-drawer";
-import { MachineDetailsDrawer } from "./machine-details-drawer";
 import {
   PAUSE_ICON,
   PAUSED_OBJECTS,
@@ -21,7 +19,6 @@ import {
 } from "./pause-button";
 
 import type { PausedObjects, PauseInput, PauseSource, PauseVerb } from "../../common/views/pause";
-import type { MachineSource } from "./machine-details";
 
 // The controls of the pause and its row (SPEC-0019, U3, the drawn half), over a source of the test: what `pause.ts` says
 // of an input has its own cases, and those of the pages give both together.
@@ -164,40 +161,23 @@ describe("the toolbar (SPEC-0019, P2; SPEC-0018, G11)", () => {
   });
 });
 
-describe("the toolbar of the drawers of the other kinds (SPEC-0018, G11)", () => {
-  const toolbar = <button type="button">an action</button>;
-  const nothing = () => undefined;
+describe("the toolbar of the drawer that the other kinds share (SPEC-0018, G11)", () => {
+  it("holds what it is given", () => {
+    const nothing = () => undefined;
 
-  it.each([
-    [
-      "the one that they share",
+    render(
       <DetailsDrawer
-        key="shared"
         testId="a"
         open
         title="A"
         address="a"
         close={nothing}
         focusName={nothing}
-        toolbar={toolbar}
+        toolbar={<button type="button">an action</button>}
       >
         {null}
       </DetailsDrawer>,
-    ],
-    [
-      "that of a Machine",
-      <MachineDetailsDrawer
-        key="machine"
-        address={{ state: "invalid", value: "x" }}
-        page={{} as MachineSource}
-        host={viewHostOfMocks()}
-        close={nothing}
-        focusName={nothing}
-        toolbar={toolbar}
-      />,
-    ],
-  ])("holds what it is given, in %s", (_name, drawer) => {
-    render(drawer);
+    );
     expect(screen.getByTestId("host-drawer-title").nextElementSibling?.textContent).toBe("an action");
   });
 });

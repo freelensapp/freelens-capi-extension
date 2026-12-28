@@ -644,3 +644,136 @@ actions, under the delegation for milestone 3 and not by the maintainer:
 - **The line of a mark** shows its empty value as `""`:
   `metadata.annotations[cluster.x-k8s.io/delete-machine]: not set -> ""`.
 - **The title "What can hold it"** is `othersTitle` of the plan.
+
+Decided while implementing the deletion, under the delegation for milestone 3
+and not by the maintainer:
+
+- **One pull request for points 1 and 2** of "Pull requests": so a Machine of a
+  control plane has the icon from the start, with what turns it off.
+- **A Machine of another control plane.** When the KubeadmControlPlane that
+  controls a Machine is not the one that its Cluster names, `memberRemovalOf`
+  answers `not-known` and Delete is off: the two do not say together what would
+  be left. The same holds when the Cluster names no control plane at all.
+- **A control plane that is not there.** One that the Cluster names, and that
+  the view read and did not find, counts as none and not as not read. The last
+  control plane Machine stays refused.
+- **The numbers of a proven refusal** count as healthy the members that say True
+  alone. A member of which it is not known is named among those not healthy
+  there, and alone in the warning of an answer that is not proven.
+- **What is proven comes first.** With `components` in doubt and `etcd` proven,
+  the answer is `etcd`, against the order of the table: P5 refuses what the
+  conditions prove. When both are proven, or neither, the order of the table
+  holds. With neither proven the warning names the members not known of both,
+  since each of them can stop the deletion.
+- **A member still joining** is one of which it is not known, also with a
+  condition False. While there is one, `etcd` answers no even when the others
+  have the quorum (F9). That is not proven, so it is a warning.
+- **A Machine whose member etcd does not list** has `EtcdMemberHealthy` False
+  too, with the same reason, `NotHealthy`, and only the message tells it apart
+  (`controlplane/kubeadm/pkg/workload_cluster_conditions.go:133-147`). The
+  project leaves it out of the quorum, and here it counts as a member that is
+  not healthy. So Delete can be off, as proven, where the control plane would
+  let the Machine go: a known refusal too many, since no rule reads a message. A
+  member of etcd that has no Machine, which the project counts, is not seen here
+  at all.
+- **The last of its own.** A KubeadmControlPlane that has no other Machine
+  answers `last`, even when a control plane Machine of another owner stays.
+- **No line on the etcd member** while the KubeadmControlPlane is being deleted:
+  it takes its hooks off then and leaves the members as they are
+  (`kcp/kubeadmcontrolplane_controller.go:821-827`). None either for its only
+  Machine, whose hook it takes off with nothing more (`:1530-1538`), nor for a
+  Machine with no Node, whose member it can only infer (`:1590-1605`), nor when
+  the Machines were not read.
+- **A control plane that is replacing its Machines.** The row "has more Machines
+  than it wants" is wrong for a KubeadmControlPlane that is Rolling out or
+  Upgrading: with `maxSurge` 1 it stands at one more than its number, and once
+  one is gone it makes another while fewer than that number are up to date
+  (`kcp/update.go:131-180`). It says there "Its control plane is replacing its
+  Machines, and can still make a new one." The row holds for one that is
+  neither, and for a MachineSet, which counts its number alone.
+- **What holds a new one back** is said only where a new one is made: the lines
+  on a paused MachineSet and on a control plane that is Provisioning or Upgrading
+  are not there when the MachineSet has more Machines than it wants, is being
+  deleted, or was not read well enough to know.
+- **The number of the words.** With one name the warning reads "whether <name>
+  is healthy is not known", and with one member "of 1 member" and "of the 1
+  member that stays".
+- **The words on the successor.** A MachineSet or a KubeadmControlPlane that was
+  read and is not there counts as not read. A MachinePool, or a control plane of
+  another provider, that is being deleted gives "No new one is made."
+- **The words of a write in the source.** The check of Safety takes `remove`,
+  `delete` and a text with `.delete.` for a method that writes. So the offer of
+  the action is `deletion`, its label `deleteLabel`, and the start of the hooks
+  before the drain is a constant of the status model.
+- **"What can hold it" has only what was read.** The pause of an owner and the
+  upgrade of a control plane that the view did not read have no line. What was
+  not read is said by the lines on the new Machine, for its MachineSet, and on
+  its Node, for its control plane, unless the Machine has no Node.
+- **In the tree** the index of the read holds no Cluster, so `memberRemovalOf`
+  would never know the answer there. The drawer gives the icon and the stages of
+  the deletion an index with the Clusters of the same read, and shows no icon for
+  a Machine of another Cluster. The other sections of the Machine take that
+  index too. The tree reads no drain rule, so none is chosen there by the labels
+  of the Cluster.
+- **The icon** is the `ToolbarIcon` of SPEC-0026, with its focus: the outline of
+  every other button, and around it the ring of the icons of the host, since the
+  accent of the outline is the background of the title in many themes. Its
+  tooltip is shorter than its accessible name.
+- **D5** is in case 67 of the restricted session.
+- **At its own hook** the control plane waits for an Unknown as for a False
+  (F9), so the line "Its control plane holds it" does not tell one from the
+  other. The members that stay are there all the others that it controls, those
+  being deleted included, as the project counts them
+  (`kcp/kubeadmcontrolplane_controller.go:1530-1558`). With two that are being
+  deleted, the control plane waits for one whose hook is off already to leave,
+  then takes the one that began first (`:1495-1505`): the other one waits for its
+  turn, and has no line.
+- **A worker is never off for what is loading.** The confirmation says what is
+  not known, with one more form of words: "Whether its Pods are moved first is
+  not known: <what> is still loading."
+- **The uid** of the DELETE is that of the Machine at the click that opened the
+  confirmation, also when another has its name by then. The confirmation says
+  then "The Machine is not there any more.", and nothing can be sent from it.
+- **After the Machine left** the icon stays, off, with the same words, until the
+  details close: the focus comes back to it from the confirmation.
+- **A Machine that cannot be read again** while its details are open turns the
+  icon and the button off, with "The Machine could not be read again, so what
+  this rests on is not known."
+- **"Force remediation is safer here"** is not said yet: it comes with that
+  action.
+- **R4 with three members** takes the control plane from 1 to 3 and back in a
+  step of its own, until that of SPEC-0018, R3 is there to share.
+  The member that goes has a pre-drain hook of the step, so that the icon of the
+  two others can be read before it is gone.
+- **The walk of SPEC-0007** has no entry for this confirmation: that of the
+  scaling opens the same dialog, and the places of the details of a Machine show
+  the icon.
+
+Measured on a real project at `v1.15.1` on 2026-12-28, with the body of "What is
+written":
+
+- **The answers to a DELETE.** With another uid, a 409 `Conflict`, "the UID in
+  the precondition (...) does not match the UID in record (...)". With the right
+  one, a 200 with the Machine, its `deletionTimestamp` set and its
+  `status.phase` still Running. Sent again while it goes, a 200 with the same
+  `deletionTimestamp`. Once it is gone, a 404.
+- **No dry run** is sent, and one would have to be `dryRun: ["All"]` in the
+  body: in the query beside a body it is ignored, and the Machine is deleted
+  (K1).
+- **A worker with no Pod to move** was gone 3 seconds after the DELETE. The new
+  one was created 1 second later, and was Available 47 seconds after the DELETE.
+- **A healthy member of three**, with no Pod to move: at its hook after 0.2
+  seconds, the hook off after 0.5, its etcd member gone after 1.3, the Machine
+  after 5.1. The new one was created 0.3 seconds later, and had its Node 106
+  seconds after the DELETE. `Available` of the control plane stayed True. From
+  53 seconds on, and for four minutes, the API server of the workload cluster
+  often failed its probe; the host of the test was under load, and it was not
+  tried again, so this is not put down to the deletion.
+- **The last member.** Nothing refuses it and nothing warns. The API server of
+  the workload cluster was gone for good after 5.4 seconds, the Machine after 6.
+  The new one, created 0.2 seconds later, was still Pending after 200, and only
+  the log of the bootstrap controller said why. Meanwhile `EtcdClusterHealthy`,
+  `ControlPlaneComponentsHealthy` and `Initialized` of the control plane stayed
+  True: what told the loss was `RemoteConnectionProbe` and `Available` False on
+  the Cluster, and `Available` Unknown on the control plane. So the control
+  plane itself does not say that it is lost, and the refusal comes before.

@@ -1103,6 +1103,26 @@ describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
     expect(valueOf("capi-machine-deletion-other")).toBe("InternalErrorfailed to get the Node");
     expect(screen.getAllByTestId("capi-machine-stage-state").map((state) => state.textContent)[1]).toBe("in progress");
   });
+
+  it("says after the why, on its stage alone, that its control plane holds the deletion (SPEC-0021, P7)", () => {
+    const words = "Its control plane holds it: no other of its Machines is healthy: one.";
+    const stages = DELETION.stages.map((each) =>
+      each.id === "pre-terminate" ? { ...each, why: "Why.", held: words } : each,
+    );
+
+    deleting({ ...DELETION, stages });
+
+    const held = screen.getAllByTestId("capi-machine-stage-held");
+
+    expect(held.map((line) => line.textContent)).toEqual([words]);
+    expect(held[0].previousElementSibling?.textContent).toBe("Why.");
+    expect(held[0].closest("[data-testid='capi-machine-stage']")?.textContent).toContain("Pre-terminate hooks");
+  });
+
+  it("says nothing of a control plane that does not hold it", () => {
+    deleting();
+    expect(screen.queryByTestId("capi-machine-stage-held")).toBeNull();
+  });
 });
 
 describe("the sections of the five Machines of the set of P9 (SPEC-0008, P4 to P6, P9)", () => {
@@ -2079,6 +2099,39 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
 
 // The error boundary of the host around the view of one Machine and around its metadata, as in the view of a Cluster
 // (SPEC-0004, P15): the stub draws its error view as the text of the error.
+describe("the reads that the view of a Machine hands on (SPEC-0021, P1)", () => {
+  it("are those that it took, while it is there, and none once it goes", () => {
+    const source = sourceOf(stateView("healthy"));
+    const onSource = vi.fn();
+    const props = { source, namespace: HEALTHY, host: viewHostOfMocks(), metadata: true, onSource };
+    const { rerender, unmount } = render(<MachineView {...props} name={WORKER} />);
+
+    expect(onSource.mock.calls).toEqual([[source]]);
+    expect(onSource.mock.calls[0][0]).toBe(source);
+    rerender(<MachineView {...props} name={CONTROL_PLANE} />);
+    expect(onSource).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(onSource.mock.calls.slice(1)).toEqual([[undefined]]);
+  });
+
+  it("are handed on for a Machine that is not there too", () => {
+    const source = sourceOf(stateView("healthy"));
+    const onSource = vi.fn();
+
+    render(
+      <MachineView
+        source={source}
+        namespace={HEALTHY}
+        name="none"
+        host={viewHostOfMocks()}
+        metadata={true}
+        onSource={onSource}
+      />,
+    );
+    expect(onSource).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("an error in the view of one Machine", () => {
   // The view of the worker of `healthy` at a version, in a new object with its `uid` each time, as the store of the host
   // replaces it, with what stands around the details.

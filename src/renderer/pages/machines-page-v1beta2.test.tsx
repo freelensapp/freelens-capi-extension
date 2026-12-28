@@ -266,8 +266,9 @@ function nameOf(address: string): HTMLButtonElement {
   return found;
 }
 
-function title(): string | null {
-  return within(screen.getByTestId("capi-machine-details")).getByTestId("host-drawer-title").textContent;
+// Without the toolbar, which stands after the title.
+function title(): string | null | undefined {
+  return within(screen.getByTestId("capi-machine-details")).getByTestId("host-drawer-title").firstChild?.textContent;
 }
 
 function cellsOf(testId: string): string[] {

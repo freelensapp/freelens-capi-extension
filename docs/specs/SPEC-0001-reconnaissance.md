@@ -4105,3 +4105,15 @@ healthy and rolling out, or unhealthy and provisioning.
   - R4.78: a MachineDeployment of a topology no longer has a finalizer of its
     topology: its controller takes away one that an earlier release left
     (`core/reconcilers/machinedeployment/machinedeployment_controller.go:234-236,531`).
+- Corrected by SPEC-0021, in its first pull request, from the sources at
+  `v1.15.1` and on the real project on 2026-12-28:
+  - R4.84: the hooks before the end,
+    `pre-terminate.delete.hook.machine.cluster.x-k8s.io`, are not among what is
+    skipped. They are waited for also when the Node is left as it is
+    (`core/reconcilers/machine/machine_controller.go:600-621`; SPEC-0021, F2).
+  - R4.86: the new Machine comes only after the old one is gone, since a
+    MachineSet counts those being deleted: 1 second after it, measured. Under
+    `OnDelete` the old MachineSet makes none, and the current one makes it, from
+    the new template. After the last Machine of an initialized kubeadm control
+    plane a new one is made and never joins, since the cluster that it would
+    join is gone (SPEC-0021, F5, F11; measured).

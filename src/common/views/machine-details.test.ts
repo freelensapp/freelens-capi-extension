@@ -19,6 +19,7 @@ import {
   isMachineSetOwner,
   machineDetailsOf,
   machineSubjectTarget,
+  nodeCauseOf,
 } from "./machine-details";
 import { NO_READS, reduceReads } from "./read-state";
 import { addressOf } from "./tree-address";
@@ -162,9 +163,9 @@ function providerKinds(
   );
 }
 
-// The details of a Machine of fixture sets, by its name, with every kind read in the namespaces of the objects, as the
-// case changes it.
-function detailsOf(states: readonly string[], name: string, setup: Setup = {}): MachineDetails {
+// The context and the row of a Machine of fixture sets, by its name, with every kind read in the namespaces of the
+// objects, as the case changes it.
+function rowOf(states: readonly string[], name: string, setup: Setup = {}) {
   const objects = states
     .flatMap((state) => fixtureSet(state))
     .filter((object) => !(setup.without?.(object) ?? false))
@@ -201,12 +202,17 @@ function detailsOf(states: readonly string[], name: string, setup: Setup = {}): 
 
   if (machine === undefined) throw new Error(`no Machine ${name} in ${states.join(", ")}`);
 
-  const now = setup.now ?? CAPTURE;
+  return { index, objects, row: machineRowOf(index, machine, setup.now ?? CAPTURE, new StatusMemo()) };
+}
+
+// The details of that Machine.
+function detailsOf(states: readonly string[], name: string, setup: Setup = {}): MachineDetails {
+  const { index, objects, row } = rowOf(states, name, setup);
 
   return machineDetailsOf(
     index,
-    machineRowOf(index, machine, now, new StatusMemo()),
-    now,
+    row,
+    setup.now ?? CAPTURE,
     setup.noObjects ? undefined : providerKinds(MACHINE_KINDS, objects, setup),
   );
 }
@@ -1730,6 +1736,103 @@ describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", 
       lines: [],
       why: "The Machine reports no stage in its condition Deleting: the stages are told from their start times alone.",
     });
+  });
+});
+
+// The set with a control plane of three members, of which v5j8k alone is not healthy, which goes.
+const MEMBERS = "freelens-capi-control-plane-remediating-r8m2q";
+const [FIRST_THAT_STAYS, SECOND_THAT_STAYS, GOING] = ["c4w7d", "f2n9s", "v5j8k"].map((id) => `${MEMBERS}-${id}`);
+
+describe("why its control plane holds a deletion (SPEC-0021, F10, P7)", () => {
+  const at = (reason: string) =>
+    changing("Machine", GOING, (machine) =>
+      withCondition(withMetadata(machine, { deletionTimestamp: "2025-12-31T23:50:00Z" }), "Deleting", {
+        status: "True",
+        reason,
+        message: "",
+      }),
+    );
+  const without = (name: string, type: string, status = "False") =>
+    changing("Machine", name, (machine) => withCondition(machine, type, { status }));
+  const heldAt = (setup: Setup): Record<string, string> =>
+    Object.fromEntries(
+      (detailsOf(["control-plane-remediating"], GOING, setup).deletion?.stages ?? []).flatMap(({ id, held }) =>
+        held === undefined ? [] : [[id, held]],
+      ),
+    );
+  const HOOK = "WaitingForPreTerminateHook";
+  const lackOfEtcd = without(SECOND_THAT_STAYS, "EtcdMemberHealthy");
+
+  it("says on the stage of the hooks before the end alone what etcd lacks among the members that stay", () => {
+    expect(heldAt({ change: both(at(HOOK), lackOfEtcd) })).toEqual({
+      "pre-terminate": `Its control plane holds it: etcd, its database, has 1 healthy of the 2 members that stay, and needs 2. Not healthy: ${SECOND_THAT_STAYS}.`,
+    });
+  });
+
+  it("says there that no other of its Machines is healthy", () => {
+    const change = both(
+      at(HOOK),
+      without(FIRST_THAT_STAYS, "APIServerPodHealthy"),
+      without(SECOND_THAT_STAYS, "SchedulerPodHealthy"),
+    );
+
+    expect(heldAt({ change })).toEqual({
+      "pre-terminate": `Its control plane holds it: no other of its Machines is healthy: ${FIRST_THAT_STAYS} and ${SECOND_THAT_STAYS}.`,
+    });
+  });
+
+  it.each([
+    ["at another stage", { change: both(at("DrainingNode"), lackOfEtcd) }],
+    ["while the others are healthy", { change: at(HOOK) }],
+    [
+      "while its control plane is still loading",
+      { change: both(at(HOOK), lackOfEtcd), pending: ["KubeadmControlPlane"] },
+    ],
+  ])("says nothing %s", (_when, setup: Setup) => {
+    expect(heldAt(setup)).toEqual({});
+  });
+});
+
+describe("whether a deletion of a Machine would remove its Node (SPEC-0021, Delete, what happens then)", () => {
+  const causeOf = (states: readonly string[], name: string, leaving: boolean, setup: Setup = {}) => {
+    const { index, row } = rowOf(states, name, setup);
+    const cause = nodeCauseOf(index, row, leaving);
+
+    if (cause.state === "denied") return cause.cause;
+    return cause.state === "unknown" ? `${cause.what}, ${cause.pending ? "pending" : "not read"}` : cause.state;
+  };
+  const going = (kind: string, name: string) =>
+    changing(kind, name, (object) => withMetadata(object, { deletionTimestamp: "2025-12-31T23:50:00Z" }));
+  const noNode = changing("Machine", WORKER, (machine) => withStatus(machine, { nodeRef: undefined }));
+
+  it("counts the Machine itself among those that go only for what a deletion of it would do", () => {
+    expect(causeOf(["healthy"], CONTROL_PLANE, false)).toBe("allowed");
+    expect(causeOf(["healthy"], CONTROL_PLANE, true)).toBe("no-control-plane-machine");
+    expect(causeOf(["healthy"], WORKER, true)).toBe("allowed");
+    expect(causeOf(["control-plane-remediating"], GOING, true)).toBe("allowed");
+    expect(
+      causeOf(["control-plane-remediating"], GOING, true, {
+        change: both(going("Machine", FIRST_THAT_STAYS), going("Machine", SECOND_THAT_STAYS)),
+      }),
+    ).toBe("no-control-plane-machine");
+  });
+
+  it.each([
+    ["its Cluster goes", "cluster-deleting", { change: going("Cluster", HEALTHY) }],
+    ["it has no Node", "no-node", { change: noNode }],
+    [
+      "its control plane goes",
+      "control-plane-deleting",
+      { change: going("KubeadmControlPlane", KUBEADM_CONTROL_PLANE) },
+    ],
+    ["its Cluster is loading", "cluster, pending", { pending: ["Cluster"] }],
+    ["its Cluster was not read", "cluster, not read", { held: ["Cluster"] }],
+    ["its control plane is loading", "control-plane, pending", { pending: ["KubeadmControlPlane"] }],
+    ["its control plane was not read", "control-plane, not read", { held: ["KubeadmControlPlane"] }],
+    ["the Machines are loading", "machines, pending", { pending: ["Machine"] }],
+    ["the Machines are held back", "machines, not read", { held: ["Machine"] }],
+  ])("says apart that %s", (_what, cause, setup: Setup) => {
+    expect(causeOf(["healthy"], WORKER, true, setup)).toBe(cause);
   });
 });
 
