@@ -30,6 +30,10 @@ import {
   entryName,
   everyStateProblems,
   healthCheckAddressOf,
+  IP_ADDRESSES_COLUMN_IDS,
+  IP_ADDRESSES_COLUMNS,
+  IP_ADDRESSES_STATE,
+  ipAddressDetailsOf,
   lapsOf,
   MACHINE_DEPLOYMENTS_COLUMN_IDS,
   MACHINE_DEPLOYMENTS_COLUMNS,
@@ -65,6 +69,8 @@ import {
   placeEnds,
   proofProblems,
   RULES,
+  RUNTIME_EXTENSIONS_COLUMN_IDS,
+  RUNTIME_EXTENSIONS_COLUMNS,
   registrationProblems,
   SECOND_LAP_FROM,
   SELECTED_NODE,
@@ -77,7 +83,9 @@ import {
   WALKED_CLUSTER_RESOURCE_SETS,
   WALKED_CONTROL_PLANES,
   WALKED_DRAIN_RULES,
+  WALKED_EXTENSION_CONFIGS,
   WALKED_HEALTH_CHECKS,
+  WALKED_IP_ADDRESSES,
   WALKED_MACHINE_DEPLOYMENTS,
   WALKED_MACHINE_POOLS,
   WALKED_MACHINE_SETS,
@@ -135,6 +143,13 @@ import {
   MACHINES_HEALTH_CHECK_CHIP,
 } from "../integration/__tests__/health-checks-page";
 import {
+  IP_ADDRESS_CLAIM_VIEW,
+  IP_ADDRESS_COLUMNS,
+  IP_ADDRESS_VIEW,
+  IP_ADDRESSES_CHIP,
+  IP_ADDRESSES_PAGE,
+} from "../integration/__tests__/ip-addresses-page";
+import {
   MACHINE_DEPLOYMENT_COLUMNS,
   MACHINE_DEPLOYMENT_LIST,
   MACHINE_DEPLOYMENT_SECTIONS,
@@ -159,6 +174,7 @@ import {
   hostKindOf,
   keyboardControlsOf,
   namespacesOf,
+  readsAfterItsRows,
 } from "../integration/__tests__/pre-review-walk";
 import {
   PROVIDER_COLUMNS,
@@ -167,6 +183,11 @@ import {
   PROVIDERS_PAGE,
   providersAddress,
 } from "../integration/__tests__/providers-page";
+import {
+  EXTENSION_CONFIG_COLUMNS,
+  EXTENSION_CONFIG_VIEW,
+  RUNTIME_EXTENSIONS_PAGE,
+} from "../integration/__tests__/runtime-extensions-page";
 import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
 import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
@@ -230,7 +251,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(names).toContain("node-details no-status ipaddress");
   });
 
-  it("holds the entries of M1, of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the health checks, of the drain rules, of the providers and of the ClusterResourceSets on both clusters, the sidebar on the demo cluster alone, none of them a view that is pending", () => {
+  it("holds the entries of M1, of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the health checks, of the drain rules, of the providers, of the ClusterResourceSets, of the IP addresses and of the runtime extensions on both clusters, the sidebar on the demo cluster alone, none of them a view that is pending", () => {
     expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions", "demo"]));
     expect(new Set(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => entry.cluster))).toEqual(
       new Set(["demo"]),
@@ -360,6 +381,12 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(names).toContain("machine-drain-rules-every-state-1920.png");
     expect(names).toContain("machine-drain-rule-details-health-check-states-skip-monitoring.png");
     expect(names).toContain("host-details-health-check-states-machine-drain-rule.png");
+    expect(names).toContain("ip-addresses-every-state-1920.png");
+    expect(names).toContain("ip-address-details-ip-addresses-exhausted.png");
+    expect(names).toContain("host-details-ip-addresses-ip-address-claim.png");
+    expect(names).toContain("runtime-extensions-ip-addresses-1024.png");
+    expect(names).toContain("extension-config-details-ip-addresses-not-discovered.png");
+    expect(names).toContain("host-details-ip-addresses-extension-config.png");
 
     const [entry] = CATALOG;
 
@@ -391,6 +418,9 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(oneViewByDesign("sidebar-demo-machine-health-checks.png", "machine-health-checks-demo.png")).toBe(true);
     expect(oneViewByDesign("sidebar-demo-machine-health-checks.png", "machine-drain-rules-demo.png")).toBe(false);
     expect(oneViewByDesign("sidebar-demo-machine-drain-rules.png", "machine-drain-rules-demo.png")).toBe(true);
+    expect(oneViewByDesign("sidebar-demo-ip-addresses.png", "ip-addresses-demo.png")).toBe(true);
+    expect(oneViewByDesign("sidebar-demo-ip-addresses.png", "runtime-extensions-demo.png")).toBe(false);
+    expect(oneViewByDesign("sidebar-demo-runtime-extensions.png", "runtime-extensions-demo.png")).toBe(true);
     expect(oneViewByDesign("overview-no-match.png", "overview-every-state.png")).toBe(false);
     expect(oneViewByDesign("sidebar-demo.png", "overview-demo.png")).toBe(false);
   });
@@ -427,6 +457,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       "machine-health-checks",
       "machine-drain-rules",
       "cluster-resource-sets",
+      "ip-addresses",
     ]);
     expect(everyStateProblems()).toEqual([]);
     expect(statesOpenedBy(CATALOG.find((entry) => entry.state === "every-state") as Entry).sort()).toEqual(
@@ -490,6 +521,12 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
         (state) => `The place cluster-resource-sets does not open the state ${state.name}`,
       ),
     );
+    // That of the IP addresses, whose filter by a Cluster opens the state of the same name (SPEC-0015).
+    expect(everyStateProblems(CATALOG.filter((entry) => entryName(entry) !== "ip-addresses every-state"))).toEqual(
+      SET_STATES.filter((state) => state.name !== IP_ADDRESSES_STATE).map(
+        (state) => `The place ip-addresses does not open the state ${state.name}`,
+      ),
+    );
   });
 
   it("opens each Cluster of the fixtures by its address, the namespace of its state and its name, which is the same", () => {
@@ -500,7 +537,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(() => clusterAddressOf("nothing")).toThrow("nothing is not a state of the fixtures");
   });
 
-  it("follows the references on healthy and deleting alone, and opens the panel of a Cluster on healthy, deleting and kamaji-healthy, that of a Machine on healthy and machine-states, those of a MachineDeployment and of a MachineSet on healthy, that of a MachinePool on machine-pools, those of a KubeadmControlPlane, of a ClusterClass and of a ClusterResourceSet on healthy, and those of a MachineHealthCheck and of a MachineDrainRule on health-check-states (P7, P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014)", () => {
+  it("follows the references on healthy and deleting, and on the claim, the address and the ExtensionConfig of ip-addresses that name others, alone, and opens the panel of a Cluster on healthy, deleting and kamaji-healthy, that of a Machine on healthy and machine-states, those of a MachineDeployment and of a MachineSet on healthy, that of a MachinePool on machine-pools, those of a KubeadmControlPlane, of a ClusterClass and of a ClusterResourceSet on healthy, those of a MachineHealthCheck and of a MachineDrainRule on health-check-states, and those of an IPAddressClaim, of an IPAddress and of an ExtensionConfig on ip-addresses (P7, P10; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0015)", () => {
     const withReferences = CATALOG.filter((entry) => entry.rules.includes("references")).map(entryName);
 
     expect(withReferences.sort()).toEqual(
@@ -534,6 +571,11 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
         "cluster-resource-set-details healthy",
         "host-details healthy cluster-resource-set",
         "node-details healthy cluster-resource-set",
+        // The details of the claim with its address, of the address of no claim and of the ExtensionConfig that a class
+        // names (SPEC-0015).
+        "ip-address-details ip-addresses fulfilled",
+        "ip-address-details ip-addresses other",
+        "extension-config-details ip-addresses discovered",
         // On the demo cluster, the details of both Clusters, their panels and the nodes whose details the walk opens,
         // the details and the panel of the Machines that it opens, and the details of the one MachineDeployment, of the
         // one MachineSet, of the one MachinePool, of the control plane of freelens-capi-md, of the one ClusterClass, of
@@ -575,6 +617,9 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(panels("ClusterResourceSet")).toEqual(["healthy"]);
     expect(panels("MachineHealthCheck")).toEqual(["health-check-states"]);
     expect(panels("MachineDrainRule")).toEqual(["health-check-states"]);
+    for (const kind of ["IPAddressClaim", "IPAddress", "ExtensionConfig"]) {
+      expect(panels(kind), kind).toEqual([IP_ADDRESSES_STATE]);
+    }
     // The resize of a column on one entry of the page of the Clusters alone (P10).
     expect(CATALOG.filter((entry) => entry.rules.includes("resize")).map((entry) => entry.state)).toEqual([
       "every-state",
@@ -623,7 +668,18 @@ const NO_CONTROL = [
   "machine-drain-rule-details address-with-no-rule",
   // The demo has no drain rule, so the page says so (SPEC-0013, "The states that are not the happy one").
   "machine-drain-rules demo",
+  "ip-addresses empty",
+  "ip-address-details not-found",
+  "ip-address-details address-with-no-claim",
+  "extension-config-details not-found",
+  "extension-config-details address-with-no-extension",
+  // On the demo cluster both pages are empty (SPEC-0015, "In Freelens, and with the real project").
+  "ip-addresses demo",
+  "runtime-extensions demo",
 ];
+
+// The details of the state of SPEC-0015 whose references the walk follows, by the part of their screenshot.
+const WITH_REFERENCES_OF_IPAM = ["fulfilled", "other", "discovered"];
 
 // The entries of the details of a node that draw no mark: a node that is not found has no status, and the health of
 // an IPAddress is N/A (`tree-expectations.ts`).
@@ -701,6 +757,8 @@ const DETAILS_OF_A_PAGE: readonly string[] = [
   "cluster-resource-set-details",
   "machine-health-check-details",
   "machine-drain-rule-details",
+  "ip-address-details",
+  "extension-config-details",
 ];
 
 // The rules that an entry carries, written from the column "Entries" of P10 and from P11, apart from the catalog: every
@@ -793,6 +851,14 @@ function rulesOf(entry: Entry): string[] {
   if (entry.place === "machine-drain-rules" && ["every-state", "health-check-states"].includes(entry.state)) {
     add("empty-cells", "one-line", "tooltips", "raw-digits");
   }
+  // The page of the IP addresses, the same way, and with its filter on the Cluster of ip-addresses, and that of the
+  // runtime extensions with the seven ExtensionConfigs (SPEC-0015).
+  if (
+    (entry.place === "ip-addresses" && ["every-state", "ip-addresses"].includes(entry.state)) ||
+    (entry.place === "runtime-extensions" && entry.state === "ip-addresses")
+  ) {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  }
   // The overview of every state, and that of the demo, whose list and parts draw cells and marks (SPEC-0006; P17).
   if (entry.place === "overview" && ["every-state", "holds-machine", "demo"].includes(entry.state)) {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
@@ -821,13 +887,20 @@ function rulesOf(entry: Entry): string[] {
   if (details && (entry.state === "healthy" || entry.state === "deleting")) {
     add("references");
   }
+  // Those that name other objects, over their pages: the state that holds them is neither of the two (SPEC-0015).
+  if (
+    ["ip-address-details", "extension-config-details"].includes(entry.place) &&
+    WITH_REFERENCES_OF_IPAM.includes(part ?? "")
+  ) {
+    add("references");
+  }
   if ((details || entry.place === "provider-details") && entry.cluster === "demo") {
     add("references");
   }
   // The page of the Machines with no Machine, and those of the MachineDeployments, of the MachineSets, of the
-  // MachinePools, of the control planes, of the ClusterClasses, of the ClusterResourceSets, of the health checks and of
-  // the drain rules with none, say so in words of their own, which their part finds, and not in those of the host,
-  // which the rule of the empty state reads
+  // MachinePools, of the control planes, of the ClusterClasses, of the ClusterResourceSets, of the health checks, of the
+  // drain rules and of the IP addresses with none, say so in words of their own, which their part finds, and not in those
+  // of the host, which the rule of the empty state reads
   // (SPEC-0008, "Notes and deviations").
   if (
     (entry.state === "empty" &&
@@ -841,6 +914,7 @@ function rulesOf(entry: Entry): string[] {
         "cluster-resource-sets",
         "machine-health-checks",
         "machine-drain-rules",
+        "ip-addresses",
       ].includes(entry.place)) ||
     entry.state === "no-match"
   ) {
@@ -1041,7 +1115,7 @@ describe("the ends of the places on the demo cluster (SPEC-0007, F7; SPEC-0017)"
     for (const [place, end] of ends) {
       // 209 seconds for the 25 nodes before the link, which takes 1.6 of a node, 7 for each place of the ClusterClasses,
       // which took them together (SPEC-0012), and 31 for any other place, those of the ClusterResourceSets, of the
-      // health checks and of the drain rules among them, which are not measured yet.
+      // health checks, of the drain rules and the two pages of SPEC-0015 among them, which are not measured yet.
       taken += place === "node-details" ? (209 / 25 + 1.6) * nodes.length : place.startsWith("cluster-class") ? 7 : 31;
       expect(end, `the end of ${place}, the entries up to it taking ${taken} s`).toBeGreaterThanOrEqual(1.5 * taken);
     }
@@ -1177,34 +1251,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the page of the IP addresses and that of the runtime extensions, the entry of each and the panels of their three kinds, until the fifth of SPEC-0015, alone, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the ClusterResourceSets, of the health checks, of the drain rules and of the providers, their entries of the sidebar and the panels of the first nine by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0016)", () => {
+  it("list no view as pending, the views of M1 opened by the session of the walk of the demo, and the pages of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the health checks, of the drain rules, of the ClusterResourceSets, of the IP addresses, of the runtime extensions and of the providers, their entries of the sidebar and the panels of all but the last by the entries of the pull requests of their sessions (SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011; SPEC-0012; SPEC-0013; SPEC-0014; SPEC-0015; SPEC-0016)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
-    expect(Object.keys(PENDING_VIEWS)).toEqual([
-      "clusterPages ip-addresses",
-      "clusterPageMenus ip-addresses under cluster-api",
-      "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
-      "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2",
-      "clusterPages runtime-extensions",
-      "clusterPageMenus runtime-extensions under cluster-api",
-      "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
-    ]);
-    expect(PENDING_VIEWS["clusterPages ip-addresses"]).toMatch(/the fifth pull request of SPEC-0015/);
-    expect(PENDING_VIEWS["clusterPageMenus ip-addresses under cluster-api"]).toMatch(
-      /the fifth pull request of SPEC-0015/,
-    );
-    for (const kind of ["IPAddressClaim", "IPAddress"]) {
-      expect(PENDING_VIEWS[`kubeObjectDetailItems ${kind} ipam.cluster.x-k8s.io/v1beta2`]).toMatch(
-        /the fifth pull request of SPEC-0015/,
-      );
-    }
-    for (const view of [
-      "clusterPages runtime-extensions",
-      "clusterPageMenus runtime-extensions under cluster-api",
-      "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
-    ]) {
-      expect(PENDING_VIEWS[view], view).toMatch(/the fifth pull request of SPEC-0015/);
-    }
-
+    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
     const clustersOf = (view: string) =>
       new Set(CATALOG.filter((entry) => viewName(entry.view) === view).map((entry) => entry.cluster));
 
@@ -1261,6 +1310,19 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
         new Set(["definitions"]),
       );
       expect(clustersOf(`clusterPageMenus ${page} under cluster-api`), page).toEqual(new Set(["demo"]));
+    }
+    // The pages of the IP addresses and of the runtime extensions, the panels of their three kinds and their entries the
+    // same way (SPEC-0015).
+    for (const page of ["ip-addresses", "runtime-extensions"]) {
+      expect(clustersOf(`clusterPages ${page}`), page).toEqual(new Set(["definitions", "demo"]));
+      expect(clustersOf(`clusterPageMenus ${page} under cluster-api`), page).toEqual(new Set(["demo"]));
+    }
+    for (const kind of [
+      "IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
+      "IPAddress ipam.cluster.x-k8s.io/v1beta2",
+      "ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
+    ]) {
+      expect(clustersOf(`kubeObjectDetailItems ${kind}`), kind).toEqual(new Set(["definitions"]));
     }
   });
 });
@@ -1710,8 +1772,11 @@ describe("the providers in the walk (SPEC-0016; SPEC-0007, P5, P10, P11)", () =>
       'if (entry.place === "providers") return root.getByTestId(PROVIDERS_LIST).locator(".TableRow");',
     );
     expect(bodyOf("export async function entryDrawn(")).toMatch(
-      /if \(entry\.place === "providers" \|\| entry\.place === "provider-details"\) \{[\s\S]*root\.locator\("\.Spinner"\)\.count\(\)\) === 0/,
+      /if \(readsAfterItsRows\(entry\)\) \{[\s\S]*root\.locator\("\.Spinner"\)\.count\(\)\) === 0/,
     );
+    for (const entry of CATALOG.filter((each) => ["providers", "provider-details"].includes(each.place))) {
+      expect(readsAfterItsRows(entry), entryName(entry)).toBe(true);
+    }
     expect(bodyOf("export async function checkEntry(")).toContain("? root.getByTestId(PROVIDERS_LIST)");
   });
 
@@ -1737,10 +1802,19 @@ describe("the providers in the walk (SPEC-0016; SPEC-0007, P5, P10, P11)", () =>
 });
 
 describe("the panels that the walk reads in the details of the host (P7)", () => {
-  it("are found by the test id that the view of their kind writes, that of a Cluster, of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool, of a KubeadmControlPlane, of a ClusterClass, of a MachineHealthCheck, of a MachineDrainRule and of a ClusterResourceSet", () => {
+  it("are found by the test id that the view of their kind writes, that of a Cluster, of a Machine, of a MachineDeployment, of a MachineSet, of a MachinePool, of a KubeadmControlPlane, of a ClusterClass, of a MachineHealthCheck, of a MachineDrainRule, of a ClusterResourceSet, of an IPAddressClaim, of an IPAddress and of an ExtensionConfig", () => {
     const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
     const [, table = ""] = /const HOST_PANELS[^=]*= \{([^}]*)\};/.exec(walk) ?? [];
-    const panels = [...table.matchAll(/"([^"]+)": "([^"]+)"/g)].map(([, list, testId]) => [list, testId]);
+    // A test id as it is written, or by the name of the constant that the module of the page gives it.
+    const constants: Readonly<Record<string, string>> = {
+      IP_ADDRESS_CLAIM_VIEW,
+      IP_ADDRESS_VIEW,
+      EXTENSION_CONFIG_VIEW,
+    };
+    const panels = [...table.matchAll(/"([^"]+)": (?:"([^"]+)"|(\w+))/g)].map(([, list, testId, constant]) => [
+      list,
+      testId ?? constants[constant ?? ""],
+    ]);
     // The view of a kind writes its id whole, or after the prefix of its test ids, or of those of its details, itself
     // or through the view that the kinds of `replicaViewsOf` share.
     const writtenBy = (file: string) => {
@@ -1760,6 +1834,13 @@ describe("the panels that the walk reads in the details of the host (P7)", () =>
 
       return whole ?? `${/^const (?:DETAILS_TEST_ID|TEST_IDS) = "([^"]+)";$/m.exec(view)?.[1]}${end}`;
     };
+    const ofIPAddresses = (ids: string) => {
+      const view = readFileSync(join(repository, "src/renderer/details/ip-address-details.tsx"), "utf8");
+      const shared = readFileSync(join(repository, "src/renderer/details/replica-details.tsx"), "utf8");
+
+      expect(view).toContain(`  testIds: ${ids},`);
+      return `${new RegExp(`^const ${ids} = "([^"]+)";$`, "m").exec(view)?.[1]}${/data-testid=\{`\$\{spec\.testIds\}([^`]+-view)`\}/.exec(shared)?.[1]}`;
+    };
 
     expect(panels).toEqual([
       ["clusters.cluster.x-k8s.io", writtenBy("cluster-details-v1beta2.tsx")],
@@ -1772,6 +1853,10 @@ describe("the panels that the walk reads in the details of the host (P7)", () =>
       ["machinehealthchecks.cluster.x-k8s.io", writtenBy("machine-health-check-details.tsx")],
       ["machinedrainrules.cluster.x-k8s.io", writtenBy("machine-drain-rule-details.tsx")],
       ["clusterresourcesets.addons.cluster.x-k8s.io", writtenBy("cluster-resource-set-details.tsx")],
+      // The two views of one file, through the view that the kinds of `replicaViewsOf` share.
+      ["ipaddressclaims.ipam.cluster.x-k8s.io", ofIPAddresses("CLAIM_TEST_IDS")],
+      ["ipaddresses.ipam.cluster.x-k8s.io", ofIPAddresses("ADDRESS_TEST_IDS")],
+      ["extensionconfigs.runtime.cluster.x-k8s.io", writtenBy("extension-config-details.tsx")],
     ]);
   });
 });
@@ -1788,12 +1873,12 @@ describe("the keyboard path on the page of the Clusters (P11)", () => {
     keyboard.indexOf('} else if (entry.place === "node-details")'),
   );
 
-  it("moves the focus from the name into the details before Escape, and judges that it got there, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK), on the pages of the Clusters, of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the health checks, of the drain rules, of the providers and of the ClusterResourceSets", () => {
+  it("moves the focus from the name into the details before Escape, and judges that it got there, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK), on the pages of the Clusters, of the Machines, of the MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the health checks, of the drain rules, of the providers, of the ClusterResourceSets, of the IP addresses and of the runtime extensions", () => {
     expect(clusters.length).toBeGreaterThan(0);
     expect(clusters).toContain("const details = frame.getByTestId(drawer);");
     expect(keyboard).toContain("const drawer = LIST_DRAWERS[entry.place];");
     expect(walk).toMatch(
-      /const LIST_DRAWERS[^=]*= \{\s*clusters: "capi-cluster-details",\s*machines: "capi-machine-details",\s*"machine-deployments": MACHINE_DEPLOYMENT_DRAWER,\s*"machine-sets": MACHINE_SET_DRAWER,\s*"machine-pools": MACHINE_POOL_DRAWER,\s*"control-planes": CONTROL_PLANE_DRAWER,\s*"cluster-classes": CLUSTER_CLASS_DRAWER,\s*"machine-health-checks": HEALTH_CHECK_DRAWER,\s*"machine-drain-rules": DRAIN_RULE_DRAWER,\s*providers: PROVIDER_DRAWER,\s*"cluster-resource-sets": CLUSTER_RESOURCE_SET_DRAWER,\s*\};/,
+      /const LIST_DRAWERS[^=]*= \{\s*clusters: "capi-cluster-details",\s*machines: "capi-machine-details",\s*"machine-deployments": MACHINE_DEPLOYMENT_DRAWER,\s*"machine-sets": MACHINE_SET_DRAWER,\s*"machine-pools": MACHINE_POOL_DRAWER,\s*"control-planes": CONTROL_PLANE_DRAWER,\s*"cluster-classes": CLUSTER_CLASS_DRAWER,\s*"machine-health-checks": HEALTH_CHECK_DRAWER,\s*"machine-drain-rules": DRAIN_RULE_DRAWER,\s*providers: PROVIDER_DRAWER,\s*"cluster-resource-sets": CLUSTER_RESOURCE_SET_DRAWER,\s*"ip-addresses": IP_ADDRESS_DRAWER,\s*"runtime-extensions": EXTENSION_CONFIG_DRAWER,\s*\};/,
     );
     expect(clusters).toMatch(
       /await keyboard\.press\("Enter"\);[\s\S]*const entered = opened \? await enterDetails\(details\) : undefined;\s*await keyboard\.press\("Escape"\);[\s\S]*focusBackProblems\(where, \{[^}]*entered,/,
@@ -1818,9 +1903,10 @@ describe("the entries of the sidebar of the demo (P7)", () => {
 
     // The entries of the Clusters, of the overview, of the Machines, of the MachineDeployments, of the MachineSets, of
     // the MachinePools, of the control planes, of the ClusterClasses, of the providers, of the ClusterResourceSets, of
-    // the health checks and of the drain rules under the root entry (SPEC-0008, P10; SPEC-0009, "The pages and their
-    // sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0013, P1; SPEC-0014, P1; SPEC-0016, P12).
-    expect(sidebar.filter(child)).toHaveLength(12);
+    // the health checks, of the drain rules, of the IP addresses and of the runtime extensions under the root entry
+    // (SPEC-0008, P10; SPEC-0009, "The pages and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3;
+    // SPEC-0013, P1; SPEC-0014, P1; SPEC-0015, "Two pages"; SPEC-0016, P12).
+    expect(sidebar.filter(child)).toHaveLength(14);
     for (const entry of sidebar) {
       expect(
         entry.steps.some((step) => "expandParent" in step),
@@ -2038,6 +2124,10 @@ describe("the section of the events of an object (SPEC-0017, P1, P7)", () => {
       "machine-drain-rule-details address-with-no-rule",
       "cluster-resource-set-details not-found",
       "cluster-resource-set-details address-with-no-set",
+      "ip-address-details not-found",
+      "ip-address-details address-with-no-claim",
+      "extension-config-details not-found",
+      "extension-config-details address-with-no-extension",
     ]);
   });
 
@@ -3427,5 +3517,298 @@ describe("the entries of the pages of the health checks and of the drain rules (
     expect(testIdsOf(controlsOf("machines"))).toEqual(
       expect.arrayContaining([MACHINES_HEALTH_CHECK_CHIP, MACHINES_DRAIN_RULE_CHIP]),
     );
+  });
+});
+
+describe("the entries of the pages of the IP addresses and of the runtime extensions (SPEC-0015, Pull requests, 5)", () => {
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const count = (text: string) => walk.split(text).length - 1;
+  const idsOf = (parts: Entry["parts"]) => parts.flatMap((part) => ("testId" in part ? [part.testId] : []));
+  const of = (cluster: Entry["cluster"], ...places: readonly Place[]) =>
+    CATALOG.filter((entry) => entry.cluster === cluster && places.includes(entry.place));
+  const named = (name: string) => {
+    const entry = CATALOG.find((each) => entryName(each) === name);
+
+    if (entry === undefined) throw new Error(`No entry ${name}`);
+    return entry;
+  };
+  const target = { everyState: ["one", "two"], withNoCluster: "none" };
+  const namespace = "freelens-capi-ip-addresses";
+
+  it("open the page of the IP addresses with none, with a search that matches nothing, with every claim of every state under the notice of P9 and under the chip of the Cluster of ip-addresses, a claim not found, an address that names none, and the claims and the address that SPEC-0015 names", () => {
+    expect(of("definitions", "ip-addresses", "ip-address-details").map(entryName)).toEqual([
+      "ip-addresses empty",
+      "ip-addresses no-match",
+      "ip-addresses every-state",
+      "ip-addresses ip-addresses filter",
+      "ip-address-details not-found",
+      "ip-address-details address-with-no-claim",
+      "ip-address-details ip-addresses exhausted",
+      "ip-address-details ip-addresses fulfilled",
+      "ip-address-details ip-addresses other",
+    ]);
+    expect(named("ip-addresses empty").namespaces).toBe("with-no-cluster");
+    expect(idsOf(named("ip-addresses empty").parts)).toEqual(["capi-ip-addresses-empty"]);
+    expect(idsOf(named("ip-addresses every-state").parts)).toEqual(["capi-unclaimed-addresses"]);
+    expect(named("ip-addresses ip-addresses filter").way).toEqual({
+      page: "ip-addresses",
+      cluster: `${namespace}/${namespace}`,
+    });
+    expect(idsOf(named("ip-addresses ip-addresses filter").parts)).toEqual([IP_ADDRESSES_CHIP]);
+    expect(idsOf(named("ip-address-details not-found").parts)).toEqual(["capi-details-not-found"]);
+    expect(idsOf(named("ip-address-details address-with-no-claim").parts)).toEqual(["capi-details-invalid"]);
+  });
+
+  it("open each claim and the address by the value of the parameter of its details, an object of the files of ip-addresses, by the title of the drawer, the sections of its view and its events, the namespace of its state alone in the filter", () => {
+    const set = fixtureSet(IP_ADDRESSES_STATE);
+    const view = readOf("src/renderer/details/ip-address-details.tsx") ?? "";
+
+    for (const [which, { kind, name }] of Object.entries(WALKED_IP_ADDRESSES)) {
+      const entry = named(`ip-address-details ip-addresses ${which}`);
+      const sections = idsOf(entry.parts);
+
+      expect(
+        ofKind(set, kind).map(({ metadata }) => metadata.name),
+        which,
+      ).toContain(name);
+      expect(entry.way).toEqual({
+        page: "ip-addresses",
+        details: `${kind === "IPAddress" ? "address/" : ""}${namespace}/${name}`,
+      });
+      expect(namespacesOf(entry, target), which).toEqual([namespace]);
+      expect(entry.parts[0], which).toEqual({ text: `${kind}: ${name}` });
+      expect(sections.at(-1), which).toBe("capi-details-section-events");
+      // An address has a Status only while it is being deleted (P7).
+      expect(sections.includes("capi-details-section-status"), which).toBe(kind === "IPAddressClaim");
+    }
+    expect(ipAddressDetailsOf("other")).toBe(`address/${namespace}/other`);
+    // Each section as the view writes its test id, whole or after the prefix of its kind.
+    expect(idsOf(named("ip-address-details ip-addresses fulfilled").parts)).toEqual([
+      "capi-details-section-status",
+      "capi-ip-address-claim-section-place",
+      "capi-ip-address-claim-section-pool",
+      "capi-ip-address-claim-section-address",
+      "capi-details-section-events",
+    ]);
+    expect(idsOf(named("ip-address-details ip-addresses other").parts)).toEqual([
+      "capi-ip-address-section-place",
+      "capi-ip-address-section-address",
+      "capi-details-section-events",
+    ]);
+    for (const written of [
+      'const CLAIM_TEST_IDS = "capi-ip-address-claim";',
+      'const ADDRESS_TEST_IDS = "capi-ip-address";',
+      "data-testid={`${CLAIM_TEST_IDS}-section-place`}",
+      "data-testid={`${ADDRESS_TEST_IDS}-section-place`}",
+      "data-testid={`${testIds}-section-pool`}",
+      "data-testid={`${testIds}-section-address`}",
+    ]) {
+      expect(view).toContain(written);
+    }
+  });
+
+  it("open the page of the runtime extensions with the seven ExtensionConfigs, which no namespace leaves out, with a search that matches nothing, one not found, an address that names none, and the two that SPEC-0015 names and a class names, by the names of their file", () => {
+    const names = [
+      ...(readOf("integration/fixtures/extension-configs.yaml") ?? "").matchAll(/^ {2}name: (\S+)$/gm),
+    ].map(([, name]) => name);
+    const entries = of("definitions", "runtime-extensions", "extension-config-details");
+
+    expect(entries.map(entryName)).toEqual([
+      "runtime-extensions ip-addresses",
+      "runtime-extensions no-match",
+      "extension-config-details not-found",
+      "extension-config-details address-with-no-extension",
+      "extension-config-details ip-addresses not-discovered",
+      "extension-config-details ip-addresses discovered",
+    ]);
+    expect(names).toHaveLength(7);
+    expect(names).toEqual(expect.arrayContaining([...WALKED_EXTENSION_CONFIGS]));
+    // The kind has no namespace: every state is in the filter for each, and no name is taken for a namespace.
+    for (const entry of entries) {
+      expect(namespacesOf(entry, target), entryName(entry)).toEqual(target.everyState);
+      expect(namespacesOf({ ...entry, namespaces: "of-state" }, target).includes("discovered")).toBe(false);
+    }
+    for (const name of WALKED_EXTENSION_CONFIGS) {
+      const entry = named(`extension-config-details ip-addresses ${name}`);
+
+      expect(entry.way).toEqual({ page: "runtime-extensions", details: name });
+      expect(entry.parts[0]).toEqual({ text: `ExtensionConfig: ${name}` });
+      expect(idsOf(entry.parts)).toEqual([
+        "capi-details-section-status",
+        "capi-extension-config-section-endpoint",
+        "capi-extension-config-section-handlers",
+        "capi-extension-config-section-namespaces",
+        "capi-details-section-events",
+      ]);
+    }
+    expect(readOf("src/renderer/details/extension-config-details.tsx")).toContain(
+      'const TEST_IDS = "capi-extension-config";',
+    );
+    // The class whose upgrade plan names a handler of `discovered`, which its references open (P11).
+    expect(
+      ofKind(fixtureSet(IP_ADDRESSES_STATE), "ClusterClass").some((each) =>
+        JSON.stringify(each.spec).includes('"plan.discovered"'),
+      ),
+    ).toBe(true);
+  });
+
+  it("open the panel of each of the three kinds in the details of the host, with the sections of its details and no events, that of an ExtensionConfig from a list with no filter of the namespaces and by an address with none", () => {
+    const panels = ["ip-address-claim", "ip-address", "extension-config"].map((part) =>
+      named(`host-details ip-addresses ${part}`),
+    );
+    const openHostDetails = walk.slice(
+      walk.indexOf("async function openHostDetails("),
+      walk.indexOf("\n}\n", walk.indexOf("async function openHostDetails(")),
+    );
+
+    expect(panels.map((entry) => entry.way)).toEqual([
+      { hostList: "ipaddressclaims.ipam.cluster.x-k8s.io", details: `${namespace}/fulfilled` },
+      { hostList: "ipaddresses.ipam.cluster.x-k8s.io", details: `${namespace}/fulfilled` },
+      { hostList: "extensionconfigs.runtime.cluster.x-k8s.io", details: "discovered" },
+    ]);
+    // The address of the claim has its name.
+    expect(ofKind(fixtureSet(IP_ADDRESSES_STATE), "IPAddress").map(({ metadata }) => metadata.name)).toContain(
+      "fulfilled",
+    );
+    expect(panels.map((entry) => namespacesOf(entry, target))).toEqual([[namespace], [namespace], target.everyState]);
+    expect(panels.map((entry) => idsOf(entry.parts))).toEqual(
+      ["ip-address-details ip-addresses fulfilled", "ip-address-details ip-addresses other"]
+        .concat("extension-config-details ip-addresses discovered")
+        .map((name) => idsOf(named(name).parts).slice(0, -1)),
+    );
+    expect(hostDetailsAddress("extensionconfigs.runtime.cluster.x-k8s.io", "discovered")).toBe(
+      `?kube-details=${encodeURIComponent("/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs/discovered")}`,
+    );
+    expect(hostDetailsAddress("ipaddresses.ipam.cluster.x-k8s.io", "a/b")).toBe(
+      `?kube-details=${encodeURIComponent("/apis/ipam.cluster.x-k8s.io/v1beta2/namespaces/a/ipaddresses/b")}`,
+    );
+    // The list of the kind alone, and its row, with no namespace to select there.
+    expect(openHostDetails).toMatch(
+      /if \(name === undefined\) \{[^}]*\} = hostKindOf\(hostList\);\s*await navigateCluster\(frame, `\/crd\/\$\{group\}\/\$\{plural\}`\);\s*await frame[^;]*\.getByText\(address, \{ exact: true \}\)[^;]*;\s*\} else await hostLists\(/,
+    );
+  });
+
+  it("read the columns of each page as its session reads them, by the titles and the ids of the heads of the page, and its rows as those of the other lists of the host", () => {
+    for (const [columns, ids, read, page, id] of [
+      [IP_ADDRESSES_COLUMNS, IP_ADDRESSES_COLUMN_IDS, IP_ADDRESS_COLUMNS, IP_ADDRESSES_PAGE, "ip-addresses"],
+      [
+        RUNTIME_EXTENSIONS_COLUMNS,
+        RUNTIME_EXTENSIONS_COLUMN_IDS,
+        EXTENSION_CONFIG_COLUMNS,
+        RUNTIME_EXTENSIONS_PAGE,
+        "runtime-extensions",
+      ],
+    ] as const) {
+      expect(columns, id).toEqual(read);
+      expect(ids, id).toEqual(columns.map((title) => title.toLowerCase()));
+      expect(page).toBe(id);
+      expect(walk).toMatch(new RegExp(`const ofHost =[^;]*entry\\.place === "${id}"`));
+      expect(walk).toMatch(
+        new RegExp(`entry\\.place === "${id}"\\s*\\? ${id.toUpperCase().replace("-", "_")}_COLUMN_IDS`),
+      );
+    }
+  });
+
+  it("tell a row by its claim or by its ExtensionConfig wherever the walk tells one by its Machine", () => {
+    for (const attribute of ["data-capi-ip-address-claim", "data-capi-extension-config"]) {
+      expect(count(`getAttribute("${attribute}")`), attribute).toBe(count('getAttribute("data-capi-machine")'));
+      expect(count(`querySelector("[${attribute}]")`), attribute).toBe(count('querySelector("[data-capi-machine]")'));
+    }
+  });
+
+  it("open each page with its parameters, and read an entry once the spinners of what its view joins have left (SPEC-0015, P2, P4, P11)", () => {
+    expect(walk).toMatch(
+      /await openExtensionPage\(frame, IP_ADDRESSES_PAGE\);[\s\S]*await navigateCluster\(frame, ipAddressesAddress\(\{ cluster, details \}\)\);/,
+    );
+    expect(walk).toMatch(
+      /await openExtensionPage\(frame, RUNTIME_EXTENSIONS_PAGE\);[\s\S]*await navigateCluster\(frame, runtimeExtensionsAddress\(details\)\);/,
+    );
+
+    const waits = CATALOG.filter(readsAfterItsRows);
+    const ofBoth = CATALOG.filter((entry) =>
+      /ip-address|runtime-extension|IPAddress|ExtensionConfig/.test(`${viewName(entry.view)}`),
+    ).filter((entry) => entry.place !== "sidebar");
+
+    expect(ofBoth).toHaveLength(20);
+    expect(ofBoth.filter((entry) => !waits.includes(entry)).map(entryName)).toEqual([]);
+    expect(waits.filter((entry) => entry.place === "host-details")).toHaveLength(3);
+  });
+
+  it("reach by the keyboard the controls that the two pages and their details draw, by test ids that their views write", () => {
+    const controlsOf = (place: Place) => keyboardControlsOf(CATALOG.find((entry) => entry.place === place) as Entry);
+    const testIdsOf = (selector: string) => [...selector.matchAll(/data-testid="([^"]+)"/g)].map((match) => match[1]);
+    const events = ["capi-events-newest-warning", "capi-events-more"];
+    const written = (file: string, ...texts: readonly string[]) => {
+      for (const text of texts) expect(readOf(file), file).toContain(text);
+    };
+
+    expect(testIdsOf(controlsOf("ip-addresses"))).toEqual([
+      "capi-ip-address-claim-name",
+      "capi-ip-address-claim-cluster-link",
+      "capi-ip-address-claim-machine-link",
+      "capi-ip-address-claim-address-link",
+      IP_ADDRESSES_CHIP,
+      "capi-unclaimed-addresses-entry",
+      "capi-unclaimed-addresses-all",
+    ]);
+    expect(testIdsOf(controlsOf("runtime-extensions"))).toEqual(["capi-extension-name"]);
+    for (const [place, ids] of [
+      ["ip-address-details", ["capi-ip-address-claim-address-copy", "capi-ip-address-address-copy"]],
+      ["extension-config-details", ["capi-extension-config-handler-copy", "capi-extension-config-table-box"]],
+    ] as const) {
+      expect(controlsOf(place).startsWith("button[data-capi-opens], "), place).toBe(true);
+      expect(testIdsOf(controlsOf(place)), place).toEqual([...ids, ...events]);
+    }
+    written(
+      "src/renderer/pages/ip-addresses-page-v1beta2.tsx",
+      'const CELL_TEST_ID = "capi-ip-address-claim";',
+      'testId={cellId("machine")}',
+      'data-testid={cellId("address-link")}',
+      "testId={`${PAGE_TEST_ID}-cluster-chip`}",
+    );
+    written("src/renderer/pages/kind-list.tsx", "data-testid={`${testId}-link`}");
+    written(
+      "src/renderer/pages/unclaimed-addresses.tsx",
+      "data-testid={`${TEST_ID}-entry`}",
+      "data-testid={`${TEST_ID}-all`}",
+    );
+    written("src/renderer/pages/runtime-extensions-page-v1beta2.tsx", 'const CELL_TEST_ID = "capi-extension";');
+    written("src/renderer/details/ip-address-details.tsx", "testId={`${testIds}-address-copy`}");
+    written(
+      "src/renderer/details/extension-config-details.tsx",
+      "testId={`${TEST_IDS}-handler-copy`}",
+      '<TableBox label="Handlers" testIds={TEST_IDS}>',
+    );
+  });
+
+  it("open on the demo cluster the entry of the sidebar of each and its page, which says that it is empty there, with no row to follow or to reach by the keyboard", () => {
+    const demo = CATALOG.filter(
+      (entry) => entry.cluster === "demo" && /ip-addresses|runtime-extensions/.test(viewName(entry.view)),
+    );
+
+    expect(demo.map(entryName)).toEqual([
+      "sidebar demo ip-addresses",
+      "ip-addresses demo",
+      "sidebar demo runtime-extensions",
+      "runtime-extensions demo",
+    ]);
+    expect(demo.map((entry) => entry.steps)).toEqual([[{ expandParent: true }], [], [{ expandParent: true }], []]);
+    expect(demo.map((entry) => entry.parts)).toEqual([
+      [{ text: "IP Addresses" }],
+      [{ columns: IP_ADDRESSES_COLUMNS }, { testId: "capi-ip-addresses-empty" }],
+      [{ text: "Runtime Extensions" }],
+      [{ columns: RUNTIME_EXTENSIONS_COLUMNS }, { testId: "capi-runtime-extensions-empty" }],
+    ]);
+    expect(readOf("src/renderer/api/ip-address-claim/ip-address-claim-v1beta2.ts")).toContain('title: "IP Addresses"');
+    expect(readOf("src/renderer/api/extension-config/extension-config-v1beta2.ts")).toContain(
+      'title: "Runtime Extensions"',
+    );
+    expect(demo.map((entry) => entry.walkthrough)).toEqual([
+      "Walk through the IP addresses 1",
+      "Walk through the IP addresses 2",
+      "Walk through the runtime extensions 1",
+      "Walk through the runtime extensions 2",
+    ]);
+    expect(demo.flatMap((entry) => entry.rules)).toEqual(["overlap", "overlap"]);
   });
 });

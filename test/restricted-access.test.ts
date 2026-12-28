@@ -6,6 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ipamPoolDefinitions } from "../e2e/scripts/manifests.mts";
+import { parseDocuments } from "../e2e/scripts/yaml.mts";
 import { expectedClusterResourceSets } from "../integration/__tests__/cluster-resource-sets-checks";
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
 import { SET_BY_TOPOLOGY } from "../integration/__tests__/machine-deployment-expectations";
@@ -38,7 +40,9 @@ import {
   DRAIN_RULES_PAGE_KINDS,
   EVENTS,
   EVENTS_ACCESSES,
+  EXTENSION_CONFIGS,
   extraObjects,
+  grantedToExtensions,
   grantedToProviders,
   grantedWhole,
   HEALTH_CHECK_NAMESPACES,
@@ -51,6 +55,9 @@ import {
   INFRASTRUCTURE_MACHINE,
   INFRASTRUCTURE_POOL,
   INVENTORY,
+  IP_ADDRESS_NAMESPACES,
+  IP_ADDRESSES_ACCESSES,
+  IP_ADDRESSES_PAGE_KINDS,
   identityObjects,
   KAMAJI_CONTROL_PLANE,
   KAMAJI_CONTROL_PLANE_DEFINITION,
@@ -78,12 +85,15 @@ import {
   OPERATOR_KINDS,
   OVERVIEW_KINDS,
   PAGE_KINDS,
+  POOL_KINDS,
   PROVIDER_KINDS,
   PROVIDER_LABEL_SELECTOR,
   PROVIDERS_PAGE_KINDS,
   PROVIDERS_READ_KINDS,
   permissionsOf,
   READ_KINDS,
+  RUNTIME_EXTENSIONS_ACCESSES,
+  RUNTIME_EXTENSIONS_PAGE_KINDS,
   refusedDefinitions,
   refusedLists,
   refusedProviderReads,
@@ -106,10 +116,13 @@ import { rowCells as machineDeploymentCells } from "../src/common/views/machine-
 import { rowCells as machineSetCells } from "../src/common/views/machine-set-cells";
 import { NO_READS, reduceReads } from "../src/common/views/read-state";
 import {
+  definitionOf,
   followedObjectsOf,
   followedReferencesOf,
   isClusterApiKind,
   machineObjectReferencesOf,
+  poolReferenceOf,
+  resolvePool,
 } from "../src/common/views/references";
 import { Cluster } from "../src/renderer/api/cluster/cluster-v1beta2";
 import {
@@ -119,6 +132,7 @@ import {
   ProviderDeployment,
   TREE_MODELS,
 } from "../src/renderer/api/context/context-models";
+import { ExtensionConfig } from "../src/renderer/api/extension-config/extension-config-v1beta2";
 import { MachineDrainRule } from "../src/renderer/api/machine-drain-rule/machine-drain-rule-v1beta2";
 import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
 import { READ_NO_DEPLOYMENT } from "./provider-sources";
@@ -206,7 +220,7 @@ describe("the screenshots of the restricted session that keep an element in view
 });
 
 describe("the cases of the restricted session", () => {
-  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but 47, which no case has taken, each told in the head of the session", () => {
+  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but 47 and 57, which no case has taken, each told in the head of the session", () => {
     const session = readFileSync(
       join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
       "utf8",
@@ -221,9 +235,9 @@ describe("the cases of the restricted session", () => {
     expect(numbered(true)).toEqual([14]);
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
 
-    // The number kept for a case that none has taken: 47. Once a case takes it, it stands here twice, and this case fails
-    // until the number leaves the list.
-    const kept = [47];
+    // The numbers that no case has taken: 47, and 57, between the case of SPEC-0014 and the five of SPEC-0015. Once a
+    // case takes one, it stands here twice, and this case fails until the number leaves the list.
+    const kept = [47, 57];
     const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
 
     expect(numbers).toEqual(numbers.map((_, place) => place + 1));
@@ -239,6 +253,17 @@ describe("the cases of the restricted session", () => {
     });
 
     expect([...new Set(told)].sort((one, other) => one - other)).toEqual([...new Set(numbered(false))]);
+  });
+
+  it("run those of the pages of the IP addresses and of the runtime extensions, 58 to 62, in their order, after case 55 and before case 10 (SPEC-0015)", () => {
+    const session = readFileSync(
+      join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
+      "utf8",
+    );
+    const order = [...session.matchAll(/^ +"case (\d+): /gm)].map(([, number]) => Number(number));
+    const from = order.indexOf(55);
+
+    expect(order.slice(from, from + 7)).toEqual([55, 58, 59, 60, 61, 62, 10]);
   });
 });
 
@@ -256,6 +281,7 @@ describe("the identity of the restricted session (P23)", () => {
       ...PROVIDER_KINDS,
       ...CLASS_TEMPLATE_KINDS,
       CONTROL_PLANE_TEMPLATE,
+      ...POOL_KINDS,
       EVENTS,
     ]);
     // The rules, which the page of the Clusters and the tree do not read (SPEC-0013, P13).
@@ -300,7 +326,7 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets, of the MachineDeployments, of the MachineSets, of the control planes, of the health checks and of the drain rules among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines, of the MachinePools, of the ClusterClasses, of the ClusterResourceSets, of the MachineDeployments, of the MachineSets, of the control planes, of the health checks, of the drain rules, of the IP addresses and of the runtime extensions among them, for the details of an object and the tree of a Cluster, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P8, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
     for (const access of [
       ...ACCESSES,
@@ -312,6 +338,8 @@ describe("the identity of the restricted session (P23)", () => {
         MACHINE_DEPLOYMENTS_ACCESSES,
         CONTROL_PLANES_ACCESSES,
         HEALTH_CHECKS_ACCESSES,
+        IP_ADDRESSES_ACCESSES,
+        RUNTIME_EXTENSIONS_ACCESSES,
       ].flatMap((each) => Object.values(each)),
     ]) {
       const objects = accessObjects(access);
@@ -533,9 +561,13 @@ describe("the identity of the restricted session (P23)", () => {
     );
 
     // The list of the namespaces first (SPEC-0006, case 14), then each kind in each namespace and over the whole cluster,
-    // then the definitions.
+    // the ExtensionConfigs once, over the whole cluster (SPEC-0015), then the definitions.
     expect(permissions).toHaveLength(
-      1 + (PROVIDERS_READ_KINDS.length + READ_KINDS.length) * (NAMESPACES.length + 1) + 1 + NAMED_DEFINITIONS.length,
+      1 +
+        (PROVIDERS_READ_KINDS.length + READ_KINDS.length) * (NAMESPACES.length + 1) +
+        1 +
+        1 +
+        NAMED_DEFINITIONS.length,
     );
     expect(permissions[refusedAt].allowed).toBe(false);
     expect(reviews[refusedAt]).toEqual({
@@ -586,6 +618,7 @@ describe("the identity of the restricted session (P23)", () => {
         ...PROVIDER_KINDS,
         ...CLASS_TEMPLATE_KINDS,
         CONTROL_PLANE_TEMPLATE,
+        ...POOL_KINDS,
       ].map((each) => `/apis/${each.group}/${each.version}/${each.plural}`),
       "/api/v1/events",
     ]);
@@ -1450,6 +1483,147 @@ describe("the pages of the health checks and of the drain rules for the restrict
       expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
       expect(refusedDefinitions(whole), name).toEqual([]);
       for (const namespace of DRAIN_RULE_NAMESPACES) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+    }
+  });
+});
+
+describe("the pages of the IP addresses and of the runtime extensions for the restricted identity (SPEC-0015, What the views read)", () => {
+  const { claimsRefused, claimsRefusedInBoth, addressesRefused, poolsAndMachinesRefused } = IP_ADDRESSES_ACCESSES;
+  const { extensionConfigsRefused, classesRefused } = RUNTIME_EXTENSIONS_ACCESSES;
+  const [ADDRESSES, NO_STATUS] = IP_ADDRESS_NAMESPACES;
+  const CONFIGS = "/apis/runtime.cluster.x-k8s.io/v1beta2/extensionconfigs";
+  const POOLS = "/apis/ipam.test-environment.freelens.app/v1alpha1/namespaces";
+  const everyAccess = [IP_ADDRESSES_ACCESSES, RUNTIME_EXTENSIONS_ACCESSES].flatMap((each) => Object.entries(each));
+  const clusterRoles = (access: Access) =>
+    objectsOfKind(accessObjects(access), "ClusterRole").filter((role) =>
+      (role.rules as Manifest[]).some((rule) => rule.resources.includes("extensionconfigs")),
+    );
+
+  it("read the claims, the addresses, the Clusters, the Machines and the two kinds of pool, and the ExtensionConfigs with the ClusterClasses, each a kind that an access decides, and no Secret, no Service and no DevMachine", () => {
+    expect(IP_ADDRESSES_PAGE_KINDS.map((each) => `${each.group}/${each.version}/${each.plural}`)).toEqual([
+      "ipam.cluster.x-k8s.io/v1beta2/ipaddressclaims",
+      "ipam.cluster.x-k8s.io/v1beta2/ipaddresses",
+      "cluster.x-k8s.io/v1beta2/clusters",
+      "cluster.x-k8s.io/v1beta2/machines",
+      "ipam.test-environment.freelens.app/v1alpha1/addresspools",
+      "ipam.test-environment.freelens.app/v1alpha1/prefixpools",
+    ]);
+    for (const each of IP_ADDRESSES_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
+    expect(RUNTIME_EXTENSIONS_PAGE_KINDS).toEqual([EXTENSION_CONFIGS, kind("clusterclasses")]);
+    expect(EXTENSION_CONFIGS).toEqual({ ...kindOfModel(ExtensionConfig), scope: "cluster" });
+    // It has no namespace, so no role that is bound in one can grant it.
+    expect(ExtensionConfig.namespaced).toBe(false);
+    expect(READ_KINDS).not.toContainEqual(EXTENSION_CONFIGS);
+  });
+
+  it("read the kinds of pool that the claims and the addresses of the fixtures name, each at the version that its definition gives it, by the rule of the view", () => {
+    const definitions = ipamPoolDefinitions()
+      .flatMap((text) => parseDocuments(text) as unknown as KubeObjectData[])
+      .map((object) => definitionOf(object));
+    const named = new Map(
+      STATES.flatMap((state) => fixtureSet(state) as unknown as KubeObjectData[])
+        .filter((object) => ["IPAddressClaim", "IPAddress"].includes(object.kind ?? ""))
+        .flatMap((object) => poolReferenceOf(object) ?? [])
+        .map((reference) => [`${reference.apiGroup}/${reference.kind}`, reference]),
+    );
+    const read = [...named.values()].flatMap((reference) => {
+      const definition = definitions.find((each) => each?.kind === reference.kind && each.group === reference.apiGroup);
+      const resolution = definition && resolvePool(reference, { state: "read", definition });
+
+      return resolution?.state === "resolved" ? [`${resolution.apiVersion}/${resolution.plural}`] : [];
+    });
+
+    expect(POOL_KINDS.map((each) => `${each.group}/${each.version}/${each.plural}`)).toEqual(read.sort());
+  });
+
+  it("grant the ExtensionConfigs through a role of the cluster, over the whole cluster, only in an access that says it reads them, and in the one that reads every kind there", () => {
+    const [role] = clusterRoles(classesRefused);
+
+    expect(role.rules).toEqual([
+      { apiGroups: ["runtime.cluster.x-k8s.io"], resources: ["extensionconfigs"], verbs: ["get", "list", "watch"] },
+    ]);
+    for (const [access, granted] of [
+      [classesRefused, true],
+      [OVER_THE_CLUSTER, true],
+      [extensionConfigsRefused, false],
+      [CLUSTERS_IN_PAUSED, false],
+      [BY_NAME, false],
+      [claimsRefused, false],
+    ] as const) {
+      const roles = clusterRoles(access).map((each) => each.metadata.name);
+      const objects = accessObjects(access);
+      const boundIn = (bindings: string) =>
+        objectsOfKind(objects, bindings).filter((binding) => roles.includes(binding.roleRef.name)).length;
+
+      expect(roles).toHaveLength(granted ? 1 : 0);
+      expect(boundIn("ClusterRoleBinding")).toBe(granted ? 1 : 0);
+      expect(boundIn("RoleBinding")).toBe(0);
+      // The same answer in every namespace and in none, asked of the cluster once, over the whole cluster.
+      for (const namespace of [undefined, ADDRESSES, "kube-system"]) {
+        expect(allows(access, EXTENSION_CONFIGS, namespace)).toBe(granted);
+      }
+      expect(permissionsOf(access).filter((permission) => permission.resource === "extensionconfigs")).toEqual([
+        { verb: "list", group: "runtime.cluster.x-k8s.io", resource: "extensionconfigs", allowed: granted },
+      ]);
+      // One refusal of its one list, whatever the namespaces of the filter.
+      for (const namespaces of ["every", [ADDRESSES, NO_STATUS], []] as const) {
+        expect(refusedLists(access, namespaces, [EXTENSION_CONFIGS])).toEqual(granted ? [] : [CONFIGS]);
+      }
+    }
+    // What an access that does not read them leaves of the one before: nothing.
+    expect(
+      extraObjects(accessObjects(classesRefused).map(keyOf), accessObjects(extensionConfigsRefused)).filter((each) =>
+        each.name.endsWith("-extension-configs"),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("refuse with the accesses of cases 58 to 62 what each case says, in the namespace of ip-addresses, but the claims in that of no-status too and the ClusterClasses in that of no-status alone, and list the definitions", () => {
+    const refusedBy = (access: Access, kinds: readonly Kind[]) => refusedLists(access, NAMESPACES, kinds);
+    const claims = (namespace: string) => `/apis/ipam.cluster.x-k8s.io/v1beta2/namespaces/${namespace}/ipaddressclaims`;
+
+    expect([ADDRESSES, NO_STATUS]).toEqual(["freelens-capi-ip-addresses", "freelens-capi-no-status"]);
+    expect(refusedBy(claimsRefused, IP_ADDRESSES_PAGE_KINDS)).toEqual([claims(ADDRESSES)]);
+    expect(refusedBy(claimsRefusedInBoth, IP_ADDRESSES_PAGE_KINDS).sort()).toEqual(
+      [claims(ADDRESSES), claims(NO_STATUS)].sort(),
+    );
+    expect(refusedBy(addressesRefused, IP_ADDRESSES_PAGE_KINDS)).toEqual([
+      `/apis/ipam.cluster.x-k8s.io/v1beta2/namespaces/${ADDRESSES}/ipaddresses`,
+    ]);
+    expect(refusedBy(poolsAndMachinesRefused, IP_ADDRESSES_PAGE_KINDS)).toEqual([
+      `/apis/cluster.x-k8s.io/v1beta2/namespaces/${ADDRESSES}/machines`,
+      `${POOLS}/${ADDRESSES}/addresspools`,
+      `${POOLS}/${ADDRESSES}/prefixpools`,
+    ]);
+    expect(refusedBy(extensionConfigsRefused, RUNTIME_EXTENSIONS_PAGE_KINDS)).toEqual([CONFIGS]);
+    expect(refusedBy(classesRefused, RUNTIME_EXTENSIONS_PAGE_KINDS)).toEqual([
+      `/apis/cluster.x-k8s.io/v1beta2/namespaces/${NO_STATUS}/clusterclasses`,
+    ]);
+    for (const [name, access] of everyAccess) {
+      const kinds = name in IP_ADDRESSES_ACCESSES ? IP_ADDRESSES_PAGE_KINDS : RUNTIME_EXTENSIONS_PAGE_KINDS;
+
+      // Nothing else is refused, so that a refusal of another kind is an error of its case.
+      expect(refusedLists(access, NAMESPACES, READ_KINDS).sort(), name).toEqual(
+        refusedBy(
+          access,
+          kinds.filter((each) => each !== EXTENSION_CONFIGS),
+        ).sort(),
+      );
+      expect(allowsDefinitions(access), name).toBe(true);
+    }
+  });
+
+  it("grant under the planted runs each access with nothing refused, the ExtensionConfigs with those of the runtime extensions, and the read of the providers in both namespaces", () => {
+    for (const [name, access] of everyAccess) {
+      const ofExtensions = name in RUNTIME_EXTENSIONS_ACCESSES;
+      const whole = ofExtensions ? grantedToExtensions(access) : grantedWhole(access, IP_ADDRESS_NAMESPACES);
+      const kinds = ofExtensions ? [...READ_KINDS, EXTENSION_CONFIGS] : READ_KINDS;
+
+      expect(refusedLists(whole, NAMESPACES, kinds), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual([]);
+      for (const namespace of [ADDRESSES, NO_STATUS]) {
         expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
       }
     }

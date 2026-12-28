@@ -2002,6 +2002,19 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       ...EVENTS,
       "button[data-capi-opens]",
     ]);
+    // And those of the details of a claim or of an address, and of an ExtensionConfig (SPEC-0015).
+    expect(controlsOf("ip-address-details")).toEqual([
+      ...EVENTS,
+      '[data-testid="capi-ip-address-address-copy"]',
+      '[data-testid="capi-ip-address-claim-address-copy"]',
+      "button[data-capi-opens]",
+    ]);
+    expect(controlsOf("extension-config-details")).toEqual([
+      ...EVENTS,
+      '[data-testid="capi-extension-config-handler-copy"]',
+      '[data-testid="capi-extension-config-table-box"]',
+      "button[data-capi-opens]",
+    ]);
   });
 
   it("hold no button of the events on the pages of the lists and of the tree", () => {
@@ -2017,6 +2030,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       "machine-health-checks",
       "machine-drain-rules",
       "cluster-resource-sets",
+      "ip-addresses",
+      "runtime-extensions",
     ] as const) {
       expect(
         controlsOf(place).filter((control) => EVENTS.includes(control)),

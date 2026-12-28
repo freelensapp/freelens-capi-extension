@@ -79,19 +79,22 @@ of the Machines are in the restricted session ("The session of the Machines",
 of the MachineSets of SPEC-0009, that of the MachinePools of
 SPEC-0010, that of the control planes of SPEC-0011, that of the ClusterClasses
 of SPEC-0012, that of the events of SPEC-0017, that of the providers of
-SPEC-0016, that of the ClusterResourceSets of SPEC-0014 and that of the health
+SPEC-0016, that of the IP addresses and of the runtime extensions of SPEC-0015,
+that of the ClusterResourceSets of SPEC-0014 and that of the health
 checks and of the drain rules of SPEC-0013 are left out of it
 too: `pnpm test:integration:machine-deployments`,
 `pnpm test:integration:machine-pools`,
 `pnpm test:integration:control-planes`, `pnpm test:integration:cluster-classes`,
 `pnpm test:integration:events`, `pnpm test:integration:providers`,
+`pnpm test:integration:ip-addresses`,
 `pnpm test:integration:cluster-resource-sets` and
 `pnpm test:integration:health-checks` run them, each in a step of its
 own of the full scope alone, with their cases of the restricted identity in the
 restricted session as well ("The session of the MachineDeployments and of the
 MachineSets", "The session of the MachinePools", "The session of
 the control planes", "The session of the ClusterClasses", "The session of the
-events", "The session of the providers", "The session of the
+events", "The session of the providers", "The session of the IP addresses and of
+the runtime extensions", "The session of the
 ClusterResourceSets", "The session of the health checks and of the drain
 rules"). What the sessions of the tree read and decide, and the
 expectations
@@ -132,7 +135,13 @@ session of the
 providers are tested by `test/provider-objects.test.ts`, what it expects of each
 provider by `test/provider-expectations.test.ts`, against the rows and the
 sections that the code under test makes of the same objects, and what it decides
-of what it reads by `test/providers-checks.test.ts`. The order that the configurations
+of what it reads by `test/providers-checks.test.ts`. Those of the session of the
+IP addresses and of the runtime extensions are
+`test/ip-address-expectations.test.ts` and
+`test/extension-config-expectations.test.ts`, which hold what it expects against
+the files of the fixtures and against the cells that the views make of them,
+`test/ip-addresses-page.test.ts` for its readers and
+`test/ip-addresses-checks.test.ts` for what it decides. The order that the configurations
 give the
 sessions, the overview first and, in the
 real tier, the sessions of the health checks, of the MachineDeployments, of the
@@ -1480,6 +1489,109 @@ install is blocked, of one that is upgrading and of one that is being deleted,
 and with `TEST_THEME` and `TEST_THEME_VARIANT` it checks the theme of the
 profile: a dark and a light theme are two runs.
 
+### The session of the IP addresses and of the runtime extensions
+
+The session of the IP addresses and of the runtime extensions,
+`integration/__tests__/ip-addresses.tests.ts`, reads the two pages of SPEC-0015,
+with the details of a claim, of an address and of an ExtensionConfig (SPEC-0015,
+"Tests", "In Freelens"), on the set `ip-addresses` and on the ExtensionConfigs
+that go with it ("The fixtures"). What it expects of each object is written by
+hand in `integration/__tests__/ip-address-expectations.ts` and
+`integration/__tests__/extension-config-expectations.ts`; the readers of the
+pages are in `integration/__tests__/ip-addresses-page.ts` and
+`integration/__tests__/runtime-extensions-page.ts`, and what it decides of what
+they read in `integration/__tests__/ip-addresses-checks.ts`. Its cases:
+
+- **The list of the IP addresses**: a row for each claim, cell by cell, with the
+  tooltips that give a reason, in the default order, which the session works out
+  from the creation times that the cluster gave the claims; and its columns at
+  three widths of the window: no text is cut without an ellipsis and nothing
+  scrolls sideways, and at the width of the session the first word of the
+  Activity and of the Condition, the Age and every address of IPv4 are whole.
+- **The details** of the claims `fulfilled`, `waiting`, `exhausted`,
+  `pool-not-ready` and `cluster-gone`, section by section, that of
+  `fulfilled` also in a drawer of the least width; from those of `fulfilled` its Machine and its Cluster open
+  theirs, and its address is copied; the Address cell opens the details of the
+  IPAddress, with the focus back on the cell. The pool opens in the details of the host.
+- **The filter by a Cluster**: the door of the details of the Cluster of the set
+  opens the page with the chip and with the claims of that Cluster alone, and
+  without the chip every claim is there again.
+- **The notice** of the addresses with no claim (SPEC-0015, P9): its count and
+  its lines, the address `other` opened from it, and an address found by the
+  search.
+- **The tree**: the sections Pool and Address of `fulfilled` at its node say
+  what its details say, but for the line that the tree does not read the pool.
+- **The panels** in the details of the host of a claim and of an address, and, in
+  the case of the next list, of each ExtensionConfig.
+- **The runtime extensions**: a row for each ExtensionConfig, cell by cell, in
+  the default order, with its columns at the same widths; the details of each,
+  among them the last discovery of `not-discovered`, whose handlers are those of
+  the one that worked, and the count of the namespaces that `selected` matches.
+- **The doors with the classes**: from the ClusterClass
+  `freelens-capi-plan-discovered` to the details of `discovered` and back, and
+  from `freelens-capi-plan-gone`, whose upgrade plan names a handler that this
+  extension has not, to the same details, which say Not discovered of that class;
+  and the address of an ExtensionConfig that is not there says "ExtensionConfig
+  gone not found".
+- **"Safety"**, last: from its first page on, the frame sent no request but a
+  GET, to any group, but `POST /api/metrics`, asked for no Secret and for no
+  Service, for no kind of Cluster API at `v1beta1`, and for nothing of the groups
+  of the IP addresses and of the runtime extensions at another version than
+  `v1beta2`.
+- **What no view may show** (SPEC-0015, P14), in every case that opens a view:
+  no page and no details that the session opens hold, in a text or in an
+  attribute, a value `never-shown-<letters>` of the fixtures, nor the bundle
+  that is the base64 of one. Of the two pages, of the details of each
+  ExtensionConfig and of the panels it reads every tooltip too, also those that
+  nothing expects: it tells each target that the pointer is over it, since the
+  host draws a tooltip only then. The metadata of the host in its own drawer,
+  which shows the object as it is written, is left out.
+
+It is no part of `pnpm test:integration`. It runs through
+`vitest.integration-ip-addresses.config.ts`, with
+`pnpm test:integration:ip-addresses`, in a step of its own of the full scope,
+after that of the session of the providers. The short scope leaves it out.
+Between the two a step applies the set again,
+`pnpm e2e:fixtures:up ip-addresses`, which brings the ExtensionConfigs too, and no other set: the mark
+of a claim that waits and names no Cluster, or one that is not there, turns from
+progress to a warning 600 seconds after its creation, which is the moment of the
+apply (SPEC-0003, D2; SPEC-0015, P6). At its start the session reads the
+creation of those claims, `no-cluster` and `cluster-gone`, and fails, with the
+command to run, when less than three minutes of the 600 seconds of the older are
+left, and again right before it reads the rows, when less than one is. It fails
+too with no namespace `freelens-capi-healthy`, which the selector
+of `selected` matches and the state `healthy` makes. So a local run, on a cluster
+that has the fixtures of every state, is the two commands, one right after the
+other:
+
+```sh
+pnpm e2e:fixtures:up ip-addresses
+pnpm test:integration:ip-addresses
+```
+
+Its step has `timeout 480`, an estimate until its own run in CI: in the full run
+of the evening of 2026-12-27 the steps of the sessions of the MachinePools, of
+the control planes and of the ClusterClasses took 32 to 37 seconds and that of
+the two pages of SPEC-0009 68, so this one should take 50 to 130.
+
+Its planted runs are variables, as those of the session of the Machines.
+`TEST_PLANT_IP_ADDRESSES_ROW`, `TEST_PLANT_IP_ADDRESSES_DETAILS`,
+`TEST_PLANT_IP_ADDRESSES_NOTICE` and `TEST_PLANT_IP_ADDRESSES_TREE` expect
+something else in a row, in the details, in the notice and at the node of the
+tree, and `TEST_PLANT_RUNTIME_EXTENSIONS_ROW` and
+`TEST_PLANT_RUNTIME_EXTENSIONS_DETAILS` in a row and in the details of an
+ExtensionConfig, each seen by the case of its name.
+`TEST_PLANT_NEVER_SHOWN` writes a value that no view may show into an attribute
+of the page of the claims, and `TEST_PLANT_NEVER_SHOWN_TOOLTIP` into a tooltip
+of the page of the runtime extensions, which the case of each list sees. The
+others are for "Safety", which sees each: `TEST_PLANT_WRITE`, a label that the
+frame patches on a claim, removed at the end; `TEST_PLANT_SECRET_READ` and `TEST_PLANT_SERVICE_READ`, a list of the
+Secrets and one of the Services; and `TEST_PLANT_V1BETA1_READ`, a list at
+`v1beta1`. With `TEST_SCREENSHOTS_DIR` it takes screenshots of the two lists, of
+the notice, of the chip, of the details, of the node in the tree and of the
+panels, and with `TEST_THEME` and `TEST_THEME_VARIANT` it checks the
+theme of the profile: a dark and a light theme are two runs.
+
 ### The session of the ClusterResourceSets
 
 The session of the ClusterResourceSets,
@@ -1765,7 +1877,10 @@ project"; SPEC-0016, "In Freelens").
   the scripts: its Deployments, its entry of the inventory and the Clusters of
   `default`. Each comparison reads both sides again, five minutes at most, until
   they agree. The Cluster API Operator does not run there
-  (SPEC-0002), so its states are those of the session of the providers alone. It
+  (SPEC-0002), so its states are those of the session of the providers alone.
+  Before its last check it opens the two pages of SPEC-0015, which are empty
+  there, since the real project runs no IPAM provider and no runtime extension:
+  each says its Empty state, with no notice and no error. It
   writes nothing, and checks last that the frame sent no write;
   `TEST_PLANT_WRITE` plants one, which that check sees. It runs before the three
   sessions that write a state of the project, that of the MachineDeployments,
@@ -2157,12 +2272,7 @@ outside the window. P12 lists those screenshots.
   and Kubeadm configuration. On the demo cluster: the entry of the sidebar, the
   page in `default` and the details of
   `cni-kindnet`. The page and its entry of the sidebar are no longer listed as
-  pending. The pages of the IP
-  addresses and of the runtime extensions, each with its entry of the sidebar,
-  and the panels of the
-  IPAddressClaims, of the IPAddresses and of the ExtensionConfigs in the details
-  of the host still are, until the pull request of their sessions (SPEC-0015,
-  "Pull requests", 5).
+  pending.
   The pull request of the sessions of SPEC-0013 added four places more, the page
   and the details of the health checks and of the drain rules. On the cluster of
   the definitions: each page with every state, under the chip of a Cluster and
@@ -2190,6 +2300,25 @@ outside the window. P12 lists those screenshots.
   so the walk reads its rows under `capi-providers-list` and its count under
   `capi-providers-count`. The states of the operator are not in the walk, which
   runs with none of its objects: the session of the providers photographs them.
+  The pull request of the sessions of SPEC-0015 added four places more, the page
+  of the IP addresses with the details of a claim or of an address, and that of
+  the runtime extensions with the details of an ExtensionConfig. On the cluster
+  of the definitions, for the first (`IP_ADDRESSES_ENTRIES`): the page with
+  every claim of every state, with a search that matches nothing, with none and
+  under the chip of the Cluster of `ip-addresses`; the details of the claims
+  `exhausted` and `fulfilled` and of the address `other`, the references of the
+  last two followed, of a claim that is not found and of an address that names
+  none. For the second (`RUNTIME_EXTENSIONS_ENTRIES`): the page with its seven
+  rows, and with a search that matches nothing; the details of `not-discovered`
+  and of `discovered`, the references of the last followed, of one that is not
+  found and of an address that names none. The kind has no namespace, so that
+  page is not among the places opened on every state. The panels in the details
+  of the host are those of a claim, of an address and of an ExtensionConfig. No
+  rule reads the tone of a claim that names no Cluster, or one that is not
+  there, since it changes 600 seconds after the apply. On the demo cluster: the
+  two entries of the sidebar, and the two pages, whose Empty states the walk
+  reads there. The two pages, their entries of the sidebar and the three panels
+  are no longer listed as pending.
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no
@@ -2241,11 +2370,12 @@ outside the window. P12 lists those screenshots.
   of the window of the fixtures, records every problem and fails the case at
   its end, and checks last that the frames sent no request but a GET, to any
   group, but `POST /api/metrics`, and that every object of the fixtures kept
-  its version. The places, twenty-six with the two of the Machines, the four of
+  its version. The places, thirty with the two of the Machines, the four of
   the MachineDeployments and of the MachineSets, the two of the MachinePools,
   the two of the control planes, the two of the ClusterClasses, the four of the
   health checks and of the drain rules, the two of the
-  providers and the two of the ClusterResourceSets, are walked in two laps, in a
+  providers, the two of the ClusterResourceSets and the four of the IP addresses
+  and of the runtime extensions, are walked in two laps, in a
   step of their own of the full scope of the integration workflow, after an
   apply of the fixtures of its own; until the pull request of the sessions of
   SPEC-0012 they shared 15
@@ -2271,16 +2401,13 @@ outside the window. P12 lists those screenshots.
   seconds of an
   entry of each place are measures of slow full runs in CI of 26 December 2026,
   which `DEFINITIONS_ENTRY_SECONDS` of the catalog names, but for those of the
-  entries that came after them, estimates until a full run measures them: the
-  four places of the MachineDeployments and of the MachineSets, from those of
-  the MachinePools, the two places of the control planes, the page at those of
-  the page of the ClusterClasses and the details at those of a Machine, and, of
-  these three kinds, two entries more on the page of the Machines and three in
-  the panel (SPEC-0009 and SPEC-0011, "Notes and deviations"), the two places of
-  the providers (SPEC-0016, "Notes and deviations"), the two of the
-  ClusterResourceSets, at those of the ClusterClasses (SPEC-0014, "Notes and
-  deviations"), and the four of the health checks and of the drain rules, at
-  those of the ClusterResourceSets (SPEC-0013, "Notes and deviations"). The four
+  places that came after them. Those of the ten places of SPEC-0009, SPEC-0011,
+  SPEC-0014 and SPEC-0016 are what the full run of the evening of 2026-12-27
+  took for each, divided by 0.68 and rounded up, since that run was a quick one:
+  the places measured before took in it 0.68 of the seconds written for them.
+  Those of the four places of SPEC-0013, at those of the ClusterClasses, and of
+  the four of SPEC-0015 are estimates, until a full run measures them (SPEC-0013
+  and SPEC-0015, "Notes and deviations"). The four
   nodes of the bootstrap kinds count at the 2.2 seconds of the details of a node
   (SPEC-0014, "Notes and deviations"). The end of a place, rounded to the
   nearest second, is at least one and a half times what the entries of its lap
@@ -2571,6 +2698,8 @@ pnpm test:integration:control-planes
 pnpm test:integration:cluster-classes
 pnpm test:integration:events
 pnpm test:integration:providers
+pnpm e2e:fixtures:up ip-addresses
+pnpm test:integration:ip-addresses
 pnpm test:integration:cluster-resource-sets
 pnpm test:integration:large
 
@@ -2604,13 +2733,14 @@ an apply of its own, another apply before the session of the Machines, the
 session of the MachineDeployments and of the MachineSets, that of the
 MachinePools, that of the control planes, that of the ClusterClasses, the
 restricted session, the session of the events, that of the providers, that of
-the ClusterResourceSets, that of the health checks and of the drain rules and
-that of the large management cluster. In a run of
+the IP addresses and of the runtime extensions, after an apply of their set
+alone, that of the ClusterResourceSets, that of the health checks and of the
+drain rules and that of the large management cluster. In a run of
 30.6 minutes, while the walk was in the step of the tests and before the
 sessions of the MachineDeployments and of the MachineSets, of the MachinePools,
 of the control planes, of the ClusterClasses, of the events, of the providers,
-of the ClusterResourceSets and of the health checks came, the others took 19.3:
-the walk 5.6, the
+of the IP addresses with the runtime extensions, of the ClusterResourceSets and
+of the health checks came, the others took 19.3: the walk 5.6, the
 second apply 3.6, the restricted session 7.8 and the large management cluster
 2.3. That leaves about 11 minutes to the short scope, and about 8 in the runs
 whose every step was faster, an estimate until a run measures it.
@@ -2619,8 +2749,9 @@ The short scope stays within about ten minutes on the hosted runner. A new
 session, or new cases of one, that would take it past that go to the full scope,
 and the pull request that brings them says so: those of the MachineDeployments
 and of the MachineSets, of the MachinePools, of the control planes, of the
-ClusterClasses, of the events, of the providers, of the ClusterResourceSets and
-of the health checks and of the drain rules
+ClusterClasses, of the events, of the providers, of the IP addresses with the
+runtime extensions, of the ClusterResourceSets and of the health checks and of
+the drain rules
 went there, since the limits of the steps of
 the short scope already fill the window of its one apply. The case of the events
 of the session of the tree ("The large Cluster of the session of the tree") runs
@@ -2643,7 +2774,7 @@ steps. The overview, first in the step of the tests, starts within its 10
 minutes too. The job has 30 minutes, those 24 and six for the steps before them.
 A unit test reads these limits in the workflow (`test/environment.test.ts`): a
 longer step needs the time from another, or the second apply. The full scope
-keeps the limits that the next section gives, and 243 minutes for its job.
+keeps the limits that the next section gives, and 252 minutes for its job.
 
 ### The workflows
 
@@ -2834,10 +2965,10 @@ keeps the limits that the next section gives, and 243 minutes for its job.
   seconds or so of one of its cases; its cases 44 to 46, which load no frame of
   their own, less than that; and its cases 48 to 50 about 60, estimates all:
   with them, 50 cases in all, it took 638 seconds in the full run of the evening
-  of that day (run 52169758781). Its cases 51 to 55 should add about 50, an
-  estimate at the 10 seconds or so of one of its cases, and its case 56, which
-  loads no frame of its own, about 13, until a run in CI measures them. The walk
-  went with the entries of the
+  of that day (run 52169758781). Its cases 51 to 55 should add about 50, at the
+  10 seconds or so of one of its cases, its case 56, which loads no frame of its
+  own, about 13, and its cases 58 to 62 about 65, at 13 each, estimates until a
+  run in CI measures them. The walk went with the entries of the
   ClusterClasses, since one and a half times what its entries take was then more
   than those 900 seconds, and the limit of the step of the tests stayed
   (SPEC-0012, "Pull requests", "Notes and
@@ -2851,7 +2982,12 @@ keeps the limits that the next section gives, and 243 minutes for its job.
   `pnpm test:integration:events`, under `timeout 600`, set from an estimate
   ("The session of the events"), then one the session of the providers,
   `pnpm test:integration:providers`, under `timeout 420`, an estimate until a
-  run in CI measures it ("The session of the providers"), then one the session
+  run in CI measures it ("The session of the providers"), then, after a step that
+  applies the set `ip-addresses` alone again,
+  `pnpm e2e:fixtures:up ip-addresses`, one the session of the IP addresses and of the runtime
+  extensions, `pnpm test:integration:ip-addresses`, under `timeout 480`, an
+  estimate until a run in CI measures it ("The session of the IP addresses and of
+  the runtime extensions"), then one the session
   of the ClusterResourceSets, `pnpm test:integration:cluster-resource-sets`,
   under `timeout 300` ("The session of the ClusterResourceSets"), then one the
   session of the health checks and of the drain rules,
@@ -2863,12 +2999,14 @@ keeps the limits that the next section gives, and 243 minutes for its job.
   the overview") under `timeout 2100`, the 25 minutes of the hooks of the
   session, which apply and remove its 3,607 objects, with the start of the app
   and the session, which its first run measured at 50.2 s for the apply and 19 s
-  for the steps; the five run also when a step before them failed, unless the
-  run was cancelled. The job of the full scope has 243 minutes, room for the
-  thirteen steps, whose limits add up to 211, and 32 more for its setup, the
-  start of Freelens dev and the three applies of the fixtures that are steps, of
-  319 seconds at most
-  each in CI: those three runs, which had neither the session of the events nor
+  for the steps; the six, and the apply of the set `ip-addresses`, run also when
+  a step before them failed, unless the
+  run was cancelled. The job of the full scope has 252 minutes, room for the
+  fourteen steps, whose limits add up to 219, and 33 more for its setup, the
+  start of Freelens dev, the three applies of the fixtures of every state that
+  are steps, of 319 seconds at most each in CI, and that of `ip-addresses` alone,
+  of a few seconds, an estimate: those three runs, which had neither the session
+  of the events nor
   that of the ClusterResourceSets yet, took 53, 35 and 36 minutes, and the full
   run of 2026-12-27, which had both and none of those of the MachineDeployments,
   of the control planes and of the providers, 37, the events 51 seconds of it
@@ -3782,6 +3920,27 @@ rule of that name, the hook and the annotation from the workers of
 `freelens-capi-md` before its first case, and waits for the workers to run, ten
 minutes at most.
 
+### What the session of the IP addresses and of the runtime extensions may not send
+
+The session of the IP addresses and of the runtime extensions writes nothing to
+the cluster of the definitions (SPEC-0015, "Safety"). Its objects are those of
+the fixtures, which a command of the scripts applies before it,
+`pnpm e2e:fixtures:up ip-addresses`, on that cluster alone; the creation times
+that it compares are read through the scripts, with `openDefinitions`, never on
+the current context. The frame may send no request but a GET, to any group, but
+`POST /api/metrics`; it may ask for no Secret, the one that the annotation of an
+ExtensionConfig names included, for no Service, the one of its endpoint
+included, for no kind of Cluster API at `v1beta1`, and for nothing of
+`ipam.cluster.x-k8s.io` and of `runtime.cluster.x-k8s.io` at another version than
+`v1beta2`, while the pools of the test environment are read at the version of
+their definition. Nothing calls the address of an extension, and no server
+answers there. The path of a service, the user, the password, the path and the
+query of a URL, the bundles and the values of the settings of the fixtures are
+made up, each a text that starts with `never-shown-` or the base64 of one, and no
+text that the session reads may hold them. The one write is that of the planted
+run `TEST_PLANT_WRITE`, a label that the frame patches on a claim of the
+fixtures, which the end of the session removes through the scripts.
+
 ### The second identity of the restricted session
 
 The restricted session of SPEC-0004 (P23) opens the page of the Clusters, the
@@ -3792,7 +3951,8 @@ and of the MachineSets (SPEC-0009, "Tests"), the page of the MachinePools
 page of the ClusterClasses (SPEC-0012, "Tests"), the
 page of the ClusterResourceSets (SPEC-0014, "Tests"), the page of the providers
 (SPEC-0016, "Tests"), the pages of the health checks and of the drain rules
-(SPEC-0013, "Tests"),
+(SPEC-0013, "Tests"), the pages of the IP addresses and of the runtime
+extensions (SPEC-0015, "Tests"),
 and the events in the details of a Machine and in the tree (SPEC-0017, "Tests"),
 as a user who may read part of the cluster of the definitions. It is the one
 session with a kubeconfig other than those of the scripts, which never read
@@ -4097,7 +4257,29 @@ it, and it follows these rules:
   namespace alone. In none of them does a row read Not recorded where a source
   was not read whole (SPEC-0016, P11). Under `TEST_PLANT_PROVIDERS_GRANTED`
   each of the three takes its access with nothing refused, so that its first
-  check fails with its words. A step that refuses
+  check fails with its words. Cases 58 to 62 open the pages of the IP addresses
+  and of the runtime extensions (SPEC-0015, "Tests"). Beside the kinds of the
+  other pages their identity may read the two kinds of pool of the test
+  environment (`POOL_KINDS` of `restricted-access.ts`), and the ExtensionConfigs
+  only where a case says so: the kind has no namespace, so its grant is one role
+  over the whole cluster (`EXTENSION_CONFIGS`), which every other access of some
+  namespaces leaves out. Cases 58 to 60 have the claims of `ip-addresses` and
+  that of `no-status`, and refuse in the namespace of `ip-addresses`: case 58
+  the IPAddressClaims, said once with the permission, Partial with the claim of
+  `no-status`, then Restricted with the kind refused in both namespaces; case 59
+  the IPAddresses, the cell Address N/A with "Not read." and the permission, and
+  no notice of the addresses with no claim; and case 60 the pools and the
+  Machines, the pool as text with why, the owner as text, and the section Pool
+  "Not read.". Case 61 refuses the ExtensionConfigs: "You may not list the
+  ExtensionConfigs of this cluster", with the permission, in the place of the
+  rows, and the door from a ClusterClass opens details that say that they were
+  not read. Case 62, in the frame of case 61, grants them, and refuses the
+  ClusterClasses in the namespace of `no-status`: "Used by" says what was not
+  read, with the permission. Under
+  `TEST_PLANT_IP_ADDRESSES_GRANTED` the first three, and under
+  `TEST_PLANT_RUNTIME_EXTENSIONS_GRANTED` the last two, take their access with
+  nothing refused, so that the first check of each fails with its words. A step
+  that refuses
   a kind in a namespace that the frame read
   before loads the frame again, which then keeps no version from which a watch
   of that namespace would start, so that the only reads refused are the lists

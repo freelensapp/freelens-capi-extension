@@ -105,7 +105,6 @@ import {
 import {
   closeHealthCheckDetails,
   countedDrainRules,
-  cutCells,
   DRAIN_RULE_COLUMNS,
   DRAIN_RULE_LIST,
   DRAIN_RULES_CHIP,
@@ -128,7 +127,7 @@ import {
   readNextLines,
   settledCheckView,
 } from "./health-checks-page";
-import { rowsOfList, searchList } from "./list-page";
+import { cutCells, rowsOfList, searchList } from "./list-page";
 import { listedRows } from "./list-search";
 import { orderProblems, sharedSectionDifferences } from "./machines-checks";
 import { MACHINE_LIST, MACHINES_PAGE, machineDetailsOf, openMachinesPage } from "./machines-page";
@@ -148,8 +147,8 @@ import type { Frame, Locator } from "playwright";
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
 import type { KubeObject } from "../../e2e/scripts/fixtures.mts";
 import type { AppSession } from "./extension-helpers";
-import type { HealthChecksParams, KeptCells } from "./health-checks-page";
-import type { ListKind } from "./list-page";
+import type { HealthChecksParams } from "./health-checks-page";
+import type { KeptCells, ListKind } from "./list-page";
 
 const viewTimeout = { timeout: 60 * 1000 };
 

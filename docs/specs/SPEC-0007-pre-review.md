@@ -5290,6 +5290,28 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   cluster share 1500 seconds, no longer 1360. The first walk stopped between its laps, where the cluster did not open
   again: the session leaves its address first since then. The seconds of the two laps and of the new entries come from
   the first full run that has them (SPEC-0013, "Notes and deviations").
+- Amended by SPEC-0015, in its fifth pull request, as its "Changes to the approved specs" says, and decided while
+  implementing it where that spec is silent, under the delegation for M2: the catalog gains as places the page of the IP
+  addresses, the details of a claim or of an address, the page of the runtime extensions and the details of an
+  ExtensionConfig, `ip-addresses`, `ip-address-details`, `runtime-extensions` and `extension-config-details`, with their
+  entries on the two clusters (`IP_ADDRESSES_ENTRIES`, `RUNTIME_EXTENSIONS_ENTRIES`). The two pages, their entries of the
+  sidebar and their three panels in the details of the host leave `PENDING_VIEWS`, which holds none of SPEC-0015 any
+  more.
+  - The panels are opened from the lists of the host of the three kinds. That of the ExtensionConfigs is the first of a
+    kind with no namespace: its `details` is a name alone.
+  - The page of the runtime extensions is not among the places opened on every state, since the filter does not narrow
+    it: its entry opens it once, with the seven objects of the fixtures. Its Empty state, and that of the page of the IP
+    addresses with no IPAM provider, are read on the demo cluster.
+  - The references of the words `ip-address` and `runtime-extension` are followed from details over a page with no filter
+    by Cluster (SPEC-0015, "Notes and deviations").
+  - The places of the walk on the demo cluster, twenty-eight with 77 entries, share 1600 seconds, no longer 1500, by the
+    rule of one and a half times, each new place counted there with the most that a place took, 31 seconds. Those on the
+    cluster of the definitions, thirty with 280 entries, keep the 900 and the 950 seconds of the two laps: the panels of
+    this spec are in the first lap and its four places in the second, which end one and a half times after what their
+    entries take, and the 50 minutes of the sessions hold them.
+  - The seconds of an entry of the ten places that came with SPEC-0009, SPEC-0011, SPEC-0014 and SPEC-0016 are no longer
+    estimates: they come from the full run of the evening of 2026-12-27. Those of the four new places are, until a full
+    run measures them.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

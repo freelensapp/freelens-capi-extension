@@ -87,6 +87,15 @@
 //    MachineDrainRules, said once over the rule of `no-status`, and the row Drain rules of a Machine "Not read." with the
 //    permission; and its Machines, then its Clusters, the cell Machines of a rule with a selector a door with no number,
 //    and its row Applies to "Not read." with the permission;
+// 58. to 60. the page of the IP addresses (SPEC-0015, "Tests", the restricted identity), with the claims of `ip-addresses`
+//    and that of `no-status`: the IPAddressClaims refused in the namespace of `ip-addresses`, said once, over the claim of
+//    `no-status`, then in both, in the place of the rows; the IPAddresses refused there, the Address cells N/A with why
+//    and no notice of the addresses with no claim; and the two kinds of pool and the Machines refused there, the pool and
+//    the owner as text with why, and the section Pool not read;
+// 61. and 62. the page of the runtime extensions: the ExtensionConfigs, which have no namespace, refused, said in the place
+//    of the rows with the permission over the whole cluster, and the door of the class of `ip-addresses` whose upgrade
+//    plan names one opens details that say the same; then, in the frame of case 61, those granted and the ClusterClasses
+//    refused in the namespace of `no-status`, "Used by" says what was not read;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10); and the page of the providers, each Recorded by Not known, never Not recorded (SPEC-0016, P11);
@@ -150,9 +159,10 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42 and 48 to 55 do, or after case 15, as 19, 24, 29 and 38 do; one
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 62 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
-// case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6.
+// case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6,
+// and so does one that grants what the case before it refused and refuses what that frame never read, as 62 after 61.
 // With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first
 // check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its first
 // check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29 does,
@@ -163,8 +173,10 @@
 // leaves the namespace of `healthy` in the filter, so that the page lists the set that must be outside of it, with
 // TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each of cases 34 to 38 does, so that its first check of what a refusal shows
 // fails with its words, with TEST_PLANT_CONTROL_PLANES_GRANTED each of cases 39 to 43 does, so that its first wait for
-// what a refusal shows ends with its words, with TEST_PLANT_HEALTH_CHECKS_GRANTED each of cases 51 to 55 does, so that
-// its first notice never comes, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the
+// what a refusal shows ends with its words, with TEST_PLANT_HEALTH_CHECKS_GRANTED each of cases 51 to 55, with
+// TEST_PLANT_IP_ADDRESSES_GRANTED each of cases 58 to 60 and with TEST_PLANT_RUNTIME_EXTENSIONS_GRANTED each of cases 61
+// and 62 does, so that its first notice never comes, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does,
+// with the
 // read of the providers over the whole cluster; with TEST_PLANT_BOOTSTRAP_GRANTED case 56 grants the KubeadmConfigs
 // that case 6 refused, so that the node of the worker is read and its first wait ends; with
 // TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
@@ -189,8 +201,9 @@
 // MachineDeployments and of the MachineSets and of the details of both (SPEC-0009), cases 39 to 43 those of the page of
 // the control planes, of the details of one and of its template (SPEC-0011), cases 44 to 46
 // those of the page of
-// the providers (SPEC-0016), and cases 51 to 55 those of the pages of the health checks and of the
-// drain rules and of the details of both (SPEC-0013).
+// the providers (SPEC-0016), cases 51 to 55 those of the pages of the health checks and of the
+// drain rules and of the details of both (SPEC-0013), and cases 58 to 62 those of the pages of the IP addresses and of the
+// runtime extensions and of their details (SPEC-0015).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -209,7 +222,7 @@ import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:
 import * as path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
-import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
+import { FIXTURES_FOLDER, readExtensionConfigs, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
@@ -262,6 +275,7 @@ import {
 import { eventRequestProblems, selectorOf, WARNINGS_SELECTOR } from "./events-checks";
 import { endedUnanswered, readEventsSection, recordEventRequests } from "./events-page";
 import { refusalsNotSeen, selectedListsNotRefused } from "./expected-refusals";
+import { PLAN_CLASS } from "./extension-config-expectations";
 import {
   appReady,
   catalogLists,
@@ -295,7 +309,18 @@ import {
   openHealthChecksPage,
   readHealthCheckSections,
 } from "./health-checks-page";
-import { rowsOfList } from "./list-page";
+import {
+  IP_ADDRESS_LIST,
+  IP_ADDRESSES_PAGE,
+  ipAddressCell,
+  ipAddressClaimAddresses,
+  ipAddressDetailsOf,
+  ipAddressRows,
+  openIPAddressesPage,
+  readIPAddressSections,
+  unclaimedNotice,
+} from "./ip-addresses-page";
+import { rowBySearch, rowsOfList, searchList } from "./list-page";
 import { LIST_HEAD, writeSearch } from "./list-search";
 import { MACHINE_DEPLOYMENT_ROWS, MACHINE_SET_ROWS } from "./machine-deployment-expectations";
 import { machinesOfOwner } from "./machine-deployments-checks";
@@ -374,7 +399,9 @@ import {
   DRAIN_RULES_PAGE_KINDS,
   EVENTS,
   EVENTS_ACCESSES,
+  EXTENSION_CONFIGS,
   extraObjects,
+  grantedToExtensions,
   grantedToProviders,
   grantedWhole,
   HEALTH_CHECK_NAMESPACES,
@@ -384,6 +411,9 @@ import {
   IDENTITY_USER,
   INFRASTRUCTURE_DEFINITION,
   INVENTORY,
+  IP_ADDRESS_NAMESPACES,
+  IP_ADDRESSES_ACCESSES,
+  IP_ADDRESSES_PAGE_KINDS,
   identityObjects,
   KAMAJI_CONTROL_PLANE_DEFINITION,
   kubeconfigOf,
@@ -411,12 +441,22 @@ import {
   PROVIDERS_PAGE_KINDS,
   permissionsOf,
   READ_KINDS,
+  RUNTIME_EXTENSIONS_ACCESSES,
+  RUNTIME_EXTENSIONS_PAGE_KINDS,
   refusedDefinitions,
   refusedLists,
   refusedProviderReads,
   SHOTS_KEPT_IN_VIEW,
   wrongAnswers,
 } from "./restricted-access";
+import {
+  extensionConfigDetailsOf,
+  extensionConfigDrawer,
+  extensionConfigRows,
+  openRuntimeExtensionsPage,
+  RUNTIME_EXTENSIONS_PAGE,
+  readExtensionConfigSections,
+} from "./runtime-extensions-page";
 import { makeScreenshotsFolder, screenshotsFolder, settle as settleForShot, shoot } from "./theme-shots";
 import { eventsProblems, marksProblems } from "./tree-checks";
 import {
@@ -445,6 +485,7 @@ import {
 import type { Frame, Locator } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { KubeObject } from "../../e2e/scripts/fixtures.mts";
 import type { ReadControlPlaneRow } from "./control-planes-page";
 import type { EventRequest, ReadEventsSection } from "./events-page";
 import type { ExpectedRefusal } from "./expected-refusals";
@@ -596,6 +637,9 @@ const CLUSTER_RESOURCE_SETS_ADDRESS = extensionPageAddress(CLUSTER_RESOURCE_SETS
 // The pages of the health checks and of the drain rules (SPEC-0013), by whose addresses their cases do the same.
 const HEALTH_CHECKS_ADDRESS = extensionPageAddress(HEALTH_CHECKS_PAGE);
 const DRAIN_RULES_ADDRESS = extensionPageAddress(DRAIN_RULES_PAGE);
+// The pages of the IP addresses and of the runtime extensions (SPEC-0015), by whose addresses their cases do the same.
+const IP_ADDRESSES_ADDRESS = extensionPageAddress(IP_ADDRESSES_PAGE);
+const RUNTIME_EXTENSIONS_ADDRESS = extensionPageAddress(RUNTIME_EXTENSIONS_PAGE);
 // The page of the control planes (SPEC-0011), by whose address its cases do the same.
 const CONTROL_PLANES_ADDRESS = extensionPageAddress(CONTROL_PLANES_PAGE);
 // The page of the providers (SPEC-0016), by whose address its cases do the same.
@@ -780,6 +824,38 @@ const RULES_OF_STATES = addressesIn(CHECK_STATES, "MachineDrainRule");
 const RULES_OF_NO_STATUS = addressesIn("no-status", "MachineDrainRule");
 const SKIP_RULE = `${RULES}/20-skip-monitoring`;
 
+// The claims of a state, by their names, and the one that has its address, its pool and its owner, with the text of these
+// two as a cell of its row writes them, from its files (SPEC-0015).
+function ipAddressClaimsOf(state: string): KubeObject[] {
+  return readFixtureSet(path.join(repository, FIXTURES_FOLDER, state)).filter(
+    (object) => object.kind === "IPAddressClaim",
+  );
+}
+
+function fulfilledClaim(): { readonly name: string; readonly pool: string; readonly owner: string } {
+  const claim = ipAddressClaimsOf("ip-addresses").find(({ metadata }) => metadata.name === "fulfilled");
+  const pool = (claim?.spec as { poolRef?: { kind?: string; name?: string } } | undefined)?.poolRef;
+  const owner = claim?.metadata.ownerReferences?.[0];
+
+  if (claim === undefined || pool === undefined || owner === undefined) {
+    throw new Error("The fixtures of ip-addresses hold no claim fulfilled with a pool and an owner");
+  }
+  return { name: claim.metadata.name, pool: `${pool.kind} ${pool.name}`, owner: `${owner.kind} ${owner.name}` };
+}
+
+// The second of them is NO_STATUS, above.
+const [IP_ADDRESSES] = IP_ADDRESS_NAMESPACES;
+const FULFILLED = fulfilledClaim();
+const IP_ADDRESS_CLAIM_NAMES = ipAddressClaimsOf("ip-addresses").map(({ metadata }) => metadata.name);
+const [NO_STATUS_CLAIM_NAME] = ipAddressClaimsOf("no-status").map(({ metadata }) => metadata.name);
+const NO_STATUS_CLAIM = `${NO_STATUS}/${NO_STATUS_CLAIM_NAME}`;
+// The ExtensionConfigs of the fixtures, by their names, sorted, and the one that the upgrade plan of the class of case 61
+// names.
+const EXTENSION_CONFIG_NAMES = readExtensionConfigs(path.join(repository, FIXTURES_FOLDER))
+  .map(({ metadata }) => metadata.name)
+  .sort();
+const PLAN_EXTENSION = "discovered";
+
 const HEALTHY_SET = resourceSetOf("healthy");
 const PAUSED_SET = resourceSetOf("paused");
 
@@ -911,6 +987,20 @@ const DRAIN_RULES_LIST_PERMISSION =
   "Listing them takes get, list and watch on machinedrainrules of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
 const permissionOn = (plural: string) => `get, list and watch on ${plural} of cluster.x-k8s.io`;
 const REMEDIATION_NOT_KNOWN = "The Cluster was not read: what holds a remediation back is not all known";
+// What the pages of the IP addresses and of the runtime extensions say of a refusal of their rows and of the kinds beside
+// them, in a notice, in a cell and in the details (SPEC-0015, P2, P4, P11, "The states that are not the happy one").
+const IP_ADDRESS_CLAIMS_LIST_PERMISSION =
+  "Listing them takes get, list and watch on ipaddressclaims of ipam.cluster.x-k8s.io, in those namespaces or over the whole cluster.";
+const IP_ADDRESSES_READING = "Reading them takes get, list and watch on ipaddresses of ipam.cluster.x-k8s.io";
+const ADDRESS_POOLS_READING =
+  "Reading them takes get, list and watch on addresspools of ipam.test-environment.freelens.app";
+const MACHINES_READING = "Reading them takes get, list and watch on machines of cluster.x-k8s.io";
+const CLUSTER_CLASSES_READING = "Reading them takes get, list and watch on clusterclasses of cluster.x-k8s.io";
+// The details say the permission of the object that they could not read, in one namespace.
+const inTheDetails = (reading: string) =>
+  `${reading.replace("Reading them", "Reading it")}, in that namespace or over the whole cluster.`;
+const EXTENSION_CONFIGS_READING = "get, list and watch on extensionconfigs of runtime.cluster.x-k8s.io";
+const POOL_KIND_NOT_READ = "Not read. Its kind could not be read in this namespace.";
 // What the page of the control planes says of a refusal of its two kinds of the fixtures and of the Clusters that name the
 // others, and what the list goes without (SPEC-0011, P1, P2, "The states that are not the happy one").
 const CONTROL_PLANES_LIST_PERMISSION =
@@ -4544,6 +4634,356 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           await closeHealthCheckDetails(frame, DRAIN_RULE_LIST);
         });
       }
+    },
+    stepTimeout,
+  );
+
+  // The cases of the page of the IP addresses and of that of the runtime extensions (SPEC-0015, "Tests", the restricted
+  // identity), with the accesses of `IP_ADDRESSES_ACCESSES` and of `RUNTIME_EXTENSIONS_ACCESSES`, as those of the page of
+  // the ClusterResourceSets: each leaves out the refusals of what its page reads alone and ends in `default`. With
+  // TEST_PLANT_IP_ADDRESSES_GRANTED, and for cases 61 and 62 with TEST_PLANT_RUNTIME_EXTENSIONS_GRANTED, each takes its
+  // access with nothing refused, so that its first notice never comes.
+  //
+  // Starts a step of the page of the IP addresses with an access, in a frame loaded again, since each refuses a kind that
+  // the frame of the step before read there, with the namespaces of `ip-addresses` and of `no-status` in the filter; and
+  // ends it with the page in `default`, which holds no claim, with the words of the Empty state and no notice, and every
+  // refusal seen.
+  async function withIPAddressesAccess(
+    access: Access,
+    refused: readonly string[],
+    step: (page: Locator) => Promise<void>,
+  ) {
+    const { session, frame } = opened();
+    const leftOutBefore = session.refusalsLeftOut().length;
+    const planted = process.env.TEST_PLANT_IP_ADDRESSES_GRANTED ? grantedWhole(access, IP_ADDRESS_NAMESPACES) : access;
+    const stop = expectRefusals(refusedLists(planted, IP_ADDRESS_NAMESPACES, IP_ADDRESSES_PAGE_KINDS), {
+      page: IP_ADDRESSES_ADDRESS,
+    });
+
+    try {
+      await startStep(planted, { reload: true });
+
+      const page = await openIPAddressesPage(frame);
+
+      await selectNamespaces(frame, IP_ADDRESS_NAMESPACES);
+      await step(page);
+      await openIPAddressesPage(frame);
+      await selectNamespaces(frame, ["default"]);
+      await until(
+        "the page of the IP addresses in default to say that it holds none, with no notice",
+        async () =>
+          (await page.getByTestId("capi-ip-addresses-empty").count()) === 1 &&
+          (await machineNotices(page)).length === 0 &&
+          (await unclaimedNotice(page)) === null,
+      );
+      expectRefusalsSeen(refused, leftOutBefore);
+      expect(await session.newErrors()).toEqual([]);
+    } finally {
+      stop();
+    }
+  }
+
+  // The row of the claim `fulfilled`, found by a search of its name, which leaves it at the top of the list whatever the
+  // notices over it; the search, which the host keeps, is empty again once the step ends.
+  async function withFulfilledRow(page: Locator, step: () => Promise<void>) {
+    try {
+      await rowBySearch(page, IP_ADDRESS_LIST, FULFILLED.name);
+      await step();
+    } finally {
+      await searchList(page, "");
+    }
+  }
+
+  // The lines of the tooltip of a cell of that row, in one text.
+  async function tooltipOfFulfilled(page: Locator, column: string): Promise<string> {
+    const { session, frame } = opened();
+
+    return (
+      await tooltipLines(frame, session.window, ipAddressCell(page, `${IP_ADDRESSES}/${FULFILLED.name}`, column))
+    ).join("\n");
+  }
+
+  // The details of the claim `fulfilled` over the page, opened by their address, once no section shows a spinner.
+  async function detailsOfFulfilled() {
+    const { frame } = opened();
+    const details = `${IP_ADDRESSES}/${FULFILLED.name}`;
+
+    await openIPAddressesPage(frame, { details });
+
+    const view = await ipAddressDetailsOf(frame, details);
+
+    return { view, read: await readIPAddressSections(view, `the details of the claim ${details}`) };
+  }
+
+  it(
+    "case 58: the IPAddressClaims refused in the namespace of ip-addresses, the page of the IP addresses says it once, over the claim of no-status, and in the place of the rows when both namespaces refuse them, with the message of the answer and the permission, and names no address as one with no claim (SPEC-0015, P9, The states that are not the happy one)",
+    async () => {
+      const [inAddresses, inNoStatus] = IP_ADDRESS_NAMESPACES.map((each) => listPath(kindOf("ipaddressclaims"), each));
+      const said = async (page: Locator) =>
+        (await machineNotices(page))
+          .filter((notice) => notice.text.includes("ipaddressclaims of ipam.cluster.x-k8s.io"))
+          .map((notice) => notice.id);
+
+      await withIPAddressesAccess(IP_ADDRESSES_ACCESSES.claimsRefused, [inAddresses], async (page) => {
+        const words = await noticeWords(page, "capi-notice-list-partial");
+
+        expect(words).toContain("The IPAddressClaims could not all be read");
+        expect(words).toContain(refusalMessage(inAddresses));
+        expect(words).toContain(IP_ADDRESS_CLAIMS_LIST_PERMISSION);
+        await expect.poll(() => ipAddressClaimAddresses(page), viewTimeout).toEqual([NO_STATUS_CLAIM]);
+        expect(await said(page)).toEqual(["capi-notice-list-partial"]);
+        // The addresses of ip-addresses were read and their claims were not, so none of them is said to have no claim.
+        expect((await ipAddressRows(page)).map(({ name }) => name)).toHaveLength(1);
+        expect(await unclaimedNotice(page)).toBeNull();
+        await shot("ip-addresses-partial");
+      });
+      await withIPAddressesAccess(
+        IP_ADDRESSES_ACCESSES.claimsRefusedInBoth,
+        [inAddresses, inNoStatus],
+        async (page) => {
+          const words = await noticeWords(page, "capi-notice-list-restricted");
+
+          expect(words).toContain("You may not list the IPAddressClaims of the namespaces that the filter selects");
+          for (const each of [inAddresses, inNoStatus]) expect(words).toContain(refusalMessage(each));
+          expect(words).toContain(IP_ADDRESS_CLAIMS_LIST_PERMISSION);
+          await page.locator(".header").getByTestId("capi-ip-addresses-not-counted").waitFor(viewTimeout);
+          expect(await ipAddressClaimAddresses(page)).toEqual([]);
+          expect(await said(page)).toEqual(["capi-notice-list-restricted"]);
+          expect(await unclaimedNotice(page)).toBeNull();
+          await shot("ip-addresses-restricted");
+        },
+      );
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 59: the IPAddresses refused in the namespace of ip-addresses, the page keeps its claims with their Address N/A, not read, with the permission, and no notice of the addresses with no claim, and the section Address of the details says the same (SPEC-0015, P2, P7, P9)",
+    async () => {
+      const refused = listPath(kindOf("ipaddresses"), IP_ADDRESSES);
+
+      await withIPAddressesAccess(IP_ADDRESSES_ACCESSES.addressesRefused, [refused], async (page) => {
+        const words = await noticeWords(page, "capi-notice-kind-IPAddress");
+
+        expect(words).toContain("The IPAddresses could not all be read");
+        expect(words).toContain(refusalMessage(refused));
+        expect(words).toContain(IP_ADDRESSES_READING);
+        expect(words).toContain("the page cannot tell which addresses of those namespaces have no claim");
+        await expect
+          .poll(async () => (await ipAddressRows(page)).map((row) => `${row.name} ${row.address}`).sort(), viewTimeout)
+          .toEqual([...IP_ADDRESS_CLAIM_NAMES, NO_STATUS_CLAIM_NAME].map((name) => `${name} N/A`).sort());
+        expect(await unclaimedNotice(page)).toBeNull();
+        await shot("ip-addresses-addresses-refused");
+        await withFulfilledRow(page, async () => {
+          const why = await tooltipOfFulfilled(page, "address");
+
+          expect(why).toContain("Not read.");
+          expect(why).toContain(IP_ADDRESSES_READING);
+        });
+
+        const { view, read } = await detailsOfFulfilled();
+
+        expect(read.sections).toContain("address");
+        expect((await view.getByTestId("capi-ip-address-claim-address-none").textContent())?.trim()).toBe("Not read.");
+        expect(read.texts.address).toContain(refusalMessage(refused));
+        expect(read.texts.address).toContain(inTheDetails(IP_ADDRESSES_READING));
+        await shot("ip-address-details-address-refused");
+      });
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 60: the two kinds of pool and the Machines refused in the namespace of ip-addresses, the page keeps its claims with their pool and their owner as text, with why, and the section Pool of the details says that the pool was not read, with the permission (SPEC-0015, P2, P4, P5, P7)",
+    async () => {
+      const refused = refusedLists(
+        IP_ADDRESSES_ACCESSES.poolsAndMachinesRefused,
+        [IP_ADDRESSES],
+        IP_ADDRESSES_PAGE_KINDS,
+      );
+      const [inMachines, inPools] = ["machines", "addresspools"].map((plural) =>
+        listPath(kindOf(plural), IP_ADDRESSES),
+      );
+
+      expect(refused).toHaveLength(3);
+      await withIPAddressesAccess(IP_ADDRESSES_ACCESSES.poolsAndMachinesRefused, refused, async (page) => {
+        for (const [kind, noun, path, reading] of [
+          ["AddressPool", "AddressPool objects", inPools, ADDRESS_POOLS_READING],
+          ["Machine", "Machines", inMachines, MACHINES_READING],
+        ]) {
+          const words = await noticeWords(page, `capi-notice-kind-${kind}`);
+
+          expect(words).toContain(`The ${noun} could not all be read`);
+          expect(words).toContain(refusalMessage(path));
+          expect(words).toContain(reading);
+        }
+        await noticeWords(page, "capi-notice-kind-PrefixPool");
+        // The pool by its kind and its name, and the owner in the place of the Machine that names it, each as text.
+        await expect
+          .poll(async () => {
+            const row = (await ipAddressRows(page)).find(({ name }) => name === FULFILLED.name);
+
+            return [row?.pool, row?.machine];
+          }, viewTimeout)
+          .toEqual([FULFILLED.pool, FULFILLED.owner]);
+        await shot("ip-addresses-pools-refused");
+        await withFulfilledRow(page, async () => {
+          for (const column of ["pool", "machine"]) {
+            const cell = ipAddressCell(page, `${IP_ADDRESSES}/${FULFILLED.name}`, column);
+
+            expect(await cell.locator("a, button").count(), `the links of the cell ${column}`).toBe(0);
+          }
+          expect(await tooltipOfFulfilled(page, "pool")).toContain(POOL_KIND_NOT_READ);
+
+          const why = await tooltipOfFulfilled(page, "machine");
+
+          expect(why).toContain("Not read.");
+          expect(why).toContain(MACHINES_READING);
+        });
+
+        const { view, read } = await detailsOfFulfilled();
+
+        expect((await view.getByTestId("capi-ip-address-claim-pool-reference-unread").textContent())?.trim()).toBe(
+          POOL_KIND_NOT_READ,
+        );
+        expect(read.texts.pool).toContain(FULFILLED.pool);
+        expect(read.texts.pool).toContain(refusalMessage(inPools));
+        expect(read.texts.pool).toContain(inTheDetails(ADDRESS_POOLS_READING));
+        expect((await view.getByTestId("capi-ip-address-claim-place-machine-none").textContent())?.trim()).toBe(
+          "Not read.",
+        );
+        expect(read.texts.place).toContain(FULFILLED.owner);
+        expect(read.texts.place).toContain(inTheDetails(MACHINES_READING));
+        await shot("ip-address-details-pool-refused");
+      });
+    },
+    stepTimeout,
+  );
+
+  // Starts a step of the page of the runtime extensions with an access and these namespaces in the filter; the refusals
+  // are left out on that page and on that of the ClusterClasses, whose details have the door. It ends with the page of the
+  // ClusterClasses in `default`, which holds none, since that of the extensions lists the same rows whatever the filter.
+  async function withExtensionsAccess(
+    access: Access,
+    { reload, namespaces, refused }: { reload: boolean; namespaces: readonly string[]; refused: readonly string[] },
+    step: (page: Locator) => Promise<void>,
+  ) {
+    const { session, frame } = opened();
+    const leftOutBefore = session.refusalsLeftOut().length;
+    const planted = process.env.TEST_PLANT_RUNTIME_EXTENSIONS_GRANTED ? grantedToExtensions(access) : access;
+    const stops = [RUNTIME_EXTENSIONS_ADDRESS, CLUSTER_CLASSES_ADDRESS].map((page) =>
+      expectRefusals(refusedLists(planted, namespaces, RUNTIME_EXTENSIONS_PAGE_KINDS), { page }),
+    );
+
+    try {
+      await startStep(planted, { reload });
+
+      const page = await openRuntimeExtensionsPage(frame);
+
+      await selectNamespaces(frame, namespaces);
+      await step(page);
+      await openRuntimeExtensionsPage(frame);
+      await selectNamespaces(frame, ["default"]);
+      await until(
+        "the page of the runtime extensions in default to say nothing of the ClusterClasses",
+        async () => !(await machineNotices(page)).some(({ id }) => id === "capi-notice-kind-ClusterClass"),
+      );
+      await settleClasses(await openClusterClassesPage(frame));
+      expectRefusalsSeen(refused, leftOutBefore);
+      expect(await session.newErrors()).toEqual([]);
+    } finally {
+      for (const stop of stops) stop();
+    }
+  }
+
+  it(
+    "case 61: the ExtensionConfigs refused, the page of the runtime extensions says it in the place of the rows, with the permission over the whole cluster, and the door of the ClusterClass whose upgrade plan names an extension opens details that say that they were not read (SPEC-0015, P13, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(EXTENSION_CONFIGS);
+
+      await withExtensionsAccess(
+        RUNTIME_EXTENSIONS_ACCESSES.extensionConfigsRefused,
+        // The namespace of the class alone, so that the frame reads no ClusterClass where case 62 refuses them.
+        { reload: true, namespaces: [IP_ADDRESSES], refused: [refused] },
+        async (page) => {
+          const words = await noticeWords(page, "capi-notice-list-restricted");
+
+          expect(words).toContain("You may not list the ExtensionConfigs of this cluster");
+          expect(words).toContain(refusalMessage(refused));
+          expect(words).toContain(`Listing them takes ${EXTENSION_CONFIGS_READING}, over the whole cluster.`);
+          // The kind has no namespace, so no change of the filter helps.
+          expect(words).not.toContain("Select in the namespace filter");
+          await page.locator(".header").getByTestId("capi-runtime-extensions-not-counted").waitFor(viewTimeout);
+          expect(await extensionConfigRows(page)).toEqual([]);
+          expect(await page.getByTestId("capi-runtime-extensions-empty").count()).toBe(0);
+          await shot("runtime-extensions-restricted");
+
+          await openClusterClassesPage(frame, { details: `${IP_ADDRESSES}/${PLAN_CLASS}` });
+
+          const view = await clusterClassDetailsOf(frame, PLAN_CLASS);
+          const drawer = extensionConfigDrawer(frame);
+
+          await view.locator(`[data-capi-opens="runtime-extension:${PLAN_EXTENSION}"]`).first().click(viewTimeout);
+          await until(
+            `the details of the ExtensionConfig ${PLAN_EXTENSION}`,
+            async () => (await titleOf(drawer)) === `ExtensionConfig: ${PLAN_EXTENSION}`,
+          );
+
+          const notRead = drawer.getByTestId("capi-details-not-read");
+
+          await notRead.waitFor(viewTimeout);
+
+          const said = await notRead.textContent();
+
+          expect(said).toContain("The ExtensionConfigs cannot be read: you may not list them.");
+          expect(said).toContain(refusalMessage(refused));
+          expect(said).toContain(`Reading them takes ${EXTENSION_CONFIGS_READING}, over the whole cluster.`);
+          await shot("extension-config-details-refused");
+        },
+      );
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 62: the ExtensionConfigs granted and the ClusterClasses refused in the namespace of no-status, the page of the runtime extensions keeps its rows under what it cannot tell, and Used by of the details says that the ClusterClasses were not read, with the message of the answer and the permission (SPEC-0015, P11, The states that are not the happy one)",
+    async () => {
+      const { frame } = opened();
+      const refused = listPath(CLUSTER_CLASSES, NO_STATUS);
+
+      await withExtensionsAccess(
+        RUNTIME_EXTENSIONS_ACCESSES.classesRefused,
+        // In the frame of case 61, which read no ClusterClass there and no ExtensionConfig.
+        { reload: false, namespaces: IP_ADDRESS_NAMESPACES, refused: [refused] },
+        async (page) => {
+          const words = await noticeWords(page, "capi-notice-kind-ClusterClass");
+
+          expect(words).toContain("The ClusterClasses could not all be read");
+          expect(words).toContain(refusalMessage(refused));
+          expect(words).toContain(CLUSTER_CLASSES_READING);
+          expect(words).toContain(
+            "do not say which ClusterClasses of those namespaces name one of its handlers for their upgrade plan",
+          );
+          // The frame of case 61 drew the refusal in the place of the rows, which may still show.
+          await expect
+            .poll(async () => (await extensionConfigRows(page)).map(({ name }) => name).sort(), viewTimeout)
+            .toEqual(EXTENSION_CONFIG_NAMES);
+          await shot("runtime-extensions-classes-refused");
+
+          await openRuntimeExtensionsPage(frame, PLAN_EXTENSION);
+
+          const view = await extensionConfigDetailsOf(frame, PLAN_EXTENSION);
+          const read = await readExtensionConfigSections(view, `the details of the ExtensionConfig ${PLAN_EXTENSION}`);
+          const notRead = (await view.getByTestId("capi-extension-config-used-by-not-read").textContent()) ?? "";
+
+          expect(read.sections).toContain("used-by");
+          expect(notRead).toMatch(/^Not read\./);
+          expect(notRead).toContain(refusalMessage(refused));
+          expect(notRead).toContain(inTheDetails(CLUSTER_CLASSES_READING));
+          await shot("extension-config-details-classes-refused");
+        },
+      );
     },
     stepTimeout,
   );

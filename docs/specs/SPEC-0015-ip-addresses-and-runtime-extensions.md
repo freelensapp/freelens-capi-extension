@@ -785,8 +785,8 @@ Decided while implementing the second pull request, the page of the IP addresses
   "Provisioning", the state of a claim that waits, was cut. The Activity took the room of that word from the Cluster and
   from the Machine, and the sum is the same. The numbers are in one place,
   `src/renderer/pages/ip-addresses-page.module.scss`.
-- **No session opens the page yet**: the page and its entry of the sidebar are among the views that the pass lists as
-  pending until the fifth pull request. The sessions that count the children of the root entry, and that read the
+- **No session opened the page until the fifth pull request**, below: until then the page and its entry of the sidebar
+  were among the views that the pass lists as pending. The sessions that count the children of the root entry, and that read the
   Custom Resources tree of the host, which loses `ipaddressclaims` and keeps `ipaddresses`, expect them, and were not
   run on a cluster as this entry was written.
 - **What SPEC-0005 says of a pool** does not change with this pull request: in the tree it is text, and no node, until
@@ -862,12 +862,12 @@ M2:
   Kubernetes, to which this view gives no link."
 - **The words of a pool that is text** say "this namespace" and "this view", since the details of an address, the panels
   and the tree show them too.
-- **No session opens these details yet**: the two panels are among the views that the pass lists as pending, beside the
-  page, until the fifth pull request. The walk already follows the door of the details of a Cluster and the button of an
-  address in the tree, and judges both; it was not run on a cluster as this entry was written. Its check of what opened
+- **No session opened these details until the fifth pull request**, below: until then the two panels were among the
+  views that the pass lists as pending, beside the page. The walk already followed the door of the details of a Cluster and the button of an
+  address in the tree, and judged both; it was not run on a cluster as this entry was written. Its check of what opened
   asks that the page has no filter by Cluster, which holds from every other page. Inside the page the claim and the
-  address open each other through `details` alone, and keep the filter, so the fifth pull request gives the check the
-  filter that stood before the click, if the walk follows them on a filtered page.
+  address open each other through `details` alone, and keep the filter: the fifth pull request follows them from the
+  page without the filter, below.
 
 Decided while implementing the fourth pull request, the page of the runtime extensions with their details, under the
 delegation for M2, and not by the maintainer:
@@ -944,7 +944,84 @@ Beside these:
 - **The widths of the list of the runtime extensions**: eight columns, worked out by the method of the list of the IP
   addresses, above, and not measured in Freelens yet. The numbers are in one place,
   `src/renderer/pages/runtime-extensions-page.module.scss`.
-- **No session opens the page yet**: the page, its entry of the sidebar and its panel are among the views that the pass
-  lists as pending until the fifth pull request. The sessions that count the children of the root entry, and that read the
+- **No session opened the page until the fifth pull request**, below: until then the page, its entry of the sidebar and
+  its panel were among the views that the pass lists as pending. The sessions that count the children of the root entry, and that read the
   Custom Resources tree of the host, which loses `extensionconfigs` and with it the group, expect them, and were not run on
   a cluster as this entry was written.
+
+Decided while implementing the fifth pull request, the sessions in Freelens and the pass, from 2026-12-28, under the
+delegation for M2, and not by the maintainer:
+
+- **One session for the two pages**, `integration/__tests__/ip-addresses.tests.ts`, in the full scope alone, in a step of
+  its own after that of the providers.
+- **The apply before it is that of one set.** "In Freelens, and with the real project" asks for an apply of the fixtures
+  before the session, and does not say of which. The mark of a claim that waits and names no Cluster, or one that is not
+  there, turns to a warning 600 seconds after its creation (P6), and an apply of every state took up to 319 seconds in
+  CI. So a step right before the session applies the set `ip-addresses` alone, with the ExtensionConfigs that go with
+  it. The session reads the creation of `no-cluster` and of `cluster-gone` at its start, and fails, naming the command,
+  when less than three minutes of the 600 seconds of the older are left, and again right before it reads the rows, when
+  less than one is, since the start of the app takes some of them. It expects of both the tone of a claim created
+  a moment ago, and not the one that `no-cluster` has at the times of its file: on the cluster the creation is the
+  apply.
+- **The state `healthy` is there too.** The selector of `selected` matches its namespace, so the session fails at its
+  start without it: on a cluster that has the set `ip-addresses` alone it does not run.
+- **What the session expects is written by hand**: the cells and the sections of every object of P15. A unit test holds
+  it against the files of the fixtures and against the functions of the views. A duration is of the cluster and not of
+  the files, so the words are compared and not the ages; the default order is worked out from the creation times that the
+  cluster gave.
+- **The panel of the host is opened for each of the seven ExtensionConfigs**, as their details over the page are: it
+  reads the objects by reads of its own, so what P14 forbids is checked there too. No list of the host is read.
+- **P14 is checked in the markup and not in the texts alone**, so that a value in a title, in a link or in a test id is
+  seen, in every page and details that the session opens. The host draws a tooltip only while the pointer is over its
+  target, so of the two pages, of the details of the ExtensionConfigs and of the panels the session reads every tooltip,
+  those that nothing expects included, by telling each target that the pointer came. The details of the claims, of the
+  Machine, of the Cluster and of the ClusterClasses are read without theirs: no object of those kinds in the fixtures of
+  this spec holds a value that no view may show.
+- **The door of a plan whose handler is not there** opens the details of `discovered`, whose Used by says "Not
+  discovered" of the class `freelens-capi-plan-gone`: its plan names `gone.discovered`, a handler of an ExtensionConfig
+  that is there. An ExtensionConfig that is not there, `gone`, is read by the address of the page.
+- **On the real project no session is added**: a step of `providers-real.tests.ts` opens the two pages and reads their
+  Empty state. The sixth pull request brings its own (P16).
+- **The cases 58 to 62** of the restricted session hold the Refused and Partial states: the claims, the addresses, the
+  pools with the Machines, the ExtensionConfigs, and the ClusterClasses under "Used by". The read of the ExtensionConfigs
+  is one permission over the whole cluster, since the kind has no namespace, and an identity of some namespaces has it
+  only where its case says so. The identity may also read the two kinds of pool of the test environment, at the version of
+  their definitions. Cases 58, twice, 59, 60 and 61 load the frame again, since each refuses a kind that the frame had
+  read before; case 62 does not, since it refuses the ClusterClasses in a namespace where the frame of case 61 reads
+  none.
+- **The pass opens more than the two details that "In Freelens" names**, `exhausted` and `not-discovered`, since SPEC-0007
+  asks an entry for each registration and for each state: also the details of `fulfilled`, of the address `other` and of
+  `discovered`, with their references followed, the page with none and with a search that matches nothing, the details of
+  what is not found and of an address that names none, and the three panels in the details of the host. No rule of the
+  walk reads the tone of `no-cluster` or of `cluster-gone`, which changes with time, since the walk reaches the page
+  before or after that. The Empty state of the runtime extensions is read on the demo cluster alone: on that of the
+  definitions the filter cannot leave the page empty.
+- **The references are followed from entries with no filter by Cluster**, so the check of what they open keeps asking that
+  the page has none.
+- **The room of the walk.** After the entries of SPEC-0014 the window of the marks had room for 3 seconds more of
+  entries, and those of this spec should take about 84, 28 of them for the three panels, estimates until a full run
+  measures them. The cut of the walk that this asks is made once, for every spec after SPEC-0014, by the fifth pull
+  request of SPEC-0013, which this one follows: the walk has two laps, 900 and 950 seconds, each on an apply of its own.
+  The three panels are in the first lap and the four places of this spec end the second. With them the end of every place
+  is again at least one and a half times what the entries of its lap up to it take, and neither lap changes its seconds.
+- **The walk on the demo cluster** has two places more, the two pages, and its places share 1600 seconds, no longer 1500,
+  by the rule of one and a half times.
+- **The seconds of the places that were estimates** are written again from the full run of the evening of 2026-12-27, run
+  52169758781: what each took, divided by 0.68, since the places measured before took in that run 0.68 of what is
+  written for them, and rounded up. By that measure the details of a MachineDeployment take more than twice the seconds
+  that were written, and the page of the providers, their details and the page of the ClusterResourceSets less than half.
+- **The widths of the two lists**, measured on 2026-12-28 in Freelens 2.2.0 on the fixtures, in windows 1024 and 1280 px
+  wide: nothing scrolls sideways. The host cuts a mark with an ellipsis, which takes about 9 px of its room, and at 1280
+  px it hid the last letter of "Provisioning" in the list of the IP addresses, where a claim that waits always has a
+  duration after the word, and those of "Unknown" and of "Paused" in the list of the runtime extensions. The Activity
+  took their room, there from the Condition and from the Pool, here from the Condition, and the sums are the same. The
+  session asks that the word of the first mark of each activity and of each health is whole at 1280 px, the ellipsis
+  counted, by the reader of the session of the health checks; what follows it, and what is cut at 1024 px, the tooltip of
+  the cell carries.
+- **What scrolls in the header over the list** is of the host, and the session leaves it out: at 1024 px its namespace
+  filter scrolls the name of a namespace that it does not hold.
+- **The limits.** The step of the session has `timeout 480`, an estimate until its own run in CI, and the job of the full
+  scope 252 minutes, no longer 243: 219 of limits, of fourteen steps, and 33 beside them, one more than before for the
+  apply of the set `ip-addresses` alone. The step of the restricted session keeps its 1380 seconds: its 50 cases took 638
+  in that run, and with the five of SPEC-0013, the one of SPEC-0014 and these five it should take about 766, of which the
+  limit is 1.8 times.

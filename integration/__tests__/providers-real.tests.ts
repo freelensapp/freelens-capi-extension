@@ -14,7 +14,9 @@
 // 2. the details of the infrastructure provider: its Summary against its row of the plan, its Deployments and its entry of
 //    the inventory against those that kubectl lists, and its Clusters, a link each, against those of the namespace
 //    selected, since every Cluster of the real project uses that provider;
-// 3. the frame sent no request but a GET, to any group, but the one of the metrics of the host (`writesOfAnyGroup`),
+// 3. the page of the IP addresses and that of the runtime extensions, of which the real project has no object: each says so
+//    in the place of its rows, with no notice (SPEC-0015, P1, P10);
+// 4. the frame sent no request but a GET, to any group, but the one of the metrics of the host (`writesOfAnyGroup`),
 //    which `TEST_PLANT_WRITE`, a label patched on a Cluster from the frame, makes fail.
 //
 // The objects of the real project change as its controllers write them, so 1 and 2 read both sides again until they
@@ -32,6 +34,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { IP_ADDRESS_LIST, ipAddressRows, openIPAddressesPage, unclaimedNotice } from "./ip-addresses-page";
 import {
   openProvidersPage,
   PROVIDER_DRAWER,
@@ -41,6 +44,7 @@ import {
 } from "./providers-page";
 import { upgradePlanRows } from "./real-project-checks";
 import { requestLines } from "./request-checks";
+import { EXTENSION_CONFIG_LIST, extensionConfigRows, openRuntimeExtensionsPage } from "./runtime-extensions-page";
 import { writesOfAnyGroup } from "./tree-checks";
 
 import type { Frame, Locator } from "playwright";
@@ -139,7 +143,7 @@ describe.skipIf(project === undefined)("the providers of the real project, again
     await real.upgradePlan();
     session = await connectApp();
     // Every request of the renderer from the start of the session, those of the frame of the cluster included, for the
-    // check of 3.
+    // check of 4.
     recorder = recordRequests(session.window);
     await installExtension(session);
     frame = await openKindCluster(session);
@@ -258,8 +262,40 @@ describe.skipIf(project === undefined)("the providers of the real project, again
     7 * 60 * 1000,
   );
 
+  it(
+    "says on the page of the IP addresses and on that of the runtime extensions that the project has none, with no notice (3)",
+    async () => {
+      const { session, frame } = opened();
+      // What a page says in the place of its rows, once it read its kind, and that it shows no notice at that moment: no
+      // mark of the page says that its other reads ended, so a notice that one of them brings later is not seen here.
+      const saysNone = async (page: Locator, { pageTestId }: { readonly pageTestId: string }, words: string) => {
+        await expect
+          .poll(
+            async () => (await page.getByTestId(`${pageTestId}-empty`).allTextContents()).map((text) => text.trim()),
+            {
+              timeout: 60 * 1000,
+            },
+          )
+          .toEqual([words]);
+        expect(await page.locator('[data-testid^="capi-notice-"]').allTextContents()).toEqual([]);
+      };
+      const addresses = await openIPAddressesPage(frame);
+
+      await saysNone(addresses, IP_ADDRESS_LIST, "No IPAddressClaims in the selected namespaces");
+      expect(await ipAddressRows(addresses)).toEqual([]);
+      expect(await unclaimedNotice(addresses)).toBeNull();
+
+      const extensions = await openRuntimeExtensionsPage(frame);
+
+      await saysNone(extensions, EXTENSION_CONFIG_LIST, "No ExtensionConfigs in this cluster");
+      expect(await extensionConfigRows(extensions)).toEqual([]);
+      expect(await session.errors()).toEqual([]);
+    },
+    3 * 60 * 1000,
+  );
+
   it.runIf(process.env.TEST_PLANT_WRITE)(
-    "plants a write from the frame of the cluster, a label on the Cluster freelens-capi-md, which the check of 3 sees",
+    "plants a write from the frame of the cluster, a label on the Cluster freelens-capi-md, which the check of 4 sees",
     async () => {
       pending.set(`the planted label of ${MD}`, () => {
         real.kubectl([
@@ -281,7 +317,7 @@ describe.skipIf(project === undefined)("the providers of the real project, again
     },
   );
 
-  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host (3; Safety)", () => {
+  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host (4; Safety)", () => {
     const requests = recorder?.requests() ?? [];
     const writes = writesOfAnyGroup(requests);
 

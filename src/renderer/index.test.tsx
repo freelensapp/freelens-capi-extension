@@ -1786,25 +1786,12 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel
     // of the Machines on both clusters, with the pull request of their sessions (SPEC-0008), and so the pages of the
     // MachineDeployments, of the MachineSets, of the MachinePools, of the control planes, of the ClusterClasses, of the
-    // health checks, of the drain rules and of the ClusterResourceSets, and their panels on the cluster of the
-    // definitions, each with that of theirs (SPEC-0009, "Pull requests", 7; SPEC-0010, SPEC-0011 and SPEC-0012, "The pass
-    // of SPEC-0007"; SPEC-0013, "Pull requests", 5; SPEC-0014, "Pull requests", 3), and the page of the providers on both
-    // clusters, with that of theirs, the fourth of SPEC-0016: of those no view is pending. The page of the IP addresses,
-    // its entry and the panels of its two kinds, and the page of the runtime extensions, its entry and its panel, are
-    // pending until the fifth pull request of SPEC-0015 brings their sessions.
-    expect(Object.keys(PENDING_VIEWS)).toEqual([
-      "clusterPages ip-addresses",
-      "clusterPageMenus ip-addresses under cluster-api",
-      "kubeObjectDetailItems IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
-      "kubeObjectDetailItems IPAddress ipam.cluster.x-k8s.io/v1beta2",
-      "clusterPages runtime-extensions",
-      "clusterPageMenus runtime-extensions under cluster-api",
-      "kubeObjectDetailItems ExtensionConfig runtime.cluster.x-k8s.io/v1beta2",
-    ]);
-    expect(viewName({ field: "clusterPages", id: IP_ADDRESSES_PAGE }) in PENDING_VIEWS).toBe(true);
-    expect(viewName({ field: "clusterPageMenus", id: IP_ADDRESSES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS).toBe(
-      true,
-    );
+    // health checks, of the drain rules, of the ClusterResourceSets, of the IP addresses and of the runtime extensions,
+    // and their panels on the cluster of the definitions, each with that of theirs (SPEC-0009, "Pull requests", 7;
+    // SPEC-0010, SPEC-0011 and SPEC-0012, "The pass of SPEC-0007"; SPEC-0013, "Pull requests", 5; SPEC-0014, "Pull
+    // requests", 3; SPEC-0015, "Pull requests", 5), and the page of the providers on both clusters, with that of theirs,
+    // the fourth of SPEC-0016: no view is pending.
+    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
     for (const view of [
       viewName({ field: "clusterPages", id: "machine-pools" }),
       viewName({ field: "clusterPageMenus", id: "machine-pools", parentId: "cluster-api" }),
@@ -1838,6 +1825,18 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
         kind: "ClusterResourceSet",
         apiVersions: ["addons.cluster.x-k8s.io/v1beta2"],
       }),
+      ...[IP_ADDRESSES_PAGE, RUNTIME_EXTENSIONS_PAGE].flatMap((id) => [
+        viewName({ field: "clusterPages", id }),
+        viewName({ field: "clusterPageMenus", id, parentId: ROOT_MENU }),
+      ]),
+      ...["IPAddressClaim", "IPAddress"].map((kind) =>
+        viewName({ field: "kubeObjectDetailItems", kind, apiVersions: ["ipam.cluster.x-k8s.io/v1beta2"] }),
+      ),
+      viewName({
+        field: "kubeObjectDetailItems",
+        kind: "ExtensionConfig",
+        apiVersions: ["runtime.cluster.x-k8s.io/v1beta2"],
+      }),
     ]) {
       expect(view in PENDING_VIEWS, view).toBe(false);
       expect(
@@ -1866,6 +1865,8 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus machine-drain-rules under cluster-api",
       "clusterPageMenus providers under cluster-api",
       "clusterPageMenus cluster-resource-sets under cluster-api",
+      "clusterPageMenus ip-addresses under cluster-api",
+      "clusterPageMenus runtime-extensions under cluster-api",
     ]);
     expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
     expect(CATALOG.some((entry) => viewName(entry.view) === "clusterPages overview")).toBe(true);

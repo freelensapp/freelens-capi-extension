@@ -897,3 +897,11 @@ fixtures, and the jobs of CI of the two tiers.
   with `never-shown-` stay in it as written (SPEC-0015, "Notes and deviations").
   The set `ip-addresses` holds two ClusterClasses more, whose upgrade plans name
   a handler of one of those objects.
+- Amended by SPEC-0015, P15, with its fifth pull request: a step of the full scope
+  of the integration workflow applies one state alone,
+  `pnpm e2e:fixtures:up ip-addresses`, right before the session of the IP
+  addresses and of the runtime extensions, beside the three steps that apply
+  every state. The command is the one that the scripts had: it deletes the
+  namespace of that state and the ExtensionConfigs of the fixtures, creates them
+  again, and leaves every other state as it is, with its times (TESTING.md, "The
+  session of the IP addresses and of the runtime extensions").

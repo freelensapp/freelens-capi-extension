@@ -159,15 +159,18 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   Namespace its room at 1280 px and "1 selector" its own at 1024 px (SPEC-0013,
   "Notes and deviations", the widths of the list of the drain rules).
   The list of the IP addresses, of ten columns too, has widths worked out by
-  the same method, and a measure of its own in the app gave the Activity the
-  room of "Provisioning", from the Cluster and from the Machine (SPEC-0015,
-  "Notes and deviations", the widths of the list).
+  the same method, and two measures of its own in the app gave the Activity the
+  room of "Provisioning" before the ellipsis of its duration, from the Cluster
+  and from the Machine, then from the Condition and from the Pool (SPEC-0015,
+  "Notes and deviations", the widths of the list and of the two lists).
   The list of the ClusterResourceSets, of nine columns, has widths worked out by
   the same method from those of the control planes, and not yet measured in the
   app (SPEC-0014, "Notes and deviations", the widths of the list).
   The list of the runtime extensions, of eight columns, has widths worked out by
-  the same method, and not yet measured in the app (SPEC-0015, "Notes and
-  deviations", the widths of the list of the runtime extensions).
+  the same method, and a measure of its own in the app gave the Activity the
+  room of "Unknown" and of "Paused", from the Condition (SPEC-0015, "Notes and
+  deviations", the widths of the list of the runtime extensions and of the two
+  lists).
   The list of the providers, of ten columns too, takes its widths from that of
   the control planes by the same method, the columns of state shrinking last,
   its rows having no cell of a menu, and a measure of its own in the app gave

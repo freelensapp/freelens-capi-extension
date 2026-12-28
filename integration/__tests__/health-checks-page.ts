@@ -324,99 +324,12 @@ export async function closeHealthCheckDetails(frame: Frame, list: ListKind): Pro
   await until(`the details of the ${list.kind} to close`, async () => (await drawer.count()) === 0);
 }
 
-/** The column of a cell of a list, by the test id of the cell with no kind before it, and the texts that it may cut. */
-export interface CutCell {
-  readonly address: string;
-  readonly cell: string;
-  readonly text: string;
-}
-
-/**
- * The cells of a list that its widths keep, by the end of their test ids: `whole`, all that the cell says; `word`, the
- * word of its first mark, whose duration and whose "stale" can be cut.
- */
-export interface KeptCells {
-  readonly whole: readonly string[];
-  readonly word: readonly string[];
-}
-
-/**
- * The cells of rows of either list that do not show what the widths keep, each by the object of its row: a cell of
- * `whole` with an element between it and the cell of the host around it, or inside it, that holds more than it shows; and
- * a cell of `word` whose first mark does not show its whole word, which ends before the ellipsis of a mark that cuts what
- * it holds. A cell of `word` with no mark is read as one of `whole`. It runs in the frame, where its text goes alone: it
- * names nothing of this module.
- */
-export function cutCellsIn(
-  rows: readonly Element[],
-  { cellTestId, whole, word }: { readonly cellTestId: string } & KeptCells,
-): CutCell[] {
-  // A part with no width is one that the host hides, as the text for a screen reader. A pixel is the rounding of the two.
-  const cuts = (element: Element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
-  // Where the content of an element ends, before its padding and its border.
-  const endOf = (element: Element) => {
-    const { borderRightWidth, paddingRight } = getComputedStyle(element);
-
-    return (
-      element.getBoundingClientRect().right - (parseFloat(borderRightWidth) || 0) - (parseFloat(paddingRight) || 0)
-    );
-  };
-  const ellipsisOf = (element: Element) => {
-    const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(element);
-    const drawing = document.createElement("canvas").getContext("2d");
-
-    if (drawing === null) throw new Error("The frame gives no canvas to measure the ellipsis with");
-    drawing.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
-    return drawing.measureText("\u2026").width;
-  };
-  // The word of a mark is its first text; its state and its duration are texts of their own after it.
-  const wordIsCut = (mark: Element, around: Element) => {
-    const first = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT).nextNode();
-
-    if (first === null) return true;
-
-    const range = document.createRange();
-
-    range.selectNodeContents(first);
-
-    const { right } = range.getBoundingClientRect();
-
-    return (cuts(mark) && right > endOf(mark) - ellipsisOf(mark)) || right > endOf(around) + 1;
-  };
-
-  return rows.flatMap((row) => {
-    const address = row.querySelector(`[data-${cellTestId}]`)?.getAttribute(`data-${cellTestId}`) ?? "";
-
-    return [...whole, ...word].flatMap((cell) => {
-      const found = row.querySelector(`[data-testid="${cellTestId}-${cell}"]`);
-
-      if (found === null) return [{ address, cell, text: "no such cell" }];
-
-      const around = found.closest(".TableCell") ?? found;
-      // The test id of a health is that of its mark, and that of the activities of the cell around their marks.
-      const mark = word.includes(cell) ? around.querySelector("[data-word]") : null;
-
-      if (mark !== null) {
-        return wordIsCut(mark, around) ? [{ address, cell, text: mark.getAttribute("data-word") ?? "" }] : [];
-      }
-      return [around, ...around.querySelectorAll("*")].some(cuts)
-        ? [{ address, cell, text: (found.textContent ?? "").replace(/\s+/g, " ").trim() }]
-        : [];
-    });
-  });
-}
-
-/** The cells of the rows that a list draws now that do not show what its widths keep (`cutCellsIn`). */
-export function cutCells(page: Locator, list: ListKind, { whole, word }: KeptCells): Promise<CutCell[]> {
-  return rowsOfList(page, list).evaluateAll(cutCellsIn, { cellTestId: list.cellTestId, whole, word });
-}
-
 /**
  * The instants of a view that a line ends inside, which none does: an instant of the date component of the host stays on
  * one line, since a browser breaks a date after its hyphens (SPEC-0011, "Notes and deviations"). The metadata of the
  * object are left out: the host draws them whole, as in every details of Freelens, and at the least width of a drawer
  * the date of their row Created breaks. With how many instants the view shows, so that a caller sees a check that read
- * none. It runs in the frame, as `cutCellsIn`.
+ * none. It runs in the frame, where its text goes alone: it names nothing of this module.
  */
 export function instantsIn(views: readonly Element[]): { readonly shown: number; readonly broken: string[] } {
   const broken: string[] = [];
