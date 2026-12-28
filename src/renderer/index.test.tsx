@@ -433,55 +433,56 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // sidebar, no new panel, `customResources` with the model of Cluster alone; and the root entry that the sessions wait
 // for in the sidebar of a frame before they open a page of the extension, by the id that the host gives it ("Notes and
 // deviations"). And those of SPEC-0010, "Tests", "Unit", for its first pull request: the page of the MachinePools with
-// the parameters `cluster` and `details`; the child "Machine Pools" of the root entry, at 60 (P10). For its second one:
+// the parameters `cluster` and `details`; its entry of the sidebar, "Machine Pools" (P10). For its second one:
 // the panel of the MachinePools, the fifth, at priority 250, registered as it is too and given the ways to the other
 // views (P1, P3, P9, P14); and the parameter `owner` of the page of the Machines (SPEC-0009, P10; SPEC-0010, P3). For
 // its third one: the three registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk
 // (SPEC-0010, "The pass of SPEC-0007"). And those of SPEC-0009, "Tests", "Unit", for its second pull request: the page
-// of the MachineDeployments with the parameters `cluster` and `details`; the fourth child of the root entry, "Machine
-// Deployments", at 40; `customResources` with its model; and its two registrations among those of `PENDING_VIEWS`. For
-// its third one: the page of the MachineSets with the same parameters; the fifth child of the root entry, "Machine
-// Sets", at 50; `customResources` with its model; no panel of it yet; and its two registrations among the pending ones.
+// of the MachineDeployments with the parameters `cluster` and `details`; its entry of the sidebar, "Machine
+// Deployments"; `customResources` with its model; and its two registrations among those of `PENDING_VIEWS`. For
+// its third one: the page of the MachineSets with the same parameters; its entry of the sidebar, "Machine
+// Sets"; `customResources` with its model; no panel of it yet; and its two registrations among the pending ones.
 // For its fourth one: the panel of the MachineDeployments, the third, before that of the MachinePools as in the
 // sidebar, at priority 250, registered as it is too and given the ways to the other views (P7, P11), and pending in the
 // catalog. For its fifth one: the panel of the MachineSets, the fourth, after that one, the same way (P7, P11). Those
 // of SPEC-0011, "Tests", "Unit", for its first pull request: the page of the control planes with the parameter
-// `details` alone (P7); the seventh child of the root entry, "Control Planes", at 70 (P6); the model of
+// `details` alone (P7); its entry of the sidebar, "Control Planes" (P6); the model of
 // KubeadmControlPlane in `customResources`; no panel of the control planes yet, and no page, no entry and no model of
 // the KubeadmControlPlaneTemplates (P13); and its two registrations among those of `PENDING_VIEWS`. For its sixth one:
 // the panel of the KubeadmControlPlanes, between that of the MachinePools and that of the ClusterClasses, at priority
 // 250, registered as it is too and given the ways to the other views (P15), and pending in the catalog. And those of
 // SPEC-0012, "Tests", "Unit", for its second pull request: the page of the ClusterClasses with the parameter `details`
-// alone (P2); the eighth child of the root entry, "Cluster Classes", at 80 (P3); `customResources` with its model; and
+// alone (P2); its entry of the sidebar, "Cluster Classes" (P3); `customResources` with its model; and
 // the parameter `class` of the page of the Clusters (P4). For its third one: the panel of the ClusterClasses,
 // at priority 250, registered as it is too and given the ways to the other views (P7, P9). For its fifth one: the three
 // registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk (SPEC-0012, "The pass of
 // SPEC-0007"). And those of SPEC-0015, "Tests", "Unit", for its second pull request: the page of the IP addresses with
-// the parameters `cluster` and `details`; its child of the root entry, "IP Addresses", at 120; the model of
+// the parameters `cluster` and `details`; its entry of the sidebar, "IP Addresses"; the model of
 // IPAddressClaim in `customResources`, and never that of IPAddress; and its two registrations among those of
 // `PENDING_VIEWS`. For its third one: the panels of the two kinds, the last, at priority 250, registered as they are too,
 // given the ways to the other views (P7, P13), and pending with the page. For its fourth one: the page of the runtime
-// extensions with the parameter `details` alone; its child of the root entry, "Runtime Extensions", at 130; the model of
+// extensions with the parameter `details` alone; its entry of the sidebar, "Runtime Extensions"; the model of
 // ExtensionConfig in `customResources`; and its panel, the last, the same way (P11, P13), pending with the page.
 // And those of SPEC-0016, "Tests", "Unit", for its second pull request: the last page,
-// that of the providers, with the parameter `details` alone; the last child of the root entry, "Providers", at 140; no
+// that of the providers, with the parameter `details` alone; its entry of the sidebar, "Providers"; no
 // kind of the operator and no `Provider` of `clusterctl` in `customResources` or with a panel (P12); and its two
 // registrations among those of `PENDING_VIEWS`. And those of SPEC-0013, for its second pull request: the page of the
-// health checks with the parameters `cluster` and `details` (P1, P3); its child of the root entry, "Machine Health
-// Checks", at 90, after the ClusterClasses; the model of MachineHealthCheck in `customResources` (P13); and its two
+// health checks with the parameters `cluster` and `details` (P1, P3); its entry of the sidebar, "Machine Health
+// Checks"; the model of MachineHealthCheck in `customResources` (P13); and its two
 // registrations among those of `PENDING_VIEWS`. For its third one: the panel of the MachineHealthChecks, the last, at
 // priority 250, registered as it is too and given the ways to the other views (P6, P12), and pending in the catalog;
 // and the parameter `health-check` of the page of the Machines (P8). For its fourth
-// one, the same of the drain rules: their page, their child "Machine Drain Rules" at 100, their model, their panel after
+// one, the same of the drain rules: their page, their entry "Machine Drain Rules", their model, their panel after
 // that of the health checks (P1, P10, P13), the three pending, and the parameter `drain-rule` of the page of the
 // Machines (P8). For its fifth one: the six registrations out of `PENDING_VIEWS`, each with its entries in the catalog of
 // the walk ("In Freelens, on the definitions and the fixtures"). And those of SPEC-0014, "Tests", "Unit", for its
-// second pull request: the page of the ClusterResourceSets with the parameters `cluster` and `details`; the child
-// "Cluster Resource Sets" of the root entry, between "Machine Health Checks" and "IP Addresses", at 110; the model of
+// second pull request: the page of the ClusterResourceSets with the parameters `cluster` and `details`; its entry of the
+// sidebar, "Cluster Resource Sets"; the model of
 // ClusterResourceSet in `customResources`, and never that of its binding. For its third one: the panel of the
 // ClusterResourceSets, after that of the MachineHealthChecks, at priority 250, registered as it is too and given the ways
 // to the other views (P4); and no view of it pending, each with its entries in the catalog of the walk ("Pull requests",
-// 3).
+// 3). Where each entry stands in the sidebar, under the root entry or in one of its three groups, is that of
+// `SIDEBAR_ENTRIES` (SPEC-0008, P10, as amended): the case "register the entries of the sidebar as a tree" holds it.
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({

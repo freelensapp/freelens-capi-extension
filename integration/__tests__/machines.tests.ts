@@ -968,7 +968,8 @@ describe.skipIf(definitions === undefined)("the page of the Machines", () => {
       await link.waitFor(viewTimeout);
       expect(await link.getAttribute("data-capi-opens")).toBe(`machines:${address}`);
       // The row of the control plane carries a link of its own, to the Machines of the object that the Cluster names,
-      // by the filter by owner, and each says in its accessible name what it opens (SPEC-0008, "Notes and deviations").
+      // by the filter by owner, and each says in its accessible name how many it counts and what it opens (SPEC-0008,
+      // "Notes and deviations").
       // With TEST_PLANT_LINK_TARGET the session writes another target on that link in the page, and the comparison
       // fails with it.
       if (process.env.TEST_PLANT_LINK_TARGET) {
@@ -981,11 +982,14 @@ describe.skipIf(definitions === undefined)("the page of the Machines", () => {
         "what the link of the Machines of the control plane opens",
       ).toBe(`owner:controlplane.cluster.x-k8s.io/KubeadmControlPlane/${address}-x7k2p`);
       expect(await link.getAttribute("aria-label")).toBe(
-        `Open the Machines of Cluster ${cluster}, those of its control plane included`,
+        `${await link.textContent()}: Open the Machines of Cluster ${cluster}, those of its control plane included`,
       );
-      expect(
-        await clusterDrawer.getByTestId("capi-details-control-plane-machines-link").getAttribute("aria-label"),
-      ).toBe(`Open the Machines of KubeadmControlPlane ${cluster}-x7k2p`);
+
+      const ofControlPlane = clusterDrawer.getByTestId("capi-details-control-plane-machines-link");
+
+      expect(await ofControlPlane.getAttribute("aria-label")).toBe(
+        `${await ofControlPlane.textContent()}: Open the Machines of KubeadmControlPlane ${cluster}-x7k2p`,
+      );
 
       const before = addressOf();
 

@@ -1398,8 +1398,8 @@ is never cut. Under it the table keeps the widths of the floor and scrolls
 sideways inside its own box, alone: the drawer and the other sections do
 not, so that at no width a mark or an activity is cut or hidden, and the
 five columns of the conditions are not folded into one. That is decided
-here, under the delegation for M2, and is a point for the review of M2
-("Notes and deviations"); the two tables of the details of a class follow
+here, under the delegation for M2, and was a point for the review of M2:
+both stay (answered on 2026-12-28, "Notes and deviations"); the two tables of the details of a class follow
 the same rule (SPEC-0012, "The details of a ClusterClass", 9 and 10). The pull
 request that brings the table measures, in Freelens 2.1.0 on the fixtures,
 the widths of its eight columns at 725 px, with which of these steps the
@@ -2758,7 +2758,8 @@ the third pull request of SPEC-0008 on `main` before all of them:
 - SPEC-0006, P7: the filter by state of this list is its search on the words
   of the state columns (P9); the buttons of the overview stay. SPEC-0006, P4:
   not changed; where the cards of the overview go, now that the lists of the
-  kinds exist, is for the review of M2 (SPEC-0010, "Notes and deviations").
+  kinds exist, was left to the review of M2: they stay, each with a second door
+  to the list of its kind (answered on 2026-12-28, "Notes and deviations").
   The numbers of the overview and its expectations gain the three sets of
   P16.
 - SPEC-0007: the pass gains the entries of "The pass of SPEC-0007".
@@ -2909,7 +2910,7 @@ Decided while writing, under the delegation for M2:
 
 - Under its floor the table of the Members scrolls sideways inside its own
   box, and its five columns of the conditions are not folded into one (P10).
-  A point for the review of M2, below.
+  A point for the review of M2, below, answered on 2026-12-28.
 - The labels and the annotations of `spec.template.metadata` of a template
   show, as "Control plane labels" and "Control plane annotations" (P13): the
   model types that `metadata`, and a control plane made from the template

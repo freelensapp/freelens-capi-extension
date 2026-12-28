@@ -1444,7 +1444,8 @@ at which the last of these steps is taken and every other column still holds
 its word, a table does not scroll sideways; under it the table keeps the
 widths of the floor and scrolls sideways inside its own box, alone, which
 Tab reaches and the arrow keys scroll, the rule that SPEC-0011, P10 states
-for the table of the Members, a point for the review of M2 there and here.
+for the table of the Members, a point for the review of M2 there and here,
+answered on 2026-12-28 ("Notes and deviations"): they stay so.
 The pull request that brings the tables measures, in Freelens 2.1.0 on the
 fixtures, the widths of their columns at 725 px, the width at which the
 drawer opens, and the floor of each, and records them in "Notes and
@@ -3043,7 +3044,7 @@ Decided while writing, under the delegation for M2:
   Clusters that use a class, with no parameter `cluster` and no chip, where
   the other lists of M2 have both (SPEC-0008, P2). A Cluster names one class
   and several Clusters use it, so a chip of one Cluster would leave one row
-  (P5). A point for the review of M2, below.
+  (P5). A point for the review of M2, below, answered on 2026-12-28.
 - The model types none of the members that the decision of 2026-12-08 lets
   the view show, and `variable-names.ts` keeps its name (P1).
 - The tables of the Variables and of the Patches, their columns and their
@@ -3676,7 +3677,7 @@ delegation for M2:
   name of the patch, which is cut; and so do the tooltip, with every line whole,
   and the first five definitions with "and <n> more". Decided on 2026-12-26,
   under the delegation for M2 and not by the maintainer: a point for the review
-  of M2.
+  of M2, answered on 2026-12-28, above.
 
 Decided while joining the third pull request on 2026-12-26, under the delegation
 for M2 and not by the maintainer, with those that landed before it, the budget

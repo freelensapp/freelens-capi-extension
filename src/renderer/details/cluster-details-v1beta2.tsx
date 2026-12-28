@@ -1177,8 +1177,8 @@ function countedWords(count: number | undefined, one: string, many: string): str
 // The link of a part of a Cluster to the page of the Machines (SPEC-0008, P2): "n Machines", or "Machines" while the
 // view does not know how many it read; a button, never a link, as every reference to a view of the extension is
 // (SPEC-0004, P13). It opens that page with the filter by the Cluster, or, given the control plane whose Machines it
-// counts, with that by their owner; its tooltip and its accessible name, `words`, say which (SPEC-0008, "Notes and
-// deviations"). The doors to the pages of the other kinds, its children, follow it on its line (SPEC-0009, P5;
+// counts, with that by their owner; its tooltip, `words`, says which, and so does its accessible name, after the words
+// that the button shows, so that the count is heard too (SPEC-0008, "Notes and deviations"). The doors to the pages of the other kinds, its children, follow it on its line (SPEC-0009, P5;
 // SPEC-0010, "The page and its sidebar entry").
 function MachinesLinkRow({
   link,
@@ -1196,6 +1196,7 @@ function MachinesLinkRow({
   children?: ReactNode;
 }) {
   const { namespace, cluster, count } = link;
+  const shown = countedWords(count, "Machine", "Machines");
 
   return (
     <DrawerItem name="List">
@@ -1208,9 +1209,9 @@ function MachinesLinkRow({
             owner === undefined ? `machines:${detailsAddressOf(namespace, cluster)}` : `owner:${ownerAddressOf(owner)}`
           }
           testId={testId}
-          label={words}
+          label={`${shown}: ${words}`}
         >
-          {countedWords(count, "Machine", "Machines")}
+          {shown}
         </TextButton>
       </WithTooltip>
       {children}

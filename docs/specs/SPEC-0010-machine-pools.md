@@ -171,8 +171,8 @@ Excluded, and where it goes:
   (SPEC-0006, P2, P7). The page of a kind has no filter for what needs a
   look, which the door of a card opens, so moving the cards is one change to
   SPEC-0006, P4 and P7, for every kind at once; no row of the roadmap holds
-  it yet, and it is left to the review of M2 ("Notes and deviations"), since
-  this spec changes nothing on the card.
+  it yet, and it was left to the review of M2, since this spec changes nothing
+  on the card: answered on 2026-12-28, the cards stay ("Notes and deviations").
 - The Secret that `spec.template.spec.bootstrap.dataSecretName` names: never
   read, as no Secret is (SPEC-0001, A3; kit, `docs/safety.md`).
 
@@ -898,7 +898,8 @@ the tree writes it so today (`src/common/views/tree-cells.ts`), they change
 ("Changes to the approved specs"). For a pool with no Machine that is asked
 replicas, the cell of the list and the Status section say the sentence of the
 note below, and the Status cell of the tree keeps the one sentence that it has,
-which is for the review of M2.
+which was left to the review of M2: it stays (answered on 2026-12-28, "Notes
+and deviations").
 
 The note of the model that a pool asked to run replicas has no Machine
 (SPEC-0003, P10) is said, in this view, by the same cases, so that it never
@@ -2358,8 +2359,9 @@ merged, and raise the limit that they find there, never a lower one.
   `src/common/views/cluster-cells.ts:139`;
   `src/common/views/overview-reasons.ts:133-137`), which says of the
   counters of a pool whose provider keeps Machines and has made none what
-  the field denies: whether they take the three sentences too is for the
-  review of M2 ("Notes and deviations"). The counters of the workers of a
+  the field denies: whether they take the three sentences too was left to the
+  review of M2, and they do not (answered on 2026-12-28, "Notes and
+  deviations"). The counters of the workers of a
   Cluster, on the page of the Clusters and in its details, do not change:
   they sum Machines and pools as the project sums them (SPEC-0001, R2.13),
   and keep the note of the pools of unknown health (SPEC-0004, P12).
@@ -2417,8 +2419,9 @@ merged, and raise the limit that they find there, never a lower one.
   of the state columns (P13); the buttons of the overview stay. SPEC-0006,
   "Scope" and P4: not changed. The card "MachinePools" of the overview keeps
   its door to the Clusters that hold a pool that needs a look, though the
-  list that SPEC-0006 waited for now exists ("Scope"), and where the cards
-  go is for the review of M2 ("Notes and deviations"). The numbers of the
+  list that SPEC-0006 waited for now exists ("Scope"); where the cards go was
+  left to the review of M2, and they stay, each with a second door to that list
+  (answered on 2026-12-28, "Notes and deviations"). The numbers of the
   overview and its expectations gain the set of P12.
 - SPEC-0007: the pass gains the entries of "The pass of SPEC-0007", and the
   restricted session walks the view. SPEC-0007, P10: the list of the words

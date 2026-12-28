@@ -253,8 +253,9 @@ export interface Widths {
 }
 
 // Whether the document of the frame scrolls sideways at a size of the window, and the list of the tree at 1280 and
-// above; at 1024 the list of the tree scrolls by the minimum widths of its columns, by the design of SPEC-0005, so its
-// overflow in pixels is measured and no problem (F16).
+// above. Under 1280 the overflow of that list is measured, in pixels, and is no problem: at 1024 the minimum widths of its
+// columns made it scroll as F16 measured it. By the widths computed on 2026-12-28 they no longer do, and the overflow
+// becomes a problem there too once a walk in the application has measured none (SPEC-0007, "Notes and deviations").
 export function overflowProblems(
   where: string,
   width: number,

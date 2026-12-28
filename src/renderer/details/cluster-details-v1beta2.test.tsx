@@ -1010,7 +1010,8 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       expect(link.tagName).toBe("BUTTON");
       expect(link.closest("a")).toBeNull();
       expect(link.getAttribute("data-capi-opens")).toBe(opens);
-      expect(link.getAttribute("aria-label")).toBe(words);
+      // The name holds the words that the button shows, its count among them.
+      expect(link.getAttribute("aria-label")).toBe(`${link.textContent}: ${words}`);
       expect(tooltipOf(link.parentElement as HTMLElement)).toBe(words);
       expect(screen.getByTestId(section).contains(link)).toBe(true);
       // Its row, List, stands after the counters of the section, the row Machines.
@@ -1051,7 +1052,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     const words = `Open the Machines of Cluster ${cluster}, those of its workers included`;
 
     expect(link.textContent).toBe("1 Machine");
-    expect(link.getAttribute("aria-label")).toBe(words);
+    expect(link.getAttribute("aria-label")).toBe(`1 Machine: ${words}`);
     expect(tooltipOf(link.parentElement as HTMLElement)).toBe(words);
     expect(link.getAttribute("data-capi-opens")).toBe(`machines:${cluster}/${cluster}`);
     fireEvent.click(link);

@@ -574,8 +574,8 @@ export const LIST_DOOR_WORDS = {
   openOf: (plural: string) => `Open the list of the ${plural}`,
 } as const;
 
-// What the links "n Machines" of the details of a Cluster open, their tooltip and their accessible name (SPEC-0008, P2
-// and "Notes and deviations"): the list of the whole Cluster, which holds more than the link of a part counts, or the
+// What the links "n Machines" of the details of a Cluster open, their tooltip, and in their accessible name what follows
+// the words that they show (SPEC-0008, P2 and "Notes and deviations"): the list of the whole Cluster, which holds more than the link of a part counts, or the
 // Machines of the control plane alone.
 export const MACHINES_LINK_WORDS = {
   workers: (cluster: string) => `Open the Machines of Cluster ${cluster}, those of its control plane included`,

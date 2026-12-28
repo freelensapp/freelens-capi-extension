@@ -1495,8 +1495,9 @@ milestone:
   controller, or the reverse. For a control plane with no Machine, as one of
   Kamaji, "0 Machines" opens a list with no row, where it opened the workers.
   The link of the workers keeps its count and its list, since several objects
-  control the workers. The tooltip and the accessible name of each say what
-  opens: "Open the Machines of <Kind> <name>", or "Open the Machines of Cluster
+  control the workers. The tooltip of each says what opens, and its accessible
+  name says it after the words that the link shows, as "3 Machines: Open the
+  Machines of ...", so that the count is in the name too: "Open the Machines of <Kind> <name>", or "Open the Machines of Cluster
   <name>, those of its control plane included", and "those of its workers
   included" for the link of the control plane that opens the Cluster.
 - **What those buttons say that they open.** The attribute `data-capi-opens`

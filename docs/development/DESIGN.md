@@ -1743,16 +1743,17 @@ variable (SPEC-0006, P4, P16).
   column ClusterClass of the list of the Clusters says neither, since its button
   opens the details, which do (SPEC-0012, P9, "The states that are not the happy
   one").
-- The Machines of a Cluster, in its details: the row "List" of its control
-  plane and of its workers holds a button, "1 Machine", "<n> Machines", or
-  "Machines" while the view cannot count them, which opens the page of the
-  Machines: that of the workers with the filter by that Cluster, labelled "Open
-  the Machines of Cluster <name>, those of its control plane included"; that of
-  the control plane with the filter by owner, "Open the Machines of <Kind>
-  <name>", or, where that list would not hold the Machines counted, with the
-  filter by that Cluster, "Open the Machines of Cluster <name>, those of its
-  workers included" (SPEC-0008, "Notes and deviations"). The label is the
-  tooltip too. A Machine among the parts opens its details on that page from its
+- The Machines of a Cluster, in its details: the row "List" of its control plane
+  and of its workers holds a button, "1 Machine", "<n> Machines", or "Machines"
+  while the view cannot count them, which opens the page of the Machines: that
+  of the workers with the filter by that Cluster, "Open the Machines of Cluster
+  <name>, those of its control plane included"; that of the control plane with
+  the filter by owner, "Open the Machines of <Kind> <name>", or, where that list
+  would not hold the Machines counted, with the filter by that Cluster, "Open
+  the Machines of Cluster <name>, those of its workers included" (SPEC-0008,
+  "Notes and deviations"). That is the tooltip, and the label is the words shown
+  and the tooltip, "3 Machines: Open the Machines of ...", so that the count is
+  heard too. A Machine among the parts opens its details on that page from its
   name, and a button "tree" beside it, labelled "The node of <name> in the
   tree", keeps its node. On the page, the filter shows as a chip, "Cluster
   <name>", a button labelled "Remove the filter by Cluster <name>" (SPEC-0008,
