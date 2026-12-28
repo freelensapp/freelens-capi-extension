@@ -278,13 +278,16 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
 <!-- pre-review: node-details demo-mp -->
 3. **The details and the keys.** A click on a row, or Enter, opens the details
    of its object over the tree: where it sits and why, its status, its facts,
-   for a DevMachine a link to the details of Freelens, and last the events about
-   it: on a demo older than an hour they are often gone, and the deletion with
-   kubectl of a worker Machine of `freelens-capi-md`, which its
-   MachineDeployment replaces, brings new ones, about its MachineSet among
-   others. Tab reaches the tree; Down and Up, Right and Left, Home, End, Page Up
-   and Page Down move through it and expand or collapse; Escape closes the
-   details, with the row of their object in view.
+   for a DevMachine a link to the details of Freelens, for a KubeadmConfig
+   "Bootstrap data", with "Data Secret created" Yes and the name of the Secret,
+   and "Kubeadm configuration", which counts what it sets and ends with
+   "Content", "not shown", for a KubeadmConfigTemplate the second alone, and
+   last the events about it: on a demo older than an hour they are often gone,
+   and the deletion with kubectl of a worker Machine of `freelens-capi-md`,
+   which its MachineDeployment replaces, brings new ones, about its MachineSet
+   among others. Tab reaches the tree; Down and Up, Right and Left, Home, End,
+   Page Up and Page Down move through it and expand or collapse; Escape closes
+   the details, with the row of their object in view.
 <!-- pre-review: cluster-tree demo-md -->
 4. **The search and the refresh.** The search keeps the rows whose words hold
    the words searched, with those above them, and says how many nodes match;
@@ -307,13 +310,20 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    object; the tree adds what the tool leaves out, the ClusterClass, the
    MachineHealthChecks, the binding and the resources of the ClusterResourceSet.
 <!-- pre-review: cluster-tree healthy -->
+<!-- pre-review: node-details bootstrap-content -->
 6. **Every state.** On the cluster of the definitions, the tree of the Cluster
    of each state shows what that state holds: the objects not found of
    `deleting`, the Paused of `paused`, the remediation of `remediation`, and,
    in `no-status`, an IPAddressClaim of the Cluster and its address under Other
    objects. The details of that claim show its pool, a link to the details of
    Freelens whose tooltip says that the tree does not read the pool, and its
-   address, a button that selects the node of the IPAddress.
+   address, a button that selects the node of the IPAddress. In
+   `bootstrap-content`, the details of the KubeadmConfigs whose data were not
+   made say why, "The data could not be built from this configuration" for one
+   and "The certificates of the Cluster could not be read or made" for another;
+   the Machine of the first says "Failed to prepare spec.files: (the rest is not
+   shown: it can quote a file)" in its conditions; and no word that starts with
+   `never-shown-` shows anywhere.
 
 ## Walk through the Machines
 

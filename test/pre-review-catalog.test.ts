@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BOOTSTRAP_NODES,
   CATALOG,
   TREE_COLUMNS as CATALOG_TREE_COLUMNS,
   CLUSTER_CLASSES_COLUMN_IDS,
@@ -75,6 +76,7 @@ import {
   walkedControlPlaneOf,
 } from "../e2e/scripts/pre-review-catalog.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
+import { BOOTSTRAP_STATE, bootstrapNodeOf, expectedBootstrapNodes } from "../integration/__tests__/bootstrap-nodes";
 import {
   ONE_CLASS_STATES,
   TOPOLOGY_STATES as P15_STATES,
@@ -563,7 +565,11 @@ const NO_CONTROL = [
 
 // The entries of the details of a node that draw no mark: a node that is not found has no status, and the health of
 // an IPAddress is N/A (`tree-expectations.ts`).
-const NO_MARK = ["node-details deleting not-found", "node-details no-status ipaddress"];
+const NO_MARK = [
+  "node-details deleting not-found",
+  "node-details no-status ipaddress",
+  "node-details bootstrap-content kubeadmconfigtemplate",
+];
 
 // The details of a template, whose kind has no status, draw no mark either (SPEC-0011, P13).
 const TEMPLATES = ["control-plane-details machine-states template", "control-plane-details healthy template"];
@@ -812,7 +818,7 @@ describe("the ends of the places on the cluster of the definitions (SPEC-0007, P
   const shared = placesSecondsOf("integration/__tests__/pre-review.tests.ts");
   const ends = placeEnds(entries, DEFINITIONS_ENTRY_SECONDS, shared, 30);
 
-  // One and a half times, as on the demo cluster, asks 1376 seconds with the entries of the ClusterResourceSets, and
+  // One and a half times, as on the demo cluster, asks 1376 seconds with the nodes of the bootstrap kinds, and
   // the window of the fixtures leaves the walk 1166 (SPEC-0009 and SPEC-0014, "Notes and deviations").
   it("give the entries up to each place 1.25 times what they take at least, and the last entry its seconds", () => {
     expect(shared).toBeGreaterThan(0);
@@ -866,7 +872,7 @@ describe("the ends of the places on the demo cluster (SPEC-0007, F7; SPEC-0017)"
 });
 
 describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
-  it("open a Machine of rolling-out, the IPAddressClaim of no-status and its address, the node of deleting that is not found, a Machine of remediation, the control plane of kamaji-healthy, the draining Machine of machine-states by its address, the MachineDeployment of rolling-out and its current MachineSet by theirs, the MachinePool of machine-pool-states that scales up by its own, the KubeadmControlPlane of healthy, the ClusterClass of topology-states with every section by its own, and the ClusterResourceSet of healthy by its own", () => {
+  it("open a Machine of rolling-out, the IPAddressClaim of no-status and its address, the node of deleting that is not found, a Machine of remediation, the control plane of kamaji-healthy, the draining Machine of machine-states by its address, the MachineDeployment of rolling-out and its current MachineSet by theirs, the MachinePool of machine-pool-states that scales up by its own, the KubeadmControlPlane of healthy, the ClusterClass of topology-states with every section by its own, the ClusterResourceSet of healthy by its own, and the nodes of the bootstrap kinds of bootstrap-content by theirs", () => {
     expect(
       CATALOG.filter((entry) => entry.place === "node-details" && entry.window).map(
         (entry) => `${entry.state} ${JSON.stringify(entry.steps)} ${entry.shots.map((shot) => shot.part).join(" ")}`,
@@ -885,6 +891,10 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       'healthy [{"nodeOf":"KubeadmControlPlane"}] kubeadmcontrolplane',
       "topology-states [] cluster-class-full",
       "healthy [] cluster-resource-set",
+      "bootstrap-content [] kubeadmconfig-ready",
+      "bootstrap-content [] kubeadmconfig-failed",
+      "bootstrap-content [] kubeadmconfig-waiting",
+      "bootstrap-content [] kubeadmconfigtemplate",
     ]);
   });
 
@@ -937,7 +947,7 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
           entry.shots.some((shot) => shot.keep !== undefined),
       ).map(entryName),
     ).toEqual([]);
-    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry))).toHaveLength(38);
+    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry))).toHaveLength(42);
   });
 });
 
@@ -1752,7 +1762,7 @@ describe("the node of a kind that the details of an entry of the demo open (P12)
 });
 
 describe("the parts of the details of a node (P9)", () => {
-  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, on that of a KubeadmControlPlane for the Members and the Template of its shared sections too, on that of a KamajiControlPlane for the Contract of its own, on that of a ClusterClass and on that of a ClusterResourceSet for the Clusters of its own, and on any other for the metadata of the details of an object", () => {
+  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, on that of a KubeadmControlPlane for the Members and the Template of its shared sections too, on that of a KamajiControlPlane for the Contract of its own, on that of a ClusterClass and on that of a ClusterResourceSet for the Clusters of its own, on that of a KubeadmConfig for its Bootstrap data and its Kubeadm configuration, on that of a KubeadmConfigTemplate for the second alone, and on any other for the metadata of the details of an object", () => {
     const nodes = CATALOG.filter((entry) => entry.place === "node-details");
 
     for (const entry of nodes) {
@@ -1792,6 +1802,17 @@ describe("the parts of the details of a node (P9)", () => {
     expect(nodePartsOf("KamajiControlPlane")).toEqual([
       { testId: "capi-node-section-metadata" },
       { testId: "capi-control-plane-section-contract" },
+      { testId: "capi-details-section-events" },
+    ]);
+    expect(nodePartsOf("KubeadmConfig")).toEqual([
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-node-section-bootstrap-data" },
+      { testId: "capi-node-section-kubeadm-configuration" },
+      { testId: "capi-details-section-events" },
+    ]);
+    expect(nodePartsOf("KubeadmConfigTemplate")).toEqual([
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-node-section-kubeadm-configuration" },
       { testId: "capi-details-section-events" },
     ]);
   });
@@ -2825,6 +2846,34 @@ describe("the entries of the page of the ClusterResourceSets (SPEC-0014, Pull re
     expect(rowsOf("healthy").map((row) => row.id)).toContain(id);
     // The metadata of the node is that of the details of any object.
     expect(outside(node, CLUSTER_RESOURCE_SET_NODE_SECTIONS)).toEqual(["capi-node-section-metadata"]);
+  });
+
+  it("open the nodes of the bootstrap kinds that case 4 of SPEC-0014 names, each by the address of the tree that names it, in the state that its part says, by the sections of its kind", () => {
+    const nodes = expectedBootstrapNodes(fixtureSet(BOOTSTRAP_STATE));
+    const entries = CATALOG.filter((entry) => entry.state === BOOTSTRAP_STATE && entry.place === "node-details");
+    const ids = rowsOf(BOOTSTRAP_STATE).map((row) => row.id);
+
+    // The state of each, by whether its data were made and by whether its files are the cause.
+    const saysOf = ({ kind, created, cut }: (typeof nodes)[number]) =>
+      kind === "KubeadmConfigTemplate"
+        ? "kubeadmconfigtemplate"
+        : `kubeadmconfig-${created === "Yes" ? "ready" : cut === undefined ? "waiting" : "failed"}`;
+
+    expect(entries.flatMap((entry) => entry.shots.map((shot) => shot.part))).toEqual(Object.keys(BOOTSTRAP_NODES));
+    for (const [part, node] of Object.entries(BOOTSTRAP_NODES)) {
+      const expected = nodes.find((each) => each.kind === node.kind && each.name === node.name);
+      const entry = entries.find((each) => each.shots.some((shot) => shot.part === part));
+
+      expect(expected === undefined ? undefined : saysOf(expected), part).toBe(part);
+      expect(entry?.way, part).toEqual({
+        page: "cluster-tree",
+        cluster: clusterAddressOf(BOOTSTRAP_STATE),
+        details: bootstrapNodeOf(node),
+      });
+      expect(ids, part).toContain(bootstrapNodeOf(node));
+      expect(entry?.parts, part).toEqual(nodePartsOf(node.kind));
+      for (const id of idsOf(entry?.parts ?? [])) expect(expected?.sections, part).toContain(id);
+    }
   });
 
   it("name the section Add-ons in the details of every Cluster over its page, and in no other entry (SPEC-0014, P3)", () => {

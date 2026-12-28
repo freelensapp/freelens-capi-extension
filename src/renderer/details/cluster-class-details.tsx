@@ -741,7 +741,8 @@ export interface NodeClusterClassSectionsProps {
 
 // The shared sections for the node of a class, after its metadata and its place, which are those of the node (P7;
 // SPEC-0005, P17). They count the Cluster of the tree alone, with no button, and a template is a button to its node
-// when the tree holds it, and otherwise text: its kind has no view yet, or it opens from the page of the class (P8).
+// when the tree holds it, and otherwise text: its kind has no view of its own (SPEC-0014, P9), or it opens from the page
+// of the class (P8).
 export function NodeClusterClassSections({
   row,
   templateNode,
@@ -770,7 +771,9 @@ export function NodeClusterClassSections({
       <TemplateText
         template={template}
         why={[
-          classTemplateRuleOf(apiVersion ?? "", kind) === "bootstrap-template" ? WORDS.noViewYet : WORDS.noNodeOfTree,
+          classTemplateRuleOf(apiVersion ?? "", kind) === "bootstrap-template"
+            ? WORDS.noViewOfItsOwn
+            : WORDS.noNodeOfTree,
         ]}
       />
     );
@@ -837,7 +840,7 @@ function HostTemplate({
       />
     );
   }
-  return <TemplateText template={template} why={rule === "bootstrap-template" ? [WORDS.noViewYet] : []} />;
+  return <TemplateText template={template} why={rule === "bootstrap-template" ? [WORDS.noViewOfItsOwn] : []} />;
 }
 
 interface ProviderTemplateProps {

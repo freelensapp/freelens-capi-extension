@@ -426,9 +426,10 @@ const joining = (done: string) =>
 export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "bootstrap-content": {
     "freelens-capi-bootstrap-content-control-plane-n4k7d": READY,
-    // The error of the bootstrap provider, which names the path of a file: whole with its mark until SPEC-0014, P12,
-    // which cuts it after "Failed to prepare spec.files". The line above it, `DataSecretAvailable:`, has no words.
-    "freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt": String.raw`BootstrapConfigReady: Failed to prepare spec.files: failed to render templates: failed to execute template for file "/etc/never-shown-md-file-path\n": template: /etc/never-shown-md-file-path`,
+    // The error of the bootstrap provider, which names the path of a file: cut after the words that open it (SPEC-0014,
+    // P12). The line above it, `DataSecretAvailable:`, has no words.
+    "freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt":
+      "BootstrapConfigReady: Failed to prepare spec.files: (the rest is not shown: it can quote a file)",
     "freelens-capi-bootstrap-content-worker-1":
       "BootstrapConfigReady: DataSecretAvailable: Waiting for Cluster control plane to be initialized",
   },

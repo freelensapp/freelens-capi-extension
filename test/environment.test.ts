@@ -170,6 +170,7 @@ import {
   readPins,
 } from "../e2e/scripts/pins.mts";
 import { FREELENS_RELEASE } from "../e2e/scripts/pre-review-report.mts";
+import { APPLICATION_END } from "../e2e/scripts/pre-review-run.mts";
 import { isKamajiState, PENDING_SETS, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
   changedFiles,
@@ -7994,6 +7995,37 @@ function preReviewWorkflowProblems(text: string): string[] {
 describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", () => {
   const workflow = readFileSync(join(root, PRE_REVIEW_WORKFLOW), "utf8");
 
+  it("gives each step that runs the walks more minutes than the limits of the command add up to there, so that the command reaches its own limit first and closes its records (P2)", () => {
+    const command = readFileSync(join(root, "e2e/scripts/pre-review.mts"), "utf8");
+    const minutesOf = (pattern: RegExp) => Number(pattern.exec(command)?.[1]);
+    const start = minutesOf(/^const START_LIMIT = (\d+) \* 60 \* 1000;$/m);
+    const build = minutesOf(/^const BUILD_LIMIT = (\d+) \* 60 \* 1000;$/m);
+    const apply = minutesOf(/^const APPLY_LIMIT = (\d+) \* 60 \* 1000;$/m);
+    const definitions = minutesOf(/^const SESSION_LIMITS: .* definitions: (\d+) \* 60 \* 1000,/m);
+    const demo = minutesOf(/^const SESSION_LIMITS: .* demo: (\d+) \* 60 \* 1000 \};$/m);
+    // The steps of the first form, of a walk on the cluster of the definitions and of a walk on the demo cluster.
+    const steps = [
+      ...workflow.matchAll(/- name: Run the walks?(?: by the first form)?\n {8}timeout-minutes: (\d+)\n/g),
+    ];
+
+    expect(steps).toHaveLength(3);
+
+    const [firstForm, ofDefinitions, ofDemo] = steps.map(([, minutes]) => Number(minutes));
+
+    // The first form builds once, and for each of its two themes starts Freelens dev, applies the fixtures, runs the
+    // sessions and ends the application.
+    expect(firstForm).toBeGreaterThan(build + 2 * (start + apply + definitions + APPLICATION_END / 60_000));
+    expect(ofDefinitions).toBeGreaterThan(definitions);
+    expect(ofDemo).toBeGreaterThan(demo);
+  });
+
+  it("gives the sessions on the cluster of the definitions one and a half times the 1283 seconds that they took in the full run of the evening of 2026-12-27 (P2; SPEC-0014, 'Notes and deviations')", () => {
+    const command = readFileSync(join(root, "e2e/scripts/pre-review.mts"), "utf8");
+    const minutes = Number(/^const SESSION_LIMITS: .* definitions: (\d+) \* 60 \* 1000,/m.exec(command)?.[1]);
+
+    expect(minutes * 60).toBeGreaterThanOrEqual(1.5 * 1283);
+  });
+
   it("runs only when it is dispatched, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
     expect(preReviewWorkflowProblems(workflow)).toEqual([]);
   });
@@ -8333,8 +8365,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       "the walks of the cluster of the definitions on another runner",
       (text: string) =>
         text.replace(
-          "    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 100",
-          "    runs-on: ubuntu-24.04\n    timeout-minutes: 100",
+          "    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 115",
+          "    runs-on: ubuntu-24.04\n    timeout-minutes: 115",
         ),
       /the job walk-definitions runs on ubuntu-24\.04$/,
     ],

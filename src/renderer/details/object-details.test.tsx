@@ -233,6 +233,10 @@ describe("the details of a node (P17)", () => {
         const sections = [...screen.getByTestId("capi-node-details").children].map((section) =>
           section.getAttribute("data-testid"),
         );
+        const bootstrap =
+          node.form === "object" &&
+          node.group === "bootstrap.cluster.x-k8s.io" &&
+          ["KubeadmConfig", "KubeadmConfigTemplate"].includes(node.kind);
         // The node of a Machine shows, after its metadata and its place, the sections that every view of a Machine
         // shares, each left out when it has nothing to show, and no section Place of the Machine (SPEC-0008, P1).
         const shared =
@@ -422,7 +426,11 @@ describe("the details of a node (P17)", () => {
                   // The node of an IPAddressClaim and that of an IPAddress the sections Pool and Address, in the place
                   // of the facts of those kinds (SPEC-0015, P7).
                   ...(details.ipam === undefined ? [] : ["capi-node-section-pool", "capi-node-section-address"]),
+                  // That of a KubeadmConfig whether its data Secret was made, and it and its template the summary of
+                  // their configuration, after the facts of the template (SPEC-0014, P10, P11).
+                  ...(bootstrap && node.kind === "KubeadmConfig" ? ["capi-node-section-bootstrap-data"] : []),
                   ...(details.facts.length === 0 ? [] : ["capi-node-section-facts"]),
+                  ...(bootstrap ? ["capi-node-section-kubeadm-configuration"] : []),
                 ]
               : [
                   "capi-details-section-status",
@@ -990,6 +998,133 @@ describe("the details of a node (P17)", () => {
     expect(failed()).toBe(false);
     expect(screen.getByTestId("capi-node-section-place")).toBeDefined();
   });
+});
+
+// The nodes of `bootstrap-content`, whose configurations and whose messages hold a marked text at every place that takes
+// one (SPEC-0014, "Safety", 3; P10 to P12).
+describe("the nodes of the bootstrap kinds (SPEC-0014, P10 to P12)", () => {
+  const CONTENT = "freelens-capi-bootstrap-content";
+  const CONFIG = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${CONTENT}-md-0-x6v2r-q8wzt`;
+  const TEMPLATE = "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/bootstrap-content-worker";
+  const REST = "Failed to prepare spec.files: (the rest is not shown: it can quote a file)";
+  const DATA = "capi-node-section-bootstrap-data";
+  const CONFIGURATION = "capi-node-section-kubeadm-configuration";
+  const sectionsShown = () =>
+    [...screen.getByTestId("capi-node-details").children].map((section) => section.getAttribute("data-testid"));
+
+  it("show Bootstrap data after the Status of a KubeadmConfig, its configuration before its conditions, and its events last", () => {
+    rendered(detailsOf(stateView("bootstrap-content"), CONFIG));
+
+    expect(sectionsShown()).toEqual([
+      "capi-node-section-metadata",
+      "capi-node-section-place",
+      "capi-node-section-status",
+      DATA,
+      CONFIGURATION,
+      "capi-details-section-conditions",
+      "capi-details-section-events",
+    ]);
+  });
+
+  it("show the configuration of a KubeadmConfigTemplate after that it has no status and who names it, and no Bootstrap data", () => {
+    rendered(detailsOf(stateView("bootstrap-content"), TEMPLATE));
+
+    expect(sectionsShown()).toEqual([
+      "capi-node-section-metadata",
+      "capi-node-section-place",
+      "capi-node-section-status",
+      "capi-node-section-facts",
+      CONFIGURATION,
+      "capi-details-section-events",
+    ]);
+    expect(rowNamed("Status").querySelector(".value")?.textContent).toBe("Its kind has no status.");
+    expect(rowNamed("Named by")).toBeDefined();
+  });
+
+  it.each([
+    [CONFIG, REST],
+    [`bootstrap.cluster.x-k8s.io/KubeadmConfig/${CONTENT}-mp-0`, REST],
+    [`bootstrap.cluster.x-k8s.io/KubeadmConfig/${CONTENT}-control-plane-n4k7d`, "Enabled, 1 server"],
+    [`bootstrap.cluster.x-k8s.io/KubeadmConfig/${CONTENT}-worker-1`, "Disabled, 1 server"],
+    [TEMPLATE, "Additional configuration set, Strict: Yes"],
+    [`cluster.x-k8s.io/Machine/${CONTENT}-md-0-x6v2r-q8wzt`, REST],
+    [`cluster.x-k8s.io/MachineSet/${CONTENT}-md-0-x6v2r`, REST],
+    [`cluster.x-k8s.io/MachinePool/${CONTENT}-mp-0`, "(not shown: it can quote a file)"],
+  ])("hold no marked text in the page, tooltips included, and say %s", (id, words) => {
+    const view = stateView("bootstrap-content");
+    const node = view.tree.nodes.get(id);
+
+    rendered(detailsOf(view, id), view);
+    expect(JSON.stringify(node?.form === "object" ? node.object : undefined)).toContain("never-shown-");
+    expect(document.body.textContent).toContain(words);
+    expect(document.documentElement.outerHTML).not.toContain("never-shown-");
+  });
+
+  it("hold no marked text in any other node of that tree", () => {
+    const view = stateView("bootstrap-content");
+    let count = 0;
+
+    for (const node of view.tree.nodes.values()) {
+      if (node.form !== "object" && node.form !== "reference") continue;
+
+      const { unmount } = rendered(detailsOf(view, node.id), view);
+
+      expect(document.documentElement.outerHTML, node.id).not.toContain("never-shown-");
+      unmount();
+      count++;
+    }
+    expect(count).toBeGreaterThan(10);
+  });
+
+  // Each section reads what makes it throw inside its own boundary, so the other one stays, and is drawn again with a new
+  // version of the object.
+  it.each([
+    [DATA, CONFIGURATION],
+    [CONFIGURATION, DATA],
+  ])(
+    "keep the other sections when %s throws, and draw it again once the object has a new resourceVersion",
+    (failing, other) => {
+      const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode: vi.fn() };
+      const shown = (details: NodeDetails) => <ObjectDetails details={details} links={links} openNode={vi.fn()} />;
+      const read = detailsOf(stateView("bootstrap-content"), CONFIG);
+      const at = (resourceVersion: string): NodeDetails => {
+        const node = read.node as ObjectNode;
+        const object = { ...node.object, metadata: { ...(node.object.metadata as { name: string }), resourceVersion } };
+
+        return { ...read, node: { ...node, object } };
+      };
+      const throwing = <T extends object>(value: T, member: string): T =>
+        Object.defineProperty({ ...value }, member, {
+          get: () => {
+            throw new TypeError("the section failed");
+          },
+        });
+      const { bootstrapData, kubeadmConfiguration } = read;
+
+      if (bootstrapData === undefined || kubeadmConfiguration === undefined)
+        throw new Error("no sections to make throw");
+
+      const broken =
+        failing === DATA
+          ? { ...at("1"), bootstrapData: throwing(bootstrapData, "created") }
+          : { ...at("1"), kubeadmConfiguration: [throwing(kubeadmConfiguration[0], "label")] };
+
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      const { rerender } = render(shown(broken));
+
+      expect(screen.getByText("TypeError: the section failed")).toBeDefined();
+      expect(screen.queryByTestId(failing)).toBeNull();
+      for (const section of [other, "capi-node-section-status", "capi-details-section-conditions"]) {
+        expect(screen.getByTestId(section)).toBeDefined();
+      }
+      rerender(shown(at("1")));
+      expect(screen.queryByTestId(failing)).toBeNull();
+      rerender(shown(at("2")));
+      expect(screen.queryByText("TypeError: the section failed")).toBeNull();
+      expect(screen.getByTestId(failing)).toBeDefined();
+    },
+  );
 });
 
 describe("the events of a node (SPEC-0017, P1)", () => {

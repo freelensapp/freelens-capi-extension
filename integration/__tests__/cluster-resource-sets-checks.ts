@@ -682,7 +682,8 @@ export function setTablesProblems(read: ReadSetTables, expected: ExpectedCluster
 
 /**
  * What a text of the page or of the details holds of what no view shows ("Safety"): the message of a deprecated condition,
- * which each object of the session marks, and the hash of an entry of a binding.
+ * which each object of the session marks, a text of a kubeadm configuration or of its errors, which `bootstrap-content`
+ * marks, and the hash of an entry of a binding.
  */
 export function neverShownProblems(what: string, text: string): string[] {
   return [...new Set(text.match(/never-shown-[a-z-]+|sha256:[0-9a-f]+/g) ?? [])].map(

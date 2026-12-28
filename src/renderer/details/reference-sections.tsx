@@ -8,7 +8,8 @@
 // the kinds with no whole details takes too; the Cluster of the section Place; the object of a reference; the sections
 // Bootstrap and Infrastructure of a Machine and of a MachinePool, over the functions of
 // `src/common/views/reference-sections.ts`, with the object of each reference, what the cluster answered where the view
-// did not read it, and the flags of `status.initialization`; the copy control and the disclosure button of a row; an age; the
+// did not read it, and the flags of `status.initialization`; the copy control and the disclosure button of a row; an age, and a
+// failure that a deprecated condition reports with its age; the
 // box of a nested table, which the tables of a ClusterClass stand in too; and the clock of a view of one object, with
 // the instant at which it keeps what it showed of an object that is not there any more.
 //
@@ -21,7 +22,7 @@ import { Common, Renderer } from "@freelensapp/extensions";
 import { createContext, useEffect, useId, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
-import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
+import { FAILURE_REPORTED, MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
 import { Duration, Instant } from "../components/marks";
 import styles from "./cluster-details.module.scss";
@@ -31,6 +32,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import type { KubeObjectData } from "../../common/status/index";
 import type { Time } from "../../common/views/cluster-cells";
+import type { DeprecatedFailure } from "../../common/views/deprecated-failure";
 import type {
   ClusterPlace,
   NodeReferenceView,
@@ -177,6 +179,24 @@ export function Age({ since, testId }: { since: Time; testId?: string }): ReactE
     <WithTooltip tooltip={<Instant since={since} />} expandable={false} data-testid={testId}>
       <Duration since={since} />
     </WithTooltip>
+  );
+}
+
+// The words of a failure that a deprecated condition reports, and how long ago it was reported, when that is known
+// (SPEC-0014, P6, P11).
+export function ReportedFailure({ failure }: { failure: Pick<DeprecatedFailure, "words" | "since"> }): ReactElement {
+  const { words, since } = failure;
+
+  return (
+    <>
+      <div>{words}</div>
+      {since === undefined ? null : (
+        <div>
+          {`${FAILURE_REPORTED} `}
+          <Age since={since} />
+        </div>
+      )}
+    </>
   );
 }
 

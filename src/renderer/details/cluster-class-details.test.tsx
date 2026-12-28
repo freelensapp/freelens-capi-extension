@@ -82,6 +82,9 @@ const FORBIDDEN: ReadFailure = { refused: true, message: 'forbidden: User "reade
 type Writable = Record<string, any>;
 type Change = (clusterClass: Writable, objects: Writable[]) => void;
 
+// What a KubeadmConfigTemplate says in the place of a link (SPEC-0014, P9).
+const NO_VIEW_OF_ITS_OWN =
+  "It has no view of its own: the tree of a Cluster shows the templates that the parts of that Cluster name.";
 const T = "capi-class-details";
 const VIEW = "capi-cluster-class-details-view";
 const SECTIONS = {
@@ -759,7 +762,7 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     expect(host.stores.has(apiBase)).toBe(false);
   });
 
-  it("are text, never a link, for a KubeadmConfigTemplate, with the words that it has no view yet, a line of its tooltip as the session reads it", async () => {
+  it("are text, never a link, for a KubeadmConfigTemplate, with the words that it has no view of its own, a line of its tooltip as the session reads it", async () => {
     page();
 
     const bootstrap = screen.getAllByTestId(`${T}-worker-bootstrap`)[0];
@@ -770,7 +773,7 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
 
     expect(await linesOfTooltip(locatorOf(tooltip))).toEqual([
       "bootstrap.cluster.x-k8s.io/v1beta2",
-      "This kind has no view yet.",
+      NO_VIEW_OF_ITS_OWN,
     ]);
   });
 
@@ -839,7 +842,7 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     const { unmount } = inTree();
 
     expect(targetsOf(section("workers"))).toEqual([]);
-    expect(tooltipsOf(screen.getAllByTestId(`${T}-worker-bootstrap`)[0])).toContain("This kind has no view yet.");
+    expect(tooltipsOf(screen.getAllByTestId(`${T}-worker-bootstrap`)[0])).toContain(NO_VIEW_OF_ITS_OWN);
     expect(tooltipsOf(screen.getByTestId(`${T}-infrastructure-template`))).toContain(
       "This template is no node of this tree. It opens from the details of the class on its page.",
     );

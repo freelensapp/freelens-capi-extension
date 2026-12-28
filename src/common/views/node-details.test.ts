@@ -399,6 +399,72 @@ describe("the metadata of a node (P5, P20)", () => {
     ]);
   });
 
+  // The sections of the two bootstrap kinds (SPEC-0014, P10, P11); what they hold is the case of `bootstrap-details.test.ts`.
+  it("give the bootstrap data and the kubeadm configuration of a KubeadmConfig, the second alone of its template, and neither of any other node (SPEC-0014, P10, P11)", () => {
+    const tree = stateView("bootstrap-content");
+    const given = [...tree.tree.nodes.values()].flatMap((node) => {
+      if (node.form !== "object" && node.form !== "reference") return [];
+
+      const { bootstrapData, kubeadmConfiguration } = detailsOf(tree, node.id);
+
+      return bootstrapData === undefined && kubeadmConfiguration === undefined
+        ? []
+        : [`${node.kind}: ${bootstrapData?.created}, ${kubeadmConfiguration?.[0].text}`];
+    });
+
+    expect(given.sort()).toEqual([
+      "KubeadmConfig: No, cloud-config (default)",
+      "KubeadmConfig: No, cloud-config (default)",
+      "KubeadmConfig: No, ignition",
+      "KubeadmConfig: Yes, cloud-config",
+      "KubeadmConfigTemplate: undefined, ignition",
+    ]);
+  });
+
+  it("say why the bootstrap data were not made from the notes of the status, and nothing before the status is there (SPEC-0014, P11)", () => {
+    const tree = stateView("bootstrap-content");
+    const id = "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-bootstrap-content-worker-1";
+    const node = tree.tree.nodes.get(id) as ObjectNode;
+    const pending = nodeDetailsOf(tree.tree, node, { status: undefined, conditions: undefined });
+
+    expect(detailsOf(tree, id).bootstrapData?.why?.words).toBe(
+      "The certificates of the Cluster could not be read or made",
+    );
+    expect(pending.bootstrapData).toBeUndefined();
+    expect(pending.kubeadmConfiguration).toBeDefined();
+  });
+
+  it("give neither section of a KubeadmConfig that the tree could not read, whose details say why (SPEC-0014, P10, P11)", () => {
+    const id = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`;
+    const tree = viewOf(
+      setOf("healthy").filter((object) => !(object.kind === "KubeadmConfig" && object.metadata.name === WORKER)),
+      HEALTHY,
+    );
+    const details = detailsOf(tree, id);
+
+    expect(details.unread).toBeDefined();
+    expect(details).not.toHaveProperty("bootstrapData");
+    expect(details).not.toHaveProperty("kubeadmConfiguration");
+  });
+
+  // The pool mirrors the error of its KubeadmConfig in its deprecated conditions alone (SPEC-0014, fact 17).
+  it("show in the place of the error of a file the words of P12, in the deprecated conditions of the MachinePool that mirrors it", () => {
+    const { machinePool } = detailsOf(
+      stateView("bootstrap-content"),
+      "cluster.x-k8s.io/MachinePool/freelens-capi-bootstrap-content-mp-0",
+    );
+
+    if (machinePool === undefined) throw new Error("no MachinePool in the details of its node");
+
+    const section = machinePoolStatusSection(machinePool.row, machineKindOf(machinePool.infrastructure));
+    const shown = JSON.stringify(section);
+
+    expect(JSON.stringify(machinePool.row.pool.status)).toContain("never-shown-");
+    expect(shown).toContain("BootstrapReady");
+    expect(shown).toContain("(not shown: it can quote a file)");
+    expect(shown).not.toContain("never-shown-");
+  });
+
   it("give the annotations of the kinds of P20 in a row of their own, the one that kubectl apply writes left out and its presence said", () => {
     const objects = setOf("healthy");
     const config = named(objects, "KubeadmConfig", WORKER);

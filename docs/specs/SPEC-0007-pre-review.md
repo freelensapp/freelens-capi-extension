@@ -5245,6 +5245,16 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   them. So the end of each is at least 1.25 times what the entries up to it take at the slowest rate, and no longer 1.3.
   Those of the demo, twenty-three with 68 entries, share 1360 seconds, no longer 1280, by the rule of one and a half
   times (SPEC-0014, "Notes and deviations").
+- Amended by SPEC-0014, in its fourth pull request, for the catalog, P2 and F7: the walk on the cluster of the
+  definitions gains four entries of the place `node-details`, the nodes of the three KubeadmConfigs of the Machines of
+  `bootstrap-content` and of its KubeadmConfigTemplate in the tree, 233 entries in all, in the same twenty-two places
+  and the same 1165 seconds. The end of a place is rounded to the nearest second, no longer down, so that each is still
+  at least 1.25 times what the entries up to it take. The entry of a KubeadmConfig, on both clusters, waits for the
+  sections Bootstrap data and Kubeadm configuration too, and that of a template for the second. The sessions of a walk
+  on that cluster have 40 minutes, no longer 25: they took 1283 seconds in the full run of the evening of 2026-12-27,
+  and one and a half times that is 1925. So the step of such a walk has 45 minutes in the workflow of the pass, no
+  longer 30, that of the first form 140, no longer 110, above the 137 that its limits add up to, and their jobs 115 and
+  180 (SPEC-0014, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

@@ -645,7 +645,12 @@ kubeconfig actions, which hand it only to the user who asked.
   finalizer and never turns off a check of a webhook.
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
-  or the content of a file are never shown and never logged.
+  or the content of a file are never shown and never logged. What the tree says
+  of the kubeadm configuration of a KubeadmConfig or of its template, numbers
+  and words of a closed set, comes from one function, `kubeadmConfigSummaryOf`
+  of `src/common/views/kubeadm-config-summary.ts` (SPEC-0014, P10), and a
+  message that can quote it is cut by one other, `shownMessage` of
+  `src/common/status/shown-message.ts` (P12).
 - **Feature gates.** They are not read. The views follow the objects that
   exist.
 - **Namespaces.** A view of one Cluster loads its objects in the namespace

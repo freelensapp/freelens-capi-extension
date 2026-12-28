@@ -1316,8 +1316,8 @@ link to the details of the host (SPEC-0001, A7; SPEC-0005, P5): its link opens
 its node in the tree of its Cluster, where the tree places the templates that a
 MachineDeployment and a MachineSet name (SPEC-0005, P7), by an address that
 takes the Cluster, and the group, the kind and the name of the node,
-`<group>/<Kind>/<name>` (SPEC-0005, P2), until SPEC-0014
-gives the kind a view. While the view does not know the Cluster of the object,
+`<group>/<Kind>/<name>` (SPEC-0005, P2); SPEC-0014 gives the kind no page
+(SPEC-0014, P9). While the view does not know the Cluster of the object,
 the reference is text, with "It opens in the tree of its Cluster, which the
 view does not know." and the words of the Cluster of the section Place, with
 the message of each answer and the permission after a refusal, and the
@@ -1329,9 +1329,9 @@ This spec
 proposes the rule for the template, following the rule that the maintainer
 decided on 2026-12-08 for the bootstrap object of a Machine or of a
 MachinePool: a KubeadmConfig opens its node in the tree of its Cluster from
-every view, and never the details of the host, until SPEC-0014 gives the kind
-a page of its own, since those details hold its edit, its delete and its whole
-content, the join tokens among it (SPEC-0005, P5; SPEC-0001, A7, R3.36). In
+every view, and never the details of the host, since those details hold its
+edit, its delete and its whole content, the join tokens among it (SPEC-0005, P5;
+SPEC-0001, A7, R3.36), and SPEC-0014 gives the kind no page (SPEC-0014, P9). In
 the tree, both are links to their rows, as today (SPEC-0005, P17). A link opens
 something only when the view read its target (SPEC-0004, P18), with the one
 exception of P12.
@@ -1380,7 +1380,8 @@ SPEC-0001, A7, R3.36). The link needs no definition of the kind either, so a
 refusal of the definitions leaves it a link. It departs from SPEC-0004, P18,
 which shows a link only when the view read its target, for this one kind of
 this spec, as that decision does for the KubeadmConfig, and DESIGN.md records
-it; SPEC-0014 gives the kind its view and its own rule.
+it; SPEC-0014 gives the kind no page (SPEC-0014, P9), and leaves the rule as it
+is.
 
 The definition of the kind of a template of a provider is read as SPEC-0004, P3
 reads it, for the version of its store and of its link.
@@ -2249,8 +2250,8 @@ reference (SPEC-0003, "What it takes and returns").
 
 Decided by the maintainer on 2026-12-08: a KubeadmConfig, the bootstrap object
 of a Machine or of a MachinePool, opens its node in the tree of its Cluster from
-every view, and never the details of the host, until SPEC-0014 gives the kind a
-page of its own; the page of the Machines and the details of a Machine no
+every view, and never the details of the host, and SPEC-0014 gives the kind no
+page (SPEC-0014, P9); the page of the Machines and the details of a Machine no
 longer list the KubeadmConfigs, and the link is shown with no read of its
 target. The details of the host of a KubeadmConfig hold its edit, its delete and
 its whole content, the join tokens among it, and the list of the kind returns
@@ -2270,9 +2271,9 @@ SPEC-0008 as it stands on `main` before its approval.
 Departures from the kit: one, of P12, a link whose target the view did not read
 (kit, `docs/design.md`, "Details"), for a KubeadmConfigTemplate alone among the
 kinds of this spec, proposed by this spec following the decision of the
-maintainer of 2026-12-08 on the KubeadmConfig, until SPEC-0014. From
-AGENTS.md: the `KubeApi` and `KubeObjectStore` subclasses of a model are never
-instantiated there, and the
+maintainer of 2026-12-08 on the KubeadmConfig, which stays, since SPEC-0014
+gives the kind no page (SPEC-0014, P9). From AGENTS.md: the `KubeApi` and
+`KubeObjectStore` subclasses of a model are never instantiated there, and the
 stores of P13, as those of SPEC-0004, P31 and of SPEC-0008, P7, instantiate the
 `KubeObjectStore` of the model with the API that the host registered, under the
 same rules.
@@ -3649,3 +3650,9 @@ row, in the form of the table of P10, is this, and which the walk judges:
 The door is not one of the row "List" of P5: at zero it is a text, and not left
 out (SPEC-0014, P3). In the details of a ClusterResourceSet the name of a
 Cluster says `cluster`, and "tree" says `node`, two words of P10.
+
+Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+approved specs" says, for P11, P12 and these notes: the words "until SPEC-0014"
+go, since that spec gives the KubeadmConfigTemplate no page. The rules do not
+change, and the node to which its button leads says what its kubeadm
+configuration sets, and never its content (SPEC-0014, P10).

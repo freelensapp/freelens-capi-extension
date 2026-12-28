@@ -455,7 +455,9 @@ export const CLUSTER_CLASS_DETAIL_WORDS = {
   usedBy: "Used by",
   noClusterRead: "no Cluster read",
   gatesNote: "A Cluster with a list of its own does not take these.",
-  noViewYet: "This kind has no view yet.",
+  // A KubeadmConfigTemplate that a class names (SPEC-0014, P9).
+  noViewOfItsOwn:
+    "It has no view of its own: the tree of a Cluster shows the templates that the parts of that Cluster name.",
   noNodeOfTree: "This template is no node of this tree. It opens from the details of the class on its page.",
   noApi: (apiVersion: string) => `the host has no API for ${apiVersion}`,
   discovered: "Discovered",
@@ -1131,8 +1133,7 @@ export const ADD_ON_DETAIL_WORDS = {
   // Status: the issues counted, in the place of a line for each.
   issues: (resources: number, clusters: number) =>
     `${resources} ${resources === 1 ? "resource" : "resources"} missing or not applied in ${clusters} ${clusters === 1 ? "Cluster" : "Clusters"}`,
-  // The row Last failure, after its words of `LAST_FAILURE_WORDS` and before the age.
-  failureReported: "reported",
+  // The row Last failure, under its words of `LAST_FAILURE_WORDS` and its age.
   failureLogs: "The controller logs hold the error.",
   // Selection.
   selectorNotValid: "Selector not valid",
@@ -1189,6 +1190,10 @@ export const CLUSTER_ADD_ON_WORDS = {
   noneDeleting: "None",
 } as const;
 
+// Between the words of a failure that a deprecated condition reports, `LAST_FAILURE_WORDS` or `BOOTSTRAP_FAILURE_WORDS`,
+// and its age (SPEC-0014, P6, P11).
+export const FAILURE_REPORTED = "reported";
+
 // The last failure of a ClusterResourceSet, by the reason of its deprecated `ResourcesApplied` (SPEC-0014, P6, fact 8).
 // The status model gives the reasons of other kinds too, which have no words here.
 export const LAST_FAILURE_WORDS: Readonly<Partial<Record<DeprecatedReason, string>>> = {
@@ -1197,4 +1202,52 @@ export const LAST_FAILURE_WORDS: Readonly<Partial<Record<DeprecatedReason, strin
   WrongSecretType: "A Secret is not of the type addons.cluster.x-k8s.io/resource-set",
   RemoteClusterClientFailed: "A workload cluster could not be reached",
   ApplyFailed: "A resource could not be applied to a workload cluster",
+};
+
+// The words of the nodes of a KubeadmConfig and of a KubeadmConfigTemplate in the tree of a Cluster (SPEC-0014, P10, P11).
+export const BOOTSTRAP_WORDS = {
+  // Bootstrap data (P11).
+  data: "Bootstrap data",
+  created: "Data Secret created",
+  createdUnknown: "Its controller has written no status yet, or a value that this extension does not know.",
+  secret: "Data Secret",
+  secretNote: "The extension never reads it.",
+  // Kubeadm configuration (P10).
+  configuration: "Kubeadm configuration",
+  format: "Format",
+  verbosity: "Verbosity",
+  sections: "Kubeadm sections",
+  // Named so, since the check of Safety takes `files` and `users` for a read of the fields of R3.36.
+  filesRow: "Files",
+  usersRow: "Users",
+  commands: "Commands",
+  mounts: "Mounts",
+  diskSetup: "Disk setup",
+  ntp: "NTP",
+  ignitionRow: "Ignition",
+  counted: (total: number, fromSecret: number) =>
+    fromSecret === 0 ? `${total}` : `${total}, ${fromSecret} from a Secret`,
+  commandCounts: (boot: number, before: number, after: number) =>
+    `boot ${boot}, before kubeadm ${before}, after kubeadm ${after}`,
+  diskCounts: (partitions: number, filesystems: number) =>
+    `${partitions} ${partitions === 1 ? "partition" : "partitions"}, ${filesystems} ${filesystems === 1 ? "filesystem" : "filesystems"}`,
+  enabled: "Enabled",
+  disabled: "Disabled",
+  servers: (count: number) => `${count} ${count === 1 ? "server" : "servers"}`,
+  additionalConfiguration: "Additional configuration set",
+  strict: (strict: boolean) => `Strict: ${strict ? "Yes" : "No"}`,
+  content: "Content",
+  notShown: "not shown",
+  notShownNote:
+    "This extension never shows the content of a kubeadm configuration: it can hold files, passwords and tokens. The object is in the Custom Resources of Freelens, for who may read it.",
+} as const;
+
+// Why the bootstrap data of a KubeadmConfig were not made, by the reason of its deprecated conditions (SPEC-0014, P6,
+// fact 15). The status model gives the reasons of other kinds too, which have no words here.
+export const BOOTSTRAP_FAILURE_WORDS: Readonly<Partial<Record<DeprecatedReason, string>>> = {
+  WaitingForClusterInfrastructure: "Waiting for the infrastructure of the Cluster",
+  WaitingForControlPlaneAvailable: "Waiting for the control plane to be initialized",
+  DataSecretGenerationFailed: "The data could not be built from this configuration",
+  CertificatesGenerationFailed: "The certificates of the Cluster could not be read or made",
+  CertificatesCorrupted: "The certificates of the Cluster could not be read or made",
 };

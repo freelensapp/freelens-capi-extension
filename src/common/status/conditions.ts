@@ -89,13 +89,16 @@ const OPERATOR_KINDS: readonly string[] = [
   "RuntimeExtensionProvider",
 ];
 
-// What the messages of the conditions of an object are of, for `shownMessage`, where one can repeat an address: those of a
-// kind of the operator, and those of the ExtensionConfig of Cluster API, whose `Discovered` repeats the address that the
-// discovery called (SPEC-0014, P12; SPEC-0016, P7; SPEC-0015, P14, fact 9); undefined for one that shows them as written.
-// The kind is the one whose rules apply, undefined for a kind of the same name in another group.
-function messagesOf(kind: string | undefined): MessageSource | undefined {
-  if (OPERATOR_KINDS.includes(kind ?? "")) return { of: "operator" };
-  return kind === "ExtensionConfig" ? { of: "extension-config" } : undefined;
+// What the messages of a list of conditions are of, for `shownMessage`: a condition of each kind of source that it knows.
+type ConditionSource = Exclude<MessageSource["of"], "event">;
+
+// What the messages of the conditions of an object are of (SPEC-0014, P12): those of a kind of the operator and those of
+// the ExtensionConfig of Cluster API, whose `Discovered` repeats the address that the discovery called, can hold an
+// address (SPEC-0016, P7; SPEC-0015, P14, fact 9); those of any other object, whoever mirrors it, the error of a file. The
+// kind is the one whose rules apply, undefined for a kind of the same name in another group.
+function messagesOf(kind: string | undefined): ConditionSource {
+  if (OPERATOR_KINDS.includes(kind ?? "")) return "operator";
+  return kind === "ExtensionConfig" ? "extension-config" : "condition";
 }
 
 export interface WeightedCondition {
@@ -103,8 +106,9 @@ export interface WeightedCondition {
   // The status as written: `True`, `False`, `Unknown` or any other text, undefined when it is not text.
   readonly status: string | undefined;
   readonly reason: string | undefined;
-  // The message as written, but for the addresses that `shownMessage` cuts in those of the kinds of the operator and of an
-  // ExtensionConfig (SPEC-0014, P12), and its lines (SPEC-0003, P27).
+  // The message as written, but for what `shownMessage` cuts: the addresses in those of the kinds of the operator and of an
+  // ExtensionConfig, and the error of a file of a kubeadm configuration in that of any object (SPEC-0014, P12); and its
+  // lines (SPEC-0003, P27).
   readonly message: string | undefined;
   readonly parsedMessage: ConditionMessage;
   readonly lastTransitionTime: ParsedTime;
@@ -129,8 +133,8 @@ export interface WeighingRules {
   readonly gatesUnread?: boolean;
   // For a kind of the operator, whether its `status.installedVersion` is its `spec.version` (P14).
   readonly upgradeSettled: boolean;
-  // What the messages of the object are of, where one can repeat an address (SPEC-0014, P12); none are cut without it.
-  readonly messages?: MessageSource;
+  // What the messages of the list are of (SPEC-0014, P12), a condition of an object of no kind named above without it.
+  readonly messages?: ConditionSource;
 }
 
 export type ConditionsResult =
@@ -228,11 +232,11 @@ function readCondition(
   const status = textOf("status");
   const reason = textOf("reason");
   const written = textOf("message");
-  // The message of a condition of a kind of the operator can repeat an address of its `fetchConfig`, and that of an
-  // ExtensionConfig the address of its endpoint: it is cut here, before the parser, so that no view has the text as
-  // written (SPEC-0014, P12; SPEC-0016, P7; SPEC-0015, P14).
+  // The message of a condition can repeat a text that a user wrote, the error of a file of a kubeadm configuration or an
+  // address: it is cut here, before the parser, so that no view has the text as written (SPEC-0014, P12).
+  const of = rules.messages ?? "condition";
   const message =
-    written !== undefined && rules.messages !== undefined ? shownMessage(rules.messages, written) : written;
+    written === undefined ? undefined : shownMessage(of === "deprecated-condition" ? { of, reason } : { of }, written);
   const severity = textOf("severity");
   const observed = readCount(fields.observedGeneration);
   const observedGeneration = observed === UNREADABLE ? undefined : observed;

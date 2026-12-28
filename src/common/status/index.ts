@@ -22,7 +22,8 @@
 //
 // Beside them, `readyFieldsOf` and `readContractReady` read the field of a contract that says that an object of a
 // provider is ready (P17), for the view that shows it as a fact of the object, and `checksOf` reads what a health check
-// looks for (SPEC-0013, F4, F14), for the view of a ClusterClass, whose parts have the same checks.
+// looks for (SPEC-0013, F4, F14), for the view of a ClusterClass, whose parts have the same checks. And
+// `deprecatedConditionsOf` reads the deprecated conditions of an object, for the views that show one of them.
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { activitiesOf } from "./activity";
@@ -67,6 +68,7 @@ import type { KubeObjectData, StatusContext } from "./types";
 
 export { appliedToClustersOf } from "./add-ons";
 export { readContractReady, readyFieldsOf } from "./contract";
+export { deprecatedConditionsOf } from "./health";
 export { checksOf, triggerOf } from "./health-checks";
 export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
 export { CONTROL_PLANE_LABEL } from "./machines";

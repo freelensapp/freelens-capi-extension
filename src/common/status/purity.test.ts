@@ -90,6 +90,9 @@ const SECRET_FIELD = new RegExp(
     `["'\`](?:${SECRET_NAMES})["'\`]`,
   ].join("|"),
 );
+// The words under which the bootstrap provider writes the error of a file, which `shown-message.ts` looks for in a message
+// to cut it, and which hold the path of a field that nothing there reads (SPEC-0014, P12).
+const FILE_WORDS = '"Failed to prepare spec.files:"';
 
 describe("the purity of the model", () => {
   const all = modules();
@@ -116,7 +119,12 @@ describe("the purity of the model", () => {
   });
 
   it("finds no field of R3.36", () => {
-    expect(all.filter((module) => SECRET_FIELD.test(module.source)).map((module) => module.name)).toEqual([]);
+    expect(
+      all.filter((module) => SECRET_FIELD.test(module.source.replace(FILE_WORDS, '""'))).map((module) => module.name),
+    ).toEqual([]);
+    expect(all.filter((module) => module.source.includes(FILE_WORDS)).map((module) => module.name)).toEqual([
+      join("status", "shown-message.ts"),
+    ]);
   });
 });
 

@@ -388,8 +388,9 @@ variable (SPEC-0006, P4, P16).
 - The words of the project are shown as it writes them, never humanized or
   reworded: kinds, names, condition types, reasons, messages, phases and the
   items of an annotation. A message keeps its lines, nested as the parser of
-  SPEC-0003 gives them (SPEC-0003, P27). The messages of the events of two
-  reasons are the exception: they are not shown ("What the details never show").
+  SPEC-0003 gives them (SPEC-0003, P27). A message that can repeat a text that a
+  user wrote is the exception: that of an event of two reasons is not shown, and
+  that of a condition is cut ("What the details never show").
 - A missing value is N/A, with a tooltip that says why when the reason is
   known: not written yet, no managed topology, not set by the topology, a kind
   that keeps no replicas, a kind that has no status, an object that the view
@@ -1436,6 +1437,34 @@ variable (SPEC-0006, P4, P16).
   has no count at all, and the section Clusters says "counted in this tree
   alone: the page Cluster Resource Sets shows every Cluster" (SPEC-0014, "The
   details of a ClusterResourceSet", P5, P8).
+- The node of a KubeadmConfig, in the tree of a Cluster, has in its details the
+  section Bootstrap data, after Status. "Data Secret created" is Yes, No or
+  Unknown as any yes or no (below): No while the project has not written the
+  flag as true on an object that has a status, and Unknown with "Its controller
+  has written no status yet, or a value that this extension does not know."
+  otherwise. Unless it is Yes, the step that failed or that it waits for stands
+  under it, by the reason of a deprecated condition, whose message no view shows
+  whole: "Waiting for the infrastructure of the Cluster", "Waiting for the
+  control plane to be initialized", "The data could not be built from this
+  configuration" or "The certificates of the Cluster could not be read or made",
+  then "reported <age>". Another reason gives no line. "Data Secret" is the name
+  of the Secret, text, with the tooltip "The extension never reads it.", and is
+  left out while it is unset (SPEC-0014, P6, P11).
+- The nodes of a KubeadmConfig and of a KubeadmConfigTemplate have the section
+  "Kubeadm configuration", after the facts of their kind and before the
+  conditions. It counts, and quotes nothing: Format, "cloud-config", "ignition",
+  "another value" for any other word, or "cloud-config (default)" when it is
+  unset; Verbosity; "Kubeadm sections", those of "cluster", "init" and "join"
+  that are set; Files and Users, the number of each and how many take their
+  content or their password from a Secret, as "3, 1 from a Secret"; Commands, as
+  "boot 0, before kubeadm 2, after kubeadm 1"; Mounts; "Disk setup", as "1
+  partition, 2 filesystems"; NTP, "Enabled" or "Disabled" and the number of its
+  servers, as "2 servers"; and Ignition, "Additional configuration set" and
+  "Strict: Yes" or "Strict: No". A row whose member is unset or empty is left
+  out, but Format. The last row always shows: Content, "not shown", with "This
+  extension never shows the content of a kubeadm configuration: it can hold
+  files, passwords and tokens. The object is in the Custom Resources of
+  Freelens, for who may read it." (SPEC-0014, P10).
 - The list of the providers shows of each its manifest label as the Name, its
   Version, its Namespace, what records it, under "Recorded by", the number of
   the Clusters that it serves, its Controller, then Activity, Condition and
@@ -2248,10 +2277,12 @@ variable (SPEC-0006, P4, P16).
   labelled "Open KubeadmControlPlaneTemplate <name>": no view lists the kind, so
   the button departs from the rule of a link to an object that the view read, as
   the one to a class does, and the details say when the template is not there or
-  could not be read. A KubeadmConfigTemplate is text there, and in the tree the
-  two are text, but for one that the tree holds. Neither ever opens the details
-  of the host (SPEC-0012, P8, "Notes and deviations"). The parameter `details`
-  of the page of the control planes, `control-planes`, names the kind too,
+  could not be read. A KubeadmConfigTemplate is text there, with "It has no view
+  of its own: the tree of a Cluster shows the templates that the parts of that
+  Cluster name." (SPEC-0014, P9), and in the tree the two are text, but for one
+  that the tree holds. Neither ever opens the details of the host (SPEC-0012,
+  P8, "Notes and deviations"). The parameter `details` of the page of the
+  control planes, `control-planes`, names the kind too,
   `<group>/<Kind>/<namespace>/<name>`, since the rows of the page are of several
   kinds, and two of them in one namespace can share a name (SPEC-0011, P7). Its
   details are, for a control plane of any provider, the metadata of the host,
@@ -2528,11 +2559,11 @@ variable (SPEC-0006, P4, P16).
   stays the namespace badge
   (SPEC-0004, P32). A KubeadmConfig, the bootstrap object of a Machine or of a
   MachinePool, opens its node in the tree of its Cluster from every view, and
-  never the details of the host, until SPEC-0014 gives the kind a page of its
-  own, as the maintainer decided on 2026-12-08: those details hold its edit, its
-  delete and its whole content, the join tokens among it, and the list of the
-  kind returns them in clear, so the tree, which has listed the kind since M1,
-  is the one view that lists it (SPEC-0005, P5, P6; SPEC-0001, A7, R3.36). A
+  never the details of the host, as the maintainer decided on 2026-12-08;
+  SPEC-0014 gives the kind no page (SPEC-0014, P9). Those details hold its edit,
+  its delete and its whole content, the join tokens among it, and the list of
+  the kind returns them in clear, so the tree, which has listed the kind since
+  M1, is the one view that lists it (SPEC-0005, P5, P6; SPEC-0001, A7, R3.36). A
   Cluster that names a KubeadmConfig as its control plane or as its
   infrastructure cluster, which Cluster API never writes, makes no view list
   the kind: the row says "Not read." with why, decided while implementing
@@ -3125,6 +3156,19 @@ kubeadm configuration.". The details of the host, which the extension cannot
 change, still show them. The managed fields of every other kind are those of the
 host (SPEC-0011, "Notes and deviations").
 
+The kubeadm configuration of a KubeadmConfig and that of a KubeadmConfigTemplate
+show, at their nodes in the tree of a Cluster alone, as a summary that the
+maintainer decided on 2026-12-25: numbers, booleans and words of a closed set
+("Words"). No other text of it shows, neither the path of a file, nor the name
+of a user, nor the name or the key of a Secret, and nothing inside its three
+kubeadm sections shows; the row Content says that it is not shown, and why. One
+function, `kubeadmConfigSummaryOf` of
+`src/common/views/kubeadm-config-summary.ts`, reads the spec of the two kinds,
+and no other module of a view does: the check of Safety fails on any other that
+names `files`, `users`, a list of commands, `ignition` or one of the three
+kubeadm sections, and on that module when it names one of the members that hold
+a text of theirs (SPEC-0014, P10, "Safety").
+
 The details of a Cluster show the names of its variables, those that a part of
 its topology overrides among them, and those of a ClusterClass the names of its
 variables and of its patches, those that its status holds among them, never
@@ -3167,6 +3211,29 @@ shown whole, as the maintainer decided on 2026-12-25, in that section alone,
 never in a tooltip or in a log. One function holds the cut, `shownMessage` of
 `src/common/status/shown-message.ts`, which `src/common/views/events.ts` calls
 where it reads the message of an event (SPEC-0014, P12; SPEC-0017, P4).
+
+The message of a condition can repeat the error of a file of a kubeadm
+configuration, which holds the path of the file or the name and the key of its
+Secret, and can quote a word of its content. So a line of any condition that
+holds "Failed to prepare spec.files:" shows up to that colon, then "(the rest is
+not shown: it can quote a file)", the lines after it that belong to the same
+error go, and the other lines of the message stay. A deprecated condition with
+the reason `DataSecretGenerationFailed` holds that error alone, and "(not shown:
+it can quote a file)" stands in the place of its whole message. The
+KubeadmConfig, the Machine or the MachinePool that mirrors it and what sums up
+that Machine then say at most that a file could not be prepared, as the
+maintainer decided on 2026-12-25. `shownMessage` makes these two cuts as well,
+and the status model calls it where it reads a condition, of any object and
+before anything is made of the message, so that no view and no search has the
+rest (SPEC-0014, P12).
+
+These two cuts are the only ones that a condition has for a kubeadm
+configuration. The `TopologyReconciled` of a Cluster can repeat the refusal of a
+KubeadmConfigTemplate, or of another object of the kubeadm kinds, that the
+patches of its class made not valid, with a whole entry of `files` or of `users`
+in it, and what sums that condition up can repeat it too: the views show that
+message as written, since no row of P12 names it and a new one is for the
+maintainer to decide (SPEC-0014, "Notes and deviations").
 
 The message of a condition of a kind of the Cluster API Operator shows each
 address in it, from its scheme to the quote that closes it or to the next space,
@@ -3272,8 +3339,8 @@ day (SPEC-0016, P10).
 | One entry for each resource ("Navigation")                                                                                                                                                       | One entry and one page for the IPAddressClaims and the IPAddresses: the address of a claim is in its row, and those with no claim are in a notice over the list                                                                                                                                  | A claim and its address are a request and its answer, so one row answers who holds an address and who waits for one; the IPAddress, with no page, stays in the Custom Resources tree of the host                                                                                                                                                                   | SPEC-0015, P1                                |
 | A list stays live through the subscription of the layout of the host, not a reader of the extension's own ("Lists"); one entry for each resource ("Navigation")                                  | The list of the providers is the `Table` of the host with a header of its own, fed by the read of the providers and by two stores of the page, and its entry stands for no kind                                                                                                                  | A row is a provider, which the definitions, the inventory, the objects of the operator or the Deployments name, and no object of a store that the layout could show; the notices of the page say every refusal and failure of its reads                                                                                                                            | SPEC-0016, P12, P13                          |
 | Restricted names what the user cannot read and the permission that it takes, and every page handles it ("States that are not the happy one")                                                     | A refusal of the read of the controllers of the providers, and what that read did not cover, is said in the part of the providers of the overview, over the table of the page of the providers, and in the details of a Cluster and of a node, and by no notice over another list or over a tree | It takes no row and changes no cell; it is the standing state of a user whose rights stop at some namespaces, whom a notice on every page would teach to pass over notices; and the same lack of knowledge had no notice before (SPEC-0004, P2)                                                                                                                    | SPEC-0006, P20                               |
-| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfig that a Machine or a MachinePool names is a button that opens its node in the tree of their Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                            | The list of the kind returns join tokens in clear, and the details of the host hold its edit, its delete and its whole content: the tree is the one view that lists it, as the maintainer decided on 2026-12-08, until SPEC-0014 gives the kind a page of its own                                                                                                  | SPEC-0010, P11                               |
-| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfigTemplate that a MachineDeployment names is a button that opens its node in the tree of its Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                             | The list of the kind returns, in clear, the content of the files that the spec of each holds, and a page would list it over every namespace of the filter to draw one link: the tree, which reads it in the namespace of one Cluster, is the one view that lists it, until SPEC-0014 gives the kind a view                                                         | SPEC-0009, P12                               |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfig that a Machine or a MachinePool names is a button that opens its node in the tree of their Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                            | The list of the kind returns join tokens in clear, and the details of the host hold its edit, its delete and its whole content: the tree is the one view that lists it, as the maintainer decided on 2026-12-08; SPEC-0014 gives the kind no page (SPEC-0014, P9)                                                                                                  | SPEC-0010, P11                               |
+| A reference to another object is a link when its target exists ("Details")                                                                                                                       | The KubeadmConfigTemplate that a MachineDeployment names is a button that opens its node in the tree of its Cluster, shown with no read of the object, so also for one that does not exist, which the tree then says                                                                             | The list of the kind returns, in clear, the content of the files that the spec of each holds, and a page would list it over every namespace of the filter to draw one link: the tree, which reads it in the namespace of one Cluster, is the one view that lists it; SPEC-0014 gives the kind no page (SPEC-0014, P9)                                              | SPEC-0009, P12                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ClusterClass of a row of the page of the Clusters is a button that opens the details of that class, shown with no read of the class, so also for one that does not exist, which the details then say                                                                                         | A Cluster can name a class of a namespace that the filter does not select, which the page does not read: by the directive the reference would be text there, with no way from the Cluster to its class                                                                                                                                                             | SPEC-0012, P9                                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ExtensionConfig that the upgrade plan of a ClusterClass names is a button that opens the details of that extension, shown with no read of it, so also for one that does not exist, which the details then say                                                                                | The kind has no namespace: to read it for one link, every view of a ClusterClass would need a permission over the whole cluster, and a class names it by a free text that nothing checks                                                                                                                                                                           | SPEC-0015, P13                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | A resource of a ClusterResourceSet, a Secret or a ConfigMap, is text: its kind and its name                                                                                                                                                                                                      | The two hold the manifests that the set applies, which can hold credentials: no view reads them, so none can tell whether they exist, and none leads to them                                                                                                                                                                                                       | SPEC-0014, P8                                |

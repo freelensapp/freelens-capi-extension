@@ -9,16 +9,18 @@
 
 import { firstNames } from "./class-clusters";
 import { activityCell, conditionLines, conditionOf, healthCell, searchWords, statusCell } from "./cluster-cells";
-import { noteWords, parsedTimeOf } from "./cluster-details";
+import { noteWords } from "./cluster-details";
+import { deprecatedFailureOf } from "./deprecated-failure";
 import { CLUSTER_RESOURCE_SET_BINDINGS, CLUSTERS, notReadWords } from "./joined-kinds";
 import { fieldsOf, listOf, namespaceOf, textOf } from "./objects";
 import { issueRestsOn } from "./overview-reasons";
 import { ADD_ON_WORDS, LAST_FAILURE_WORDS, REPLICA_WORDS } from "./words";
 
-import type { DeprecatedReason, ObjectStatus } from "../status/index";
+import type { ObjectStatus } from "../status/index";
 import type { AddOnCluster } from "./add-on-reach";
-import type { ActivityCell, HealthCell, StatusCell, Time } from "./cluster-cells";
+import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
 import type { AddOnRead, ClusterResourceSetRow } from "./context";
+import type { DeprecatedFailure } from "./deprecated-failure";
 import type { JoinedKind } from "./joined-kinds";
 
 // After every text, in the ascending order of a column: a row with nothing to sort by comes last (P2).
@@ -152,22 +154,10 @@ export function strategyCell(row: ClusterResourceSetRow): SetStrategyCell {
   };
 }
 
-// The last failure that the project reported of a ClusterResourceSet: its reason, the words of it, and since when; none
-// for a reason with no words (P6). It is the note of the status model, never the message, which is the text of an error.
-export interface LastFailure {
-  readonly reason: DeprecatedReason;
-  readonly words: string;
-  readonly since: Time | undefined;
-}
-
-export function lastFailureOf(status: Pick<ObjectStatus, "notes">): LastFailure | undefined {
-  const note = status.notes.find(({ code }) => code === "deprecated-reason");
-
-  if (note?.code !== "deprecated-reason" || note.type !== "ResourcesApplied") return undefined;
-
-  const words = LAST_FAILURE_WORDS[note.reason];
-
-  return words === undefined ? undefined : { reason: note.reason, words, since: parsedTimeOf(note.time) };
+// The last failure that the project reported of a ClusterResourceSet, by the reason of its deprecated `ResourcesApplied`
+// (P6).
+export function lastFailureOf(status: Pick<ObjectStatus, "notes">): DeprecatedFailure | undefined {
+  return deprecatedFailureOf(status, LAST_FAILURE_WORDS, "ResourcesApplied");
 }
 
 // What the Status says in the place of the headline of `ResourcesApplied`, the first that holds: no Cluster is reached,

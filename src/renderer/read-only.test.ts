@@ -25,7 +25,9 @@
 // endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`,
 // checked in the two folders of the model too. And the settings of an object of the Cluster API Operator (SPEC-0016,
 // P9): one module reads the spec of such an object but for its version, `operator-settings.ts`, whose code names no
-// member outside the closed list of that rule. The test reads the files with the modules of Node, which tests may import
+// member outside the closed list of that rule. And the kubeadm configuration of a KubeadmConfig and of its template
+// (SPEC-0014, P10, "Safety", 2): one module names its members, `kubeadm-config-summary.ts`, whose code names none that
+// holds a text. The test reads the files with the modules of Node, which tests may import
 // (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -78,15 +80,34 @@ function writesIn(source: string): string[] {
 }
 
 // The fields of R3.36 lie under these names in the spec of a KubeadmConfig, of a KubeadmControlPlane and of their
-// templates, matched wherever they are read or declared, as SPEC-0003 matches them.
-const SECRET_NAMES = "files|users|initConfiguration|joinConfiguration|kubeadmConfigSpec";
-const SECRET_FIELD = new RegExp(
-  [
-    `(?:\\?\\.|\\.)\\s*(?:${SECRET_NAMES})\\b`,
-    `\\[\\s*["'\`](?:${SECRET_NAMES})["'\`]\\s*\\]`,
-    `\\b(?:${SECRET_NAMES})\\s*\\??\\s*:`,
-    `[{,]\\s*(?:${SECRET_NAMES})\\s*[,}=]`,
-  ].join("|"),
+// templates, matched wherever they are read or declared, as SPEC-0003 matches them. One module names all but the last,
+// `kubeadm-config-summary.ts`, and gives their numbers and no text of them; the last, the configuration of a
+// KubeadmControlPlane, is named nowhere (SPEC-0014, P10, "Safety", 2).
+const CONTROL_PLANE_CONFIGURATION = "kubeadmConfigSpec";
+const SECRET_NAMES = [
+  ...["files", "users", "clusterConfiguration", "initConfiguration", "joinConfiguration"],
+  ...["bootCommands", "preKubeadmCommands", "postKubeadmCommands", "ignition", CONTROL_PLANE_CONFIGURATION],
+];
+const fieldNamed = (names: string) =>
+  new RegExp(
+    [
+      `(?:\\?\\.|\\.)\\s*(?:${names})\\b`,
+      `\\[\\s*["'\`](?:${names})["'\`]\\s*\\]`,
+      `\\b(?:${names})\\s*\\??\\s*:`,
+      `[{,]\\s*(?:${names})\\s*[,}=]`,
+    ].join("|"),
+  );
+const SECRET_FIELD = fieldNamed(SECRET_NAMES.join("|"));
+const CONTROL_PLANE_FIELD = fieldNamed(CONTROL_PLANE_CONFIGURATION);
+const SUMMARY_MODULE = join("common", "views", "kubeadm-config-summary.ts");
+// The members of that configuration that hold a text, or lead to one, which the code of that module never names: of
+// `contentFrom` and of `passwdFrom` it reads the presence. That it returns no text of any other member is proved by
+// `kubeadm-config-summary.test.ts`, on configurations that hold a marked text in each.
+const TEXT_MEMBERS = new RegExp(
+  `\\b(?:${[
+    ...["content", "path", "owner", "permissions", "passwd", "name", "key", "secret", "sudo", "shell"],
+    ...["sshAuthorizedKeys", "device", "token", "discovery"],
+  ].join("|")})\\b`,
 );
 
 // The variables of a Cluster and of the parts of its topology, the overrides of a part and the patches of a
@@ -958,8 +979,23 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect(modules.flatMap((module) => writesIn(module.source).map((write) => `${module.name}: ${write}`))).toEqual([]);
   });
 
-  it("finds no field of R3.36", () => {
-    expect(modules.filter((module) => SECRET_FIELD.test(module.source)).map((module) => module.name)).toEqual([]);
+  it("finds a field of R3.36 in kubeadm-config-summary.ts alone, and the configuration of a control plane not even there (SPEC-0014, Safety, 2)", () => {
+    expect(modules.filter((module) => SECRET_FIELD.test(module.source)).map((module) => module.name)).toEqual([
+      SUMMARY_MODULE,
+    ]);
+    expect(modules.filter((module) => CONTROL_PLANE_FIELD.test(module.source)).map((module) => module.name)).toEqual(
+      [],
+    );
+  });
+
+  it("finds in the code of that module no member that holds a text, and each of the others that it counts", () => {
+    const code = codeOf(modules.find((module) => module.name === SUMMARY_MODULE)?.source ?? "");
+
+    expect(code).not.toBe("");
+    expect(code.match(TEXT_MEMBERS)).toBeNull();
+    expect(SECRET_NAMES.filter((name) => name !== CONTROL_PLANE_CONFIGURATION && !fieldNamed(name).test(code))).toEqual(
+      [],
+    );
   });
 });
 
@@ -1915,8 +1951,49 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["export interface KubeadmControlPlaneSpec { kubeadmConfigSpec?: unknown }"],
     // A read of the configuration of a template, which the one `get` of it returns whole (SPEC-0011, P4, P15).
     ["const configuration = template.spec.template.spec?.kubeadmConfigSpec;"],
+    // Those that the summary of a KubeadmConfig added (SPEC-0014, "Safety", 2).
+    ["const cluster = spec?.clusterConfiguration;"],
+    ["const { bootCommands } = spec;"],
+    ['const commands = spec["preKubeadmCommands"];'],
+    ["interface Spec { postKubeadmCommands?: unknown }"],
+    ["const linux = fieldsOf(spec?.ignition)?.containerLinuxConfig;"],
   ])("finds a field of R3.36 in %s", (line) => {
     expect(SECRET_FIELD.test(line)).toBe(true);
+  });
+
+  it.each([
+    ['rowOf("files", BOOTSTRAP_WORDS.filesRow, countedOf(summary.fileCounts));'],
+    ['readonly format: "cloud-config" | "ignition" | undefined;'],
+    ['ignitionRow: "Ignition",'],
+  ])("finds no field of R3.36 in the words and the ids of the summary: %s", (line) => {
+    expect(SECRET_FIELD.test(line)).toBe(false);
+  });
+
+  it("finds the configuration of a control plane, which no module may name", () => {
+    expect(CONTROL_PLANE_FIELD.test("const { kubeadmConfigSpec } = template.spec;")).toBe(true);
+    expect(CONTROL_PLANE_FIELD.test("const sections = spec?.initConfiguration;")).toBe(false);
+  });
+
+  it.each([
+    ["const text = fieldsOf(entry)?.content;"],
+    ["const { path } = entry;"],
+    ["const who = [entry.owner, entry.permissions];"],
+    ["const hash = user?.passwd;"],
+    ["const { name, key } = fieldsOf(entry?.contentFrom)?.secret;"],
+    ["const rights = user.sudo ?? user.shell;"],
+    ["const keys = listOf(user?.sshAuthorizedKeys);"],
+    ["const disk = partition?.device;"],
+    ["const joins = fieldsOf(join?.discovery)?.token;"],
+  ])("finds a member that holds a text in the summary (SPEC-0014, Safety, 2): %s", (line) => {
+    expect(line).toMatch(TEXT_MEMBERS);
+  });
+
+  it.each([
+    ["isSet(fieldsOf(entry)?.contentFrom)"],
+    ["isSet(fieldsOf(entry)?.passwdFrom)"],
+    ["listOf(fieldsOf(disks)?.partitions).length"],
+  ])("finds none in what the summary reads: %s", (line) => {
+    expect(line).not.toMatch(TEXT_MEMBERS);
   });
 
   it.each([

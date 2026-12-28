@@ -30,10 +30,14 @@
 // node, and show the sections Pool and Address that every view of the two kinds shares, those of
 // `ip-address-details.tsx`, after the place, in the place of the facts of their kind (SPEC-0015, P7). The node of a
 // ClusterResourceSet shows those that every view of a set shares, those of `cluster-resource-set-details.tsx`, whose
-// table has the Cluster of the tree alone (SPEC-0014, "The details of a ClusterResourceSet").
+// table has the Cluster of the tree alone (SPEC-0014, "The details of a ClusterResourceSet"). The nodes of a KubeadmConfig
+// and of a KubeadmConfigTemplate, whose one view is this one, keep the sections of a node and gain those of
+// `bootstrap-details.tsx`: Bootstrap data after the Status of the first, and Kubeadm configuration after the facts of both
+// and before the conditions (SPEC-0014, P10, P11).
 
 import { Renderer } from "@freelensapp/extensions";
 import { versionOf } from "../../common/views/objects";
+import { BootstrapDataView, KubeadmConfigurationView } from "./bootstrap-details";
 import { NodeClusterClassSections } from "./cluster-class-details";
 import styles from "./cluster-details.module.scss";
 import {
@@ -409,9 +413,19 @@ export function ObjectDetails({
                 resetKey={resetKey}
               />
             )}
+            {details.bootstrapData === undefined ? null : (
+              <Section resetKey={resetKey}>
+                <BootstrapDataView section={details.bootstrapData} />
+              </Section>
+            )}
             {details.facts.length === 0 ? null : (
               <Section resetKey={resetKey}>
                 <FactsSection details={details} openNode={openNode} />
+              </Section>
+            )}
+            {details.kubeadmConfiguration === undefined ? null : (
+              <Section resetKey={resetKey}>
+                <KubeadmConfigurationView rows={details.kubeadmConfiguration} />
               </Section>
             )}
             {details.conditions === undefined || details.conditions.length === 0 ? null : (

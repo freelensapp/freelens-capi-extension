@@ -67,7 +67,10 @@ objects under it; the tree opens on the objects that need a look. A click on a
 row, or Enter, opens the details of its object over the tree; the keys of a tree
 move through it; the search keeps the rows that match and those above them; and
 the refresh in the header reads the whole tree again. A node that cannot be read
-says why, with the permission it takes.
+says why, with the permission it takes. The details of a KubeadmConfig there say
+whether its bootstrap data were made and, when they were not, which step failed
+or is awaited; those of a KubeadmConfig and of a KubeadmConfigTemplate say what
+their kubeadm configuration sets, in numbers, and never its content.
 
 "Cluster Classes" lists the ClusterClasses of the namespaces that the namespace
 filter selects, live. Each row shows how many Clusters use the class, the kinds
@@ -348,6 +351,17 @@ a space in it, with no quotes around the address; what follows a quote in it
 that is not escaped, when a space or another quote comes before the `@`; and the
 start of a user, where it reads as the host, before such a space, or where an
 error names it on its own as the host that it looked for.
+
+The message of a condition of any object can repeat the error of a file of a
+kubeadm configuration, which can quote a word of its content: every view of the
+extension shows such a line up to "Failed to prepare spec.files:", with words
+that say that the rest is not shown, and of a deprecated condition that holds
+that error alone those words in the place of its message. No other message of a
+condition is cut for what it can hold of a kubeadm configuration: when a patch
+of a ClusterClass makes one that Cluster API refuses, as with two files of the
+same path, the condition `TopologyReconciled` of the Cluster can repeat the
+refusal with that whole file or a whole user in it, its content or its password
+hash too, and the extension shows that message as it was written.
 
 The tree of a Cluster reads the same kinds and these, in the namespace of its
 Cluster alone, whatever namespaces the filter selects, and its ClusterClass in
@@ -946,8 +960,14 @@ surge, the instant of `spec.rollout.after` and the number of days before the
 expiry of their certificates at which it rolls them,
 `spec.rollout.before.certificatesExpiryDays`, and of its remediation the number
 of the retries, the retry period and the min healthy period, never its kubeadm
-configuration, and no field of the spec of a KubeadmConfig or of its template.
-Of the spec of a KubeadmControlPlaneTemplate it reads the labels and the
+configuration. Of the kubeadm configuration of a KubeadmConfig and of a
+KubeadmConfigTemplate it reads, in the tree of a Cluster alone, the format, the
+verbosity, which of its three kubeadm sections are set, how many files, users,
+commands, mounts, partitions, filesystems and time servers it has, how many
+files and users take their content or their password from a Secret, whether the
+time service is enabled, whether it has an additional Ignition configuration and
+whether that is strict. Of the spec of a KubeadmControlPlaneTemplate it reads
+the labels and the
 annotations of the control planes made from it and, of what the template gives
 them, the same fields but those that the kind does not have, the replicas, the
 version, the reference to the template of the infrastructure machines and the
@@ -959,13 +979,16 @@ another provider, and whether it names a cluster of its own for its tenant,
 never the fields under that reference, which name a Secret.
 The list of `kubeadmconfigs` that the tree reads returns, in clear, the join
 tokens and the content of the files that the spec of each KubeadmConfig holds:
-the extension types none of those fields and shows none of them, and the tree is
-the one view that lists the kind. A Cluster that names a KubeadmConfig, a
-KubeadmConfigTemplate or a KubeadmControlPlaneTemplate as its control plane or
-as its infrastructure cluster, which Cluster API never writes, makes no view
-list the kind: the view says why it did not read it. Every view opens a
-KubeadmConfig at its node in the tree, never at the details of Freelens, which
-hold its edit, its delete and its whole content.
+of what that list returns the extension shows none of them, nor any other text
+of that spec, only the counts and the settings above, and the tree is the one
+view that lists the kind. The message of a condition can repeat a part of such a
+configuration, as said above.
+A Cluster that names a KubeadmConfig, a KubeadmConfigTemplate or a
+KubeadmControlPlaneTemplate as its control plane or as its infrastructure
+cluster, which Cluster API never writes, makes no view list the kind: the view
+says why it did not read it. Every view opens a KubeadmConfig at its node in the
+tree, never at the details of Freelens, which hold its edit, its delete and its
+whole content.
 
 The read of the providers holds the objects of the Cluster API Operator whole in
 memory, the values of the environment variables that their spec sets on a

@@ -6,6 +6,7 @@
 // a case that changes one of them says what it changes.
 
 import { describe, expect, it } from "vitest";
+import { fixtureSet } from "../../../test/fixture-sets";
 import {
   contextOf,
   deleting,
@@ -25,7 +26,8 @@ import {
   withSpec,
   withStatus,
 } from "../../../test/status-objects";
-import { conditionsOf, statusOf } from "./index";
+import { weighConditions } from "./conditions";
+import { conditionsOf, deprecatedConditionsOf, statusOf } from "./index";
 
 import type { KubeObjectData, StatusContext, Weight, WeightedCondition } from "./index";
 
@@ -678,5 +680,96 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
     expect(conditionOf(withCondition(healthy.cluster, "Available", { message: MESSAGE }), "Available").message).toBe(
       MESSAGE,
     );
+  });
+});
+
+// The error of a file of a kubeadm configuration, in the messages of `bootstrap-content`, which hold a mark in each of its
+// lines (SPEC-0014, P12, "Safety", 3): of the KubeadmConfig, of the Machine that mirrors it and of the MachineSet that sums
+// up that Machine.
+describe("the message of a condition that holds the error of a file (SPEC-0014, P12)", () => {
+  const SET = fixtureSet("bootstrap-content") as unknown as (KubeObjectData & { metadata: { name: string } })[];
+  const REST = "Failed to prepare spec.files: (the rest is not shown: it can quote a file)";
+  const MD = "freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt";
+  const of = (kind: string, name: string) => {
+    const found = SET.find((object) => object.kind === kind && object.metadata.name === name);
+
+    if (found === undefined) throw new Error(`no ${kind} ${name}`);
+    return found;
+  };
+
+  it("is cut before the parser, in the headline as in the lines under it", () => {
+    const config = of("KubeadmConfig", MD);
+    const alone = conditionOf(config, "DataSecretAvailable");
+    const summary = conditionOf(config, "Ready");
+
+    expect(alone.message).toBe(REST);
+    expect(alone.parsedMessage).toMatchObject({ state: "read", headline: REST, lines: [{ children: [] }] });
+    expect(summary.message).toBe(`* DataSecretAvailable:\n  * ${REST}`);
+    expect(summary.parsedMessage).toMatchObject({
+      state: "read",
+      lines: [{ written: "* DataSecretAvailable:", children: [{ written: `  * ${REST}`, children: [] }] }],
+    });
+  });
+
+  // No kind of object gives a list with no word of what its messages are of: the reader of such a list does.
+  it("is cut in a list read with no word of what its messages are of", () => {
+    const list = (of("KubeadmConfig", MD).status as { conditions: unknown }).conditions;
+    const read = weighConditions(list, undefined, { kind: undefined, gates: new Map(), upgradeSettled: false });
+
+    if (!Array.isArray(read)) throw new Error("the conditions were not read");
+    expect(read.find(({ type }) => type === "DataSecretAvailable")?.message).toBe(REST);
+  });
+
+  // The two fixtures end with the error: the case writes a condition after it, as the project composes one.
+  it.each([
+    ["Machine", MD, "Ready", "* NodeHealthy: Waiting for a Node"],
+    ["MachineSet", MD.slice(0, -6), "MachinesReady", "* Machine demo: NodeHealthy: Waiting for a Node"],
+  ])("is cut in the summary of a %s, and a condition after it stays", (kind, name, type, after) => {
+    const object = of(kind, name);
+    const written = (object.status as { conditions: { type: string; message: string }[] }).conditions.find(
+      (condition) => condition.type === type,
+    )?.message;
+    const message = conditionOf(
+      withCondition(object, type, { message: `${written ?? ""}\n${after}` }) as KubeObjectData,
+      type,
+    ).message;
+
+    expect(written).toMatch(/never-shown-[\s\S]*\n[\s\S]*never-shown-/);
+    expect(message).toContain(REST);
+    expect(message?.split("\n").at(-1)).toBe(after);
+    expect(message).not.toContain("never-shown-");
+  });
+
+  it("is not shown at all in a deprecated condition of the reason DataSecretGenerationFailed", () => {
+    expect(deprecatedConditionsOf(of("KubeadmConfig", MD)).map(({ type, message }) => [type, message])).toEqual([
+      ["Ready", "(not shown: it can quote a file)"],
+      ["CertificatesAvailable", undefined],
+      ["DataSecretAvailable", "(not shown: it can quote a file)"],
+    ]);
+    // Another reason of the same block, whose message is of no file.
+    expect(deprecatedConditionsOf(of("KubeadmConfig", "freelens-capi-bootstrap-content-worker-1"))[0].message).toBe(
+      "for certificate: ca: missing crt data",
+    );
+  });
+
+  // The list decides, not the reason alone: another provider can write a reason of that name in its own conditions.
+  it("is as written in status.conditions under that reason, with none of the words", () => {
+    const object = withCondition(healthy.cluster, "Available", {
+      status: "False",
+      reason: "DataSecretGenerationFailed",
+      message: "the data could not be written",
+    });
+
+    expect(conditionOf(object, "Available").message).toBe("the data could not be written");
+  });
+
+  it("is in none of what the model gives of the objects of bootstrap-content, whose conditions hold marks", () => {
+    expect(JSON.stringify(SET.map((object) => object.status))).toContain("never-shown-");
+    for (const object of SET) {
+      const context = contextOf({ machines: [] });
+      const given = [statusOf(object, context), conditionsOf(object, context), deprecatedConditionsOf(object)];
+
+      expect(JSON.stringify(given), `${object.kind} ${object.metadata.name}`).not.toContain("never-shown-");
+    }
   });
 });

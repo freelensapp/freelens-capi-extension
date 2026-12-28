@@ -3063,8 +3063,11 @@ point is stated once, in the spec that owns it, and cited by the other:
 
 For a later spec or the review of M2:
 
-- For SPEC-0014: which fields of a kubeadm configuration may show, for the
-  KubeadmConfig, its template and the two kinds of this spec at once (P4).
+- Answered by SPEC-0014, P10, with its fourth pull request, for the
+  KubeadmConfig and its template: a summary of numbers, booleans and words of a
+  closed set, in the tree alone. The kubeadm configuration of the two kinds of
+  this spec stays "not shown" (P4): whether the same summary may show for them
+  was not decided.
 - Answered on 2026-12-26, before the move to `v1.15`, decided while
   implementing, under the delegation for M2, for the review of the milestone:
   of the reasons of `RollingOut` of fact 16, `RolloutBlocked` makes the activity

@@ -667,9 +667,9 @@ jobs:
 
       # The restricted session (SPEC-0004, P23; SPEC-0008, cases 16 to 19;
       # SPEC-0010, cases 20 to 24; SPEC-0012, cases 25 to 29; SPEC-0017, case
-      # 30; SPEC-0014, cases 31 to 33 and 48 to 50; SPEC-0009, cases 34 to 38;
-      # SPEC-0011, cases 39 to 43; SPEC-0016, cases 44 to 46), in the full scope
-      # alone, in a step of its own after the session of the ClusterClasses,
+      # 30; SPEC-0014, cases 31 to 33, 48 to 50 and 56; SPEC-0009, cases 34 to
+      # 38; SPEC-0011, cases 39 to 43; SPEC-0016, cases 44 to 46), in the full
+      # scope alone, in a step of its own after the session of the ClusterClasses,
       # also when a step before it failed, as long as the run goes on, through
       # the configuration of the step of the tests, which that step leaves it
       # out of. It opens the views as a second identity, whose kubeconfig it
@@ -687,7 +687,9 @@ jobs:
       # load the frame again five times, and about 25 for the filters and the
       # panels of SPEC-0009 under a refusal, cases 39 to 43 about 60, cases 44
       # to 46, which load no frame of their own, less, and cases 48 to 50 about
-      # 60, estimates all, and the limit is more than 1.8 times the sum. It took
+      # 60, estimates all, and the limit is more than 1.8 times the sum. With
+      # all of them it took 638 s in the full run of the evening of 2026-12-27,
+      # and case 56, which loads no frame, should add about 13. It took
       # 638 s in the first run with cases 20 to 24 and with the namespaces of
       # every state, which case 4 chooses one by one, and 326 to 509 before.
       - name: Run the restricted session
@@ -739,12 +741,14 @@ jobs:
       # alone, in a step of its own after that of the providers, also when a step
       # before it failed, as long as the run goes on. It makes its Clusters, its
       # ClusterResourceSets and their bindings through the scripts, in a
-      # namespace of its own, which it deletes at its end, and reads no state of
-      # the fixtures, so it needs no apply of them and no window of their marks
-      # binds its place. It took 17 s in CI with the cases of the list alone,
-      # and should take about a minute with those of the details, of the filter
-      # from a Cluster and of the panel, an estimate until a run measures them:
-      # its limit, 300 s, holds both.
+      # namespace of its own, which it deletes at its end. Of the fixtures it
+      # reads one set alone, bootstrap-content, the nodes of its bootstrap kinds
+      # in the tree of its Cluster, as whichever apply before it left them:
+      # nothing that it checks there changes with time, so it needs no apply of
+      # its own and no window of their marks binds its place. It took 23 s in CI
+      # in the evening of 2026-12-27 with the cases of the sets, and should take
+      # about 20 more with that of the bootstrap kinds, an estimate until a run
+      # measures it: its limit, 300 s, holds both.
       - name: Run the session of the ClusterResourceSets
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 300 pnpm --color=always test:integration:cluster-resource-sets --reporter=verbose --reporter=github-actions --includeTaskLocation
