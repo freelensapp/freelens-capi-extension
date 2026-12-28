@@ -1807,9 +1807,10 @@ address.
     and the component decides nothing. The message of an event reaches a view through `shownMessage` of
     `src/common/status/shown-message.ts` alone, which keeps back those that can repeat the configuration of a control
     plane (SPEC-0017, P4). The status model calls it too, for the message of every condition, before the parser: it cuts
-    the error of a file of a kubeadm configuration, and keeps back that of a deprecated condition that holds it alone
-    (SPEC-0014, P12). So a view takes the message of a condition from the outcome of the model, and those of
-    `status.deprecated.v1beta1` from `deprecatedConditionsOf` of `src/common/status/index.ts`, never from the object.
+    the error of a file of a kubeadm configuration and the value that a refusal of one repeats, and keeps back the error
+    of a file in a deprecated condition that holds it alone (SPEC-0014, P12). So a view takes the message of a condition
+    from the outcome of the model, and those of `status.deprecated.v1beta1` from `deprecatedConditionsOf` of
+    `src/common/status/index.ts`, never from the object.
   - The read is `ObjectEventsRead` of `src/renderer/reads/events-read.ts`: a store and an API of its own, built with the
     `KubeApi` of the extension API and `autoRegister` false, as those of the Deployments of the providers, with own
     properties `getWatchUrl`, which gives the field selector to the watch, and `watch`, which sees the refusal that the

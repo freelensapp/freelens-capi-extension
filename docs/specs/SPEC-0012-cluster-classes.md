@@ -1693,7 +1693,8 @@ of each row are those of the model. The view
 never says why a part waits beyond what the project says: the six tests that
 keep the version of a part (fact 12) read the answers of the hooks and the
 state of the controller, which no object holds, so the reason and the message
-of `TopologyReconciled` are shown as written, in the row Reconciled, and the
+of `TopologyReconciled` are shown as written, in the row Reconciled, but for a
+refused value of a kubeadm configuration (SPEC-0014, P12), and the
 message is not read for the state of a part, since its lists of names stop at
 three (fact 11). The tooltip of "not yet" on an entry of the workers states
 a rule of the controller, how many parts of a kind upgrade at once, and

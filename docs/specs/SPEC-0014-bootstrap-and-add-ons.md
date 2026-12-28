@@ -424,12 +424,13 @@ and `src/common/views/events.ts` where it reads the message of an Event
 (SPEC-0017, P3). So it holds in every view of the extension, the overview
 included:
 
-| The message                                                                                                                                                                     | What shows                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Of any object, a line that holds "Failed to prepare spec.files:": the KubeadmConfig, the Machine or the MachinePool that mirrors it (SPEC-0010, P15), what sums up that Machine | The line up to the colon, then "(the rest is not shown: it can quote a file)". The lines that follow go too while they are more indented, or, when those words open the line or its bullet, while they are no less indented: they are the same message (fact 16) |
-| Of a deprecated condition with the reason `DataSecretGenerationFailed`                                                                                                          | "(not shown: it can quote a file)" in the place of the whole                                                                                                                                                                                                     |
-| Of an ExtensionConfig (SPEC-0015, P14) or of a kind of the operator (SPEC-0016, P7)                                                                                             | Each address as its scheme, its host and its port, or as its scheme alone when it does not parse or when an `@` follows its host, by the amendment under this table; the rest as written                                                                         |
-| Of an Event with the reason `FailedInitialization` or `FailedScaleUp`, whoever writes it (SPEC-0017, P4)                                                                        | "Not shown: it can repeat the kubeadm configuration of the control plane. The details of the host show it." in the place of the whole                                                                                                                            |
+| The message                                                                                                                                                                                                                                                                                                                   | What shows                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Of any object, a line that holds "Failed to prepare spec.files:": the KubeadmConfig, the Machine or the MachinePool that mirrors it (SPEC-0010, P15), what sums up that Machine                                                                                                                                               | The line up to the colon, then "(the rest is not shown: it can quote a file)". The lines that follow go too while they are more indented, or, when those words open the line or its bullet, while they are no less indented: they are the same message (fact 16)                         |
+| Of a deprecated condition with the reason `DataSecretGenerationFailed`                                                                                                                                                                                                                                                        | "(not shown: it can quote a file)" in the place of the whole                                                                                                                                                                                                                             |
+| Of an ExtensionConfig (SPEC-0015, P14) or of a kind of the operator (SPEC-0016, P7)                                                                                                                                                                                                                                           | Each address as its scheme, its host and its port, or as its scheme alone when it does not parse or when an `@` follows its host, by the amendment under this table; the rest as written                                                                                                 |
+| Of an Event with the reason `FailedInitialization` or `FailedScaleUp`, whoever writes it (SPEC-0017, P4)                                                                                                                                                                                                                      | "Not shown: it can repeat the kubeadm configuration of the control plane. The details of the host show it." in the place of the whole                                                                                                                                                    |
+| Of any object, a condition that repeats the refusal of a kubeadm configuration, as the `TopologyReconciled` of a Cluster does: the value that follows the path of an entry of `files`, of `users` or of `bootstrapTokens`, or of a field of `joinConfiguration.discovery`, and a bootstrap token that the project cannot read | The path and why it was refused, as written, with "(not shown: it can hold a file, a password or a token)" in the place of the value. Where the end of the value is not found, "(the rest is not shown: it can hold a file, a password or a token)" in the place of the rest of its line |
 
 **Amended**, as the maintainer decided on 2026-12-26, with the second pull
 request of SPEC-0016: the paragraph below, and, in the third row, the scheme
@@ -451,8 +452,10 @@ The function comes with the first pull request, of the four specs, that needs a
 row, and the others add theirs. Every row is built: that of an Event with the
 first pull request of SPEC-0017; of the third row, the kinds of the operator
 with the second of SPEC-0016 and the ExtensionConfig with the fourth of
-SPEC-0015; and the first two with the fourth of this spec. It departs from
-SPEC-0003, P27, which shows a message as the project wrote it.
+SPEC-0015; the first two with the fourth of this spec; and the fifth, which came
+after them, with a pull request of its own, decided on 2026-12-28 under the
+delegation for M2 ("Notes and deviations", "A refusal that a topology repeats").
+It departs from SPEC-0003, P27, which shows a message as the project wrote it.
 
 ### The states that are not the happy one
 
@@ -1009,9 +1012,10 @@ Decided while implementing the fourth pull request, under the delegation for M2:
   lets no module there name `files`, leaves out the words that the cut looks for,
   "Failed to prepare spec.files:", and lets `shown-message.ts` alone hold them
   (P12, "Safety").
-- **A refusal that a topology repeats is not cut** (P12), and the choice is the
-  maintainer's. The topology controller writes the text of its error in the
-  `TopologyReconciled` of the Cluster, with the reason `ReconcileFailed`
+- **A refusal that a topology repeats** (P12) was shown as written when this pull
+  request landed, and the choice was left to the maintainer. The topology
+  controller writes the text of its error in the `TopologyReconciled` of the
+  Cluster, with the reason `ReconcileFailed`
   (`core/reconcilers/topology/cluster/status.go:124-130` at both releases). When
   the patches of a ClusterClass make a KubeadmConfigTemplate that the webhook
   refuses, that error holds the causes of the refusal
@@ -1022,15 +1026,28 @@ Decided while implementing the fourth pull request, under the delegation for M2:
   file of a discovery, for one with both `authProvider` and `exec`
   (`cluster-api-v1.15.1:bootstrap/kubeadm/webhooks/admission/kubeadmconfig.go:98-104,
   147-157, 181-190, 202-212`), as in the events of SPEC-0017, E10. So the content
-  of a file or the password hash of a user can show in the row Reconciled, in the
-  conditions of that Cluster and in its `Available`, which sums that condition
-  up. The table of P12 does not name the case, SPEC-0012 has the message shown
-  as written, and this pull request adds no cut: the README and DESIGN.md say
-  what can show, and a unit case holds it. Read in the sources, not seen on a
-  cluster; how the library writes the value is not in the pinned sources. A row
-  that would close it: of a condition `TopologyReconciled` with the reason
-  `ReconcileFailed`, and of what sums it up, a message that holds an invalid
-  value of the kubeadm configuration, cut from that value on.
+  of a file or the password hash of a user could show in the row Reconciled, in
+  the conditions of that Cluster and in its `Available`, which sums that
+  condition up. The fifth row of P12 closes it since 2026-12-28, in a pull
+  request of its own, decided under the delegation for M2 and not by the
+  maintainer:
+  - **The value alone goes.** The library of Kubernetes writes a refusal as the
+    path of the field, the kind of the error, the value and why, an object as
+    JSON on one line and a text in quotes (`ErrorBody` of
+    `pkg/util/validation/field/errors.go`, the same in k8s.io/apimachinery
+    `v0.36.3` and `v0.37.3`, those of the two releases). The path and why say
+    what to correct in the class, and hold nothing that a user wrote.
+  - **Which fields**: those of R3.36, which no view shows. A token that the
+    project cannot read comes with no path, in words of its own
+    (`cluster-api-v1.15.1:api/bootstrap/kubeadm/v1beta2/kubeadm_types.go:1026`).
+  - **Which messages**: those of every condition, as with the first row, since
+    others repeat the same refusal, as the deprecated `MachinesCreated` of a
+    MachineSet and of a KubeadmControlPlane
+    (`cluster-api-v1.15.1:core/reconcilers/machineset/machineset_controller.go:1097`,
+    `cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/helpers.go:181`).
+    The events keep the fourth row alone.
+  - Read in the sources, and held by unit cases whose messages are composed from
+    them: not seen on a cluster.
 - **The deprecated `failureMessage` of a KubeadmConfig is not a condition**
   (P12), and stays as it is, with its label. No controller of the bootstrap
   provider writes it, in `v1.14.4` or in `v1.15.1`: outside the tests and the

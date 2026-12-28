@@ -763,6 +763,25 @@ describe("the message of a condition that holds the error of a file (SPEC-0014, 
     expect(conditionOf(object, "Available").message).toBe("the data could not be written");
   });
 
+  // No fixture holds a refusal: the case writes one in the two lists of a Cluster, as the topology controller does
+  // (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:115-130).
+  it("is cut in the refusal that a topology repeats, in both lists", () => {
+    const refusal = 'spec.template.spec.files[1].path: Invalid value: {"path":"/etc/a","content":"never-shown-b"}: why';
+    const failed = { type: "TopologyReconciled", status: "False", reason: "ReconcileFailed", message: refusal };
+    const cluster = {
+      ...healthy.cluster,
+      status: { conditions: [failed], deprecated: { v1beta1: { conditions: [failed] } } },
+    } as unknown as KubeObjectData;
+    const cut =
+      "spec.template.spec.files[1].path: Invalid value: (not shown: it can hold a file, a password or a token): why";
+
+    expect(conditionOf(cluster, "TopologyReconciled")).toMatchObject({
+      message: cut,
+      parsedMessage: { headline: cut },
+    });
+    expect(deprecatedConditionsOf(cluster).map(({ message }) => message)).toEqual([cut]);
+  });
+
   it("is in none of what the model gives of the objects of bootstrap-content, whose conditions hold marks", () => {
     expect(JSON.stringify(SET.map((object) => object.status))).toContain("never-shown-");
     for (const object of SET) {

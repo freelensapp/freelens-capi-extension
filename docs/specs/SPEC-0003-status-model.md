@@ -3034,3 +3034,10 @@ second, and reads `src/common/parsers/` too.
   them. With it `index.ts` exports `deprecatedConditionsOf`, which gives the
   deprecated conditions of an object with their messages cut, for the views that
   show them. No health, activity, note or tone changes.
+- Amended by SPEC-0014 on 2026-12-28, in a pull request of its own, for P27: by
+  the fifth row of SPEC-0014, P12, the message of a condition of every object is
+  given with "(not shown: it can hold a file, a password or a token)" in the place
+  of a refused value of the files, of the users, of the bootstrap tokens or of the
+  discovery of a kubeadm configuration, as the `TopologyReconciled` of a Cluster
+  can repeat it. The path of the field and why it was refused stay as the project
+  wrote them. No health, activity, note or tone changes.

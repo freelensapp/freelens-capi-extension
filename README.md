@@ -356,12 +356,13 @@ The message of a condition of any object can repeat the error of a file of a
 kubeadm configuration, which can quote a word of its content: every view of the
 extension shows such a line up to "Failed to prepare spec.files:", with words
 that say that the rest is not shown, and of a deprecated condition that holds
-that error alone those words in the place of its message. No other message of a
-condition is cut for what it can hold of a kubeadm configuration: when a patch
-of a ClusterClass makes one that Cluster API refuses, as with two files of the
-same path, the condition `TopologyReconciled` of the Cluster can repeat the
-refusal with that whole file or a whole user in it, its content or its password
-hash too, and the extension shows that message as it was written.
+that error alone those words in the place of its message. It can also repeat the
+refusal of such a configuration: when a patch of a ClusterClass makes one that
+Cluster API refuses, as with two files of the same path, the condition
+`TopologyReconciled` of the Cluster can hold that whole file or a whole user, its
+content or its password hash too. Every view of the extension shows which field
+was refused and why, and says that its value is not shown, for a file, a user, a
+bootstrap token and the credentials with which a Machine joins its cluster.
 
 The tree of a Cluster reads the same kinds and these, in the namespace of its
 Cluster alone, whatever namespaces the filter selects, and its ClusterClass in
