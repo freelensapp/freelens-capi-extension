@@ -1,6 +1,6 @@
 # SPEC-0018: Ground rules of the actions, and scaling
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.15.1`, commit
   `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
@@ -12,11 +12,14 @@
   [SPEC-0009](SPEC-0009-machine-deployments-and-machine-sets.md) to
   [SPEC-0012](SPEC-0012-cluster-classes.md),
   [SPEC-0028](SPEC-0028-other-control-plane.md)
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-28 under the maintainer's delegation for the
+  work inside M3, given that day on the terms of the one for M2, after two
+  independent reviews applied in full and a last review; G5, that there is no
+  write mode, by the maintainer directly. The spec as drafted at that date, G1 to
+  G12 and P1 to P11 included, with what was measured the same day
 
-This feature writes to the cluster. A completed draft is not approval to
-implement. The rules G1 to G12 bind every action of M3: SPEC-0019 to SPEC-0026
-cite them by their letter and say only what they add.
+This feature writes to the cluster. The rules G1 to G12 bind every action of M3:
+SPEC-0019 to SPEC-0026 cite them by their letter and say only what they add.
 
 ## Goal
 
@@ -56,8 +59,10 @@ Excluded, and where it goes:
 
 ## The host and the project, as read
 
-Each fact was read in the sources, and none was tried on a cluster unless it
-says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
+Each fact was read in the sources. What follows "Measured" was also tried on
+2026-12-28, on the real project of the test environment: Cluster API `v1.15.1`
+with its development provider, an API server `v1.37.0`, and the requests of the
+frame sent by hand. Paths of the project are at `v1.15.1`; `freelens:` is the host at
 2.2.0, with `core/` for `packages/core/src/` and `utility/` for
 `packages/utility-features/`. "Inference" marks what no line says.
 
@@ -96,7 +101,9 @@ says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
   `SelfSubjectAccessReview`. The API server knows the user of the kubeconfig,
   whose name the host gives to nobody, and records a write of the frame under
   the field manager `Freelens`
-  (`freelens:core/main/freelens-proxy/user-agent.ts:8-29`).
+  (`freelens:core/main/freelens-proxy/user-agent.ts:8-29`). Measured: a denial
+  comes with no reason, and a mistake in the group, in the resource or in the
+  namespace is answered as a missing right is.
 - **H10.** `Renderer.Catalog.getActiveCluster()` gives the id and the name of
   the cluster of the frame
   (`freelens:core/extensions/renderer-api/catalog.ts:130-146`).
@@ -107,11 +114,15 @@ says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
   the code of a refusal by a webhook too, which can also be a 403; an index past
   the end of a list answers 422 as well. A `test` with null passes on an absent
   field (Kubernetes v1.35.0,
-  `staging/src/k8s.io/apiserver/pkg/endpoints/handlers/patch.go:393-415`; the
-  422 was measured by two other extensions of the organization).
+  `staging/src/k8s.io/apiserver/pkg/endpoints/handlers/patch.go:393-415`).
+  Measured: that 422 is the same, to the byte, whichever operation failed, with
+  the reason `Invalid` and empty `details`, while a refusal by the schema or by a
+  webhook names the object and its causes there; and a `test` with null fails
+  when the parent of the field is absent too.
 - **K2.** A stale `metadata.resourceVersion` answers 409. It changes at every
   write of a status, and the controllers of Cluster API write the status of
-  these objects often.
+  these objects often. Measured: the 409 comes from a version in the body of the
+  patch, while a `test` of it answers the 422 of K1.
 - **K3.** A merge patch replaces a list whole: one item of
   `machineDeployments` sent alone deletes the others
   (`docs/book/src/reference/versions.md:132-133`).
@@ -127,7 +138,9 @@ says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
   (`core/webhooks/admission/machinedeployment.go:58-59`, `machineset.go:60-61`,
   `machinepool.go:52-53`;
   `controlplane/kubeadm/webhooks/admission/kubeadmcontrolplane.go:59-60`,
-  `kubeadmcontrolplane_scale.go:44-79`).
+  `kubeadmcontrolplane_scale.go:44-79`). Measured: a number that the
+  KubeadmControlPlane refuses is a 422 with its causes on the object, and on
+  `scale` a 403, the code of a missing permission.
 - **F2.** A KubeadmControlPlane refuses 0, and an even number unless its etcd is
   external (`kubeadmcontrolplane.go:263-287`). This extension never reads the
   field that tells the etcd (SPEC-0011; `read-only.test.ts`).
@@ -138,14 +151,20 @@ says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
   controller of the topology then fails, `TopologyReconciled` turns False with
   `ReconcileFailed`, and the workers, which come after, are not reconciled
   either (`core/webhooks/admission/cluster.go:1616-1671`;
-  `core/reconcilers/topology/cluster/reconcile_state.go:88-116`).
+  `core/reconcilers/topology/cluster/reconcile_state.go:88-116`). Measured: the
+  condition turns after 0.3 seconds, the Cluster reads not Available with the
+  words of the webhook, and a worker pool scaled by the same request waits until
+  the number of the control plane is put back.
 - **F5.** A dry run of the Cluster runs its two webhooks and gives back the
   defaulted Cluster, and nothing of what the topology would then change
   (`core/webhooks/admission/cluster.go:71-72`;
-  `core/reconcilers/topology/cluster/cluster_controller.go:401-410`).
-- **F6.** Inference: a dry run of `spec.replicas` on the control plane itself
-  meets the webhook that would refuse the topology later (F4); its webhooks have
-  `sideEffects=None`.
+  `core/reconcilers/topology/cluster/cluster_controller.go:401-410`). Measured:
+  the answer differs from the object by the number and by `metadata.generation`
+  alone.
+- **F6.** A dry run of `spec.replicas` on the control plane itself meets the
+  webhook that would refuse the topology later (F4); its webhooks have
+  `sideEffects=None`. Measured: 2 and 0 are refused there in the words that the
+  topology then gives, while the dry run of the Cluster takes them.
 - **F7.** The Cluster refuses the replicas of a MachineDeployment that carries
   an autoscaler annotation, in the topology or in its class; of a MachinePool it
   does not (`core/webhooks/admission/cluster.go:1627-1669`).
@@ -156,7 +175,10 @@ says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
   while the object waits for an upgrade, one that is deferred included, which
   waits until somebody lets it go on
   (`reconcile_state.go:333-338,731-740,1023-1028`;
-  `desired_state.go:1139-1143,1476-1480`).
+  `desired_state.go:1139-1143,1476-1480`). Measured: a number that it sets,
+  written on the MachineDeployment itself, is put back after one to three
+  seconds, and that is not without harm: from 1 to 0, the one running worker was
+  deleted meanwhile. So P3 never writes there.
 - **F9.** Removing `replicas` from a MachineDeployment, a MachineSet or a
   MachinePool sets 1, unless both autoscaler annotations are there
   (`core/webhooks/admission/machinedeployment.go:361-431`).
@@ -179,12 +201,17 @@ says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
   provisioning or upgrading, or the versions do not match, a MachineSet creates
   none, tries again, and says why in its own `ScalingUp` alone
   (`machineset_controller.go:1052-1075`, `machineset_preflight.go:48-235`).
+  Measured: `ScalingUp` holds only until the Machine objects exist, about three
+  seconds, and for the minute that follows the counters and `Available` alone
+  say that a Machine is missing; `ScalingDown` holds until the Machine is gone.
 - **F13.** `spec.paused` of a MachineDeployment stops its rollout and not its
   scaling (`machinedeployment_sync.go:114-225`). `spec.paused` of the Cluster, or
   the annotation `cluster.x-k8s.io/paused` on the object, stops both: the write
   is accepted, and waits. That annotation on the Cluster stops its topology
   alone, not the objects (`util/paused/paused.go:94-115`;
-  `core/reconcilers/topology/cluster/cluster_controller.go:315`).
+  `core/reconcilers/topology/cluster/cluster_controller.go:315`). Measured: a
+  number written while `spec.paused` holds stays without effect, and goes on by
+  itself one second after the end of the pause.
 - **F14.** The Node of a Machine that goes is drained first, with no limit of
   time unless `spec.deletion.nodeDrainTimeoutSeconds` sets one
   (`api/core/v1beta2/machine_types.go:534-545`).
@@ -493,7 +520,10 @@ disagree.
 
 The manager of the field is read by one function of `managed-fields.ts`, which
 follows the keys to `f:replicas` alone, by its time, and gives the name of the
-manager: no other key of `managedFields` leaves it (SPEC-0011, P4). A topology
+manager: no other key of `managedFields` leaves it (SPEC-0011, P4). A write
+through the scale subresource leaves an entry with no time (measured), which
+counts as the last; the entry of who applied the object can stand beside a later
+one. A topology
 that sets the number cannot also give the MachineDeployment the annotations of
 an autoscaler (F7): its button writes the entry, and a refusal is shown.
 
@@ -610,13 +640,14 @@ DESIGN.md, in a new section "Actions", with the states of the confirmation.
 
 ### Tried before the code
 
-By hand, on the real project, in the pull request that first needs it, and
-written here as facts: the 422 of a failed `test` and of an index past the end;
-a `test` with null on `replicas` not set; the dry run on a KubeadmControlPlane
-of a topology with an even number (F6); one Escape over a drawer, and a click in
-the dialog, leave the drawer open; a request of the frame held on its way by the
-session, and one answered 500 after it was applied, which D4 and D5 need and no
-session does today.
+By hand on the real project, on 2026-12-28, and written above as facts: the 422
+of a failed `test` and of an index past the end, a `test` with null on a field
+not set (K1), the dry run on a KubeadmControlPlane of a topology with an even
+number (F6). Left, in Freelens, to the pull request that first needs it, and
+written here then: one Escape over a drawer, and a click in the dialog, leave the
+drawer open; a request of the frame held on its way by the session, and one
+answered 500 after it was applied, which D4 and D5 need and no session does
+today.
 
 ### Unit
 
@@ -734,7 +765,8 @@ Decided while drafting:
 - The field manager stays `Freelens`: another name would make the extension and
   the editor of the host two owners of the same field.
 
-For the maintainer, each with the proposal that this draft follows:
+Answered on 2026-12-28, each as this spec proposed, the first by the maintainer
+directly and the others under the delegation for M3:
 
 1. G5, no write mode, against the recommendation of the kit.
 2. G6, the permission asked as the confirmation opens, so that a user who may
