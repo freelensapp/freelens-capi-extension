@@ -538,6 +538,9 @@ delegation for M3 and not by the maintainer:
   ordinary deletion too, until the first write of the controller: measured from
   the resume of that Cluster, `Deleting` was `True` after about one second. A
   Cluster with no `status` has the line as well, since nothing is written.
+- **A stage with no reason** is not "none written yet": a `Deleting` that is
+  `True` with no reason keeps "Stage: N/A", and one that is `Unknown` its
+  reason, as before.
 - **Conditions that could not be read** give no line: "none written yet" would
   say more than what was read. The notes of the model name the field.
 - **The Cluster alone** has the line. A part that is deleted while it is paused
