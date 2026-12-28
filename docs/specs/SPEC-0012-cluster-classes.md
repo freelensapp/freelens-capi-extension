@@ -3974,9 +3974,9 @@ Amended by SPEC-0011, with its ninth pull request, whose "Notes and deviations"
 say why: the session of the control planes runs between that of the MachinePools
 and that of the ClusterClasses, on the same apply, so the 900 seconds of the
 last end inside the 25 minutes of the marks when the session before it takes 120
-at most, an estimate until a run in CI measures it. The session of the control
-planes asserts the button that opens a KubeadmControlPlaneTemplate from the
-details of a class, which that of the ClusterClasses leaves to it, and the
+at most: it took 34 to 63 in the full runs of 2026-12-28. The session of the
+control planes asserts the button that opens a KubeadmControlPlaneTemplate from
+the details of a class, which that of the ClusterClasses leaves to it, and the
 places of the walk, sixteen now, share 1160 seconds, those of the demo 1080.
 
 Amended by SPEC-0009, with its seventh pull request, whose "Notes and

@@ -1020,11 +1020,11 @@ delegation for M2, and not by the maintainer:
   the cell carries.
 - **What scrolls in the header over the list** is of the host, and the session leaves it out: at 1024 px its namespace
   filter scrolls the name of a namespace that it does not hold.
-- **The limits.** The step of the session has `timeout 480`, an estimate until its own run in CI, and the job of the full
-  scope 252 minutes, no longer 243: 219 of limits, of fourteen steps, and 33 beside them, one more than before for the
-  apply of the set `ip-addresses` alone. The step of the restricted session keeps its 1380 seconds: its 50 cases took 638
-  in that run, and with the five of SPEC-0013, the one of SPEC-0014 and these five it should take about 766, of which the
-  limit is 1.8 times.
+- **The limits.** The step of the session has `timeout 480`, and took 47 to 50 seconds in the full runs of 2026-12-28,
+  and the job of the full scope 252 minutes, no longer 243: 219 of limits, of fourteen steps, and 33 beside them, one
+  more than before for the apply of the set `ip-addresses` alone. The step of the restricted session keeps its 1380
+  seconds: its 50 cases took 638 in that run, and 739 to 1341 in the full runs of 2026-12-28, with the five of
+  SPEC-0013, the one of SPEC-0014 and these five.
 
 Decided while implementing the sixth pull request, the IPAM provider and the runtime extension on the real project, on
 2026-12-28, under the delegation for M2, and not by the maintainer. P16 was read again against the sources before its

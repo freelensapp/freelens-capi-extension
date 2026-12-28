@@ -1045,7 +1045,7 @@ and the list took 38 ms for its two pages, 558 kB in all (one run, on
 `TEST_PLANT_LARGE_WARNINGS` writes one warning about each of 299 workers alone,
 and the count of the MachineSet fails. The events go with the namespace. The
 case is in the step of the tests, so it runs in both scopes: what it adds to the
-short one is an estimate until that run ("The scopes of the integration tests").
+short one is in "The scopes of the integration tests".
 
 ### The large management cluster of the session of the overview
 
@@ -1179,10 +1179,8 @@ of the fixtures were created more than 25 minutes before it, and when the
 profile holds the Kamaji extension. A local run applies the fixtures again
 first.
 
-Its step has `timeout 600`. It should take 60 to 90 seconds, an estimate until
-its first run in CI, from the 30 seconds of the session of the MachinePools, the
-31 of that of the ClusterClasses and the 39 of that of the Machines in the full
-run of 2026-12-27, each of which walks one page where this one walks two.
+Its step has `timeout 600`. It took 66 to 118 seconds in the full runs of
+2026-12-28 ("What the steps take").
 
 Its check of "Safety" has five planted runs, each a branch inside that case,
 which a variable sets, so that a run with none registers no planted case:
@@ -1266,11 +1264,9 @@ that time: it fails at its start, saying so, when the Clusters of the fixtures
 were created more than 25 minutes before it, and when the profile holds the
 Kamaji extension. A local run applies the fixtures again first.
 
-Its step has `timeout 600`, an estimate until its first run in CI: the sessions
-of the Machines, of the MachinePools and of the ClusterClasses took 39, 30 and
-31 seconds in the full run of 2026-12-27, and this one has more cases. The
-session of the ClusterClasses after it counts on 120 seconds of it, an estimate
-too, to end inside the same 25 minutes.
+Its step has `timeout 600`, and took 34 to 63 seconds in the full runs of
+2026-12-28 ("What the steps take"). The session of the ClusterClasses after it
+counts on 120 seconds of it, to end inside the same 25 minutes.
 
 It reads the table of the Members at the 725 px at which the drawer opens, at
 widths between that and the floor of the table, at the floor, which it takes
@@ -1431,14 +1427,15 @@ step of its own of the full scope, after the restricted session. It reads no
 mark of the fixtures that holds for a time only, so it needs no apply before it
 and nothing binds its place among the steps. The short scope leaves it out.
 
-Its step has `timeout 600`, set from an estimate and not from a run in CI: 20
-seconds to start, 10 to apply the objects, about 5 for each of the thirteen
-objects in each of the places where it reads them, three or four for each, 60
-for the tree and its live part, and 10 for the two drawers over the tree whose
-requests it counts, about five and a half minutes in all. On a workstation with
-16 CPUs, whose cluster runs beside Freelens dev, it took from 54 to 111 seconds
-in five runs on 2026-12-26, before the ClusterResourceSet was among its
-objects. In CI it took 51 seconds in the full run of 2026-12-27.
+Its step has `timeout 600`, and took 53 to 91 seconds in the full runs of
+2026-12-28. The limit was set before any run in CI, from what each part should
+take: 20 seconds to start, 10 to apply the objects, about 5 for each of the
+thirteen objects in each of the places where it reads them, three or four for
+each, 60 for the tree and its live part, and 10 for the two drawers over the
+tree whose requests it counts, about five and a half minutes in all. On a
+workstation with 16 CPUs, whose cluster runs beside Freelens dev, it took from
+54 to 111 seconds in five runs on 2026-12-26, before the ClusterResourceSet was
+among its objects. In CI it took 51 seconds in the full run of 2026-12-27.
 
 Its planted runs are variables, as those of the session of the Machines. Two are
 cases of their own before the check that they plant, which a normal run skips:
@@ -1503,10 +1500,7 @@ objects are new at its start, and it reads its rows within the ten minutes that
 the model gives a Provisioning (SPEC-0003, P14). Other sessions count the
 providers of the same cluster, so it runs after them, and its objects are there
 only while it runs ("The writes of the session of the providers"). Its step has
-`timeout 420`, an estimate until its own run in CI: in the full run of
-2026-12-27 the step of the session of the events took 51 seconds and that of the
-ClusterResourceSets 17, and this one opens more details than either, and the
-overview.
+`timeout 420`, and took 24 to 40 seconds in the full runs of 2026-12-28.
 
 Its planted runs are variables, as those of the session of the Machines.
 `TEST_PLANT_PROVIDERS_ROW` expects another word in a row, which the case of the
@@ -1601,10 +1595,8 @@ pnpm e2e:fixtures:up ip-addresses
 pnpm test:integration:ip-addresses
 ```
 
-Its step has `timeout 480`, an estimate until its own run in CI: in the full run
-of the evening of 2026-12-27 the steps of the sessions of the MachinePools, of
-the control planes and of the ClusterClasses took 32 to 37 seconds and that of
-the two pages of SPEC-0009 68, so this one should take 50 to 130.
+Its step has `timeout 480`, and took 47 to 50 seconds in the full runs of
+2026-12-28.
 
 Its planted runs are variables, as those of the session of the Machines.
 `TEST_PLANT_IP_ADDRESSES_ROW`, `TEST_PLANT_IP_ADDRESSES_DETAILS`,
@@ -1684,8 +1676,8 @@ saying so, when it is not. The short scope leaves it out. Its step has
 `timeout 300`. In CI it took 17 seconds in the full run of 2026-12-27 (run
 52138775549), before the cases of the whole details and of the filter from a
 Cluster, and 23 with them in that of the evening of the same day (run
-52169758781); the case of the nodes should add about 20, an estimate until a run
-in CI measures it.
+52169758781); with the case of the nodes it took 26 to 44 in the full runs of
+2026-12-28.
 
 Its planted runs are variables, as those of the session of the Machines.
 `TEST_PLANT_SETS_ROW` expects another strategy in a row, which the case of the
@@ -1765,10 +1757,8 @@ one: what a clock changes, the row Next of the details of three checks
 (`CLOCK_PARTS` of the expectations), it compares with what the model gives
 at the times before and after the reading, and all the rest with the text
 written by hand. Those states while they are young are in the walk of the pass.
-Its step has `timeout 600`, an estimate until its first run in CI: the sessions
-of one or two pages took 23 to 68 seconds in the full run of the evening of
-2026-12-27 (run 52169758781), and this one, with every door and the details of
-each check in the three places, should take 150 to 240.
+Its step has `timeout 600`, and took 85 to 152 seconds in the full runs of
+2026-12-28.
 
 Its planted runs are variables, as those of the session of the Machines, and the
 head of the file names each with the case that sees it.
@@ -2064,8 +2054,8 @@ Freelens").
   request but a GET, and `TEST_PLANT_WRITE` plants a label from the frame, which
   that check sees; `TEST_PLANT_FAILED_ROLLOUT` fails a check once the rollout is
   sent, and the case logs the wait of its end. The configuration of the tier
-  runs it before the last two. It logs the seconds of its rollout, which no run
-  has measured yet: the two limits of ten minutes are estimates until one does.
+  runs it before the last two. It logs the seconds of its rollout: the whole
+  case took 84 on 2026-12-28, of the two limits of ten minutes that it has.
 - `integration/__tests__/machine-pools-real.tests.ts` compares the page of the
   MachinePools and the details of the pool of `freelens-capi-mp` with what the
   tools of the project read through the scripts: its row, with the counters in
@@ -4110,7 +4100,7 @@ outside the window. P12 lists those screenshots.
   SPEC-0012 they shared 15
   minutes of the step of the tests, too few for the entries of the MachinePools
   and of the ClusterClasses together ("Continuous integration"). The marks hold
-  for 1500 seconds from the start of an apply, which took 319 at most in CI, and
+  for 1500 seconds from the start of an apply, which took 341 at most in CI, and
   a lap opens its first entry about 15 seconds after it. All the entries no
   longer fit in one such window, so the first lap opens those of the places
   before `SECOND_LAP_FROM` of the catalog, the session then checks that the lap
@@ -4472,7 +4462,7 @@ of the IP addresses with the runtime extensions, of the ClusterResourceSets and
 of the health checks came, the others took 19.3: the walk 5.6, the
 second apply 3.6, the restricted session 7.8 and the large management cluster
 2.3. That leaves about 11 minutes to the short scope, and about 8 in the runs
-whose every step was faster, an estimate until a run measures it.
+whose every step was faster.
 
 The short scope stays within about ten minutes on the hosted runner. A new
 session, or new cases of one, that would take it past that go to the full scope,
@@ -4484,15 +4474,12 @@ the drain rules
 went there, since the limits of the steps of
 the short scope already fill the window of its one apply. The case of the events
 of the session of the tree ("The large Cluster of the session of the tree") runs
-in both, where SPEC-0017 puts it: it adds about half a minute, 20 seconds for
-the tree opened twice and 10 for its 501 Events, an estimate from the 6 seconds
-that the step of the same Cluster took and from the 3,607 objects that the
-scripts applied in 50. On a workstation with 16 CPUs the case took 8 seconds,
-4.6 of them for its Events. The first run in CI replaces the estimate; if that
-run takes the short scope past its ten minutes, the case goes to the full scope.
-What runs in the full scope alone is proved on a branch only by a run started by
-hand, before a release and on the branch of an update of Cluster API or of the
-test environment above all.
+in both, where SPEC-0017 puts it: it took 3 to 5 seconds in CI, and 8 on a
+workstation with 16 CPUs, 4.6 of them for its Events. If a run takes the short
+scope past its ten minutes, the case goes to the full scope. What runs in the
+full scope alone is proved on a branch only by a run started by hand, before a
+release and on the branch of an update of Cluster API or of the test environment
+above all.
 
 The marks and the rows of the fixtures hold for 25 minutes after their apply,
 1500 seconds, and the short scope applies them once, so the limits of its steps
@@ -4503,7 +4490,48 @@ steps. The overview, first in the step of the tests, starts within its 10
 minutes too. The job has 30 minutes, those 24 and six for the steps before them.
 A unit test reads these limits in the workflow (`test/environment.test.ts`): a
 longer step needs the time from another, or the second apply. The full scope
-keeps the limits that the next section gives, and 252 minutes for its job.
+keeps the limits that the next section gives, and 265 minutes for its job.
+
+### What the steps take
+
+The seconds of each step of the full scope that runs a session, in the fastest
+and in the slowest of the three full runs of 2026-12-28 (runs 52288120318,
+52291425372 and 52306317716, of 57, 84 and 82 minutes), the first with every
+session of the views and with the two laps of the walk, beside the limit of the
+step. The hosted machines are not equally fast: the same steps take up to twice
+as long from one run to the next. The seconds of a step where a case failed do
+not count, and a fourth run of that day, 52297963098, is not here: its
+restricted session was cut at the 1380 seconds that it had then.
+
+| Step                                                              | Cases | Fastest | Slowest | Limit |
+| ----------------------------------------------------------------- | ----: | ------: | ------: | ----: |
+| Run integration tests                                             |    80 |     313 |     489 |  1500 |
+| Run the walk of the pass                                          |    33 |     965 |    1391 |  2460 |
+| Run the session of the Machines                                   |    11 |      43 |      74 |   900 |
+| Run the session of the MachineDeployments and of the MachineSets  |    13 |      66 |     118 |   600 |
+| Run the session of the MachinePools                               |    10 |      31 |      55 |   600 |
+| Run the session of the control planes                             |    11 |      34 |      63 |   600 |
+| Run the session of the ClusterClasses                             |    13 |      34 |      66 |   600 |
+| Run the restricted session                                        |    61 |     739 |    1341 |  2040 |
+| Run the session of the events                                     |     9 |      53 |      91 |   600 |
+| Run the session of the providers                                  |     5 |      24 |      40 |   420 |
+| Run the session of the IP addresses and of the runtime extensions |    11 |      47 |      50 |   480 |
+| Run the session of the ClusterResourceSets                        |    10 |      26 |      44 |   300 |
+| Run the session of the health checks                              |    12 |      85 |     152 |   600 |
+| Run the session of the large management cluster                   |     4 |      88 |     149 |  2100 |
+
+The step of a session holds the start of Vitest and the opening of the cluster,
+and that of the walk its second apply. The apply of the fixtures of every state
+took 70 to 102 seconds the first time, when nothing is there yet, and 289 to 341
+the others, and that of `ip-addresses` alone 8 to 10.
+
+Who adds cases to a session writes here what the next full run gives when it is
+slower, and raises a limit that is less than one and a half times the slowest,
+which a unit test holds (`test/environment.test.ts`).
+
+On the real project (run 52293077864, on the same day) the first `up` took 175
+seconds, the tests of the real tier 279 and the step of its sessions 1204, of
+its 5100.
 
 ### The workflows
 
@@ -4636,34 +4664,32 @@ keeps the limits that the next section gives, and 252 minutes for its job.
   under `timeout 2460`: the walk has two laps, each inside the 1500 seconds of
   the marks of an apply of its own, that of the step before it and one that the
   walk makes between the two ("The walk of the pass before a milestone review"),
-  and the limit holds the 900 and the 950 seconds of the places, 319 for that
+  and the limit holds the 900 and the 950 seconds of the places, 341 for that
   apply, 15 before the first entry after it and 240 for the start of the walk
-  and for its end. Then the
-  full scope applies the fixtures once more, and in both scopes a step of its
-  own runs the session of the Machines, `pnpm test:integration:machines`, under
-  `timeout 900` in the full scope and `timeout 420` in the short one ("The
-  session of the Machines"), these steps also when the step of the tests failed,
-  unless the run was cancelled. The short scope ends there. In the full scope a
-  step of its own then runs the session of the MachineDeployments and of the
-  MachineSets, `pnpm test:integration:machine-deployments`, under `timeout 600`,
-  an estimate until a run in CI measures it ("The session of the
-  MachineDeployments and of the MachineSets"), on the apply made for the session
-  of the Machines, the next the session of the MachinePools,
+  and for its end. Then the full scope applies the fixtures once more, and in
+  both scopes a step of its own runs the session of the Machines,
+  `pnpm test:integration:machines`, under `timeout 900` in the full scope and
+  `timeout 420` in the short one ("The session of the Machines"), these steps
+  also when the step of the tests failed, unless the run was cancelled. The
+  short scope ends there. In the full scope a step of its own then runs the
+  session of the MachineDeployments and of the MachineSets,
+  `pnpm test:integration:machine-deployments`, under `timeout 600` ("The session
+  of the MachineDeployments and of the MachineSets"), on the apply made for the
+  session of the Machines, the next the session of the MachinePools,
   `pnpm test:integration:machine-pools`, under `timeout 600` ("The session of
   the MachinePools"), on the same apply, one after it the session of the control
-  planes, `pnpm test:integration:control-planes`, under `timeout 600`, an
-  estimate until a run in CI measures it ("The session of the control planes"),
-  and one after that the session of the ClusterClasses,
-  `pnpm test:integration:cluster-classes`, under `timeout 600` ("The session of
-  the ClusterClasses"), on that same apply: the apply and the sessions of the
-  Machines and of the MachinePools took 447 seconds at most in CI, and with 90
-  for that of the MachineDeployments and of the MachineSets and 120 for that of
-  the control planes, estimates, this limit too ends inside the window of the
-  marks, which the 900 seconds that it had before those two would pass. The four
-  run also when a step before them failed, unless the run was cancelled. Another
-  runs the restricted session,
+  planes, `pnpm test:integration:control-planes`, under `timeout 600` ("The
+  session of the control planes"), and one after that the session of the
+  ClusterClasses, `pnpm test:integration:cluster-classes`, under `timeout 600`
+  ("The session of the ClusterClasses"), on that same apply: the apply and the
+  sessions of the Machines and of the MachinePools took 470 seconds at most in
+  CI, and with the 118 of that of the MachineDeployments and of the MachineSets
+  and the 63 of that of the control planes, the slowest of each, this limit too
+  ends inside the window of the marks, which the 900 seconds that it had before
+  those two would pass. The four run also when a step before them failed, unless
+  the run was cancelled. Another runs the restricted session,
   `pnpm test:integration integration/__tests__/clusters-restricted.tests.ts`,
-  under `timeout 1380`, also when a step before it failed: the step of the tests
+  under `timeout 2040`, also when a step before it failed: the step of the tests
   leaves that session out in both scopes, with `--exclude` and its file, while
   the configuration still holds it, so that `pnpm test:integration` whole and
   the command of the pass run it as before; it leaves the walk out in the same
@@ -4683,64 +4709,54 @@ keeps the limits that the next section gives, and 252 minutes for its job.
   of `machine-pools` and of `machine-pool-without-machines`, of which it reads
   none. It took 326 to 509 seconds before, and 842, 474 and 470 in the first
   three runs with its cases 25 to 29, on the same day, 60 of them in each a wait
-  of a case that failed: its limit is more than one and a half times what is left
-  of the slowest with about 45 more for its case 30, which waits twice for the
-  six seconds in which the host would ask again for a refused watch, and about
-  80 for its cases 31 to 33, estimates. With those four, 34 cases in all, it
-  took 467 seconds in the full run of 2026-12-27. Its cases 34 to 38, five loads
-  of the frame, add about 75, and the filters and the panels of SPEC-0009 that
-  it opens under a refusal about 25; its cases 39 to 43 about 60, at the 12
-  seconds or so of one of its cases; its cases 44 to 46, which load no frame of
-  their own, less than that; and its cases 48 to 50 about 60, estimates all:
-  with them, 50 cases in all, it took 638 seconds in the full run of the evening
-  of that day (run 52169758781). Its cases 51 to 55 should add about 50, at the
-  10 seconds or so of one of its cases, its case 56, which loads no frame of its
-  own, about 13, and its cases 58 to 62 about 65, at 13 each, estimates until a
-  run in CI measures them. The walk went with the entries of the
-  ClusterClasses, since one and a half times what its entries take was then more
-  than those 900 seconds, and the limit of the step of the tests stayed
-  (SPEC-0012, "Pull requests", "Notes and
-  deviations"). In that run of 2026-12-26 the step of the tests took 968
-  seconds, of its 1500, 501 of them the walk, 489 its places, the session of the
-  Machines 65, of its 900, that of the MachinePools 47, of its 600, and the
-  session of the large management cluster 150, of its 2100. The slowest of those
-  three runs took 612 seconds for the walk in its step, of its 1500, 597 of them
-  its places, and 480 for the step of the tests without it. After the restricted
-  session, another step runs the session of the events,
-  `pnpm test:integration:events`, under `timeout 600`, set from an estimate
-  ("The session of the events"), then one the session of the providers,
-  `pnpm test:integration:providers`, under `timeout 420`, an estimate until a
-  run in CI measures it ("The session of the providers"), then, after a step that
-  applies the set `ip-addresses` alone again,
-  `pnpm e2e:fixtures:up ip-addresses`, one the session of the IP addresses and of the runtime
-  extensions, `pnpm test:integration:ip-addresses`, under `timeout 480`, an
-  estimate until a run in CI measures it ("The session of the IP addresses and of
-  the runtime extensions"), then one the session
-  of the ClusterResourceSets, `pnpm test:integration:cluster-resource-sets`,
-  under `timeout 300` ("The session of the ClusterResourceSets"), then one the
-  session of the health checks and of the drain rules,
-  `pnpm test:integration:health-checks`, under `timeout 600`, an estimate until
-  a run in CI measures it ("The session of the health checks and of the drain
-  rules"), and the next
-  the session of
-  the large management cluster ("The large management cluster of the session of
-  the overview") under `timeout 2100`, the 25 minutes of the hooks of the
-  session, which apply and remove its 3,607 objects, with the start of the app
-  and the session, which its first run measured at 50.2 s for the apply and 19 s
-  for the steps; the six, and the apply of the set `ip-addresses`, run also when
-  a step before them failed, unless the
-  run was cancelled. The job of the full scope has 252 minutes, room for the
-  fourteen steps, whose limits add up to 219, and 33 more for its setup, the
-  start of Freelens dev, the three applies of the fixtures of every state that
-  are steps, of 319 seconds at most each in CI, and that of `ip-addresses` alone,
-  of a few seconds, an estimate: those three runs, which had neither the session
-  of the events nor
-  that of the ClusterResourceSets yet, took 53, 35 and 36 minutes, and the full
-  run of 2026-12-27, which had both and none of those of the MachineDeployments,
-  of the control planes and of the providers, 37, the events 51 seconds of it
-  and the ClusterResourceSets 17; that of the same evening, with all of these,
-  took 46. Its step of the tests has 25 minutes,
-  the window of the marks of the fixtures, limits set from the durations of the
+  of a case that failed: its limit is more than one and a half times what is
+  left of the slowest with about 45 more for its case 30, which waits twice for
+  the six seconds in which the host would ask again for a refused watch, and
+  about 80 for its cases 31 to 33. With those four, 34 cases in all, it took 467
+  seconds in the full run of 2026-12-27. Its cases 34 to 38, five loads of the
+  frame, add about 75, and the filters and the panels of SPEC-0009 that it opens
+  under a refusal about 25; its cases 39 to 43 about 60, at the 12 seconds or so
+  of one of its cases; its cases 44 to 46, which load no frame of their own,
+  less than that; and its cases 48 to 50 about 60: with them, 50 cases in all,
+  it took 638 seconds in the full run of the evening of that day (run
+  52169758781), and with its cases 51 to 56 and 58 to 62, 61 in all, 739 to 1341
+  in those of 2026-12-28, one and a half times the slowest of which is its limit
+  today, no longer 1380. The walk went with the entries of the ClusterClasses,
+  since one and a half times what its entries take was then more than those 900
+  seconds, and the limit of the step of the tests stayed (SPEC-0012, "Pull
+  requests", "Notes and deviations"). In that run of 2026-12-26 the step of the
+  tests took 968 seconds, of its 1500, 501 of them the walk, 489 its places, the
+  session of the Machines 65, of its 900, that of the MachinePools 47, of its
+  600, and the session of the large management cluster 150, of its 2100. The
+  slowest of those three runs took 612 seconds for the walk in its step, of its
+  1500, 597 of them its places, and 480 for the step of the tests without it.
+  After the restricted session, another step runs the session of the events,
+  `pnpm test:integration:events`, under `timeout 600` ("The session of the
+  events"), then one the session of the providers,
+  `pnpm test:integration:providers`, under `timeout 420` ("The session of the
+  providers"), then, after a step that applies the set `ip-addresses` alone
+  again, `pnpm e2e:fixtures:up ip-addresses`, one the session of the IP
+  addresses and of the runtime extensions, `pnpm test:integration:ip-addresses`,
+  under `timeout 480` ("The session of the IP addresses and of the runtime
+  extensions"), then one the session of the ClusterResourceSets,
+  `pnpm test:integration:cluster-resource-sets`, under `timeout 300` ("The
+  session of the ClusterResourceSets"), then one the session of the health
+  checks and of the drain rules, `pnpm test:integration:health-checks`, under
+  `timeout 600` ("The session of the health checks and of the drain rules"), and
+  the next the session of the large management cluster ("The large management
+  cluster of the session of the overview") under `timeout 2100`, the 25 minutes
+  of the hooks of the session, which apply and remove its 3,607 objects, with
+  the start of the app and the session, which its first run measured at 50.2 s
+  for the apply and 19 s for the steps; the six, and the apply of the set
+  `ip-addresses`, run also when a step before them failed, unless the run was
+  cancelled. The job of the full scope has 265 minutes, room for the fourteen
+  steps, whose limits add up to 230, and 35 more for its setup, the start of
+  Freelens dev, the three applies of the fixtures of every state that are steps,
+  of 341 seconds at most each in CI, and that of `ip-addresses` alone, of 8 to
+  10: the first three runs, with fewer sessions, took 53, 35 and 36 minutes, and
+  the full runs of 2026-12-28, with every session and the two laps of the walk,
+  57 to 84 ("What the steps take"). Its step of the tests has 25 minutes, the
+  window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
   run of its pull request took 10 minutes, and the step of the tests 7.8, three
@@ -4748,22 +4764,21 @@ keeps the limits that the next section gives, and 252 minutes for its job.
   reaches its limit fails, as a case that reaches its own does, and loses the
   report of the sessions after it, which a run of one file gives again. The list
   of the host keys its columns by the names of the printer columns, and the
-  definitions of MachineDeployment and KubeadmControlPlane at
-  `v1beta2` name two columns `Available`, so React logs a repeated key in
-  Freelens dev. The session decides each such error as it arrives, on the
-  address that the frame that logged it had then: it leaves it out only when
-  that address is the list of the host for a custom resource, with no details
-  panel open, or has the details of the host for one object open, and the key is
-  one that this view repeats, as the host makes it from the definition; any
-  other repeated key counts (`AGENTS.md`).
-  The session of the template installs the extension, as before. The last job of
-  the workflow, "integration tests", is the check that the branch rules require:
-  it passes when every job of the matrix succeeded, and when the first job
-  skipped the matrix in a run of the schedule, the run of the schedule just
-  before it on the same commit having ended in success ("What runs when"), and
-  fails when the first job or a job of the matrix failed or was cancelled. Unit
-  cases run its script and read its step, its needs and its condition
-  (`test/environment.test.ts`).
+  definitions of MachineDeployment and KubeadmControlPlane at `v1beta2` name two
+  columns `Available`, so React logs a repeated key in Freelens dev. The session
+  decides each such error as it arrives, on the address that the frame that
+  logged it had then: it leaves it out only when that address is the list of the
+  host for a custom resource, with no details panel open, or has the details of
+  the host for one object open, and the key is one that this view repeats, as
+  the host makes it from the definition; any other repeated key counts
+  (`AGENTS.md`). The session of the template installs the extension, as before.
+  The last job of the workflow, "integration tests", is the check that the
+  branch rules require: it passes when every job of the matrix succeeded, and
+  when the first job skipped the matrix in a run of the schedule, the run of the
+  schedule just before it on the same commit having ended in success ("What runs
+  when"), and fails when the first job or a job of the matrix failed or was
+  cancelled. Unit cases run its script and read its step, its needs and its
+  condition (`test/environment.test.ts`).
 - `pre-review.yaml`, only when it is dispatched; never on a pull request, a
   push, a tag or a schedule (SPEC-0007, P4, "Notes and deviations"). A dispatch
   names the themes, the clusters and whether to leave out the sessions of the
@@ -4797,10 +4812,10 @@ keeps the limits that the next section gives, and 252 minutes for its job.
   artifact `pre-review-<commit>`, kept 30 days, and is red on 1 and on 2, and on
   3 unless the report says "Incomplete by request". The limits are those of
   SPEC-0007, P2, revised from the durations of three runs, each at least one
-  and a half times the slowest (F7): a step of a walk has 55 minutes on the
-  cluster of the definitions and 45 on the demo cluster, above the 50 and the
-  40 minutes of the sessions of its walk, and the step of the first form 160,
-  above the 157 that the limits of its two themes add up to, so that the command
+  and a half times the slowest (F7): a step of a walk has 75 minutes on the
+  cluster of the definitions and 45 on the demo cluster, above the 70 and the 40
+  minutes of the sessions of its walk, and the step of the first form 200, above
+  the 197 that the limits of its two themes add up to, so that the command
   reaches its own limit first and closes its records.
 - `test-environment.yaml`: its job of the fixtures on every push to `main`, on a
   pull request that changes one of its paths, at night and by hand, and its job
@@ -5144,6 +5159,14 @@ of SPEC-0002:
   `integration/__tests__/clusters-restricted.tests.ts`). Under the command of
   the pass the file with the token of the identity is in the profile, which
   the end of the theme removes; the token lasts an hour.
+
+  Cut in one of the cases that make the controllers of SPEC-0006, P21, it leaves
+  their namespace too, `freelens-capi-controllers`, and every session after it
+  on the same cluster reads two controllers that do not run. In CI the step
+  after it deletes that namespace when the restricted session failed; on a
+  workstation `kubectl delete namespace freelens-capi-controllers` does, with
+  the kubeconfig of that cluster, and so does the start of the session of the
+  controllers.
 
 - **A private state folder.** `$XDG_STATE_HOME/freelens-capi-extension`, or
   `~/.local/state/freelens-capi-extension`, readable by the user alone, refused

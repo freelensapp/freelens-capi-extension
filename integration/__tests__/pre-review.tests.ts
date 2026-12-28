@@ -94,7 +94,7 @@ const WINDOW_MINUTES = 25;
 // asks of the scripts between the two (`lapsOf`; P6; SPEC-0013, "Notes and deviations").
 //
 // The places of the first lap share 900 seconds and those of the second 950. The window counts from the apply, whose
-// slowest in CI took 319 seconds, and a walk opened its first entry about 15 after its session began: so the last place
+// slowest in CI took 341 seconds, and a walk opened its first entry about 15 after its session began: so the last place
 // of each lap ends inside the window, also when the places take every second that they have. Each place has a share by
 // the seconds that its entries take, after those of the places of its lap before it, whose rest it has too
 // (`placeEnds`): the end of a place is at least one and a half times what the entries of its lap up to it take at the

@@ -125,18 +125,15 @@ const MACHINE = {
 // of them: a start of Freelens dev, 15 minutes for at most 10 seconds; the build, 5 minutes for under a second on the
 // workstation; the apply of the fixtures of every state, 10 minutes for 206 seconds at most; the sessions of a walk on
 // the demo cluster, 40 minutes for 370 seconds at most (the walk 324, the two sessions of the real tier 17 and 29); and
-// on the cluster of the definitions 50 minutes since the walk applies the fixtures again between its two laps (P6;
-// SPEC-0013, "Notes and deviations"). In the full run of the integration tests of the evening of 2026-12-27 the places
-// of the walk took 604 seconds and the restricted session 638, with the 35 of the session of the two extensions; the
-// four nodes of the bootstrap kinds add about 9 to the walk (SPEC-0014, "Notes and deviations"), the entries of
-// SPEC-0013 about 100 and those of SPEC-0015 about 56, the apply between its laps 306, as those of that run and the
-// slowest before it, and the restricted session has about 63 more for its cases 51 to 56 and about 65 for its cases 58
-// to 62. With these estimates, until a full run measures them, the sessions take 1876 seconds, one and a half times
-// which are 47 minutes.
+// on the cluster of the definitions 70 minutes, with the apply of the fixtures between the two laps of the walk (P6;
+// SPEC-0013, "Notes and deviations"). In the full runs of 2026-12-28 of the integration tests the walk, with that
+// apply, took 965 to 1391 seconds and the restricted session 739 to 1341, and that of the two extensions took 35 in the
+// one of the evening before: 2767 in the slowest, one and a half times which are 69 minutes (SPEC-0007, "Notes and
+// deviations").
 const START_LIMIT = 15 * 60 * 1000;
 const BUILD_LIMIT = 5 * 60 * 1000;
 const APPLY_LIMIT = 10 * 60 * 1000;
-const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 50 * 60 * 1000, demo: 40 * 60 * 1000 };
+const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 70 * 60 * 1000, demo: 40 * 60 * 1000 };
 
 // A failure of the environment of the command: exit 2, with what failed (P16).
 class EnvironmentStop extends Error {

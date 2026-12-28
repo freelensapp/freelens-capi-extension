@@ -4116,15 +4116,13 @@ milestone:
   `provisioning` and `deleting` are read inside those 25. It has a
   configuration, `vitest.integration-control-planes.config.ts`, and a script,
   `pnpm test:integration:control-planes`.
-- **Its limit and that of the job.** The step has 600 seconds, that of the
-  session of the MachinePools, an estimate until its first run in CI: in the run
-  of 2026-12-27 the sessions of the Machines, of the MachinePools and of the
-  ClusterClasses took 39, 30 and 31 seconds. The session of the ClusterClasses,
-  which starts after it on the same apply, ends inside the 25 minutes by its
-  limit when this one takes 120 seconds at most, an estimate too. The job of the
-  full scope has 212 minutes, its eleven steps, that of the session of the
-  providers of SPEC-0016 among them, with 180 of limits. The job took 37 of its
-  195 in that run.
+- **Its limit and that of the job.** The step has 600 seconds, as that of the
+  session of the MachinePools, and took 34 to 63 in the full runs of 2026-12-28.
+  The session of the ClusterClasses, which starts after it on the same apply,
+  ends inside the 25 minutes by its limit when this one takes 120 seconds at
+  most. The job of the full scope has 212 minutes, its eleven steps, that of the
+  session of the providers of SPEC-0016 among them, with 180 of limits. The job
+  took 37 of its 195 in that run.
 - **The places of the walk** share 1160 seconds of its step, no longer 1100. The
   seconds of an entry of the two new places are estimates: the page at those of
   the page of the ClusterClasses, the details at those of the details of a
@@ -4192,7 +4190,7 @@ milestone:
   the access that case 11 finds. They have one planted run,
   `TEST_PLANT_CONTROL_PLANES_GRANTED`. Their step keeps its 1380 seconds: it
   took 467 with 34 cases in the run of 2026-12-27, and five cases more add about
-  60, an estimate.
+  60.
 - **The versions in the check of "Safety".** The session writes the reason of
   one condition of the Machine of `control-plane-single` through the status
   subresource, and puts back the whole list of its conditions, since a merge
@@ -4236,5 +4234,5 @@ milestone:
   two of them, 40 and 43, after that correction, and the entries of the two
   places of the walk on the cluster of the definitions. The session on the real
   project, the entries of the walk on the demo cluster, the rollout by hand and
-  the planted runs of the sessions were not run. The numbers of seconds above
-  that are called estimates wait for the first full run in CI.
+  the planted runs of the sessions were not run. What the full runs in CI
+  measured then is in TESTING.md, "What the steps take".

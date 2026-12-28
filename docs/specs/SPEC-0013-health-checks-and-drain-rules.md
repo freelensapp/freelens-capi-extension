@@ -1134,8 +1134,8 @@ milestone:
   before and after the reading, and the walk photographs those states while they
   are young.
 - **The job of the full scope** has 243 minutes: thirteen steps, whose limits add
-  up to 211, and 32 beside them. The step of the new session has 600 seconds, an
-  estimate until its first run in CI.
+  up to 211, and 32 beside them. The step of the new session has 600 seconds,
+  and took 85 to 152 in the full runs of 2026-12-28.
 - **A cluster that serves an older version alone** stays in the unit tests of the
   two pages: no cluster of the scripts serves one. The cluster with no
   definitions is seen in Freelens, on the cluster with no Cluster API.
@@ -1187,7 +1187,8 @@ milestone:
 - **The restricted cases, 51 to 55**, use the namespaces of `healthy`, of
   `paused`, of `no-status` and of `health-check-states`, and no set of their own.
   Their step keeps its 1380 seconds: it took 638 with 50 cases in the full run
-  of the evening of 2026-12-27, and these should add about 50, an estimate.
+  of the evening of 2026-12-27, and 739 to 1341 in the full runs of 2026-12-28,
+  with these and with the six of SPEC-0014 and of SPEC-0015.
 
 Seen in Freelens 2.2.0 on 2026-12-28, on a workstation, over the fixtures:
 

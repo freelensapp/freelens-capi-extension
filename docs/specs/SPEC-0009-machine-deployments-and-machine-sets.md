@@ -3316,17 +3316,17 @@ M2, each for the review of the milestone:
   the walk in the step of the integration tests, under `timeout 1500`. The walk
   left that step with SPEC-0012, and the sessions of a view have steps of their
   own since SPEC-0008, so this one has its own, in the full scope alone, right
-  after that of the Machines and on its apply, under `timeout 600`, an estimate
-  until its first run in CI (TESTING.md, "Continuous integration"). The job of
-  the full scope has 217 minutes, its twelve steps with 185 of limits.
+  after that of the Machines and on its apply, under `timeout 600` (TESTING.md,
+  "What the steps take"). The job of the full scope has 217 minutes, its twelve
+  steps with 185 of limits.
 - **The session of the ClusterClasses has 600 seconds**, no longer the 900 of
   SPEC-0012. It is the last on that apply, and its limit has to end inside the
   25 minutes of the marks. The apply and the sessions of the Machines and of the
   MachinePools took 447 seconds at most in CI, and this session and that of the
-  control planes, which came between, should take 90 and 120, two estimates: 900
-  seconds after them would end 57 after the window, and 600 end 243 before its
-  end. The step took 91 seconds at most in its first three runs in CI, and 31 in
-  the full run of 2026-12-27.
+  control planes, which came between, should take 90 and 120, and took 66 to 118
+  and 34 to 63 in the full runs of 2026-12-28: 900 seconds after them would end
+  57 after the window, and 600 end 243 before its end. The step took 91 seconds
+  at most in its first three runs in CI, and 31 in the full run of 2026-12-27.
 - **The end of a place of the walk is at least 1.3 times what the entries up to
   it take**, and no longer one and a half times. On the cluster of the
   definitions the 33 entries of this pull request come beside those of SPEC-0011
@@ -3372,8 +3372,8 @@ M2, each for the review of the milestone:
   all, passed it. The 6 minutes left are for the sessions of the control planes
   and of the providers, which that run did not have. "With the real project"
   asks for the measure of the rollout before the pull request: the two limits of
-  ten minutes of its waits are estimates until its first run in CI, which logs
-  its seconds for TESTING.md.
+  ten minutes of its waits were estimates until its first run in CI, on
+  2026-12-28, where the whole case took 84 seconds.
 - **Freelens 2.2.** The session on the real project runs on the release of the
   workflow, 2.2.0, and not on `v2.1.0`, as the entry of the move below says.
 - **A key repeated by the host for a MachineSet.** The definition of the
@@ -3456,8 +3456,8 @@ M2, each for the review of the milestone:
   691, one of each after that correction, and the entries of the four places of
   the walk on the cluster of the definitions, in 84. The session on the real
   project with its rollout, the entries of the walk on the demo cluster and the
-  planted runs of the sessions were not run. The numbers of seconds above that
-  are called estimates wait for the first full run in CI.
+  planted runs of the sessions were not run. What the full runs in CI measured
+  then is in TESTING.md, "What the steps take".
 
 For the review of M2, three points that this spec does not settle:
 

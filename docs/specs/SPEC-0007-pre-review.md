@@ -5216,7 +5216,8 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     list of objects.
   - The walk runs with no object of the Cluster API Operator, whose states are in the screenshots of the session of the
     providers, `integration/__tests__/providers.tests.ts`, which the command of the pass does not run.
-  - The seconds of an entry of the two places are estimates, until a full run in CI measures them.
+  - The seconds of an entry of the two places were estimates, until the full run of the evening of 2026-12-27 measured
+    them.
 - Amended by SPEC-0015, in its fourth pull request, as its "Changes to the approved specs" says, for P10:
   `data-capi-opens` has one word more, `runtime-extension:<name>`, on the handler of the upgrade plan of a ClusterClass
   that names an ExtensionConfig: the page `runtime-extensions`, its parameter `details` at the name, no other parameter,
@@ -5232,9 +5233,9 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   entry of the sidebar and its panel leave `PENDING_VIEWS`. For P4 and P6, the places of the walk on the cluster of the
   definitions, sixteen with those of SPEC-0016, share 1160 seconds of its step, no longer 1100: with the 319 of the
   slowest apply and the 15 before the first entry they end inside the window of 1500. Those of the demo, seventeen,
-  share 1080, no longer the 1020 of the 17 minutes above. The seconds of an entry of the two new places are estimates
-  until a run measures them, and those of the page of the Clusters, of the page of the Machines and of the panel are
-  counted again from the same runs (SPEC-0011, "Notes and deviations").
+  share 1080, no longer the 1020 of the 17 minutes above. The seconds of an entry of the two new places were estimates
+  until the full run of the evening of 2026-12-27 measured them, and those of the page of the Clusters, of the page of
+  the Machines and of the panel are counted again from the same runs (SPEC-0011, "Notes and deviations").
 - Amended by SPEC-0009, as its "Changes to the approved specs" says, with its seventh pull request, and decided while
   implementing it where that section is silent, under the delegation for M2: the catalog gains as places the page of the
   MachineDeployments, that of the MachineSets and the details of each, on the two clusters, with a panel in the details
@@ -5247,8 +5248,8 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   slowest rate, which its unit case holds, and no longer one and a half times, which asks 1307 with the entries of this
   spec (SPEC-0009, "Notes and deviations"). Those of the demo, twenty-one with 65 entries, share 1280 seconds, no longer
   1080, by the rule of one and a half times. The step of the walk took 413 seconds in the full run of 2026-12-27, with
-  162 entries, and the 56 that came with the three specs after it should add 225 at most at that rate, an estimate until
-  a run in CI measures them.
+  162 entries, and 612 in that of the same evening, with the 56 that came with the three specs after it and the 11 of
+  SPEC-0014.
 - Amended by SPEC-0014, in its third pull request, as its "Changes to the approved specs" says, for P10: the grammar of
   `data-capi-opens` has one word more, which the walk judges from this pull request on: `cluster-resource-sets`, with
   the `<namespace>/<name>` of a Cluster, on the door of the section Add-ons of its details: the page
@@ -5322,6 +5323,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   gives (SPEC-0004, "Notes and deviations"), so `keyboardControlsOf` names them for the three places that show those
   details, the page, the panel of the host and the node of the tree. Without it the path would measure them as controls
   of the host.
+- Revised on 2026-12-28, for P2, with the measures of the three full runs of that day, under the delegation for M2 and
+  not by the maintainer: the sessions of a walk on the cluster of the definitions have 70 minutes, no longer 50. The
+  walk with its two laps, the restricted session and that of the two extensions took 2767 seconds on the slowest
+  machine, where the estimates gave 1876. In the workflow the step of such a walk has 75 minutes, no longer 55, and its
+  job 145, no longer 125; the step of the first form has 200, no longer 160, and its job 240, no longer 200.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
